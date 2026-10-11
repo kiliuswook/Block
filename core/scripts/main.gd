@@ -40,6 +40,7 @@ const PORTRAIT_DECK_H := 520.0
 
 ## 세로 화면이 설계 폭보다 넓을 때 오른쪽 열이 밀려난 거리 (`_spread_portrait()`).
 var _p_dx := 0.0
+var _floor_pop: Label  # 큰 층수 옆에 떠 있는 "+N" (한 번에 하나)
 
 @onready var board: EscapeBoard = $Board
 @onready var score_title: Label = $UI/ScoreTitle
@@ -202,21 +203,33 @@ func _punch_height_label() -> void:
 func _spawn_floor_popup(delta_floors: int) -> void:
 	var pop := Label.new()
 	pop.text = "+%d" % delta_floors
-	pop.add_theme_font_size_override("font_size", 44)
+	# 한 번에 하나만 — 피버처럼 층이 연달아 오를 때 여러 개가 겹쳐 글자가 뭉개졌다.
+	if is_instance_valid(_floor_pop):
+		_floor_pop.queue_free()
+	_floor_pop = pop
+	pop.add_theme_font_size_override("font_size", 30)
 	# 흰 계기판 카드 위로 떠오르는 숫자 — 외곽선 없이 따뜻한 강조색으로.
 	pop.add_theme_color_override("font_color", UiKit.ORANGE)
 	# 큰 숫자 바로 옆에 붙인다 — 라벨 상자는 넉넉해서, 상자 끝에 붙이면 카드 밖으로 나간다.
-	var num_w := ThemeDB.fallback_font.get_string_size(height_label.text,
+	var num_w := height_label.get_theme_font("font").get_string_size(height_label.text,
 			HORIZONTAL_ALIGNMENT_LEFT, -1,
 			height_label.get_theme_font_size("font_size")).x
-	pop.position = height_label.position + Vector2(num_w + 14.0, 22.0)
+	# 숫자가 가운데 정렬(세로 화면)이면 글자가 시작하는 자리부터 잰다.
+	var x0 := 0.0
+	if height_label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+		x0 = (height_label.size.x - num_w) / 2.0
+	pop.position = height_label.position + Vector2(x0 + num_w + 12.0,
+			(height_label.size.y - 38.0) / 2.0 + 10.0)
 	height_label.get_parent().add_child(pop)
 	var tw := create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(pop, "position:y", pop.position.y - 90.0, 0.7) \
+	# 조금만 떠오른다 — 90px씩 올라가면 위쪽 NEXT 판·제목을 덮는다.
+	tw.tween_property(pop, "position:y", pop.position.y - 20.0, 0.7) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(pop, "modulate:a", 0.0, 0.7).set_delay(0.15)
-	tw.chain().tween_callback(pop.queue_free)
+	tw.chain().tween_callback(func() -> void:
+		if is_instance_valid(pop):
+			pop.queue_free())
 
 
 ## Full-screen banner every 10 floors: slams in, holds, fades.
@@ -547,10 +560,12 @@ func _layout_stat_column_portrait() -> void:
 			# 글자 폭이 카드보다 넓은 번역이 와도 카드를 화면 밖으로 밀지 않게 잘라 낸다
 			# (Label은 clip_text가 아니면 글자 폭을 최소 크기로 강제한다).
 			record_label.clip_text = true
-			record_label.add_theme_font_size_override("font_size", 18)
 			record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			record_label.position = Vector2(HUD_P_COL_X + _p_dx - HUD_CARD_PAD.x, y - HUD_P_ROW_GAP + 2.0)
-			record_label.size = Vector2(HUD_P_COL_W + HUD_CARD_PAD.x * 2.0, 34.0)
+			# 열 폭 안에 둔다 — 카드는 묶음 ± 여백으로 그려져서, 이 줄이 여백까지 나가면
+			# 카드가 그만큼 더 넓어져 우물 오른쪽 벽과 화면 오른쪽 끝을 덮는다.
+			record_label.add_theme_font_size_override("font_size", 16)
+			record_label.position = Vector2(HUD_P_COL_X + _p_dx, y - HUD_P_ROW_GAP + 2.0)
+			record_label.size = Vector2(HUD_P_COL_W, 34.0)
 			y = record_label.position.y + record_label.size.y + HUD_P_ROW_GAP
 		if val == lines_label and goal_meter != null:
 			goal_meter.position = Vector2(HUD_P_COL_X + _p_dx, y - HUD_P_ROW_GAP + 6.0)
@@ -851,10 +866,17 @@ func _fit_board() -> void:
 	var vp := get_viewport_rect().size
 	var portrait := vp.y > vp.x
 	# 가로: 피그마 우물 틀이 (640,40)~(1196,1040) — 틀(8)+안쪽 여백(10)을 빼고 보드를 앉힌다.
-	var frame := EscapeBoard.FRAME_OUT if not portrait else 0.0
-	var top := 200.0 if portrait else 40.0 + frame
-	var bottom := vp.y - PORTRAIT_DECK_H + 10.0 if portrait else vp.y - 40.0 - frame
+	var frame := EscapeBoard.FRAME_OUT
+	# 세로: 우물 틀까지 위 큰 숫자 카드(아랫단 ≈ 186) 아래 · 터치 덱 윗선 위에 다 들어오게 한다
+	# (예전엔 틀과 맨 아랫줄이 덱 밑으로 들어가 고양이 발이 잘렸다).
+	var top := 192.0 + frame if portrait else 40.0 + frame
+	var bottom := vp.y - PORTRAIT_DECK_H - frame - 2.0 if portrait else vp.y - 40.0 - frame
 	var s := minf(1.0, (bottom - top) / (board.rows * EscapeBoard.CELL))
+	if portrait:
+		# 좌우도 틀까지 양옆 카드(NEXT · 기록) 사이에 들어와야 한다.
+		var half := minf(vp.x / 2.0 - (HUD_P_LEFT_X + HUD_P_LEFT_W + HUD_CARD_PAD.x),
+				HUD_P_COL_X + _p_dx - HUD_CARD_PAD.x - vp.x / 2.0) - 4.0 - frame
+		s = minf(s, half * 2.0 / (EscapeBoard.COLS * EscapeBoard.CELL))
 	board.scale = Vector2(s, s)
 	if portrait:
 		# 긴 폰은 우물이 다 들어가고도 높이가 남는다 — 남는 몫은 위에 두고 우물은 덱 위에

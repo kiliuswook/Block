@@ -46,6 +46,9 @@ var header := "menu":
 const BACK_W := 241.0  # 피그마 뒤로가기 폭
 const HEADER_GAP := 20.0
 
+## `place()`로 옮겨 둔 자리 — `_layout()`이 다시 돌아도 좌상단으로 되돌아가지 않게 기억한다.
+var _placed := Vector2.INF
+
 var _card: Control
 var _wallet: Control
 var _gear: Button
@@ -134,6 +137,8 @@ func _layout() -> void:
 	_card.size = Vector2(w, CARD.y)
 	_card.position = Vector2(
 			vp.x - w - MARGIN.x if align_right else MARGIN.x, MARGIN.y)
+	if _placed != Vector2.INF:
+		_card.position = _placed
 	_gear.position = Vector2(w - 16.0 - 38.0, 16.0)  # 이름 오른쪽 끝 자리 — 그릴 때 이름 옆으로 옮긴다
 	# 지갑 알약 둘 — 오른쪽 가장자리에서 왼쪽으로.
 	_wallet.visible = show_wallet and header != "lv_only"
@@ -146,6 +151,13 @@ func _layout() -> void:
 	if vp.y > vp.x:
 		# 세로 화면은 폭이 모자라 Lv 카드 아래 줄에 오른쪽 정렬로 내려간다.
 		_wallet.position = Vector2(vp.x - MARGIN.x + 28.0 - pw, MARGIN.y + CARD.y + 10.0)
+		if header == "page":
+			# 같은 줄 오른쪽 끝에 `뒤로가기`가 선다 — 그 왼쪽에서 멈춘다(덮으면 못 누른다).
+			_wallet.position.x = maxf(8.0, vp.x - MARGIN.x - BACK_W - 12.0 - pw)
+		if _placed != Vector2.INF:
+			# 인게임 결과 화면: 옮긴 Lv 카드 바로 아래 가운데 — 양옆 계기판 카드를 덮지 않는다.
+			_wallet.position = Vector2(_card.position.x + (w - pw) / 2.0,
+					_card.position.y + CARD.y + 10.0)
 	var gw := _pill_w(_gold_text())
 	_plus_gold.position = Vector2(gw - 7.0 - 56.0, (PILL_H - 56.0) / 2.0)
 	_plus_can.position = Vector2(pw - 7.0 - 56.0, (PILL_H - 56.0) / 2.0)
@@ -256,8 +268,8 @@ func _draw_coin(coin: Control) -> void:
 ## 카드를 다른 자리로 옮긴다 (세로 인게임 결과 화면 — 좌상단은 ⏸ 버튼과 큰 숫자
 ## 카드가 있어 위 가운데로 보낸다). 코인 과녁(`gold_target()`)도 따라간다.
 func place(pos: Vector2) -> void:
-	if is_instance_valid(_card):
-		_card.position = pos
+	_placed = pos
+	_layout()
 
 
 ## 이 카드가 차지하는 자리 — 다른 UI가 겹치지 않게 피할 때 쓴다.

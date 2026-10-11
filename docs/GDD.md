@@ -182,6 +182,8 @@
 
 - 계기판: NEXT, 큰 숫자(스테이지=LEVEL, 무한=층수), TOP SCORE/BEST, SCORE, LINES(스테이지는 목표 타일 랙 `goal_meter.gd`), 피버 게이지(`fever_meter.gd`). 배치는 `main.gd` `_layout_stat_column()`(가로) / `_layout_stat_column_portrait()`(세로).
 - 가로 좌하단 조작 안내 카드는 실제 키 바인딩으로 그린다.
+- 세로 화면: 우물은 틀까지 포함해 위 큰 숫자 카드 아래 ~ 터치 덱 윗선(화면 아래 520px) 위, 왼쪽 NEXT 카드와 오른쪽 기록 카드 사이에 들어오게 줄인다 (`main.gd` `_fit_board()`). 결과창이 뜨면 유저 Lv 카드는 위 가운데, 재화 알약은 그 아래 가운데에 선다 (`user_hud.gd` `place()`).
+- 페이지 헤더(캐릭터·상점)의 재화 알약은 세로 화면에서 `뒤로가기` 왼쪽에 선다.
 - 일시정지: 딤 + [타이틀로][이어하기] (`settings_panel.gd` `open(false)`).
 - 결과창(`death_popup.gd`): 통계 3열, 획득 골드, 경험치 게이지, [타이틀로][다시 도전]. 골드 → 경험치 순서로 연출하고 레벨이 오르면 레벨업 팝업.
 - 타격감 연출(흔들림·히트스톱·먼지·파편·배너)과 진동은 `escape_board.gd` "타격감" 구획 상수에 있다.

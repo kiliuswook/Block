@@ -1977,6 +1977,10 @@ func _build_ranks() -> void:
 	_rank_bubble = Control.new()
 	_rank_bubble.position = Vector2(-62.0, bh * 0.66)
 	_rank_bubble.size = Vector2(124.0, 96.0)
+	if vh > vw:
+		# 세로 화면은 카드 왼쪽에 말풍선이 걸칠 여백이 없다 — 닫기 버튼 줄 왼쪽에 한 줄로 둔다.
+		_rank_bubble.position = Vector2(0.0, bh - 74.0)
+		_rank_bubble.size = Vector2((bw - 250.0) / 2.0 - 16.0, 68.0)
 	_rank_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rank_bubble.draw.connect(_draw_rank_bubble)
 	body.add_child(_rank_bubble)
@@ -1994,13 +1998,20 @@ func _build_ranks() -> void:
 ## 왼쪽 말풍선: "내 랭킹" + 순위 (없으면 -).
 func _draw_rank_bubble(ci: Control = null) -> void:
 	ci = _rank_bubble
+	var mine := Ranks.my_rank(_rank_mode, _rank_weekly)
+	if vh > vw:
+		var lw := UiKit.text(ci, tr("RANK_MINE"), Vector2(4.0, 43.0), 22, UiKit.MUTED)
+		UiKit.text(ci, str(mine) if mine > 0 else "-", Vector2(4.0 + lw + 14.0, 46.0), 32,
+				TEXT, true)
+		return
 	var r := Rect2(0.0, 0.0, ci.size.x, 74.0)
 	UiKit.round_rect_outline(ci, r, UiKit.WHITE, 18, 3, TEXT)
-	var tip := PackedVector2Array([Vector2(r.size.x * 0.72, r.end.y - 3.0),
-			Vector2(r.size.x * 0.95, r.end.y + 22.0), Vector2(r.size.x * 0.98, r.end.y - 3.0)])
+	# 꼬리는 둥근 모서리(18)를 피해 아랫변 안쪽에서 나온다.
+	var tip := PackedVector2Array([Vector2(r.size.x * 0.52, r.end.y - 3.0),
+			Vector2(r.size.x * 0.80, r.end.y + 22.0), Vector2(r.size.x * 0.78, r.end.y - 3.0)])
 	ci.draw_colored_polygon(tip, UiKit.WHITE)
 	ci.draw_polyline(PackedVector2Array([tip[0], tip[1], tip[2]]), TEXT, 3.0)
-	UiKit.text(ci, tr("RANK_MINE"), Vector2(r.size.x / 2.0, 26.0), 13, TEXT, false, 1)
+	UiKit.text(ci, tr("RANK_MINE"), Vector2(r.size.x / 2.0, 26.0), 16, TEXT, false, 1)
 	var rank := Ranks.my_rank(_rank_mode, _rank_weekly)
 	UiKit.text(ci, str(rank) if rank > 0 else "-", Vector2(r.size.x / 2.0, 58.0), 28,
 			TEXT, true, 1)

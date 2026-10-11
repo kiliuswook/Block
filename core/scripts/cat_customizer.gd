@@ -45,6 +45,7 @@ var _row_faces: Array[Control] = []
 var _list: VBoxContainer
 var _list_scroll: ScrollContainer
 var _grid_scroll: ScrollContainer
+var _grid_h := 0.0  # 옵션 판이 쓸 수 있는 높이 (안내 줄이 없을 때)
 var _panel: VBoxContainer
 var _bar: HBoxContainer
 var _flavor_lbl: Label
@@ -134,7 +135,8 @@ func set_area(rect: Rect2) -> void:
 	var gx := LIST_W + LIST_SCROLL + 10.0
 	_grid_w = rect.size.x - gx
 	_grid_scroll.position = Vector2(gx, 0.0)
-	_grid_scroll.size = Vector2(_grid_w, grid_h)
+	_grid_h = grid_h
+	_fit_grid()
 	_panel.custom_minimum_size = Vector2(_grid_w - LIST_SCROLL, 0.0)
 	_flavor_lbl.position = Vector2(0.0, grid_h - 24.0)
 	_flavor_lbl.size = Vector2(rect.size.x, 22.0)
@@ -375,9 +377,18 @@ func _refresh() -> void:
 	_rebuild_panel()
 
 
+## 안내 줄이 떠 있는 동안은 옵션 판을 그만큼 줄인다 — 줄이 맨 아래 타일 이름을 덮지 않게.
+func _fit_grid() -> void:
+	if _grid_scroll == null or _grid_h <= 0.0:
+		return
+	var has_line := _flavor_lbl != null and _flavor_lbl.text != ""
+	_grid_scroll.size = Vector2(_grid_w, _grid_h - (30.0 if has_line else 0.0))
+
+
 func _refresh_flavor() -> void:
 	if _flavor_lbl == null:
 		return
+	_fit_grid.call_deferred()
 	# 잠긴 파츠를 입혀 보는 중이면 그 사실을 우선으로 알린다 (저장되지 않는다).
 	if not _preview_sel.is_empty():
 		_flavor_lbl.text = "%s      %s" % [
