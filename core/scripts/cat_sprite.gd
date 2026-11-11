@@ -37,8 +37,12 @@ const FEET_FIGMA_K := 66.0 / 76.0  # 피그마 px → 캔버스 px (발 폭 비�
 ## 오른발: rotate -0.244346 · x +5, 왼발: rotate +0.174533 · x -3 → 두 발이 바깥으로 벌어졌다 모인다.
 const FEET_WAVE_L := Vector2(0.174533, -3.0)
 const FEET_WAVE_R := Vector2(-0.244346, 5.0)
-## 흔들기 세기 배율 (1.0 = 피그마 값 그대로). 시안 비교용으로 바꿀 수 있다.
-static var feet_wave_gain := 1.0
+## 흔들기 세기 배율 (1.0 = 피그마 값 그대로). 원더 선택 A안 = 0.7 (2026-11-11).
+static var feet_wave_gain := 0.7
+## 회전 축 높이: 앞발 위(0) ~ 아래(1) 중 어디인가. 0.5 = 발 가운데(피그마).
+static var feet_pivot := 0.5
+const FEET_TOP := 211.0     # 앞발 레이어 위 끝 (캔버스 y)
+const FEET_BOTTOM := 285.0  # 앞발 레이어 아래 끝
 ## 완성 렌더에서 얼굴(귀 아래 ~ 입 언저리)만 오려 내는 영역 — 키캡 아트에 쓴다.
 const FACE := Rect2(BODY.position.x + 18.0, BODY.position.y + 16.0, 194.0, 150.0)
 
@@ -157,7 +161,9 @@ static func _draw_layer(ci: CanvasItem, tex: Texture2D, l: Dictionary, tf: Trans
 		if src.size.x <= 0.0:
 			continue
 		# 회전 중심 = 그 발 가운데 (캔버스 좌표가 같아 세 레이어가 함께 움직인다).
-		var piv := tf.origin + (FEET_CENTER_L if side == 0 else FEET_CENTER_R) * k
+		var pc: Vector2 = FEET_CENTER_L if side == 0 else FEET_CENTER_R
+		pc.y = lerpf(FEET_TOP, FEET_BOTTOM, feet_pivot)
+		var piv := tf.origin + pc * k
 		var w: Vector2 = FEET_WAVE_L if side == 0 else FEET_WAVE_R
 		var rot := w.x * ph * feet_wave_gain
 		var dx := w.y * FEET_FIGMA_K * ph * feet_wave_gain * k.x
