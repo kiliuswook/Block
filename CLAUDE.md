@@ -24,7 +24,7 @@ Godot 4.6 (2D) 게임 프로젝트. 구덩이에 빠진 큐브 고양이가 테�
 >
 > UI 작업자의 피그마(https://www.figma.com/design/q0J4VMZ833DcNfGiQRqOSX — Page 1 가로 26장 + UI kit)를
 > **가로 1920×1080 화면에 그대로 적용**했다. 그림 에셋은 피그마에서 뽑은 원본(`shared/assets/ui/`:
-> 로고 `logo.png`(조각 그림 10장을 배치 좌표대로 합성한 것) · 발바닥/별 패턴 `paw.svg`/`star.svg` ·
+> 로고 `logo/*.png`(피그마 main 조각 그림 — 타이틀은 `title_logo.gd`가 조각마다 따로 그려 2초 주기로 튀게 한다, 예전 합성본 `logo.png`은 안 쓴다) · 발바닥/별 패턴 `paw.svg`/`star.svg` ·
 > `coin.png`/`can.png` · 뽑기 기계 `machine_*.png` · 캡슐 `capsule_lid.png`(투명 뚜껑) +
 > `capsule_bot_<색>.png`(아래통 10색, 피그마 크롭 그대로) · 메달 `medal1~3.png` · `gift.png` · `star_big.png` · `ghost_cat.png` · `controller.png` ·
 > `keyboard.png`)이고 `UiKit.tex("이름")`/`draw_tex()`로 읽는다. **새 png를 넣거나 바꾸면 `--import`를 다시

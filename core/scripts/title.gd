@@ -15,6 +15,7 @@ const USER_HUD := preload("res://core/scripts/user_hud.gd")
 const CAT_CUSTOMIZER := preload("res://core/scripts/cat_customizer.gd")
 const CatSprite := preload("res://core/scripts/cat_sprite.gd")
 const MODE_DEMO := preload("res://core/scripts/mode_demo.gd")
+const TitleLogo := preload("res://core/scripts/title_logo.gd")
 ## [개발용 · 출시 빌드에서 제거] 업적·리더보드를 눈으로 확인하는 임시 패널.
 const DEV_PANEL := preload("res://core/scripts/dev_panel.gd")
 const TILE_SIZE := Vector2(195.0, 190.0)  # 캐릭터 격자 타일 (피그마 cat list 195×190)
@@ -3163,26 +3164,63 @@ func _draw() -> void:
 		_draw_logo()
 
 
-## 스플래시 — 로고 그림(logo.png) 가운데 + "Press to play".
+## 스플래시 — 조각 로고(피그마 main 프로토타입, TitleLogo) 가운데 + "Press to play".
+## 로고는 2초마다 조각들이 통통 튀고, Press to play 는 마우스를 올리면 30 → 40으로 커진다
+## (피그마 UI kit "Press to play" 기본/hover 변형).
 func _draw_logo() -> void:
-	var t := UiKit.tex("logo.png")
+	var sz: Vector2 = TitleLogo.Data.SIZE
 	var w := minf(vw * 0.603, vw - 80.0)
-	var h := 0.0
-	if t != null:
-		h = w * t.get_size().y / t.get_size().x
-		if h > vh * 0.66:
-			h = vh * 0.66
-			w = h * t.get_size().x / t.get_size().y
-		var at := Vector2((vw - w) / 2.0, vh * 0.107 if vw >= vh else vh * 0.22)
-		draw_texture_rect(t, Rect2(at, Vector2(w, h)), false)
-	else:
-		var cell := minf(44.0, (vw - 200.0) / 32.0)
-		var bw := UiKit.block_text_width("CAT-TRIS", cell)
-		UiKit.block_text(self, Vector2((vw - bw) / 2.0, vh * 0.2), "CAT-TRIS", cell)
-	var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 400.0)
-	UiKit.center_text_outlined(self, tr("MENU_PRESS_TO_PLAY"), vh * 0.897, vw, 30,
-			Color(1, 1, 1, pulse), 0.0, 6, UiKit.font_black())  # 피그마 9 Black 30
-	queue_redraw()  # 깜빡임
+	var h := w * sz.y / sz.x
+	if h > vh * 0.66:
+		h = vh * 0.66
+		w = h * sz.x / sz.y
+	var at := Vector2((vw - w) / 2.0, vh * 0.107 if vw >= vh else vh * 0.22)
+	TitleLogo.paint(self, Rect2(at, Vector2(w, h)), Time.get_ticks_msec() / 1000.0)
+	_draw_press_to_play()
+	queue_redraw()  # 로고 애니메이션 · 깜빡임 · 호버
+
+
+const PRESS_SIZE := 30.0       # 피그마 Press to play 기본: 9 Black 30, 자간 1.5
+const PRESS_SIZE_HOVER := 40.0  # hover: 40, 자간 2
+const PRESS_HOVER_TIME := 0.12  # 커지고 작아지는 데 걸리는 시간(초)
+var _press_hover := 0.0  # 0 = 기본, 1 = 호버
+var _press_ms := 0
+
+
+## "Press to play" — 마우스가 글자 판(피그마 a 338×70) 위에 있으면 커진다. 호버 중엔 깜빡이지 않는다.
+func _draw_press_to_play() -> void:
+	var now := Time.get_ticks_msec()
+	var dt := clampf((now - _press_ms) / 1000.0, 0.0, 0.1) if _press_ms > 0 else 0.0
+	_press_ms = now
+	var base_y := vh * 0.897  # 글자 기준선
+	var hit := Rect2(vw / 2.0 - 169.0, base_y - 52.0, 338.0, 70.0)
+	var on := hit.has_point(get_local_mouse_position())
+	_press_hover = move_toward(_press_hover, 1.0 if on else 0.0, dt / PRESS_HOVER_TIME)
+	var e := ease(_press_hover, -2.0)
+	var size := lerpf(PRESS_SIZE, PRESS_SIZE_HOVER, e)
+	var gap := lerpf(1.5, 2.0, e)
+	var pulse := lerpf(0.75 + 0.25 * sin(now / 400.0), 1.0, e)
+	var f := UiKit.font_black()
+	var s := tr("MENU_PRESS_TO_PLAY")
+	var isz := int(round(size))
+	isz = UiKit.fit_size(f, s, vw - 40.0, isz)
+	var tw := 0.0
+	for ch in s:
+		tw += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x + gap
+	tw -= gap
+	# 커질 때 글자 가운데 높이가 그대로 있게 기준선을 내린다.
+	var y := base_y + (size - PRESS_SIZE) * 0.35
+	var outline := int(round(6.0 * size / PRESS_SIZE))
+	for pass_i in 2:
+		var x := (vw - tw) / 2.0
+		for ch in s:
+			if pass_i == 0:
+				draw_string_outline(f, Vector2(x, y), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, isz,
+						outline, UiKit.INK)
+			else:
+				draw_string(f, Vector2(x, y), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, isz,
+						Color(1, 1, 1, pulse))
+			x += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x + gap
 
 
 ## 무대 — 이번 판에 나갈 냥이가 플레이 버튼 위에 선다.
