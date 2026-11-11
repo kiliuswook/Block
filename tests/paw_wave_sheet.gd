@@ -24,7 +24,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png("res://.tmp_shots/paw_wave_f%02d.png" % f)
 	CatSprite.feet_wave_gain = 0.7
-	CatSprite.feet_pivot = 0.5
+	CatSprite.feet_pivot = 1.0
 	print("paw_wave_sheet done")
 	get_tree().quit()
 
@@ -38,4 +38,4 @@ func _draw() -> void:
 		skin["wave"] = _t
 		Player.paint_cat(self, Vector2(150 + i * 300, 175), 240.0, 0.0, true, false, skin)
 	CatSprite.feet_wave_gain = 0.7
-	CatSprite.feet_pivot = 0.5
+	CatSprite.feet_pivot = 1.0

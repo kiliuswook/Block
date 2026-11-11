@@ -28,7 +28,7 @@ const CANVAS := CatLayouts.CANVAS  # 완성 렌더 한 장의 크기
 ## 캔버스 안에서 "고양이_몸통_아웃라인"이 차지하는 칸 — 코드 렌더의 몸통 사각형과 맞춘다.
 const BODY := CatLayouts.BODY
 const TIER_MAX := 3
-## 앞발 흔들기(피그마 "선택" 116:4800 프로토타입) — 발마다 제 가운데를 축으로 돈다.
+## 앞발 흔들기(피그마 "선택" 116:4800 프로토타입) — 축 높이는 feet_pivot (지금은 발 아래).
 ## 앞발 레이어(Cat_Feet_*)는 캔버스 x 23~226 · y 211~285, 발 하나 폭 66px(피그마 76px).
 const FEET_CENTER_L := Vector2(56.0, 248.0)   # 보는 쪽 왼발 가운데 (캔버스)
 const FEET_CENTER_R := Vector2(193.5, 248.0)  # 보는 쪽 오른발 가운데
@@ -39,8 +39,8 @@ const FEET_WAVE_L := Vector2(0.174533, -3.0)
 const FEET_WAVE_R := Vector2(-0.244346, 5.0)
 ## 흔들기 세기 배율 (1.0 = 피그마 값 그대로). 원더 선택 A안 = 0.7 (2026-11-11).
 static var feet_wave_gain := 0.7
-## 회전 축 높이: 앞발 위(0) ~ 아래(1) 중 어디인가. 0.5 = 발 가운데(피그마).
-static var feet_pivot := 0.5
+## 회전 축 높이: 앞발 위(0) ~ 아래(1) 중 어디인가. 0.5 = 발 가운데(피그마), 원더 선택 A-2안 = 1.0(발 아래).
+static var feet_pivot := 1.0
 const FEET_TOP := 211.0     # 앞발 레이어 위 끝 (캔버스 y)
 const FEET_BOTTOM := 285.0  # 앞발 레이어 아래 끝
 ## 완성 렌더에서 얼굴(귀 아래 ~ 입 언저리)만 오려 내는 영역 — 키캡 아트에 쓴다.
@@ -160,7 +160,7 @@ static func _draw_layer(ci: CanvasItem, tex: Texture2D, l: Dictionary, tf: Trans
 		var src := Rect2(0.0, 0.0, split, tsz.y) if side == 0 				else Rect2(split, 0.0, tsz.x - split, tsz.y)
 		if src.size.x <= 0.0:
 			continue
-		# 회전 중심 = 그 발 가운데 (캔버스 좌표가 같아 세 레이어가 함께 움직인다).
+		# 회전 중심 = 그 발의 가로 가운데 · 높이 feet_pivot (캔버스 좌표가 같아 세 레이어가 함께 움직인다).
 		var pc: Vector2 = FEET_CENTER_L if side == 0 else FEET_CENTER_R
 		pc.y = lerpf(FEET_TOP, FEET_BOTTOM, feet_pivot)
 		var piv := tf.origin + pc * k
