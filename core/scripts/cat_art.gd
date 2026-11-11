@@ -149,14 +149,16 @@ static func paint(ci: CanvasItem, center: Vector2, s: float, look := 0.0,
 	var gray: bool = not alive or bool(skin.get("gray", false))
 	# 나만의 캐릭터 — 여러 냥이의 시트 파츠 그림을 섞어 그린다.
 	var mix: Dictionary = skin.get("mix", {})
+	# skin["wave"] = 시각(초)이면 앞발을 흔든다 (타이틀 무대 냥이).
+	var wave := float(skin.get("wave", -1.0))
 	if not mix.is_empty() and CatSprite.paint_mix(ci, center, s, mix,
-			skin.get("tints", {}), not gray):
+			skin.get("tints", {}), not gray, wave):
 		if not alive:
 			_paint_dead_face(ci, center, s, line)
 		return
 	if sprite != "" and CatSprite.paint(ci, center, s, sprite,
 			int(skin.get("tier", CatSprite.TIER_MAX)), not gray,
-			skin.get("tints", {})):
+			skin.get("tints", {}), wave):
 		if not alive:
 			_paint_dead_face(ci, center, s, line)
 		return

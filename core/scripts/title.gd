@@ -98,6 +98,8 @@ var max_tiles_per_row := 99  # 모바일 타이틀이 줄바꿈을 위해 줄인
 var main_scene := "res://core/scenes/main.tscn"  # 플랫폼 타이틀이 교체 가능
 
 var _splash := true  # 로고 + Press to play (아무 키로 메뉴로)
+## 흐르는 배경(피그마 프로토타입)을 그리는 페이지 배경들 — 매 프레임 다시 그린다.
+var _flow_bgs: Array[Control] = []
 var _menu_nodes: Array[Control] = []  # 스플래시 동안 숨기는 메뉴 노드들
 var _tiles := {}  # cat id -> Button
 var _user_hud: CanvasLayer  # 상단 고정 유저 HUD (Lv 카드 + 재화 알약)
@@ -107,6 +109,7 @@ var _customizer: Control
 var _settings: Control
 var _gacha: Control  # 상점 페이지
 var _gacha_cols: Array[Dictionary] = []
+var _gacha_hover := -1  # 마우스가 올라간 뽑기 열 (피그마 UI kit Component 24 호버) — 없으면 -1
 var _gacha_machines: Array[Control] = []
 var _gacha_n: Array[int] = [1, 1, 1]  # 열마다 뽑을 개수 [랜덤, 선택, 캔]
 var _gacha_tab := 0  # 세로 화면에서 펼친 열
@@ -174,6 +177,10 @@ var _rank_status: Label
 var _rank_sub: Label
 var _rank_frame: Control
 var _rank_bubble: Control
+## 누적 랭킹에서 내 줄 왼쪽에 붙는 별 "나의 랭킹" (피그마 랭킹 117:1326).
+var _rank_star: Control
+var _rank_scroll: ScrollContainer
+var _rank_my_row: Control
 var _dev: Control
 var _replay_viewer: Control
 
@@ -482,8 +489,9 @@ func _make_page(on_back: Callable) -> Control:
 	$UI.add_child(root)
 	var bg := Control.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.draw.connect(func() -> void: UiKit.paint_backdrop(bg, Vector2(vw, vh)))
+	bg.draw.connect(func() -> void: UiKit.paint_backdrop(bg, Vector2(vw, vh), 0, true))
 	root.add_child(bg)
+	_flow_bgs.append(bg)
 	var back := Button.new()
 	back.text = tr("SET_BACK_FULL")
 	back.size = BACK_BTN
@@ -907,8 +915,76 @@ func _style_draw_btn(b: Button, sold_out: bool) -> void:
 ## 기계 판 — 회색(고급 열은 연보라) 둥근 판. 기계 그림은 자식 Control이 그린다.
 func _draw_gacha_panel(ci: Control, mode: int) -> void:
 	var can_col := mode == GameState.GACHA_CAN
+	if mode == _gacha_hover:
+		_draw_gacha_panel_hover(ci, mode)
+		return
 	UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size),
 			UiKit.LAVENDER if can_col else Color("f0f0f0"), 20)
+
+
+## 피그마 UI kit "Component 24" 호버 판 (일반_호버 · 선택뽑기_호버 · 고급_호버):
+## 열마다 연한 바탕색 + 기계 뒤에서 퍼지는 밝은 햇살 + 아래쪽 은은한 빛.
+const GACHA_HOVER_BG := [Color("d0f5ff"), Color("ffd8d8"), Color("cbc4ff")]
+const GACHA_HOVER_RAYS := 16
+
+
+func _draw_gacha_panel_hover(ci: Control, mode: int) -> void:
+	var r := Rect2(Vector2.ZERO, ci.size)
+	UiKit.round_rect(ci, r, GACHA_HOVER_BG[clampi(mode, 0, 2)], 20)
+	var clip := _round_rect_poly(r, 20.0)
+	var c := Vector2(r.size.x * 0.5, r.size.y * 0.55)
+	var reach := r.size.length()
+	var step := TAU / float(GACHA_HOVER_RAYS)
+	var ray_col := Color(1, 1, 1, 0.32)
+	for i in GACHA_HOVER_RAYS:
+		if i % 2 == 1:
+			continue
+		var a0 := step * float(i)
+		var tri := PackedVector2Array([c, c + Vector2.from_angle(a0) * reach,
+				c + Vector2.from_angle(a0 + step) * reach])
+		for poly: PackedVector2Array in Geometry2D.intersect_polygons(tri, clip):
+			ci.draw_colored_polygon(poly, ray_col)
+	# 아래 가운데가 가장 밝다.
+	var glow := Vector2(r.size.x * 0.5, r.size.y * 0.8)
+	for k in 5:
+		var rad := r.size.x * (0.42 - 0.07 * float(k))
+		var disc := PackedVector2Array()
+		for j in 32:
+			disc.append(glow + Vector2.from_angle(TAU * float(j) / 32.0) * rad)
+		for poly: PackedVector2Array in Geometry2D.intersect_polygons(disc, clip):
+			ci.draw_colored_polygon(poly, Color(1, 1, 1, 0.07))
+
+
+## 둥근 사각형을 다각형으로 (햇살을 판 모서리에 맞춰 자를 때 쓴다).
+static func _round_rect_poly(r: Rect2, rad: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var corners := [[r.end - Vector2(rad, rad), 0.0], [Vector2(r.position.x + rad, r.end.y - rad), 0.5],
+			[r.position + Vector2(rad, rad), 1.0], [Vector2(r.end.x - rad, r.position.y + rad), 1.5]]
+	for cn: Array in corners:
+		for j in 7:
+			var a := PI * (float(cn[1]) + 0.5 * float(j) / 6.0)
+			pts.append((cn[0] as Vector2) + Vector2.from_angle(a) * rad)
+	return pts
+
+
+## 마우스가 올라간 뽑기 열을 찾아 판을 다시 그린다. 팝업(선택·결과)이 떠 있으면 호버 없음.
+func _update_gacha_hover() -> void:
+	var h := -1
+	var blocked := (_gacha_result != null and _gacha_result.visible) \
+			or (_gacha_pick_ui != null and _gacha_pick_ui.is_visible_in_tree()) \
+			or (_gacha_can_ui != null and _gacha_can_ui.is_visible_in_tree())
+	if not blocked:
+		for c: Dictionary in _gacha_cols:
+			var col: Control = c.col
+			if col.is_visible_in_tree() \
+					and Rect2(Vector2.ZERO, col.size).has_point(col.get_local_mouse_position()):
+				h = int(c.mode)
+				break
+	if h == _gacha_hover:
+		return
+	_gacha_hover = h
+	for c: Dictionary in _gacha_cols:
+		(c.panel as Control).queue_redraw()
 
 
 ## 선택 열의 걸어 둔 냥이 줄 — 투명 뚜껑 + 냥이 얼굴 + 빨간 아래통 (피그마 Group 22~27).
@@ -1680,8 +1756,10 @@ func _draw_unlock(ci: Control) -> void:
 
 func _process(delta: float) -> void:
 	_sync_hud()
+	_tick_flow()
 	if _gacha == null or not _gacha.visible:
 		return
+	_update_gacha_hover()
 	_spin_t += delta
 	if _pull_anim:
 		for m: Control in _gacha_machines:
@@ -1952,6 +2030,21 @@ func _build_ranks() -> void:
 		b.pressed.connect(_on_rank_tab.bind(str(entry[0])))
 		_rank_frame.add_child(b)
 		_rank_tabs[entry[0]] = b
+		# 켜진 버튼은 글자 왼쪽에 ➜ (피그마 arrow-forward-thick, 꾸미기 목록과 같은 모양).
+		var key := str(entry[0])
+		var arrow := Control.new()
+		arrow.set_anchors_preset(Control.PRESET_FULL_RECT)
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		arrow.draw.connect(func() -> void:
+			if key != _rank_mode:
+				return
+			var tw := UiKit.text_width(b.text, 22, true)
+			var c := Vector2((b.size.x - tw) / 2.0 - 12.0 - 11.0, b.size.y / 2.0)
+			arrow.draw_colored_polygon(PackedVector2Array([c + Vector2(-11.0, -3.0),
+					c + Vector2(0.0, -3.0), c + Vector2(0.0, -10.0), c + Vector2(11.0, 0.0),
+					c + Vector2(0.0, 10.0), c + Vector2(0.0, 3.0), c + Vector2(-11.0, 3.0)]),
+					TEXT))
+		b.add_child(arrow)
 	_rank_sub = Label.new()
 	_rank_sub.position = Vector2(19.0, 88.0)
 	_rank_sub.size = Vector2(bw - 38.0, 22.0)
@@ -1969,6 +2062,8 @@ func _build_ranks() -> void:
 	scroll.size = Vector2(bw - 100.0, _rank_frame.size.y - 132.0 - 20.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_rank_frame.add_child(scroll)
+	_rank_scroll = scroll
+	scroll.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _place_rank_star())
 	_rank_list = VBoxContainer.new()
 	_rank_list.add_theme_constant_override("separation", 10)
 	_rank_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1984,6 +2079,12 @@ func _build_ranks() -> void:
 	_rank_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rank_bubble.draw.connect(_draw_rank_bubble)
 	body.add_child(_rank_bubble)
+	_rank_star = Control.new()
+	_rank_star.size = Vector2(84.0, 84.0)
+	_rank_star.visible = false
+	_rank_star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rank_star.draw.connect(_draw_rank_star)
+	_rank_frame.add_child(_rank_star)
 	var close := Button.new()
 	close.text = tr("SET_CLOSE")
 	close.size = Vector2(250.0, 68.0)
@@ -2017,6 +2118,40 @@ func _draw_rank_bubble(ci: Control = null) -> void:
 			TEXT, true, 1)
 
 
+## 누적 랭킹 내 줄 옆 별 — 노란 별 + "나의 / 랭킹" 두 줄 (피그마 117:1326).
+func _draw_rank_star() -> void:
+	var ci := _rank_star
+	var c := ci.size / 2.0
+	var pts := PackedVector2Array()
+	for i in 10:
+		var rad := 40.0 if i % 2 == 0 else 20.0
+		pts.append(c + Vector2.from_angle(-PI / 2.0 + PI * float(i) / 5.0) * rad)
+	ci.draw_colored_polygon(pts, Color("ffdf2b"))
+	pts.append(pts[0])
+	ci.draw_polyline(pts, UiKit.INK, 3.0, true)
+	var words := tr("RANK_MY_STAR").split(" ", false, 1)
+	var y0 := c.y + (2.0 if words.size() > 1 else 7.0)
+	for i in words.size():
+		UiKit.text(ci, words[i], Vector2(c.x, y0 + 14.0 * float(i)), 13, UiKit.INK, true, 1)
+
+
+## 별을 내 줄 왼쪽(프레임 왼쪽 테에 걸치게)에 둔다. 줄이 목록 밖으로 스크롤되면 숨긴다.
+func _place_rank_star() -> void:
+	if _rank_star == null:
+		return
+	if _rank_weekly or _rank_my_row == null or not is_instance_valid(_rank_my_row) \
+			or not _rank_my_row.is_inside_tree():
+		_rank_star.visible = false
+		return
+	var inv := _rank_frame.get_global_transform().affine_inverse()
+	var mid: Vector2 = inv * _rank_my_row.get_global_transform() \
+			* Vector2(0.0, _rank_my_row.size.y / 2.0)
+	var top := _rank_scroll.position.y
+	var bottom := top + _rank_scroll.size.y
+	_rank_star.visible = mid.y > top + 10.0 and mid.y < bottom - 10.0
+	_rank_star.position = Vector2(18.0, mid.y) - _rank_star.size / 2.0
+
+
 func _open_ranks() -> void:
 	if _splash:
 		_set_splash(false)
@@ -2038,9 +2173,17 @@ func _refresh_rank_list() -> void:
 		_style_rank_mode(_rank_tabs[tab_key], tab_key == _rank_mode)
 	for scope_key: bool in _rank_scopes:
 		UiKit.btn_tab(_rank_scopes[scope_key], scope_key == _rank_weekly,
-				UiKit.YELLOW if scope_key else UiKit.RANK_BLUE_TAB, 24)
+				UiKit.YELLOW if scope_key else UiKit.RANK_BLUE, 24)
 	_rank_frame.queue_redraw()
 	_rank_bubble.queue_redraw()
+	# 누적 랭킹은 말풍선 대신 내 줄 옆 별로 표시한다 (피그마 117:1326).
+	_rank_bubble.visible = _rank_weekly
+	_rank_my_row = null
+	_rank_star.visible = false
+	for tab_key: String in _rank_tabs:
+		for ch in (_rank_tabs[tab_key] as Control).get_children():
+			if ch is Control:
+				(ch as Control).queue_redraw()
 	_rank_sub.visible = _rank_weekly
 	if _rank_weekly:
 		_rank_sub.text = tr("RANK_RESET_IN").format(
@@ -2069,9 +2212,14 @@ func _refresh_rank_list() -> void:
 		_rank_list.add_child(_rank_row(0, tr("RANK_BE_FIRST"), -1, false))
 	for i in mini(list.size(), 50):
 		var e: Dictionary = list[i]
-		_rank_list.add_child(_rank_row(i + 1, str(e.get("name", "???")),
+		var row := _rank_row(i + 1, str(e.get("name", "???")),
 				int(e.get("v", 0)), str(e.get("id")) == mine,
-				{} if _rank_weekly else e))
+				{} if _rank_weekly else e)
+		_rank_list.add_child(row)
+		if str(e.get("id")) == mine:
+			_rank_my_row = row
+			row.item_rect_changed.connect(_place_rank_star)
+	_place_rank_star.call_deferred()
 
 
 ## 모드 버튼 — 켜진 쪽은 진노랑 + ↪ 표시, 꺼진 쪽은 흰색.
@@ -2993,9 +3141,24 @@ func _show_toast(text: String, col: Color) -> void:
 # --- Backdrop -----------------------------------------------------------------
 
 
+## 흐르는 배경·무대 냥이 앞발(피그마 프로토타입)은 시간으로 그리므로 매 프레임 다시 그린다.
+## 페이지가 화면을 덮고 있으면 그 페이지 배경만, 아니면 타이틀 바탕과 무대 냥이를.
+func _tick_flow() -> void:
+	var covered := false
+	for bg: Control in _flow_bgs:
+		if is_instance_valid(bg) and bg.is_visible_in_tree():
+			bg.queue_redraw()
+			covered = true
+	if covered:
+		return
+	queue_redraw()
+	if is_instance_valid(_stage_cat) and _stage_cat.is_visible_in_tree():
+		_stage_cat.queue_redraw()
+
+
 func _draw() -> void:
 	var vp := get_viewport_rect().size
-	UiKit.paint_backdrop(self, vp)
+	UiKit.paint_backdrop(self, vp, 0, true)
 	if _splash:
 		_draw_logo()
 
@@ -3025,5 +3188,7 @@ func _draw_logo() -> void:
 ## 무대 — 이번 판에 나갈 냥이가 플레이 버튼 위에 선다.
 func _draw_seats() -> void:
 	var id := GameState.selected_cat
-	Player.paint_cat(_stage_cat, _cat_anchor, _cat_size, 0.0, true, false,
-			GameState.cat_skin(id))
+	# 피그마 "선택" 프로토타입: 무대 냥이가 앞발을 흔든다 (_tick_flow가 매 프레임 다시 그린다).
+	var skin: Dictionary = GameState.cat_skin(id).duplicate()
+	skin["wave"] = float(Time.get_ticks_msec()) / 1000.0
+	Player.paint_cat(_stage_cat, _cat_anchor, _cat_size, 0.0, true, false, skin)

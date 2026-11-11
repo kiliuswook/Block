@@ -100,11 +100,17 @@ func _ready() -> void:
 	_show_page(PAGE_MAIN)
 
 
+## 타이틀 설정 화면은 배경이 흐른다(피그마 프로토타입) — 보이는 동안 매 프레임 다시 그린다.
+func _process(_delta: float) -> void:
+	if _on_title and is_visible_in_tree():
+		queue_redraw()
+
+
 func _draw() -> void:
 	if not _on_title:
 		draw_rect(Rect2(Vector2.ZERO, size), UiKit.DIM)
 		return
-	UiKit.paint_backdrop(self, Vector2(vw, vh))
+	UiKit.paint_backdrop(self, Vector2(vw, vh), 0, true)
 	UiKit.round_rect(self, _card_rect, UiKit.WHITE, 24)
 	if _page == PAGE_MAIN:
 		return

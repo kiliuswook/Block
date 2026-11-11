@@ -379,8 +379,8 @@ static func btn_tab(b: Button, active: bool, col: Color = YELLOW, font_size: int
 	b.clip_text = true
 	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_font_override("font", font_bold())
-	# 피그마 탭: 켜진 노랑 탭은 검정 글자, 빨강·파랑 탭은 흰 글자, 꺼진 회색 탭은 흰 75%.
-	var text_col := Color.BLACK if active and col == YELLOW 			else (WHITE if active else Color(1, 1, 1, 0.75))
+	# 피그마 탭: 켜진 노랑·연하늘(누적 랭킹) 탭은 검정 글자, 빨강 탭은 흰 글자, 꺼진 회색 탭은 흰 75%.
+	var text_col := Color.BLACK if active and (col == YELLOW or col == RANK_BLUE) 			else (WHITE if active else Color(1, 1, 1, 0.75))
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, text_col)
 	var sb := StyleBoxFlat.new()
@@ -437,17 +437,32 @@ static func apply_theme(root: Node) -> void:
 ## 하늘색 배경 + 발바닥/별 패턴 (피그마 paw-star-pattern: 발바닥 70px가 190 간격,
 ## 사이사이 별 20px, 줄마다 반 칸씩 엇갈리며 전체 30% 알파). `seed_off`는 예전
 ## 호출부 호환용이고 무늬는 늘 같다 — 화면이 바뀌어도 배경은 이어져 보여야 한다.
-static func paint_backdrop(ci: CanvasItem, size: Vector2, _seed_off: int = 0) -> void:
+## `flow`면 피그마 프로토타입(main·선택)처럼 무늬가 2초에 한 칸(190px)씩 옆으로 흐른다:
+## 맨 왼쪽에서 시작하는 발바닥 줄은 왼쪽으로, 반 칸 밀린 발바닥 줄과 별 줄은 오른쪽으로.
+## 시간으로 위치를 정하므로 화면이 바뀌어도 흐름이 이어진다 — 호출부가 매 프레임 다시 그린다.
+const BACKDROP_PITCH := 190.0
+const BACKDROP_FLOW_SEC := 2.0
+
+
+static func backdrop_shift() -> float:
+	var t := float(Time.get_ticks_msec()) / 1000.0
+	return fmod(t, BACKDROP_FLOW_SEC) / BACKDROP_FLOW_SEC * BACKDROP_PITCH
+
+
+static func paint_backdrop(ci: CanvasItem, size: Vector2, _seed_off: int = 0,
+		flow := false) -> void:
 	ci.draw_rect(Rect2(Vector2.ZERO, size), SKY)
+	var shift := backdrop_shift() if flow else 0.0
 	var paw_t := tex("paw.svg")
 	var star_t := tex("star.svg")
 	var mod := Color(1, 1, 1, 0.3)
-	var pitch := 190.0
+	var pitch := BACKDROP_PITCH
 	var row := 0
 	var y := -10.0
 	while y < size.y + 70.0:
 		var off := 0.0 if row % 2 == 0 else 95.0
-		var x := -10.0 + off
+		var paw_dx := -shift if row % 2 == 0 else shift
+		var x := -10.0 + off + paw_dx - (pitch if flow else 0.0)
 		while x < size.x + 70.0:
 			if paw_t != null:
 				ci.draw_texture_rect(paw_t, Rect2(x, y, 70.0, 70.0), false, mod)
@@ -455,7 +470,7 @@ static func paint_backdrop(ci: CanvasItem, size: Vector2, _seed_off: int = 0) ->
 				paw(ci, Vector2(x + 35.0, y + 35.0), 26.0, Color(SKY_PAW, 0.3))
 			x += pitch
 		# 별 줄 — 발바닥 사이(80px 아래), 발바닥과 반 칸 엇갈려.
-		var sx := 75.0 if row % 2 == 0 else -10.0
+		var sx := (75.0 if row % 2 == 0 else -10.0) + shift - (pitch if flow else 0.0)
 		while sx < size.x + 20.0:
 			if star_t != null:
 				ci.draw_texture_rect(star_t, Rect2(sx, y + 80.0, 20.0, 20.0), false, mod)

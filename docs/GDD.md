@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-10-11 |
+| 최종 수정일 | 2026-11-11 |
 | 게임 버전 | 0.1.0 (`project.godot` `config/version`) |
 | 기준 브랜치 / 커밋 | `main` / `e59c1c8` |
 | 엔진 | Godot 4.6 (2D, `config/features` = 4.6 / Forward Plus, 모바일은 `gl_compatibility`) |
@@ -468,6 +468,18 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 ```
 
 씬·스크립트: `core/scenes/{wonderwheel_boot,boot,title,main}.tscn`, `core/scripts/{boot,title,main}.gd`.
+
+### 타이틀 화면 연출 (피그마 프로토타입, 2026-11-11)
+
+| 연출 | 동작 | 값·위치 |
+|---|---|---|
+| 흐르는 배경 | 타이틀 메뉴·페이지(상점·캐릭터·설정)·팝업 뒤 하늘 배경의 발바닥/별 무늬가 옆으로 흐른다. 맨 왼쪽에서 시작하는 발바닥 줄은 왼쪽, 반 칸 밀린 발바닥 줄과 별 줄은 오른쪽. 시각으로 위치를 정해 화면을 바꿔도 이어진다 | 2초에 한 칸 190px (`ui_kit.gd` `BACKDROP_PITCH`·`BACKDROP_FLOW_SEC`, `paint_backdrop(..., flow=true)`), 다시 그리기는 `title.gd` `_tick_flow()`·`settings_panel.gd` `_process()`. 인게임 배경은 흐르지 않는다 |
+| 무대 냥이 앞발 | 메뉴 무대에 선 냥이가 앞발을 흔든다. 앞발 레이어(`Cat_Feet_*`)를 몸 가운데에서 왼발·오른발로 갈라 서로 반대로 움직인다 | 2초 주기, 왼발 ±14°·좌우 6.7px, 오른발 ±10°·4px(캔버스 기준). 회전 중심 높이 `cat_sprite.gd` `FEET_PIVOT_Y`=215. `skin["wave"]`=시각(초)이면 켜지고, 앞발을 따로 그려야 해서 완성 렌더 대신 레이어로 그린다 |
+| 상점 판 호버 | 마우스가 뽑기 열에 올라가면 기계 판이 열 색 바탕 + 빛살 16줄로 바뀐다(피그마 UI kit Component 24). 선택·결과 팝업이 떠 있으면 호버 없음 | 바탕색 일반 #d0f5ff · 선택 #ffd8d8 · 고급 #cbc4ff (`title.gd` `GACHA_HOVER_BG`/`GACHA_HOVER_RAYS`, `_update_gacha_hover()`) |
+| 랭킹 세부 | 켜진 모드 버튼 글자 왼쪽에 ➜ 화살표. 누적 랭킹 탭은 연하늘(`RANK_BLUE`) + 검정 글자. 누적 랭킹에서는 "내 랭킹" 말풍선 대신 내 줄 왼쪽 테에 노란 별 "나의 랭킹"이 붙는다(줄이 스크롤 밖이면 숨김) | `title.gd` `_draw_rank_star()`/`_place_rank_star()`, 번역 키 `RANK_MY_STAR` |
+
+문구 변경(같은 작업): 일시정지 `계속하기` → `이어하기`(`SET_RESUME`), 결과창 `타이틀로 나가기` → `타이틀로`(`POP_TO_TITLE`), 키 입력 대기 `입력할 키를 넣어주세요`(`SET_PRESS_KEY`), 파츠 해금 팝업 제목 `아이템 해금`(`CHAR_UNLOCK_PARTS_TITLE`), 커스텀 슬롯 이름 `커스텀 1`·`커스텀 {n}`(`CAT_MINE`/`CAT_MINE_N`) 등 — 전체는 `shared/locale/ui.csv`·`content.csv`.
+점검 캡처: `res://tests/proto_shots.tscn` → `.tmp_shots/proto_*.png`(메뉴·상점 흐름 0초/0.5초 두 장, 상점 호버, 랭킹 주간·누적·내 줄 별, 설정, 일시정지, 세로 타이틀·상점·랭킹).
 
 ### 플랫폼별 차이
 
