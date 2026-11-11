@@ -28,8 +28,17 @@ const CANVAS := CatLayouts.CANVAS  # 완성 렌더 한 장의 크기
 ## 캔버스 안에서 "고양이_몸통_아웃라인"이 차지하는 칸 — 코드 렌더의 몸통 사각형과 맞춘다.
 const BODY := CatLayouts.BODY
 const TIER_MAX := 3
-## 앞발 레이어(Cat_Feet_*, 캔버스 y 211~285)가 몸에 붙는 높이 — 흔들 때의 회전 중심.
-const FEET_PIVOT_Y := 215.0
+## 앞발 흔들기(피그마 "선택" 116:4800 프로토타입) — 발마다 제 가운데를 축으로 돈다.
+## 앞발 레이어(Cat_Feet_*)는 캔버스 x 23~226 · y 211~285, 발 하나 폭 66px(피그마 76px).
+const FEET_CENTER_L := Vector2(56.0, 248.0)   # 보는 쪽 왼발 가운데 (캔버스)
+const FEET_CENTER_R := Vector2(193.5, 248.0)  # 보는 쪽 오른발 가운데
+const FEET_FIGMA_K := 66.0 / 76.0  # 피그마 px → 캔버스 px (발 폭 비율)
+## [최대 각도(rad, +는 시계 방향), 최대 좌우 이동(피그마 px, +는 오른쪽)] — 피그마 값 그대로.
+## 오른발: rotate -0.244346 · x +5, 왼발: rotate +0.174533 · x -3 → 두 발이 바깥으로 벌어졌다 모인다.
+const FEET_WAVE_L := Vector2(0.174533, -3.0)
+const FEET_WAVE_R := Vector2(-0.244346, 5.0)
+## 흔들기 세기 배율 (1.0 = 피그마 값 그대로). 시안 비교용으로 바꿀 수 있다.
+static var feet_wave_gain := 1.0
 ## 완성 렌더에서 얼굴(귀 아래 ~ 입 언저리)만 오려 내는 영역 — 키캡 아트에 쓴다.
 const FACE := Rect2(BODY.position.x + 18.0, BODY.position.y + 16.0, 194.0, 150.0)
 
@@ -139,26 +148,35 @@ static func _draw_layer(ci: CanvasItem, tex: Texture2D, l: Dictionary, tf: Trans
 		ci.draw_texture_rect(tex, Rect2(tf.origin + at * k, Vector2(tex.get_size()) * k),
 				false, col)
 		return
-	# 피그마 "선택" 프로토타입: 2초 주기, 왼발 ±14°·좌우 5px, 오른발 ±10°·3px, 서로 반대로.
-	# (피그마 앞발 76px ≈ 캔버스 102px → 이동량은 캔버스 기준 1.34배)
-	var ph := sin(TAU * wave / 2.0)
+	# 피그마 "선택" 프로토타입: 2초 주기, 0 → 최대 → 0 → -최대 → 0 (각 구간 ease-in-out).
+	var ph := _wave_phase(wave)
 	var tsz := Vector2(tex.get_size())
 	var split := clampf(BODY.position.x + BODY.size.x * 0.5 - at.x, 0.0, tsz.x)
 	for side in 2:
-		var src := Rect2(0.0, 0.0, split, tsz.y) if side == 0 \
-				else Rect2(split, 0.0, tsz.x - split, tsz.y)
+		var src := Rect2(0.0, 0.0, split, tsz.y) if side == 0 				else Rect2(split, 0.0, tsz.x - split, tsz.y)
 		if src.size.x <= 0.0:
 			continue
-		# 회전 중심 = 그 발 윗변 가운데 (캔버스 좌표가 같아 세 레이어가 함께 움직인다).
-		var piv_c := Vector2(BODY.position.x + BODY.size.x * (0.25 if side == 0 else 0.75),
-				FEET_PIVOT_Y)
-		var piv := tf.origin + piv_c * k
-		var rot := (-0.244346 if side == 0 else 0.174533) * ph
-		var dx := (6.7 if side == 0 else -4.0) * ph * k.x
+		# 회전 중심 = 그 발 가운데 (캔버스 좌표가 같아 세 레이어가 함께 움직인다).
+		var piv := tf.origin + (FEET_CENTER_L if side == 0 else FEET_CENTER_R) * k
+		var w: Vector2 = FEET_WAVE_L if side == 0 else FEET_WAVE_R
+		var rot := w.x * ph * feet_wave_gain
+		var dx := w.y * FEET_FIGMA_K * ph * feet_wave_gain * k.x
 		var dst := Rect2(tf.origin + (at + src.position) * k - piv, src.size * k)
 		ci.draw_set_transform(piv + Vector2(dx, 0.0), rot, Vector2.ONE)
 		ci.draw_texture_rect_region(tex, dst, src, col)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## 흔들기 위상 -1~1: 2초를 네 토막(0→1→0→-1→0)으로 나눠 토막마다 ease-in-out
+## (피그마 키프레임 0%·25%·50%·75%·100%, 가운데에서 잠깐 멈췄다 간다).
+static func _wave_phase(t: float) -> float:
+	var q := fposmod(t, 2.0) / 0.5
+	var seg := mini(int(q), 3)
+	var u := q - float(seg)
+	var e := u * u * (3.0 - 2.0 * u)  # ease-in-out 근사 (cubic-bezier .42,0,.58,1 과 거의 같다)
+	var from: float = [0.0, 1.0, 0.0, -1.0][seg]
+	var to: float = [1.0, 0.0, -1.0, 0.0][seg]
+	return lerpf(from, to, e)
 
 
 ## 캐릭터 배치표에서 레이어 하나를 찾는다 (없으면 빈 사전).
