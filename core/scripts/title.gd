@@ -660,10 +660,13 @@ func _make_overlay(title_text: String, on_close: Callable,
 	root.set_meta("head", head)
 	if with_close:
 		var close := Button.new()
-		close.text = "✕"
-		close.size = Vector2(60.0, 60.0)
-		close.position = Vector2(pw - 60.0 - 40.0, 40.0)
-		UiKit.btn_card(close, UiKit.GRAY_DEEP, 28)
+		# 글자 ✕는 웹(OS 폰트 없음)에서 깨진다 — 그림 버튼을 쓴다.
+		close.size = Vector2(64.0, 69.0)
+		close.position = Vector2(pw - 64.0 - 40.0, 34.0)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			close.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		close.draw.connect(func() -> void: UiKit.draw_tex(close, "ic_close_btn.svg",
+				Rect2(0.0, 5.0 if close.is_pressed() else 0.0, 64.0, 64.0)))
 		close.pressed.connect(on_close)
 		card.add_child(close)
 	var body := Control.new()
