@@ -967,6 +967,7 @@ func _layout_gesture() -> void:
 		_gesture.gate = func() -> bool:
 			return board.playing and not board.is_paused
 		deck.add_sibling(_gesture)
+		touch.visible = true  # 데스크톱 모바일 흉내(`--mobile`)에서도 마우스로 해 본다
 	_gesture.position = deck.position
 	_gesture.size = deck.size - Vector2(0.0, _safe.y)
 	if is_instance_valid(_skip_btn) and not _gesture.blockers.has(_skip_btn):

@@ -237,6 +237,51 @@ func _test_gesture() -> void:
 	_check("slid-in finger moves", Input.is_action_pressed("move_right"))
 	await _lift()
 	_log.clear()
+	# PC 마우스: 왼쪽 버튼 끌기 = 손가락. 터치가 흉내 낸 마우스는 무시한다
+	_log.clear()
+	_seen.clear()
+	_g.test_now += 1.0
+	_mouse_btn(true, _base)
+	await _frames(1)
+	for i in 4:
+		_g.test_now += 0.05
+		_mouse_move(_base + Vector2(15.0 * (i + 1), 0.0), true)
+		await _frames(1)
+	_check("mouse drag moves", Input.is_action_pressed("move_right"))
+	for i in 6:
+		_g.test_now += 1.0 / 60.0
+		_mouse_move(_base + Vector2(60.0, -22.0 * (i + 1)), true)
+		await _frames(1)
+	_g.test_now += 0.1
+	_mouse_btn(false, _base + Vector2(60.0, -132.0))
+	await _frames(8)
+	_expect("mouse flick up jumps", ["jump"])
+	_check("mouse release stops", not Input.is_action_pressed("move_right"))
+	_g.test_now += 1.0
+	_mouse_btn(true, _base)
+	await _frames(1)
+	_g.test_now += 0.08
+	_mouse_btn(false, _base)
+	await _frames(8)
+	_expect("mouse click rotates", ["rotate_cw"])
+	_g.test_now += 1.0
+	_mouse_move(_base + Vector2(200.0, 0.0), false)
+	await _frames(2)
+	_check("hover does nothing", _g._main == -1 and not Input.is_action_pressed("move_right"))
+	_mouse_btn(true, _base, MOUSE_BUTTON_RIGHT)
+	await _frames(1)
+	_check("right button ignored", _g._main == -1)
+	_mouse_btn(false, _base, MOUSE_BUTTON_RIGHT)
+	# 폰: 터치 하나가 마우스로도 한 번 더 온다 → 회전은 한 번
+	_seen.clear()
+	await _start()
+	_mouse_btn(true, _base, MOUSE_BUTTON_LEFT, InputEvent.DEVICE_ID_EMULATION)
+	await _frames(1)
+	_check("emulated mouse is not a finger", _g._fingers.size() == 1)
+	_mouse_btn(false, _base, MOUSE_BUTTON_LEFT, InputEvent.DEVICE_ID_EMULATION)
+	await _lift()
+	_expect("touch + emulated mouse = one rotate", ["rotate_cw"])
+	_check("game saw one rotate", int(_seen.get("rotate_cw", 0)) == 1)
 	# 톡
 	_seen.clear()
 	await _start()
@@ -397,6 +442,23 @@ func _touch(idx: int, pressed: bool, at: Vector2) -> void:
 	ev.index = idx
 	ev.pressed = pressed
 	ev.position = at
+	get_viewport().push_input(ev, true)
+
+
+func _mouse_btn(pressed: bool, at: Vector2, button := MOUSE_BUTTON_LEFT, device := 0) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.device = device
+	ev.button_index = button
+	ev.pressed = pressed
+	ev.position = at
+	ev.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed and button == MOUSE_BUTTON_LEFT else 0
+	get_viewport().push_input(ev, true)
+
+
+func _mouse_move(at: Vector2, held: bool) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = at
+	ev.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
 	get_viewport().push_input(ev, true)
 
 

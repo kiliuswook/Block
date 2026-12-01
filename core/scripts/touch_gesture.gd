@@ -15,6 +15,7 @@ const UiKit := preload("res://core/scripts/ui_kit.gd")
 const MOVE := {-1: "move_left", 1: "move_right"}
 const FLASH_TIME := 0.3
 const MIN_DT := 1.0 / 120.0
+const MOUSE := -100  # 마우스 왼쪽 버튼이 차지하는 손가락 번호 (PC에서 미리 해 보기)
 
 @export_group("이동")
 ## 기준점에서 이만큼 옆으로 밀면 이동을 누른다 (px)
@@ -146,13 +147,39 @@ func _input(event: InputEvent) -> void:
 				_begin(t.index, t.position)
 		elif _fingers.has(t.index):
 			_end(t.index, t.position, t.canceled)
-	elif event is InputEventScreenDrag and is_visible_in_tree():
-		if _fingers.has(event.index):
-			_move(event.index, event.position)
-		elif _hit(event.position):
-			# 덱 바로 위(우물)에서 시작해 미끄러져 들어온 손가락도 받는다 (톡은 아니다).
-			_begin(event.index, event.position)
-			(_fingers[event.index] as Finger).acted = true
+	elif event is InputEventScreenDrag:
+		_drag(event.index, event.position)
+	elif event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
+		_mouse(event as InputEventMouse)
+
+
+## PC에서는 마우스 왼쪽 버튼이 손가락 하나다. 폰의 터치는 마우스 이벤트로도 한 번 더 오지만
+## (emulate_mouse_from_touch, DEVICE_ID_EMULATION) 위에서 걸러서 두 번 먹지 않는다.
+func _mouse(event: InputEventMouse) -> void:
+	var mb := event as InputEventMouseButton
+	if mb != null:
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mb.pressed:
+			if is_visible_in_tree() and _hit(mb.position):
+				_begin(MOUSE, mb.position)
+		elif _fingers.has(MOUSE):
+			_end(MOUSE, mb.position)
+	elif event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		_drag(MOUSE, event.position)
+	elif _fingers.has(MOUSE):
+		_end(MOUSE, event.position, true)  # 창 밖에서 뗀 것을 놓쳤다
+
+
+func _drag(index: int, p: Vector2) -> void:
+	if not is_visible_in_tree():
+		return
+	if _fingers.has(index):
+		_move(index, p)
+	elif _hit(p):
+		# 덱 바로 위(우물)에서 시작해 미끄러져 들어온 손가락도 받는다 (톡은 아니다).
+		_begin(index, p)
+		(_fingers[index] as Finger).acted = true
 
 
 func _hit(p: Vector2) -> bool:
