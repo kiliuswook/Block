@@ -168,6 +168,8 @@ var parts_owned: Dictionary = {}
 var custom_slots: int = 1
 ## 타이틀 화면에 앉는 대표 캐릭터 ("" = 지금 고른 냥이를 따라간다).
 var feature_cat: String = ""
+## 뽑기 시작 연출(5초)을 마지막으로 튼 날 (로컬 날짜) — 하루 첫 뽑기에만 튼다.
+var gacha_intro_day: String = ""
 var last_daily: String = ""  # date the daily first-run double-gold was claimed
 var locale: String = ""  # chosen UI language ("" = follow the system locale)
 # Volume settings (linear 0..1) — applied to the audio buses by the Sfx autoload.
@@ -312,6 +314,7 @@ func reset_all() -> void:
 	custom_slots = 1
 	feature_cat = ""
 	last_daily = ""
+	gacha_intro_day = ""
 	save_game()
 
 
@@ -400,6 +403,16 @@ func claim_daily_bonus() -> bool:
 	if last_daily == today:
 		return false
 	last_daily = today
+	save_game()
+	return true
+
+
+## 오늘 첫 뽑기인가 — 그날 한 번만 true (뽑기 시작 연출 5초를 튼다).
+func claim_gacha_intro() -> bool:
+	var today := Time.get_date_string_from_system()
+	if gacha_intro_day == today:
+		return false
+	gacha_intro_day = today
 	save_game()
 	return true
 
@@ -1094,6 +1107,7 @@ func save_dict() -> Dictionary:
 		"custom_slots": custom_slots,
 		"feature_cat": feature_cat,
 		"last_daily": last_daily,
+		"gacha_intro_day": gacha_intro_day,
 		"locale": locale,
 		"vol_master": vol_master,
 		"vol_bgm": vol_bgm,
@@ -1227,6 +1241,7 @@ func load_game() -> void:
 		if feature_cat != "" and not has_cat(feature_cat):
 			feature_cat = ""  # 저장 이후 사라진 냥이
 		last_daily = str(data.get("last_daily", ""))
+		gacha_intro_day = str(data.get("gacha_intro_day", ""))
 		locale = str(data.get("locale", ""))
 		vol_master = clampf(float(data.get("vol_master", 1.0)), 0.0, 1.0)
 		vol_bgm = clampf(float(data.get("vol_bgm", 0.8)), 0.0, 1.0)
