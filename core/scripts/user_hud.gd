@@ -20,6 +20,7 @@ signal plus_pressed(kind: String)  # 재화 알약의 [+] ("gold" / "cans") — 
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const CatSprite := preload("res://core/scripts/cat_sprite.gd")
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 
 const CARD := Vector2(390.0, 118.0)  # Lv 카드
 const MARGIN := Vector2(52.0, 40.0)  # 화면 가장자리에서
@@ -52,6 +53,7 @@ var _placed := Vector2.INF
 var _card: Control
 var _wallet: Control
 var _gear: Button
+var _card_hit: Button  # 세로 화면 — Lv 카드 전체가 ⚙ 몫을 한다 (38px 버튼은 손가락에 너무 작다)
 var _plus_gold: Button
 var _plus_can: Button
 
@@ -87,6 +89,15 @@ func _ready() -> void:
 		UiKit.draw_tex(gear_face, "gear.svg", Rect2(6.0, 6.0, 26.0, 26.0)))
 	_gear.add_child(gear_face)
 	_card.add_child(_gear)
+	_card_hit = Button.new()
+	_card_hit.flat = true
+	_card_hit.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed"]:
+		_card_hit.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	_card_hit.pressed.connect(func() -> void:
+		Sfx.play("click")
+		gear_pressed.emit())
+	_card.add_child(_card_hit)
 	_wallet = Control.new()
 	_wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wallet.draw.connect(_draw_wallet)
@@ -133,10 +144,13 @@ func _layout() -> void:
 	if not is_instance_valid(_card):
 		return
 	var vp := get_viewport().get_visible_rect().size
+	var top := MARGIN.y + ScreenFit.safe(self).x
 	var w := minf(CARD.x, vp.x - MARGIN.x * 2.0)
 	_card.size = Vector2(w, CARD.y)
 	_card.position = Vector2(
-			vp.x - w - MARGIN.x if align_right else MARGIN.x, MARGIN.y)
+			vp.x - w - MARGIN.x if align_right else MARGIN.x, top)
+	_card_hit.visible = vp.y > vp.x and _placed == Vector2.INF
+	_card_hit.size = _card.size
 	if _placed != Vector2.INF:
 		_card.position = _placed
 	_gear.position = Vector2(w - 16.0 - 38.0, 16.0)  # 이름 오른쪽 끝 자리 — 그릴 때 이름 옆으로 옮긴다
@@ -147,11 +161,15 @@ func _layout() -> void:
 	var right := vp.x - MARGIN.x
 	if header == "page":
 		right -= BACK_W + HEADER_GAP
-	_wallet.position = Vector2(right - pw, MARGIN.y + (CARD.y - PILL_H) / 2.0)
+	_wallet.position = Vector2(right - pw, top + (CARD.y - PILL_H) / 2.0)
 	if vp.y > vp.x:
-		# 세로 화면은 폭이 모자라 Lv 카드 아래 줄에 오른쪽 정렬로 내려간다.
-		_wallet.position = Vector2(vp.x - MARGIN.x + 28.0 - pw, MARGIN.y + CARD.y + 10.0)
-		if header == "page":
+		# 세로 화면도 들어가면 Lv 카드와 같은 줄 오른쪽에 둔다(메뉴·페이지에서 자리가 안 바뀐다).
+		# 금액이 길어 카드와 부딪치면 아랫줄로 내려간다.
+		_wallet.position.x = vp.x - 24.0 - pw
+		var one_row := _wallet.position.x >= MARGIN.x + w + 12.0
+		if not one_row:
+			_wallet.position = Vector2(vp.x - MARGIN.x + 28.0 - pw, top + CARD.y + 10.0)
+		if header == "page" and not one_row:
 			# 같은 줄 오른쪽 끝에 `뒤로가기`가 선다 — 그 왼쪽에서 멈춘다(덮으면 못 누른다).
 			_wallet.position.x = maxf(8.0, vp.x - MARGIN.x - BACK_W - 12.0 - pw)
 		if _placed != Vector2.INF:

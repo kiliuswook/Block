@@ -10,6 +10,7 @@ const BAR_H := 16.0
 const CAPTION_H := 24.0
 const TRACK := Color("ededed")
 
+var caption_size := 16  # 세로 화면은 키운다
 var gauge := 0.0  # 0..1 — 다음 러시까지
 var time_left := 0.0  # 발동 중 남은 시간 (초, 0 = 꺼짐)
 var full_time := 1.0  # 발동 지속 시간 — 바의 기준
@@ -47,7 +48,8 @@ func _draw() -> void:
 	var col := UiKit.GOLD if on else UiKit.LABEL
 	if on:
 		col.a = 0.65 + 0.35 * sin(_pulse * 9.0)
-	UiKit.text(self, label.to_upper(), Vector2(0.0, CAPTION_H - 8.0), 16, col, true)
+	UiKit.text(self, label.to_upper(), Vector2(0.0, CAPTION_H - 8.0), caption_size, col,
+			true, 0, size.x)
 	var track := Rect2(0.0, CAPTION_H + 2.0, size.x, BAR_H)
 	UiKit.round_rect(self, track, TRACK, int(BAR_H / 2.0))
 	var fill := clampf(time_left / full_time, 0.0, 1.0) if on else gauge

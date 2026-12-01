@@ -28,6 +28,7 @@ const XP_FILL := 1.1
 
 var hud: CanvasLayer  # 상단 유저 HUD (main이 물려 준다 — 없으면 게이지만 돈다)
 
+var _up := false  # 세로 화면
 var _panel: PanelContainer
 var _title: Label
 var _record_label: Label
@@ -84,6 +85,15 @@ func _ready() -> void:
 	box.content_margin_bottom = 30.0
 	_panel.add_theme_stylebox_override("panel", box)
 	center.add_child(_panel)
+	var vp := get_viewport_rect().size
+	if vp.y > vp.x:
+		# 세로 화면은 PC 크기 카드를 통째로 키운다 (폰에서 글자·버튼이 작아진다).
+		var k := minf((vp.x - 64.0) / 850.0, 1.3)
+		# (컨테이너는 자식의 scale을 1로 되돌리므로 카드가 아니라 컨테이너를 키운다.)
+		center.scale = Vector2(k, k)
+		_up = true
+		center.resized.connect(func() -> void: center.pivot_offset = center.size / 2.0)
+		center.pivot_offset = center.size / 2.0
 
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -95,6 +105,8 @@ func _ready() -> void:
 	_title.text = tr("POP_DEAD_TITLE")
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.label(_title, 44, UiKit.BROWN, true)
+	if _up:
+		_title.clip_text = true
 	v.add_child(_title)
 
 	# 쓰러진 큐브 냥이 유령 (피그마 그림).
@@ -115,6 +127,7 @@ func _ready() -> void:
 	_record_label.text = tr("POP_NEW_RECORD")
 	_record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.label(_record_label, 26, GOLD, true)
+	_record_label.clip_text = _up
 	_record_label.visible = false
 	v.add_child(_record_label)
 
@@ -488,6 +501,9 @@ func _open_levelup() -> void:
 	var card := Vector2(850.0, 770.0)
 	_lvup_face.position = ((vp - card) / 2.0).floor()
 	_lvup_face.size = card
+	if vp.y > vp.x:
+		_lvup_face.pivot_offset = card / 2.0
+		_lvup_face.scale = Vector2.ONE * minf((vp.x - 64.0) / card.x, 1.3)
 	var ok: Button = _lvup.get_meta("ok")
 	ok.position = Vector2((card.x - ok.size.x) / 2.0, card.y - 30.0 - ok.size.y)
 	_lvup.visible = true
@@ -541,6 +557,7 @@ func _spacer(h: float) -> Control:
 func _make_button(label: String, primary: bool) -> Button:
 	var b := Button.new()
 	b.text = label
+	b.clip_text = true  # 긴 번역이 카드를 넓히지 않게
 	b.pressed.connect(func() -> void: Sfx.play("click"))
 	b.custom_minimum_size = Vector2(380.0, 70.0)
 	if primary:

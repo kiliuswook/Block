@@ -302,6 +302,18 @@ func _build_sounds() -> void:
 	b = _buf(0.12)
 	_add_tone(b, 0.0, 0.12, 620.0, 420.0, 0.2, TRIANGLE)
 	_sounds["pause"] = _wav(b)
+	# 뽑기: 손잡이 걸림(드르륵 탁) · 캡슐 열림(뽁) · 냥이 등장(반짝).
+	b = _buf(0.22)
+	for i in 4:
+		_add_tone(b, i * 0.035, 0.03, 0.0, 0.0, 0.16, NOISE, 2.0)
+		_add_tone(b, i * 0.035, 0.03, 340.0 + i * 50.0, 260.0, 0.16, SQUARE, 1.5)
+	_add_tone(b, 0.15, 0.07, 190.0, 90.0, 0.4, SINE)
+	_sounds["crank"] = _wav(b)
+	b = _buf(0.14)
+	_add_tone(b, 0.0, 0.10, 300.0, 1150.0, 0.3, SINE, 0.8)
+	_add_tone(b, 0.0, 0.04, 0.0, 0.0, 0.14, NOISE, 2.0)
+	_sounds["capsule"] = _wav(b)
+	_sounds["reveal"] = _jingle([1046.5, 1318.5, 1568.0, 2093.0], 0.055, TRIANGLE, 0.2, 4.0)
 
 
 # --- BGM ----------------------------------------------------------------------

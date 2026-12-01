@@ -16,7 +16,11 @@ const CAT_CUSTOMIZER := preload("res://core/scripts/cat_customizer.gd")
 const CatSprite := preload("res://core/scripts/cat_sprite.gd")
 const MODE_DEMO := preload("res://core/scripts/mode_demo.gd")
 const TitleLogo := preload("res://core/scripts/title_logo.gd")
+const GachaMachine := preload("res://core/scripts/gacha_machine.gd")
+const GachaShow := preload("res://core/scripts/gacha_show.gd")
 ## [개발용 · 출시 빌드에서 제거] 업적·리더보드를 눈으로 확인하는 임시 패널.
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
+const DRAG_SCROLL := preload("res://core/scripts/drag_scroll.gd")
 const DEV_PANEL := preload("res://core/scripts/dev_panel.gd")
 const TILE_SIZE := Vector2(195.0, 190.0)  # 캐릭터 격자 타일 (피그마 cat list 195×190)
 const TILE_GAP := 20.0
@@ -27,6 +31,8 @@ const PAGE_MARGIN := 52.0
 const PAGE_HEAD_H := 188.0  # 본문이 시작하는 y (헤더 40~158 + 간격 30)
 const PAGE_HUD_DROP := 118.0  # 세로 화면은 헤더를 HUD 아래로 (예전 규칙 유지)
 const BACK_BTN := Vector2(241.0, 71.0)  # 피그마 btn_normal 241×78 (얼굴 71 + 두께 7)
+const BACK_BTN_V := Vector2(241.0, 84.0)  # 세로 화면 — 손가락으로 누르기 좋게
+const POPUP_SCALE_V := 1.45  # 세로 화면 팝업을 통째로 키우는 상한
 ## 캐릭터 페이지: 탭 두 장 + 흰 본문 카드, 본문은 왼쪽(상세)·오른쪽(격자/꾸미기).
 const CHAR_TAB_H := 60.0
 const CHAR_TAB_GAP := 8.0
@@ -38,6 +44,7 @@ const CHAR_KEY_GAP := 20.0
 const CHAR_PAD := 40.0  # 왼쪽 상세 칸 안쪽 여백 (피그마 p-40)
 const CHAR_LEFT_RATIO := 0.497  # 가로: 왼쪽 상세가 차지하는 폭 비율 (디자인 904/1816)
 const CHAR_LEFT_RATIO_V := 0.55
+const CHAR_MINE_H_V := 690.0  # 세로 화면 나만의 냥이 프리뷰 + 슬롯 줄 높이
 const CHAR_GRID_COLS := 4
 const CHAR_SCROLL_W := 20.0
 const CHAR_SLOT_GAP := 16.0
@@ -60,11 +67,9 @@ const SHOP_STEP_Y := 619.0  # 개수 스테퍼 윗변
 const SHOP_DRAW_Y := 709.0  # 뽑기 버튼 윗변 (얼굴 84 + 두께 7)
 const SHOP_PICK_PANEL_H := 375.2  # 선택 열의 기계 판 높이 (아래는 냥이 줄)
 const SHOP_TAB_H := 84.0  # 세로 화면의 열 탭
-## 기계 판 안 기계 그림 자리 · 기계 속 캡슐 묶음 자리 (판 좌표, 피그마 값).
+## 기계 판 안 기계 그림 자리 (판 좌표, 피그마 값). 통 속 캡슐은 gacha_machine.gd 가 그린다.
 const GACHA_MACHINE_RECT := [Rect2(136.5, 64.0, 270.0, 431.0), Rect2(136.0, 31.0, 270.0, 442.0),
 		Rect2(136.5, 62.0, 270.0, 435.0)]
-const GACHA_CAPS_RECT := [Rect2(162.0, 141.0, 212.31, 202.1), Rect2(154.0, 123.0, 235.07, 194.51),
-		Rect2(166.5, 157.68, 215.77, 179.61)]
 ## 뽑기 결과 연출 타이밍 (초) — 닫힌 캡슐이 하나씩 떨어져 트레이에 앉고(STEP 간격, FALL),
 ## 다 앉으면 HOLD 뒤에 OPEN_STEP 간격으로 차례로 열린다(OPEN).
 const CAPSULE_STEP := 0.07
@@ -72,6 +77,8 @@ const CAPSULE_FALL := 0.34
 const CAPSULE_HOLD := 0.3
 const CAPSULE_OPEN_STEP := 0.12
 const CAPSULE_OPEN := 0.3
+const CAPSULE_LUCKY_HOLD := 0.7  # 등급이 오르는 캡슐은 맨 뒤에, 이만큼 뜸을 들이고 열린다
+const CAPSULE_TAIL := 1.1  # 다 열린 뒤 여운 (해금 팝업이 뜨기까지)
 ## 선택뽑기 캐릭터 팝업 (피그마 93:5148) — 팝업 크기 · 격자 카드 높이 · 고른 냥이 카드 높이.
 const PICK_POP := Vector2(1000.0, 850.0)
 const PICK_CHIP_H := 188.0
@@ -95,6 +102,7 @@ const RESULT_CAP_COLORS := [["red", "fb1e2c"], ["orange", "fd831c"], ["blue", "1
 # 레이아웃은 뷰포트 크기 기준으로 계산 — 모바일(세로 1080×1920)도 같은 코드를 쓴다.
 var vw := 1920.0
 var vh := 1080.0
+var sa := Vector2.ZERO  # 위·아래 안전 여백 (노치·홈 인디케이터, 세로 화면만)
 var max_tiles_per_row := 99  # 모바일 타이틀이 줄바꿈을 위해 줄인다
 var main_scene := "res://core/scenes/main.tscn"  # 플랫폼 타이틀이 교체 가능
 
@@ -112,6 +120,12 @@ var _gacha: Control  # 상점 페이지
 var _gacha_cols: Array[Dictionary] = []
 var _gacha_hover := -1  # 마우스가 올라간 뽑기 열 (피그마 UI kit Component 24 호버) — 없으면 -1
 var _gacha_machines: Array[Control] = []
+var _gacha_rigs: Array = []  # 열마다 기계 한 대 (GachaMachine — 통 속 캡슐·손잡이)
+var _gacha_show: Control  # 뽑기 진행 연출 (GachaShow)
+var _open_rank: Array[int] = []  # 결과 트레이에서 캡슐이 열리는 차례 (등급 상승이 맨 뒤)
+var _open_seen := 0  # 여는 소리를 낸 캡슐 수
+var _fall_seen := 0
+var _pull_toast: Array = []  # 연출이 끝난 뒤에 띄울 한 줄 [문구, 색]
 var _gacha_n: Array[int] = [1, 1, 1]  # 열마다 뽑을 개수 [랜덤, 선택, 캔]
 var _gacha_tab := 0  # 세로 화면에서 펼친 열
 var _gacha_tabs: Array[Button] = []
@@ -130,6 +144,8 @@ var _unlock_pop: Control
 var _unlock_queue: Array[Dictionary] = []
 var _unlock_at := 0
 var _unlock_face: Control
+var _unlock_cat: Control  # 실루엣 → 제 색 (modulate)
+var _unlock_t := 0.0
 var _unlock_btn: Button
 var _unlock_go: Button  # 캐릭터 선택으로
 var _modes: Control  # PLAY로 여는 모드 선택 페이지
@@ -190,6 +206,10 @@ func _ready() -> void:
 	preload("res://core/scripts/boot.gd").dev_platform = ""
 	vw = get_viewport_rect().size.x
 	vh = get_viewport_rect().size.y
+	sa = ScreenFit.safe(self)
+	var drag := DRAG_SCROLL.new()
+	drag.name = "DragScroll"
+	add_child(drag)
 	UiKit.apply_theme($UI)
 	Achv.check()
 	Account.sync()
@@ -288,9 +308,12 @@ func _dismiss_splash() -> void:
 ## 화면 비율(가로/세로)에 따라 무대·메뉴 자리를 정한다.
 func _compute_layout() -> void:
 	if vh > vw:  # 모바일 세로
-		_cat_anchor = Vector2(vw / 2.0, vh * 0.40)
-		_cat_size = vw * 0.30
-		_stage = Rect2(0.0, vh * 0.24, vw, vh * 0.28)
+		# 냥이는 유저 HUD와 플레이 버튼 사이를 채우고, 앞발이 버튼 윗변에 걸친다(가로와 같게).
+		var top := sa.x + 200.0
+		var bottom := _play_rect().position.y
+		_stage = Rect2(0.0, top, vw, bottom - top)
+		_cat_size = minf(vw * 0.46, (bottom - top) * 0.56)
+		_cat_anchor = Vector2(vw / 2.0, bottom - _cat_size * 0.52)
 	else:
 		# 피그마 "선택"(116:4800): 냥이 그림 304×346이 플레이 버튼 위 가운데
 		# (x 537~841, y 324~670) — 앞발이 버튼 윗변에 살짝 걸친다.
@@ -303,8 +326,13 @@ func _compute_layout() -> void:
 ## 플레이 버튼 자리.
 func _play_rect() -> Rect2:
 	if vh > vw:
-		var w := minf(vw - 120.0, 750.0)
-		return Rect2((vw - w) / 2.0, vh * 0.55, w, 140.0)
+		# 메뉴 묶음(플레이 + CTA)을 화면 아래쪽에 — 길쭉한 폰에서 엄지가 닿는 자리.
+		var w := minf(vw - 120.0, 820.0)
+		var n := 4 + extra_menu_cards().size()
+		var group := 160.0 + n * _cta_pitch()
+		var low := vh - sa.y - 150.0 - group
+		return Rect2((vw - w) / 2.0, lerpf(vh * 0.55, low, 0.6) if low > vh * 0.55 else low,
+				w, 140.0)
 	# 피그마: 가운데 정렬된 줄(플레이 750 + 간격 100 + CTA 443) — 플레이 얼굴 750×157, y 654.
 	var k := vh / 1080.0
 	return Rect2(vw / 2.0 - 646.5 * k, 654.0 * k, 750.0 * k, 157.0 * k)
@@ -313,8 +341,8 @@ func _play_rect() -> Rect2:
 ## CTA 열의 좌상단·폭.
 func _cta_rect() -> Rect2:
 	if vh > vw:
-		var w := minf(vw - 120.0, 750.0)
-		return Rect2((vw - w) / 2.0, vh * 0.55 + 160.0, w, vh * 0.4)
+		var pr := _play_rect()
+		return Rect2(pr.position.x, pr.position.y + 160.0, pr.size.x, vh * 0.4)
 	# CTA 열: x = 줄 왼쪽 + 750 + 100, y 332. 버튼 얼굴 443×105(+두께 10), 간격 12.
 	var k := vh / 1080.0
 	return Rect2(vw / 2.0 + 203.5 * k, 332.0 * k, 443.0 * k, (115.0 * 4.0 + 12.0 * 3.0) * k)
@@ -393,11 +421,14 @@ func _build_mode_select() -> void:
 	# 커서가 올라간 카드가 "선택"(흰 판 · 남색 미리보기 · 초록 버튼), 나머지는
 	# "비선택"(연하늘 판 · 회색 미리보기 · 회색 버튼)이다. 모드 설명 줄은 디자인에 없다.
 	var portrait := vh > vw
-	var k := vh / 1080.0 if not portrait else 1.0
+	var k := vh / 1080.0
 	var card := Vector2(620.0, 940.0) * k
 	var gap := 30.0 * k
 	if portrait:
-		card = Vector2(minf(vw - 100.0, 680.0), (vh - PAGE_HEAD_H - _page_drop() - 90.0) / 2.0)
+		# 카드 높이를 화면에 맞추고 폭도 같이 키운다 (긴 폰·태블릿에서 좁은 기둥이 되지 않게).
+		card.y = (vh - sa.y - PAGE_HEAD_H - _page_drop() - 80.0) / 2.0
+		card.x = minf(vw - 100.0, maxf(680.0, card.y * 0.95))
+		k = minf(card.x / 620.0, 1.3)
 	var entries := [
 		[classic_btn, classic_desc, "MODE_CLASSIC", GameState.MODE_CLASSIC],
 		[endless_btn, endless_desc, "MODE_ENDLESS", GameState.MODE_ENDLESS],
@@ -409,7 +440,8 @@ func _build_mode_select() -> void:
 				8.0 * k + (vh - 8.0 * k - card.y) / 2.0)
 		if portrait:
 			at = Vector2((vw - card.x) / 2.0,
-					PAGE_HEAD_H + _page_drop() + i * (card.y + 30.0))
+					PAGE_HEAD_H + _page_drop() + i * (card.y + gap))
+			gap = 30.0
 		var c := Control.new()
 		c.position = at
 		c.size = card
@@ -495,7 +527,7 @@ func _make_page(on_back: Callable) -> Control:
 	_flow_bgs.append(bg)
 	var back := Button.new()
 	back.text = tr("SET_BACK_FULL")
-	back.size = BACK_BTN
+	back.size = BACK_BTN_V if vh > vw else BACK_BTN
 	# 피그마 헤더 줄: x 51.5 + 1817 - 241, y 40 + (118 - 78) / 2 = 60.
 	back.position = Vector2(vw - BACK_BTN.x - PAGE_MARGIN, 60.0 + _page_drop())
 	UiKit.btn_normal(back, 30)
@@ -597,6 +629,11 @@ func _make_overlay(title_text: String, on_close: Callable,
 	card.position = ((Vector2(vw, vh) - Vector2(pw, ph)) / 2.0).floor()
 	card.size = Vector2(pw, ph)
 	card.add_theme_stylebox_override("panel", UiKit.card_box(UiKit.WHITE, 20))
+	if vh > vw:
+		# 팝업은 PC 크기로 짓고 통째로 키운다 — 폰에서 글자·버튼이 너무 작아지지 않게.
+		card.pivot_offset = card.size / 2.0
+		card.scale = Vector2.ONE * clampf(minf((vw - 56.0) / pw,
+				(vh - sa.x - sa.y - 120.0) / ph), 1.0, POPUP_SCALE_V)
 	root.add_child(card)
 	var head := Label.new()  # 피그마 팝업 제목: 50 · #2e1d00
 	head.text = title_text
@@ -657,6 +694,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _nick_pop and _nick_pop.visible:
 		if esc:
 			_nick_pop.visible = false
+		return
+	if _gacha_show and _gacha_show.visible:
+		if esc:
+			_gacha_show.skip()
+		elif event.is_action_pressed("ui_accept"):
+			_gacha_show.tap()
 		return
 	if _unlock_pop and _unlock_pop.visible:
 		if esc:
@@ -734,7 +777,13 @@ func _build_gacha() -> void:
 			_gacha.add_child(tab)
 			_gacha_tabs.append(tab)
 		top += SHOP_TAB_H + 16.0
-		var s := minf((vw - PAGE_MARGIN * 2.0) / SHOP_COL.x, (vh - top - 40.0) / SHOP_COL.y)
+		var room := vh - sa.y - top - 40.0
+		var s := minf((vw - PAGE_MARGIN * 2.0) / SHOP_COL.x, room / SHOP_COL.y)
+		# 길쭉한 폰은 높이가 남는다 — 탭과 카드를 같이 내려 뽑기 버튼이 엄지 가까이 온다.
+		var drop := maxf(0.0, room - SHOP_COL.y * s) * 0.45
+		top += drop
+		for tab in _gacha_tabs:
+			tab.position.y += drop
 		for i in cols:
 			_build_gacha_col(_gacha, i, Vector2((vw - SHOP_COL.x * s) / 2.0, top), s)
 		_set_gacha_tab(_gacha_tab)
@@ -749,11 +798,14 @@ func _build_gacha() -> void:
 	_build_gacha_pick_ui(true)
 	_build_gacha_result()
 	_build_unlock_pop()
+	_build_gacha_show()
 	_refresh_gacha()
 
 
 ## 세로 화면 — 탭을 누르면 그 열 카드만 보인다.
 func _set_gacha_tab(i: int) -> void:
+	if i != _gacha_tab:
+		_gacha_rigs[i].kick(0.45)
 	_gacha_tab = i
 	for j in _gacha_tabs.size():
 		UiKit.btn_tab(_gacha_tabs[j], j == i, UiKit.YELLOW, 28, 16, false)
@@ -790,6 +842,7 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	machine.draw.connect(func() -> void: _draw_machine(machine, mode))
 	panel.add_child(machine)
 	_gacha_machines.append(machine)
+	_gacha_rigs.append(GachaMachine.new(mode))
 	if mode == GameState.GACHA_CAN:
 		# 피그마 고급 열에는 고르기 줄이 없다 — 기계 판을 누르면 유니크 냥이를 고른다.
 		var pick_b := Button.new()
@@ -916,11 +969,17 @@ func _style_draw_btn(b: Button, sold_out: bool) -> void:
 ## 기계 판 — 회색(고급 열은 연보라) 둥근 판. 기계 그림은 자식 Control이 그린다.
 func _draw_gacha_panel(ci: Control, mode: int) -> void:
 	var can_col := mode == GameState.GACHA_CAN
-	if mode == _gacha_hover:
+	# 세로(터치)는 올릴 마우스가 없다 — 펼친 열은 늘 빛살 판이다.
+	if mode == _gacha_hover or not _gacha_tabs.is_empty():
 		_draw_gacha_panel_hover(ci, mode)
-		return
-	UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size),
-			UiKit.LAVENDER if can_col else Color("f0f0f0"), 20)
+	else:
+		UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size),
+				UiKit.LAVENDER if can_col else Color("f0f0f0"), 20)
+	# 바닥 그림자 — 기계가 판 위에 떠 보이지 않게.
+	var mach: Rect2 = GACHA_MACHINE_RECT[mode]
+	if mach.end.y < ci.size.y:
+		GachaShow.oval(ci, Vector2(mach.get_center().x, mach.end.y - 5.0),
+				Vector2(mach.size.x * 0.56, 17.0), Color(UiKit.INK, 0.13))
 
 
 ## 피그마 UI kit "Component 24" 호버 판 (일반_호버 · 선택뽑기_호버 · 고급_호버):
@@ -971,7 +1030,8 @@ static func _round_rect_poly(r: Rect2, rad: float) -> PackedVector2Array:
 ## 마우스가 올라간 뽑기 열을 찾아 판을 다시 그린다. 팝업(선택·결과)이 떠 있으면 호버 없음.
 func _update_gacha_hover() -> void:
 	var h := -1
-	var blocked := (_gacha_result != null and _gacha_result.visible) \
+	var blocked := (_gacha_show != null and _gacha_show.visible) \
+			or (_gacha_result != null and _gacha_result.visible) \
 			or (_gacha_pick_ui != null and _gacha_pick_ui.is_visible_in_tree()) \
 			or (_gacha_can_ui != null and _gacha_can_ui.is_visible_in_tree())
 	if not blocked:
@@ -984,6 +1044,8 @@ func _update_gacha_hover() -> void:
 	if h == _gacha_hover:
 		return
 	_gacha_hover = h
+	if h >= 0 and _gacha_tabs.is_empty():
+		_gacha_rigs[h].kick(0.45)
 	for c: Dictionary in _gacha_cols:
 		(c.panel as Control).queue_redraw()
 
@@ -1385,9 +1447,9 @@ func _on_gacha(mode: int) -> void:
 				else "SHOP_NO_GOLD"), Color(1.0, 0.55, 0.5))
 		return
 	_last_pull = pull
+	_plan_open_order()
 	_pull_t = 0.0
-	_pull_anim = true
-	_open_gacha_result()
+	_pull_anim = false
 	_unlock_queue.clear()
 	_unlock_at = 0
 	var announced := false
@@ -1400,42 +1462,71 @@ func _on_gacha(mode: int) -> void:
 		if announced:
 			continue
 		var cat_name := tr(str(GameState.get_cat(id).name))
-		Sfx.play("record")
-		_show_toast(tr("CHAR_RECRUITED").format({"name": cat_name}) if grade == 1
-				else tr("KEYCAP_GRADE_UP").format({"name": cat_name, "grade": grade}),
-				CREAM)
+		_pull_toast = [tr("CHAR_RECRUITED").format({"name": cat_name}) if grade == 1
+				else tr("KEYCAP_GRADE_UP").format({"name": cat_name, "grade": grade}), CREAM]
 		announced = true
 	if not announced:
 		var last: Dictionary = pull[-1]
 		var cat_name := tr(str(GameState.get_cat(str(last.cat)).name))
-		Sfx.play("buy")
-		_show_toast(tr("KEYCAP_NEW").format(
-				{"name": cat_name, "letter": str(last.letter)}), GOLD_COL)
+		_pull_toast = [tr("KEYCAP_NEW").format(
+				{"name": cat_name, "letter": str(last.letter)}), GOLD_COL]
 	_refresh_gacha()
 	_refresh_currency()
 	_refresh_tiles()
 	if _keycap_dex.visible:
 		_refresh_keycap_dex()
+	# 재화·키캡은 이미 저장됐다 — 여기부터는 보여 주기만 한다 (언제 건너뛰어도 안전).
+	var m: Control = _gacha_machines[mode]
+	var to := _gacha_show.get_global_transform().affine_inverse() * m.get_global_transform()
+	_raise(_gacha_show)
+	_gacha_show.play(pull, mode, Rect2(to * Vector2.ZERO, m.size * to.get_scale()))
+
+
+## 뽑기 진행 연출 — 한 장은 연출 안에서 냥이까지 만나고 끝, 여러 장은 결과 트레이로 잇는다.
+func _build_gacha_show() -> void:
+	_gacha_show = GachaShow.new()
+	$UI.add_child(_gacha_show)
+	_overlays.append(_gacha_show)
+	_gacha_show.finished.connect(_on_gacha_show_done)
+
+
+func _on_gacha_show_done() -> void:
+	if _last_pull.size() > 1:
+		_pull_anim = true
+		_open_gacha_result()
+		return
+	_end_pull()
+
+
+## 연출이 다 끝났다 — 등급이 올랐으면 해금 팝업, 아니면 한 줄 알림.
+func _end_pull() -> void:
+	_pull_anim = false
+	if _unlock_queue.is_empty() and not _pull_toast.is_empty():
+		_show_toast(str(_pull_toast[0]), _pull_toast[1])
+	_pull_toast = []
+	_flush_unlocks()
+
+
+## 결과 트레이에서 열리는 차례 — 자리 순서대로, 등급이 오르는 캡슐은 맨 뒤에.
+func _plan_open_order() -> void:
+	var order: Array[int] = []
+	for lucky in [false, true]:
+		for i in _last_pull.size():
+			if bool(_last_pull[i].grade_up) == lucky:
+				order.append(i)
+	_open_rank.resize(_last_pull.size())
+	for r in order.size():
+		_open_rank[order[r]] = r
+	_open_seen = 0
+	_fall_seen = 0
 
 
 # --- 뽑기 기계 그리기 ----------------------------------------------------------
 
 
-## 기계 그림 (피그마 원본을 피그마 프레임대로 잘라 둔 machine_*.png) + 기계 속
-## 캡슐 묶음(machine_*_caps.png, 피그마 Group 42 내보내기). 뽑는 동안엔 살짝 흔들린다.
+## 기계 그림 + 통 속에서 움직이는 캡슐 + 유리 반사광 + 손잡이 (gacha_machine.gd).
 func _draw_machine(ci: Control, mode: int) -> void:
-	var key: String = ["random", "pick", "can"][mode]
-	var jig := Vector2.ZERO
-	if _pull_anim:
-		jig = Vector2(sin(_spin_t * 40.0) * 3.0, absf(cos(_spin_t * 27.0)) * -4.0)
-	var t := UiKit.tex("machine_%s.png" % key)
-	if t != null:
-		ci.draw_texture_rect(t, Rect2(jig, ci.size), false)
-	var caps: Rect2 = GACHA_CAPS_RECT[mode]
-	var mach: Rect2 = GACHA_MACHINE_RECT[mode]
-	var ct := UiKit.tex("machine_%s_caps.png" % key)
-	if ct != null:
-		ci.draw_texture_rect(ct, Rect2(caps.position - mach.position + jig, caps.size), false)
+	_gacha_rigs[mode].draw(ci, Rect2(Vector2.ZERO, ci.size))
 
 
 ## 그 열의 뽑기에 들어가는 냥이들의 캡슐 색 (풀이 비면 기본 팔레트).
@@ -1498,12 +1589,15 @@ func _build_gacha_result() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.label(sub, 22, Color.BLACK)
 	body.add_child(sub)
+	_gacha_result.set_meta("sub", sub)
 	# 피그마: 트레이는 부제 아래 55 · 확인 버튼(250×78)은 트레이 아래 30 · 카드 아래 여백 30.
 	var btn_y := body.size.y - 78.0 + 10.0
 	_gacha_tray = Control.new()
 	_gacha_tray.position = Vector2(0.0, 55.0)
 	_gacha_tray.size = Vector2(body.size.x, btn_y - 30.0 - 55.0)
-	_gacha_tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gacha_tray.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and _pull_anim:
+			_close_gacha_result())
 	_gacha_tray.clip_contents = true
 	_gacha_tray.draw.connect(func() -> void: _draw_gacha_tray(_gacha_tray))
 	body.add_child(_gacha_tray)
@@ -1521,25 +1615,68 @@ func _build_gacha_result() -> void:
 func _open_gacha_result() -> void:
 	_raise(_gacha_result)
 	_gacha_result.visible = true
+	(_gacha_result.get_meta("sub") as Label).text = tr("SHOP_GACHA_RESULT_SUB")
 	_gacha_tray.queue_redraw()
 
 
+## 아직 열리는 중이면 한 번에 다 열고(건너뛰기), 다 열렸으면 닫는다.
 func _close_gacha_result() -> void:
+	if _pull_anim and _pull_t < _gacha_opened_at():
+		_pull_t = _gacha_opened_at()
+		_open_seen = _last_pull.size()
+		_fall_seen = _last_pull.size()
+		Sfx.play("capsule")
+		return
 	_gacha_result.visible = false
-	_pull_anim = false
-	_flush_unlocks()
+	_end_pull()
 
 
 ## 결과 연출 전체 길이 (초).
 func _gacha_pull_len() -> float:
-	var n := _last_pull.size()
-	return _gacha_open_at(n - 1) + CAPSULE_OPEN
+	return _gacha_opened_at() + CAPSULE_TAIL
+
+
+## 마지막 캡슐까지 다 열린 시각.
+func _gacha_opened_at() -> float:
+	var last := 0.0
+	for i in _last_pull.size():
+		last = maxf(last, _gacha_open_at(i))
+	return last + CAPSULE_OPEN
 
 
 ## i번째 캡슐이 열리기 시작하는 시각 — 전부 앉은 뒤 HOLD, 그다음 차례로.
+## 등급이 오르는 캡슐은 맨 뒤에서 하나씩 뜸을 들인다.
 func _gacha_open_at(i: int) -> float:
 	var n := _last_pull.size()
-	return (n - 1) * CAPSULE_STEP + CAPSULE_FALL + CAPSULE_HOLD + i * CAPSULE_OPEN_STEP
+	var rank: int = _open_rank[i]
+	var at := (n - 1) * CAPSULE_STEP + CAPSULE_FALL + CAPSULE_HOLD + rank * CAPSULE_OPEN_STEP
+	var plain := _last_pull.filter(func(h: Dictionary) -> bool: return not h.grade_up).size()
+	return at + maxi(0, rank - plain + 1) * CAPSULE_LUCKY_HOLD
+
+
+## 캡슐이 앉고 열리는 소리 (열릴수록 음이 오른다).
+func _tick_pull_sound() -> void:
+	var down := 0
+	var opened := 0
+	var lucky := false
+	for i in _last_pull.size():
+		if _pull_t >= i * CAPSULE_STEP + CAPSULE_FALL * 0.8:
+			down += 1
+		if _pull_t >= _gacha_open_at(i):
+			opened += 1
+			lucky = lucky or bool(_last_pull[i].grade_up)
+	if down > _fall_seen:
+		_fall_seen = down
+		Sfx.play("lock", 0.95 + 0.03 * down, -4.0)
+	if opened > _open_seen:
+		_open_seen = opened
+		Sfx.play("capsule", 0.9 + 0.06 * opened)
+		if lucky:
+			Sfx.play("record")
+			GameState.haptic(0.5, 0.2)
+	if opened == _last_pull.size() and _pull_t >= _gacha_opened_at():
+		(_gacha_result.get_meta("sub") as Label).text = tr("SHOP_GACHA_RESULT_DONE").format(
+				{"n": _last_pull.size()})
 
 
 ## 뽑기 결과 트레이 (피그마 `뽑기결과` 두 장: 닫힌 캡슐 → 열린 캡슐). 닫힌 캡슐이 위에서
@@ -1555,7 +1692,8 @@ func _draw_gacha_tray(ci: Control) -> void:
 		return
 	var k := minf(w / RESULT_TRAY.x, h / RESULT_TRAY.y)
 	var origin := (ci.size - RESULT_TRAY * k) / 2.0
-	ci.draw_set_transform(origin, 0.0, Vector2(k, k))
+	var xf := Transform2D(0.0, Vector2(k, k), 0.0, origin)
+	ci.draw_set_transform_matrix(xf)
 	var n := _last_pull.size()
 	var cols := mini(n, 5)
 	var rows := int(ceilf(n / float(cols)))
@@ -1577,14 +1715,21 @@ func _draw_gacha_tray(ci: Control) -> void:
 		var squash := 0.0 if fall < 1.0 else maxf(0.0, 1.0 - (t - CAPSULE_FALL) / 0.14)
 		var ot := clampf((_pull_t - _gacha_open_at(i)) / CAPSULE_OPEN, 0.0, 1.0)
 		var open_amt := _ease_out_back(ot)
-		_draw_result_capsule(ci, base, i, _last_pull[i], open_amt, squash, ot)
+		_draw_result_capsule(ci, base, i, _last_pull[i], open_amt, squash, ot, xf)
 	ci.draw_set_transform(Vector2.ZERO)
 
 
 ## 캡슐 한 알 (피그마 Group 22~31): 통 안쪽 테(색 타원) → 냥이 → 투명 뚜껑 → 색 아래통.
 ## open 0 = 닫힘(뚜껑 유리 너머로 냥이가 비친다), 1 = 뚜껑이 올라가고 아래통이 내려간 모습.
 func _draw_result_capsule(ci: CanvasItem, base: Vector2, i: int, hit: Dictionary,
-		open_amt: float, squash: float, ot: float) -> void:
+		open_amt: float, squash: float, ot: float, xf: Transform2D) -> void:
+	var tt := _pull_t - _gacha_open_at(i)  # 열리기 시작한 뒤 흐른 시간 (열기 전은 음수)
+	var mid := base + Vector2(100.0, 105.0)
+	if bool(hit.grade_up) and squash < 1.0 and _pull_t > i * CAPSULE_STEP + CAPSULE_FALL:
+		# 등급이 오르는 캡슐 — 뒤에서 금빛이 새고, 열리기 직전엔 덜컹거린다.
+		GachaShow.rays(ci, mid, 150.0, _pull_t * 1.3, 10, Color(1.0, 0.76, 0.1, 0.75))
+		if tt < 0.0 and tt > -CAPSULE_LUCKY_HOLD:
+			base.x += sin(tt * 55.0) * 6.0 * (1.0 + tt / CAPSULE_LUCKY_HOLD)
 	var cc: Array = RESULT_CAP_COLORS[i % RESULT_CAP_COLORS.size()]
 	var lid_y := base.y - RESULT_LID_UP * open_amt
 	var bowl_y := base.y + RESULT_BOWL_DOWN * open_amt
@@ -1597,29 +1742,48 @@ func _draw_result_capsule(ci: CanvasItem, base: Vector2, i: int, hit: Dictionary
 	var rim_h := lerpf(30.11, 33.0, open_amt)
 	var rim: Rect2 = sub.call(Rect2(base.x + 5.0, bowl_y + lerpf(105.39, 97.12, open_amt),
 			lerpf(194.05, 192.0, open_amt), rim_h))
-	_fill_ellipse(ci, rim, Color(str(cc[1])))
+	if squash <= 0.0:  # 눌린 순간엔 테만 옆으로 삐져나온다
+		_fill_ellipse(ci, rim, Color(str(cc[1])))
 	var cat_r: Rect2 = sub.call(Rect2(base.x + 58.55, bowl_y + 49.26, 83.64, 100.37))
 	# 피그마 냥이 그림(83.6×100.4)은 몸통이 판 폭을 거의 다 채운다 — 몸통 폭 = 판 폭 × 0.86,
 	# 발끝을 판 아래 변에 맞춘다 (머리 소품은 판 위로 삐져나가도 된다).
 	var body := cat_r.size.x * 0.86
-	Player.paint_cat(ci, Vector2(cat_r.get_center().x, cat_r.end.y - body * CAT_DOWN), body,
-			0.0, true, false, GameState.cat_skin(str(hit.cat)))
-	UiKit.draw_tex(ci, "capsule_lid.png", sub.call(Rect2(base.x, lid_y, 200.0, 132.23)))
+	if ot > 0.0:
+		# 열리면 냥이가 폴짝 뛰어올랐다 앉는다.
+		var hop := sin(clampf(tt / 0.42, 0.0, 1.0) * PI) * 34.0
+		var grow := _ease_out_back(clampf(tt / 0.3, 0.0, 1.0))
+		Player.paint_cat(ci, Vector2(cat_r.get_center().x,
+				cat_r.end.y - body * grow * CAT_DOWN - hop), body * grow,
+				0.0, true, tt < 0.6, GameState.cat_skin(str(hit.cat)))
+	else:
+		# 열기 전에는 누가 들었는지 보이지 않는다.
+		ci.draw_string(UiKit.font_extra(), Vector2(cat_r.get_center().x - 60.0,
+				base.y + 98.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 56,
+				Color(UiKit.INK, 0.5))
+	var lid_r: Rect2 = sub.call(Rect2(base.x, lid_y, 200.0, 132.23))
+	var lid_rot := 0.0
+	if tt > 0.0:
+		lid_rot = sin(tt * 16.0) * 0.16 * exp(-tt * 5.0)
+	ci.draw_set_transform_matrix(xf * Transform2D(lid_rot, lid_r.get_center()))
+	UiKit.draw_tex(ci, "capsule_lid.png", Rect2(-lid_r.size / 2.0, lid_r.size))
+	ci.draw_set_transform_matrix(xf)
 	UiKit.draw_tex(ci, "capsule_bot_%s.png" % str(cc[0]),
 			sub.call(Rect2(base.x, bowl_y + 107.23, 200.0, 95.66)))
 	if ot <= 0.0:
 		return
-	# 열리는 순간 흰 링이 퍼진다.
-	if ot < 1.0:
-		var c := base + Vector2(100.0, 110.0)
-		ci.draw_arc(c, 70.0 + 70.0 * ot, 0.0, TAU, 48, Color(1, 1, 1, 0.8 * (1.0 - ot)),
-				10.0 * (1.0 - ot) + 2.0, true)
-	# 열린 뒤: 이번에 나온 키캡 글자 (등급이 오른 뽑기는 빛난다) — 아래통 오른쪽 위.
-	var a := clampf(ot * 2.0 - 1.0, 0.0, 1.0)
+	# 열리는 순간 흰 링 + 종이 조각이 터진다.
+	GachaShow.ring(ci, mid, tt / 0.4, 140.0)
+	GachaShow.burst(ci, mid, tt / 0.9, 18 if bool(hit.grade_up) else 9,
+			190.0 if bool(hit.grade_up) else 125.0, i + 1, false, xf)
+	# 열린 뒤: 이번에 나온 키캡 글자가 아래통 한가운데에 찍힌다.
+	var a := clampf((tt - 0.18) / 0.25, 0.0, 1.0)
 	if a <= 0.0:
 		return
-	var cap := Rect2(base.x + 138.0, bowl_y + 118.0, 50.0, 50.0)
-	EscapeBoard.paint_keycap(ci, cap, str(hit.letter), 0.6, bool(hit.grade_up), str(hit.cat))
+	var cs := 62.0 * _ease_out_back(a)
+	if cs > 3.0:
+		var cap_c := Vector2(base.x + 100.0, bowl_y + 146.0)
+		GachaShow.letter_cap(ci, Rect2(cap_c - Vector2(cs, cs) / 2.0, Vector2(cs, cs)),
+				str(hit.letter), str(hit.cat))
 
 
 func _fill_ellipse(ci: CanvasItem, r: Rect2, col: Color) -> void:
@@ -1651,6 +1815,12 @@ func _build_unlock_pop() -> void:
 	_unlock_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_unlock_face.draw.connect(func() -> void: _draw_unlock(_unlock_face))
 	body.add_child(_unlock_face)
+	_unlock_cat = Control.new()
+	_unlock_cat.position = _unlock_face.position
+	_unlock_cat.size = _unlock_face.size
+	_unlock_cat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_unlock_cat.draw.connect(func() -> void: _draw_unlock_cat(_unlock_cat))
+	body.add_child(_unlock_cat)
 	_unlock_btn = Button.new()
 	_unlock_btn.size = Vector2(250.0, 68.0)
 	_unlock_btn.position = Vector2(body.size.x / 2.0 - 250.0 - 10.0, body.size.y - 74.0)
@@ -1697,7 +1867,9 @@ func _open_unlock() -> void:
 	Sfx.play("record")
 	_raise(_unlock_pop)
 	_unlock_pop.visible = true
+	_unlock_t = 0.0
 	_unlock_face.queue_redraw()
+	_unlock_cat.queue_redraw()
 
 
 func _next_unlock() -> void:
@@ -1728,16 +1900,17 @@ func _draw_unlock(ci: Control) -> void:
 	UiKit.text(ci, head_line, Vector2(w / 2.0, 40.0), 20, TEXT, false, 1, w - 20.0)
 	var tier := clampi(grade - 1, 0, GameState.CustomCat.TIER_MAX)
 	var cy := 200.0
+	var hero := _unlock_hero(w, grade)
+	# 냥이 뒤 금빛 빛살 + 정체가 드러나는 순간의 종이 조각.
+	GachaShow.rays(ci, hero, 200.0, _unlock_t * 0.6, 12, Color(1.0, 0.80, 0.2, 0.6))
+	GachaShow.ring(ci, hero, (_unlock_t - 0.45) / 0.5, 190.0)
+	GachaShow.burst(ci, hero, (_unlock_t - 0.45) / 1.3, 24, 220.0, 5)
 	if grade <= 1:
-		Player.paint_cat(ci, Vector2(w / 2.0, cy), 190.0, 0.0, true, false,
-				GameState.cat_skin(id, tier))
 		UiKit.text(ci, tr("CHAR_UNLOCK_HINT"), Vector2(w / 2.0, cy + 160.0), 17,
 				UiKit.MUTED, false, 1, w - 40.0)
 		return
-	for i in 2:
-		var at := Vector2(w * (0.3 if i == 0 else 0.7), cy)
-		Player.paint_cat(ci, at, 150.0, 0.0, true, false,
-				GameState.cat_skin(id, tier - 1 + i))
+	Player.paint_cat(ci, Vector2(w * 0.3, cy), 150.0, 0.0, true, false,
+			GameState.cat_skin(id, tier - 1))
 	var mid := Vector2(w * 0.5, cy)
 	ci.draw_colored_polygon(PackedVector2Array([
 			mid + Vector2(-14.0, -18.0), mid + Vector2(12.0, 0.0),
@@ -1755,25 +1928,58 @@ func _draw_unlock(ci: Control) -> void:
 			UiKit.MUTED, false, 1, w - 40.0)
 
 
+## 새로 얻은 모습이 서는 자리 (합류 = 가운데, 파츠 = 화살표 오른쪽).
+func _unlock_hero(w: float, grade: int) -> Vector2:
+	return Vector2(w * (0.5 if grade <= 1 else 0.7), 200.0)
+
+
+## 새 모습 — 어두운 실루엣으로 떴다가 0.45초 뒤 하얗게 번쩍이며 제 색을 찾는다.
+func _draw_unlock_cat(ci: Control) -> void:
+	if _unlock_at >= _unlock_queue.size():
+		return
+	var item: Dictionary = _unlock_queue[_unlock_at]
+	var grade := int(item.grade)
+	var u := _unlock_t - 0.45
+	if u < 0.0:
+		ci.modulate = Color(0.13, 0.09, 0.08)
+	else:
+		var lum := lerpf(14.0, 1.0, clampf(u / 0.35, 0.0, 1.0))
+		ci.modulate = Color(lum, lum, lum)
+	var s := 190.0 if grade <= 1 else 150.0
+	var pop := _ease_out_back(clampf(_unlock_t / 0.25, 0.0, 1.0))
+	var hop := sin(clampf(u / 0.4, 0.0, 1.0) * PI) * 26.0
+	if pop <= 0.02:
+		return
+	Player.paint_cat(ci, _unlock_hero(ci.size.x, grade) - Vector2(0.0, hop), s * pop, 0.0,
+			true, u > 0.0 and u < 0.7, GameState.cat_skin(str(item.cat),
+			clampi(grade - 1, 0, GameState.CustomCat.TIER_MAX)))
+
+
 func _process(delta: float) -> void:
 	_sync_hud()
 	_tick_flow()
+	if _unlock_pop != null and _unlock_pop.visible:
+		_unlock_t += delta
+		_unlock_face.queue_redraw()
+		_unlock_cat.queue_redraw()
 	if _gacha == null or not _gacha.visible:
 		return
 	_update_gacha_hover()
-	_spin_t += delta
-	if _pull_anim:
-		for m: Control in _gacha_machines:
-			m.queue_redraw()
+	for i in _gacha_rigs.size():
+		if _gacha_rigs[i].step(delta):
+			_gacha_machines[i].queue_redraw()
+	# 연출 중에 _pull_t 를 앞당기면(캡처·테스트) 연출을 건너뛰고 결과 트레이로 간다.
+	if _gacha_show.visible:
+		if _pull_t <= 0.0:
+			return
+		_gacha_show.finish()
 	if not _pull_anim:
 		return
 	_pull_t += delta
 	_gacha_tray.queue_redraw()
+	_tick_pull_sound()
 	if _pull_t > _gacha_pull_len():
-		_pull_anim = false
-		for m: Control in _gacha_machines:
-			m.queue_redraw()
-		_flush_unlocks()
+		_end_pull()
 
 
 func _gacha_sold_out(mode: int) -> bool:
@@ -1838,6 +2044,7 @@ func _close_gacha() -> void:
 	_gacha.visible = false
 	_gacha_pick_ui.visible = false
 	_gacha_result.visible = false
+	_gacha_show.visible = false
 	_unlock_pop.visible = false
 	_unlock_queue.clear()
 	_pull_anim = false
@@ -1970,7 +2177,7 @@ func _build_dev_panel() -> void:
 	var b := Button.new()
 	b.text = "DEV"
 	b.size = Vector2(120.0, 44.0)
-	b.position = Vector2(24.0, vh - 60.0)
+	b.position = Vector2(24.0, vh - 60.0 - sa.y)
 	UiKit.btn_card(b, UiKit.PURPLE_DEEP, 17)
 	b.pressed.connect(func() -> void:
 		Sfx.play("click")
@@ -1986,8 +2193,8 @@ func _build_dev_panel() -> void:
 ## 흰 목록(메달 1~3위 · 이름 · STAGE n · 점수) · 왼쪽 "내 랭킹" 말풍선 · 닫기.
 func _build_ranks() -> void:
 	_ranks = _make_overlay(tr("RANK_TITLE"), func() -> void: _ranks.visible = false,
-			Vector2(minf(vw - 60.0, 1000.0), minf(vh - 100.0, 874.0)), false,
-			UiKit.DIM_SOFT)
+			Vector2(minf(vw - 60.0, 1000.0), minf(vh - 100.0, 874.0) if vw >= vh
+			else minf(vh - sa.x - sa.y - 240.0, 1300.0)), false, UiKit.DIM_SOFT)
 	var body: Control = _ranks.get_meta("body")
 	var bw := body.size.x
 	var bh := body.size.y
@@ -2050,17 +2257,18 @@ func _build_ranks() -> void:
 	_rank_sub.position = Vector2(19.0, 88.0)
 	_rank_sub.size = Vector2(bw - 38.0, 22.0)
 	_rank_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.label(_rank_sub, 14, UiKit.MUTED)
+	UiKit.label(_rank_sub, 14 if vw >= vh else 20, UiKit.MUTED)
 	_rank_frame.add_child(_rank_sub)
 	_rank_status = Label.new()
-	_rank_status.position = Vector2(19.0, 108.0)
+	_rank_status.position = Vector2(19.0, 108.0 if vw >= vh else 114.0)
 	_rank_status.size = Vector2(bw - 38.0, 22.0)
 	_rank_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.label(_rank_status, 14, UiKit.MUTED)
+	UiKit.label(_rank_status, 14 if vw >= vh else 20, UiKit.MUTED)
 	_rank_frame.add_child(_rank_status)
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(50.0, 132.0)
-	scroll.size = Vector2(bw - 100.0, _rank_frame.size.y - 132.0 - 20.0)
+	var list_y := 132.0 if vw >= vh else 152.0
+	scroll.position = Vector2(50.0, list_y)
+	scroll.size = Vector2(bw - 100.0, _rank_frame.size.y - list_y - 20.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_rank_frame.add_child(scroll)
 	_rank_scroll = scroll
@@ -2429,7 +2637,9 @@ func _build_character_page() -> void:
 	# 대표 캐릭터 설정/해제 — 노란 btn(얼굴 53 + 두께 7), 상세 줄 오른쪽 위 (x 40+631).
 	_char_star = Button.new()
 	_char_star.size = Vector2(left_rect.size.x - CHAR_PAD - 671.0, 53.0)
-	_char_star.position = Vector2(671.0, CHAR_PAD)
+	if vh > vw:
+		_char_star.size = Vector2(340.0, 72.0)
+	_char_star.position = Vector2(left_rect.size.x - CHAR_PAD - _char_star.size.x, CHAR_PAD)
 	_char_star.pressed.connect(func() -> void:
 		Sfx.play("click")
 		if GameState.feature_cat == _char_view:
@@ -2442,7 +2652,7 @@ func _build_character_page() -> void:
 	# 탭 1의 "캐릭터 선택" (피그마 btn 205×56: 얼굴 53 + 얇은 두께 3).
 	_char_pick_btn = Button.new()
 	_char_pick_btn.text = tr("CHAR_MINE_PICK")
-	_char_pick_btn.size = Vector2(205.0, 53.0)
+	_char_pick_btn.size = Vector2(205.0, 53.0 if vw >= vh else 72.0)
 	_char_pick_btn.position = Vector2(left_rect.size.x - 40.0 - 205.0, 40.0)
 	UiKit.style_button(_char_pick_btn, UiKit.WHITE, Color("e9e9e9"), UiKit.BTN_TEXT, 24, 11,
 			true, 3, 3)
@@ -2478,8 +2688,8 @@ func _build_character_page() -> void:
 	# 커스텀 슬롯 줄 — 탭 1 왼쪽 아래 (피그마: 간격 16, 좌우 20 + 칸 여백 20).
 	_char_slots = HBoxContainer.new()
 	_char_slots.add_theme_constant_override("separation", 16)
-	_char_slots.position = Vector2(40.0, left_rect.size.y - 20.0 - tile.y)
-	_char_slots.size = Vector2(left_rect.size.x - 80.0, tile.y)
+	_char_slots.position = Vector2(40.0, left_rect.size.y - 20.0 - _char_slot_size().y)
+	_char_slots.size = Vector2(left_rect.size.x - 80.0, _char_slot_size().y)
 	_char_left.add_child(_char_slots)
 	_build_char_tiles()
 	_layout_char_body()
@@ -2512,21 +2722,24 @@ func _style_scroll(sc: ScrollContainer) -> void:
 
 
 func _page_drop() -> float:
-	return PAGE_HUD_DROP if vh > vw else 0.0
+	return PAGE_HUD_DROP + sa.x if vh > vw else 0.0
 
 
 ## 흰 본문 자리 (탭 아래) — 피그마 1822×792, 화면 가운데.
 func _char_body_rect() -> Rect2:
 	var top := PAGE_HEAD_H + _page_drop() + CHAR_TAB_H
 	var w := minf(CHAR_BODY_W, vw - 40.0)
-	return Rect2(Vector2((vw - w) / 2.0, top), Vector2(w, vh - top - 40.0))
+	return Rect2(Vector2((vw - w) / 2.0, top), Vector2(w, vh - sa.y - top - 40.0))
 
 
 ## 본문 안 왼쪽(가로) / 위(세로) 칸 — 본문 로컬 좌표.
 func _char_left_rect() -> Rect2:
 	var b := _char_body_rect()
 	if vh > vw:
-		return Rect2(Vector2.ZERO, Vector2(b.size.x, b.size.y * CHAR_LEFT_RATIO_V))
+		# 세로: 상세 높이는 내용만큼(키캡 판이 폭에 맞춰 커진다) — 남는 높이는 격자·꾸미기 몫.
+		var h := CHAR_MINE_H_V if _char_tab == 1 else CHAR_PAD * 2.0 + 180.0 + 20.0 \
+				+ _char_plate_h() + 20.0 + CHAR_REWARD_H
+		return Rect2(Vector2.ZERO, Vector2(b.size.x, minf(h, b.size.y * 0.67)))
 	return Rect2(Vector2.ZERO, Vector2(CHAR_LEFT_W * b.size.x / CHAR_BODY_W, b.size.y))
 
 
@@ -2538,7 +2751,28 @@ func _char_grid_rect() -> Rect2:
 	return Rect2(Vector2(l.size.x, 0.0), Vector2(b.size.x - l.size.x, b.size.y))
 
 
+## 세로 화면에서 키캡 한 알을 키우는 배율 — 판 폭에 열 알이 꽉 차게.
+func _char_key_scale() -> float:
+	if vw >= vh:
+		return 1.0
+	var row := CHAR_KEY.x * 10.0 + CHAR_KEY_GAP * 9.0
+	var b := _char_body_rect().size
+	# 격자 두 줄이 보이게 상세가 본문의 2/3을 넘지 않는 선까지만 키운다.
+	var room := b.y * 0.66 - (CHAR_PAD * 2.0 + 180.0 + 20.0 + 120.0 + 20.0 + CHAR_REWARD_H)
+	return clampf(minf((b.x - CHAR_PAD * 2.0 - 48.0) / row,
+			room / ((CHAR_KEY.y + 17.0) * 3.0)), 1.0, 1.5)
+
+
+## 세로 화면 키캡 판 높이: 머리줄 + 키 세 줄 + 발밑 안내.
+func _char_plate_h() -> float:
+	return 64.0 + (CHAR_KEY.y + 17.0) * 3.0 * _char_key_scale() + 56.0
+
+
 func _char_grid_cols() -> int:
+	if vh > vw:
+		# 태블릿·폴드는 폭에 맞춰 칸을 더 늘어놓는다 (한 칸 210px 이상).
+		var inner := _char_grid_rect().size.x - CHAR_RIGHT_PAD * 2.0 - 32.0
+		return clampi(int((inner + TILE_GAP) / (210.0 + TILE_GAP)), CHAR_GRID_COLS, 8)
 	return maxi(1, mini(CHAR_GRID_COLS, max_tiles_per_row))
 
 
@@ -2546,8 +2780,15 @@ func _char_grid_cols() -> int:
 func _char_tile_size() -> Vector2:
 	var cols := _char_grid_cols()
 	var inner := _char_grid_rect().size.x - CHAR_RIGHT_PAD * 2.0 - 32.0
-	var w := minf(TILE_SIZE.x, (inner - TILE_GAP * (cols - 1)) / cols)
-	return Vector2(w, TILE_SIZE.y)
+	var w := (inner - TILE_GAP * (cols - 1)) / cols
+	if vh > vw:
+		return Vector2(floorf(w), floorf(TILE_SIZE.y * w / TILE_SIZE.x))  # 폭을 꽉 채운다
+	return Vector2(minf(TILE_SIZE.x, w), TILE_SIZE.y)
+
+
+## 탭 1의 커스텀 슬롯 타일.
+func _char_slot_size() -> Vector2:
+	return TILE_SIZE if vh > vw else _char_tile_size()
 
 
 ## 타일 다시 깔기 — 디자인 냥이는 격자(탭 0), 커스텀 슬롯은 탭 1의 줄.
@@ -2558,7 +2799,7 @@ func _build_char_tiles() -> void:
 			child.queue_free()
 	_tiles.clear()
 	var tile := _char_tile_size()
-	var slot := tile
+	var slot := _char_slot_size()
 	for cat: Dictionary in GameState.all_cats():
 		if GameState.is_custom_cat(str(cat.id)):
 			var b := _make_tile(cat, slot)
@@ -2654,6 +2895,10 @@ func _layout_char_body() -> void:
 	_char_grid_card.visible = not custom
 	_char_slots.visible = custom
 	_char_pick_btn.visible = custom
+	if vh > vw:
+		# 세로는 탭마다 위 칸 높이가 다르다 — 나만의 냥이는 꾸미기 패널에 자리를 더 준다.
+		_char_left.size = _char_left_rect().size
+		_char_slots.position.y = _char_left.size.y - 20.0 - _char_slot_size().y
 	if custom:
 		var g := _char_grid_rect()
 		_customizer.set_area(Rect2(g.position + Vector2(CHAR_RIGHT_PAD, CHAR_RIGHT_PAD),
@@ -2719,6 +2964,7 @@ func _style_tile(b: Button, _cat: Dictionary) -> void:
 ## 이름 16 · 진행 알약(▦ n/26, 12) · 등급 바 4칸.
 func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	var ts := ci.size
+	var k := maxf(1.0, ts.x / TILE_SIZE.x) * (1.12 if vh > vw else 1.0)  # 세로는 글자를 더 키운다
 	var id := str(cat.id)
 	var unlocked: bool = GameState.is_unlocked(id)
 	var viewing := _chars != null and _chars.visible and id == _char_view
@@ -2737,23 +2983,28 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	if GameState.is_unique_cat(id):
 		UiKit.can_icon(ci, Vector2(6.0 + 15.0, 6.0 + 13.0), 26.0)
 	var ink := Color("272727") if unlocked else Color("9a9a9a")
-	var cat_r := Rect2(ts.x / 2.0 - 40.0, 32.0 if not custom else 40.0, 80.0, 80.0)
+	var ck := maxf(1.0, ts.x / TILE_SIZE.x)
+	var cat_r := Rect2(ts.x / 2.0 - 40.0 * ck, (28.0 if vh > vw else 32.0) * ck, 80.0 * ck,
+			80.0 * ck)
+	if custom:
+		cat_r.position.y = 40.0
 	var fit := _fit_cat(cat_r)
 	Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false,
 			GameState.cat_skin(id) if unlocked else GameState.cat_shadow_skin(id))
-	var name_y := cat_r.end.y + 4.0 + 16.0
-	UiKit.text(ci, tr(str(cat.name)), Vector2(ts.x / 2.0, name_y), 16, ink, true, 1,
+	var name_y := cat_r.end.y + 4.0 + 16.0 * k
+	UiKit.text(ci, tr(str(cat.name)), Vector2(ts.x / 2.0, name_y), int(16.0 * k), ink, true, 1,
 			ts.x - 20.0)
 	if custom:
 		return
 	# 진행 알약 — 테 #d6d6d6 · 모서리 4 · ▦ + n/26 (12).
 	var prog := "%d/26" % GameState.keycap_ring(id)
-	var pw := UiKit.text_width(prog, 12, true) + 14.0 + 4.0 + 8.0
-	var pill := Rect2(ts.x / 2.0 - pw / 2.0, name_y + 6.0, pw, 20.0)
+	var pfs := int(12.0 * k * (1.15 if vh > vw else 1.0))
+	var pw := UiKit.text_width(prog, pfs, true) + (14.0 + 4.0 + 8.0) * k
+	var pill := Rect2(ts.x / 2.0 - pw / 2.0, name_y + 6.0, pw, 20.0 * k)
 	UiKit.round_rect_outline(ci, pill, Color(1, 1, 1, 0.0) if viewing else Color(1, 1, 1, 0.0),
 			4, 1, Color("d6d6d6") if not viewing else Color(0, 0, 0, 0.25))
-	UiKit.text(ci, "▦", Vector2(pill.position.x + 3.0, pill.end.y - 5.0), 12, ink)
-	UiKit.text(ci, prog, Vector2(pill.position.x + 3.0 + 14.0 + 4.0, pill.end.y - 5.0), 12,
+	UiKit.text(ci, "▦", Vector2(pill.position.x + 3.0, pill.end.y - 5.0 * k), pfs, ink)
+	UiKit.text(ci, prog, Vector2(pill.position.x + 3.0 + 18.0 * k, pill.end.y - 5.0 * k), pfs,
 			ink, true)
 	_draw_grade_pips(ci, id, pill.end.y + 6.0, ts.x, viewing)
 
@@ -2823,11 +3074,12 @@ func _draw_char_detail(ci: Control) -> void:
 			GameState.cat_skin(id) if unlocked else GameState.cat_shadow_skin(id))
 	var ix := x0 + 160.0 + 30.0
 	var iw := w - CHAR_PAD - ix
+	var up := vh > vw  # 세로 — 글자를 키운다
 	# 이름 + 상태 태그 한 줄, 그 아래 소개 — 180 높이 가운데.
 	var name_base := y0 + 70.0
 	var nm := tr(str(cat.name))
 	var nw := UiKit.text(ci, nm, Vector2(ix, name_base), 40, Color("2e1d00"), true, 0,
-			iw - 230.0)
+			iw - (230.0 if not up else _char_star.size.x + 150.0))
 	var tag := ""
 	if GameState.feature_cat == id:
 		tag = tr("CHAR_FEATURE_TAG")
@@ -2838,8 +3090,9 @@ func _draw_char_detail(ci: Control) -> void:
 	if tag != "":
 		UiKit.pill(ci, tag, Vector2(ix + nw + 8.0, name_base - 32.0), 36.0, 18,
 				Color("2e1d00"), Color("fff2c1"), true, 20.0, 3, Color("97832a"))
-	ci.draw_multiline_string(UiKit.font(), Vector2(ix, name_base + 46.0),
-			tr("%s_DESC" % str(cat.name)), HORIZONTAL_ALIGNMENT_LEFT, iw, 22, 3,
+	ci.draw_multiline_string(UiKit.font(), Vector2(ix, name_base + (60.0 if up else 46.0)),
+			tr("%s_DESC" % str(cat.name)), HORIZONTAL_ALIGNMENT_LEFT, iw, 28 if up else 22,
+			2 if up else 3,
 			Color.BLACK if unlocked else Color(0, 0, 0, 0.45))
 	_draw_char_keycaps(ci, w)
 	_draw_char_rewards(ci, w)
@@ -2860,22 +3113,26 @@ func _draw_char_keycaps(ci: Control, w: float) -> void:
 	var label := tr("CHAR_KEYCAP_LABEL")
 	var cnt := str(ring)
 	var tail := "/  26"
-	var tw := UiKit.text_width(label, 18) + 10.0 + UiKit.text_width(cnt, 18, true) + 10.0 \
-			+ UiKit.text_width(tail, 18)
+	var fs := 24 if vh > vw else 18  # 세로는 폰에서 읽히게
+	var tw := UiKit.text_width(label, fs) + 10.0 + UiKit.text_width(cnt, fs, true) + 10.0 \
+			+ UiKit.text_width(tail, fs)
 	var hx := cx - tw / 2.0
-	var hy := plate.position.y + 16.0 + 18.0
-	hx += UiKit.text(ci, label, Vector2(hx, hy), 18, Color("525252")) + 10.0
-	hx += UiKit.text(ci, cnt, Vector2(hx, hy), 18, Color.BLACK, true) + 10.0
-	UiKit.text(ci, tail, Vector2(hx, hy), 18, Color("9e9e9e"))
+	var hy := plate.position.y + 16.0 + fs
+	hx += UiKit.text(ci, label, Vector2(hx, hy), fs, Color("525252")) + 10.0
+	hx += UiKit.text(ci, cnt, Vector2(hx, hy), fs, Color.BLACK, true) + 10.0
+	UiKit.text(ci, tail, Vector2(hx, hy), fs, Color("9e9e9e"))
 	# 키 3줄.
-	var ky := plate.position.y + 16.0 + 22.0 + 14.0
+	var ky := plate.position.y + 16.0 + fs + 18.0
+	var ks := _char_key_scale()
+	var key := CHAR_KEY * ks
+	var gap := CHAR_KEY_GAP * ks
 	for r in KEY_ROWS.size():
 		var letters := KEY_ROWS[r]
-		var row_w := letters.length() * CHAR_KEY.x + (letters.length() - 1) * CHAR_KEY_GAP
+		var row_w := letters.length() * key.x + (letters.length() - 1) * gap
 		var kx := cx - row_w / 2.0
 		for i in letters.length():
-			_draw_detail_key(ci, Rect2(kx + i * (CHAR_KEY.x + CHAR_KEY_GAP),
-					ky + r * (CHAR_KEY.y + 7.0 + 10.0), CHAR_KEY.x, CHAR_KEY.y), letters[i])
+			_draw_detail_key(ci, Rect2(kx + i * (key.x + gap),
+					ky + r * (key.y + 17.0 * ks), key.x, key.y), letters[i])
 	# 발밑 안내 — 굵은 부분(#404040)과 보통(#696969).
 	var fy := plate.end.y - 20.0 - 4.0
 	var foot := ""
@@ -2886,7 +3143,7 @@ func _draw_char_keycaps(ci: Control, w: float) -> void:
 				{"left": GameState.keycaps_to_next(_char_view), "grade": grade + 1})
 	if GameState.is_unique_cat(_char_view) and grade < GameState.KEYCAP_GRADE_MAX:
 		foot += "   ·   " + tr("CHAR_UNIQUE_CAN")
-	UiKit.text(ci, foot, Vector2(cx, fy), 18, Color("404040"), true, 1, plate.size.x - 40.0)
+	UiKit.text(ci, foot, Vector2(cx, fy), fs, Color("404040"), true, 1, plate.size.x - 40.0)
 
 
 ## 키캡 한 개 — 모은 글자는 흰 캡(테 3 · 두께 7 #898989) 위에 그 냥이 얼굴 + 글자,
@@ -2894,11 +3151,12 @@ func _draw_char_keycaps(ci: Control, w: float) -> void:
 func _draw_detail_key(ci: Control, r: Rect2, letter: String) -> void:
 	var owned := GameState.has_keycap(_char_view, letter)
 	var count := GameState.keycap_count(_char_view, letter)
+	var ks := r.size.x / CHAR_KEY.x
 	if not owned:
 		UiKit.round_rect(ci, Rect2(r.position + Vector2(0.0, 7.0), r.size), Color("c7c7c7"), 14)
 		UiKit.round_rect(ci, r, Color("dcdcdc"), 14)
-		UiKit.text(ci, letter.to_lower(), r.get_center() + Vector2(0.0, 9.0), 24,
-				Color("9e9e9e"), false, 1)
+		UiKit.text(ci, letter.to_lower(), r.get_center() + Vector2(0.0, 9.0 * ks),
+				int(24.0 * ks), Color("9e9e9e"), false, 1)
 		return
 	UiKit.round_rect(ci, Rect2(r.position + Vector2(0.0, 7.0), r.size), Color("898989"), 14)
 	UiKit.round_rect_outline(ci, r, UiKit.WHITE, 14, 3, UiKit.INK)
@@ -2907,11 +3165,13 @@ func _draw_detail_key(ci: Control, r: Rect2, letter: String) -> void:
 	if not _paint_face(ci, face, char_id):
 		Player.paint_cat(ci, face.get_center() + Vector2(0.0, 4.0), face.size.x * 0.55, 0.0,
 				true, false, GameState.cat_skin(_char_view))
-	UiKit.text(ci, letter, Vector2(r.get_center().x, r.end.y - 6.0), 16, UiKit.INK, true, 1)
+	UiKit.text(ci, letter, Vector2(r.get_center().x, r.end.y - 6.0 * ks), int(16.0 * ks),
+			UiKit.INK, true, 1)
 	if count > 1:
 		var at := r.position + Vector2(r.size.x - 2.0, r.size.y - 2.0)
-		ci.draw_circle(at, 12.0, Color("fc4b48"))
-		UiKit.text(ci, "×%d" % mini(count, 99), at + Vector2(0.0, 4.0), 11, UiKit.WHITE, true, 1)
+		ci.draw_circle(at, 12.0 * ks, Color("fc4b48"))
+		UiKit.text(ci, "×%d" % mini(count, 99), at + Vector2(0.0, 4.0 * ks), int(11.0 * ks),
+				UiKit.WHITE, true, 1)
 
 
 ## 보상 칸 4개 (피그마: 204×185, 간격 8, 안쪽 10, 모서리 10): 그림 판(모서리 30,
@@ -2922,7 +3182,10 @@ func _draw_char_rewards(ci: Control, w: float) -> void:
 	var grade := GameState.cat_grade(_char_view)
 	var n: int = GameState.KEYCAP_GRADE_MAX
 	var gap := 8.0
-	var cw := minf(204.0, (w - CHAR_PAD * 2.0 - gap * (n - 1)) / n)
+	var cw := (w - CHAR_PAD * 2.0 - gap * (n - 1)) / n
+	if vw >= vh:
+		cw = minf(204.0, cw)  # 세로는 네 칸이 폭을 나눠 갖는다
+	var sfs := 20 if vh > vw else 14
 	for i in n:
 		var lvl := i + 1
 		var done := grade >= lvl
@@ -2940,13 +3203,13 @@ func _draw_char_rewards(ci: Control, w: float) -> void:
 					Color("ffcd03"), true, 1)
 		var cx := cell.get_center().x
 		var step := tr("CHAR_REWARD_STEP").format({"n": lvl})
-		var sw := UiKit.text_width(step, 14, true) + 24.0
+		var sw := UiKit.text_width(step, sfs, true) + 24.0
 		var ty := box.end.y + 8.0
 		if done:
-			UiKit.pill(ci, step, Vector2(cx - sw / 2.0, ty), 26.0, 14, Color("2e1d00"),
+			UiKit.pill(ci, step, Vector2(cx - sw / 2.0, ty), 26.0, sfs, Color("2e1d00"),
 					UiKit.WHITE, true, 12.0, 3, Color("97832a"))
 		else:
-			UiKit.pill(ci, step, Vector2(cx - sw / 2.0, ty), 26.0, 14, Color("7d7d7d"),
+			UiKit.pill(ci, step, Vector2(cx - sw / 2.0, ty), 26.0, sfs, Color("7d7d7d"),
 					Color("ededed"), true, 12.0)
 		var label := ""
 		if lvl == 1:
@@ -2978,22 +3241,26 @@ func _draw_mine_detail(ci: Control) -> void:
 	var slots_top := _char_slots.position.y
 	var plate := Rect2(20.0, 20.0, w - 40.0, slots_top - 30.0 - 20.0)
 	UiKit.round_rect(ci, plate, Color("fff7ed"), 10)
-	for g: Array in [[Vector2(158.0, 215.0), 94.0], [Vector2(564.0, 130.0), 59.0],
+	for g: Array in [[Vector2(158.0, 215.0) if vw >= vh else Vector2(40.0, 130.0), 94.0], [Vector2(564.0, 130.0), 59.0],
 			[Vector2(313.0, 53.0), 32.0]]:
 		var at: Vector2 = plate.position + (g[0] as Vector2) + Vector2(g[1], g[1])
 		_draw_gear(ci, at, g[1] as float, Color("ffe2bd"))
 	var id := _char_view
 	var cat := GameState.get_cat(id)
 	var cx := plate.get_center().x
-	UiKit.text(ci, tr(str(cat.name)), Vector2(cx, plate.position.y + 20.0 + 53.0 + 40.0 + 10.0),
+	var name_y := 123.0 if vw >= vh else 72.0
+	UiKit.text(ci, tr(str(cat.name)), Vector2(cx, plate.position.y + name_y),
 			40, Color("2e1d00"), true, 1, plate.size.x - 260.0)
 	var skin: Dictionary = _customizer.preview_skin() if _customizer_on \
 			else GameState.cat_skin(id)
-	var fit := _fit_cat(Rect2(cx - 90.0, plate.position.y + 150.0, 180.0, 180.0))
+	var art := 180.0 if vw >= vh else clampf(plate.size.y - 95.0 - 140.0, 140.0, 320.0)
+	var fit := _fit_cat(Rect2(cx - art / 2.0, plate.position.y + (150.0 if vw >= vh else 95.0),
+			art, art))
 	Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false, skin)
 	UiKit.text(ci, tr("CHAR_MINE_TITLE"), Vector2(cx, plate.end.y - 50.0 - 36.0), 30,
 			Color.BLACK, true, 1, plate.size.x - 40.0)
-	UiKit.text(ci, tr("CHAR_MINE_SUB"), Vector2(cx, plate.end.y - 50.0), 20, Color.BLACK,
+	UiKit.text(ci, tr("CHAR_MINE_SUB"), Vector2(cx, plate.end.y - 50.0),
+			24 if vh > vw else 20, Color.BLACK,
 			false, 1, plate.size.x - 40.0)
 
 
@@ -3115,7 +3382,7 @@ func _refresh_currency() -> void:
 
 func _build_toast() -> void:
 	_toast = Label.new()
-	_toast.position = Vector2((vw - 1000.0) / 2.0, vh - 125.0)
+	_toast.position = Vector2((vw - 1000.0) / 2.0, vh - 125.0 - sa.y)
 	_toast.size = Vector2(1000.0, 40.0)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.add_theme_font_size_override("font_size", 24)
@@ -3174,7 +3441,10 @@ func _draw_logo() -> void:
 	if h > vh * 0.66:
 		h = vh * 0.66
 		w = h * sz.x / sz.y
-	var at := Vector2((vw - w) / 2.0, vh * 0.107 if vw >= vh else vh * 0.22)
+	if vh > vw:
+		w = minf(vw * 0.8, vh * 0.5)  # 세로는 폭이 좁다 — 로고를 더 크게
+		h = w * sz.y / sz.x
+	var at := Vector2((vw - w) / 2.0, vh * 0.107 if vw >= vh else vh * 0.2)
 	TitleLogo.paint(self, Rect2(at, Vector2(w, h)), Time.get_ticks_msec() / 1000.0)
 	_draw_press_to_play()
 	queue_redraw()  # 로고 애니메이션 · 깜빡임 · 호버
@@ -3192,12 +3462,12 @@ func _draw_press_to_play() -> void:
 	var now := Time.get_ticks_msec()
 	var dt := clampf((now - _press_ms) / 1000.0, 0.0, 0.1) if _press_ms > 0 else 0.0
 	_press_ms = now
-	var base_y := vh * 0.897  # 글자 기준선
+	var base_y := vh * 0.897 if vw >= vh else vh * 0.86 - sa.y  # 글자 기준선
 	var hit := Rect2(vw / 2.0 - 169.0, base_y - 52.0, 338.0, 70.0)
 	var on := hit.has_point(get_local_mouse_position())
 	_press_hover = move_toward(_press_hover, 1.0 if on else 0.0, dt / PRESS_HOVER_TIME)
 	var e := ease(_press_hover, -2.0)
-	var size := lerpf(PRESS_SIZE, PRESS_SIZE_HOVER, e)
+	var size := lerpf(PRESS_SIZE, PRESS_SIZE_HOVER, e) * (1.6 if vh > vw else 1.0)
 	var gap := lerpf(1.5, 2.0, e)
 	var pulse := lerpf(0.75 + 0.25 * sin(now / 400.0), 1.0, e)
 	var f := UiKit.font_black()

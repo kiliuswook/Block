@@ -1,0 +1,56 @@
+extends RefCounted
+## 모바일 화면 맞춤 — 노치·펀치홀·홈 인디케이터의 안전 여백과 화면비 한계.
+## (class_name 없이 preload로 참조. 모두 정적 함수)
+##
+## 가로 화면(PC·스팀)에서는 여백이 늘 0이라 배치가 달라지지 않는다.
+##     const ScreenFit := preload("res://core/scripts/screen_fit.gd")
+##     var sa := ScreenFit.safe(self)  # x = 위 여백, y = 아래 여백 (뷰포트 px)
+
+## 이보다 넓은(정사각형에 가깝거나 누운) 화면에서는 세로 배치가 무너진다 —
+## `WIDE_BASE` 비율의 세로 판을 가운데 두고 양옆을 비운다.
+const MAX_RATIO := 0.9  # 폭 / 높이
+const BASE := Vector2i(1080, 1920)
+const WIDE_BASE := Vector2i(1440, 1920)
+## 안전 여백이 화면 높이의 이 비율을 넘으면 잘못된 값으로 보고 자른다.
+const MAX_INSET := 0.08
+
+## 테스트용 — 0 이상이면 기기 값 대신 쓴다 (뷰포트 px, 위·아래).
+static var debug_safe := Vector2(-1.0, -1.0)
+
+
+static func portrait(vp: Vector2) -> bool:
+	return vp.y > vp.x
+
+
+## 위·아래 안전 여백 (뷰포트 px). 가로 화면이면 0.
+static func safe(node: Node) -> Vector2:
+	var vp := node.get_viewport().get_visible_rect().size
+	if not portrait(vp):
+		return Vector2.ZERO
+	var out := Vector2.ZERO
+	if debug_safe.x >= 0.0:
+		out = debug_safe
+	elif OS.has_feature("android") or OS.has_feature("ios"):
+		var win := Vector2(DisplayServer.window_get_size())
+		var area := DisplayServer.get_display_safe_area()
+		if win.y > 0.0 and area.size.y > 0:
+			var k := vp.y / win.y
+			out = Vector2(area.position.y, win.y - area.end.y) * k
+	return Vector2(clampf(out.x, 0.0, vp.y * MAX_INSET),
+			clampf(out.y, 0.0, vp.y * MAX_INSET)).round()
+
+
+## 모바일 창의 늘림 규칙: 세로로 긴 화면은 expand(화면을 꽉 채운다), 누웠거나
+## 정사각형에 가까우면 세로 판을 가운데에 둔다(휴대폰 웹을 눕혔을 때 · 폴드 펼침).
+static func fit_window(win: Window) -> void:
+	var sz := Vector2(win.size)
+	if sz.x <= 0.0 or sz.y <= 0.0:
+		return
+	var wide := sz.x / sz.y > MAX_RATIO
+	var base := WIDE_BASE if wide else BASE
+	var aspect := Window.CONTENT_SCALE_ASPECT_KEEP if wide \
+			else Window.CONTENT_SCALE_ASPECT_EXPAND
+	if win.content_scale_size != base:
+		win.content_scale_size = base
+	if win.content_scale_aspect != aspect:
+		win.content_scale_aspect = aspect

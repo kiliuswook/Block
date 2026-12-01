@@ -1,0 +1,167 @@
+extends "res://tests/visual_capture.gd"
+## 모바일 화면비 전수 점검: 기기별 뷰포트(expand 규칙 그대로)에서 모바일 화면을 전부 찍는다.
+## 실행(저장 격리 권장 — APPDATA를 임시 폴더로): godot --path . res://tests/mobile_shots.tscn
+##   -- --sizes=1080x1920,1080x2400  (화면 px 비율. 생략하면 SIZES)
+##   -- --only=title,classic         (이름에 이 글자가 든 것만)
+##   -- --safe=90,48                 (위·아래 안전 여백을 뷰포트 px로 흉내)
+##   -- --loc=en_XA                  (로케일 강제)
+##   -- --out=E:/.../dir
+## → <out>/<화면>@<크기>.png
+
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
+const SIZES := ["1080x1920", "1080x2400", "1080x2640", "1440x1920", "1640x1920"]
+const T := "res://mobile/ui/title_mobile.tscn"
+const M := "res://mobile/ui/main_mobile.tscn"
+
+var _out := OUT + "/mobile"
+var _only: PackedStringArray = []
+var _tag := ""
+
+
+func _ready() -> void:
+	var sizes: Array = SIZES
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--sizes="):
+			sizes = Array(a.get_slice("=", 1).split(","))
+		elif a.begins_with("--only="):
+			_only = a.get_slice("=", 1).split(",")
+		elif a.begins_with("--out="):
+			_out = a.get_slice("=", 1)
+		elif a.begins_with("--loc="):
+			TranslationServer.set_locale(a.get_slice("=", 1))
+		elif a.begins_with("--safe="):
+			var v := a.get_slice("=", 1).split(",")
+			ScreenFit.debug_safe = Vector2(v[0].to_float(), v[1].to_float())
+	DirAccess.make_dir_recursive_absolute(_out)
+	await get_tree().process_frame
+	for s: String in sizes:
+		_tag = s
+		await _fit(Vector2i(s.get_slice("x", 0).to_int(), s.get_slice("x", 1).to_int()))
+		await _run_all()
+	print("mobile_shots done")
+	get_tree().quit()
+
+
+func _fit(sz: Vector2i) -> void:
+	var w := get_window()
+	w.borderless = true
+	w.position = Vector2i.ZERO
+	w.content_scale_size = Vector2i(1080, 1920)
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	w.size = Vector2i(Vector2(sz) * minf(1.0, 1300.0 / maxi(sz.x, sz.y)))
+	for i in 3:
+		await get_tree().process_frame
+
+
+func _shot(path: String, name: String, setup: Callable = Callable()) -> void:
+	if not _only.is_empty():
+		var hit := false
+		for o in _only:
+			hit = hit or name == o or (o.ends_with("*") and name.begins_with(o.trim_suffix("*")))
+		if not hit:
+			return
+	var inst: Node = (load(path) as PackedScene).instantiate()
+	get_tree().root.add_child(inst)
+	if path == M:
+		inst.get_node("TouchControls").visible = true
+	if setup.is_valid():
+		setup.call(inst)
+	for i in range(40):
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("%s/%s@%s.png" % [_out, name, _tag])
+	inst.queue_free()
+	await get_tree().process_frame
+
+
+func _run_all() -> void:
+	var caps: Dictionary = GameState.keycaps.duplicate(true)
+	var gold := GameState.gold
+	await _shot(T, "splash")
+	await _shot(T, "menu", func(i: Node) -> void: i._dismiss_splash())
+	await _shot(T, "modes", func(i: Node) -> void: i._open_modes())
+	await _shot(T, "chars", func(i: Node) -> void: i._open_chars())
+	await _shot(T, "char_locked", func(i: Node) -> void: _view_cat(i, "baker"))
+	await _shot(T, "feature", func(i: Node) -> void:
+			_view_cat(i, "cream")
+			i._open_feature_ask())
+	await _shot(T, "mycat", func(i: Node) -> void: _view_cat(i, "mycat"))
+	await _shot(T, "mycat_buy", func(i: Node) -> void:
+			_view_cat(i, "mycat")
+			i._customizer._cur = 5
+			i._customizer._refresh()
+			i._customizer._pick("eyes", 12))
+	await _shot(T, "gacha", func(i: Node) -> void: i._open_gacha())
+	await _shot(T, "gacha_sel", func(i: Node) -> void:
+			i._open_gacha()
+			i._set_gacha_tab(1))
+	await _shot(T, "gacha_pick", func(i: Node) -> void:
+			i._open_gacha()
+			i._open_gacha_pick())
+	GameState.gold = 9999
+	await _shot(T, "gacha_result", func(i: Node) -> void:
+			i._open_gacha()
+			i._gacha_n[0] = GameState.KEYCAP_GACHA_MAX
+			i._on_gacha(0)
+			i._pull_t = 99.0
+			i._process(0.0)
+			i._gacha_tray.queue_redraw())
+	GameState.gold = gold
+	GameState.keycaps = caps
+	await _shot(T, "unlock", func(i: Node) -> void:
+			i._open_gacha()
+			i._unlock_queue.assign([{"cat": "cheese", "grade": 3}])
+			i._unlock_at = 0
+			i._open_unlock())
+	await _shot(T, "ranks", func(i: Node) -> void: i._open_ranks())
+	await _shot(T, "nick", func(i: Node) -> void: i._open_nick_pop())
+	await _shot(T, "keycaps", func(i: Node) -> void: i._open_keycap_dex("cheese"))
+	await _shot(T, "achv", func(i: Node) -> void: i._open_achv())
+	await _shot(T, "settings", func(i: Node) -> void: i._settings.open())
+	await _shot(T, "set_lang", func(i: Node) -> void:
+			i._settings.open()
+			i._settings._open_lang_list())
+	await _shot(T, "set_keys", func(i: Node) -> void:
+			i._settings.open()
+			i._settings._show_page(i._settings.PAGE_KEYS))
+	await _shot(T, "dev", func(i: Node) -> void:
+			if i._dev:
+				i._dev.open())
+	await _shot(T, "replay", func(i: Node) -> void:
+			i._replay_viewer.open({"v": 1, "mode": 1, "cat": "gray", "rows": 20, "level": 1,
+				"frames": PackedInt32Array([320, 1216, 2, 0, 3, 14, 1, 1500,
+					330, 1180, 2, 0, 3, 15, 1, 1498]),
+				"events": [{"f": 0, "a": PackedInt32Array([0, 19, 0, 1, 19, 1, 2, 19, 2]),
+					"d": PackedInt32Array()}]}, "테스트냥  ·  42층")
+			i._replay_viewer.playing_back = false)
+	GameState.mode = GameState.MODE_CLASSIC
+	await _shot(M, "classic", func(i: Node) -> void:
+			var b: Node = i.get_node("Board")
+			b._classic_setup_level(5)
+			b.level_lines = 4
+			b._spawn_piece()
+			EventBus.score_changed.emit(1234567)
+			i._on_classic_level_started(5, Board.classic_quota(5), b.level_garbage)
+			i._on_classic_level_progress(4, Board.classic_quota(5)))
+	await _shot(M, "pause", func(i: Node) -> void: i.settings_panel.open(false))
+	GameState.mode = GameState.MODE_ENDLESS
+	await _shot(M, "endless", func(i: Node) -> void:
+			EventBus.score_changed.emit(1234567)
+			_seed_far_lava(i))
+	await _shot(M, "fever", func(i: Node) -> void: _seed_fever(i, true))
+	await _shot(M, "milestone", func(i: Node) -> void:
+			EventBus.height_changed.emit(130)
+			i._show_milestone(130)
+			i._show_new_record())
+	await _shot(M, "death", func(i: Node) -> void:
+			i.get_node("Board")._kill_player()
+			i._reveal_user_hud()
+			i.get_node("PopupLayer/DeathPopup").open("", true, "+76", "", "+55", {},
+					[["SCORE", "1,520"], ["LEVEL", "2"], ["LINES", "3"]]))
+	await _shot(M, "levelup", func(i: Node) -> void:
+			i.get_node("Board")._kill_player()
+			i._reveal_user_hud()
+			var d: Node = i.get_node("PopupLayer/DeathPopup")
+			d.open("", true, "+76", "", "+55", {}, [["SCORE", "1,520"], ["LEVEL", "2"], ["LINES", "3"]])
+			d._open_levelup())
+	GameState.keycaps = caps
+	GameState.gold = gold

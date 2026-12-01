@@ -180,10 +180,10 @@
 
 ### 3.7 인게임 화면
 
-- 계기판: NEXT, 큰 숫자(스테이지=LEVEL, 무한=층수), TOP SCORE/BEST, SCORE, LINES(스테이지는 목표 타일 랙 `goal_meter.gd`), 피버 게이지(`fever_meter.gd`). 배치는 `main.gd` `_layout_stat_column()`(가로) / `_layout_stat_column_portrait()`(세로).
+- 계기판: NEXT, 큰 숫자(스테이지=LEVEL, 무한=층수), TOP SCORE/BEST, SCORE, LINES(스테이지는 목표 타일 랙 `goal_meter.gd`), 피버 게이지(`fever_meter.gd`). 배치는 `main.gd` `_layout_stat_column()`(가로) / `_layout_portrait()`(세로 — [systems/mobile_layout.md](systems/mobile_layout.md)).
 - 가로 좌하단 조작 안내 카드는 실제 키 바인딩으로 그린다.
-- 세로 화면: 우물은 틀까지 포함해 위 큰 숫자 카드 아래 ~ 터치 덱 윗선(화면 아래 520px) 위, 왼쪽 NEXT 카드와 오른쪽 기록 카드 사이에 들어오게 줄인다 (`main.gd` `_fit_board()`). 결과창이 뜨면 유저 Lv 카드는 위 가운데, 재화 알약은 그 아래 가운데에 선다 (`user_hud.gd` `place()`).
-- 페이지 헤더(캐릭터·상점)의 재화 알약은 세로 화면에서 `뒤로가기` 왼쪽에 선다.
+- 세로 화면: 화면 비율에 따라 side(좌우 계기판)·strip(맨 위 한 줄) 중 우물이 커지는 배치를 고르고, 노치·홈 바 안전 여백을 피한다. 긴 폰(1080×2400)은 한 칸이 약 59px → 81px로 커진다 (`main.gd` `_layout_portrait()`). 결과창이 뜨면 유저 Lv 카드는 위 가운데, 재화 알약은 그 아래 가운데에 선다 (`user_hud.gd` `place()`).
+- 세로 화면의 재화 알약은 Lv 카드와 같은 줄에 선다(금액이 길어 부딪치면 아랫줄, 페이지에서는 `뒤로가기` 왼쪽).
 - 일시정지: 딤 + [타이틀로][이어하기] (`settings_panel.gd` `open(false)`).
 - 결과창(`death_popup.gd`): 통계 3열, 획득 골드, 경험치 게이지, [타이틀로][다시 도전]. 골드 → 경험치 순서로 연출하고 레벨이 오르면 레벨업 팝업.
 - 타격감 연출(흔들림·히트스톱·먼지·파편·배너)과 진동은 `escape_board.gd` "타격감" 구획 상수에 있다.
@@ -477,7 +477,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | Press to play 호버 | 마우스가 글자 판(338×70) 위에 오면 글자가 30 → 40(자간 1.5 → 2)으로 0.12초에 커지고, 호버 중엔 깜빡이지 않고 흰색 그대로 | `title.gd` `PRESS_SIZE`/`PRESS_SIZE_HOVER`/`PRESS_HOVER_TIME`, `_draw_press_to_play()` (피그마 UI kit "Press to play" 기본/hover) |
 | 흐르는 배경 | 타이틀 메뉴·페이지(상점·캐릭터·설정)·팝업 뒤 하늘 배경의 발바닥/별 무늬가 옆으로 흐른다. 맨 왼쪽에서 시작하는 발바닥 줄은 왼쪽, 반 칸 밀린 발바닥 줄과 별 줄은 오른쪽. 시각으로 위치를 정해 화면을 바꿔도 이어진다 | 2초에 한 칸 190px (`ui_kit.gd` `BACKDROP_PITCH`·`BACKDROP_FLOW_SEC`, `paint_backdrop(..., flow=true)`), 다시 그리기는 `title.gd` `_tick_flow()`·`settings_panel.gd` `_process()`. 인게임 배경은 흐르지 않는다 |
 | 무대 냥이 앞발 | 메뉴 무대에 선 냥이가 앞발을 흔든다. 앞발 레이어(`Cat_Feet_*`)를 몸 가운데에서 왼발·오른발로 갈라, 발마다 발 아래쪽을 축으로 기울이며 옆으로 민다(발바닥은 바닥에 붙은 채 윗부분이 까딱인다). 두 발이 바깥으로 벌어졌다 모이고, 가운데에서 잠깐 멈췄다 간다(구간마다 ease-in-out) | 피그마 "선택"(116:4800) 프로토타입 값 그대로: 2초 주기, 보는 쪽 오른발 ±14°(-0.244rad)·+5px, 왼발 ±10°(+0.175rad)·-3px(피그마 px, 발 폭 76 → 캔버스 66 비율로 줄임). 값은 `cat_sprite.gd` `FEET_WAVE_L`/`FEET_WAVE_R`/`FEET_CENTER_*`, 세기 배율 `feet_wave_gain`=0.7(원더 선택 A안, 피그마 값의 0.7배 → 오른발 ±9.8°·3.5px, 왼발 ±7°·2.1px), 회전 축 높이 `feet_pivot`=1.0(원더 선택 A-2안: 발 아래 끝 캔버스 y 285. 피그마는 발 가운데 0.5, 0 위 · 1 아래). `skin["wave"]`=시각(초)이면 켜지고, 앞발을 따로 그려야 해서 완성 렌더 대신 레이어로 그린다. 시안 비교 `res://tests/paw_wave_sheet.tscn`(`VARIANTS` = [세기, 축 높이]) |
-| 상점 판 호버 | 마우스가 뽑기 열에 올라가면 기계 판이 열 색 바탕 + 빛살 16줄로 바뀐다(피그마 UI kit Component 24). 선택·결과 팝업이 떠 있으면 호버 없음 | 바탕색 일반 #d0f5ff · 선택 #ffd8d8 · 고급 #cbc4ff (`title.gd` `GACHA_HOVER_BG`/`GACHA_HOVER_RAYS`, `_update_gacha_hover()`) |
+| 상점 판 호버 | 마우스가 뽑기 열에 올라가면 기계 판이 열 색 바탕 + 빛살 16줄로 바뀐다(피그마 UI kit Component 24). 선택·결과 팝업이 떠 있으면 호버 없음. 세로(터치)는 펼친 열이 늘 이 모습이다 | 바탕색 일반 #d0f5ff · 선택 #ffd8d8 · 고급 #cbc4ff (`title.gd` `GACHA_HOVER_BG`/`GACHA_HOVER_RAYS`, `_update_gacha_hover()`) |
 | 뽑기 연출 | 기계 등장 → 재화 투입 → 손잡이 세 번 → 캡슐 배출 → 냥이 획득(한 장) / 결과 트레이(여러 장). 등급이 오르면 화면이 금빛으로 예고. 그날 첫 뽑기는 앞부분이 대표 냥이가 동전을 넣고 손잡이를 돌리는 5초 시작 연출(`gacha_intro_day`) | `gacha_show.gd`·`gacha_machine.gd`, 세부는 [systems/gacha.md](systems/gacha.md) |
 | 랭킹 세부 | 켜진 모드 버튼 글자 왼쪽에 ➜ 화살표. 누적 랭킹 탭은 연하늘(`RANK_BLUE`) + 검정 글자. 누적 랭킹에서는 "내 랭킹" 말풍선 대신 내 줄 왼쪽 테에 노란 별 "나의 랭킹"이 붙는다(줄이 스크롤 밖이면 숨김) | `title.gd` `_draw_rank_star()`/`_place_rank_star()`, 번역 키 `RANK_MY_STAR` |
 
@@ -552,7 +552,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 - 스팀 주간 보드는 주마다 새 보드가 생겨 누적된다 (정리 스크립트 없음, [steam_setup.md](steam_setup.md)).
 - 지갑이 로컬 세이브에 있어 값 변조를 서버가 검증하지 않는다 (A안 신뢰 모델).
 - 오프라인 봇 보드의 캐릭터는 초기 6종만 쓴다 (`ranks.gd` `MOCK_CATS`).
-- 모바일 세로 화면의 피그마 디자인이 없다. 세로 DEV 패널·꾸미기 패널 배치는 미검증 (CLAUDE.md 기재).
+- 모바일 세로 화면의 피그마 디자인이 없다. 세로 배치 규칙은 [systems/mobile_layout.md](systems/mobile_layout.md). 실제 기기 확인은 남아 있다.
 - 기획 결정 대기 항목 15건 이상: [figma_questions.md](figma_questions.md).
 
 ---
@@ -591,6 +591,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 설정·조작 바인딩 | `systems/settings.md` | 미작성 |
 | 다국어 | `systems/localization.md` | 미작성 |
 | 사운드 | `systems/audio.md` | 미작성 |
+| 모바일 화면 맞춤 (비율·안전 여백·끌기 스크롤) | [`systems/mobile_layout.md`](systems/mobile_layout.md) | 작성 |
 | UI·화면 흐름 | `systems/ui_flow.md` | 미작성 |
 | 캐릭터 16종 (현행 로스터·능력치) | `content/characters.md` | 미작성 (10종만 new_cats_10.md) |
 | 파츠 카탈로그·히든 파츠 가격 | `content/parts.md` | 미작성 |

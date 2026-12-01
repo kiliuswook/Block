@@ -16,6 +16,8 @@ signal quit_requested  # 일시정지 메뉴의 `타이틀로` — 판을 버리
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const KeyBinds := preload("res://core/scripts/key_binds.gd")
 
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
+
 const PAGE_MAIN := 0
 const PAGE_PAD := 1
 const PAGE_KEYS := 2
@@ -38,6 +40,7 @@ const BIND_ROW := 98.0
 
 var vw := 1920.0
 var vh := 1080.0
+var _safe := Vector2.ZERO  # 위·아래 안전 여백 (세로 화면)
 var _card_rect := Rect2()  # 지금 페이지의 흰 카드 자리
 
 var _on_title := true
@@ -81,6 +84,7 @@ func _ready() -> void:
 	var vp := get_viewport_rect().size
 	vw = vp.x
 	vh = vp.y
+	_safe = ScreenFit.safe(self)
 	# 오프셋까지 맞춰 화면 전체를 덮는다 — 앵커만 걸면 CanvasLayer 아래에서 크기가 0으로
 	# 남아, 빈 곳을 누른 입력이 뒤의 타이틀 메뉴 버튼으로 샜다.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -90,7 +94,7 @@ func _ready() -> void:
 		_pages.append(p)
 		add_child(p)
 	_msg = Label.new()
-	_msg.position = Vector2(0.0, vh - 46.0)
+	_msg.position = Vector2(0.0, vh - 46.0 - _safe.y)
 	_msg.size = Vector2(vw, 32.0)
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.label(_msg, 20, UiKit.MUTED)
@@ -123,7 +127,7 @@ func _draw() -> void:
 
 
 func _page_drop() -> float:
-	return 118.0 if vh > vw else 0.0
+	return 118.0 + _safe.x if vh > vw else 0.0
 
 
 # --- 헤더 ---------------------------------------------------------------------
@@ -134,6 +138,8 @@ func _build_header() -> void:
 	_back_btn.text = tr("SET_BACK_FULL")
 	_back_btn.size = Vector2(241.0, 71.0)  # 피그마 btn_normal 241×78 (얼굴 71 + 두께 7)
 	_back_btn.position = Vector2(vw - 241.0 - 52.0, 60.0 + _page_drop())
+	if vh > vw:
+		_back_btn.size.y = 84.0  # 손가락 자리 (title.gd의 BACK_BTN_V와 같은 값)
 	UiKit.btn_normal(_back_btn, 30)
 	_back_btn.pressed.connect(_on_back)
 	add_child(_back_btn)
@@ -355,7 +361,7 @@ func _row_label(label_key: String) -> Label:
 func _bind_card_rect() -> Rect2:
 	var cw := minf(BIND_CARD_W, vw - 80.0)
 	var top := PAGE_TOP + _page_drop()
-	return Rect2((vw - cw) / 2.0, top, cw, vh - top - 44.0)
+	return Rect2((vw - cw) / 2.0, top, cw, vh - top - 44.0 - _safe.y)
 
 
 func _build_pad_page() -> Control:
@@ -443,29 +449,46 @@ func _build_pause() -> void:
 	add_child(_pause)
 	_pause_title = Label.new()
 	_pause_title.text = tr("SET_PAUSE_TITLE")
-	_pause_title.position = Vector2(0.0, vh / 2.0 - 90.0)
-	_pause_title.size = Vector2(vw, 60.0)
 	_pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.label(_pause_title, 44, UiKit.WHITE, true)
+	UiKit.label(_pause_title, 60 if vh > vw else 44, UiKit.WHITE, true)
 	_pause.add_child(_pause_title)
 	_pause_quit = Button.new()
 	_pause_quit.text = tr("SET_TO_TITLE")
-	_pause_quit.size = Vector2(250.0, 68.0)
-	_pause_quit.position = Vector2(vw / 2.0 - 250.0 - 10.0, vh / 2.0 - 10.0)
-	UiKit.btn_card(_pause_quit, UiKit.GRAY_DEEP, 26)
+	UiKit.btn_card(_pause_quit, UiKit.GRAY_DEEP, 34 if vh > vw else 26)
 	_pause_quit.pressed.connect(func() -> void:
 		Sfx.play("click")
 		quit_requested.emit())
 	_pause.add_child(_pause_quit)
 	_pause_resume = Button.new()
 	_pause_resume.text = tr("SET_RESUME")
-	_pause_resume.size = Vector2(250.0, 68.0)
-	_pause_resume.position = Vector2(vw / 2.0 + 10.0, vh / 2.0 - 10.0)
-	UiKit.btn_primary(_pause_resume, 26)
+	UiKit.btn_primary(_pause_resume, 34 if vh > vw else 26)
 	_pause_resume.pressed.connect(func() -> void:
 		Sfx.play("click")
 		close())
 	_pause.add_child(_pause_resume)
+	_layout_pause()
+
+
+## 일시정지 줄 — 세로 화면은 엄지로 누르기 좋게 버튼을 키운다.
+func _layout_pause() -> void:
+	var b := Vector2(380.0, 104.0) if vh > vw else Vector2(250.0, 68.0)
+	var th := 80.0 if vh > vw else 60.0
+	_pause_title.position = Vector2(0.0, vh / 2.0 - 30.0 - th)
+	_pause_title.size = Vector2(vw, th)
+	_pause_quit.size = b
+	_pause_quit.position = Vector2(vw / 2.0 - b.x - 10.0, vh / 2.0 - 10.0)
+	_pause_resume.size = b
+	_pause_resume.position = Vector2(vw / 2.0 + 10.0, vh / 2.0 - 10.0)
+
+
+## 판 도중 화면 크기가 바뀌었다 — 인게임에서는 일시정지 줄만 쓴다.
+func relayout() -> void:
+	var vp := get_viewport_rect().size
+	vw = vp.x
+	vh = vp.y
+	size = vp
+	_layout_pause()
+	queue_redraw()
 
 
 # --- 페이지 전환 ---------------------------------------------------------------

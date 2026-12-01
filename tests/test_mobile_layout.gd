@@ -1,0 +1,224 @@
+extends Node
+## 모바일 화면 맞춤 회귀 테스트: 화면비 · 안전 여백마다 인게임 배치가 겹치거나 화면을 벗어나지 않는지,
+## 판 도중 크기가 바뀌어도 다시 맞는지, 목록 끌기가 스크롤만 하고 타일은 누르지 않는지.
+## 실행(창 필요): godot --path . res://tests/test_mobile_layout.tscn → ALL TESTS PASSED
+
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
+const SIZES := [Vector2i(1080, 1920), Vector2i(1080, 2160), Vector2i(1080, 2400),
+		Vector2i(1080, 2640), Vector2i(1200, 1920), Vector2i(1440, 1920), Vector2i(1640, 1920)]
+const M := "res://mobile/ui/main_mobile.tscn"
+const T := "res://mobile/ui/title_mobile.tscn"
+
+var _fails := 0
+
+
+func _ready() -> void:
+	await get_tree().process_frame
+	for safe: Vector2 in [Vector2.ZERO, Vector2(110.0, 60.0)]:
+		ScreenFit.debug_safe = safe
+		for sz: Vector2i in SIZES:
+			await _fit(sz)
+			for mode: int in [GameState.MODE_CLASSIC, GameState.MODE_ENDLESS]:
+				GameState.mode = mode
+				var inst: Node = (load(M) as PackedScene).instantiate()
+				get_tree().root.add_child(inst)
+				await _frames(3)
+				_check_game(inst, "%s m%d safe%d" % [sz, mode, int(safe.x)])
+				inst.queue_free()
+				await _frames(1)
+	await _test_resize()
+	await _test_drag()
+	_test_window_rule()
+	await _test_restart()
+	await _test_title_resize()
+	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
+	get_tree().quit(1 if _fails > 0 else 0)
+
+
+func _check_game(inst: Node, tag: String) -> void:
+	var vp: Vector2 = inst.get_viewport_rect().size
+	var safe := ScreenFit.safe(inst)
+	var tc: Node = inst.get_node("TouchControls")
+	var deck: Control = tc.get_node("Deck")
+	_check(tag + " deck bottom", is_equal_approx(deck.position.y + deck.size.y, vp.y)
+			and is_equal_approx(deck.size.x, vp.x))
+	var rects: Array[Rect2] = []
+	for g: Dictionary in inst.hud_groups:
+		var r: Rect2 = g["rect"] if g.has("rect") else inst._group_rect(g)
+		_check(tag + " card inside %s" % r, r.position.x >= 0.0 and r.end.x <= vp.x + 0.5
+				and r.position.y >= safe.x)
+		for o in rects:
+			_check(tag + " cards apart", not o.grow(-1.0).intersects(r.grow(-1.0)))
+		rects.append(r)
+	var menu: Rect2 = (tc.get_node("MenuButton") as Control).get_rect()
+	for r in rects:
+		_check(tag + " pause apart", not r.grow(-1.0).intersects(menu))
+	_check(tag + " pause below notch", menu.position.y >= safe.x)
+	for n: String in ["MovePad", "RotateButton", "DropButton", "JumpButton"]:
+		var c := (tc.get_node(n) as Control).get_rect()
+		_check(tag + " %s in deck" % n, c.position.y >= deck.position.y
+				and c.end.y <= vp.y - safe.y and c.position.x >= 0.0 and c.end.x <= vp.x)
+	if GameState.mode == GameState.MODE_CLASSIC:
+		var b: Node2D = inst.board
+		var f := EscapeBoard.FRAME_OUT
+		var pit := Rect2(b.position, Vector2(EscapeBoard.COLS, b.rows) * EscapeBoard.CELL
+				* b.scale.x).grow(f)
+		_check(tag + " pit above deck", pit.end.y <= deck.position.y)
+		_check(tag + " pit in width", pit.position.x >= 0.0 and pit.end.x <= vp.x)
+		for r in rects:
+			_check(tag + " pit apart from card %s %s" % [r, pit],
+					not r.grow(-1.0).intersects(pit.grow(-1.0)))
+	# 긴 점수도 카드를 밀지 않는다.
+	EventBus.score_changed.emit(123456789)
+	for i in inst.hud_groups.size():
+		var g: Dictionary = inst.hud_groups[i]
+		var r: Rect2 = g["rect"] if g.has("rect") else inst._group_rect(g)
+		_check(tag + " long score keeps card", r.is_equal_approx(rects[i]))
+
+
+func _test_resize() -> void:
+	ScreenFit.debug_safe = Vector2.ZERO
+	GameState.mode = GameState.MODE_CLASSIC
+	await _fit(Vector2i(1080, 2400))
+	var inst: Node = (load(M) as PackedScene).instantiate()
+	get_tree().root.add_child(inst)
+	await _frames(3)
+	_check("long phone uses strip", inst._p_strip)
+	await _fit(Vector2i(1640, 1920))
+	await _frames(3)
+	_check("unfolded uses side", not inst._p_strip)
+	_check_game(inst, "after resize")
+	_check("board still playing", inst.board.playing)
+	inst.queue_free()
+	await _frames(2)
+
+
+func _test_drag() -> void:
+	await _fit(Vector2i(1080, 1920))
+	var inst: Node = (load(T) as PackedScene).instantiate()
+	get_tree().root.add_child(inst)
+	await _frames(2)
+	inst._open_chars()
+	await _frames(3)
+	var sc: ScrollContainer = inst._char_scroll
+	var view: String = inst._char_view
+	var r := sc.get_global_rect()
+	var at := r.position + Vector2(r.size.x * 0.35, r.size.y * 0.7)
+	await _mouse_drag(at, Vector2(0.0, -160.0))
+	_check("drag scrolls list", sc.scroll_vertical > 60)
+	_check("drag does not press tile", inst._char_view == view)
+	# 그냥 누르면 평소처럼 눌린다.
+	await get_tree().create_timer(1.2).timeout
+	sc.scroll_vertical = 0
+	await _frames(2)
+	var tile: Control = inst._tiles["cheese"]
+	await _mouse_drag(tile.get_global_rect().get_center(), Vector2.ZERO)
+	_check("tap presses tile", inst._char_view == "cheese")
+	# 팝업이 덮고 있으면 뒤 목록은 움직이지 않는다.
+	inst._open_feature_ask()
+	await _frames(2)
+	await _mouse_drag(at, Vector2(0.0, -160.0))
+	_check("popup blocks list drag", sc.scroll_vertical == 0)
+	inst.queue_free()
+	await _frames(2)
+
+
+## 결과창에서 다시 도전하면 유저 HUD가 내려가고 큰 숫자 카드가 돌아온다.
+func _test_restart() -> void:
+	GameState.mode = GameState.MODE_ENDLESS
+	await _fit(Vector2i(1080, 1920))
+	var inst: Node = (load(M) as PackedScene).instantiate()
+	get_tree().root.add_child(inst)
+	await _frames(3)
+	inst.get_node("Board")._kill_player()
+	inst._reveal_user_hud()
+	await _frames(2)
+	_check("result shows hud", inst.user_hud.visible and not inst.height_label.visible)
+	inst._restart()
+	await _frames(2)
+	_check("restart hides hud", not inst.user_hud.visible and inst.height_label.visible)
+	_check_game(inst, "after restart")
+	inst.queue_free()
+	await _frames(2)
+
+
+## 타이틀 화면은 크기가 바뀌면 새로 열고 보던 페이지로 돌아온다 (팝업 중에는 미룬다).
+func _test_title_resize() -> void:
+	await _fit(Vector2i(1080, 2400))
+	get_tree().current_scene = null  # 이 테스트 노드는 남긴 채 씬만 바꾼다
+	get_tree().change_scene_to_file(T)
+	await _frames(5)
+	var t: Node = get_tree().current_scene
+	t._open_chars()
+	t._open_feature_ask()
+	await _fit(Vector2i(1640, 1920))
+	await get_tree().create_timer(1.2).timeout
+	_check("popup delays rebuild", get_tree().current_scene == t)
+	t._feature_ask.visible = false
+	await get_tree().create_timer(1.2).timeout
+	var t2: Node = get_tree().current_scene
+	_check("rebuilt for new size", t2 != t and absf(t2.vw - t2.get_viewport_rect().size.x) < 1.0)
+	_check("page restored", t2._chars.visible and not t2._splash)
+	t2.queue_free()
+	await _frames(2)
+
+
+## 휴대폰을 눕히면 세로 판을 가운데에, 세로로 길면 꽉 채운다.
+func _test_window_rule() -> void:
+	var w := Window.new()
+	w.size = Vector2i(1170, 540)
+	ScreenFit.fit_window(w)
+	_check("landscape keeps portrait board", w.content_scale_size == ScreenFit.WIDE_BASE
+			and w.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_KEEP)
+	w.size = Vector2i(540, 1170)
+	ScreenFit.fit_window(w)
+	_check("portrait fills", w.content_scale_size == ScreenFit.BASE
+			and w.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_EXPAND)
+	w.free()
+
+
+func _mouse_drag(from: Vector2, by: Vector2) -> void:
+	_mouse(from, true)
+	await _frames(1)
+	if by != Vector2.ZERO:
+		for i in 8:
+			var m := InputEventMouseMotion.new()
+			m.position = from + by * (i + 1) / 8.0
+			m.global_position = m.position
+			m.relative = by / 8.0
+			m.button_mask = MOUSE_BUTTON_MASK_LEFT
+			get_viewport().push_input(m, true)
+			await _frames(1)
+	_mouse(from + by, false)
+	await _frames(2)
+
+
+func _mouse(at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = at
+	e.global_position = at
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	get_viewport().push_input(e, true)
+
+
+func _fit(sz: Vector2i) -> void:
+	var w := get_window()
+	w.borderless = true
+	w.position = Vector2i.ZERO
+	w.content_scale_size = Vector2i(1080, 1920)
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	w.size = Vector2i(Vector2(sz) * minf(1.0, 1300.0 / maxi(sz.x, sz.y)))
+	await _frames(3)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _check(name: String, ok: bool) -> void:
+	if not ok:
+		_fails += 1
+		print("FAIL ", name)

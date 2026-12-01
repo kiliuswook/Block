@@ -272,6 +272,10 @@ CHAR_MINE_TITLE,Make your own cat.,나만의 냥이를 만들어 보세요.,[Ṁ
 CHAR_MINE_SUB,Pick a custom slot and dress it with the parts you've unlocked.,"커스텀 슬롯을 고르고, 지금까지 해금한 파츠로 꾸며보세요.",[Þïçķ à çüşţôɱ şłôţ àńð ðřéşş ïţ ŵïţĥ ţĥé þàřţş ÿôü'ṽé üńłôçķéð. ——————————————————————————————————————————————————]
 CHAR_MINE_PICK,Select Character,캐릭터 선택,[Şéłéçţ Çĥàřàçţéř ————————————]
 CHAR_UNLOCK_GO,To Characters,캐릭터 선택으로,[Ţô Çĥàřàçţéřş ——————————]
+SHOP_GACHA_RESULT_DONE,{n} keycaps joined your collection!,키캡 {n}개를 얻었다옹 ~!,[{n} ķéÿçàþş ĵôïńéð ÿôüř çôłłéçţïôń! ————————————————————————————]
+SHOP_GACHA_SKIP,Skip,건너뛰기,[Şķïþ ———]
+SHOP_GACHA_TAP,Tap to open!,눌러서 열기!,[Ţàþ ţô ôþéń! —————————]
+SHOP_GACHA_CONTINUE,Tap to continue,화면을 누르면 계속,[Ţàþ ţô çôńţïńüé ————————————]
 SHOP_GACHA_RESULT_SUB,"What came out? Get excited, meow~!",뭐가 나왔을까? 기대해라옹 ~!,"[Ŵĥàţ çàɱé ôüţ? Ğéţ éẋçïţéð, ɱéôŵ~! ———————————————————————————]"
 RANK_MINE,My rank,내 랭킹,[Ṁÿ řàńķ —————]
 RANK_MY_STAR,My rank,나의 랭킹,[Ṁÿ řàńķ —————]

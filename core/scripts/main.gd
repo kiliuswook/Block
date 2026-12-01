@@ -10,6 +10,7 @@ const SETTINGS_PANEL := preload("res://core/scripts/settings_panel.gd")
 const GOAL_METER := preload("res://core/scripts/goal_meter.gd")
 const FEVER_METER := preload("res://core/scripts/fever_meter.gd")
 const USER_HUD := preload("res://core/scripts/user_hud.gd")
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const PIECE_FLYER := preload("res://core/scripts/piece_flyer.gd")
 ## 계기판 카드(타이틀과 같은 흰 카드): 열의 폭과 카드가 그 둘레에 두는 여백.
 const HUD_COL_W := 305.0
@@ -33,13 +34,28 @@ const HUD_P_ROW_GAP := 22.0
 const HUD_P_LEFT_X := 30.0
 const HUD_P_LEFT_W := 166.0
 # 세로 화면 씬(main_mobile.tscn) 좌표가 그려진 기준 크기. 모바일은 stretch aspect가
-# expand라 태블릿(더 넓다)·긴 폰(더 길다)에서는 뷰포트가 이보다 커진다 — `_spread_portrait()`.
+# expand라 태블릿(더 넓다)·긴 폰(더 길다)에서는 뷰포트가 이보다 커진다 — `_layout_portrait()`.
 const PORTRAIT_DESIGN := Vector2(1080.0, 1920.0)
 # 세로 화면에서 터치 덱이 차지하는 아래 몫(덱 윗선 = 화면 아래 - 이 값).
 const PORTRAIT_DECK_H := 520.0
 
-## 세로 화면이 설계 폭보다 넓을 때 오른쪽 열이 밀려난 거리 (`_spread_portrait()`).
+# 세로 side 배치: 우물 틀 윗변(큰 숫자 카드 아래) · strip 배치: 위 한 줄의 자리와 높이.
+const HUD_P_SIDE_TOP := 186.0
+const HUD_P_STRIP_Y := 14.0
+const HUD_P_STRIP_H := 196.0
+const HUD_P_MAX_SCALE := 1.4  # 세로 우물 배율 상한 (칸 64px 기준)
+const HUD_P_CAPTION_H := 26.0  # 세로 소제목은 20px (14px은 폰에서 5pt쯤이다)
+
+## 세로 화면이 설계 폭보다 넓을 때 오른쪽 열이 밀려난 거리 (`_layout_portrait()`).
 var _p_dx := 0.0
+var _p_strip := false  # 길쭉한 폰 — 계기판을 위 한 줄로
+var _p_scale := 1.0  # 세로 우물 배율 (두 모드 공통)
+var _safe := Vector2.ZERO  # 위·아래 안전 여백
+var _deck_h := PORTRAIT_DECK_H
+var _laid_vp := Vector2.ZERO
+var _backdrop: Control
+var _skip_btn: Button
+var _big_fs := 0  # 세로 큰 숫자의 기본 글자 크기 (0 = 가로 화면)
 var _floor_pop: Label  # 큰 층수 옆에 떠 있는 "+N" (한 번에 하나)
 
 @onready var board: EscapeBoard = $Board
@@ -82,9 +98,10 @@ var key_hint: Control  # 좌하단 조작 안내 카드 (실제 키 바인딩으
 
 
 func _ready() -> void:
-	_spread_portrait()
 	_build_backdrop()
-	EventBus.score_changed.connect(func(v: int) -> void: score_label.text = str(v))
+	EventBus.score_changed.connect(func(v: int) -> void:
+		score_label.text = str(v)
+		_fit_value(score_label))
 	EventBus.level_changed.connect(func(v: int) -> void: level_label.text = str(v))
 	EventBus.lines_changed.connect(func(v: int) -> void: lines_label.text = str(v))
 	EventBus.height_changed.connect(_on_height_changed)
@@ -139,6 +156,9 @@ func _ready() -> void:
 	settings_panel.quit_requested.connect(_to_title)
 	$PopupLayer.add_child(settings_panel)
 	Sfx.play_bgm("game")
+	_layout_portrait()  # 세로는 우물 배율까지 여기서 정한다 — 판을 열기 전에
+	_laid_vp = get_viewport_rect().size
+	get_viewport().size_changed.connect(_on_viewport_resized)
 	board.start_game()
 	if not endless:  # endless is camera-driven; fixed pits get scaled to fit
 		_fit_board()
@@ -146,6 +166,7 @@ func _ready() -> void:
 	# 있고, 열을 쌓은 뒤라야 계기판을 감싸는 카드의 자리를 알 수 있다.
 	_layout_stat_column()
 	_tone_hud()
+	_layout_portrait()  # 폰트가 정해진 뒤 숫자 폭을 다시 잰다
 	_build_hud_cards()
 
 
@@ -161,6 +182,8 @@ func _on_game_started() -> void:
 		best_label.text = tr("HUD_POINTS").format({"n": GameState.classic_best})
 	else:
 		best_label.text = tr("HUD_FLOOR").format({"n": GameState.best_height})
+	_fit_value(best_label)
+	_hide_result_hud()
 	best_label.modulate = Color.WHITE
 	height_label.modulate = Color.WHITE
 	height_label.scale = Vector2.ONE
@@ -172,6 +195,7 @@ func _on_height_changed(v: int) -> void:
 	var prev := height
 	height = v
 	height_label.text = tr("HUD_FLOOR").format({"n": v})
+	_fit_big()
 	if v <= prev:
 		return
 	_punch_height_label()
@@ -237,6 +261,10 @@ func _show_milestone(floors: int) -> void:
 	milestone_label.text = tr("HUD_MILESTONE").format({"n": floors})
 	if floors % 50 == 0:
 		milestone_label.text = tr("HUD_MILESTONE_BIG").format({"n": floors})
+	if _big_fs > 0:  # 세로는 폭이 좁다 — 긴 번역이 화면 밖으로 나가지 않게
+		milestone_label.add_theme_font_size_override("font_size", UiKit.fit_size(
+				milestone_label.get_theme_font("font"), milestone_label.text,
+				get_viewport_rect().size.x - 60.0, 100, 40))
 	Sfx.play("milestone")
 	_pop_milestone()
 	_screen_flash(0.22 if floors % 50 == 0 else 0.14)
@@ -355,11 +383,30 @@ func _reveal_user_hud() -> void:
 	if vp.y > vp.x:
 		height_title.visible = false
 		height_label.visible = false
+		for g: Dictionary in hud_groups:
+			if (g["nodes"] as Array).has(height_label):
+				g.erase("rect")  # 큰 숫자 카드를 접는다 (보이는 노드가 없으면 안 그린다)
 		if is_instance_valid(hud_cards):
 			hud_cards.queue_redraw()
-		user_hud.place(Vector2((vp.x - user_hud.rect().size.x) / 2.0, USER_HUD.MARGIN.y))
+		user_hud.place(Vector2((vp.x - user_hud.rect().size.x) / 2.0,
+				USER_HUD.MARGIN.y + _safe.x))
 	user_hud.show_wallet = true  # 코인이 날아갈 지갑 알약
 	user_hud.visible = true
+
+
+## 다시 도전 — 세로 화면은 결과창 때 띄운 유저 HUD를 내리고 큰 숫자 카드를 되돌린다
+## (남겨 두면 ⏸ 버튼과 계기판을 덮은 채로 다음 판이 시작됐다).
+func _hide_result_hud() -> void:
+	var vp := get_viewport_rect().size
+	if vp.y <= vp.x or user_hud == null or not user_hud.visible:
+		return
+	user_hud.visible = false
+	user_hud.show_wallet = false
+	height_title.visible = true
+	height_label.visible = true
+	if is_instance_valid(hud_cards):
+		_rebuild_hud_groups()
+		hud_cards.queue_redraw()
 
 
 ## NEXT 카드에 예고돼 있던 블록이 방금 우물로 들어왔다: 카드에서 조각 하나가
@@ -422,6 +469,7 @@ func _build_backdrop() -> void:
 	sky.layer = -1  # 보드(기본 캔버스)보다 뒤
 	var c := Control.new()
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_backdrop = c
 	c.size = get_viewport_rect().size
 	c.draw.connect(func() -> void: UiKit.paint_backdrop(c, c.size, 41))
 	sky.add_child(c)
@@ -434,7 +482,8 @@ func _tone_hud() -> void:
 	for l: Label in [$UI/NextTitle, score_title, level_title, lines_title,
 			height_title, best_title]:
 		l.add_theme_color_override("font_color", Color("888888"))  # 피그마 소제목 14 #888
-		l.add_theme_font_size_override("font_size", 14)
+		l.add_theme_font_size_override("font_size",
+				20 if get_viewport_rect().size.y > get_viewport_rect().size.x else 14)
 		l.add_theme_font_override("font", UiKit.font_bold())
 	($UI/NextTitle as Label).add_theme_color_override("font_color", UiKit.INK)
 	($UI/NextTitle as Label).add_theme_font_size_override("font_size", 18)
@@ -472,7 +521,7 @@ func _ink_label(l: Label, col: Color) -> void:
 func _layout_stat_column() -> void:
 	var vp := get_viewport_rect().size
 	if vp.y > vp.x:
-		_layout_stat_column_portrait()
+		_layout_portrait()
 		return
 	var y := HUD_COL_TOP
 	hud_dividers.clear()
@@ -536,7 +585,7 @@ func _layout_stat_column() -> void:
 ## 위에서부터 쌓는다. 순서: BEST/TOP → 기록 갱신 슬롯 → SCORE → (LEVEL) → LINES(+타일 랙).
 ## 예전엔 씬 좌표가 BEST와 SCORE 사이를 200px 넘게 비워 둬 카드가 길쭉하게 늘어졌다.
 func _layout_stat_column_portrait() -> void:
-	var y := HUD_P_COL_TOP
+	var y := HUD_P_COL_TOP + _safe.x
 	for row: Array in [[best_title, best_label, 44],
 			[score_title, score_label, 40],
 			[level_title, level_label, 40],
@@ -547,9 +596,13 @@ func _layout_stat_column_portrait() -> void:
 			continue
 		var fs: int = row[2]
 		val.add_theme_font_size_override("font_size", fs)
+		val.clip_text = true
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		val.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		cap.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		cap.position = Vector2(HUD_P_COL_X + _p_dx, y)
-		cap.size = Vector2(HUD_P_COL_W, HUD_CAPTION_H)
-		y += HUD_CAPTION_H + HUD_CAPTION_GAP
+		cap.size = Vector2(HUD_P_COL_W, HUD_P_CAPTION_H)
+		y += HUD_P_CAPTION_H + HUD_CAPTION_GAP
 		val.position = Vector2(HUD_P_COL_X + _p_dx, y)
 		val.size = Vector2(HUD_P_COL_W, ceilf(fs * 1.25))
 		val.pivot_offset = val.size / 2.0
@@ -565,7 +618,7 @@ func _layout_stat_column_portrait() -> void:
 			# 카드가 그만큼 더 넓어져 우물 오른쪽 벽과 화면 오른쪽 끝을 덮는다.
 			record_label.add_theme_font_size_override("font_size", 16)
 			record_label.position = Vector2(HUD_P_COL_X + _p_dx, y - HUD_P_ROW_GAP + 2.0)
-			record_label.size = Vector2(HUD_P_COL_W, 34.0)
+			record_label.size = Vector2(HUD_P_COL_W, 30.0)
 			y = record_label.position.y + record_label.size.y + HUD_P_ROW_GAP
 		if val == lines_label and goal_meter != null:
 			goal_meter.position = Vector2(HUD_P_COL_X + _p_dx, y - HUD_P_ROW_GAP + 6.0)
@@ -580,7 +633,7 @@ func _build_hud_cards() -> void:
 	var vp := get_viewport_rect().size
 	hud_groups = []
 	if vp.y > vp.x:
-		_build_hud_cards_portrait()
+		_rebuild_hud_groups()
 	else:
 		var col: Array = [$UI/NextTitle, $UI/NextPreview, score_title, score_label,
 				level_title, level_label, lines_title, lines_label, height_title,
@@ -604,15 +657,22 @@ func _build_hud_cards() -> void:
 
 
 ## 세로 화면 계기판은 자리마다 성격이 달라 카드도 세 장이다.
-## (좌표는 mobile/ui/main_mobile.tscn의 오버라이드가 정한다 — 여기선 묶기만 한다.)
-func _build_hud_cards_portrait() -> void:
+## (좌표는 `_layout_portrait()`가 정한다 — 여기선 묶기만 한다.)
+func _rebuild_hud_groups() -> void:
+	hud_groups = []
+	if _p_strip:
+		for r: Rect2 in _strip_rects():
+			hud_groups.append({"nodes": [], "rect": r})
+		return
 	# 왼쪽 열 — NEXT와 (무한) 피버 게이지를 한 장에 담는다. 따로 두 장이면 카드
 	# 사이가 붙어 어색했고, 예전 좌표는 카드 오른쪽 끝이 우물 왼쪽 벽을 덮었다.
 	var left: Array = [$UI/NextTitle, $UI/NextPreview]
 	if fever_meter != null:
 		left.append(fever_meter)
 	hud_groups.append({"nodes": left, "w": 0.0})
-	hud_groups.append({"nodes": [height_title, height_label], "w": 0.0})
+	# 큰 숫자 카드는 자리를 못 박는다 — Label은 글자 크기만큼 상자가 자라 카드가 우물을 덮었다.
+	hud_groups.append({"nodes": [height_title, height_label], "w": 0.0,
+			"rect": Rect2(get_viewport_rect().size.x / 2.0 - 205.0, _safe.x + 12.0, 410.0, 168.0)})
 	# 오른쪽 열 — 우물 바깥(x ≥ 862)에 서므로 카드가 판을 가리지 않는다.
 	# 자리는 `_layout_stat_column_portrait()`가 쌓았고, 기록 갱신 줄은 그 안에
 	# 슬롯을 비워 뒀다(`always`로 카드에 미리 넣어 켜질 때 카드가 자라지 않게).
@@ -699,7 +759,7 @@ func _key(act: String, slot: int) -> String:
 func _draw_hud_cards() -> void:
 	var box := UiKit.card_box(UiKit.WHITE, 24)
 	for g: Dictionary in hud_groups:
-		var r := _group_rect(g)
+		var r: Rect2 = g["rect"] if g.has("rect") else _group_rect(g)
 		if g.get("full", false) and r.size.x > 0.0:
 			var vh := get_viewport_rect().size.y
 			r = Rect2(r.position.x, 40.0, r.size.x, vh - 80.0)
@@ -816,46 +876,207 @@ func _to_title() -> void:
 	get_tree().change_scene_to_file("res://core/scenes/boot.tscn")
 
 
-## 세로 화면이 설계 크기(1080×1920)보다 크면(태블릿·긴 폰) 씬 좌표로 박힌 계기판과
-## 터치 버튼을 화면 가장자리로 벌린다 — 왼쪽 열은 그대로, 오른쪽 열·오른손 버튼은 늘어난
-## 폭만큼, 가운데 슬롯은 절반만큼. 늘어난 높이는 버튼·덱을 아래로 내리고 우물이 가져간다
-## (`_fit_board()`·`EscapeBoard._fit_zoom()`이 덱 윗선까지 쓴다).
-func _spread_portrait() -> void:
+## 세로 화면(모바일) 배치 전부 — 계기판 자리 · 터치 덱 · 우물 배율을 뷰포트 크기와 안전 여백
+## (노치·홈 인디케이터, `ScreenFit`)에서 한 번에 낸다. 씬(main_mobile.tscn)의 offset은 초기값일
+## 뿐이라, 화면 크기가 바뀌면(폴드·웹) 이 함수를 다시 부르면 된다.
+## 배치는 둘 중 **우물이 더 커지는 쪽**을 고른다:
+##   side  — 왼쪽 NEXT · 위 큰 숫자 · 오른쪽 기록 (9:16 폰, 태블릿, 폴드)
+##   strip — 계기판을 맨 위 한 줄로 몰고 우물이 화면 폭을 쓴다 (길쭉한 폰 9:18~9:22)
+func _layout_portrait() -> void:
 	var vp := get_viewport_rect().size
 	if vp.y <= vp.x:
 		return
-	var dx := maxf(0.0, vp.x - PORTRAIT_DESIGN.x)
-	var dy := maxf(0.0, vp.y - PORTRAIT_DESIGN.y)
-	# 오른쪽 열 카드는 화면 오른쪽 끝에서 왼쪽 카드(NEXT)와 같은 여백을 두고 멈춘다.
-	if dx > 0.0:
-		var margin := HUD_P_LEFT_X - HUD_CARD_PAD.x
-		# 카드 = 열 ± 패드, 그 안에 기록 갱신 줄이 패드만큼 더 나간다.
-		_p_dx = minf(dx, vp.x - margin - HUD_CARD_PAD.x * 2.0 - HUD_P_COL_W - HUD_P_COL_X)
-	if dx == 0.0 and dy == 0.0:
-		return
-	for n: Node in $UI.get_children():
-		var c := n as Control
-		# 앵커로 화면에 붙은 노드(가운데 배너 등)는 스스로 따라온다.
-		if c == null or c.anchor_left != 0.0 or c.anchor_right != 0.0:
-			continue
-		var mid := c.position.x + c.size.x / 2.0
-		if mid > PORTRAIT_DESIGN.x * 2.0 / 3.0:
-			c.position.x += dx
-		elif mid > PORTRAIT_DESIGN.x / 3.0:
-			c.position.x += dx / 2.0
+	_safe = ScreenFit.safe(self)
+	_deck_h = PORTRAIT_DECK_H + _safe.y
+	var frame := EscapeBoard.FRAME_OUT
+	var pit_h := EscapeBoard.PIT_ROWS * EscapeBoard.CELL
+	var pit_w := EscapeBoard.COLS * EscapeBoard.CELL
+	var bottom := vp.y - _deck_h - frame - 2.0
+	# 오른쪽 열은 화면 오른쪽 끝에서 왼쪽 열과 같은 여백을 둔다.
+	_p_dx = vp.x - PORTRAIT_DESIGN.x
+	var side_half := minf(vp.x / 2.0 - (HUD_P_LEFT_X + HUD_P_LEFT_W + HUD_CARD_PAD.x),
+			HUD_P_COL_X + _p_dx - HUD_CARD_PAD.x - vp.x / 2.0) - 4.0 - frame
+	var side := minf((bottom - _safe.x - HUD_P_SIDE_TOP - frame) / pit_h,
+			side_half * 2.0 / pit_w)
+	var strip := minf((bottom - _safe.x - HUD_P_STRIP_Y - HUD_P_STRIP_H - 12.0 - frame) / pit_h,
+			(vp.x - 24.0 - frame * 2.0) / pit_w)
+	_p_strip = strip > side * 1.03
+	_p_scale = minf(strip if _p_strip else side, HUD_P_MAX_SCALE)
+	board.portrait_deck = _deck_h
+	board.portrait_zoom = _p_scale
 	var touch := $TouchControls
 	var deck := touch.get_node_or_null("Deck") as Control
 	if deck != null:
-		deck.position = Vector2(0.0, vp.y - PORTRAIT_DECK_H)
-		deck.size = Vector2(vp.x, PORTRAIT_DECK_H)
-	for path: String in ["MovePad"]:
-		var c := touch.get_node_or_null(path) as Control
+		deck.position = Vector2(0.0, vp.y - _deck_h)
+		deck.size = Vector2(vp.x, _deck_h)
+		deck.queue_redraw()
+	# 버튼은 덱 아래 끝(안전 여백 위)에서 잰다 — 값은 main_mobile.tscn의 설계 좌표.
+	var dy := vp.y - _safe.y - PORTRAIT_DESIGN.y
+	for e: Array in [["MovePad", Vector2(40.0, 1620.0), 0.0],
+			["RotateButton", Vector2(625.0, 1425.0), _p_dx],
+			["DropButton", Vector2(545.0, 1655.0), _p_dx],
+			["JumpButton", Vector2(790.0, 1595.0), _p_dx]]:
+		var c := touch.get_node_or_null(str(e[0])) as Control
 		if c != null:
-			c.position.y += dy
-	for path: String in ["RotateButton", "DropButton", "JumpButton"]:
-		var c := touch.get_node_or_null(path) as Control
-		if c != null:
-			c.position += Vector2(dx, dy)
+			c.position = (e[1] as Vector2) + Vector2(float(e[2]), dy)
+	var menu := touch.get_node_or_null("MenuButton") as Control
+	if menu != null:
+		menu.position = Vector2(24.0, _safe.x + HUD_P_STRIP_Y) if _p_strip \
+				else Vector2(36.0, _safe.x + 14.0)
+	_place_skip_button()
+	if _p_strip:
+		_layout_strip()
+	else:
+		_layout_side()
+	milestone_label.offset_bottom = -_deck_h - 120.0
+	height_label.pivot_offset = height_label.size / 2.0
+	_fit_value(score_label)
+	_fit_value(best_label)
+
+
+## side 배치의 왼쪽 NEXT · 위 큰 숫자 (오른쪽 열은 `_layout_stat_column_portrait()`).
+func _layout_side() -> void:
+	var vp := get_viewport_rect().size
+	var top := _safe.x
+	var next_title: Label = $UI/NextTitle
+	var next_prev: Control = $UI/NextPreview
+	next_title.position = Vector2(HUD_P_LEFT_X, top + 144.0)
+	next_title.size = Vector2(HUD_P_LEFT_W, 28.0)
+	next_prev.position = Vector2(HUD_P_LEFT_X, top + 178.0)
+	next_prev.size = Vector2(HUD_P_LEFT_W, 108.0)
+	if fever_meter != null:
+		fever_meter.position = Vector2(HUD_P_LEFT_X, top + 298.0)
+		fever_meter.size = Vector2(HUD_P_LEFT_W, 50.0)
+	height_title.position = Vector2(vp.x / 2.0 - 180.0, top + 34.0)
+	height_title.size = Vector2(360.0, 26.0)
+	height_label.add_theme_font_size_override("font_size", 72)
+	_set_height_label(Rect2(vp.x / 2.0 - 180.0, top + 62.0, 360.0, 100.0))
+	if goal_meter != null:
+		goal_meter.per_row = 5
+		goal_meter.centered = true
+	_layout_stat_column_portrait()
+
+
+## strip 배치: [⏸][NEXT][큰 숫자][기록 줄들] 한 줄. 카드 자리는 `_strip_rects()`.
+func _layout_strip() -> void:
+	var r := _strip_rects()
+	var next_title: Label = $UI/NextTitle
+	var next_prev: Control = $UI/NextPreview
+	var nx: Rect2 = r[0]
+	next_title.position = nx.position + Vector2(16.0, 8.0)
+	next_title.size = Vector2(nx.size.x - 32.0, 28.0)
+	next_prev.position = nx.position + Vector2(14.0, 44.0)
+	next_prev.size = Vector2(nx.size.x - 28.0, nx.size.y - 58.0)
+	var big: Rect2 = r[1]
+	var fever := fever_meter != null
+	height_title.position = big.position + Vector2(0.0, 10.0)
+	height_title.size = Vector2(big.size.x, 26.0)
+	height_label.add_theme_font_size_override("font_size", 68 if fever else 92)
+	_set_height_label(Rect2(big.position + Vector2(0.0, 34.0),
+			Vector2(big.size.x, 88.0 if fever else big.size.y - 48.0)))
+	if fever:
+		fever_meter.position = big.position + Vector2(22.0, big.size.y - 62.0)
+		fever_meter.size = Vector2(big.size.x - 44.0, 50.0)
+	var st: Rect2 = r[2]
+	var pad := 20.0
+	var y := st.position.y + 8.0
+	var row_h := 46.0
+	for row: Array in [[best_title, best_label], [score_title, score_label],
+			[level_title, level_label], [lines_title, lines_label]]:
+		var cap: Label = row[0]
+		var val: Label = row[1]
+		if not val.visible:
+			continue
+		cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cap.position = Vector2(st.position.x + pad, y)
+		cap.size = Vector2(128.0, row_h)
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		val.add_theme_font_size_override("font_size", 34)
+		val.clip_text = true
+		val.position = Vector2(st.position.x + pad + 128.0, y)
+		val.size = Vector2(st.size.x - pad * 2.0 - 128.0, row_h)
+		val.pivot_offset = val.size / 2.0
+		y += row_h
+	# 기록 갱신 줄은 판 도중에 켜진다 — 카드 맨 아랫줄을 비워 둔다.
+	record_label.clip_text = true
+	record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	record_label.add_theme_font_size_override("font_size", 18)
+	record_label.size = Vector2(st.size.x - pad * 2.0, 26.0)
+	record_label.position = Vector2(st.position.x + pad, st.end.y - 30.0)
+	if goal_meter != null:
+		# LINES 숫자 아래 한 줄짜리 타일 랙 (목표는 최대 10줄).
+		goal_meter.per_row = 10
+		goal_meter.centered = false
+		goal_meter.position = Vector2(st.position.x + pad, y + 2.0)
+		goal_meter.size = Vector2(st.size.x - pad * 2.0, 24.0)
+
+
+## 큰 숫자 라벨을 칸 가운데에 — 글자 크기를 바꾼 프레임에는 이전 최소 크기가 남아 있어서
+## (폴드를 펼 때) 한 번 더 늦게 맞춘다.
+func _set_height_label(r: Rect2) -> void:
+	height_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	height_label.clip_text = true
+	_big_fs = height_label.get_theme_font_size("font_size")
+	_fit_big()
+	var put := func() -> void:
+		if is_instance_valid(height_label):
+			height_label.size = r.size
+			height_label.position = r.get_center() - height_label.size / 2.0
+			height_label.pivot_offset = height_label.size / 2.0
+	put.call()
+	put.call_deferred()
+
+
+## strip 카드 세 장의 자리 [NEXT, 큰 숫자, 기록]. 넓은 화면이면 같은 비율로 벌어진다.
+func _strip_rects() -> Array:
+	var vp := get_viewport_rect().size
+	var y := _safe.x + HUD_P_STRIP_Y
+	var x := 24.0 + 96.0 + 16.0
+	var w := vp.x - 24.0 - x - 28.0
+	var a := roundf(w * 0.23)
+	var b := roundf(w * 0.33)
+	return [Rect2(x, y, a, HUD_P_STRIP_H), Rect2(x + a + 14.0, y, b, HUD_P_STRIP_H),
+			Rect2(x + a + b + 28.0, y, w - a - b, HUD_P_STRIP_H)]
+
+
+## 세로 계기판의 긴 숫자를 칸 폭에 맞춰 줄인다 — Label은 글자 폭을 최소 크기로 강제해서
+## 백만 점대 점수가 카드를 화면 밖까지 밀어냈다.
+func _fit_value(l: Label) -> void:
+	var vp := get_viewport_rect().size
+	if vp.y <= vp.x:
+		return
+	var base := 34 if _p_strip else (44 if l == best_label else 40)
+	l.clip_text = true
+	l.add_theme_font_size_override("font_size", UiKit.fit_size(l.get_theme_font("font"),
+			l.text, l.size.x if _p_strip else HUD_P_COL_W, base, 14))
+
+
+## 큰 숫자도 칸 폭을 넘으면 줄인다 ("1,234층"처럼 길어지거나 단위가 긴 번역).
+func _fit_big() -> void:
+	if _big_fs > 0:
+		height_label.add_theme_font_size_override("font_size", UiKit.fit_size(
+				height_label.get_theme_font("font"), height_label.text,
+				height_label.size.x - 24.0, _big_fs, 24))
+
+
+## 폴드를 펴고 접거나 웹 창 크기가 바뀌면 세로 배치를 다시 잡는다 (판은 그대로 이어진다).
+func _on_viewport_resized() -> void:
+	var vp := get_viewport_rect().size
+	if vp.y <= vp.x or _laid_vp.is_equal_approx(vp):
+		return
+	_laid_vp = vp
+	_layout_portrait()
+	board.refit()
+	if GameState.mode != GameState.MODE_ENDLESS:
+		_fit_board()
+	_backdrop.size = vp
+	_backdrop.queue_redraw()
+	_rebuild_hud_groups()
+	hud_cards.queue_redraw()
+	if user_hud.visible:
+		_reveal_user_hud()
+	settings_panel.relayout()
 
 
 ## Every fixed-pit mode plays in the standard 20-row tetris well — taller
@@ -867,20 +1088,13 @@ func _fit_board() -> void:
 	var portrait := vp.y > vp.x
 	# 가로: 피그마 우물 틀이 (640,40)~(1196,1040) — 틀(8)+안쪽 여백(10)을 빼고 보드를 앉힌다.
 	var frame := EscapeBoard.FRAME_OUT
-	# 세로: 우물 틀까지 위 큰 숫자 카드(아랫단 ≈ 186) 아래 · 터치 덱 윗선 위에 다 들어오게 한다
-	# (예전엔 틀과 맨 아랫줄이 덱 밑으로 들어가 고양이 발이 잘렸다).
-	var top := 192.0 + frame if portrait else 40.0 + frame
-	var bottom := vp.y - PORTRAIT_DECK_H - frame - 2.0 if portrait else vp.y - 40.0 - frame
-	var s := minf(1.0, (bottom - top) / (board.rows * EscapeBoard.CELL))
-	if portrait:
-		# 좌우도 틀까지 양옆 카드(NEXT · 기록) 사이에 들어와야 한다.
-		var half := minf(vp.x / 2.0 - (HUD_P_LEFT_X + HUD_P_LEFT_W + HUD_CARD_PAD.x),
-				HUD_P_COL_X + _p_dx - HUD_CARD_PAD.x - vp.x / 2.0) - 4.0 - frame
-		s = minf(s, half * 2.0 / (EscapeBoard.COLS * EscapeBoard.CELL))
+	# 세로의 배율은 `_layout_portrait()`가 이미 정했다 (틀까지 계기판 아래 ~ 덱 윗선 위).
+	# 높이가 남으면 남는 몫은 위에 두고 우물은 덱 위에 붙인다(고양이·발판이 엄지 가까이 온다).
+	var top := 40.0 + frame
+	var bottom := vp.y - _deck_h - frame - 2.0 if portrait else vp.y - 40.0 - frame
+	var s := _p_scale if portrait else minf(1.0, (bottom - top) / (board.rows * EscapeBoard.CELL))
 	board.scale = Vector2(s, s)
 	if portrait:
-		# 긴 폰은 우물이 다 들어가고도 높이가 남는다 — 남는 몫은 위에 두고 우물은 덱 위에
-		# 붙인다(고양이·발판이 엄지 가까이 온다).
 		top = bottom - board.rows * EscapeBoard.CELL * s
 	var cx := vp.x / 2.0 if portrait else 918.0 * vp.x / 1920.0
 	board.position = Vector2(cx - EscapeBoard.COLS * EscapeBoard.CELL * s / 2.0, top)
@@ -902,9 +1116,7 @@ func _build_fever_meter() -> void:
 	$UI.add_child(fever_meter)
 	var vp := get_viewport_rect().size
 	if vp.y > vp.x:
-		# NEXT 미리보기 바로 아래, 같은 카드 안 — 폭은 우물 왼쪽 벽 앞에서 멈춘다.
-		fever_meter.position = Vector2(HUD_P_LEFT_X, 288.0)
-		fever_meter.size = Vector2(HUD_P_LEFT_W, 50.0)
+		fever_meter.caption_size = 20  # 세로의 자리는 `_layout_portrait()`가 정한다
 
 
 ## 피버타임이 터진 순간에만 화면을 한 번 밝힌다 (게이지가 차는 동안은 조용히).
@@ -943,16 +1155,24 @@ func _build_skip_level_button() -> void:
 		btn.position = Vector2(52.0, 176.0)
 		btn.size = Vector2(240.0, 48.0)
 	else:
-		# Portrait: down the left margin, clear of the NEXT card and the well.
-		# 왼쪽 여백은 카드 폭(≈210)뿐이라 글자를 줄여 잘리지 않게 한다.
-		UiKit.btn_ghost(btn, 16)
-		btn.position = Vector2(HUD_P_LEFT_X - HUD_CARD_PAD.x, 400.0)
-		btn.size = Vector2(HUD_P_LEFT_W + HUD_CARD_PAD.x * 2.0, 56.0)
+		btn.size = Vector2(280.0, 64.0)
 		btn.clip_text = true  # 번역이 길어도 판을 넘지 않게
 	btn.pressed.connect(func() -> void:
 		if board.classic_skip_level():
 			Sfx.play("click"))
-	$UI.add_child(btn)
+	_skip_btn = btn
+	if vp.x > vp.y:
+		$UI.add_child(btn)
+	else:
+		# 세로: 터치 덱 왼쪽 위 빈 자리 — 우물이 화면 폭을 쓰는 긴 폰에서도 판을 안 가린다.
+		$TouchControls.add_child(btn)
+		_place_skip_button()
+
+
+func _place_skip_button() -> void:
+	var vp := get_viewport_rect().size
+	if is_instance_valid(_skip_btn) and vp.y > vp.x:
+		_skip_btn.position = Vector2(40.0, vp.y - _deck_h + 28.0)
 
 
 ## A new board was dealt. No banner — the shutter lifting is the announcement;
@@ -964,6 +1184,7 @@ func _on_classic_level_started(level: int, quota: int, _garbage: int) -> void:
 		GameState.save_game()
 		Achv.check()
 	height_label.text = "%d" % level
+	_fit_big()
 	lines_label.text = "0 / %d" % quota
 	goal_meter.set_goal(0, quota)
 	if level > 1:

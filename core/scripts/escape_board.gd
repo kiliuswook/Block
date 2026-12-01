@@ -193,6 +193,10 @@ var _rec_timer := 0.0
 var _rec_on := false
 
 # --- 타격감 연출 상태 (`_fx_reset()`이 전부 비운다) ---------------------------
+## 세로 화면 배치 — main.gd `_layout_portrait()`가 판을 열기 전에 물려 준다
+## (터치 덱 높이 · 스테이지 우물과 같은 배율. 0이면 `_fit_zoom()`의 기본 규칙).
+var portrait_deck := 520.0
+var portrait_zoom := 0.0
 var base_pos := Vector2.ZERO  # 흔들림의 기준 자리 — main.gd `_fit_board()`가 물려 준다
 var shake_amt := 0.0
 var shake_t := 0.0
@@ -259,7 +263,7 @@ func start_game() -> void:
 	_fx_reset()
 	GameState.reset()
 	view_zoom = _fit_zoom() if mode == Mode.ENDLESS else 1.0
-	view_below = VIEW_BELOW / view_zoom
+	view_below = _view_reach() / view_zoom
 	if cam:
 		cam.enabled = mode == Mode.ENDLESS
 		cam.zoom = Vector2(view_zoom, view_zoom)
@@ -581,12 +585,32 @@ func land_dust(at: Vector2, power: float) -> void:
 		shake(3.0 * power)
 
 
+## 카메라 가운데에서 위아래로 그리는 거리(화면 px) — 세로 화면은 반 높이가 620을 넘어서,
+## 그대로 두면 우물 윗부분이 화면 중간에서 끊긴다.
+func _view_reach() -> float:
+	var vp := get_viewport_rect().size
+	return maxf(VIEW_BELOW, vp.y / 2.0 + 120.0) if vp.y > vp.x else VIEW_BELOW
+
+
+## 화면 크기가 바뀌었다(폴드 펼침 · 웹 창) — 무한의 카메라 배율을 다시 맞춘다.
+func refit() -> void:
+	if mode != Mode.ENDLESS:
+		return
+	view_zoom = _fit_zoom()
+	view_below = _view_reach() / view_zoom
+	if cam:
+		cam.zoom = Vector2(view_zoom, view_zoom)
+	queue_redraw()
+
+
 func _fit_zoom() -> float:
 	var vp := get_viewport_rect().size
 	var portrait := vp.y > vp.x
+	if portrait and portrait_zoom > 0.0:
+		return portrait_zoom
 	var top := 200.0 if portrait else 40.0
-	# 세로는 터치 덱 윗선(화면 아래 - 520)까지 — 긴 폰·태블릿도 같은 규칙.
-	var bottom := vp.y - 510.0 if portrait else vp.y - 56.0
+	# 세로는 터치 덱 윗선까지 — 긴 폰·태블릿도 같은 규칙.
+	var bottom := vp.y - portrait_deck + 10.0 if portrait else vp.y - 56.0
 	return minf(1.0, (bottom - top) / (PIT_ROWS * CELL))
 
 
@@ -599,7 +623,7 @@ func _update_endless(delta: float) -> void:
 	# screens reserve the bottom ~490px for the touch controls, so the cat
 	# rides higher there instead of hiding under the buttons.
 	var vp := get_viewport_rect().size
-	var usable := vp.y - 490.0 if vp.y > vp.x else vp.y
+	var usable := vp.y - portrait_deck + 30.0 if vp.y > vp.x else vp.y
 	# 화면 픽셀 거리를 카메라 줌으로 나눠 월드 거리로 바꾼다 — 줌이 1이 아니다.
 	var cam_offset := (usable / 1.5 - vp.y / 2.0) / view_zoom  # cat screen y = usable * 2/3
 	# Camera floor: at run start the bedrock floor *and the lava under it* sit
@@ -1186,7 +1210,7 @@ func _fever_sky_top() -> float:
 ## 덮으므로 그 윗선이다.
 func _view_bottom_sy() -> float:
 	var vp := get_viewport_rect().size
-	return vp.y - 520.0 if vp.y > vp.x else vp.y - 16.0
+	return vp.y - portrait_deck if vp.y > vp.x else vp.y - 16.0
 
 
 ## 카메라가 보여 주는 아래 끝(월드 y) — 용암이 이보다 아래면 화면 밖이다.

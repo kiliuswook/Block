@@ -41,7 +41,8 @@ func _ready() -> void:
 	add_child(_canvas)
 	var vp := get_viewport_rect().size if get_viewport() else Vector2(1920, 1080)
 	_info = Label.new()
-	_info.position = Vector2(0.0, 24.0)
+	var safe := preload("res://core/scripts/screen_fit.gd").safe(self)
+	_info.position = Vector2(0.0, 24.0 + safe.x)
 	_info.size = Vector2(vp.x, 40.0)
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_info.add_theme_font_size_override("font_size", 26)
@@ -50,7 +51,7 @@ func _ready() -> void:
 	_info.add_theme_constant_override("outline_size", 8)
 	add_child(_info)
 	# Control bar along the bottom.
-	var bar_y := vp.y - 96.0
+	var bar_y := vp.y - 96.0 - safe.y
 	_play_btn = _bar_button("⏸", Vector2(vp.x / 2.0 - 260.0, bar_y), 90.0)
 	_play_btn.pressed.connect(func() -> void:
 		playing_back = not playing_back

@@ -8,6 +8,17 @@ extends PlatformBase
 ## `Ranks`가 스팀 리더보드 경로로 간다) 클라우드 동기화만 넘겨 준다.
 
 
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
+
+
+## 화면이 눕거나(휴대폰 웹) 정사각형에 가까워지면(폴드) 세로 판을 가운데에 둔다.
+func setup() -> void:
+	super()
+	var win := (Engine.get_main_loop() as SceneTree).root
+	win.size_changed.connect(func() -> void: ScreenFit.fit_window(win))
+	ScreenFit.fit_window(win)
+
+
 func platform_name() -> String:
 	return "mobile"
 

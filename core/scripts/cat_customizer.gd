@@ -33,6 +33,14 @@ const ASK_GAP := 12.0  # 확인창 글 줄 간격
 const ASK_BTN_H := 66.0  # 확인창 버튼 높이
 const PREVIEW_COL := Color("2f9cc4")  # 잠긴 파츠 "입혀 보는 중" 표시
 
+## 세로 화면: 부위 목록은 좁히고 줄은 높여(손가락) 옵션이 한 줄에 4칸 들어간다.
+const LIST_W_V := 196.0
+const ROW_H_V := 72.0
+const TILE_GAP_V := 14
+var _list_w := LIST_W
+var _row_h := ROW_H
+var _tile_gap := TILE_GAP
+var _up := false  # 세로 화면
 var _cat_id := "mycat"  # 지금 꾸미는 중인 캐릭터
 var _cur := 0  # 현재 부위 줄 인덱스
 var _groups: Array[Dictionary] = []  # 이 캐릭터에 적용되는 부위 묶음
@@ -71,6 +79,12 @@ var _ask_rect := Rect2()  # 확인창 카드 자리 (_layout_ask가 재서 넣�
 func _ready() -> void:
 	# 카드 배경·제목은 페이지가 그린다 — 여기서는 내용물만 얹는다.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp := get_viewport_rect().size
+	_up = vp.y > vp.x
+	if _up:
+		_list_w = LIST_W_V
+		_row_h = ROW_H_V
+		_tile_gap = TILE_GAP_V
 	_list_scroll = ScrollContainer.new()
 	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_style_scroll(_list_scroll)
@@ -90,7 +104,7 @@ func _ready() -> void:
 	# 마지막으로 고른 파츠 한 줄 (희귀도 색 / 잠금 안내).
 	_flavor_lbl = Label.new()
 	_flavor_lbl.clip_text = true
-	_flavor_lbl.add_theme_font_size_override("font_size", 17)
+	_flavor_lbl.add_theme_font_size_override("font_size", 22 if _up else 17)
 	add_child(_flavor_lbl)
 	_bar = HBoxContainer.new()
 	_bar.add_theme_constant_override("separation", 14)
@@ -129,10 +143,10 @@ func set_area(rect: Rect2) -> void:
 	var grid_h := rect.size.y - BAR_H - 20.0
 	_list_scroll.position = Vector2.ZERO
 	# 부위 목록은 줄 단위로 끊는다 — 반쯤 잘린 줄이 보이면 고장 난 것처럼 보인다.
-	var step := ROW_H + ROW_GAP
-	_list_scroll.size = Vector2(LIST_W + LIST_SCROLL,
+	var step := _row_h + ROW_GAP
+	_list_scroll.size = Vector2(_list_w + LIST_SCROLL,
 			maxf(step, floorf((grid_h + ROW_GAP) / step) * step - ROW_GAP + 3.0))
-	var gx := LIST_W + LIST_SCROLL + 10.0
+	var gx := _list_w + LIST_SCROLL + 10.0
 	_grid_w = rect.size.x - gx
 	_grid_scroll.position = Vector2(gx, 0.0)
 	_grid_h = grid_h
@@ -231,7 +245,7 @@ func _build_rows() -> void:
 ## 부위 줄 하나 — 피그마 btn(글자 24 가운데). 고른 줄은 노랑 + 화살표.
 func _add_row(label: String, i: int, _group: Dictionary) -> void:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(LIST_W, ROW_H)
+	b.custom_minimum_size = Vector2(_list_w, _row_h)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.pressed.connect(func() -> void:
 		Sfx.play("click")
@@ -245,7 +259,7 @@ func _add_row(label: String, i: int, _group: Dictionary) -> void:
 			return
 		# 화살표(피그마 arrow-forward-thick 24) — 글자 왼쪽.
 		var tw := UiKit.text_width(label, 24, true)
-		var c := Vector2((LIST_W + 26.0 - tw) / 2.0 - 10.0 - 12.0, ROW_H / 2.0)
+		var c := Vector2((_list_w + 26.0 - tw) / 2.0 - 10.0 - 12.0, _row_h / 2.0)
 		face.draw_colored_polygon(PackedVector2Array([c + Vector2(-11.0, -3.0),
 				c + Vector2(0.0, -3.0), c + Vector2(0.0, -10.0), c + Vector2(11.0, 0.0),
 				c + Vector2(0.0, 10.0), c + Vector2(0.0, 3.0), c + Vector2(-11.0, 3.0)]),
@@ -456,9 +470,9 @@ func _section(title: String, _cell: float) -> GridContainer:
 			UiKit.text(head, title, Vector2(8.0, 12.0 + 32.0), 32, UiKit.TEXT, true))
 		_panel.add_child(head)
 	var grid := GridContainer.new()
-	grid.columns = maxi(1, int((_grid_w - LIST_SCROLL + TILE_GAP) / (TILE.x + TILE_GAP)))
-	grid.add_theme_constant_override("h_separation", TILE_GAP)
-	grid.add_theme_constant_override("v_separation", TILE_GAP)
+	grid.columns = maxi(1, int((_grid_w - LIST_SCROLL + _tile_gap) / (TILE.x + _tile_gap)))
+	grid.add_theme_constant_override("h_separation", _tile_gap)
+	grid.add_theme_constant_override("v_separation", _tile_gap)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_panel.add_child(grid)
 	return grid
@@ -549,17 +563,17 @@ func _build_ask() -> void:
 				UiKit.can_icon(_ask, icon, 90.0)
 			else:
 				UiKit.coin_icon(_ask, icon, 90.0))
-	_ask_title = _ask_label(26, UiKit.TEXT)
+	_ask_title = _ask_label(36 if _up else 26, UiKit.TEXT)
 	_ask_title.add_theme_font_override("font", UiKit.font_bold())
-	_ask_hint = _ask_label(17, UiKit.MUTED)
-	_ask_wallet = _ask_label(20, UiKit.GOLD_DEEP)
+	_ask_hint = _ask_label(25 if _up else 17, UiKit.MUTED)
+	_ask_wallet = _ask_label(28 if _up else 20, UiKit.GOLD_DEEP)
 	_ask_buy = Button.new()
-	UiKit.btn_primary(_ask_buy, 24)
+	UiKit.btn_primary(_ask_buy, 32 if _up else 24)
 	_ask_buy.pressed.connect(_confirm_buy)
 	_ask.add_child(_ask_buy)
 	_ask_no = Button.new()
 	_ask_no.text = tr("UI_CANCEL")
-	UiKit.btn_card(_ask_no, UiKit.GRAY_DEEP, 24)
+	UiKit.btn_card(_ask_no, UiKit.GRAY_DEEP, 32 if _up else 24)
 	_ask_no.pressed.connect(_close_ask)
 	_ask.add_child(_ask_no)
 	# 캐릭터 페이지를 닫으면 확인창도 같이 내린다 (CanvasLayer는 부모가 숨어도 그려진다).
@@ -583,7 +597,7 @@ func _ask_label(fs: int, col: Color) -> Label:
 ## 줄 수를 재서 카드 높이를 정한다 — 글이 길어져도 버튼 줄과 겹치지 않게.
 func _ask_card() -> Rect2:
 	var vp := _ask.size if _ask.size.x > 0.0 else Vector2(1080.0, 1920.0)
-	var w := clampf(vp.x - 120.0, 320.0, 660.0)
+	var w := clampf(vp.x - 120.0, 320.0, 860.0 if _up else 660.0)
 	var inner := w - ASK_PAD * 2.0
 	var h := ASK_PAD + 110.0  # 위쪽 재화 그림 자리
 	for lbl: Label in [_ask_title, _ask_hint, _ask_wallet]:
@@ -591,8 +605,12 @@ func _ask_card() -> Rect2:
 			continue
 		lbl.size.x = inner
 		h += _ask_text_h(lbl) + ASK_GAP
-	h += ASK_BTN_H + ASK_PAD
+	h += _ask_btn_h() + ASK_PAD
 	return Rect2(((vp - Vector2(w, h)) / 2.0).floor(), Vector2(w, h))
+
+
+func _ask_btn_h() -> float:
+	return 92.0 if _up else ASK_BTN_H
 
 
 func _ask_text_h(lbl: Label) -> float:
@@ -616,14 +634,14 @@ func _layout_ask() -> void:
 		lbl.size = Vector2(inner, _ask_text_h(lbl))
 		y += lbl.size.y + ASK_GAP
 	var bw := (inner - 16.0) / 2.0
-	var by := card.position.y + card.size.y - ASK_PAD - ASK_BTN_H
+	var by := card.position.y + card.size.y - ASK_PAD - _ask_btn_h()
 	_ask_no.position = Vector2(card.position.x + ASK_PAD, by)
-	_ask_no.size = Vector2(bw, ASK_BTN_H)
+	_ask_no.size = Vector2(bw, _ask_btn_h())
 	if not _ask_buy.visible:
 		# 안내 모드는 닫기 버튼 하나 — 가운데에 선다.
 		_ask_no.position.x = card.position.x + (card.size.x - bw) / 2.0
 	_ask_buy.position = Vector2(card.position.x + ASK_PAD + bw + 16.0, by)
-	_ask_buy.size = Vector2(bw, ASK_BTN_H)
+	_ask_buy.size = Vector2(bw, _ask_btn_h())
 	_ask.queue_redraw()
 
 
@@ -648,7 +666,7 @@ func _open_buy(key: String, idx: int) -> void:
 			(UiKit.CAN_DEEP if cans_buy else UiKit.GOLD_DEEP) if afford else UiKit.RED_DEEP)
 	_ask_buy.text = tr("CC_BUY")
 	_ask_buy.disabled = not afford
-	UiKit.btn_primary(_ask_buy, 24)
+	UiKit.btn_primary(_ask_buy, 32 if _up else 24)
 	_ask_layer.visible = true
 	_layout_ask()
 	# 사기 전에 입혀 본 모습을 보여 준다 (저장되지 않는다).
@@ -770,7 +788,7 @@ func _tile_label(face: Control, label: String, selected: bool, locked: bool,
 	var owner := _source_name(key, idx) if priced and not GameState.part_buyable(key, idx) 			else ""
 	if priced:
 		y -= 8.0
-	UiKit.text(face, label, Vector2(TILE.x / 2.0, y), 16, ink, true, 1, TILE.x - 16.0)
+	UiKit.text(face, label, Vector2(TILE.x / 2.0, y), 20 if _up else 16, ink, true, 1, TILE.x - 16.0)
 	if selected:
 		face.draw_circle(Vector2(TILE.x - 21.0, 21.0), 16.0, UiKit.WHITE)
 		UiKit.check_badge(face, Vector2(TILE.x - 21.0, 21.0), 14.0, Color("272727"))
