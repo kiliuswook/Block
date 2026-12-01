@@ -458,7 +458,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
    ↓
 타이틀                  스플래시(로고 + Press to play) → 아무 입력 → 메뉴
    ├─ 플레이 → 모드 선택(카드 2장, 데모 플레이 미리보기) → 인게임
-   ├─ 캐릭터 변경하기 → 캐릭터 페이지 (일반 냥이 / 나만의 냥이 탭, 키캡 도감, 꾸미기)
+   ├─ 캐릭터 변경하기 → 캐릭터 페이지 (일반 냥이 = 전체 격자 + 큰 미리보기 + 1~4단계 보기 + 보유 키캡 팝업 / 나만의 냥이 = 꾸미기)
    ├─ 상점 가기 → 상점 페이지 (랜덤 / 선택 / 캔 뽑기) → 결과 팝업 → 해금 안내
    ├─ 랭킹 보기 → 랭킹 팝업 (주간·누적 × 모드) → 리플레이 뷰어
    ├─ 설정 하기 → 설정 페이지 (기본 / 컨트롤러 / 키보드 — 모바일은 기본만)
@@ -590,6 +590,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 랭킹·주간 보상·리플레이 | `systems/ranking.md` | 미작성 |
 | 업적 | `systems/achievements.md` | 미작성 (등록표만 steam_setup.md에 있음) |
 | 저장·클라우드 | `systems/save.md` | 미작성 |
+| 캐릭터 변경 화면 | [`systems/character_select.md`](systems/character_select.md) | 작성 |
 | 꾸미기(나만의 캐릭터) | `systems/customizer.md` | 미작성 |
 | 설정·조작 바인딩 | `systems/settings.md` | 미작성 |
 | 다국어 | `systems/localization.md` | 미작성 |
