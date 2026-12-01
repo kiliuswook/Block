@@ -1,6 +1,7 @@
 extends Node
 ## 터치 컨트롤 회귀 테스트: 화면 터치 → 액션 상태 → 게임 반응.
-## 이동 패드 슬라이드(왼→오른), 멀티터치(이동 + 점프), 일시정지 버튼(⏸ → 설정 패널).
+## 이동 패드 슬라이드(왼→오른), 멀티터치(이동 + 점프), 일시정지 버튼(⏸ → 설정 패널),
+## 한 손가락 제스처(touch_gesture.gd) 판정.
 
 var _fails := 0
 
@@ -54,11 +55,247 @@ func _ready() -> void:
 	await _frames(2)
 	_check("pause opens settings", inst.get_node("Board").is_paused and inst.settings_panel.visible)
 	_check("pause panel shows quit", inst.settings_panel._pause_quit.visible)
+	inst.queue_free()
+	await _frames(2)
+	await _test_gesture()
 	if _fails == 0:
 		print("ALL TESTS PASSED")
 	else:
 		print("FAILED: %d" % _fails)
 	get_tree().quit()
+
+
+# --- 한 손가락 제스처 ------------------------------------------------------------
+
+var _g: Control
+var _log: Array[String] = []  # 판정된 제스처
+var _seen := {}  # 게임이 물리 프레임에서 실제로 본 "방금 눌림" 횟수
+var _base := Vector2.ZERO
+var _at := Vector2.ZERO
+
+
+func _physics_process(_delta: float) -> void:
+	for a: String in ["jump", "soft_drop", "rotate_cw", "dash", "move_left", "move_right"]:
+		if Input.is_action_just_pressed(a):
+			_seen[a] = int(_seen.get(a, 0)) + 1
+
+
+func _test_gesture() -> void:
+	GameState.touch_scheme = GameState.TOUCH_GESTURE
+	GameState.gesture_games = 0
+	var inst: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
+	get_tree().root.add_child(inst)
+	var tc: CanvasLayer = inst.get_node("TouchControls")
+	tc.visible = true
+	await _frames(3)
+	_g = tc.get_node("GesturePad")
+	_g.fired.connect(func(a: String, _d: int) -> void: _log.append(a))
+	var board: Node = inst.get_node("Board")
+	_check("gesture hides pad and buttons", not tc.get_node("MovePad").visible
+			and not tc.get_node("JumpButton").visible and not tc.get_node("RotateButton").visible
+			and not tc.get_node("DropButton").visible)
+	_check("gesture hint on first games", _g.show_hint)
+	_base = _g.get_global_rect().get_center()
+	# 천천히 밀기 → 이동, 되밀기 → 방향 전환
+	await _start()
+	await _path([Vector2(20, 0)], 0.1)
+	_check("inside deadzone: no move", not Input.is_action_pressed("move_right"))
+	await _path([Vector2(50, 0)], 0.1)
+	_check("slide right moves right", Input.is_action_pressed("move_right"))
+	await _path([Vector2(160, 0)], 0.3)
+	await _path([Vector2(40, 0)], 0.3)
+	_check("slide back flips to left", Input.is_action_pressed("move_left")
+			and not Input.is_action_pressed("move_right"))
+	await _path([Vector2(40, -900)], 1.6)
+	_check("finger outside deck keeps moving", Input.is_action_pressed("move_left"))
+	await _lift()
+	_check("lift releases move", not Input.is_action_pressed("move_left"))
+	_expect("slow slide fires nothing", [])
+	# 위로 튕기기
+	_seen.clear()
+	await _start()
+	await _path([Vector2(0, -130)], 0.1)
+	await _lift()
+	_expect("flick up = one jump", ["jump"])
+	_check("game saw one jump press", int(_seen.get("jump", 0)) == 1)
+	_check("jump released", not Input.is_action_pressed("jump"))
+	# 아주 길게 튕겨도 한 번
+	await _start()
+	await _path([Vector2(0, -330)], 0.2)
+	await _lift()
+	_expect("long flick = one jump", ["jump"])
+	# 떼지 않고 튕기기 → 되돌리기 → 튕기기 (빠르게 되돌려도 낙하가 아니다)
+	_seen.clear()
+	await _start()
+	await _path([Vector2(0, -130), Vector2(0, 0), Vector2(0, -130)], 0.1)
+	await _lift()
+	_expect("two flicks in one touch = two jumps", ["jump", "jump"])
+	_check("game saw two jump presses", int(_seen.get("jump", 0)) == 2)
+	# 되돌리지 않고 멈칫했다가 위로 또
+	await _start()
+	await _path([Vector2(0, -110)], 0.09)
+	await _hold(0.2)
+	await _path([Vector2(0, -230)], 0.09)
+	await _lift()
+	_expect("pause then flick again = two jumps", ["jump", "jump"])
+	# 달리면서 튕기기: 방향이 유지된다
+	await _start()
+	await _path([Vector2(60, 0)], 0.3)
+	await _path([Vector2(20, -120)], 0.1)
+	_check("running flick keeps direction", Input.is_action_pressed("move_right"))
+	await _lift()
+	_expect("running flick jumps", ["jump"])
+	# 제자리 튕기기에서 엄지 호(옆으로 흐름)는 이동이 아니다
+	_seen.clear()
+	await _start()
+	await _path([Vector2(-10, -40), Vector2(-45, -130)], 0.05)
+	_check("flick arc does not walk", not _seen.has("move_left"))
+	await _lift()
+	_expect("arc flick jumps", ["jump"])
+	# 톡
+	_seen.clear()
+	await _start()
+	await _path([Vector2(5, 4)], 0.06)
+	await _lift()
+	_expect("tap = rotate", ["rotate_cw"])
+	_check("game saw rotate", int(_seen.get("rotate_cw", 0)) == 1)
+	await _start()
+	await _hold(0.4)
+	await _lift()
+	_expect("long press is not a tap", [])
+	# 아래로 튕기기
+	_seen.clear()
+	await _start()
+	await _path([Vector2(0, 140)], 0.1)
+	await _frames(8)
+	_check("drop held while finger stays", Input.is_action_pressed("soft_drop"))
+	await _path([Vector2(0, 80)], 0.1)
+	await _frames(8)
+	_check("drop released on the way back", not Input.is_action_pressed("soft_drop"))
+	await _lift()
+	_expect("flick down = soft drop", ["soft_drop"])
+	_check("game saw soft drop", int(_seen.get("soft_drop", 0)) == 1)
+	await _start()
+	await _path([Vector2(0, 140), Vector2(0, 10), Vector2(0, 150)], 0.1)
+	await _lift()
+	_expect("two flicks down = two drops, no jump", ["soft_drop", "soft_drop"])
+	_check("drop released on lift", not Input.is_action_pressed("soft_drop"))
+	# 튕기기가 아닌 것
+	await _start()
+	await _path([Vector2(120, -50)], 0.12)
+	await _lift()
+	_expect("shallow diagonal is not a jump", [])
+	await _start()
+	await _path([Vector2(0, -150)], 0.7)
+	await _lift()
+	_expect("slow push up is not a jump", [])
+	await _start()
+	await _path([Vector2(0, 200)], 0.9)
+	await _lift()
+	_expect("slow drag down is not a drop", [])
+	# 옆으로 휙
+	_seen.clear()
+	await _start()
+	await _path([Vector2(-190, -5)], 0.08)
+	_check("dash flick holds direction", Input.is_action_pressed("move_left"))
+	await _lift()
+	_expect("sideways flick = dash", ["dash"])
+	_check("game saw dash", int(_seen.get("dash", 0)) == 1)
+	await _start()
+	await _path([Vector2(150, 0)], 0.2)
+	await _lift()
+	_expect("normal slide is not a dash", [])
+	# 데드존 경계에서 떨어도 이동이 여러 번 눌리지 않는다 (더블탭 대시 방지)
+	_seen.clear()
+	await _start()
+	await _path([Vector2(26, 0), Vector2(20, 0), Vector2(26, 0), Vector2(20, 0),
+			Vector2(26, 0)], 0.05)
+	await _lift()
+	_check("deadzone jitter presses once", int(_seen.get("move_right", 0)) == 1)
+	# 낮은 프레임: 끌기 이벤트 없이 누름 → 뗌만 와도 점프
+	await _start()
+	_g.test_now += 0.05
+	_touch(0, false, _base + Vector2(0, -140))
+	await _frames(8)
+	_expect("low frame rate flick still jumps", ["jump"])
+	# 두 번째 손가락은 톡·튕기기만 — 이동은 첫 손가락이 계속 잡는다
+	await _start()
+	await _path([Vector2(60, 0)], 0.2)
+	_touch(1, true, _base + Vector2(200, 0))
+	await _frames(1)
+	_g.test_now += 0.05
+	_touch(1, false, _base + Vector2(200, 0))
+	await _frames(8)
+	_check("second finger does not steal move", Input.is_action_pressed("move_right"))
+	_expect("second finger tap rotates", ["rotate_cw"])
+	# 일시정지하면 전부 놓고, 그동안은 받지 않는다
+	board.is_paused = true
+	await _frames(3)
+	_check("pause releases everything", not Input.is_action_pressed("move_right"))
+	_touch(0, false, _base)
+	await _start()
+	await _path([Vector2(0, -130)], 0.1)
+	await _lift()
+	_expect("paused: gestures ignored", [])
+	board.is_paused = false
+	# 덱 밖(우물)에서 시작한 손가락은 받지 않는다
+	_touch(0, true, Vector2(_base.x, 700.0))
+	await _frames(1)
+	_check("touch outside deck ignored", _g._main == -1)
+	_touch(0, false, Vector2(_base.x, 700.0))
+	GameState.touch_scheme = GameState.TOUCH_BUTTONS
+	inst.queue_free()
+	await _frames(2)
+	# 기본값은 버튼 그대로
+	var inst2: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
+	get_tree().root.add_child(inst2)
+	await _frames(2)
+	_check("buttons mode has no gesture pad",
+			inst2.get_node_or_null("TouchControls/GesturePad") == null
+			and inst2.get_node("TouchControls/MovePad").visible)
+	inst2.queue_free()
+	await _frames(1)
+
+
+func _start() -> void:
+	_log.clear()
+	_g.test_now = maxf(_g.test_now, 0.0) + 1.0
+	_at = Vector2.ZERO
+	_touch(0, true, _base)
+	await _frames(1)
+
+
+## 구간마다 sec초 걸려 다음 점(기준점 기준)으로 — 60Hz로 쪼갠 끌기를 넣는다.
+func _path(points: Array, sec: float) -> void:
+	for p: Vector2 in points:
+		var n := maxi(2, roundi(sec * 60.0))
+		var from := _at
+		for i in range(1, n + 1):
+			_g.test_now += sec / n
+			_at = from.lerp(p, float(i) / n)
+			_drag(0, _base + _at)
+			await _frames(1)
+
+
+func _hold(sec: float) -> void:
+	for i in roundi(sec * 60.0):
+		_g.test_now += 1.0 / 60.0
+		await _frames(1)
+
+
+func _lift() -> void:
+	_g.test_now += 1.0 / 60.0
+	_touch(0, false, _base + _at)
+	await _frames(8)
+	await get_tree().physics_frame
+
+
+func _expect(name: String, want: Array) -> void:
+	var ok := _log.size() == want.size()
+	for i in mini(_log.size(), want.size()):
+		ok = ok and _log[i] == want[i]
+	_check(name + ("" if ok else "  got " + str(_log)), ok)
+	_log.clear()
 
 
 func _touch(idx: int, pressed: bool, at: Vector2) -> void:

@@ -8,6 +8,9 @@ const KeyBinds := preload("res://core/scripts/key_binds.gd")
 # 흔들리지 않게 비워 둔다 (escape_board.Mode 와 값이 1:1).
 const MODE_ENDLESS := 1
 const MODE_CLASSIC := 3  # arcade tetris: clear lines, survive, stage up
+const TOUCH_BUTTONS := 0  # 이동 패드 + 점프·회전·낙하 버튼
+const TOUCH_GESTURE := 1  # 한 손가락 제스처 (touch_gesture.gd)
+const GESTURE_HINT_GAMES := 3  # 제스처 조작 안내를 보여 주는 처음 판 수
 
 ## Playable cube-cat skins. Unlock types:
 ##  free — 시작부터 지급되는 첫 캐릭터 (첫 키캡 한 바퀴를 공짜로 갖고 시작)
@@ -184,6 +187,11 @@ var resolution: String = ""
 var keybinds: Dictionary = {}
 ## 사용자가 바꾼 패드 바인딩 {"<액션>": {"t": "b"/"a", "i": 인덱스}}.
 var padbinds: Dictionary = {}
+## 세로 터치 조작 방식 (TOUCH_*). 저장 키는 `touch_scheme` — 롤백된 두 버튼 조작의
+## `control_mode`가 남은 세이브와 섞이지 않게 이름을 새로 쓴다.
+var touch_scheme: int = TOUCH_BUTTONS
+## 제스처 조작으로 시작한 판 수 — 처음 GESTURE_HINT_GAMES판만 덱에 안내를 깐다.
+var gesture_games: int = 0
 
 var score: int = 0:
 	set(value):
@@ -1116,6 +1124,8 @@ func save_dict() -> Dictionary:
 		"resolution": resolution,
 		"keybinds": keybinds,
 		"padbinds": padbinds,
+		"touch_scheme": touch_scheme,
+		"gesture_games": gesture_games,
 		"cloud_rev": cloud_rev,
 	}
 
@@ -1248,6 +1258,9 @@ func load_game() -> void:
 		vol_sfx = clampf(float(data.get("vol_sfx", 1.0)), 0.0, 1.0)
 		vibration = clampi(int(data.get("vibration", 2)), 0, 3)
 		resolution = str(data.get("resolution", ""))
+		touch_scheme = clampi(int(data.get("touch_scheme", TOUCH_BUTTONS)),
+				TOUCH_BUTTONS, TOUCH_GESTURE)
+		gesture_games = maxi(0, int(data.get("gesture_games", 0)))
 		var kb: Variant = data.get("keybinds", {})
 		if kb is Dictionary:
 			keybinds = {}

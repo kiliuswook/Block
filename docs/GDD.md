@@ -103,7 +103,7 @@
 
 `hard_drop`(Space)·`hold_piece`(C, Shift) 액션은 입력 맵에 남아 있으나 실제 보드는 쓰지 않는다.
 
-**터치** (`core/scripts/touch_*.gd`, 세로 배치는 `mobile/ui/main_mobile.tscn`): 왼쪽 이동 패드(◀▶, 두 번 두드리면 대시), 오른쪽 점프(공중에서 다시 누르면 풍선 점프)·회전(시계)·낙하 버튼, ⏸ 버튼. 모바일 빌드는 항상, 그 외는 터치스크린이 있을 때만 표시.
+**터치** (`core/scripts/touch_*.gd`, 세로 배치는 `mobile/ui/main_mobile.tscn`): 왼쪽 이동 패드(◀▶, 두 번 두드리면 대시), 오른쪽 점프(공중에서 다시 누르면 풍선 점프)·회전(시계)·낙하 버튼, ⏸ 버튼. 모바일 빌드는 항상, 그 외는 터치스크린이 있을 때만 표시. 설정 > 조작 방식에서 **한 손가락 제스처**(시제품, 기본값 아님)를 고를 수 있다 — [systems/touch_gesture.md](systems/touch_gesture.md).
 
 ### 3.3 점수
 
@@ -354,6 +354,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `keycap_price(
 | 음량 | 전체 1.0 / BGM 0.8 / SFX 1.0 (기본값) |
 | 진동 | 0~3 (기본 2). 패드 진동 + 모바일·웹 기기 진동 |
 | 조작 | 키보드 8행·패드 6행 재설정, 기본값 복구 |
+| 조작 방식 | 세로(모바일) 타이틀 설정에만: 기본 버튼(기본값) / 한 손가락 제스처. 다음 판부터 적용, 저장 `touch_scheme` |
 | 게임 초기화 | 타이틀에서만 |
 
 ### 4.12 다국어
@@ -592,6 +593,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 다국어 | `systems/localization.md` | 미작성 |
 | 사운드 | `systems/audio.md` | 미작성 |
 | 모바일 화면 맞춤 (비율·안전 여백·끌기 스크롤) | [`systems/mobile_layout.md`](systems/mobile_layout.md) | 작성 |
+| 한 손가락 제스처 조작 (시제품) | [`systems/touch_gesture.md`](systems/touch_gesture.md) | 작성 |
 | UI·화면 흐름 | `systems/ui_flow.md` | 미작성 |
 | 캐릭터 16종 (현행 로스터·능력치) | `content/characters.md` | 미작성 (10종만 new_cats_10.md) |
 | 파츠 카탈로그·히든 파츠 가격 | `content/parts.md` | 미작성 |

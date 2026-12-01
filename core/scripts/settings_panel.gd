@@ -56,6 +56,8 @@ var _lang_row: Control
 var _res_label: Button
 var _lang_label: Button
 var _vib_label: Button
+var _touch_row: Control  # 조작 방식 — 세로(모바일)만
+var _touch_label: Button
 var _res_idx := 0
 var _lang_idx := 0
 var _res_applied := 0
@@ -165,6 +167,9 @@ func _build_main_page() -> Control:
 	var vib := _build_dropdown(page, "SET_VIBRATION", ctrl_w,
 			func() -> void: _open_vib_list())
 	_vib_label = vib.get_meta("value")
+	_touch_row = _build_dropdown(page, "SET_TOUCH_MODE", ctrl_w,
+			func() -> void: _open_touch_list())
+	_touch_label = _touch_row.get_meta("value")
 	# 적용 — 해상도·언어는 고르는 즉시가 아니라 여기서 반영한다.
 	_apply_btn = Button.new()
 	_apply_btn.text = tr("SET_APPLY")
@@ -576,6 +581,20 @@ func _open_vib_list() -> void:
 		_refresh())
 
 
+const TOUCH_NAMES := ["SET_TOUCH_BUTTONS", "SET_TOUCH_GESTURE"]
+
+
+## 조작 방식 (기본 버튼 / 한 손가락 제스처). 고르는 즉시 저장되고 다음 판부터 적용된다.
+func _open_touch_list() -> void:
+	var names: Array = []
+	for k: String in TOUCH_NAMES:
+		names.append(tr(k))
+	_open_list(_touch_label, names, GameState.touch_scheme, func(i: int) -> void:
+		GameState.touch_scheme = i
+		GameState.save_game()
+		_refresh())
+
+
 func _open_list(anchor: Button, labels: Array, cur: int, on_pick: Callable) -> void:
 	_close_list()
 	if labels.is_empty():
@@ -695,6 +714,7 @@ func _refresh() -> void:
 	_apply_btn.visible = _on_title and _has_pending()
 	_vib_label.text = tr("SET_VIBRATION_OFF") if GameState.vibration == 0 \
 			else str(GameState.vibration)
+	_touch_label.text = tr(TOUCH_NAMES[GameState.touch_scheme])
 	for kind: String in _sliders:
 		_sliders[kind].set_value_no_signal(Sfx.get_volume(kind))
 	_refresh_chips()
@@ -858,6 +878,7 @@ func open(on_title := true) -> void:
 	_sync_values()
 	_res_row.visible = on_title and _desktop()
 	_lang_row.visible = on_title
+	_touch_row.visible = on_title and vh > vw
 	_reset_btn.text = tr("SET_RESET")
 	_reset_btn.disabled = false
 	_reset_armed = false

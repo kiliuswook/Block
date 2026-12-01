@@ -6,6 +6,7 @@ const CREAM := Color(0.956863, 0.890196, 0.784314)
 const GOLD := Color(1.0, 0.85, 0.35)
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
+const TOUCH_GESTURE := preload("res://core/scripts/touch_gesture.gd")
 const SETTINGS_PANEL := preload("res://core/scripts/settings_panel.gd")
 const GOAL_METER := preload("res://core/scripts/goal_meter.gd")
 const FEVER_METER := preload("res://core/scripts/fever_meter.gd")
@@ -54,6 +55,7 @@ var _safe := Vector2.ZERO  # 위·아래 안전 여백
 var _deck_h := PORTRAIT_DECK_H
 var _laid_vp := Vector2.ZERO
 var _backdrop: Control
+var _gesture: Control  # 한 손가락 제스처 판 (세로 + 설정에서 골랐을 때만)
 var _skip_btn: Button
 var _big_fs := 0  # 세로 큰 숫자의 기본 글자 크기 (0 = 가로 화면)
 var _floor_pop: Label  # 큰 층수 옆에 떠 있는 "+N" (한 번에 하나)
@@ -175,6 +177,9 @@ func _on_game_started() -> void:
 	record_broken = false
 	gold_awarded = 0
 	xp_awarded = 0
+	if _gesture != null:
+		_gesture.show_hint = GameState.gesture_games < GameState.GESTURE_HINT_GAMES
+		GameState.gesture_games += 1
 	record_label.visible = false
 	if record_tween:
 		record_tween.kill()
@@ -923,6 +928,7 @@ func _layout_portrait() -> void:
 	if menu != null:
 		menu.position = Vector2(24.0, _safe.x + HUD_P_STRIP_Y) if _p_strip \
 				else Vector2(36.0, _safe.x + 14.0)
+	_layout_gesture()
 	_place_skip_button()
 	if _p_strip:
 		_layout_strip()
@@ -932,6 +938,28 @@ func _layout_portrait() -> void:
 	height_label.pivot_offset = height_label.size / 2.0
 	_fit_value(score_label)
 	_fit_value(best_label)
+
+
+## 한 손가락 제스처 조작: 덱의 패드·버튼을 숨기고 덱 전체(홈 바 여백 제외)를 제스처 판으로
+## 쓴다. 바닥판(Deck)이 있는 세로 화면만 — 가로 태블릿 웹은 버튼 그대로다.
+func _layout_gesture() -> void:
+	var touch := $TouchControls
+	var deck := touch.get_node_or_null("Deck") as Control
+	if deck == null or GameState.touch_scheme != GameState.TOUCH_GESTURE:
+		return
+	if _gesture == null:
+		for path: String in ["MovePad", "RotateButton", "DropButton", "JumpButton"]:
+			(touch.get_node(path) as Control).visible = false
+		_gesture = TOUCH_GESTURE.new()
+		_gesture.name = "GesturePad"
+		_gesture.gate = func() -> bool:
+			return board.playing and not board.is_paused
+		deck.add_sibling(_gesture)
+	_gesture.position = deck.position
+	_gesture.size = deck.size - Vector2(0.0, _safe.y)
+	if is_instance_valid(_skip_btn) and not _gesture.blockers.has(_skip_btn):
+		_gesture.blockers.append(_skip_btn)
+	_gesture.queue_redraw()
 
 
 ## side 배치의 왼쪽 NEXT · 위 큰 숫자 (오른쪽 열은 `_layout_stat_column_portrait()`).

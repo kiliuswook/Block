@@ -142,6 +142,24 @@ func _run_all() -> void:
 			EventBus.score_changed.emit(1234567)
 			i._on_classic_level_started(5, Board.classic_quota(5), b.level_garbage)
 			i._on_classic_level_progress(4, Board.classic_quota(5)))
+	# 한 손가락 제스처: 처음 몇 판의 안내 · 안내가 끝난 뒤 밀면서 튕기는 순간 · 설정 목록
+	GameState.touch_scheme = GameState.TOUCH_GESTURE
+	GameState.gesture_games = 0
+	await _shot(M, "gesture_hint")
+	GameState.gesture_games = 99
+	await _shot(M, "gesture_play", func(i: Node) -> void:
+			var g: Control = i.get_node("TouchControls/GesturePad")
+			var c: Vector2 = g.get_global_rect().get_center() + Vector2(150.0, 60.0)
+			g._begin(0, c)
+			g._move(0, c + Vector2(60.0, -6.0))
+			g._flash = "jump"
+			g._flash_at = c + Vector2(60.0, -6.0)
+			g._flash_t = 1.5)
+	await _shot(T, "set_touch", func(i: Node) -> void:
+			i._settings.open()
+			i._settings._open_touch_list())
+	GameState.touch_scheme = GameState.TOUCH_BUTTONS
+	GameState.gesture_games = 0
 	await _shot(M, "pause", func(i: Node) -> void: i.settings_panel.open(false))
 	GameState.mode = GameState.MODE_ENDLESS
 	await _shot(M, "endless", func(i: Node) -> void:
