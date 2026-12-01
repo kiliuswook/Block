@@ -11,6 +11,7 @@ extends PlatformBase
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const AdmobAds := preload("res://mobile/admob_ads.gd")
+const BmTest := preload("res://platform/bm_test.gd")
 
 
 ## 화면이 눕거나(휴대폰 웹) 정사각형에 가까워지면(폴드) 세로 판을 가운데에 둔다.
@@ -42,7 +43,7 @@ const MOCK_AD_SEC := 0.5
 const MOCK_BUY_SEC := 0.3
 
 ## 모의 광고·결제를 쓰는 빌드인가 (테스트가 릴리스를 흉내 낼 때 끈다).
-var mock := OS.is_debug_build()
+var mock := OS.is_debug_build() or BmTest.on()
 var mock_result := true  # 모의 광고·결제의 결과 (테스트가 실패를 흉내 낼 때 끈다)
 var mock_ready := true  # 모의 광고가 준비됐는가
 var _mock_owned := PackedStringArray()

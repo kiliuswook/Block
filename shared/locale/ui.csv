@@ -360,3 +360,4 @@ KEYCAP_ONE,{name} keycap {letter},{name} 키캡 {letter},[{name} ķéÿçàþ {l
 KEYCAP_COUNT,Owned: {n},보유 {n}개,[Ôŵńéð: {n} ————————]
 KEYCAP_RING_ON,Collected for this grade,이번 단계에 모았어요,[Çôłłéçţéð ƒôř ţĥïş ğřàðé ———————————————————]
 KEYCAP_RING_OFF,Not yet for this grade,이번 단계에는 아직 없어요,[Ńôţ ÿéţ ƒôř ţĥïş ğřàðé —————————————————]
+BM_TEST_BANNER,Test mode: no real payments or ads,테스트 모드: 실제 결제·광고가 아닙니다,[Ţéşţ ɱôðé: ńô řéàł þàÿɱéńţş ôř àðş ———————————————————————————]

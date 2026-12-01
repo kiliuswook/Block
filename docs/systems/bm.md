@@ -7,7 +7,7 @@
 | 상태 | 1단계 구현됨(모의 광고·모의 결제, 디버그 빌드 전용). AdMob 광고 ID와 실제 광고 코드 경로까지 들어갔고 **광고 플러그인은 아직 설치 안 함**(원더 승인 대기, 실기 미확인). 결제 SDK와 서버 영수증 확인은 미구현 — 그 전까지 릴리스 빌드에서는 BM 화면이 전부 숨는다 |
 
 설계 원문: https://claude.ai/artifact/PtxBBQuGD4xyjHd4EUmXFN (2026-12-01 원더 확인).
-모바일 빌드 전용이다. 스팀·웹은 `Platform.supports_ads()`/`supports_iap()`가 거짓이라 관련 버튼이 전부 숨는다.
+모바일 빌드 전용이다. 스팀·웹은 `Platform.supports_ads()`/`supports_iap()`가 거짓이라 관련 버튼이 전부 숨는다(웹 확인 모드 `?bm=test` 만 예외 — 4.1절).
 
 ## 1. 원칙
 
@@ -87,6 +87,16 @@
 - 확률 팝업은 광고·결제와 상관없이 **모든 플랫폼**에 뜬다.
 - 모의 광고 0.5초, 모의 결제 0.3초(`mobile_platform.gd`의 `MOCK_*`). 데스크톱에서 보려면 `-- --mobile`.
 - 테스트 `res://tests/test_bm.tscn` → `ALL TESTS PASSED`, 캡처 `res://tests/bm_shots.tscn` → `.tmp_shots/bm/<화면>@<크기>.png`.
+
+### 4.1 웹 확인 모드 (`?bm=test`, 2026-12-01)
+
+배포된 웹에서 BM 화면을 눈으로 보기 위한 모드. 주소에 `?bm=test` 가 있을 때만 켜지고, 없으면 전부 숨는다.
+
+- 주소: PC https://kiliuswook.github.io/Block/?bm=test · 모바일 https://kiliuswook.github.io/Block/m/?bm=test (PC 주소를 폰으로 열면 쿼리째 `m/` 로 넘어간다)
+- 판정은 `platform/bm_test.gd` `on()`. 모바일 웹은 `mobile_platform.gd` 의 모의 모드, PC 웹은 `platform/mock_store_platform.gd` 를 쓴다. 모의 광고 0.5초, 모의 결제 0.3초로 늘 성공한다.
+- 화면 맨 위에 빨간 띠 `테스트 모드: 실제 결제·광고가 아닙니다`(`BM_TEST_BANNER`)가 늘 떠 있다.
+- 세이브는 `user://bmtest_save.json`, 리플레이는 `user://bmtest_replay_*.dat` 로 따로 쓴다. 실제 세이브는 읽지도 쓰지도 않는다. 랭킹은 오프라인(목업), 클라우드는 꺼진다.
+- 디버그 빌드는 `-- --bm-test` 로도 켠다. 안드로이드·스팀 출시 빌드에서는 켤 수 없다.
 
 ## 5. 남은 것 (계정·외부 작업 필요, `docs/my_tasks.md`)
 

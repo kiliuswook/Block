@@ -2,6 +2,7 @@ extends Node
 ## Global game state: score, progress, currency, characters, save/load.
 
 const SAVE_PATH := "user://save.json"
+const BmTest := preload("res://platform/bm_test.gd")
 const KeyBinds := preload("res://core/scripts/key_binds.gd")
 
 # 내린 모드(0 스토리 · 2 2P 대전 · 4 젤리 피크닉) 자리는 남은 모드의 번호가
@@ -1090,10 +1091,15 @@ func select_cat(id: String) -> void:
 var save_enabled := true
 
 
+## 세이브 파일 자리 — BM 확인 모드(`?bm=test`)는 실제 세이브를 건드리지 않게 따로 쓴다.
+func save_path() -> String:
+	return BmTest.SAVE_PATH if BmTest.on() else SAVE_PATH
+
+
 func save_game() -> void:
 	if not save_enabled:
 		return
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(save_path(), FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(save_dict()))
 	# 클라우드 백업은 몇 초 뒤 한 번만 올라간다 (Cloud가 디바운스한다).
@@ -1150,7 +1156,7 @@ func save_dict() -> Dictionary:
 	}
 
 
-func load_game(path := SAVE_PATH) -> void:
+func load_game(path := save_path()) -> void:
 	if not FileAccess.file_exists(path):
 		return
 	var file := FileAccess.open(path, FileAccess.READ)

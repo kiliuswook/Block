@@ -18,6 +18,7 @@ extends Node
 signal auth_changed(ok: bool)
 signal save_pulled  ## 서버 세이브가 더 최신이라 로컬을 갈아 끼웠다
 
+const BmTest := preload("res://platform/bm_test.gd")
 const URL_SETTING := "cattris/cloud/url"
 const KEY_SETTING := "cattris/cloud/anon_key"
 ## 로그인 토큰은 세이브와 따로 둔다 — 게임 초기화가 계정까지 날리면 안 된다.
@@ -60,7 +61,7 @@ func _ready() -> void:
 ## 이 빌드가 서버 백엔드를 쓰는가. 스팀 빌드는 Steamworks가 랭킹·클라우드를
 ## 맡으므로 설정이 있어도 끈다.
 func enabled() -> bool:
-	return _url != "" and _key != "" and not OS.has_feature("steam")
+	return _url != "" and _key != "" and not OS.has_feature("steam") and not BmTest.on()
 
 
 func authed() -> bool:

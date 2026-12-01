@@ -22,6 +22,7 @@ enum Backend { OFFLINE, HTTP, STEAM, SERVER }
 
 ## The shared board: a jsonblob.com blob (anonymous, CORS-enabled, extended
 ## on every access). Point this at any GET/PUT JSON endpoint to migrate.
+const BmTest := preload("res://platform/bm_test.gd")
 const BOARD_URL := "https://jsonblob.com/api/jsonBlob/019f9dbf-29d9-7346-bf9d-32c674bfed1c"
 const MODES := ["endless", "classic"]
 ## 지금 실제로 플레이할 수 있는 모드 — 스팀 리더보드는 여기 있는 것만 만든다.
@@ -71,6 +72,8 @@ func _ready() -> void:
 ## 지금 어느 백엔드로 도는가. 스팀 초기화가 실패하면(스팀 클라이언트가 꺼져
 ## 있거나 확장이 없거나) 자동으로 HTTP → 오프라인 순으로 내려간다.
 func backend() -> int:
+	if BmTest.on():
+		return Backend.OFFLINE  # 확인 모드의 기록은 보드에 올리지 않는다
 	if Platform.has_leaderboards():
 		return Backend.STEAM
 	if Cloud.enabled():

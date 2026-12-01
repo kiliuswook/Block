@@ -4,6 +4,8 @@ extends Node
 ## 스팀/모바일 구현체(steam/, mobile/)를 preload로 직접 참조하지 말 것
 ## (익스포트 필터로 반대 플랫폼 리소스가 빌드에서 제외되므로 파싱이 깨짐).
 
+const BmTest := preload("res://platform/bm_test.gd")
+
 var impl: PlatformBase
 
 
@@ -15,6 +17,8 @@ func _ready() -> void:
 		path = "res://steam/steam_platform.gd"
 	elif OS.has_feature("mobile") or _forced("--mobile"):
 		path = "res://mobile/mobile_platform.gd"
+	elif BmTest.on():
+		path = "res://platform/mock_store_platform.gd"
 	# 익스포트 필터로 빠진 구현체를 강제로 부르면 null이 오므로 존재를 확인한다.
 	impl = load(path).new() if path != "" and ResourceLoader.exists(path) \
 			else PlatformBase.new()
@@ -23,6 +27,29 @@ func _ready() -> void:
 	# 스팀 페르소나 같은 계정 이름이 있으면 그걸 내 이름으로 삼는다
 	# (autoload 순서상 GameState._ready 때는 아직 스팀이 안 떠 있다).
 	GameState.adopt_platform_name()
+	if BmTest.on():
+		_show_test_banner()
+
+
+## BM 확인 모드 — 실제 결제·광고가 아님을 화면 맨 위에 늘 띄운다 (누름은 통과).
+func _show_test_banner() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 120
+	add_child(layer)
+	var band := Label.new()
+	band.text = tr("BM_TEST_BANNER")
+	band.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	band.offset_bottom = 36.0
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	band.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	band.clip_text = true
+	band.add_theme_font_size_override("font_size", 24)
+	band.add_theme_color_override("font_color", Color.WHITE)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("c62828")
+	band.add_theme_stylebox_override("normal", sb)
+	layer.add_child(band)
 
 
 func _notification(what: int) -> void:

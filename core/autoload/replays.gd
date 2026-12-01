@@ -4,10 +4,11 @@ extends Node
 ## A replay is a Dictionary — see EscapeBoard.rec_export().
 
 const DIR := "user://"
+const BmTest := preload("res://platform/bm_test.gd")
 
 
 func _path(mode_key: String) -> String:
-	return DIR + "replay_%s.dat" % mode_key
+	return DIR + ("bmtest_" if BmTest.on() else "") + "replay_%s.dat" % mode_key
 
 
 func save_replay(mode_key: String, data: Dictionary) -> void:
