@@ -949,7 +949,11 @@ func _layout_gesture() -> void:
 		return
 	if _gesture == null:
 		for path: String in ["MovePad", "RotateButton", "DropButton", "JumpButton"]:
-			(touch.get_node(path) as Control).visible = false
+			var c := touch.get_node(path) as Control
+			c.visible = false
+			# 숨긴 컨트롤도 _input()은 계속 받는다 — 끄지 않으면 안 보이는 ◀▶ 패드가 반대
+			# 방향을 눌러 이동이 상쇄되고, 안 보이는 버튼이 점프·회전을 눌렀다.
+			c.set_process_input(false)
 		_gesture = TOUCH_GESTURE.new()
 		_gesture.name = "GesturePad"
 		_gesture.gate = func() -> bool:

@@ -19,10 +19,18 @@ const MIN_DT := 1.0 / 120.0
 @export_group("이동")
 ## 기준점에서 이만큼 옆으로 밀면 이동을 누른다 (px)
 @export var deadzone := 24.0
-## 다시 이 안으로 들어오면 놓는다 — 경계에서 떨려 더블탭 대시가 나가는 것을 막는다 (px)
-@export var deadzone_release := 12.0
-## 기준점이 손가락에서 이보다 멀어지지 않게 따라온다 — 작을수록 방향 전환이 빠르다 (px)
-@export var leash := 90.0
+## 한 번 들어간 방향은 붙잡아 둔다(래치) — 그 방향으로 가장 멀리 간 자리에서 이만큼
+## 되돌아와야 멈춘다. 거기서 deadzone만큼 더 가면 반대 방향이다 (px)
+@export var reverse_distance := 32.0
+## 튕기기처럼 빠르고 선 움직임의 옆 흐름은 이동으로 치지 않지만, 그렇더라도 실제로
+## 옆으로 이만큼 갔으면 무조건 이동이다 (px)
+@export var move_commit := 56.0
+## 이 각도 이상 선 움직임의 옆 흐름은 래치를 풀지 않는다 (도)
+@export_range(40.0, 80.0) var arc_angle := 55.0
+## 멈춰 있을 때 옆 흐름을 무시하려면 세로로 이만큼은 빨라야 한다 (px/s)
+@export var arc_speed := 350.0
+## 기준점 표시 원의 반지름 (그림만)
+@export var ring_radius := 90.0
 
 @export_group("튕기기 (점프 · 낙하)")
 ## 이 시간 안의 움직임만 본다 (초)
@@ -92,6 +100,7 @@ var _flash_dir := 0
 var _flash_t := 0.0
 var _flash_at := Vector2.ZERO
 var _hint_a := 1.0
+var _was_open := true
 
 
 class Finger:
@@ -99,6 +108,8 @@ class Finger:
 	var start_t := 0.0
 	var pos := Vector2.ZERO
 	var anchor := Vector2.ZERO
+	var ext := 0.0  # 래치된 방향으로 가장 멀리 간 x (호를 그린 몫은 뺀다)
+	var raw := 0.0  # 호를 빼지 않은 기준 x (멈춰 있을 때 = 시작 자리, 래치 중 = 가장 먼 자리)
 	var far := 0.0  # 닿은 자리에서 가장 멀어졌던 거리
 	var acted := false  # 이미 튕기기를 했다 (뗄 때 톡이 아니다)
 	var samples: Array[Vector3] = []  # (x, y, 시각)
@@ -131,19 +142,22 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
 		if t.pressed and not t.canceled:
-			if _open() and _hit(t.position):
+			if is_visible_in_tree() and _hit(t.position):
 				_begin(t.index, t.position)
 		elif _fingers.has(t.index):
 			_end(t.index, t.position, t.canceled)
-	elif event is InputEventScreenDrag and _fingers.has(event.index):
-		if _open():
+	elif event is InputEventScreenDrag and is_visible_in_tree():
+		if _fingers.has(event.index):
 			_move(event.index, event.position)
-		else:
-			release_all()
+		elif _hit(event.position):
+			# 덱 바로 위(우물)에서 시작해 미끄러져 들어온 손가락도 받는다 (톡은 아니다).
+			_begin(event.index, event.position)
+			(_fingers[event.index] as Finger).acted = true
 
 
 func _hit(p: Vector2) -> bool:
-	if not get_global_rect().has_point(p):
+	# 아래로는 화면 끝(홈 바 여백)까지 받는다 — 엄지가 낮게 놓여도 이동이 끊기지 않게.
+	if not get_global_rect().grow_individual(0.0, 0.0, 0.0, 400.0).has_point(p):
 		return false
 	for c: Control in blockers:
 		if is_instance_valid(c) and c.is_visible_in_tree() and c.get_global_rect().has_point(p):
@@ -156,6 +170,8 @@ func _begin(index: int, p: Vector2) -> void:
 	f.start = p
 	f.pos = p
 	f.anchor = p
+	f.raw = p.x
+	f.acted = not _open()  # 일시정지 중에 댄 손가락은 톡이 아니다
 	f.start_t = _now()
 	f.samples.append(Vector3(p.x, p.y, f.start_t))
 	_fingers[index] = f
@@ -173,16 +189,23 @@ func _move(index: int, p: Vector2) -> void:
 	_push_sample(f, p, t)
 	_rearm(f, t)
 	# 세로로 튕기는 동안 엄지가 호를 그리며 옆으로 흐르는 몫은 이동으로 치지 않는다 —
-	# 기준점을 같이 옮겨 튕기기 전의 방향(또는 멈춤)을 지킨다.
+	# 기준점을 같이 옮겨 튕기기 전의 방향(또는 멈춤)을 지킨다. 멈춰 있을 때는 정말 튕기는
+	# 속도일 때만이다: 비스듬히 천천히 민 것까지 빼면 밀고 있는데 안 움직인다.
 	var seg := p - Vector2(f.samples[0].x, f.samples[0].y)
-	if absf(seg.y) >= tap_move and _steep(seg, flick_angle):
+	var seg_t := maxf(t - f.samples[0].z, MIN_DT)
+	if absf(seg.y) >= tap_move and _steep(seg, arc_angle) \
+			and ((index == _main and _dir != 0) or absf(seg.y) / seg_t >= arc_speed):
 		f.anchor.x += step.x
-	_flick_vertical(index, f, p, t)
-	_check_drop_hold(index, p)
-	_flick_dash(index, f, p, t)
-	if index == _main:
-		_steer(f)
-	f.anchor.y = clampf(f.anchor.y, p.y - leash, p.y + leash)
+		f.ext += step.x
+	if not _open():
+		f.acted = true
+		_reset_samples(f, t)
+	else:
+		_flick_vertical(index, f, p, t)
+		_check_drop_hold(index, p)
+		_flick_dash(index, f, p, t)
+		_steer(index, f)
+	f.anchor.y = clampf(f.anchor.y, p.y - ring_radius, p.y + ring_radius)
 	queue_redraw()
 
 
@@ -201,7 +224,7 @@ func _end(index: int, p: Vector2, canceled := false) -> void:
 		_main = -1
 		for i: int in _fingers:  # 남은 손가락이 이동을 이어받는다 (지금 자리부터)
 			_main = i
-			(_fingers[i] as Finger).anchor = (_fingers[i] as Finger).pos
+			_settle(_fingers[i])
 			break
 	queue_redraw()
 
@@ -324,19 +347,54 @@ func _flick_dash(index: int, f: Finger, p: Vector2, t: float) -> void:
 		f.h_until = t + return_guard
 		f.acted = true
 		# 대시는 누르고 있는 쪽으로 나가므로 방향부터 확실히 잡는다.
-		f.anchor.x = p.x - dir * leash
-		_steer(f)
+		_latch(f, dir)
 		_fire("dash", dir, p)
 		return
 
 
-func _steer(f: Finger) -> void:
-	f.anchor.x = clampf(f.anchor.x, f.pos.x - leash, f.pos.x + leash)
-	var dx := f.pos.x - f.anchor.x
-	if absf(dx) >= deadzone:
-		_set_dir(int(signf(dx)))
-	elif absf(dx) < deadzone_release or int(signf(dx)) != _dir:
+func _steer(index: int, f: Finger) -> void:
+	var x := f.pos.x
+	if index != _main:
+		# 다른 손가락이 덱에 그냥 닿아 있을 뿐이면, 실제로 미는 손가락이 이동을 가져간다.
+		if _dir != 0 or absf(x - f.raw) < deadzone:
+			return
+		_main = index
+	if _dir != 0:
+		if (x - f.ext) * _dir > 0.0:
+			f.ext = x
+		if (x - f.raw) * _dir > 0.0:
+			f.raw = x
+		var back := (f.ext - x) * _dir
+		var raw_back := (f.raw - x) * _dir
+		if back < reverse_distance and raw_back < reverse_distance + move_commit:
+			f.anchor.x = f.ext - _dir * reverse_distance  # 표시: 여기까지 되돌리면 멈춘다
+			return
 		_set_dir(0)
+		# 멈춘 자리가 새 기준 — 한 번에 많이 되돌렸으면 바로 반대 방향까지 이어진다.
+		if back - reverse_distance >= deadzone:
+			_latch(f, int(signf(x - f.ext)))
+		else:
+			_settle(f)
+		return
+	var dx := x - f.anchor.x
+	var raw_dx := x - f.raw
+	if absf(dx) >= deadzone:
+		_latch(f, int(signf(dx)))
+	elif absf(raw_dx) >= move_commit:
+		_latch(f, int(signf(raw_dx)))
+
+
+## 지금 자리를 새 기준점으로.
+func _settle(f: Finger) -> void:
+	f.anchor = f.pos
+	f.raw = f.pos.x
+
+
+func _latch(f: Finger, dir: int) -> void:
+	f.ext = f.pos.x
+	f.raw = f.pos.x
+	f.anchor.x = f.pos.x - dir * reverse_distance
+	_set_dir(dir)
 
 
 # --- 액션 ----------------------------------------------------------------------
@@ -348,7 +406,7 @@ func _set_dir(dir: int) -> void:
 	if _dir != 0:
 		_release(MOVE[_dir])
 	_dir = dir
-	if dir != 0:
+	if dir != 0 and _open():
 		if _down.has(MOVE[-dir]):
 			_send_release(MOVE[-dir])  # 반대쪽은 최소 시간을 기다리지 않고 바로 놓는다
 		_press(MOVE[dir])
@@ -406,8 +464,15 @@ func release_all() -> void:
 
 
 func _process(delta: float) -> void:
-	if (not _down.is_empty() or not _fingers.is_empty()) and not _open():
-		release_all()
+	var open := _open()
+	if not open and _was_open:
+		# 막히는 동안 액션만 놓고 손가락은 기억한다 — 다시 열리면 밀던 방향을 이어 간다.
+		for a: String in _down.keys():
+			_send_release(a)
+		_drop_finger = -1
+	elif open and not _was_open and _dir != 0:
+		_press(MOVE[_dir])
+	_was_open = open
 	for a: String in _down.keys():
 		_down[a] = float(_down[a]) + delta
 		if _pending.has(a) and float(_down[a]) >= press_time:
@@ -449,11 +514,11 @@ func _draw() -> void:
 		var f: Finger = _fingers[_main]
 		var o := f.anchor - global_position
 		var p := f.pos - global_position
-		draw_circle(o, leash, Color(1, 1, 1, 0.16))
-		draw_arc(o, leash, 0.0, TAU, 48, Color(UiKit.INK, 0.35), 4.0, true)
+		draw_circle(o, ring_radius, Color(1, 1, 1, 0.16))
+		draw_arc(o, ring_radius, 0.0, TAU, 48, Color(UiKit.INK, 0.35), 4.0, true)
 		draw_circle(o, deadzone, Color(1, 1, 1, 0.3))
 		for dir: int in [-1, 1]:
-			_tri(o + Vector2(dir * (leash + 30.0), 0.0), Vector2(dir, 0.0), 22.0,
+			_tri(o + Vector2(dir * (ring_radius + 30.0), 0.0), Vector2(dir, 0.0), 22.0,
 					UiKit.ORANGE if _dir == dir else Color(1, 1, 1, 0.55))
 		draw_line(o, p, Color(UiKit.INK, 0.3), 6.0, true)
 		draw_circle(p, 46.0, UiKit.INK)

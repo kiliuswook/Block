@@ -9,6 +9,7 @@ var _fails := 0
 func _ready() -> void:
 	await get_tree().process_frame
 	GameState.mode = GameState.MODE_ENDLESS
+	GameState.touch_scheme = GameState.TOUCH_BUTTONS  # 세이브에 남은 값과 상관없이 버튼부터
 	var inst: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
 	get_tree().root.add_child(inst)
 	var tc: CanvasLayer = inst.get_node("TouchControls")
@@ -94,6 +95,9 @@ func _test_gesture() -> void:
 	_check("gesture hides pad and buttons", not tc.get_node("MovePad").visible
 			and not tc.get_node("JumpButton").visible and not tc.get_node("RotateButton").visible
 			and not tc.get_node("DropButton").visible)
+	_check("gate open while playing", _g.gate.call())
+	# 시험이 길어 판 도중에 냥이가 죽는다 — 일시정지만 보고 막는다.
+	_g.gate = func() -> bool: return not board.is_paused
 	_check("gesture hint on first games", _g.show_hint)
 	_base = _g.get_global_rect().get_center()
 	# 천천히 밀기 → 이동, 되밀기 → 방향 전환
@@ -152,6 +156,87 @@ func _test_gesture() -> void:
 	_check("flick arc does not walk", not _seen.has("move_left"))
 	await _lift()
 	_expect("arc flick jumps", ["jump"])
+	# 래치: 밀던 방향은 조금 되돌아오거나 떨려도 이어진다
+	_seen.clear()
+	await _start()
+	await _path([Vector2(40, 0), Vector2(20, 0), Vector2(36, 10), Vector2(14, -6)], 0.15)
+	_check("small drift back keeps moving", Input.is_action_pressed("move_right"))
+	_check("drift does not re-press", int(_seen.get("move_right", 0)) == 1)
+	await _path([Vector2(3, 0)], 0.1)
+	_check("clear pull back stops", not Input.is_action_pressed("move_right")
+			and not Input.is_action_pressed("move_left"))
+	await _path([Vector2(-28, 0)], 0.2)
+	_check("pull back further reverses", Input.is_action_pressed("move_left"))
+	await _path([Vector2(10, 0)], 0.2)
+	_check("stop again from the left", not Input.is_action_pressed("move_left")
+			and not Input.is_action_pressed("move_right"))
+	await _lift()
+	# 달리면서 튕기기 여러 번 + 천천히 되돌리기: 이동이 한 번도 안 끊긴다
+	_seen.clear()
+	await _start()
+	await _path([Vector2(-60, 0)], 0.3)
+	for i in 3:
+		await _path([Vector2(-20, -130)], 0.1)
+		await _path([Vector2(-60, 0)], 0.35)
+	_check("running jumps never drop the run", Input.is_action_pressed("move_left")
+			and int(_seen.get("move_left", 0)) == 1)
+	_expect("three running flicks", ["jump", "jump", "jump"])
+	await _path([Vector2(-70, 180)], 0.9)
+	_check("slow vertical drag keeps the run", Input.is_action_pressed("move_left"))
+	await _lift()
+	# 비스듬히 천천히 밀어도 움직인다 (예전에는 세로로 친 몫이 이동을 먹었다)
+	await _start()
+	await _path([Vector2(40, -60)], 0.4)
+	_check("slow steep diagonal still moves", Input.is_action_pressed("move_right"))
+	await _lift()
+	_expect("slow steep diagonal fires nothing", [])
+	# 빠른 비스듬한 튕기기: 옆으로 충분히 갔으면 이동도 한다
+	await _start()
+	await _path([Vector2(75, -130)], 0.12)
+	_check("committed diagonal flick moves", Input.is_action_pressed("move_right"))
+	await _lift()
+	_expect("committed diagonal flick jumps", ["jump"])
+	# 숨긴 패드·버튼은 터치를 받지 않는다 (옛 자리 위를 지나도 반대 방향·점프가 안 눌린다)
+	var old: Dictionary = {}
+	for path: String in ["MovePad", "JumpButton", "RotateButton", "DropButton"]:
+		old[path] = (tc.get_node(path) as Control).get_global_rect().get_center()
+	for path: String in old:
+		_seen.clear()
+		_touch(2, true, old[path])
+		await _frames(3)
+		_check("hidden %s ignores touch" % path, _seen.is_empty())
+		_g.test_now += 1.0
+		_touch(2, false, old[path])
+		await _frames(8)
+	_seen.clear()
+	_g.test_now += 1.0
+	_touch(0, true, Vector2(500.0, _base.y + 40.0))
+	_at = Vector2(500.0, _base.y + 40.0) - _base
+	await _path([Vector2(60.0, _base.y + 40.0) - _base], 1.0)
+	_check("sliding across old pad only goes left", Input.is_action_pressed("move_left")
+			and not Input.is_action_pressed("move_right") and not _seen.has("move_right"))
+	await _lift()
+	_log.clear()
+	# 다른 손가락이 가만히 닿아 있어도 미는 손가락이 이동한다
+	_touch(1, true, _base + Vector2(-300, 60))
+	await _start()
+	await _path([Vector2(50, 0)], 0.2)
+	_check("resting finger does not block move", Input.is_action_pressed("move_right"))
+	_touch(1, false, _base + Vector2(-300, 60))
+	await _frames(2)
+	_check("lifting the resting finger keeps move", Input.is_action_pressed("move_right"))
+	await _lift()
+	_log.clear()
+	# 덱 바로 위에서 시작해 미끄러져 들어온 손가락
+	_touch(0, true, Vector2(_base.x, _g.global_position.y - 30.0))
+	await _frames(1)
+	_g.test_now += 1.0
+	_at = Vector2.ZERO
+	_drag(0, _base)
+	await _path([Vector2(40, 0)], 0.2)
+	_check("slid-in finger moves", Input.is_action_pressed("move_right"))
+	await _lift()
+	_log.clear()
 	# 톡
 	_seen.clear()
 	await _start()
@@ -232,12 +317,21 @@ func _test_gesture() -> void:
 	board.is_paused = true
 	await _frames(3)
 	_check("pause releases everything", not Input.is_action_pressed("move_right"))
-	_touch(0, false, _base)
+	board.is_paused = false
+	await _frames(3)
+	_check("unpause resumes the held direction", Input.is_action_pressed("move_right"))
+	board.is_paused = true
+	await _frames(3)
+	_at = Vector2(60, 0)
+	await _lift()
 	await _start()
 	await _path([Vector2(0, -130)], 0.1)
 	await _lift()
 	_expect("paused: gestures ignored", [])
 	board.is_paused = false
+	await _frames(8)
+	_check("nothing held after unpause", not Input.is_action_pressed("move_right")
+			and not Input.is_action_pressed("jump"))
 	# 덱 밖(우물)에서 시작한 손가락은 받지 않는다
 	_touch(0, true, Vector2(_base.x, 700.0))
 	await _frames(1)
