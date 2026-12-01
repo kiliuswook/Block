@@ -65,6 +65,7 @@ var _lang_applied := 0
 var _res_opts: Array[Vector2i] = []
 var _apply_btn: Button
 var _main_rows: Array[Dictionary] = []  # {"node": Control, "h": float}
+var _links_row: Control  # 컨트롤러 · 키보드 줄 — 세로(모바일)에는 없다
 var _links: Array[Button] = []  # 컨트롤러 · 키보드 진입 버튼
 var _reset_btn: Button
 var _main_card_h := 0.0
@@ -184,6 +185,7 @@ func _build_main_page() -> Control:
 	links.position = Vector2(CARD_PAD, 0.0)
 	links.size = Vector2(inner, 70.0)
 	page.add_child(links)
+	_links_row = links
 	_main_rows.append({"node": links, "h": 100.0})
 	var lw := (inner - 30.0) / 2.0
 	for i in 2:
@@ -879,6 +881,7 @@ func open(on_title := true) -> void:
 	_res_row.visible = on_title and _desktop()
 	_lang_row.visible = on_title
 	_touch_row.visible = on_title and vh > vw
+	_links_row.visible = vh <= vw
 	_reset_btn.text = tr("SET_RESET")
 	_reset_btn.disabled = false
 	_reset_armed = false

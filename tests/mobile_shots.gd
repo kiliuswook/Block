@@ -120,9 +120,6 @@ func _run_all() -> void:
 	await _shot(T, "set_lang", func(i: Node) -> void:
 			i._settings.open()
 			i._settings._open_lang_list())
-	await _shot(T, "set_keys", func(i: Node) -> void:
-			i._settings.open()
-			i._settings._show_page(i._settings.PAGE_KEYS))
 	await _shot(T, "dev", func(i: Node) -> void:
 			if i._dev:
 				i._dev.open())
