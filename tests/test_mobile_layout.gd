@@ -119,6 +119,25 @@ func _test_drag() -> void:
 	await _frames(2)
 	await _mouse_drag(at, Vector2(0.0, -160.0))
 	_check("popup blocks list drag", sc.scroll_vertical == 0)
+	inst._feature_ask.visible = false
+	# 상점 페이지도 끌어서 스크롤되고, 끄는 동안 상품 버튼이 눌리거나 뒤 목록이 움직이지 않는다.
+	var keep: PlatformBase = Platform.impl
+	var save_on: bool = GameState.save_enabled
+	GameState.save_enabled = false
+	Platform.impl = load("res://mobile/mobile_platform.gd").new()
+	Platform.impl.mock = true
+	var cans: int = GameState.cans
+	inst._user_hud.plus_pressed.emit("cans")
+	await _frames(4)
+	var shop: ScrollContainer = inst._shop._scroll
+	var sr := shop.get_global_rect()
+	await _mouse_drag(sr.position + Vector2(sr.size.x * 0.2, sr.size.y * 0.66), Vector2(0.0, -200.0))
+	await get_tree().create_timer(0.6).timeout
+	_check("drag scrolls shop", shop.scroll_vertical > 60)
+	_check("shop drag does not buy", GameState.cans == cans and not Bm.busy)
+	_check("shop blocks list behind", sc.scroll_vertical == 0)
+	Platform.impl = keep
+	GameState.save_enabled = save_on
 	inst.queue_free()
 	await _frames(2)
 

@@ -405,6 +405,45 @@ func _test_popup() -> void:
 	await get_tree().process_frame
 
 
+## 모바일 타이틀 — [+]는 늘 상점 페이지를 연다. 결제가 없는 빌드는 골드 교환만 남는다.
+func _test_mobile_shop() -> void:
+	_reset()
+	var t: Node = load("res://mobile/ui/title_mobile.tscn").instantiate()
+	add_child(t)
+	await get_tree().process_frame
+	t._dismiss_splash()
+	t._user_hud.plus_pressed.emit("cans")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_chk(t._shop.visible and not t._charge.visible and not t._gacha.visible, "모바일 [+] = 상점 페이지")
+	var full: float = t._shop._hold.custom_minimum_size.y
+	t._shop.close()
+	t._open_gacha()
+	t._user_hud.plus_pressed.emit("gold")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_chk(t._shop.visible and t._gacha.visible, "뽑기 위에도 상점이 열린다")
+	t._shop.close()
+	_chk(not t._shop.visible and t._gacha.visible, "상점을 닫으면 보던 뽑기로 돌아온다")
+	t._close_gacha()
+	_impl.mock = false
+	t._user_hud.plus_pressed.emit("cans")
+	await get_tree().process_frame
+	_chk(t._shop.visible and t._shop._hold.custom_minimum_size.y < full
+			and not t._gacha.visible, "결제가 없어도 [+]는 상점 (상품은 숨는다)")
+	GameState.cans = 10
+	GameState.gold = 0
+	_chk(Bm.exchange(0) == 800 and GameState.gold == 800, "결제가 없는 모바일도 골드 교환은 된다")
+	t._shop.close()
+	t.queue_free()
+	await get_tree().process_frame
+	_reset()
+	Platform.impl = PlatformBase.new()
+	GameState.cans = 10
+	_chk(Bm.exchange(0) == 0 and GameState.cans == 10, "PC는 골드 교환이 없다")
+	Platform.impl = _impl
+
+
 ## 타이틀 — [+]가 충전 팝업을 열고, 결제가 없는 플랫폼에서는 상점을 연다.
 func _test_title() -> void:
 	_reset()
@@ -436,6 +475,7 @@ func _test_title() -> void:
 	_chk(not t._settings._restore_btn.visible, "결제가 없으면 복원 버튼이 숨는다")
 	t._settings.close()
 	t.queue_free()
+	await _test_mobile_shop()
 	# VIP — 타이틀 진입 때 하루 캔.
 	_reset()
 	GameState.vip = true

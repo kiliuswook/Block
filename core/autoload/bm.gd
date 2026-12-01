@@ -59,9 +59,14 @@ func iap_on() -> bool:
 	return Platform.supports_iap()
 
 
-## 충전 팝업을 열 수 있는 빌드인가 (아니면 재화 [+]는 상점을 연다).
+## 충전 팝업(PC 확인 모드)을 열 수 있는 빌드인가. 모바일은 늘 상점 페이지를 연다.
 func charge_on() -> bool:
 	return ads_on() or iap_on()
+
+
+## 캔 → 골드 교환을 쓸 수 있는가 — 결제가 아니라서 모바일이면 늘 된다.
+func exchange_on() -> bool:
+	return charge_on() or Platform.platform_name() == "mobile"
 
 
 ## VIP 혜택이 통하는가 — 광고가 없는 플랫폼(스팀·웹)에는 자동 적용도 없다.
@@ -178,7 +183,7 @@ func claim_free_gacha() -> Array:
 	return pull
 
 
-## 충전 팝업 `캔 1개 받기`.
+## 상점 `캔 1개 받기`.
 func claim_daily_can() -> int:
 	if not await _earn(DAILY_CAN):
 		return 0
@@ -298,7 +303,7 @@ func restore() -> bool:
 ## 골드 교환 (결제 아님) — 캔을 골드로. 준 골드 (0 = 캔이 모자란다).
 func exchange(idx: int) -> int:
 	var pair: Array = EXCHANGES[idx]
-	if not charge_on() or not GameState.spend_cans(int(pair[0])):
+	if not exchange_on() or not GameState.spend_cans(int(pair[0])):
 		return 0
 	GameState.gold += int(pair[1])  # 바꾼 골드는 누적 획득(업적)에 넣지 않는다
 	GameState.save_game()

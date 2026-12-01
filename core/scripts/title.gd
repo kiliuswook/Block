@@ -401,7 +401,8 @@ func _build_menu() -> void:
 	var h := _cta_face_h()
 	# 첫 장은 좌석 몫의 "캐릭터 변경하기" — _build_seat_stage()가 만든다.
 	var cards := [
-		[tr("MENU_BTN_SHOP"), func() -> void: _open_gacha()],
+		# 모바일은 캡슐 뽑기와 상점([+])이 따로다. PC는 예전 이름 그대로.
+		[tr("MENU_BTN_GACHA" if vh > vw else "MENU_BTN_SHOP"), func() -> void: _open_gacha()],
 		[tr("MENU_BTN_RANKS"), func() -> void: _open_ranks()],
 		[tr("MENU_BTN_SETTINGS"), func() -> void: _settings.open()],
 	]
@@ -779,6 +780,16 @@ func _unhandled_input(event: InputEvent) -> void:
 ## 개수 스테퍼 · 초록 뽑기 버튼(값 알약). 세로 화면은 탭으로 한 장씩 크게.
 func _build_gacha() -> void:
 	_gacha = _make_page(func() -> void: _close_gacha())
+	if vh > vw:  # 세로 — 상점과 헷갈리지 않게 화면 이름을 적는다
+		var head := Label.new()
+		head.text = tr("GACHA_TITLE")
+		head.position = Vector2(PAGE_MARGIN, 60.0 + _page_drop())
+		head.size = Vector2(vw - BACK_BTN.x - PAGE_MARGIN * 2.0 - 30.0, BACK_BTN_V.y)
+		head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		head.clip_text = true
+		UiKit.label(head, UiKit.fit_size(UiKit.font_bold(), head.text, head.size.x, 54),
+				UiKit.BROWN, true)
+		_gacha.add_child(head)
 	var cols := 3
 	var top := SHOP_TOP + _page_drop()
 	if vh > vw:
@@ -3494,11 +3505,20 @@ func _build_user_hud() -> void:
 	_user_hud = USER_HUD.new()
 	add_child(_user_hud)
 	_user_hud.gear_pressed.connect(_open_nick_pop)
-	_user_hud.plus_pressed.connect(func(kind: String) -> void:
-		if Bm.charge_on():
-			_charge.open(_charge.TAB_GOLD if kind == "gold" else _charge.TAB_CANS)
-		elif _gacha != null and not _gacha.visible:
-			_open_gacha())
+	_user_hud.plus_pressed.connect(_on_plus)
+
+
+## 재화 [+] (kind = "gold" / "cans"). 모바일 타이틀은 상점 페이지를 연다.
+func _on_plus(kind: String) -> void:
+	if Bm.charge_on():
+		_charge.open(_charge.TAB_GOLD if kind == "gold" else _charge.TAB_CANS)
+	elif _gacha != null and not _gacha.visible:
+		_open_gacha()
+
+
+## 플랫폼 타이틀이 따로 얹은 전체 화면 페이지가 떠 있는가 (HUD를 페이지 모양으로).
+func extra_page_open() -> bool:
+	return false
 
 
 func _sync_hud() -> void:
@@ -3516,7 +3536,7 @@ func _sync_hud() -> void:
 	_user_hud.visible = true
 	if _settings and _settings.visible:
 		_user_hud.header = "lv_only"
-	elif (_chars and _chars.visible) or (_gacha and _gacha.visible):
+	elif (_chars and _chars.visible) or (_gacha and _gacha.visible) or extra_page_open():
 		_user_hud.header = "page"
 	else:
 		_user_hud.header = "menu"

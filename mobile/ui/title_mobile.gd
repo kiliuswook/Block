@@ -6,8 +6,10 @@ extends "res://core/scripts/title.gd"
 const BootScript := preload("res://core/scripts/boot.gd")
 ## 업적 화면은 모바일에만 있다 — 스팀은 오버레이가 그 일을 한다.
 const ACHV_PANEL := preload("res://mobile/ui/achievements_panel.gd")
+const SHOP_PAGE := preload("res://mobile/ui/shop_page.gd")
 
 var _achv: Control
+var _shop: Control  # 상점 (재화 [+])
 
 
 func _ready() -> void:
@@ -22,6 +24,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(func() -> void: _resize_wait = RESIZE_HOLD)
 	_achv = ACHV_PANEL.new()
 	$UI.add_child(_achv)
+	_shop = SHOP_PAGE.new()
+	$UI.add_child(_shop)
 	# 터치 전용 화면에는 키보드 번호가 의미 없다 — "1. " 접두사 제거.
 	for b: Button in [classic_btn, endless_btn]:
 		var dot := b.text.find(".")
@@ -57,6 +61,8 @@ func _process(delta: float) -> void:
 		page = "splash"
 	elif _settings.visible:
 		page = "settings"
+	elif _shop.visible:
+		page = "shop"
 	elif _achv.visible:
 		page = "achv"
 	elif _gacha.visible:
@@ -91,6 +97,8 @@ func _restore() -> void:
 			_settings.open()
 		"achv":
 			_open_achv()
+		"shop":
+			_shop.open()
 		"gacha":
 			_open_gacha()
 			_set_gacha_tab(int(r.gacha))
@@ -105,6 +113,16 @@ func _restore() -> void:
 ## 모바일 메뉴에만 `업적` 카드를 하나 더 붙인다 (core의 훅).
 func extra_menu_cards() -> Array:
 	return [[tr("MENU_ACHV"), UiKit.CYAN_DEEP, func() -> void: _open_achv()]]
+
+
+## 재화 [+] — 상점. 골드 쪽이면 골드 교환 절까지 내려서 연다. 뽑기·캐릭터 화면 위에도 열리고
+## 뒤로가기는 보던 화면으로 돌아간다.
+func _on_plus(kind: String) -> void:
+	_shop.open(_shop.TAB_GOLD if kind == "gold" else _shop.TAB_CANS)
+
+
+func extra_page_open() -> bool:
+	return _shop != null and _shop.visible
 
 
 func _open_achv() -> void:
