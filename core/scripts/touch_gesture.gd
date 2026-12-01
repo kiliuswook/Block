@@ -1,6 +1,10 @@
 extends Control
-## 한 손가락 제스처 조작판 (시제품) — 터치 덱 전체가 판 하나다. 손가락이 닿은 자리가
-## 기준점이 되고(플로팅), 그 손가락 하나로 전부 한다:
+## 터치 조작판 (시제품) — 조작 방식(`GameState.TOUCH_*`) 네 가지를 맡는다. 튕기기·톡 판정은
+## 모두 같은 코드와 값을 쓰고, 이동을 정하는 법(`_steer_*`)과 톡의 뜻만 다르다.
+##   PAD     2안: ◀▶ 패드 자리만 판이다. 누른 쪽으로 이동, 엄지를 위로 쓸면 점프.
+##   COLUMN  3안: 덱 가로 폭 = 우물 10칸. 손가락이 가리키는 칸으로 달려가 멈춘다.
+##   HALVES  4안: 덱 왼쪽/오른쪽 반을 누르고 있으면 그쪽으로, 짧은 톡 = 점프.
+##   GESTURE 1안: 덱 전체가 판. 손가락이 닿은 자리가 기준점(플로팅)이고 하나로 전부 한다:
 ##   좌우로 밀기 = 이동 · 위로 튕기기 = 점프(떼지 않고 또 튕기면 또 점프) ·
 ##   아래로 튕기기 = 낙하(떼지 않고 머물면 누르고 있기) · 톡 = 회전 · 옆으로 휙 = 대시.
 ## 판정만 하고 게임은 모른다 — 기존 액션을 InputEventAction으로 흘려보낼 뿐이라
@@ -9,6 +13,12 @@ extends Control
 
 ## 제스처 하나가 판정될 때마다 — "jump" "soft_drop" "rotate_cw" "dash" (테스트·표시용).
 signal fired(action: String, dir: int)
+
+## GameState.TOUCH_* 와 같은 값 (0 = 기본 버튼은 이 판을 쓰지 않는다).
+const GESTURE := 1
+const PAD := 2
+const COLUMN := 3
+const HALVES := 4
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 
@@ -68,7 +78,36 @@ const MOUSE := -100  # 마우스 왼쪽 버튼이 차지하는 손가락 번호 
 ## 수평에서 이 각도 안쪽 (도)
 @export_range(5.0, 60.0) var dash_angle := 25.0
 
-@export_group("톡 (회전)")
+@export_group("2안 패드 위로 밀기")
+## 패드 윗선을 이만큼 넘으면 천천히 밀어도 점프 한 번 (px). 다시 안으로 내려오면 또 받는다
+@export var pad_over := 20.0
+## 좌우가 갈리는 가운데 선의 여유 — 이만큼 넘어가야 방향이 바뀐다 (px)
+@export var pad_center_slack := 12.0
+
+@export_group("3안 손가락 위치 = 칸")
+@export var column_count := 10
+## 눈금의 양옆 여백 (px)
+@export var column_margin := 40.0
+## 목표 칸 한가운데에서 이 안이면 멈춘다 (칸)
+@export var column_stop := 0.16
+## 멈춘 뒤에는 이만큼 벗어나야 다시 움직인다 — 칸 경계 떨림 방지 (칸)
+@export var column_start := 0.32
+## 톡이 아닌 것으로 보고 목표 칸을 잡기까지 (초)
+@export var column_delay := 0.12
+## 짧게 옆으로 휙 긋고 떼면 대시 (거리·속도·각도는 대시 묶음 값)
+@export var column_dash := true
+
+@export_group("4안 좌우 반쪽")
+## 누르고 이만큼 지나야 이동한다 — 톡 점프와 가르는 뜸 (초)
+@export var halves_delay := 0.1
+## 가운데 선의 여유 (px)
+@export var halves_slack := 24.0
+## 톡 점프 뒤 톡한 쪽으로 이동을 눌러 두는 시간 (초). 0 = 제자리 점프
+@export var halves_hop := 0.0
+## 꾹 누르다 뗀 뒤 이 안에 같은 쪽을 다시 누르고 있으면 대시 (초). 0 = 끔
+@export var halves_dash_gap := 0.18
+
+@export_group("톡")
 ## 이 안에 떼야 톡이다 (초)
 @export var tap_time := 0.2
 ## 닿은 자리에서 이만큼까지 움직여도 톡이다 (px)
@@ -78,6 +117,20 @@ const MOUSE := -100  # 마우스 왼쪽 버튼이 차지하는 손가락 번호 
 ## 한 번 누른 액션을 붙잡고 있는 최소 시간 — 게임이 못 보고 지나가지 않게 (초)
 @export var press_time := 0.05
 
+## 어느 조작 방식인가 (GESTURE · PAD · COLUMN · HALVES).
+var mode := GESTURE:
+	set(v):
+		if v != mode:
+			release_all()
+		mode = v
+		queue_redraw()
+## COLUMN: 냥이가 지금 선 가로 자리를 칸 단위(0~10)로 돌려준다. main.gd가 건다.
+var cat_x: Callable
+## 이동을 누르기 직전에 부른다 — COLUMN·HALVES는 짧게 눌렀다 떼는 일이 잦아, 냥이의
+## 더블탭 대시 기록을 지워 엉뚱한 대시가 나가지 않게 한다. main.gd가 건다.
+var calm: Callable
+## PAD: 이 판이 그리지 않고 ◀▶ 패드가 눌린 쪽을 대신 그린다.
+var pad_view: Control
 ## 지금 입력을 받아도 되는가 (일시정지 · 결과창이면 거짓). main.gd가 건다.
 var gate: Callable
 ## 덱 위에 얹힌 다른 버튼 — 그 위에서 시작한 손가락은 받지 않는다.
@@ -102,6 +155,10 @@ var _flash_t := 0.0
 var _flash_at := Vector2.ZERO
 var _hint_a := 1.0
 var _was_open := true
+var _target := -1  # COLUMN: 손가락이 가리키는 칸 (-1 = 없음)
+var _hop_t := 0.0  # HALVES: 톡 점프 뒤 남은 이동
+var _last_side := 0  # HALVES: 마지막으로 꾹 눌렀던 쪽과 뗀 시각
+var _last_side_t := -1e9
 
 
 class Finger:
@@ -111,6 +168,9 @@ class Finger:
 	var anchor := Vector2.ZERO
 	var ext := 0.0  # 래치된 방향으로 가장 멀리 간 x (호를 그린 몫은 뺀다)
 	var raw := 0.0  # 호를 빼지 않은 기준 x (멈춰 있을 때 = 시작 자리, 래치 중 = 가장 먼 자리)
+	var comp := 0.0  # 튕기는 동안 호를 그리며 옆으로 흐른 몫 (PAD·COLUMN·HALVES)
+	var steep_t := -1e9
+	var over := false  # PAD: 패드 윗선을 넘어가 있다
 	var far := 0.0  # 닿은 자리에서 가장 멀어졌던 거리
 	var acted := false  # 이미 튕기기를 했다 (뗄 때 톡이 아니다)
 	var samples: Array[Vector3] = []  # (x, y, 시각)
@@ -202,8 +262,10 @@ func _begin(index: int, p: Vector2) -> void:
 	f.start_t = _now()
 	f.samples.append(Vector3(p.x, p.y, f.start_t))
 	_fingers[index] = f
-	if _main == -1:
+	if _main == -1 or mode == PAD:
 		_main = index
+	if mode == PAD and _open():
+		_steer(index, f)
 	queue_redraw()
 
 
@@ -224,6 +286,9 @@ func _move(index: int, p: Vector2) -> void:
 			and ((index == _main and _dir != 0) or absf(seg.y) / seg_t >= arc_speed):
 		f.anchor.x += step.x
 		f.ext += step.x
+		f.steep_t = t
+		if absf(seg.y) / seg_t >= arc_speed:
+			f.comp += step.x
 	if not _open():
 		f.acted = true
 		_reset_samples(f, t)
@@ -241,19 +306,45 @@ func _end(index: int, p: Vector2, canceled := false) -> void:
 	if not canceled and _open():
 		if not p.is_equal_approx(f.pos):
 			_move(index, p)  # 마지막 조각까지 본다 (프레임이 낮으면 뗀 자리에 다 들어 있다)
-		if not f.acted and f.far <= tap_move and _now() - f.start_t <= tap_time:
-			_fire("rotate_cw", 0, f.start)
+		_lift(f)
 	_fingers.erase(index)
 	if _drop_finger == index:
 		_drop_release()
 	if _main == index:
-		_set_dir(0)
+		if mode == HALVES and _dir != 0:
+			_last_side = _dir
+			_last_side_t = _now()
+		if _hop_t <= 0.0:
+			_set_dir(0)
 		_main = -1
+		_target = -1
 		for i: int in _fingers:  # 남은 손가락이 이동을 이어받는다 (지금 자리부터)
 			_main = i
 			_settle(_fingers[i])
 			break
 	queue_redraw()
+
+
+## 손가락을 떼는 순간: 톡이면 회전(HALVES는 점프), COLUMN은 짧게 긋고 떼면 대시.
+func _lift(f: Finger) -> void:
+	var held := _now() - f.start_t
+	if f.acted or held > tap_time:
+		return
+	if f.far <= tap_move:
+		if mode == HALVES:
+			_fire("jump", 0, f.start)
+			if halves_hop > 0.0 and _dir == 0:
+				_set_dir(_side(f.start.x))
+				_hop_t = halves_hop
+		elif mode != PAD:
+			_fire("rotate_cw", 0, f.start)
+	elif mode == COLUMN and column_dash:
+		var v := f.pos - f.start
+		if absf(v.x) >= dash_distance and not _steep(v, dash_angle) \
+				and absf(v.x) / maxf(held, MIN_DT) >= dash_speed * 0.6:
+			var dir := int(signf(v.x))
+			_set_dir(dir)
+			_fire("dash", dir, f.pos)
 
 
 # --- 판정 ----------------------------------------------------------------------
@@ -306,6 +397,8 @@ func _flick_vertical(index: int, f: Finger, p: Vector2, t: float) -> void:
 	if f.v_lock != 0:
 		return
 	for dir: int in [-1, 1]:
+		if dir == 1 and (mode == PAD or mode == HALVES):
+			continue  # 낙하 버튼이 따로 있다
 		var need := jump_distance if dir == -1 else drop_distance
 		var speed := jump_speed if dir == -1 else drop_speed
 		# 창 안에서 반대쪽으로 가장 멀었던 자리가 이 튕기기의 출발점이다.
@@ -356,7 +449,7 @@ func _drop_release() -> void:
 
 
 func _flick_dash(index: int, f: Finger, p: Vector2, t: float) -> void:
-	if not dash_flick or index != _main or f.h_lock != 0:
+	if not dash_flick or mode != GESTURE or index != _main or f.h_lock != 0:
 		return
 	for dir: int in [-1, 1]:
 		var base := f.samples[0]
@@ -380,6 +473,89 @@ func _flick_dash(index: int, f: Finger, p: Vector2, t: float) -> void:
 
 
 func _steer(index: int, f: Finger) -> void:
+	match mode:
+		PAD:
+			_steer_pad(index, f)
+		COLUMN:
+			_steer_column(f)
+		HALVES:
+			_steer_halves()
+		_:
+			_steer_free(index, f)
+
+
+## 튕기는 동안 흐른 몫을 뺀 손가락의 가로 자리.
+func _eff_x(f: Finger) -> float:
+	return f.pos.x - f.comp
+
+
+func _side(x: float) -> int:
+	return -1 if x < get_global_rect().get_center().x else 1
+
+
+## 2안: 패드의 어느 반쪽을 누르고 있는가. 윗선을 넘으면 천천히 밀어도 점프 한 번.
+func _steer_pad(index: int, f: Finger) -> void:
+	if index == _main:
+		var off := _eff_x(f) - get_global_rect().get_center().x
+		if _dir == 0 or absf(off) > pad_center_slack:
+			_set_dir(-1 if off < 0.0 else 1)
+	var top := global_position.y
+	if not f.over and f.pos.y < top - pad_over:
+		f.over = true
+		# 이 올림에서 이미 튕겨 점프했으면(잠겨 있다) 한 번 더 치지 않는다.
+		if f.v_lock != -1 and not (f.guard_dir == -1 and _now() < f.guard_until):
+			f.acted = true
+			_fire("jump", 0, f.pos)
+	elif f.over and f.pos.y > top:
+		f.over = false
+
+
+## 3안: 손가락이 가리키는 칸의 한가운데로 달려가 멈춘다. 매 프레임 부른다.
+func _steer_column(f: Finger) -> void:
+	if f.far <= tap_move and _now() - f.start_t < column_delay:
+		return  # 톡일 수 있다 — 아직 목표를 잡지 않는다
+	var left := global_position.x + column_margin
+	var w := (size.x - column_margin * 2.0) / column_count
+	_target = clampi(floori((_eff_x(f) - left) / w), 0, column_count - 1)
+	if not cat_x.is_valid():
+		return
+	var diff := _target + 0.5 - float(cat_x.call())
+	var dir := int(signf(diff))
+	if _dir != 0:
+		if dir != _dir or absf(diff) <= column_stop:
+			_set_dir(0)
+	elif absf(diff) >= column_start:
+		_set_dir(dir)
+
+
+## 4안: 가장 나중에 누르고 있는 손가락의 쪽으로 간다 (톡은 손대지 않는다).
+func _steer_halves() -> void:
+	var t := _now()
+	var best: Finger = null
+	for i: int in _fingers:
+		var f: Finger = _fingers[i]
+		if t - f.start_t >= halves_delay and (best == null or f.start_t >= best.start_t):
+			best = f
+			_main = i
+	if best == null:
+		return
+	_hop_t = 0.0
+	var off := _eff_x(best) - get_global_rect().get_center().x
+	if _dir != 0 and absf(off) <= halves_slack:
+		return
+	var dir := -1 if off < 0.0 else 1
+	if dir == _dir:
+		return
+	var again := _dir == 0 and dir == _last_side \
+			and best.start_t - _last_side_t <= halves_dash_gap
+	_set_dir(dir)
+	if again and halves_dash_gap > 0.0:
+		_last_side_t = -1e9
+		_fire("dash", dir, best.pos)
+
+
+## 1안: 닿은 자리가 기준점, 방향은 래치.
+func _steer_free(index: int, f: Finger) -> void:
 	var x := f.pos.x
 	if index != _main:
 		# 다른 손가락이 덱에 그냥 닿아 있을 뿐이면, 실제로 미는 손가락이 이동을 가져간다.
@@ -431,11 +607,15 @@ func _set_dir(dir: int) -> void:
 	if dir == _dir:
 		return
 	if _dir != 0:
-		_release(MOVE[_dir])
+		_release(MOVE[_dir], mode == COLUMN)  # 칸에 맞춰 서려면 바로 놓는다
 	_dir = dir
+	if pad_view != null:
+		pad_view.forced_dir = dir
 	if dir != 0 and _open():
 		if _down.has(MOVE[-dir]):
 			_send_release(MOVE[-dir])  # 반대쪽은 최소 시간을 기다리지 않고 바로 놓는다
+		if (mode == COLUMN or mode == HALVES) and calm.is_valid():
+			calm.call(dir)
 		_press(MOVE[dir])
 
 
@@ -458,10 +638,10 @@ func _press(action: String) -> void:
 	_send(action, true)
 
 
-func _release(action: String) -> void:
+func _release(action: String, at_once := false) -> void:
 	if not _down.has(action):
 		return
-	if float(_down[action]) < press_time:
+	if not at_once and float(_down[action]) < press_time:
 		_pending[action] = true
 	else:
 		_send_release(action)
@@ -485,6 +665,10 @@ func release_all() -> void:
 	_main = -1
 	_dir = 0
 	_drop_finger = -1
+	_target = -1
+	_hop_t = 0.0
+	if pad_view != null:
+		pad_view.forced_dir = 0
 	for a: String in _down.keys():
 		_send_release(a)
 	queue_redraw()
@@ -507,6 +691,18 @@ func _process(delta: float) -> void:
 	var t := _now()
 	for f: Finger in _fingers.values():
 		_rearm(f, t)
+		if t - f.steep_t > return_guard:
+			f.comp = move_toward(f.comp, 0.0, 300.0 * delta)
+	if open and _main != -1:
+		if mode == COLUMN:
+			_steer_column(_fingers[_main])
+			queue_redraw()
+		elif mode == HALVES:
+			_steer_halves()
+	if _hop_t > 0.0:
+		_hop_t -= delta
+		if _hop_t <= 0.0 and _main == -1:
+			_set_dir(0)
 	var want := 0.3 if not _fingers.is_empty() else 1.0
 	if _hint_a != want or _flash_t > 0.0:
 		_hint_a = move_toward(_hint_a, want, delta * 4.0)
@@ -528,16 +724,23 @@ func _notification(what: int) -> void:
 
 
 func _draw() -> void:
+	match mode:
+		PAD:
+			pass  # 패드는 touch_pad.gd가 그린다
+		COLUMN:
+			_draw_columns()
+		HALVES:
+			_draw_halves()
 	if show_hint:
 		_draw_hint()
-	else:
+	elif mode == GESTURE:
 		# 안내가 끝난 뒤에는 판 한가운데 옅은 표시만 남긴다.
 		var c := size / 2.0
 		var col := Color(1, 1, 1, 0.28 * _hint_a)
 		draw_arc(c, 64.0, 0.0, TAU, 48, col, 5.0, true)
 		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			_tri(c + d * 92.0, d, 20.0, col)
-	if _main != -1:
+	if _main != -1 and mode == GESTURE:
 		var f: Finger = _fingers[_main]
 		var o := f.anchor - global_position
 		var p := f.pos - global_position
@@ -559,22 +762,71 @@ func _draw() -> void:
 		_icon(_flash, _flash_dir, at, 24.0, Color(UiKit.INK, k))
 
 
-const HINTS := [["move", "TOUCH_G_MOVE"], ["jump", "TOUCH_G_JUMP"],
-		["rotate_cw", "TOUCH_G_ROTATE"], ["soft_drop", "TOUCH_G_DROP"]]
+## 3안: 우물 10칸 눈금 — 목표 칸은 주황, 냥이가 선 칸은 흰 점.
+func _draw_columns() -> void:
+	var w := (size.x - column_margin * 2.0) / column_count
+	var y0 := 24.0
+	var h := size.y - 48.0
+	for i in column_count:
+		var r := Rect2(column_margin + i * w + 4.0, y0, w - 8.0, h)
+		var on := i == _target
+		UiKit.round_rect(self, r, Color(UiKit.ORANGE, 0.75) if on \
+				else Color(1, 1, 1, 0.16 if i % 2 == 0 else 0.1), 18)
+	if cat_x.is_valid():
+		var cx := column_margin + clampf(float(cat_x.call()), 0.0, column_count) * w
+		_tri(Vector2(cx, y0 + 30.0), Vector2.UP, 20.0, UiKit.WHITE)
+	if _main != -1:
+		var p := (_fingers[_main] as Finger).pos - global_position
+		draw_circle(p, 46.0, UiKit.INK)
+		draw_circle(p, 41.0, UiKit.WHITE)
+
+
+## 4안: 덱을 두 쪽으로 가르고 누른 쪽을 물들인다.
+func _draw_halves() -> void:
+	var half := size.x / 2.0
+	for dir: int in [-1, 1]:
+		var r := Rect2(16.0 if dir == -1 else half + 8.0, 170.0, half - 24.0, size.y - 190.0)
+		UiKit.round_rect(self, r, Color(UiKit.ORANGE, 0.7) if _dir == dir \
+				else Color(1, 1, 1, 0.16), 28)
+		if not show_hint:
+			_tri(r.get_center(), Vector2(dir, 0.0), 54.0,
+					UiKit.INK if _dir == dir else Color(1, 1, 1, 0.55))
+
+
+const HINT_MOVE := ["move", "TOUCH_G_MOVE"]
+const HINT_JUMP := ["jump", "TOUCH_G_JUMP"]
+const HINT_ROTATE := ["rotate_cw", "TOUCH_G_ROTATE"]
+const HINT_DROP := ["soft_drop", "TOUCH_G_DROP"]
+const HINTS := {
+	GESTURE: [HINT_MOVE, HINT_JUMP, HINT_ROTATE, HINT_DROP],
+	PAD: [["jump", "TOUCH_G_PAD_JUMP"]],
+	COLUMN: [["move", "TOUCH_G_COLUMN"], HINT_JUMP, HINT_ROTATE, HINT_DROP],
+	HALVES: [["move", "TOUCH_G_HOLD"], ["tap", "TOUCH_G_TAP_JUMP"], ["jump", "TOUCH_G_RUN_JUMP"]],
+}
 
 
 func _draw_hint() -> void:
-	var gap := 16.0
-	var w := (size.x - 80.0 - gap * 3.0) / 4.0
-	var h := 190.0
-	var y := (size.y - h) / 2.0 + 10.0
+	var cards: Array = HINTS[mode]
 	var font := UiKit.font_bold()
-	for i in HINTS.size():
+	if mode == PAD:
+		# 패드 바로 위에 한 줄짜리 알약 하나.
+		var pill := Rect2(0.0, -96.0, size.x, 84.0)
+		UiKit.round_rect(self, pill, Color(1, 1, 1, 0.86 * _hint_a), 20)
+		_icon("jump", 0, pill.position + Vector2(58.0, 42.0), 24.0, Color(UiKit.INK, _hint_a))
+		UiKit.text(self, tr(str(cards[0][1])), pill.position + Vector2(100.0, 53.0), 30,
+				Color(UiKit.INK, _hint_a), true, 0, size.x - 120.0)
+		return
+	var gap := 16.0
+	var n := cards.size()
+	var w := (size.x - 80.0 - gap * (n - 1)) / n
+	var h := 190.0
+	var y := (size.y - h) / 2.0 + (70.0 if mode == HALVES else 10.0)
+	for i in n:
 		var r := Rect2(40.0 + i * (w + gap), y, w, h)
 		UiKit.round_rect(self, r, Color(1, 1, 1, 0.86 * _hint_a), 20)
 		var c := Vector2(r.get_center().x, r.position.y + 78.0)
-		_icon(str(HINTS[i][0]), 0, c, 34.0, Color(UiKit.INK, _hint_a))
-		var text := tr(str(HINTS[i][1]))
+		_icon(str(cards[i][0]), 0, c, 34.0, Color(UiKit.INK, _hint_a))
+		var text := tr(str(cards[i][1]))
 		var fs := UiKit.fit_size(font, text, w - 16.0, 28, 12)
 		var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		draw_string(font, Vector2(c.x - ts.x / 2.0, r.end.y - 28.0), text,
@@ -591,6 +843,9 @@ func _icon(kind: String, dir: int, c: Vector2, s: float, col: Color) -> void:
 				_tri(c + Vector2(d * s * 1.15, 0.0), Vector2(d, 0.0), s * 0.5, col)
 		"jump":
 			_swipe(c, Vector2.UP, s, col)
+		"tap":
+			draw_circle(c, s * 0.36, col)
+			draw_arc(c, s * 0.75, 0.0, TAU, 32, col, s * 0.16, true)
 		"soft_drop":
 			_swipe(c, Vector2.DOWN, s, col)
 		"dash":

@@ -10,7 +10,11 @@ const KeyBinds := preload("res://core/scripts/key_binds.gd")
 const MODE_ENDLESS := 1
 const MODE_CLASSIC := 3  # arcade tetris: clear lines, survive, stage up
 const TOUCH_BUTTONS := 0  # 이동 패드 + 점프·회전·낙하 버튼
-const TOUCH_GESTURE := 1  # 한 손가락 제스처 (touch_gesture.gd)
+const TOUCH_GESTURE := 1  # 1안 한 손가락 제스처 (1~4안은 touch_gesture.gd)
+const TOUCH_PAD := 2  # 2안 패드 위로 밀어 점프
+const TOUCH_COLUMN := 3  # 3안 손가락 위치 = 칸
+const TOUCH_HALVES := 4  # 4안 좌우 반쪽 + 톡 점프
+const TOUCH_MAX := TOUCH_HALVES
 const GESTURE_HINT_GAMES := 3  # 제스처 조작 안내를 보여 주는 처음 판 수
 
 ## Playable cube-cat skins. Unlock types:
@@ -197,8 +201,8 @@ var padbinds: Dictionary = {}
 ## 세로 터치 조작 방식 (TOUCH_*). 저장 키는 `touch_scheme` — 롤백된 두 버튼 조작의
 ## `control_mode`가 남은 세이브와 섞이지 않게 이름을 새로 쓴다.
 var touch_scheme: int = TOUCH_BUTTONS
-## 제스처 조작으로 시작한 판 수 — 처음 GESTURE_HINT_GAMES판만 덱에 안내를 깐다.
-var gesture_games: int = 0
+## 조작 방식마다 시작한 판 수 {"<방식>": n} — 처음 GESTURE_HINT_GAMES판만 덱에 안내를 깐다.
+var touch_games: Dictionary = {}
 
 var score: int = 0:
 	set(value):
@@ -1151,7 +1155,7 @@ func save_dict() -> Dictionary:
 		"keybinds": keybinds,
 		"padbinds": padbinds,
 		"touch_scheme": touch_scheme,
-		"gesture_games": gesture_games,
+		"touch_games": touch_games,
 		"cloud_rev": cloud_rev,
 	}
 
@@ -1301,8 +1305,12 @@ func load_game(path := save_path()) -> void:
 		vibration = clampi(int(data.get("vibration", 2)), 0, 3)
 		resolution = str(data.get("resolution", ""))
 		touch_scheme = clampi(int(data.get("touch_scheme", TOUCH_BUTTONS)),
-				TOUCH_BUTTONS, TOUCH_GESTURE)
-		gesture_games = maxi(0, int(data.get("gesture_games", 0)))
+				TOUCH_BUTTONS, TOUCH_MAX)
+		touch_games = {str(TOUCH_GESTURE): maxi(0, int(data.get("gesture_games", 0)))}
+		var tg: Variant = data.get("touch_games", {})
+		if tg is Dictionary:
+			for k in tg:
+				touch_games[str(k)] = maxi(0, int(tg[k]))
 		var kb: Variant = data.get("keybinds", {})
 		if kb is Dictionary:
 			keybinds = {}

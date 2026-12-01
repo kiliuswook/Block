@@ -59,6 +59,10 @@ func _ready() -> void:
 	inst.queue_free()
 	await _frames(2)
 	await _test_gesture()
+	await _test_pad()
+	await _test_column()
+	await _test_halves()
+	await _test_mouse_and_switch()
 	if _fails == 0:
 		print("ALL TESTS PASSED")
 	else:
@@ -83,7 +87,7 @@ func _physics_process(_delta: float) -> void:
 
 func _test_gesture() -> void:
 	GameState.touch_scheme = GameState.TOUCH_GESTURE
-	GameState.gesture_games = 0
+	GameState.touch_games = {}
 	var inst: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
 	get_tree().root.add_child(inst)
 	var tc: CanvasLayer = inst.get_node("TouchControls")
@@ -394,6 +398,308 @@ func _test_gesture() -> void:
 			and inst2.get_node("TouchControls/MovePad").visible)
 	inst2.queue_free()
 	await _frames(1)
+
+
+# --- 조작 2~4안 --------------------------------------------------------------------
+
+var _inst: Node
+
+
+func _open_mode(scheme: int) -> void:
+	GameState.touch_scheme = scheme
+	GameState.touch_games = {}
+	_inst = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
+	get_tree().root.add_child(_inst)
+	_inst.get_node("TouchControls").visible = true
+	await _frames(4)
+	_g = _inst.get_node("TouchControls/GesturePad")
+	_g.fired.connect(_on_fired)
+	_base = _g.get_global_rect().get_center()
+	var board: Node = _inst.get_node("Board")
+	_g.gate = func() -> bool: return not board.is_paused
+	_seen.clear()
+	_log.clear()
+
+
+func _on_fired(a: String, _d: int) -> void:
+	_log.append(a)
+
+
+func _close_mode() -> void:
+	GameState.touch_scheme = GameState.TOUCH_BUTTONS
+	_inst.queue_free()
+	await _frames(3)
+
+
+## 방식마다 남는 컨트롤만 보이고 입력을 받는다 (숨긴 것이 터치를 받던 버그 재발 방지).
+func _check_controls(tag: String, shown: Array) -> void:
+	var tc := _inst.get_node("TouchControls")
+	for path: String in ["MovePad", "JumpButton", "RotateButton", "DropButton"]:
+		var c := tc.get_node(path) as Control
+		_check("%s: %s %s" % [tag, path, "shown" if path in shown else "hidden"],
+				c.visible == (path in shown))
+		if not path in shown:
+			_check("%s: hidden %s takes no input" % [tag, path], not c.is_processing_input())
+
+
+func _tap(at: Vector2, sec := 0.06, idx := 0) -> void:
+	_g.test_now = maxf(_g.test_now, 0.0) + 1.0
+	_touch(idx, true, at)
+	await _frames(1)
+	_g.test_now += sec
+	_touch(idx, false, at)
+	await _frames(8)
+
+
+func _test_pad() -> void:
+	await _open_mode(GameState.TOUCH_PAD)
+	_check_controls("pad", ["MovePad", "RotateButton", "DropButton"])
+	_check("pad: only the gesture reads the pad",
+			not _inst.get_node("TouchControls/MovePad").is_processing_input())
+	_base += Vector2(120.0, 0.0)
+	await _start()
+	await _frames(2)
+	_check("pad: press right half moves right", Input.is_action_pressed("move_right"))
+	_check("pad: view lit", _inst.get_node("TouchControls/MovePad").forced_dir == 1)
+	await _path([Vector2(-240, 0)], 0.2)
+	_check("pad: slide to left half", Input.is_action_pressed("move_left")
+			and not Input.is_action_pressed("move_right"))
+	await _path([Vector2(0, 0)], 0.2)
+	_seen.clear()
+	await _path([Vector2(-60, -150), Vector2(0, 0), Vector2(-60, -150)], 0.1)
+	_check("pad: swiping up keeps the run", Input.is_action_pressed("move_right")
+			and not _seen.has("move_left") and not _seen.has("move_right"))
+	_expect("pad: two swipes = two jumps", ["jump", "jump"])
+	await _lift()
+	_check("pad: lift stops", not Input.is_action_pressed("move_right"))
+	# 천천히 윗선을 넘겨도 한 번, 내렸다 다시 넘기면 또 한 번
+	await _start()
+	await _path([Vector2(0, -170)], 0.9)
+	_expect("pad: slow slide over the top edge = one jump", ["jump"])
+	await _path([Vector2(0, 0)], 0.6)
+	await _path([Vector2(0, -170)], 0.9)
+	_expect("pad: over the edge again = another jump", ["jump"])
+	await _lift()
+	# 튕기며 윗선까지 넘어도 두 번 세지 않는다
+	await _start()
+	await _path([Vector2(0, -260)], 0.16)
+	await _lift()
+	_expect("pad: one long swipe = one jump", ["jump"])
+	# 톡·아래로는 아무 일 없다
+	await _tap(_base)
+	_expect("pad: tap is only a nudge", [])
+	await _start()
+	await _path([Vector2(0, 150)], 0.1)
+	await _lift()
+	_expect("pad: flick down does nothing", [])
+	_check("pad: buttons still work", true)
+	_seen.clear()
+	var rot: Vector2 = _inst.get_node("TouchControls/RotateButton").get_global_rect().get_center()
+	_touch(3, true, rot)
+	await _frames(3)
+	_check("pad: rotate button", int(_seen.get("rotate_cw", 0)) == 1)
+	_touch(3, false, rot)
+	await _frames(2)
+	await _close_mode()
+
+
+func _test_column() -> void:
+	await _open_mode(GameState.TOUCH_COLUMN)
+	_check_controls("column", [])
+	var board: Node = _inst.get_node("Board")
+	var p: Node = board.player
+	var r := _g.get_global_rect()
+	var col := func(c: int) -> Vector2:
+		var w: float = (r.size.x - _g.column_margin * 2.0) / 10.0
+		return Vector2(r.position.x + _g.column_margin + (c + 0.5) * w, r.get_center().y)
+	var dashed := false
+	for c: int in [1, 8, 7, 8, 6]:
+		_g.test_now = maxf(_g.test_now, 0.0) + 1.0
+		_touch(0, true, col.call(c))
+		_g.test_now += 0.3
+		for i in 150:
+			await get_tree().physics_frame
+			dashed = dashed or p.dash_timer > 0.0
+			if i > 10 and absf(p.position.x / 64.0 - (c + 0.5)) < 0.33 and _g._dir == 0:
+				break
+		await _frames(6)
+		_check("column: cat stands in column %d (at %.2f)" % [c, p.position.x / 64.0],
+				absf(p.position.x / 64.0 - (c + 0.5)) < 0.45)
+		_check("column: stopped", not Input.is_action_pressed("move_left")
+				and not Input.is_action_pressed("move_right"))
+		_touch(0, false, col.call(c))
+		await _frames(2)
+	_check("column: chasing never dashes", not dashed)
+	# 톡 = 회전, 목표는 안 바뀐다
+	_seen.clear()
+	_log.clear()
+	await _tap(col.call(1))
+	_expect("column: tap rotates", ["rotate_cw"])
+	_check("column: tap does not move", not _seen.has("move_left"))
+	# 손을 떼면 멈춘다
+	_g.test_now += 1.0
+	_touch(0, true, col.call(0))
+	_g.test_now += 0.3
+	await _frames(4)
+	_check("column: runs while held", Input.is_action_pressed("move_left"))
+	_touch(0, false, col.call(0))
+	await _frames(4)
+	_check("column: lift stops", not Input.is_action_pressed("move_left"))
+	# 튕기기
+	_log.clear()
+	_base = col.call(5)
+	await _start()
+	await _path([Vector2(0, -130), Vector2(0, 0), Vector2(0, -130)], 0.1)
+	await _lift()
+	_expect("column: two flicks = two jumps", ["jump", "jump"])
+	await _start()
+	await _path([Vector2(0, 140)], 0.1)
+	await _frames(6)
+	_check("column: drop held", Input.is_action_pressed("soft_drop"))
+	await _lift()
+	_expect("column: flick down = drop", ["soft_drop"])
+	# 짧게 긋고 떼기 = 대시, 누른 채 끌기는 대시가 아니다
+	await _start()
+	await _path([Vector2(220, 0)], 0.1)
+	await _lift()
+	_expect("column: quick swipe = dash", ["dash"])
+	await _start()
+	await _path([Vector2(220, 0)], 0.1)
+	await _hold(0.4)
+	await _lift()
+	_expect("column: drag and hold is not a dash", [])
+	await _close_mode()
+
+
+func _test_halves() -> void:
+	await _open_mode(GameState.TOUCH_HALVES)
+	_check_controls("halves", ["RotateButton", "DropButton"])
+	_base += Vector2(250.0, 80.0)
+	await _tap(_base)
+	_expect("halves: tap = jump", ["jump"])
+	_check("halves: tap does not walk", not _seen.has("move_right"))
+	_seen.clear()
+	await _tap(_base)
+	await _tap(_base - Vector2(500, 0))
+	_expect("halves: taps on either side jump", ["jump", "jump"])
+	await _start()
+	await _hold(0.2)
+	_check("halves: hold right moves right", Input.is_action_pressed("move_right"))
+	# 달리며 튕기기
+	await _path([Vector2(-40, -140), Vector2(0, 0), Vector2(-40, -140)], 0.1)
+	_expect("halves: flick up while running jumps", ["jump", "jump"])
+	_check("halves: run kept", Input.is_action_pressed("move_right")
+			and not _seen.has("move_left"))
+	# 다른 엄지 톡 = 점프, 이동은 그대로
+	await _tap_second()
+	_expect("halves: other thumb taps jump", ["jump"])
+	_check("halves: run kept under other tap", Input.is_action_pressed("move_right"))
+	# 다른 엄지로 반대쪽을 꾹 → 방향 전환, 떼면 되돌아온다
+	_touch(1, true, _base - Vector2(500, 0))
+	await _hold(0.3)
+	_check("halves: newest hold wins", Input.is_action_pressed("move_left")
+			and not Input.is_action_pressed("move_right"))
+	_touch(1, false, _base - Vector2(500, 0))
+	await _frames(8)
+	_check("halves: back to the first thumb", Input.is_action_pressed("move_right"))
+	await _hold(0.4)
+	await _lift()
+	_check("halves: lift stops", not Input.is_action_pressed("move_right"))
+	_expect("halves: long hold is not a jump", [])
+	# 꾹 뗀 뒤 곧바로 같은 쪽 다시 꾹 = 대시
+	await _start()
+	await _hold(0.4)
+	_touch(0, false, _base)
+	await _frames(1)
+	_g.test_now += 0.08
+	_touch(0, true, _base)
+	await _hold(0.2)
+	_expect("halves: press again = dash", ["dash"])
+	await _lift()
+	_log.clear()
+	# 작은 버튼은 판 위에서 따로 먹는다
+	_seen.clear()
+	for e: Array in [["RotateButton", "rotate_cw"], ["DropButton", "soft_drop"]]:
+		var at: Vector2 = _inst.get_node("TouchControls/" + str(e[0])).get_global_rect().get_center()
+		_g.test_now += 1.0
+		_touch(4, true, at)
+		await _frames(3)
+		_check("halves: %s" % e[0], int(_seen.get(e[1], 0)) == 1)
+		_check("halves: %s is not a side press" % e[0], not _g._fingers.has(4))
+		_touch(4, false, at)
+		await _frames(3)
+	await _close_mode()
+
+
+func _tap_second() -> void:
+	_g.test_now += 0.3
+	_touch(1, true, _base - Vector2(500, 0))
+	await _frames(1)
+	_g.test_now += 0.06
+	_touch(1, false, _base - Vector2(500, 0))
+	await _frames(8)
+
+
+## 마우스로 기본 버튼·패드 · 판 도중 방식 바꾸기.
+func _test_mouse_and_switch() -> void:
+	GameState.touch_scheme = GameState.TOUCH_BUTTONS
+	_inst = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
+	get_tree().root.add_child(_inst)
+	var tc: Node = _inst.get_node("TouchControls")
+	tc.visible = true
+	await _frames(3)
+	_seen.clear()
+	var pad: Rect2 = tc.get_node("MovePad").get_global_rect()
+	_mouse_btn(true, pad.position + pad.size * Vector2(0.75, 0.5))
+	await _frames(3)
+	_check("mouse: pad right", Input.is_action_pressed("move_right"))
+	_mouse_move(pad.position + pad.size * Vector2(0.25, 0.5), true)
+	await _frames(3)
+	_check("mouse: pad slides left", Input.is_action_pressed("move_left")
+			and not Input.is_action_pressed("move_right"))
+	_mouse_btn(false, pad.position)
+	await _frames(3)
+	_check("mouse: pad release", not Input.is_action_pressed("move_left"))
+	var jump: Vector2 = tc.get_node("JumpButton").get_global_rect().get_center()
+	_touch(0, true, jump)
+	_mouse_btn(true, jump, MOUSE_BUTTON_LEFT, InputEvent.DEVICE_ID_EMULATION)
+	await _frames(3)
+	_check("touch + emulated mouse: one jump", int(_seen.get("jump", 0)) == 1
+			and tc.get_node("JumpButton").touch_index == 0)
+	_touch(0, false, jump)
+	await _frames(3)
+	_mouse_btn(true, jump)
+	await _frames(3)
+	_check("mouse: jump button", Input.is_action_pressed("jump"))
+	_mouse_btn(false, jump)
+	await _frames(3)
+	_check("mouse: jump released", not Input.is_action_pressed("jump"))
+	# 판 도중 바꾸기: 다섯 방식을 한 바퀴 돌아도 남는 것과 꺼진 것이 맞다
+	var want := {
+		GameState.TOUCH_PAD: ["MovePad", "RotateButton", "DropButton"],
+		GameState.TOUCH_HALVES: ["RotateButton", "DropButton"],
+		GameState.TOUCH_COLUMN: [],
+		GameState.TOUCH_GESTURE: [],
+		GameState.TOUCH_BUTTONS: ["MovePad", "JumpButton", "RotateButton", "DropButton"],
+	}
+	for k: int in want:
+		# 누르고 있는 채로 바꿔도 눌린 것이 남지 않는다
+		_touch(5, true, jump)
+		await _frames(2)
+		_inst.settings_panel._pick_touch(k)
+		_touch(5, false, jump)
+		await _frames(8)
+		_check_controls("switch %d" % k, want[k])
+		var g := _inst.get_node("TouchControls/GesturePad") as Control
+		_check("switch %d: gesture pad %s" % [k, "off" if k == 0 else "on"],
+				g.visible == (k != 0) and g.is_processing_input() == (k != 0))
+		_check("switch %d: nothing stuck" % k, not Input.is_action_pressed("jump")
+				and not Input.is_action_pressed("move_left")
+				and not Input.is_action_pressed("move_right"))
+	_check("switch: buttons rebuilt at their size",
+			(tc.get_node("RotateButton") as Control).size == Vector2(190, 190))
+	_inst.queue_free()
+	await _frames(2)
 
 
 func _start() -> void:

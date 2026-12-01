@@ -11,6 +11,14 @@ const BEVEL := 10.0
 const HIT_MARGIN := 16.0
 const ACTIONS := {-1: "move_left", 1: "move_right"}
 
+const MOUSE := -100  # 마우스 왼쪽 버튼 (세로 화면만 — PC에서 모바일판을 해 보기)
+
+## 남이 대신 정한 눌린 쪽 (조작 2안 — 입력은 touch_gesture.gd가 받고 여기는 그리기만).
+var forced_dir := 0:
+	set(v):
+		if v != forced_dir:
+			forced_dir = v
+			queue_redraw()
 ## 터치 index → 방향(-1/1). 손가락 둘이 양쪽을 따로 누를 수도 있다.
 var _touches: Dictionary = {}
 
@@ -30,6 +38,25 @@ func _input(event: InputEvent) -> void:
 			_set_dir(event.index, _dir_at(event.position))
 		elif _hit(event.position):
 			_set_dir(event.index, _dir_at(event.position))
+	elif event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
+		_mouse(event as InputEventMouse)
+
+
+## 터치가 흉내 낸 마우스(DEVICE_ID_EMULATION)는 위에서 걸렀다.
+func _mouse(event: InputEventMouse) -> void:
+	var vp := get_viewport_rect().size
+	if vp.x >= vp.y or not is_visible_in_tree():
+		return
+	var mb := event as InputEventMouseButton
+	if mb != null:
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mb.pressed and _hit(mb.position):
+			_set_dir(MOUSE, _dir_at(mb.position))
+		elif not mb.pressed and _touches.has(MOUSE):
+			_set_dir(MOUSE, 0)
+	elif _touches.has(MOUSE):
+		_set_dir(MOUSE, _dir_at(event.position) if event.button_mask & MOUSE_BUTTON_MASK_LEFT else 0)
 
 
 func _hit(p: Vector2) -> bool:
@@ -59,6 +86,10 @@ func _set_dir(index: int, dir: int) -> void:
 
 func _held(dir: int) -> bool:
 	return _count(dir) > 0
+
+
+func _lit(dir: int) -> bool:
+	return forced_dir == dir or _held(dir)
 
 
 func _count(dir: int) -> int:
@@ -93,7 +124,7 @@ func _draw() -> void:
 	_pill(Vector2(0.0, BEVEL), w, h, UiKit.INK.lerp(UiKit.WHITE, 0.72))
 	_pill(Vector2.ZERO, w, h, UiKit.WHITE)
 	for dir: int in [-1, 1]:
-		if _held(dir):
+		if _lit(dir):
 			_half(dir, w, h, UiKit.ORANGE)
 	_pill_outline(Vector2.ZERO, w, h, UiKit.INK)
 	# 가운데 구분선

@@ -55,7 +55,8 @@ var _safe := Vector2.ZERO  # 위·아래 안전 여백
 var _deck_h := PORTRAIT_DECK_H
 var _laid_vp := Vector2.ZERO
 var _backdrop: Control
-var _gesture: Control  # 한 손가락 제스처 판 (세로 + 설정에서 골랐을 때만)
+var _gesture: Control  # 조작 1~4안의 터치 판 (세로 + 설정에서 골랐을 때만)
+var _touch_applied := -1  # 지금 덱에 깔린 조작 방식 (GameState.TOUCH_*)
 var _skip_btn: Button
 var _big_fs := 0  # 세로 큰 숫자의 기본 글자 크기 (0 = 가로 화면)
 var _floor_pop: Label  # 큰 층수 옆에 떠 있는 "+N" (한 번에 하나)
@@ -156,6 +157,7 @@ func _ready() -> void:
 	settings_panel = SETTINGS_PANEL.new()
 	settings_panel.closed.connect(_on_settings_closed)
 	settings_panel.quit_requested.connect(_to_title)
+	settings_panel.touch_scheme_changed.connect(_on_touch_scheme)
 	$PopupLayer.add_child(settings_panel)
 	Sfx.play_bgm("game")
 	_layout_portrait()  # 세로는 우물 배율까지 여기서 정한다 — 판을 열기 전에
@@ -177,9 +179,8 @@ func _on_game_started() -> void:
 	record_broken = false
 	gold_awarded = 0
 	xp_awarded = 0
-	if _gesture != null:
-		_gesture.show_hint = GameState.gesture_games < GameState.GESTURE_HINT_GAMES
-		GameState.gesture_games += 1
+	if _gesture != null and _gesture.visible:
+		_count_touch_game()
 	record_label.visible = false
 	if record_tween:
 		record_tween.kill()
@@ -924,19 +925,11 @@ func _layout_portrait() -> void:
 		deck.size = Vector2(vp.x, _deck_h)
 		deck.queue_redraw()
 	# 버튼은 덱 아래 끝(안전 여백 위)에서 잰다 — 값은 main_mobile.tscn의 설계 좌표.
-	var dy := vp.y - _safe.y - PORTRAIT_DESIGN.y
-	for e: Array in [["MovePad", Vector2(40.0, 1620.0), 0.0],
-			["RotateButton", Vector2(625.0, 1425.0), _p_dx],
-			["DropButton", Vector2(545.0, 1655.0), _p_dx],
-			["JumpButton", Vector2(790.0, 1595.0), _p_dx]]:
-		var c := touch.get_node_or_null(str(e[0])) as Control
-		if c != null:
-			c.position = (e[1] as Vector2) + Vector2(float(e[2]), dy)
+	_layout_touch(vp.y - _safe.y - PORTRAIT_DESIGN.y)
 	var menu := touch.get_node_or_null("MenuButton") as Control
 	if menu != null:
 		menu.position = Vector2(24.0, _safe.x + HUD_P_STRIP_Y) if _p_strip \
 				else Vector2(36.0, _safe.x + 14.0)
-	_layout_gesture()
 	_place_skip_button()
 	if _p_strip:
 		_layout_strip()
@@ -948,31 +941,95 @@ func _layout_portrait() -> void:
 	_fit_value(best_label)
 
 
-## 한 손가락 제스처 조작: 덱의 패드·버튼을 숨기고 덱 전체(홈 바 여백 제외)를 제스처 판으로
-## 쓴다. 바닥판(Deck)이 있는 세로 화면만 — 가로 태블릿 웹은 버튼 그대로다.
-func _layout_gesture() -> void:
+## 조작 방식마다 덱에 남는 패드·버튼의 설계 좌표 [x, y, 폭, 높이] (MovePad는 왼쪽, 나머지는
+## 오른쪽에 붙는다). 여기 없는 것은 숨기고 입력도 끈다.
+const TOUCH_LAYOUT := {
+	GameState.TOUCH_BUTTONS: {"MovePad": [40, 1620, 480, 220], "RotateButton": [625, 1425, 190, 190],
+			"DropButton": [545, 1655, 190, 190], "JumpButton": [790, 1595, 250, 250]},
+	GameState.TOUCH_GESTURE: {},
+	GameState.TOUCH_PAD: {"MovePad": [40, 1620, 480, 220], "RotateButton": [790, 1595, 250, 250],
+			"DropButton": [560, 1645, 200, 200]},
+	GameState.TOUCH_COLUMN: {},
+	GameState.TOUCH_HALVES: {"DropButton": [748, 1416, 140, 140], "RotateButton": [908, 1416, 140, 140]},
+}
+const TOUCH_NODES := ["MovePad", "RotateButton", "DropButton", "JumpButton"]
+
+
+## 세로 덱의 조작을 지금 방식(GameState.touch_scheme)대로 깐다. 숨긴 컨트롤도 _input()은 계속
+## 받으므로 반드시 같이 끈다 — 안 보이는 ◀▶ 패드가 반대 방향을 눌러 이동이 상쇄된 적이 있다.
+func _layout_touch(dy: float) -> void:
 	var touch := $TouchControls
 	var deck := touch.get_node_or_null("Deck") as Control
-	if deck == null or GameState.touch_scheme != GameState.TOUCH_GESTURE:
+	if deck == null:
 		return
-	if _gesture == null:
-		for path: String in ["MovePad", "RotateButton", "DropButton", "JumpButton"]:
-			var c := touch.get_node(path) as Control
-			c.visible = false
-			# 숨긴 컨트롤도 _input()은 계속 받는다 — 끄지 않으면 안 보이는 ◀▶ 패드가 반대
-			# 방향을 눌러 이동이 상쇄되고, 안 보이는 버튼이 점프·회전을 눌렀다.
-			c.set_process_input(false)
+	var scheme := GameState.touch_scheme
+	var rows: Dictionary = TOUCH_LAYOUT[scheme]
+	var changed := scheme != _touch_applied
+	if changed:
+		for path: String in TOUCH_NODES:
+			(touch.get_node(path) as Control).visible = false  # 눌린 채 바뀌면 놓는다
+	for path: String in TOUCH_NODES:
+		var c := touch.get_node(path) as Control
+		var on := rows.has(path)
+		if on:
+			var r: Array = rows[path]
+			c.position = Vector2(float(r[0]) + (0.0 if path == "MovePad" else _p_dx), float(r[1]) + dy)
+			c.size = Vector2(float(r[2]), float(r[3]))
+			c.queue_redraw()
+		c.visible = on
+		# 2안의 패드는 그리기만 한다 — 입력은 터치 판이 받는다.
+		c.set_process_input(on and not (path == "MovePad" and scheme == GameState.TOUCH_PAD))
+	_touch_applied = scheme
+	if scheme != GameState.TOUCH_BUTTONS and _gesture == null:
 		_gesture = TOUCH_GESTURE.new()
 		_gesture.name = "GesturePad"
 		_gesture.gate = func() -> bool:
 			return board.playing and not board.is_paused
+		_gesture.cat_x = func() -> float:
+			return board.player.position.x / EscapeBoard.CELL
+		_gesture.calm = func(dir: int) -> void:
+			board.player.last_tap[dir] = -1e9
 		deck.add_sibling(_gesture)
-		touch.visible = true  # 데스크톱 모바일 흉내(`--mobile`)에서도 마우스로 해 본다
-	_gesture.position = deck.position
-	_gesture.size = deck.size - Vector2(0.0, _safe.y)
-	if is_instance_valid(_skip_btn) and not _gesture.blockers.has(_skip_btn):
-		_gesture.blockers.append(_skip_btn)
+	if _gesture == null:
+		return
+	_gesture.visible = scheme != GameState.TOUCH_BUTTONS
+	_gesture.set_process_input(_gesture.visible)
+	if not _gesture.visible:
+		return
+	touch.visible = true  # 데스크톱 모바일 흉내(`--mobile`)에서도 마우스로 해 본다
+	_gesture.mode = scheme
+	var pad := touch.get_node("MovePad") as Control
+	_gesture.pad_view = pad if scheme == GameState.TOUCH_PAD else null
+	if scheme == GameState.TOUCH_PAD:
+		_gesture.position = pad.position
+		_gesture.size = pad.size
+		touch.move_child(_gesture, -1)  # 손짓 표시가 패드 위에
+	else:
+		_gesture.position = deck.position
+		_gesture.size = deck.size - Vector2(0.0, _safe.y)
+		touch.move_child(_gesture, deck.get_index() + 1)
+	var over: Array[Control] = []
+	for path: String in ["RotateButton", "DropButton"]:
+		if rows.has(path):
+			over.append(touch.get_node(path) as Control)
+	if is_instance_valid(_skip_btn):
+		over.append(_skip_btn)
+	_gesture.blockers = over
 	_gesture.queue_redraw()
+
+
+## 일시정지 메뉴에서 조작 방식을 바꿨다 — 판은 그대로 두고 덱만 갈아 끼운다.
+func _on_touch_scheme() -> void:
+	_layout_portrait()
+	if _gesture != null and _gesture.visible:
+		_gesture.show_hint = true
+
+
+func _count_touch_game() -> void:
+	var key := str(GameState.touch_scheme)
+	var n := int(GameState.touch_games.get(key, 0))
+	_gesture.show_hint = n < GameState.GESTURE_HINT_GAMES
+	GameState.touch_games[key] = n + 1
 
 
 ## side 배치의 왼쪽 NEXT · 위 큰 숫자 (오른쪽 열은 `_layout_stat_column_portrait()`).

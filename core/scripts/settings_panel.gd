@@ -11,6 +11,7 @@ extends Control
 ## 만 띄운다 — 음량·조작은 타이틀 설정에서 만진다.
 
 signal closed
+signal touch_scheme_changed  # 조작 방식을 바꿨다 (GameState.touch_scheme)
 signal quit_requested  # 일시정지 메뉴의 `타이틀로` — 판을 버리고 나간다
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
@@ -76,6 +77,7 @@ var _pause: Control
 var _pause_title: Label
 var _pause_resume: Button
 var _pause_quit: Button
+var _pause_touch: Button  # 세로만 — 하던 판에서 조작 방식 바꾸기
 
 # 재설정 칩: 버튼 -> {"kind": "key"/"pad", "row": 행, "group": 충돌 검사 대상 행들}
 var _chips := {}
@@ -481,6 +483,11 @@ func _build_pause() -> void:
 		Sfx.play("click")
 		close())
 	_pause.add_child(_pause_resume)
+	_pause_touch = Button.new()
+	_pause_touch.clip_text = true
+	UiKit.btn_card(_pause_touch, UiKit.GRAY_DEEP, 30)
+	_pause_touch.pressed.connect(_open_touch_list)
+	_pause.add_child(_pause_touch)
 	_layout_pause()
 
 
@@ -494,6 +501,9 @@ func _layout_pause() -> void:
 	_pause_quit.position = Vector2(vw / 2.0 - b.x - 10.0, vh / 2.0 - 10.0)
 	_pause_resume.size = b
 	_pause_resume.position = Vector2(vw / 2.0 + 10.0, vh / 2.0 - 10.0)
+	_pause_touch.visible = vh > vw
+	_pause_touch.size = Vector2(b.x * 2.0 + 20.0, 92.0)
+	_pause_touch.position = Vector2(vw / 2.0 - b.x - 10.0, vh / 2.0 + b.y + 14.0)
 
 
 ## 판 도중 화면 크기가 바뀌었다 — 인게임에서는 일시정지 줄만 쓴다.
@@ -591,18 +601,75 @@ func _open_vib_list() -> void:
 		_refresh())
 
 
-const TOUCH_NAMES := ["SET_TOUCH_BUTTONS", "SET_TOUCH_GESTURE"]
+const TOUCH_KEYS := ["BUTTONS", "GESTURE", "PAD", "COLUMN", "HALVES"]  # GameState.TOUCH_* 순서
+const SCHEME_ROW := 132.0
 
 
-## 조작 방식 (기본 버튼 / 한 손가락 제스처). 고르는 즉시 저장되고 다음 판부터 적용된다.
+func _touch_name(i: int) -> String:
+	return tr("SET_TOUCH_" + str(TOUCH_KEYS[i]))
+
+
+## 조작 방식 고르기 — 이름 + 한 줄 설명 다섯 줄짜리 판. 고르는 즉시 저장되고, 일시정지에서
+## 고르면 하던 판에 바로 적용된다(`touch_scheme_changed`).
 func _open_touch_list() -> void:
-	var names: Array = []
-	for k: String in TOUCH_NAMES:
-		names.append(tr(k))
-	_open_list(_touch_label, names, GameState.touch_scheme, func(i: int) -> void:
+	_close_list()
+	Sfx.play("click")
+	_list = Control.new()
+	_list.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_list.mouse_filter = Control.MOUSE_FILTER_STOP
+	_list.gui_input.connect(func(ev: InputEvent) -> void:
+		var mb := ev as InputEventMouseButton
+		if mb != null and mb.pressed:
+			_close_list())
+	_list.draw.connect(func() -> void:
+		_list.draw_rect(Rect2(Vector2.ZERO, Vector2(vw, vh)), UiKit.DIM))
+	add_child(_list)
+	var w := minf(920.0, vw - 60.0)
+	var h := 150.0 + SCHEME_ROW * TOUCH_KEYS.size() + 20.0
+	var panel := Panel.new()
+	panel.position = Vector2((vw - w) / 2.0, (vh - h) / 2.0)
+	panel.size = Vector2(w, h)
+	panel.add_theme_stylebox_override("panel", UiKit.card_box())
+	_list.add_child(panel)
+	var title := Label.new()
+	title.text = tr("SET_TOUCH_MODE")
+	title.position = Vector2(0.0, 40.0)
+	title.size = Vector2(w, 70.0)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.label(title, 48, UiKit.BROWN, true)
+	panel.add_child(title)
+	for i in TOUCH_KEYS.size():
+		var b := Button.new()
+		b.position = Vector2(30.0, 140.0 + i * SCHEME_ROW)
+		b.size = Vector2(w - 60.0, SCHEME_ROW - 14.0)
+		var on := i == GameState.touch_scheme
+		for st in ["normal", "hover", "pressed"]:
+			var sb := StyleBoxFlat.new()
+			sb.set_corner_radius_all(18)
+			sb.bg_color = Color("ffe58a") if on else (Color("ededed") if st == "normal" \
+					else Color("e0e0e0"))
+			b.add_theme_stylebox_override(st, sb)
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		var idx := i
+		var key := str(TOUCH_KEYS[i])
+		b.draw.connect(func() -> void:
+			UiKit.text(b, _touch_name(idx), Vector2(28.0, 52.0), 36, UiKit.TEXT, true, 0,
+					b.size.x - 56.0)
+			UiKit.text(b, tr("SET_TOUCH_%s_DESC" % key), Vector2(28.0, 95.0), 26,
+					Color(UiKit.TEXT, 0.7), false, 0, b.size.x - 56.0))
+		b.pressed.connect(func() -> void:
+			Sfx.play("click")
+			_close_list()
+			_pick_touch(idx))
+		panel.add_child(b)
+
+
+func _pick_touch(i: int) -> void:
+	if i != GameState.touch_scheme:
 		GameState.touch_scheme = i
 		GameState.save_game()
-		_refresh())
+		touch_scheme_changed.emit()
+	_refresh()
 
 
 func _open_list(anchor: Button, labels: Array, cur: int, on_pick: Callable) -> void:
@@ -724,7 +791,8 @@ func _refresh() -> void:
 	_apply_btn.visible = _on_title and _has_pending()
 	_vib_label.text = tr("SET_VIBRATION_OFF") if GameState.vibration == 0 \
 			else str(GameState.vibration)
-	_touch_label.text = tr(TOUCH_NAMES[GameState.touch_scheme])
+	_touch_label.text = _touch_name(GameState.touch_scheme)
+	_pause_touch.text = tr("SET_TOUCH_NOW").format({"name": _touch_name(GameState.touch_scheme)})
 	for kind: String in _sliders:
 		_sliders[kind].set_value_no_signal(Sfx.get_volume(kind))
 	_refresh_chips()

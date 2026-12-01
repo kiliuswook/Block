@@ -369,3 +369,17 @@ SHOP_SEC_CANS,Cans,통조림 캔,[Çàńş ———]
 SHOP_SEC_GOLD,Gold Exchange,골드 교환,[Ğôłð Éẋçĥàńğé ——————————]
 SHOP_SOON,Can packs are coming soon,캔 상품은 준비 중이에요,[Çàń þàçķş àřé çôɱïńğ şôôń ————————————————————]
 SHOP_SOON_DESC,Earn cans from weekly ranking rewards.,캔은 주간 랭킹 보상으로 받을 수 있어요.,[Éàřń çàńş ƒřôɱ ŵééķłÿ řàńķïńğ řéŵàřðş. ——————————————————————————————]
+SET_TOUCH_PAD,Pad swipe jump,패드 밀어 점프,[Þàð şŵïþé ĵüɱþ ———————————]
+SET_TOUCH_COLUMN,Follow finger,손가락 따라가기,[Ƒôłłôŵ ƒïńğéř ——————————]
+SET_TOUCH_HALVES,Left / right halves,좌우 반쪽 + 톡 점프,[Łéƒţ / řïğĥţ ĥàłṽéş ———————————————]
+SET_TOUCH_BUTTONS_DESC,"Move pad with jump, rotate and drop buttons",좌우 패드와 점프·회전·낙하 버튼,"[Ṁôṽé þàð ŵïţĥ ĵüɱþ, řôţàţé àńð ðřôþ ƀüţţôńş ——————————————————————————————————]"
+SET_TOUCH_GESTURE_DESC,"Slide to move, flick up to jump, tap to rotate","밀면 이동, 위로 튕기면 점프, 톡 치면 회전","[Şłïðé ţô ɱôṽé, ƒłïçķ üþ ţô ĵüɱþ, ţàþ ţô řôţàţé ————————————————————————————————————]"
+SET_TOUCH_PAD_DESC,"Move with the pad, swipe up from it to jump","패드로 이동하고, 누른 채 위로 쓸면 점프","[Ṁôṽé ŵïţĥ ţĥé þàð, şŵïþé üþ ƒřôɱ ïţ ţô ĵüɱþ ——————————————————————————————————]"
+SET_TOUCH_COLUMN_DESC,The cat runs to the column under your finger,손가락이 가리키는 칸으로 냥이가 달려간다,[Ţĥé çàţ řüńş ţô ţĥé çôłüɱń üńðéř ÿôüř ƒïńğéř ———————————————————————————————————]
+SET_TOUCH_HALVES_DESC,"Hold left or right to move, tap to jump","왼쪽·오른쪽을 누르면 이동, 톡 치면 점프","[Ĥôłð łéƒţ ôř řïğĥţ ţô ɱôṽé, ţàþ ţô ĵüɱþ ———————————————————————————————]"
+SET_TOUCH_NOW,Controls: {name},조작 방식: {name},[Çôńţřôłş: {name} ————————————]
+TOUCH_G_PAD_JUMP,Swipe up: jump,위로 쓸기: 점프,[Şŵïþé üþ: ĵüɱþ ———————————]
+TOUCH_G_COLUMN,Point: move,짚은 칸으로 이동,[Þôïńţ: ɱôṽé ————————]
+TOUCH_G_HOLD,Hold: move,꾹: 이동,[Ĥôłð: ɱôṽé ————————]
+TOUCH_G_TAP_JUMP,Tap: jump,톡: 점프,[Ţàþ: ĵüɱþ ———————]
+TOUCH_G_RUN_JUMP,Flick up: run and jump,위로 튕기기: 달리며 점프,[Ƒłïçķ üþ: řüń àńð ĵüɱþ —————————————————]

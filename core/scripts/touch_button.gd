@@ -11,6 +11,8 @@ const BEVEL := 10.0  # 아래 두께감 — 눌리면 그만큼 내려앉는다
 const HIT_MARGIN := 12.0  # 손가락이 조금 빗나가도 잡아 주는 여유
 const RING_TIME := 0.28  # 누를 때 퍼지는 링
 
+const MOUSE := -100  # 마우스 왼쪽 버튼 (세로 화면만 — PC에서 모바일판을 해 보기)
+
 @export var action := ""
 @export var label := ""  # 아이콘 아래 작은 글자의 번역 키 (비우면 아이콘만)
 @export var font_size := 26
@@ -43,6 +45,26 @@ func _input(event: InputEvent) -> void:
 			_release()
 		elif slide_in and touch_index == -1 and inside:
 			_press(event.index)
+	elif event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
+		_mouse(event as InputEventMouse)
+
+
+## 터치가 흉내 낸 마우스(DEVICE_ID_EMULATION)는 위에서 걸렀다. 가로 화면은 예전처럼 안 받는다.
+func _mouse(event: InputEventMouse) -> void:
+	var vp := get_viewport_rect().size
+	if vp.x >= vp.y or not is_visible_in_tree():
+		return
+	var mb := event as InputEventMouseButton
+	if mb != null:
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mb.pressed and touch_index == -1 and _hit(mb.position):
+			_press(MOUSE)
+		elif not mb.pressed and touch_index == MOUSE:
+			_release()
+	elif touch_index == MOUSE and (not _hit(event.position) \
+			or not event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		_release()
 
 
 func _hit(p: Vector2) -> bool:
