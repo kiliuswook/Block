@@ -39,12 +39,12 @@ func _show_test_banner() -> void:
 	var band := Label.new()
 	band.text = tr("BM_TEST_BANNER")
 	band.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	band.offset_bottom = 36.0
+	band.offset_bottom = 40.0
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	band.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	band.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	band.clip_text = true
-	band.add_theme_font_size_override("font_size", 24)
+	band.add_theme_font_size_override("font_size", 32)
 	band.add_theme_color_override("font_color", Color.WHITE)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("c62828")
