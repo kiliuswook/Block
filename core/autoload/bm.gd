@@ -1,0 +1,306 @@
+extends Node
+## 모바일 BM (autoload `Bm`) — 보상형 광고 · 인앱결제 · VIP의 판정과 지급을 한 곳에서 맡는다.
+## 명세는 docs/systems/bm.md. 상태는 GameState(save.json), SDK는 Platform 뒤에 있다.
+## 화면은 여기 함수만 부른다. 지급은 await 뒤에도 여기서 하므로 광고를 보는 사이
+## 화면이 사라져도 보상이 새지 않는다.
+
+signal changed  # 상한·지갑·구매 상태가 바뀌었다 — 버튼을 다시 그린다
+
+const CustomCat := preload("res://core/scripts/custom_cat.gd")
+
+# --- 보상형 광고 자리 ---
+const GOLD2X := "gold2x"
+const FREE_GACHA := "free_gacha"
+const DAILY_CAN := "daily_can"
+const LEVELUP2X := "levelup2x"
+## 자리별 하루 상한 (0 = 없음). VIP도 같다.
+const AD_CAPS := {GOLD2X: 8, FREE_GACHA: 3, DAILY_CAN: 1, LEVELUP2X: 0}
+const GOLD2X_MIN := 50  # 정산 골드(하루 첫 판 2배를 곱하기 전)가 이만큼은 돼야 한다
+const DAILY_CANS := 1
+
+# --- 상품 ---
+const PACKS: Array[String] = ["cans_10", "cans_55", "cans_120", "cans_260", "cans_700"]
+const STARTER := "starter"
+const VIP := "vip"
+## krw는 모의 결제의 가격표 — 실제 가격은 스토어(Platform.price_text)가 준다.
+const PRODUCTS := {
+	"cans_10": {"name": "BM_CANS_10", "krw": 1200, "cans": 10, "bonus": 0},
+	"cans_55": {"name": "BM_CANS_55", "krw": 5900, "cans": 50, "bonus": 5},
+	"cans_120": {"name": "BM_CANS_120", "krw": 12000, "cans": 100, "bonus": 20},
+	"cans_260": {"name": "BM_CANS_260", "krw": 25000, "cans": 200, "bonus": 60},
+	"cans_700": {"name": "BM_CANS_700", "krw": 59000, "cans": 500, "bonus": 200},
+	STARTER: {"name": "BM_STARTER", "krw": 3300, "cans": 40, "gold": 3000},
+	VIP: {"name": "BM_VIP", "krw": 9900, "cans": 30},
+}
+const STARTER_DAYS := 7
+## 스타터 팩의 라면 세트 — 히든 파츠 A 줄(a01~a03) 전부.
+const STARTER_SETS: Array[String] = ["hidden_a01", "hidden_a02", "hidden_a03"]
+## 골드 교환 [캔, 골드].
+const EXCHANGES := [[10, 800], [50, 4500]]
+
+var debug_day := ""  # 테스트용 — 오늘 날짜를 바꿔 끼운다
+var busy := false  # 광고·결제가 진행 중 (겹쳐 누르기 방지)
+
+
+func _ready() -> void:
+	if Platform.impl != null:
+		Platform.impl.store_state_changed.connect(func() -> void: changed.emit())
+
+
+func today() -> String:
+	return debug_day if debug_day != "" else Time.get_date_string_from_system()
+
+
+func ads_on() -> bool:
+	return Platform.supports_ads()
+
+
+func iap_on() -> bool:
+	return Platform.supports_iap()
+
+
+## 충전 팝업을 열 수 있는 빌드인가 (아니면 재화 [+]는 상점을 연다).
+func charge_on() -> bool:
+	return ads_on() or iap_on()
+
+
+## VIP 혜택이 통하는가 — 광고가 없는 플랫폼(스팀·웹)에는 자동 적용도 없다.
+func vip_on() -> bool:
+	return GameState.vip and charge_on()
+
+
+# --- 광고 횟수 -------------------------------------------------------------------
+
+
+func ad_used(placement: String) -> int:
+	if str(GameState.ad_counts.get("day", "")) != today():
+		return 0
+	return int(GameState.ad_counts.get(placement, 0))
+
+
+func ad_cap(placement: String) -> int:
+	return int(AD_CAPS[placement])
+
+
+## 오늘 남은 횟수 (상한이 없으면 아주 큰 수).
+func ad_left(placement: String) -> int:
+	var cap := ad_cap(placement)
+	return 9999 if cap <= 0 else maxi(cap - ad_used(placement), 0)
+
+
+## 이 자리의 버튼을 보일 것인가 (광고가 준비됐는지는 ad_ready()).
+func offered(placement: String) -> bool:
+	return (ads_on() or vip_on()) and ad_left(placement) > 0
+
+
+## 지금 누를 수 있는가 — VIP는 광고를 기다리지 않는다.
+func ad_ready(placement := "") -> bool:
+	return not busy and (vip_on() or Platform.rewarded_ready(placement))
+
+
+func _count(placement: String) -> void:
+	if str(GameState.ad_counts.get("day", "")) != today():
+		GameState.ad_counts = {"day": today()}
+	GameState.ad_counts[placement] = int(GameState.ad_counts.get(placement, 0)) + 1
+
+
+## 광고를 끝까지 봤으면(VIP는 바로) 횟수를 세고 참.
+func _earn(placement: String) -> bool:
+	if busy or not offered(placement):
+		return false
+	if not vip_on():
+		if not Platform.rewarded_ready(placement):
+			return false
+		busy = true
+		changed.emit()
+		var ok: bool = await Platform.show_rewarded(placement)
+		busy = false
+		if not ok:
+			changed.emit()
+			return false
+	_count(placement)
+	return true
+
+
+# --- 광고 보상 -------------------------------------------------------------------
+
+
+## 이 판의 정산 골드로 2배를 걸 수 있는가.
+func gold2x_ok(base: int) -> bool:
+	return base >= GOLD2X_MIN and offered(GOLD2X)
+
+
+## 결과창 `골드 2배 받기` — 정산 골드를 한 번 더. 준 골드를 돌려준다 (0 = 못 받음).
+func claim_gold2x(base: int) -> int:
+	if not gold2x_ok(base) or not await _earn(GOLD2X):
+		return 0
+	GameState.add_currency(base)
+	Achv.check()
+	changed.emit()
+	return base
+
+
+## VIP 자동 적용 — 정산 때 부른다. 더 준 골드 (0 = VIP가 아니거나 상한·조건 미달).
+func vip_gold2x(base: int) -> int:
+	if not vip_on() or not gold2x_ok(base):
+		return 0
+	_count(GOLD2X)
+	GameState.add_currency(base)
+	changed.emit()
+	return base
+
+
+## 레벨업 팝업 `보상 2배`.
+func claim_levelup2x(gold: int) -> int:
+	if gold <= 0 or not await _earn(LEVELUP2X):
+		return 0
+	GameState.add_currency(gold)
+	Achv.check()
+	changed.emit()
+	return gold
+
+
+func vip_levelup2x(gold: int) -> int:
+	if gold <= 0 or not vip_on():
+		return 0
+	GameState.add_currency(gold)
+	return gold
+
+
+## 상점 랜덤 열 `무료 뽑기` — 뽑은 결과 (draw_keycaps와 같은 형식, 빈 배열 = 못 받음).
+func claim_free_gacha() -> Array:
+	if GameState.gacha_capacity(GameState.GACHA_RANDOM) <= 0:
+		return []
+	if not await _earn(FREE_GACHA):
+		return []
+	var pull := GameState.draw_keycaps(1, GameState.GACHA_RANDOM, true)
+	changed.emit()
+	return pull
+
+
+## 충전 팝업 `캔 1개 받기`.
+func claim_daily_can() -> int:
+	if not await _earn(DAILY_CAN):
+		return 0
+	GameState.add_cans(DAILY_CANS)
+	changed.emit()
+	return DAILY_CANS
+
+
+## VIP — 그날 첫 타이틀 진입 때 자동. 준 캔 수.
+func vip_daily_can() -> int:
+	if not vip_on() or ad_left(DAILY_CAN) <= 0:
+		return 0
+	_count(DAILY_CAN)
+	GameState.add_cans(DAILY_CANS)
+	changed.emit()
+	return DAILY_CANS
+
+
+# --- 결제 -----------------------------------------------------------------------
+
+
+func is_first_buy(sku: String) -> bool:
+	return sku in PACKS and not sku in GameState.iap_first
+
+
+## 지금 사면 들어오는 캔 — 첫 구매는 기본 캔만 2배 (보너스 몫은 그대로).
+func pack_cans(sku: String) -> int:
+	var p: Dictionary = PRODUCTS[sku]
+	return int(p.cans) * (2 if is_first_buy(sku) else 1) + int(p.get("bonus", 0))
+
+
+## 설치하고 지난 날 수.
+func days_since_install() -> int:
+	if GameState.install_day == "":
+		return 0
+	var a := Time.get_unix_time_from_datetime_string(GameState.install_day)
+	var b := Time.get_unix_time_from_datetime_string(today())
+	return floori((b - a) / 86400.0)
+
+
+## 스타터 팩이 사라지기까지 남은 날 (0 = 끝났다).
+func starter_days_left() -> int:
+	return clampi(STARTER_DAYS - days_since_install(), 0, STARTER_DAYS)
+
+
+## 이 상품을 지금 팔고 있는가.
+func on_sale(sku: String) -> bool:
+	if not iap_on() or not PRODUCTS.has(sku):
+		return false
+	if sku == VIP:
+		return not GameState.vip
+	if sku == STARTER:
+		return not GameState.starter_bought and starter_days_left() > 0
+	return true
+
+
+## 산다 — 결제가 확정됐을 때만 지급하고 참.
+func buy(sku: String) -> bool:
+	if busy or not on_sale(sku):
+		return false
+	busy = true
+	changed.emit()
+	var ok: bool = await Platform.purchase(sku)
+	busy = false
+	if ok:
+		_grant(sku)
+	changed.emit()
+	return ok
+
+
+func _grant(sku: String) -> void:
+	var p: Dictionary = PRODUCTS[sku]
+	if sku in PACKS:
+		var n := pack_cans(sku)
+		if is_first_buy(sku):
+			GameState.iap_first.append(sku)
+		GameState.add_cans(n)
+		return
+	if sku == VIP:
+		GameState.vip = true
+	elif sku == STARTER:
+		GameState.starter_bought = true
+		GameState.gold += int(p.gold)  # 산 골드는 누적 획득(업적)에 넣지 않는다
+		grant_starter_parts()
+	GameState.add_cans(int(p.cans))
+
+
+## 라면 세트 파츠를 연다 (이미 가진 것은 건너뛴다).
+func grant_starter_parts() -> void:
+	for part: Dictionary in CustomCat.PARTS:
+		var opts: Array = part.get("opts", [])
+		for i in opts.size():
+			if opts[i] is Dictionary and str(opts[i].get("src", "")) in STARTER_SETS:
+				var owned: Array = GameState.parts_owned.get(str(part.key), [])
+				if not i in owned:
+					owned.append(i)
+				GameState.parts_owned[str(part.key)] = owned
+
+
+## 구매 복원 — 스토어에 남은 비소모성 구매를 되살린다. 되살린 것이 있으면 참.
+## VIP의 즉시 캔 30은 다시 주지 않는다.
+func restore() -> bool:
+	if busy or not iap_on():
+		return false
+	busy = true
+	changed.emit()
+	var skus: PackedStringArray = await Platform.restore_purchases()
+	busy = false
+	var got := VIP in skus
+	if got and not GameState.vip:
+		GameState.vip = true
+		GameState.save_game()
+	changed.emit()
+	return got
+
+
+## 골드 교환 (결제 아님) — 캔을 골드로. 준 골드 (0 = 캔이 모자란다).
+func exchange(idx: int) -> int:
+	var pair: Array = EXCHANGES[idx]
+	if not charge_on() or not GameState.spend_cans(int(pair[0])):
+		return 0
+	GameState.gold += int(pair[1])  # 바꾼 골드는 누적 획득(업적)에 넣지 않는다
+	GameState.save_game()
+	changed.emit()
+	return int(pair[1])

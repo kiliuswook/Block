@@ -174,6 +174,12 @@ var feature_cat: String = ""
 ## 뽑기 시작 연출(5초)을 마지막으로 튼 날 (로컬 날짜) — 하루 첫 뽑기에만 튼다.
 var gacha_intro_day: String = ""
 var last_daily: String = ""  # date the daily first-run double-gold was claimed
+## --- 모바일 BM (광고·결제). 판정과 지급은 전부 `Bm`(autoload)이 맡는다 ---
+var vip: bool = false  # VIP를 샀는가 (영구)
+var ad_counts: Dictionary = {}  # 오늘 받은 광고 보상 {"day": "2026-12-01", "<자리 id>": n}
+var iap_first: Array = []  # 첫 구매 보너스를 이미 받은 캔 팩 sku
+var starter_bought: bool = false
+var install_day: String = ""  # 처음 실행한 날 (로컬 날짜) — 스타터 팩 노출 기간의 기준
 var locale: String = ""  # chosen UI language ("" = follow the system locale)
 # Volume settings (linear 0..1) — applied to the audio buses by the Sfx autoload.
 var vol_master: float = 1.0
@@ -206,6 +212,9 @@ func _ready() -> void:
 	if player_id == "":
 		randomize()
 		player_id = "%08x" % (randi() & 0x7fffffff)
+		save_game()
+	if install_day == "":
+		install_day = Time.get_date_string_from_system()
 		save_game()
 	if nickname == "":
 		nickname = tr("NICKNAME_DEFAULT").format({"n": "%04d" % (randi() % 10000)})
@@ -323,6 +332,11 @@ func reset_all() -> void:
 	feature_cat = ""
 	last_daily = ""
 	gacha_intro_day = ""
+	# 결제 기록(vip · iap_first · starter_bought · install_day)은 남긴다 — 돈 주고 산 것이고,
+	# 지우면 첫 구매 2배·스타터를 초기화로 되풀이할 수 있다.
+	ad_counts = {}
+	if starter_bought:
+		Bm.grant_starter_parts()
 	save_game()
 
 
@@ -388,7 +402,7 @@ func spend_gold(amount: int) -> bool:
 	return true
 
 
-## 통조림 캔을 적립한다 — 부르는 곳은 주간 랭킹 시상(Ranks)뿐이다.
+## 통조림 캔을 적립한다 — 부르는 곳은 주간 랭킹 시상(Ranks)과 모바일 광고·결제(Bm).
 func add_cans(add: int, persist := true) -> void:
 	cans += add
 	if add > 0:
@@ -551,12 +565,13 @@ func unique_cats() -> Array:
 ## 반환: [{"cat": id, "letter": "A", "fresh": true, "grade_up": bool}, ...]
 ##       (중복이 없으니 fresh는 늘 참 — 연출 코드 호환용으로 남겨 둔다)
 ## 재화가 모자라거나 풀이 비면 빈 배열.
-func draw_keycaps(n: int, mode: int = GACHA_RANDOM) -> Array:
+## free = 값을 받지 않는다 (광고 보상 무료 뽑기 — `Bm.claim_free_gacha()`만 쓴다).
+func draw_keycaps(n: int, mode: int = GACHA_RANDOM, free := false) -> Array:
 	n = mini(clampi(n, 1, KEYCAP_GACHA_MAX), gacha_capacity(mode))
 	if n <= 0:
 		return []
 	var cans_mode := gacha_uses_cans(mode)
-	var paid := keycap_price(n, mode)
+	var paid := 0 if free else keycap_price(n, mode)
 	if not (spend_cans(paid) if cans_mode else spend_gold(paid)):
 		return []
 	var out: Array = []
@@ -575,7 +590,7 @@ func draw_keycaps(n: int, mode: int = GACHA_RANDOM) -> Array:
 				"grade_up": cat_grade(cat_id) > before})
 	# 풀이 도중에 비면 부른 장수보다 적게 나온다 — 못 받은 몫은 돌려준다.
 	if out.size() < n:
-		var due := keycap_price(out.size(), mode) if not out.is_empty() else 0
+		var due := keycap_price(out.size(), mode) if not (free or out.is_empty()) else 0
 		if cans_mode:
 			cans += paid - due
 		else:
@@ -1116,6 +1131,11 @@ func save_dict() -> Dictionary:
 		"feature_cat": feature_cat,
 		"last_daily": last_daily,
 		"gacha_intro_day": gacha_intro_day,
+		"vip": vip,
+		"ad_counts": ad_counts,
+		"iap_first": iap_first,
+		"starter_bought": starter_bought,
+		"install_day": install_day,
 		"locale": locale,
 		"vol_master": vol_master,
 		"vol_bgm": vol_bgm,
@@ -1130,10 +1150,10 @@ func save_dict() -> Dictionary:
 	}
 
 
-func load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+func load_game(path := SAVE_PATH) -> void:
+	if not FileAccess.file_exists(path):
 		return
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return
 	var data: Variant = JSON.parse_string(file.get_as_text())
@@ -1252,6 +1272,22 @@ func load_game() -> void:
 			feature_cat = ""  # 저장 이후 사라진 냥이
 		last_daily = str(data.get("last_daily", ""))
 		gacha_intro_day = str(data.get("gacha_intro_day", ""))
+		# 결제 기록은 합친다 — 클라우드에서 받은 세이브가 산 것을 지우지 않게.
+		vip = bool(data.get("vip", false)) or vip
+		starter_bought = bool(data.get("starter_bought", false)) or starter_bought
+		var firsts: Variant = data.get("iap_first", [])
+		if firsts is Array:
+			for sku in firsts:
+				if not str(sku) in iap_first:
+					iap_first.append(str(sku))
+		var day0 := str(data.get("install_day", ""))
+		if day0 != "" and (install_day == "" or day0 < install_day):
+			install_day = day0
+		ad_counts = {}
+		var ads: Variant = data.get("ad_counts", {})
+		if ads is Dictionary:
+			for k in ads:
+				ad_counts[str(k)] = str(ads[k]) if str(k) == "day" else int(ads[k])
 		locale = str(data.get("locale", ""))
 		vol_master = clampf(float(data.get("vol_master", 1.0)), 0.0, 1.0)
 		vol_bgm = clampf(float(data.get("vol_bgm", 0.8)), 0.0, 1.0)

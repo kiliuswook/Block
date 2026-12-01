@@ -362,6 +362,9 @@ func _on_game_over() -> void:
 	var reward := {
 		"gold": int(got_gold.get("gold", 0)), "gold_from": gold_before,
 		"xp": int(got_xp.get("xp", 0)), "xp_from": xp_before,
+		# 광고 보상(골드 2배·레벨업 2배)이 쓰는 값 — docs/systems/bm.md
+		"base": int(got_gold.get("base", 0)), "vip2x": bool(got_gold.get("vip2x", false)),
+		"lv2x": bool(got_xp.get("lv2x", false)),
 	}
 	if user_hud:
 		user_hud.hold(gold_before, xp_before)
@@ -837,14 +840,18 @@ func _award_run_rewards() -> Dictionary:
 	if earn_gold <= 0:
 		return {"gold": 0, "daily": false, "line": ""}
 	# First rewarded run of the day pays double gold.
+	var base := earn_gold
 	var daily := GameState.claim_daily_bonus()
 	if daily:
 		earn_gold *= 2
 	GameState.add_currency(earn_gold)
+	var vip_gold: int = Bm.vip_gold2x(base)  # VIP는 광고 없이 정산 때 자동
+	earn_gold += vip_gold
 	var line := tr("HUD_EARNED").format({"gold": earn_gold})
 	if daily:
 		line = tr("HUD_DAILY_DOUBLE") + line
-	return {"gold": earn_gold, "daily": daily, "line": line}
+	return {"gold": earn_gold, "daily": daily, "line": line, "base": base,
+			"vip2x": vip_gold > 0}
 
 
 ## 이 판의 계정 경험치를 지급한다 — 골드와 달리 소비할 수 없는 축이라
@@ -858,13 +865,14 @@ func _award_run_xp(record: bool) -> Dictionary:
 	if earn_xp <= 0:
 		return {"xp": 0, "levels": [], "line": ""}
 	var got := Account.add_xp(earn_xp)
+	var vip_gold: int = Bm.vip_levelup2x(int(got.get("gold", 0)))
 	var line := tr("HUD_XP_EARNED").format({"xp": earn_xp})
 	var levels: Array = got.get("levels", [])
 	if not levels.is_empty():
 		# 축하 효과음은 결과창의 게이지가 그 레벨에 닿는 순간에 울린다.
 		line += "\n" + tr("HUD_LEVEL_UP").format(
-				{"level": int(levels[-1]), "gold": int(got.get("gold", 0))})
-	return {"xp": earn_xp, "levels": levels, "line": line}
+				{"level": int(levels[-1]), "gold": int(got.get("gold", 0)) + vip_gold})
+	return {"xp": earn_xp, "levels": levels, "line": line, "lv2x": vip_gold > 0}
 
 func _restart() -> void:
 	death_popup.close()

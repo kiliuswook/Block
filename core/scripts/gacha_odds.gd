@@ -1,0 +1,52 @@
+extends "res://core/scripts/bm_popup.gd"
+## 뽑기 확률 팝업 — 지금 그 열에서 나올 수 있는 냥이와 확률 (게임산업법·구글 정책).
+## 풀은 실제 뽑기와 같은 GameState.gacha_pool(mode)에서 계산한다.
+
+const ROW_H := 62.0
+const ROWS := 8
+const NAMES := ["SHOP_GACHA_RANDOM", "SHOP_GACHA_PICK", "SHOP_GACHA_CAN"]
+
+
+func _card_size() -> Vector2:
+	return Vector2(900.0, 880.0)
+
+
+func _ready() -> void:
+	super()
+	_set_title(tr("ODDS_TITLE"))
+
+
+func open(mode: int) -> void:
+	_clear_body()
+	var w := _body.size.x
+	var pool := GameState.gacha_pool(mode)
+	var n := pool.size()
+	_text_label(Rect2(0.0, -6.0, w, 46.0), tr(NAMES[mode]), 26, UiKit.TEXT, true, true)
+	if n == 0:
+		_text_label(Rect2(0.0, 220.0, w, 120.0), tr("ODDS_EMPTY"), 26, UiKit.MUTED, true, true)
+		_show()
+		return
+	_text_label(Rect2(0.0, 42.0, w, 46.0), tr("ODDS_SUMMARY").format({"n": n}), 24,
+			UiKit.TEXT, false, true)
+	var cols := 1 if n == 1 else 2
+	var cw := (w - 16.0 * (cols - 1)) / cols
+	for i in n:
+		var id := pool[i]
+		var r := Rect2((i % cols) * (cw + 16.0), 96.0 + (i / cols) * (ROW_H + 6.0), cw, ROW_H)
+		_plate(r, func(ci: Control) -> void: _draw_row(ci, id, n))
+	_text_label(Rect2(0.0, 96.0 + ROWS * (ROW_H + 6.0) + 4.0, w, _body.size.y - 100.0
+			- ROWS * (ROW_H + 6.0)), tr("ODDS_NOTE"), 19, UiKit.MUTED, false, true)
+	_show()
+
+
+func _draw_row(ci: Control, id: String, n: int) -> void:
+	var w := ci.size.x
+	UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), UiKit.PANEL, 12)
+	UiKit.text(ci, tr(str(GameState.get_cat(id).name)), Vector2(16.0, 28.0), 22, UiKit.TEXT, true,
+			0, w - 180.0)
+	var left := GameState.keycaps_to_next(id)
+	UiKit.text(ci, tr("ODDS_LETTERS").format({"n": left}), Vector2(16.0, 52.0), 16,
+			UiKit.MUTED, false, 0, w - 180.0)
+	UiKit.text(ci, "1/%d" % n, Vector2(w - 16.0, 28.0), 22, UiKit.TEXT, true, 2)
+	UiKit.text(ci, "%s%%" % String.num(100.0 / n, 2), Vector2(w - 16.0, 52.0), 16,
+			UiKit.MUTED, false, 2)

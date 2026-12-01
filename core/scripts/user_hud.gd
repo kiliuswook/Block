@@ -346,8 +346,30 @@ func _draw_card() -> void:
 func _draw_avatar(ci: CanvasItem, badge: Rect2) -> void:
 	var c := badge.get_center()
 	var r := badge.size.x / 2.0
-	ci.draw_circle(c, r, UiKit.WHITE)
+	if GameState.vip:
+		_draw_vip_ring(ci, c, r)
+	else:
+		ci.draw_circle(c, r, UiKit.WHITE)
 	ci.draw_circle(c, r - 4.0, Color("959595"))
+	_draw_avatar_face(ci, badge, c)
+	if GameState.vip:
+		_draw_vip_tag(ci, c, r)
+
+
+## VIP 테두리 — 금색 두 겹 고리 + 아래 이름표 (모바일 BM).
+func _draw_vip_ring(ci: CanvasItem, c: Vector2, r: float) -> void:
+	ci.draw_circle(c, r + 5.0, UiKit.INK)
+	ci.draw_circle(c, r + 3.0, UiKit.GOLD_DEEP)
+	ci.draw_circle(c, r + 1.0, UiKit.YELLOW)
+
+
+func _draw_vip_tag(ci: CanvasItem, c: Vector2, r: float) -> void:
+	var tag := Rect2(c.x - 26.0, c.y + r - 14.0, 52.0, 24.0)
+	UiKit.round_rect_outline(ci, tag, UiKit.YELLOW, 12, 2, UiKit.INK)
+	UiKit.text(ci, "VIP", Vector2(c.x, tag.position.y + 18.0), 16, UiKit.INK, true, 1)
+
+
+func _draw_avatar_face(ci: CanvasItem, badge: Rect2, c: Vector2) -> void:
 	var cat_id := GameState.featured_cat()
 	var char_id := str(GameState.get_cat(cat_id).get("char", ""))
 	var t: Texture2D = CatSprite.face_texture(char_id) if char_id != "" else null

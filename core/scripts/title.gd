@@ -22,6 +22,9 @@ const GachaShow := preload("res://core/scripts/gacha_show.gd")
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const DRAG_SCROLL := preload("res://core/scripts/drag_scroll.gd")
 const DEV_PANEL := preload("res://core/scripts/dev_panel.gd")
+const CHARGE_POPUP := preload("res://core/scripts/charge_popup.gd")
+const GACHA_ODDS := preload("res://core/scripts/gacha_odds.gd")
+const BmUi := preload("res://core/scripts/bm_ui.gd")
 const TILE_SIZE := Vector2(195.0, 190.0)  # 캐릭터 격자 타일 (피그마 cat list 195×190)
 const TILE_GAP := 20.0
 const KEY_ROWS: Array[String] = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]
@@ -199,6 +202,10 @@ var _rank_star: Control
 var _rank_scroll: ScrollContainer
 var _rank_my_row: Control
 var _dev: Control
+var _charge: Control  # 충전 팝업 (모바일 BM)
+var _odds: Control  # 뽑기 확률 팝업
+var _free_btn: Button  # 랜덤 열 무료 뽑기 (광고)
+var _vip_cans := 0  # 방금 자동으로 받은 VIP 하루 캔 — 스플래시가 걷히면 알린다
 var _replay_viewer: Control
 
 
@@ -232,6 +239,7 @@ func _ready() -> void:
 	_build_nick_pop()
 	_build_keycap_dex()
 	_build_dev_panel()
+	_build_bm()
 	UiKit.apply_theme($UI)
 	_replay_viewer.theme = null
 	# 페이지가 바뀌면 상단 HUD 모양도 바뀐다 (피그마: 메뉴=알약 끝까지 / 페이지=뒤로가기
@@ -258,6 +266,7 @@ func _ready() -> void:
 		_refresh_currency())
 	_set_splash(true)
 	Sfx.play_bgm("title")
+	_vip_cans = Bm.vip_daily_can()  # VIP — 그날 첫 타이틀 진입 때 하루 캔
 
 
 ## 스테이지 모드 설명줄에 최고 기록을 얹는다.
@@ -288,6 +297,9 @@ func _build_settings() -> void:
 ## 로고 화면 ↔ 메뉴. 스플래시 동안은 메뉴·HUD를 감추고 로고만 그린다.
 func _set_splash(on: bool) -> void:
 	_splash = on
+	if not on and _vip_cans > 0:
+		_show_toast(tr("BM_VIP_DAILY").format({"n": _vip_cans}), CREAM)
+		_vip_cans = 0
 	for n: Control in _menu_nodes:
 		if is_instance_valid(n):
 			n.visible = not on
@@ -932,6 +944,23 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.draw.connect(func() -> void: _draw_gacha_draw_btn(face, mode))
 	draw_b.add_child(face)
+	# 확률 보기 — 기계 판 왼쪽 위.
+	var odds_b := Button.new()
+	odds_b.text = tr("ODDS_BTN")
+	odds_b.position = area.position + Vector2(14.0, 14.0)
+	odds_b.size = Vector2(104.0, 48.0)
+	odds_b.focus_mode = Control.FOCUS_NONE
+	UiKit.style_button(odds_b, UiKit.WHITE, Color("888888"), Color.BLACK, 20, 14, true, 3, 5)
+	odds_b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_odds.open(mode))
+	col.add_child(odds_b)
+	if mode == GameState.GACHA_RANDOM:
+		_free_btn = BmUi.ad_button(22)
+		_free_btn.size = Vector2(330.0, 48.0)
+		_free_btn.position = Vector2((SHOP_COL.x - 330.0) / 2.0, area.end.y - 48.0 - 12.0)
+		_free_btn.pressed.connect(_on_free_gacha)
+		col.add_child(_free_btn)
 	_gacha_cols.append({"mode": mode, "col": col, "count": count, "face": face,
 			"panel": panel, "machine": machine, "draw": draw_b, "steps": steps})
 
@@ -1446,6 +1475,21 @@ func _on_gacha(mode: int) -> void:
 		_show_toast(tr("SHOP_NO_CANS" if mode == GameState.GACHA_CAN
 				else "SHOP_NO_GOLD"), Color(1.0, 0.55, 0.5))
 		return
+	_play_pull(pull, mode)
+
+
+## 랜덤 열 무료 뽑기 — 광고를 보고(VIP는 그냥) 한 장, 연출은 그대로.
+func _on_free_gacha() -> void:
+	Sfx.play("click")
+	var pull: Array = await Bm.claim_free_gacha()
+	if pull.is_empty():
+		_show_toast(tr("BM_AD_FAIL"), Color(1.0, 0.55, 0.5))
+		return
+	_play_pull(pull, GameState.GACHA_RANDOM)
+
+
+## 이미 저장된 뽑기 결과를 연출로 보여 준다.
+func _play_pull(pull: Array, mode: int) -> void:
 	_last_pull = pull
 	_plan_open_order()
 	_pull_t = 0.0
@@ -1999,6 +2043,7 @@ func _gacha_cap(mode: int) -> int:
 
 func _refresh_gacha() -> void:
 	GameState.prune_gacha_pick()
+	_refresh_free_btn()
 	for c: Dictionary in _gacha_cols:
 		var mode: int = c.mode
 		_gacha_n[mode] = clampi(_gacha_n[mode], 1, _gacha_cap(mode))
@@ -2024,6 +2069,18 @@ func _refresh_gacha() -> void:
 		_style_gacha_chip(_gacha_chips[id])
 	for id: String in _gacha_can_chips:
 		_style_gacha_chip(_gacha_can_chips[id])
+
+
+func _refresh_free_btn() -> void:
+	_free_btn.visible = (Bm.ads_on() or Bm.vip_on()) \
+			and not _gacha_sold_out(GameState.GACHA_RANDOM)
+	var left: int = Bm.ad_left(Bm.FREE_GACHA)
+	var count := "%d/%d" % [left, Bm.ad_cap(Bm.FREE_GACHA)]
+	if left <= 0:
+		BmUi.set_ad_button(_free_btn, tr("BM_FREE_DONE"), "", "", BmUi.DONE)
+	else:
+		BmUi.set_ad_button(_free_btn, tr("BM_FREE_GACHA"), "", count,
+				BmUi.READY if Bm.ad_ready(Bm.FREE_GACHA) else BmUi.WAIT, not Bm.vip_on())
 
 
 func _style_gacha_chip(b: Button) -> void:
@@ -3344,13 +3401,27 @@ func _refresh_tiles() -> void:
 # --- Currency + toast ---------------------------------------------------------
 
 
-## 상단 고정 유저 HUD — ⚙는 닉네임 팝업, [+]는 상점으로.
+## 모바일 BM — 충전 팝업·뽑기 확률 팝업 (docs/systems/bm.md).
+func _build_bm() -> void:
+	_charge = CHARGE_POPUP.new()
+	_odds = GACHA_ODDS.new()
+	for p: Control in [_charge, _odds]:
+		$UI.add_child(p)
+		_overlays.append(p)
+	Bm.changed.connect(func() -> void:
+		_refresh_currency()
+		_refresh_free_btn())
+
+
+## 상단 고정 유저 HUD — ⚙는 닉네임 팝업, [+]는 충전 팝업(결제·광고가 없으면 상점).
 func _build_user_hud() -> void:
 	_user_hud = USER_HUD.new()
 	add_child(_user_hud)
 	_user_hud.gear_pressed.connect(_open_nick_pop)
-	_user_hud.plus_pressed.connect(func(_kind: String) -> void:
-		if _gacha != null and not _gacha.visible:
+	_user_hud.plus_pressed.connect(func(kind: String) -> void:
+		if Bm.charge_on():
+			_charge.open(_charge.TAB_GOLD if kind == "gold" else _charge.TAB_CANS)
+		elif _gacha != null and not _gacha.visible:
 			_open_gacha())
 
 

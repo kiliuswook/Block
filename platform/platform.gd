@@ -56,6 +56,26 @@ func supports_ads() -> bool:
 	return impl.supports_ads()
 
 
+func rewarded_ready(placement := "") -> bool:
+	return impl.rewarded_ready(placement)
+
+
+func show_rewarded(placement: String) -> bool:
+	return await impl.show_rewarded(placement)
+
+
+func purchase(sku: String) -> bool:
+	return await impl.purchase(sku)
+
+
+func restore_purchases() -> PackedStringArray:
+	return await impl.restore_purchases()
+
+
+func price_text(sku: String) -> String:
+	return impl.price_text(sku)
+
+
 # --- 리더보드 (계약 설명은 platform_base.gd 참고) --------------------------------
 
 func has_leaderboards() -> bool:

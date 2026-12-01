@@ -41,6 +41,39 @@ func supports_ads() -> bool:
 	return false
 
 
+# --- 보상형 광고 · 인앱결제 (docs/systems/bm.md) -----------------------------------
+# 게임 쪽은 `Bm` autoload만 이 메서드들을 부른다. 구현체는 SDK 콜백을 기다렸다가
+# 결과를 돌려주면 된다 (await 가능).
+
+## 광고가 준비됐거나 떨어졌을 때, 스토어 가격표를 받았을 때 — 버튼을 다시 그린다.
+signal store_state_changed
+
+
+## 지금 바로 틀 수 있는 보상형 광고가 있는가 (자리를 비우면 아무 자리나).
+func rewarded_ready(_placement := "") -> bool:
+	return false
+
+
+## 보상형 광고를 튼다 (await 가능). **SDK가 "보상 지급"을 알렸을 때만** 참.
+func show_rewarded(_placement: String) -> bool:
+	return false
+
+
+## 상품을 산다 (await 가능). 결제가 확정됐을 때만 참 — 취소·실패는 거짓.
+func purchase(_sku: String) -> bool:
+	return false
+
+
+## 스토어에 남아 있는 비소모성 구매의 sku 목록 (await 가능).
+func restore_purchases() -> PackedStringArray:
+	return PackedStringArray()
+
+
+## 스토어가 알려 주는 현지 가격 문구 ("₩1,200"). 모르면 빈 문자열.
+func price_text(_sku: String) -> String:
+	return ""
+
+
 # --- 리더보드 ------------------------------------------------------------------
 # board_id는 `Ranks`가 만드는 보드 이름 그대로다 ("endless", "endless_w2953" 등).
 

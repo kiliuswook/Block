@@ -1,0 +1,87 @@
+extends RefCounted
+## 모바일 BM 화면의 공용 조각 (class_name 없이 preload로 참조) —
+## 광고 보상 버튼: [광고 아이콘] 문구 (보상 아이콘) 보상 숫자.
+
+const UiKit := preload("res://core/scripts/ui_kit.gd")
+
+const READY := 0  # 누를 수 있다
+const WAIT := 1  # 광고 준비 중 · 처리 중 (회색)
+const DONE := 2  # 이미 받았다 · 자동 적용됐다 (회색, 문구 그대로)
+
+
+## 광고 아이콘 — 어두운 둥근 화면 + 흰 재생 삼각형. h = 높이.
+static func ad_icon(ci: CanvasItem, c: Vector2, h: float) -> void:
+	var sz := Vector2(h * 1.3, h)
+	UiKit.round_rect(ci, Rect2(c - sz / 2.0, sz), UiKit.INK, int(h * 0.25))
+	var t := h * 0.26
+	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-t * 0.75, -t),
+			c + Vector2(t * 1.05, 0.0), c + Vector2(-t * 0.75, t)]), UiKit.WHITE)
+
+
+## 광고 보상 버튼. 내용은 set_ad_button()이 채운다.
+static func ad_button(font_size := 26) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.set_meta("fs", font_size)
+	var face := Control.new()
+	face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.draw.connect(func() -> void: _draw_ad_button(face, b))
+	b.add_child(face)
+	b.set_meta("face", face)
+	set_ad_button(b, "", "", "", WAIT)
+	return b
+
+
+## label = 문구, reward = "gold" | "can" | "", amount = 보상 문구("+87").
+## with_ad = 광고 아이콘을 붙일 것인가 (VIP는 없다).
+static func set_ad_button(b: Button, label: String, reward: String, amount: String,
+		state: int, with_ad := true) -> void:
+	b.set_meta("label", label)
+	b.set_meta("reward", reward)
+	b.set_meta("amount", amount)
+	b.set_meta("state", state)
+	b.set_meta("ad", with_ad)
+	b.disabled = state != READY
+	if state == READY:
+		UiKit.style_button(b, UiKit.YELLOW, UiKit.YELLOW_DEEP, UiKit.TEXT, 26, 16, true, 3, 7)
+	else:
+		UiKit.style_button(b, Color("e2e2e2"), Color("b4b4b4"), UiKit.TEXT, 26, 16, true, 3, 7)
+	(b.get_meta("face") as Control).queue_redraw()
+
+
+static func _draw_ad_button(ci: Control, b: Button) -> void:
+	var state: int = b.get_meta("state")
+	var size: int = b.get_meta("fs")
+	var label := str(b.get_meta("label"))
+	var amount := str(b.get_meta("amount"))
+	var reward := str(b.get_meta("reward"))
+	var col := UiKit.TEXT if state == READY else Color(UiKit.TEXT, 0.55)
+	if state == WAIT:
+		label = ci.tr("BM_AD_WAIT")
+		amount = ""
+		reward = ""
+	var h := ci.size.y
+	var show_ad: bool = bool(b.get_meta("ad")) and state == READY
+	var ad_w := size * 1.3 + 10.0 if show_ad else 0.0
+	var ic_w := size * 1.25 + 4.0 if reward != "" else 0.0
+	var room := ci.size.x - 28.0 - ad_w - ic_w
+	var gap := 12.0 if amount != "" or reward != "" else 0.0
+	while size > 11 and UiKit.text_width(label, size, true) + gap \
+			+ UiKit.text_width(amount, size, true) > room:
+		size -= 1
+	var lw := UiKit.text_width(label, size, true)
+	var aw := UiKit.text_width(amount, size, true)
+	var x := (ci.size.x - (ad_w + lw + gap + ic_w + aw)) / 2.0
+	var base := h / 2.0 + size * 0.36
+	if show_ad:
+		ad_icon(ci, Vector2(x + (ad_w - 10.0) / 2.0, h / 2.0), (ad_w - 10.0) / 1.3)
+	UiKit.text(ci, label, Vector2(x + ad_w, base), size, col, true)
+	x += ad_w + lw + gap
+	if reward != "":
+		var c := Vector2(x + (ic_w - 4.0) / 2.0, h / 2.0)
+		if reward == "can":
+			UiKit.can_icon(ci, c, ic_w - 6.0)
+		else:
+			UiKit.coin_icon(ci, c, ic_w - 6.0)
+	UiKit.text(ci, amount, Vector2(x + ic_w, base), size, col, true)

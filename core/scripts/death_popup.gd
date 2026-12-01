@@ -13,6 +13,7 @@ signal restart_pressed
 signal title_pressed
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
+const BmUi := preload("res://core/scripts/bm_ui.gd")
 
 const GOLD := UiKit.GOLD_DEEP
 const INK := UiKit.INK
@@ -56,6 +57,14 @@ var _lv_shown := 1
 var _xp_line := ""
 var _levelups := 0
 var _earned_gold := 0
+## 광고 보상 (모바일) — 골드 2배 · 레벨업 2배.
+var _gold2x_btn: Button
+var _lv2x_btn: Button
+var _base_gold := 0  # 정산 골드 (하루 첫 판 2배를 곱하기 전)
+var _gold2x_got := false
+var _vip2x := false  # VIP가 골드 2배를 자동으로 받았다
+var _lv2x := false  # VIP가 레벨업 2배를 자동으로 받았다
+var _lv2x_got := false
 
 
 func _ready() -> void:
@@ -167,6 +176,15 @@ func _ready() -> void:
 	_xp_label.visible = false
 	v.add_child(_xp_label)
 
+	_gold2x_btn = BmUi.ad_button(26)
+	_gold2x_btn.custom_minimum_size = Vector2(0.0, 66.0)
+	_gold2x_btn.visible = false
+	_gold2x_btn.pressed.connect(_on_gold2x)
+	v.add_child(_gold2x_btn)
+	Bm.changed.connect(func() -> void:
+		if visible:
+			_refresh_bm())
+
 	v.add_child(_spacer(6.0))
 
 	var btns := HBoxContainer.new()
@@ -203,7 +221,13 @@ func open(stats: String, new_record: bool, earned := "", title_text := "",
 	_xp_line = xp_line
 	_xp_label.text = xp_line
 	_lvup.visible = false
+	_base_gold = int(reward.get("base", 0))
+	_vip2x = bool(reward.get("vip2x", false))
+	_lv2x = bool(reward.get("lv2x", false))
+	_gold2x_got = false
+	_lv2x_got = false
 	_setup_reward(earned, xp_line, reward)
+	_refresh_bm()
 	visible = true
 	_panel.modulate.a = 0.0
 	await get_tree().process_frame
@@ -235,6 +259,7 @@ func close() -> void:
 func _setup_reward(earned: String, xp_line: String, reward: Dictionary) -> void:
 	_kill_seq()
 	_levelups = 0
+	_lvup_gold = 0
 	var gold: int = int(reward.get("gold", 0))
 	var xp: int = int(reward.get("xp", 0))
 	if reward.is_empty() or (gold <= 0 and xp <= 0):
@@ -329,9 +354,9 @@ func _set_xp_val(v: float) -> void:
 func _level_up(lv: int) -> void:
 	_levelups += 1
 	_lvup_level = lv
-	_lvup_gold += Account.level_reward(lv)
+	var reward := Account.level_reward(lv) * (2 if _lv2x else 1)
+	_lvup_gold += reward
 	Sfx.play("record")
-	var reward := Account.level_reward(lv)
 	if hud:
 		hud.set_gold_shown(hud.gold_shown() + reward)
 		hud.pop_gain(reward)
@@ -354,6 +379,7 @@ func _finish() -> void:
 	_coin_row.visible = _gold_to > _gold_from or _reward_label.text != ""
 	if hud:
 		hud.release()
+	_refresh_bm()
 	if _levelups > 0:
 		_open_levelup()
 
@@ -385,6 +411,78 @@ func _finish_all() -> void:
 		_levelups = 0  # 버튼으로 나가면 레벨업 팝업은 건너뛴다
 		_finish()
 	_lvup.visible = false
+
+
+# --- 광고 보상 (모바일 BM — 판정·지급은 Bm) --------------------------------------------
+
+
+## 두 버튼의 문구·상태. 정산 연출이 끝나야 누를 수 있다.
+func _refresh_bm() -> void:
+	var gold_s := "+%s" % UiKit.commas(_base_gold)
+	_gold2x_btn.visible = _vip2x or _gold2x_got or Bm.gold2x_ok(_base_gold)
+	if _vip2x:
+		BmUi.set_ad_button(_gold2x_btn, tr("BM_GOLD2X_VIP"), "gold", gold_s, BmUi.DONE)
+	elif _gold2x_got:
+		BmUi.set_ad_button(_gold2x_btn, tr("BM_GOLD2X_GOT"), "gold", gold_s, BmUi.DONE)
+	elif Bm.ad_ready(Bm.GOLD2X):
+		BmUi.set_ad_button(_gold2x_btn, tr("BM_GOLD2X"), "gold", gold_s, BmUi.READY,
+				not Bm.vip_on())
+	else:
+		BmUi.set_ad_button(_gold2x_btn, "", "", "", BmUi.WAIT)
+	if _gold2x_btn.visible and _phase != "done":
+		_gold2x_btn.disabled = true
+	var lv_s := "+%s" % UiKit.commas(_lvup_gold)
+	_lv2x_btn.visible = _lv2x or _lv2x_got or (_lvup_gold > 0 and Bm.offered(Bm.LEVELUP2X))
+	if _lv2x:
+		BmUi.set_ad_button(_lv2x_btn, tr("BM_LEVELUP2X_VIP"), "", "", BmUi.DONE)
+	elif _lv2x_got:
+		BmUi.set_ad_button(_lv2x_btn, tr("BM_LEVELUP2X_GOT"), "", "", BmUi.DONE)
+	elif Bm.ad_ready(Bm.LEVELUP2X):
+		BmUi.set_ad_button(_lv2x_btn, tr("BM_LEVELUP2X"), "gold", lv_s, BmUi.READY,
+				not Bm.vip_on())
+	else:
+		BmUi.set_ad_button(_lv2x_btn, "", "", "", BmUi.WAIT)
+
+
+func _on_gold2x() -> void:
+	Sfx.play("click")
+	var run := _base_gold
+	var got: int = await Bm.claim_gold2x(run)
+	if got <= 0 or not visible or _base_gold != run:
+		_refresh_bm()
+		return
+	_gold2x_got = true
+	_gold_to += got
+	_earned_gold += got
+	_coin_row.queue_redraw()
+	_refresh_bm()
+	_fly_bonus(got)
+
+
+func _on_levelup2x() -> void:
+	Sfx.play("click")
+	var got: int = await Bm.claim_levelup2x(_lvup_gold)
+	if got <= 0 or not visible or not _lvup.visible:
+		_refresh_bm()
+		return
+	_lv2x_got = true
+	_lvup_gold += got
+	_lvup_face.queue_redraw()
+	_refresh_bm()
+	_fly_bonus(got)
+
+
+## 덤으로 받은 골드 — 이미 지갑에 들어갔다. 코인 몇 닢만 날리고 숫자를 맞춘다.
+func _fly_bonus(amount: int) -> void:
+	Sfx.play("gold")
+	if hud == null:
+		return
+	var from := _coin_origin()
+	for i in COIN_MAX:
+		var jitter := Vector2(randf_range(-70.0, 70.0), randf_range(-24.0, 24.0))
+		hud.fly_coin(from + jitter, i * COIN_STEP, COIN_FLY, Callable())
+	hud.pop_gain(amount)
+	hud.refresh()
 
 
 func _kill_seq() -> void:
@@ -494,11 +592,17 @@ func _build_levelup() -> void:
 		_lvup.visible = false)
 	_lvup_face.add_child(ok)
 	_lvup.set_meta("ok", ok)
+	_lv2x_btn = BmUi.ad_button(26)
+	_lv2x_btn.size = Vector2(400.0, 68.0)
+	_lv2x_btn.pressed.connect(_on_levelup2x)
+	_lvup_face.add_child(_lv2x_btn)
 
 
 func _open_levelup() -> void:
 	var vp := get_viewport_rect().size
-	var card := Vector2(850.0, 770.0)
+	_refresh_bm()
+	var card := Vector2(850.0, 860.0 if _lv2x_btn.visible else 770.0)
+	_lv2x_btn.position = Vector2((card.x - 400.0) / 2.0, card.y - 30.0 - 68.0 - 90.0)
 	_lvup_face.position = ((vp - card) / 2.0).floor()
 	_lvup_face.size = card
 	if vp.y > vp.x:
