@@ -163,6 +163,7 @@ func _ready() -> void:
 	# 간편 규칙은 모바일 세로에서만 (PC 가로 규칙은 그대로) — 판 도중에는 바꾸지 않는다.
 	var vp0 := get_viewport_rect().size
 	board.simple = GameState.simple_rules and vp0.y > vp0.x
+	board.no_float = vp0.y > vp0.x  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
 	_layout_portrait()  # 세로는 우물 배율까지 여기서 정한다 — 판을 열기 전에
 	_laid_vp = get_viewport_rect().size
 	get_viewport().size_changed.connect(_on_viewport_resized)
@@ -920,6 +921,9 @@ func _layout_portrait() -> void:
 	_p_strip = strip > side * 1.03
 	_p_scale = minf(strip if _p_strip else side, HUD_P_MAX_SCALE)
 	board.portrait_deck = _deck_h
+	# 무한의 블록이 기다릴 자리: 계기판 카드 바로 아래 (strip은 위 한 줄 카드 밑).
+	board.portrait_top = _safe.x + (HUD_P_STRIP_Y + HUD_P_STRIP_H + 12.0 if _p_strip \
+			else HUD_P_SIDE_TOP)
 	board.portrait_zoom = _p_scale
 	var touch := $TouchControls
 	var deck := touch.get_node_or_null("Deck") as Control

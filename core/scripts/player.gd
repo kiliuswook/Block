@@ -269,7 +269,8 @@ func _handle_input(delta: float) -> void:
 	elif Input.is_action_just_pressed("jump") and not on_floor:
 		_air_jump()
 		hold_flap = HOLD_FLAP_TIME
-	elif simple and Input.is_action_pressed("jump") and not on_floor and velocity.y >= 0.0:
+	elif simple and not board.no_float and Input.is_action_pressed("jump") and not on_floor \
+			and velocity.y >= 0.0:
 		# 간편 규칙: 공중에서 점프를 누르고 있으면 내려오기 시작할 때부터 저절로 퍼덕인다
 		# (게이지 규칙은 그대로 — 가득 차야 부풀기 시작하고, 다 쓰면 바람이 빠진다).
 		hold_flap -= delta
@@ -316,7 +317,7 @@ func _air_jump() -> void:
 		dash_timer = 0.0
 		floating = false  # 부푼 채 벽을 차면 바람이 빠진다
 		Sfx.play("walljump")
-	else:
+	elif not board.no_float:
 		_flap()
 
 

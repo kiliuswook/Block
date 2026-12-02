@@ -154,6 +154,11 @@ var track_timer := 0.0
 ## 쌓인 칸이 한 번에 깨진다. 모바일 세로에서만 main.gd가 켠다 (PC 규칙은 그대로).
 var simple := false
 var hover_t := 0.0  # 블록이 머리 위에 머문 시간 (간편 규칙)
+## 모바일(세로)에서는 풍선 점프가 없다 — 공중 점프는 벽 점프뿐. main.gd가 켠다 (PC는 그대로).
+var no_float := false
+## 세로 화면에서 우물이 보이기 시작하는 화면 y (계기판 카드 아래) — 무한의 블록은 이 줄 바로
+## 아래에서 기다린다. 0 = 예전 규칙(카메라 가운데에서 ENDLESS_SPAWN_AHEAD칸 위). main.gd가 넣는다.
+var portrait_top := 0.0
 var track_move_timer := 0.0
 var fall_timer := 0.0
 var land_timer := 0.0
@@ -1976,10 +1981,26 @@ func _endless_spawn_row() -> int:
 	if cam == null:
 		return 0
 	var row := int(floor(cam.position.y / CELL)) - ENDLESS_SPAWN_AHEAD
+	var vp := get_viewport_rect().size
+	if portrait_top > 0.0 and vp.y > vp.x:
+		# 세로 화면은 위로 훨씬 많이 보여서 고정 칸수로는 블록이 화면 가운데쯤에서 나왔다 —
+		# 보이는 우물의 맨 윗줄(계기판 카드 바로 아래)에서 기다리게 한다.
+		var top := cam.position.y + (portrait_top - vp.y * 0.5) / maxf(view_zoom, 0.05)
+		row = int(ceil(top / CELL)) + _shape_top()
 	for e: Dictionary in loose:
 		for c: Vector2i in _loose_cells(e):
 			row = mini(row, c.y - SPAWN_CLEARANCE)
 	return row
+
+
+## 지금 블록 도형이 4×4 상자 위쪽에 남기는 빈 줄 수 (그만큼 상자를 더 올려도 칸은 안 가린다).
+func _shape_top() -> int:
+	if piece_type == "":
+		return 0
+	var top := 3
+	for c: Vector2i in Board.SHAPES[piece_type][piece_rot]:
+		top = mini(top, c.y)
+	return -top
 
 
 func _try_rotate(dir: int) -> void:

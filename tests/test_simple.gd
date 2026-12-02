@@ -17,6 +17,8 @@ func _ready() -> void:
 	await _test_hold_float()
 	await _test_old_rules()
 	await _test_decks()
+	await _test_no_float()
+	await _test_spawn_top()
 	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
 	get_tree().quit()
 
@@ -204,6 +206,77 @@ func _test_decks() -> void:
 	inst2.queue_free()
 	await _frames(2)
 	GameState.simple_rules = true
+
+
+## 모바일은 풍선 점프가 없다 — 공중에서 눌러도, 누르고 있어도 뜨지 않는다. 벽 점프는 그대로.
+func _test_no_float() -> void:
+	var board := await _board()
+	board.no_float = true
+	var p: Node2D = board.player
+	board.piece_type = ""
+	Input.action_press("jump")
+	await _phys(2)
+	Input.action_release("jump")
+	var floated := false
+	for i in 50:
+		if i % 6 == 0:
+			Input.action_press("jump")
+		elif i % 6 == 2:
+			Input.action_release("jump")
+		await get_tree().physics_frame
+		floated = floated or p.floating
+	Input.action_press("jump")
+	for i in 60:
+		await get_tree().physics_frame
+		floated = floated or p.floating
+	Input.action_release("jump")
+	_check("no float: mashing or holding jump never floats", not floated)
+	# 벽 점프: 왼쪽 벽에 붙어 공중에서 점프
+	await _phys(40)
+	p.position = Vector2(p.SIZE / 2.0, p.position.y - board.CELL * 3)
+	p.velocity = Vector2(0, 200)
+	p.on_floor = false
+	await _phys(1)
+	Input.action_press("jump")
+	await _phys(2)
+	Input.action_release("jump")
+	_check("no float: wall jump still works", p.velocity.y < -300.0 or p.knockback_timer > 0.0)
+	await _drop(board)
+	var b2 := await _board()
+	_check("no float: off by default (PC)", not b2.no_float)
+	await _drop(b2)
+
+
+## 세로 무한: 새 블록은 계기판 카드 바로 아래(보이는 우물 맨 위)에서 기다린다. 두 화면비.
+func _test_spawn_top() -> void:
+	for sz: Vector2i in [Vector2i(1080, 1920), Vector2i(1080, 2400)]:
+		get_tree().root.content_scale_size = sz
+		await _frames(2)
+		GameState.mode = GameState.MODE_ENDLESS
+		GameState.touch_scheme = GameState.TOUCH_BUTTONS
+		var inst: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
+		get_tree().root.add_child(inst)
+		await _frames(30)
+		var board: Node2D = inst.get_node("Board")
+		var top_y := INF
+		var xf: Transform2D = board.get_global_transform_with_canvas()
+		for c: Vector2i in board._cells(board.piece_type, board.piece_rot, board.piece_pos):
+			top_y = minf(top_y, (xf * (Vector2(c) * board.CELL)).y)
+		var want: float = board.portrait_top
+		var cell: float = board.CELL * board.view_zoom
+		_check("spawn %s: piece waits just under the HUD (top %.0f, line %.0f)" % [sz, top_y, want],
+				top_y >= want - 2.0 and top_y <= want + cell * 1.2)
+		_check("spawn %s: no float on mobile" % sz, board.no_float)
+		inst.queue_free()
+		await _frames(2)
+	get_tree().root.content_scale_size = Vector2i(1080, 1920)
+	GameState.mode = GameState.MODE_CLASSIC
+	# 가로(PC)는 예전 규칙: 카메라 가운데에서 9칸 위
+	var b := await _board()
+	b.mode = b.Mode.ENDLESS
+	_check("spawn: landscape rule unchanged when no portrait line",
+			b.portrait_top == 0.0)
+	await _drop(b)
 
 
 func _frames(n: int) -> void:
