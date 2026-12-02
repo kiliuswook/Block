@@ -100,6 +100,14 @@ Godot 4.6 (2D) 게임 프로젝트. 구덩이에 빠진 큐브 고양이가 테�
 > - 옛 세이브의 `tmpNN` 흔적(키캡·선택 뽑기·대표 캐릭터)은 불러올 때 `GameState.has_cat()`으로 걸러 버린다
 > - 점검: `res://tests/new_cats_check.tscn` → `ALL TESTS PASSED` + `.tmp_shots/new_cats_check.png`(4단계 · 잠금 · 사망 · 키캡 얼굴)
 
+> ## 🐱 드라이브 확정 냥이 34종 (char17~char50, 2026-12-02)
+>
+> 구글 드라이브 캐릭터 작업 폴더의 "확정" 01~50번 중 이미 있는 01~16번을 빼고 17~50번을 넣었다(탐정 `detective` ~ 별지기 `astronomer`). 전부 골드 키캡 뽑기 풀이다. 목록·특성·원본 파일은 `docs/content/drive_cats.md`.
+>
+> - **완성 렌더만 있다** — 원본 `리소스/drive_chars/NN_<Name>.png`(흰 배경, 한 장에 4단계 가로, `.gdignore`)를 `python tools/import_drive_cats.py [번호 ...]`가 배경을 지우고 판마다 몸통을 기존 캔버스에 맞춰 `shared/assets/cats/charNN_tT.png` + `gray/`로 만든다(점검 그림 `.tmp_shots/drive_cats_sheet.png`). 38~45번 원본은 단계+파츠가 한 장이라 위쪽만 쓴다(`CROP_TOP`). 새로 뽑은 뒤엔 `--import` → `.import`의 `mipmaps/generate=true` 확인
+> - **파츠 레이어가 없다** — `CustomCat.CHARS`의 항목은 `BLANK_CHAR` 파츠에 몸·귀 색만 바꾼 것이고 `tiers`가 비어 있다. 그래서 나만의 캐릭터 꾸미기 재료가 되지 않는다(`is_layered()`가 거짓이라 프리셋·파츠 출처에서 빠진다)
+> - 능력치는 특성별 가안(`docs/content/drive_cats.md` 표)
+
 > ## 🎁 히든 파츠 (꾸미기 전용 파츠 세트, 2026-09-10)
 >
 > 임시 커스터마이징 파츠(`temp_parts.gd`, 코드로 그리던 임시 모양들)는 **제거됐다**. 그 자리를 아트가 그린 **히든 파츠 시트** `리소스/CATTRIS_Hidden_Sheet.png`가 채운다 — **앞으로 파츠 전달은 이 시트 형식이 기준**이다(캐릭터 시트와 같은 열 구성: Full Set + Layer 85 Prop_Head … Layer 0 Prop_Back, 마젠타 크로마키, 셀 256, 열 피치 342·행 피치 387, 좌상단 셀 (33, 413). 행 하나 = 세트 하나, 그림 있는 레이어만 채운다). 시트 제목은 "레벨업 시 해금되는 파츠들"이지만 **지금 구현은 다른 파츠와 같은 골드 구매**다(레벨 해금으로 바꾸려면 `GameState.part_unlocked()`에 갈래를 붙일 것).

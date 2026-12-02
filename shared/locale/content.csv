@@ -13,6 +13,40 @@ CAT_PRINCE,Prince,왕자,[Þřïńçé ————]
 CAT_SUMMER,Sunny,써니,[Şüńńÿ ————]
 CAT_RAINY,Drizzle,보슬,[Ðřïżżłé —————]
 CAT_COW,Moo,음메,[Ṁôô ——]
+CAT_DETECTIVE,Clue,단서,[Çłüé ———]
+CAT_POSTAL,Post,우편,[Þôşţ ———]
+CAT_BEE,Buzz,붕붕,[Ɓüżż ———]
+CAT_FIREFIGHTER,Blaze,소방,[Ɓłàżé ————]
+CAT_MUSHROOM,Shroom,버섯,[Şĥřôôɱ ————]
+CAT_ROCKSTAR,Riff,락스타,[Řïƒƒ ———]
+CAT_DIVER,Splash,퐁당,[Şþłàşĥ ————]
+CAT_MUMMY,Wrap,붕대,[Ŵřàþ ———]
+CAT_BIRTHDAY,Party,생일,[Þàřţÿ ————]
+CAT_GARDENER,Sprout,새싹,[Şþřôüţ ————]
+CAT_ROBOT,Bleep,삐빅,[Ɓłééþ ————]
+CAT_VAMPIRE,Fang,드라큘,[Ƒàńğ ———]
+CAT_PHOTOGRAPHER,Snap,찰칵,[Şńàþ ———]
+CAT_EXPLORER,Trek,탐험,[Ţřéķ ———]
+CAT_SNOWMAN,Flurry,송이,[Ƒłüřřÿ ————]
+CAT_CONDUCTOR,Maestro,마에스트로,[Ṁàéşţřô —————]
+CAT_ONSEN,Steamy,온천,[Şţéàɱÿ ————]
+CAT_KNIGHT,Sir Paw,기사,[Şïř Þàŵ —————]
+CAT_COWBOY,Howdy,카우보이,[Ĥôŵðÿ ————]
+CAT_ICECREAM,Scoop,아이스크림,[Şçôôþ ————]
+CAT_TENNIS,Ace,테니스,[Åçé ——]
+CAT_CINEMA_CLERK,Ticket,매표,[Ţïçķéţ ————]
+CAT_BUTTER_POPCORN,Butter,버터,[Ɓüţţéř ————]
+CAT_CARAMEL_POPCORN,Caramel,캐러멜,[Çàřàɱéł —————]
+CAT_USHER,Usher,안내,[Üşĥéř ————]
+CAT_MOVIEGOER,Midnight,심야,[Ṁïðńïğĥţ ——————]
+CAT_CARPENTER,Hammer,뚝딱,[Ĥàɱɱéř ————]
+CAT_ACORN_FAIRY,Acorn,도토리,[Åçôřń ————]
+CAT_LEMONADE,Lemon,레모네이드,[Łéɱôń ————]
+CAT_POTTER,Clay,도예,[Çłàÿ ———]
+CAT_AVIATOR,Wings,비행,[Ŵïńğş ————]
+CAT_CHERRY_PUDDING,Pudding,푸딩,[Þüððïńğ —————]
+CAT_BARISTA,Latte,라떼,[Łàţţé ————]
+CAT_ASTRONOMER,Stargazer,별지기,[Şţàřğàżéř ———————]
 CAT_CUSTOM,My Own Cat,나만의 냥,[Ṁÿ Ôŵń Çàţ ————————]
 TRAIT_BALANCED,Balanced,밸런스,[Ɓàłàńçéð ——————]
 TRAIT_HEAVY,Heavyweight,헤비급,[Ĥéàṽÿŵéïğĥţ ————————]
@@ -42,4 +76,38 @@ CAT_PRINCE_DESC,Expects the blocks to bow. Surprisingly good at climbing them an
 CAT_SUMMER_DESC,"Always on vacation, even at the bottom of a pit.",구덩이 바닥에서도 늘 휴가 중인 냥이. 발이 빠르다.,"[Åłŵàÿş ôń ṽàçàţïôń, éṽéń àţ ţĥé ƀôţţôɱ ôƒ à þïţ. ——————————————————————————————————————]"
 CAT_RAINY_DESC,"Teary eyes, trusty umbrella. Dashes between the raindrops.","눈물 글썽, 우산은 든든. 빗방울 사이를 쏙쏙 빠져나간다.","[Ţéàřÿ éÿéş, ţřüşţÿ üɱƀřéłłà. Ðàşĥéş ƀéţŵééń ţĥé řàïńðřôþş. ——————————————————————————————————————————————]"
 CAT_COW_DESC,"Thinks it might be a cow. Heavy, sturdy, and very hard to push around.",자기가 소인 줄 아는 냥이. 묵직하고 튼튼해서 잘 밀리지 않는다.,"[Ţĥïńķş ïţ ɱïğĥţ ƀé à çôŵ. Ĥéàṽÿ, şţüřðÿ, àńð ṽéřÿ ĥàřð ţô þüşĥ àřôüńð. ————————————————————————————————————————————————————————]"
+CAT_DETECTIVE_DESC,"Magnifier in paw, follows every crumb. No block falls without a reason.",돋보기를 들고 부스러기 하나까지 쫓는다. 이유 없이 떨어지는 블록은 없다.,"[Ṁàğńïƒïéř ïń þàŵ, ƒôłłôŵş éṽéřÿ çřüɱƀ. Ńô ƀłôçķ ƒàłłş ŵïţĥôüţ à řéàşôń. ————————————————————————————————————————————————————————]"
+CAT_POSTAL_DESC,"Rain or shine, the mail gets through. Quick feet, quicker deliveries.",비가 오나 눈이 오나 편지는 간다. 발도 빠르고 배달은 더 빠르다.,"[Řàïń ôř şĥïńé, ţĥé ɱàïł ğéţş ţĥřôüğĥ. Ɋüïçķ ƒééţ, ɋüïçķéř ðéłïṽéřïéş. ———————————————————————————————————————————————————————]"
+CAT_BEE_DESC,"Tiny wings, big hops. Hums a little tune while floating up.","작은 날개, 큰 점프. 붕붕 콧노래를 부르며 둥실 떠오른다.","[Ţïńÿ ŵïńğş, ƀïğ ĥôþş. Ĥüɱş à łïţţłé ţüńé ŵĥïłé ƒłôàţïńğ üþ. ———————————————————————————————————————————————]"
+CAT_FIREFIGHTER_DESC,"Hose ready, helmet on. Stands firm when everything else is falling.","호스 준비, 헬멧 착용. 다 무너져도 끄떡없이 버틴다.","[Ĥôşé řéàðÿ, ĥéłɱéţ ôń. Şţàńðş ƒïřɱ ŵĥéń éṽéřÿţĥïńğ éłşé ïş ƒàłłïńğ. —————————————————————————————————————————————————————]"
+CAT_MUSHROOM_DESC,"Grew up in a quiet forest. Springy as a toadstool, soft as moss.",조용한 숲에서 자랐다. 버섯처럼 통통 튀고 이끼처럼 폭신하다.,"[Ğřéŵ üþ ïń à ɋüïéţ ƒôřéşţ. Şþřïńğÿ àş à ţôàðşţôôł, şôƒţ àş ɱôşş. ———————————————————————————————————————————————————]"
+CAT_ROCKSTAR_DESC,"Pink mohawk, electric guitar. Dashes across the stage like a solo.",분홍 머리에 일렉 기타. 솔로 연주하듯 무대를 가로지른다.,"[Þïńķ ɱôĥàŵķ, éłéçţřïç ğüïţàř. Ðàşĥéş àçřôşş ţĥé şţàğé łïķé à şôłô. ————————————————————————————————————————————————————]"
+CAT_DIVER_DESC,"Goggles on, snorkel up. Dives deep and kicks back to the surface.",물안경 쓰고 스노클 끼고. 깊이 잠겼다가 힘차게 솟아오른다.,"[Ğôğğłéş ôń, şńôřķéł üþ. Ðïṽéş ðééþ àńð ķïçķş ƀàçķ ţô ţĥé şüřƒàçé. ————————————————————————————————————————————————————]"
+CAT_MUMMY_DESC,Wrapped head to tail and in no hurry. Very hard to knock over.,머리부터 꼬리까지 붕대 칭칭. 서두르는 법이 없고 잘 넘어지지도 않는다.,[Ŵřàþþéð ĥéàð ţô ţàïł àńð ïń ńô ĥüřřÿ. Ṽéřÿ ĥàřð ţô ķńôçķ ôṽéř. —————————————————————————————————————————————————]
+CAT_BIRTHDAY_DESC,Every day is a party. Brings a present for whoever lands the next line.,날마다 생일 파티. 다음 줄을 지우는 친구에게 줄 선물을 챙겨 왔다.,[Éṽéřÿ ðàÿ ïş à þàřţÿ. Ɓřïńğş à þřéşéńţ ƒôř ŵĥôéṽéř łàńðş ţĥé ńéẋţ łïńé. ————————————————————————————————————————————————————————]
+CAT_GARDENER_DESC,"Straw hat, flower pot, patient paws. Grows a stack one row at a time.",밀짚모자에 화분 하나. 한 줄씩 차근차근 키워 나간다.,"[Şţřàŵ ĥàţ, ƒłôŵéř þôţ, þàţïéńţ þàŵş. Ğřôŵş à şţàçķ ôńé řôŵ àţ à ţïɱé. ———————————————————————————————————————————————————————]"
+CAT_ROBOT_DESC,Beep boop. Runs on batteries and a very warm heart circuit.,삐빅 삐빅. 배터리와 아주 따뜻한 하트 회로로 움직인다.,[Ɓééþ ƀôôþ. Řüńş ôń ƀàţţéřïéş àńð à ṽéřÿ ŵàřɱ ĥéàřţ çïřçüïţ. ———————————————————————————————————————————————]
+CAT_VAMPIRE_DESC,"Sleeps all day, dashes all night. Swish of a cape and it's gone.",낮에는 자고 밤에는 달린다. 망토 한 번 휘날리면 벌써 저만치.,"[Şłééþş àłł ðàÿ, ðàşĥéş àłł ńïğĥţ. Şŵïşĥ ôƒ à çàþé àńð ïţ'ş ğôńé. ———————————————————————————————————————————————————]"
+CAT_PHOTOGRAPHER_DESC,Never misses the shot. Quick to move when the light is right.,결정적인 순간을 놓치지 않는다. 빛이 좋으면 재빨리 움직인다.,[Ńéṽéř ɱïşşéş ţĥé şĥôţ. Ɋüïçķ ţô ɱôṽé ŵĥéń ţĥé łïğĥţ ïş řïğĥţ. ————————————————————————————————————————————————]
+CAT_EXPLORER_DESC,"Map in paw, pith helmet on. Climbs anything that looks like a mountain.",지도를 들고 탐험모를 썼다. 산처럼 보이면 일단 오르고 본다.,"[Ṁàþ ïń þàŵ, þïţĥ ĥéłɱéţ ôń. Çłïɱƀş àńÿţĥïńğ ţĥàţ łôôķş łïķé à ɱôüńţàïń. ————————————————————————————————————————————————————————]"
+CAT_SNOWMAN_DESC,Made of fresh snow and a warm scarf. Floats down like a snowflake.,갓 내린 눈과 따뜻한 목도리로 만들었다. 눈송이처럼 사뿐히 내려온다.,[Ṁàðé ôƒ ƒřéşĥ şńôŵ àńð à ŵàřɱ şçàřƒ. Ƒłôàţş ðôŵń łïķé à şńôŵƒłàķé. ————————————————————————————————————————————————————]
+CAT_CONDUCTOR_DESC,Waves the baton and the blocks fall in tempo. Never misses a beat.,지휘봉을 휘두르면 블록이 박자에 맞춰 떨어진다. 박자를 놓치는 법이 없다.,[Ŵàṽéş ţĥé ƀàţôń àńð ţĥé ƀłôçķş ƒàłł ïń ţéɱþô. Ńéṽéř ɱïşşéş à ƀéàţ. ————————————————————————————————————————————————————]
+CAT_ONSEN_DESC,"Towel on head, bucket in paw. Takes everything slow and warm.","머리에 수건, 손에 나무 바가지. 뭐든 느긋하고 따끈하게.","[Ţôŵéł ôń ĥéàð, ƀüçķéţ ïń þàŵ. Ţàķéş éṽéřÿţĥïńğ şłôŵ àńð ŵàřɱ. ————————————————————————————————————————————————]"
+CAT_KNIGHT_DESC,"Armored helmet, paw-print shield. Holds the line against any block.",철 투구에 발바닥 방패. 어떤 블록이 와도 자리를 지킨다.,"[Åřɱôřéð ĥéłɱéţ, þàŵ-þřïńţ şĥïéłð. Ĥôłðş ţĥé łïńé àğàïńşţ àńÿ ƀłôçķ. —————————————————————————————————————————————————————]"
+CAT_COWBOY_DESC,"Lasso ready, boots dusty. The fastest paws in the whole pit.","올가미 준비, 부츠엔 흙먼지. 구덩이에서 제일 빠른 발.","[Łàşşô řéàðÿ, ƀôôţş ðüşţÿ. Ţĥé ƒàşţéşţ þàŵş ïń ţĥé ŵĥôłé þïţ. ————————————————————————————————————————————————]"
+CAT_ICECREAM_DESC,"Mint chip on top, strawberry below. Light and sweet, melts the heart.","위엔 민트 초코, 아래엔 딸기. 가볍고 달콤해서 마음이 사르르.","[Ṁïńţ çĥïþ ôń ţôþ, şţřàŵƀéřřÿ ƀéłôŵ. Łïğĥţ àńð şŵééţ, ɱéłţş ţĥé ĥéàřţ. ———————————————————————————————————————————————————————]"
+CAT_TENNIS_DESC,"Headband tight, racket ready. Reaches every ball, and every ledge.","머리띠 질끈, 라켓 준비. 어떤 공도, 어떤 턱도 다 받아 낸다.","[Ĥéàðƀàńð ţïğĥţ, řàçķéţ řéàðÿ. Řéàçĥéş éṽéřÿ ƀàłł, àńð éṽéřÿ łéðğé. ————————————————————————————————————————————————————]"
+CAT_CINEMA_CLERK_DESC,Sells tickets at the old cinema. Knows the best seat in the house.,오래된 극장의 매표원. 제일 좋은 자리를 알고 있다.,[Şéłłş ţïçķéţş àţ ţĥé ôłð çïńéɱà. Ķńôŵş ţĥé ƀéşţ şéàţ ïń ţĥé ĥôüşé. ————————————————————————————————————————————————————]
+CAT_BUTTER_POPCORN_DESC,Smells like warm butter. Pops up high whenever it gets excited.,따끈한 버터 냄새. 신이 나면 팝콘처럼 톡 튀어 오른다.,[Şɱéłłş łïķé ŵàřɱ ƀüţţéř. Þôþş üþ ĥïğĥ ŵĥéńéṽéř ïţ ğéţş éẋçïţéð. ——————————————————————————————————————————————————]
+CAT_CARAMEL_POPCORN_DESC,"Sticky, sweet and stubborn. Once it sits down, it stays put.",끈적하고 달콤하고 고집 세다. 한번 앉으면 꿈쩍도 안 한다.,"[Şţïçķÿ, şŵééţ àńð şţüƀƀôřń. Ôńçé ïţ şïţş ðôŵń, ïţ şţàÿş þüţ. ————————————————————————————————————————————————]"
+CAT_USHER_DESC,"Red jacket, flashlight ready. Shows every block to its seat.",빨간 재킷에 손전등. 블록마다 제자리를 안내해 준다.,"[Řéð ĵàçķéţ, ƒłàşĥłïğĥţ řéàðÿ. Şĥôŵş éṽéřÿ ƀłôçķ ţô ïţş şéàţ. ————————————————————————————————————————————————]"
+CAT_MOVIEGOER_DESC,3D glasses on for the late show. Dreams with eyes wide open.,심야 영화에는 3D 안경. 눈 뜨고도 꿈을 꾼다.,[3Ð ğłàşşéş ôń ƒôř ţĥé łàţé şĥôŵ. Ðřéàɱş ŵïţĥ éÿéş ŵïðé ôþéń. ————————————————————————————————————————————————]
+CAT_CARPENTER_DESC,"Tool belt full, pencil behind the ear. Builds sturdy steps fast.","공구 벨트 가득, 귀엔 연필. 튼튼한 계단을 뚝딱 만든다.","[Ţôôł ƀéłţ ƒüłł, þéńçïł ƀéĥïńð ţĥé éàř. Ɓüïłðş şţüřðÿ şţéþş ƒàşţ. ———————————————————————————————————————————————————]"
+CAT_ACORN_FAIRY_DESC,A little forest fairy with an acorn cap. Leaves a trail of leaves.,도토리 모자를 쓴 숲속 요정. 지나간 자리에 나뭇잎이 날린다.,[Å łïţţłé ƒôřéşţ ƒàïřÿ ŵïţĥ àń àçôřń çàþ. Łéàṽéş à ţřàïł ôƒ łéàṽéş. ————————————————————————————————————————————————————]
+CAT_LEMONADE_DESC,Fizzy and bright. One sip and it's off like a shot.,톡 쏘고 상큼하다. 한 모금이면 쌩하고 달려 나간다.,[Ƒïżżÿ àńð ƀřïğĥţ. Ôńé şïþ àńð ïţ'ş ôƒƒ łïķé à şĥôţ. ————————————————————————————————————————]
+CAT_POTTER_DESC,"Shapes clay into cups and vases. Steady paws, calm mind.",흙으로 컵과 항아리를 빚는다. 손은 차분하고 마음은 고요하다.,"[Şĥàþéş çłàÿ ïńţô çüþş àńð ṽàşéş. Şţéàðÿ þàŵş, çàłɱ ɱïńð. ————————————————————————————————————————————]"
+CAT_AVIATOR_DESC,"Goggles up, jacket zipped. Always aiming for the sky.",고글 올리고 재킷 지퍼 올리고. 늘 하늘을 바라본다.,"[Ğôğğłéş üþ, ĵàçķéţ żïþþéð. Åłŵàÿş àïɱïńğ ƒôř ţĥé şķÿ. ——————————————————————————————————————————]"
+CAT_CHERRY_PUDDING_DESC,"Wobbly, sweet, a cherry on top. Bounces softly wherever it lands.",말랑말랑 달콤한 체리 푸딩. 어디에 떨어져도 탱글 튕긴다.,"[Ŵôƀƀłÿ, şŵééţ, à çĥéřřÿ ôń ţôþ. Ɓôüńçéş şôƒţłÿ ŵĥéřéṽéř ïţ łàńðş. ————————————————————————————————————————————————————]"
+CAT_BARISTA_DESC,Draws a heart in every latte. Always keeps calm under pressure.,라떼마다 하트를 그린다. 바쁠수록 침착하다.,[Ðřàŵş à ĥéàřţ ïń éṽéřÿ łàţţé. Åłŵàÿş ķééþş çàłɱ üńðéř þřéşşüřé. ——————————————————————————————————————————————————]
+CAT_ASTRONOMER_DESC,Counts stars every night with a brass telescope. Knows where they fall.,놋쇠 망원경으로 밤마다 별을 센다. 별똥별이 어디 떨어질지 안다.,[Çôüńţş şţàřş éṽéřÿ ńïğĥţ ŵïţĥ à ƀřàşş ţéłéşçôþé. Ķńôŵş ŵĥéřé ţĥéÿ ƒàłł. ————————————————————————————————————————————————————————]
 CAT_MINE_DESC,"Your own cat, built from the parts your recruited cats brought in.",합류한 냥이들이 가져온 파츠로 직접 만드는 나만의 냥이.,"[Ÿôüř ôŵń çàţ, ƀüïłţ ƒřôɱ ţĥé þàřţş ÿôüř řéçřüïţéð çàţş ƀřôüğĥţ ïń. ————————————————————————————————————————————————————]"
