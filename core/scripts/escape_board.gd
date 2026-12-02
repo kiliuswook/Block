@@ -156,6 +156,10 @@ var simple := false
 var hover_t := 0.0  # 블록이 머리 위에 머문 시간 (간편 규칙)
 ## 모바일(세로)에서는 풍선 점프가 없다 — 공중 점프는 벽 점프뿐. main.gd가 켠다 (PC는 그대로).
 var no_float := false
+## 간편 규칙: 놓인 블록이 바닥(또는 쌓인 블록)에 닿을 때까지 다음 블록을 내지 않는다 —
+## 한 번에 한 블록. 그래서 블록 하나의 박자 = 머리 위 1초 + 그 블록이 떨어지는 시간이고,
+## 낙하 속도(_fall_interval)가 시간·높이·LEVEL로 빨라지는 만큼 박자도 줄어든다.
+var await_spawn := false
 ## 세로 화면에서 우물이 보이기 시작하는 화면 y (계기판 카드 아래) — 무한의 블록은 이 줄 바로
 ## 아래에서 기다린다. 0 = 예전 규칙(카메라 가운데에서 ENDLESS_SPAWN_AHEAD칸 위). main.gd가 넣는다.
 var portrait_top := 0.0
@@ -251,6 +255,7 @@ var fever_flash := 0.0  # 발동 순간의 섬광 (초)
 
 
 func start_game() -> void:
+	await_spawn = false
 	mode = GameState.mode as Mode
 	rows = PIT_ROWS
 	grid.clear()
@@ -360,6 +365,8 @@ func _process(delta: float) -> void:
 					_landed(delta)
 		if playing:
 			_step_loose(delta)
+		if simple:
+			_await_landing()
 	_rec_tick(delta)
 	if mode == Mode.ENDLESS:
 		_update_endless(delta)
@@ -833,6 +840,21 @@ func _detach_piece() -> void:
 			"f0": piece_pos.y})
 	if _resolve_loose_overlap(loose.size() - 1) or not playing:
 		return
+	if simple:
+		piece_type = ""  # 다음 블록은 이 블록이 닿은 뒤에 (_await_landing)
+		await_spawn = true
+		return
+	_spawn_piece()
+
+
+## 간편 규칙: 떨어지는 블록이 하나도 없으면(전부 닿았으면) 곧바로 다음 블록을 낸다.
+func _await_landing() -> void:
+	if not await_spawn or not playing or _shutter_on():
+		return
+	for e: Dictionary in loose:
+		if e.s == PieceState.FALLING:
+			return
+	await_spawn = false
 	_spawn_piece()
 
 
@@ -1514,6 +1536,7 @@ func _classic_start_shutter() -> void:
 	shutter_bonus = 0
 	shutter_bonus_done = false
 	piece_type = ""  # the tracking piece bows out
+	await_spawn = false
 	loose.clear()
 	Sfx.play("shutter")
 	queue_redraw()
@@ -2005,7 +2028,7 @@ func _shape_top() -> int:
 
 func _try_rotate(dir: int) -> void:
 	# 회전은 매달려 있는 동안(추적)뿐 — 떨어지기 시작한 블록은 돌릴 수 없다.
-	if piece_type == "O" or not playing or piece_state != PieceState.TRACKING:
+	if piece_type in ["O", ""] or not playing or piece_state != PieceState.TRACKING:
 		return
 	var new_rot := (piece_rot + dir + 4) % 4
 	var key := "%d>%d" % [piece_rot, new_rot]

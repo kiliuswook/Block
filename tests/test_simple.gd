@@ -19,6 +19,8 @@ func _ready() -> void:
 	await _test_decks()
 	await _test_no_float()
 	await _test_spawn_top()
+	await _test_one_at_a_time()
+	await _test_pace_curve()
 	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
 	get_tree().quit()
 
@@ -56,8 +58,8 @@ func _test_hover() -> void:
 	_check("hover: piece drops on its own (%.2fs out)" % held, held >= 0.98 and held <= 2.4 and t < 6.0)
 	_check("hover: well before the old 5s timer", t < board._track_time() - 1.0)
 	_check("hover: warning effect ran up to full (%.2f)" % peak, peak > 0.9)
-	_check("hover: a new piece is tracking", board.piece_state == board.PieceState.TRACKING
-			and board.hover_t < 0.2 and board.loose.size() == 1)
+	_check("hover: the dropped piece falls alone (next waits)", board.loose.size() == 1
+			and (board.piece_type == "" or board.loose[0].s != board.PieceState.FALLING))
 	await _drop(board)
 
 
@@ -277,6 +279,85 @@ func _test_spawn_top() -> void:
 	_check("spawn: landscape rule unchanged when no portrait line",
 			b.portrait_top == 0.0)
 	await _drop(b)
+
+
+## 한 번에 한 블록: 놓인 블록이 닿기 전에는 다음 블록이 없고, 닿으면 그 자리에서 나온다.
+func _test_one_at_a_time() -> void:
+	for mode: int in [GameState.MODE_CLASSIC, GameState.MODE_ENDLESS]:
+		var board := await _board()
+		if mode == GameState.MODE_ENDLESS:
+			board.queue_free()
+			await _frames(2)
+			GameState.mode = GameState.MODE_ENDLESS
+			board = load("res://core/scripts/escape_board.gd").new()
+			var pl: Node2D = load("res://core/scripts/player.gd").new()
+			pl.name = "Player"
+			board.add_child(pl)
+			var cam := Camera2D.new()
+			cam.name = "Cam"
+			board.add_child(cam)
+			add_child(board)
+			board.simple = true
+			board.start_game()
+			await _frames(2)
+		var tag := "classic" if mode == GameState.MODE_CLASSIC else "endless"
+		board.player.position.x = board.CELL * 0.5  # 블록이 냥이에게 떨어지지 않게 비켜 선다
+		board.piece_pos.x = 5
+		board.track_timer = 2.0
+		board.hover_t = 2.0
+		var gap_seen := false
+		var spawned_at_landing := false
+		var t := 0.0
+		while t < 8.0:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			var falling := false
+			for e: Dictionary in board.loose:
+				falling = falling or e.s == board.PieceState.FALLING
+			if falling:
+				gap_seen = true
+				if board.piece_type != "":
+					break
+			elif gap_seen:
+				spawned_at_landing = board.piece_type != ""
+				break
+		_check("%s: no next piece while one is falling" % tag, gap_seen and board.piece_type == "" or spawned_at_landing)
+		_check("%s: next piece right when it lands" % tag, spawned_at_landing)
+		await _drop(board)
+	# 기존 규칙(PC)은 놓는 즉시 다음 블록
+	var old := await _board(false)
+	old.track_timer = 2.0
+	old._release_piece()
+	_check("old rules: next piece at once", old.piece_type != "" and old.loose.size() == 1)
+	await _drop(old)
+
+
+## 박자는 낙하 시간 — 시간·높이·LEVEL로 빨라지고 하한에서 멈춘다.
+func _test_pace_curve() -> void:
+	var board := await _board()
+	board.mode = board.Mode.ENDLESS
+	board.run_time = 0.0
+	var start: float = board._fall_interval()
+	board.run_time = 600.0
+	var later: float = board._fall_interval()
+	_check("pace: endless starts at the base speed (%.2f)" % start,
+			is_equal_approx(start, board.FALL_INTERVAL_BASE))
+	_check("pace: endless gets faster with time (%.2f -> %.2f)" % [start, later], later < start)
+	board.best_height = 100000
+	board.run_time = 100000.0
+	_check("pace: endless floor holds (%.2f)" % board._fall_interval(),
+			board._fall_interval() >= board.FALL_INTERVAL_MIN - 0.001)
+	board.mode = board.Mode.CLASSIC
+	board.run_time = 0.0
+	board.level = 1
+	var l1: float = board._fall_interval()
+	board.level = 9
+	var l9: float = board._fall_interval()
+	board.run_time = 300.0
+	var l9t: float = board._fall_interval()
+	_check("pace: stage gets faster by level (%.2f -> %.2f)" % [l1, l9], l9 < l1)
+	_check("pace: and by time in the level (%.2f -> %.2f)" % [l9, l9t], l9t <= l9)
+	await _drop(board)
 
 
 func _frames(n: int) -> void:
