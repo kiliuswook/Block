@@ -33,6 +33,10 @@ const DROP_LOCK_TIME := 1.0
 const HOVER_DROP_TIME := 1.0
 ## 냥이가 움직여 블록이 다시 따라가야 하면 머문 시간을 처음부터 다시 센다.
 const HOVER_RESET_ON_MOVE := true
+## 떨어지기로 정해지면 블록이 그 자리에 멈춰 이만큼 경고한 뒤 떨어진다 (초) — 냥이가 피할 시간.
+const DROP_DELAY := 1.0
+## 경고 연출 중 머무는 단계가 차지하는 몫 (나머지는 피할 시간 동안 차오른다)
+const HOVER_FX_SHARE := 0.3
 ## 머리로 받아 한 칸 깨뜨린 뒤 다음 칸까지 (초) — 위로 줄줄이 뚫리지 않게.
 const HEAD_BREAK_COOLDOWN := 0.35
 const TRACK_STEP := 0.07
@@ -154,6 +158,7 @@ var track_timer := 0.0
 ## 쌓인 칸이 한 번에 깨진다. 모바일 세로에서만 main.gd가 켠다 (PC 규칙은 그대로).
 var simple := false
 var hover_t := 0.0  # 블록이 머리 위에 머문 시간 (간편 규칙)
+var drop_t := 0.0  # 떨어지기로 정해진 뒤 남은 피할 시간 (0 = 아직 정해지지 않음)
 ## 모바일(세로)에서는 풍선 점프가 없다 — 공중 점프는 벽 점프뿐. main.gd가 켠다 (PC는 그대로).
 var no_float := false
 ## 간편 규칙: 놓인 블록이 바닥(또는 쌓인 블록)에 닿을 때까지 다음 블록을 내지 않는다 —
@@ -255,6 +260,7 @@ var fever_flash := 0.0  # 발동 순간의 섬광 (초)
 
 
 func start_game() -> void:
+	drop_t = 0.0
 	await_spawn = false
 	mode = GameState.mode as Mode
 	rows = PIT_ROWS
@@ -585,7 +591,7 @@ func overhead_threat(r: Rect2) -> float:
 	var groups: Array = []
 	if piece_type != "" and piece_state != PieceState.LANDED:
 		groups.append([_cells(piece_type, piece_rot, piece_pos),
-				0.5 if piece_state == PieceState.TRACKING else 1.0])
+				1.0 if drop_pending() or piece_state != PieceState.TRACKING else 0.5])
 	for e: Dictionary in loose:
 		if e.s != PieceState.LANDED:
 			groups.append([_loose_cells(e), 1.0])
@@ -746,6 +752,14 @@ func _track(delta: float) -> void:
 	track_timer += delta
 	track_move_timer += delta
 	piece_pos.y = _spawn_row()
+	if simple and drop_t > 0.0:
+		# 자리가 정해졌다 — 더 따라가지 않고 그 자리에서 경고하다 떨어진다.
+		drop_t -= delta
+		if drop_t <= 0.0:
+			drop_t = 0.0
+			_drop_fx()
+			_release_piece()
+		return
 	var moved := false
 	while track_move_timer >= TRACK_STEP:
 		track_move_timer -= TRACK_STEP
@@ -761,6 +775,9 @@ func _track(delta: float) -> void:
 		if not playing or piece_state != PieceState.TRACKING:
 			return
 	if track_timer >= _track_time():
+		if simple:
+			_lock_in()  # 상한에 걸려도 피할 시간은 준다
+			return
 		_release_piece()
 
 
@@ -775,8 +792,15 @@ func _hover(delta: float, moved: bool) -> void:
 		return
 	hover_t += delta
 	if hover_t >= HOVER_DROP_TIME and not _drop_locked():
-		_drop_fx()
-		_release_piece()
+		_lock_in()
+
+
+## 자리 확정 — "철컥": 블록이 그 칸에 박히듯 멈추고(작은 반동·소리), 이제 DROP_DELAY 뒤에 떨어진다.
+func _lock_in() -> void:
+	drop_t = DROP_DELAY
+	land_squash = 0.45
+	shake(1.5)
+	Sfx.play("crack", 1.5, -6.0)
 
 
 ## 스스로 떨어지는 순간: 움츠렸던 블록이 툭 놓인다 (먼지 몇 점 · 작은 흔들림 · 소리).
@@ -797,7 +821,14 @@ func _drop_fx() -> void:
 func hover_k() -> float:
 	if not simple or piece_state != PieceState.TRACKING or HOVER_DROP_TIME <= 0.0:
 		return 0.0
-	return clampf(hover_t / HOVER_DROP_TIME, 0.0, 1.0)
+	if drop_t > 0.0 and DROP_DELAY > 0.0:
+		return HOVER_FX_SHARE + (1.0 - HOVER_FX_SHARE) * (1.0 - drop_t / DROP_DELAY)
+	return HOVER_FX_SHARE * clampf(hover_t / HOVER_DROP_TIME, 0.0, 1.0)
+
+
+## 자리가 정해져 피할 시간을 세는 중인가.
+func drop_pending() -> bool:
+	return simple and drop_t > 0.0 and piece_state == PieceState.TRACKING
 
 
 ## 막 나온 블록은 잠깐 낙하 키를 받지 않는다 (두 번 누르기 하드드롭은 방금 놓은
@@ -1964,6 +1995,7 @@ func _spawn_piece() -> void:
 	piece_ore = randi() % Board.SHAPES[piece_type][0].size() if randf() < ORE_CHANCE else -1
 	track_timer = 0.0
 	hover_t = 0.0
+	drop_t = 0.0
 	track_move_timer = 0.0
 	# Classic Tetris block out: the new piece spawns inside the stack.
 	if _piece_collides(piece_rot, piece_pos, false):
@@ -2028,7 +2060,8 @@ func _shape_top() -> int:
 
 func _try_rotate(dir: int) -> void:
 	# 회전은 매달려 있는 동안(추적)뿐 — 떨어지기 시작한 블록은 돌릴 수 없다.
-	if piece_type in ["O", ""] or not playing or piece_state != PieceState.TRACKING:
+	if piece_type in ["O", ""] or not playing or piece_state != PieceState.TRACKING \
+			or drop_pending():  # 자리가 정해진 블록은 돌지 않는다
 		return
 	var new_rot := (piece_rot + dir + 4) % 4
 	var key := "%d>%d" % [piece_rot, new_rot]
@@ -2499,9 +2532,11 @@ func _draw_piece() -> void:
 		if t > 0.7 and fmod(track_timer, 0.3) < 0.15:
 			color.a = 1.0
 		if hk > 0.0:
-			# 간편 규칙: 곧 떨어진다 — 진해지고 하얗게 달아오른다.
+			# 간편 규칙: 곧 떨어진다 — 진해지고 하얗게 달아오른다. 자리가 정해지면 확 붉어진다.
 			color.a = lerpf(color.a, 1.0, hk)
 			color = color.lerp(Color(1.0, 0.97, 0.88, color.a), 0.35 * hk * hk)
+			if drop_pending():
+				color = color.lerp(Color(1.0, 0.45, 0.4, color.a), 0.35)
 	elif piece_state == PieceState.LANDED:
 		# Landed but still shovable: glowing pulse until it locks.
 		pulse = 0.5 + 0.5 * sin(land_timer * 16.0)
@@ -2690,6 +2725,7 @@ func _draw_ghost() -> void:
 	var hk := hover_k()
 	var p := piece_pos
 	var guard := 0
+	var warn := drop_pending()
 	while guard < rows + 4 and not _piece_collides(piece_rot, p + Vector2i(0, 1), false):
 		p.y += 1
 		guard += 1
@@ -2697,6 +2733,21 @@ func _draw_ghost() -> void:
 		return
 	var col: Color = Board.COLORS[piece_type]
 	var off := Vector2(slide_off * CELL, 0.0)
+	if warn:
+		# 예고: 떨어질 세로 줄을 경고색으로 — 어디가 위험한지 한눈에.
+		var blink := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * (14.0 + 16.0 * hk))
+		var cols := {}
+		var bottom := {}
+		for c: Vector2i in _cells(piece_type, piece_rot, piece_pos):
+			cols[c.x] = mini(int(cols.get(c.x, c.y)), c.y)
+		for c: Vector2i in _cells(piece_type, piece_rot, p):
+			bottom[c.x] = maxi(int(bottom.get(c.x, c.y)), c.y)
+		for x: int in cols:
+			var y0 := float(int(cols[x]) + 1) * CELL
+			var y1 := float(int(bottom.get(x, cols[x])) + 1) * CELL
+			draw_rect(Rect2(x * CELL + 3.0, y0, CELL - 6.0, maxf(y1 - y0, 0.0)),
+					Color(1.0, 0.33, 0.33, (0.10 + 0.14 * blink) * (0.5 + 0.5 * hk)))
+		col = Color(1.0, 0.33, 0.33).lerp(Color.WHITE, 0.35 * blink)
 	for c: Vector2i in _cells(piece_type, piece_rot, p):
 		if c.y < 0:
 			continue

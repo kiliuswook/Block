@@ -21,6 +21,7 @@ func _ready() -> void:
 	await _test_spawn_top()
 	await _test_one_at_a_time()
 	await _test_pace_curve()
+	await _test_warn_phase()
 	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
 	get_tree().quit()
 
@@ -55,7 +56,7 @@ func _test_hover() -> void:
 		held = board.track_timer
 		await get_tree().process_frame
 		t = (Time.get_ticks_msec() - t0) / 1000.0
-	_check("hover: piece drops on its own (%.2fs out)" % held, held >= 0.98 and held <= 2.4 and t < 6.0)
+	_check("hover: piece drops on its own (%.2fs out)" % held, held >= 1.95 and held <= 3.4 and t < 6.0)
 	_check("hover: well before the old 5s timer", t < board._track_time() - 1.0)
 	_check("hover: warning effect ran up to full (%.2f)" % peak, peak > 0.9)
 	_check("hover: the dropped piece falls alone (next waits)", board.loose.size() == 1
@@ -79,14 +80,15 @@ func _test_move_resets() -> void:
 			Input.action_release("move_right" if dir == 1 else "move_left")
 			dir = -dir
 		Input.action_press("move_right" if dir == 1 else "move_left")
-		max_k = maxf(max_k, board.hover_k())
+		if not board.drop_pending():
+			max_k = maxf(max_k, board.hover_k())
 		await get_tree().physics_frame
 		t = (Time.get_ticks_msec() - t0) / 1000.0
 	Input.action_release("move_right")
 	Input.action_release("move_left")
 	_check("move: keeps tracking while the cat runs (%.2fs)" % t, t > 2.5)
-	_check("move: old timer is still the cap", t <= board._track_time() + 0.3)
-	_check("move: warning never filled (%.2f)" % max_k, max_k < 0.95)
+	_check("move: old timer (+ warn time) is still the cap", t <= board._track_time() + board.DROP_DELAY + 0.3)
+	_check("move: warning never filled (%.2f)" % max_k, max_k < 0.5)
 	_check("move: cat actually ran", absf(p.position.x - board._spawn_point().x) > 1.0 or t > 2.5)
 	await _drop(board)
 
@@ -358,6 +360,41 @@ func _test_pace_curve() -> void:
 	_check("pace: stage gets faster by level (%.2f -> %.2f)" % [l1, l9], l9 < l1)
 	_check("pace: and by time in the level (%.2f -> %.2f)" % [l9, l9t], l9t <= l9)
 	await _drop(board)
+
+
+## 떨어지기로 정해지면 1초 동안 그 자리·회전이 고정되고, 냥이가 움직여도 취소되지 않는다.
+func _test_warn_phase() -> void:
+	var board := await _board()
+	var p: Node2D = board.player
+	board.track_timer = 1.5
+	board.hover_t = board.HOVER_DROP_TIME
+	board.piece_type = "T"
+	board.piece_rot = 0
+	await _phys(2)
+	_check("warn: decided", board.drop_pending())
+	var x0: int = board.piece_pos.x
+	var r0: int = board.piece_rot
+	Input.action_press("move_right")
+	board._try_rotate(1)
+	var t := 0.0
+	var still := true
+	while board.drop_pending() and t < 2.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		if board.drop_pending():
+			still = still and board.piece_pos.x == x0 and board.piece_rot == r0 and board.loose.is_empty()
+	Input.action_release("move_right")
+	_check("warn: position and rotation frozen, cat running does not cancel", still)
+	_check("warn: lasts about one second (%.2f)" % t, t >= 0.8 and t <= 1.3)
+	_check("warn: then it falls", board.loose.size() == 1)
+	_check("warn: cat moved away meanwhile", absf(p.position.x - board._spawn_point().x) > 100.0)
+	await _drop(board)
+	var old := await _board(false)
+	old.track_timer = 1.5
+	old.hover_t = 9.0
+	await _phys(2)
+	_check("warn: old rules have no warn phase", not old.drop_pending())
+	await _drop(old)
 
 
 func _frames(n: int) -> void:
