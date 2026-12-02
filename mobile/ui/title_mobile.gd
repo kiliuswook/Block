@@ -112,7 +112,9 @@ func _restore() -> void:
 
 ## 모바일 메뉴에만 `업적` 카드를 하나 더 붙인다 (core의 훅).
 func extra_menu_cards() -> Array:
-	return [[tr("MENU_ACHV"), UiKit.CYAN_DEEP, func() -> void: _open_achv()]]
+	# 상점 = 광고 보기·VIP·캔 (캡슐 뽑기와 다른 곳, docs/systems/shop.md)
+	return [[tr("MENU_BTN_STORE"), UiKit.CYAN_DEEP, func() -> void: _shop.open()],
+			[tr("MENU_ACHV"), UiKit.CYAN_DEEP, func() -> void: _open_achv()]]
 
 
 ## 재화 [+] — 상점. 골드 쪽이면 골드 교환 절까지 내려서 연다. 뽑기·캐릭터 화면 위에도 열리고
