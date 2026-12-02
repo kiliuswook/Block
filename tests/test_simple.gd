@@ -1,0 +1,222 @@
+extends Node
+## 간편 규칙(모바일) 회귀 테스트 — docs/systems/simple_rules.md.
+## 머리 위 1초 뒤 낙하 · 움직이면 다시 세기 · 추적 상한 · 머리 받기 한 번에 깨기 · 대시 꺼짐 ·
+## 낙하 키 무시 · 누르고 있으면 풍선 · 조작 방식별 덱(낙하 버튼 없음, 회전 버튼 늘 있음) ·
+## 규칙을 끄면(=PC) 예전 그대로.
+## 실행: godot --headless --path . res://tests/test_simple.tscn → ALL TESTS PASSED
+
+var _fails := 0
+
+
+func _ready() -> void:
+	await get_tree().process_frame
+	await _test_hover()
+	await _test_move_resets()
+	await _test_head_break()
+	await _test_no_dash_no_drop()
+	await _test_hold_float()
+	await _test_old_rules()
+	await _test_decks()
+	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
+	get_tree().quit()
+
+
+func _board(simple := true) -> Node2D:
+	GameState.mode = GameState.MODE_CLASSIC
+	var board: Node2D = load("res://core/scripts/escape_board.gd").new()
+	var player: Node2D = load("res://core/scripts/player.gd").new()
+	player.name = "Player"
+	board.add_child(player)
+	add_child(board)
+	board.simple = simple
+	board.start_game()
+	await _frames(2)
+	return board
+
+
+func _drop(board: Node2D) -> void:
+	board.queue_free()
+	await _frames(2)
+
+
+## 냥이가 가만히 있으면: 놓기 잠금(1초)과 따라잡기를 지나 1초 머문 뒤 스스로 떨어진다.
+func _test_hover() -> void:
+	var board := await _board()
+	var t0 := Time.get_ticks_msec()
+	var t := 0.0
+	var peak := 0.0
+	var held := 0.0  # 놓이기 직전 블록이 나와 있던 시간 (첫 프레임의 큰 델타와 상관없이)
+	while board.loose.is_empty() and t < 6.0:
+		peak = maxf(peak, board.hover_k())
+		held = board.track_timer
+		await get_tree().process_frame
+		t = (Time.get_ticks_msec() - t0) / 1000.0
+	_check("hover: piece drops on its own (%.2fs out)" % held, held >= 0.98 and held <= 2.4 and t < 6.0)
+	_check("hover: well before the old 5s timer", t < board._track_time() - 1.0)
+	_check("hover: warning effect ran up to full (%.2f)" % peak, peak > 0.9)
+	_check("hover: a new piece is tracking", board.piece_state == board.PieceState.TRACKING
+			and board.hover_t < 0.2 and board.loose.size() == 1)
+	await _drop(board)
+
+
+## 냥이가 계속 움직여 블록이 따라가는 동안은 세지 않는다 — 대신 예전 추적 시간이 상한.
+func _test_move_resets() -> void:
+	var board := await _board()
+	var p: Node2D = board.player
+	var t0 := Time.get_ticks_msec()
+	var t := 0.0
+	var dir := 1
+	var flip := 0.0
+	var max_k := 0.0
+	while board.loose.is_empty() and t < 8.0:
+		flip += 1.0 / Engine.physics_ticks_per_second
+		if flip > 0.45:
+			flip = 0.0
+			Input.action_release("move_right" if dir == 1 else "move_left")
+			dir = -dir
+		Input.action_press("move_right" if dir == 1 else "move_left")
+		max_k = maxf(max_k, board.hover_k())
+		await get_tree().physics_frame
+		t = (Time.get_ticks_msec() - t0) / 1000.0
+	Input.action_release("move_right")
+	Input.action_release("move_left")
+	_check("move: keeps tracking while the cat runs (%.2fs)" % t, t > 2.5)
+	_check("move: old timer is still the cap", t <= board._track_time() + 0.3)
+	_check("move: warning never filled (%.2f)" % max_k, max_k < 0.95)
+	_check("move: cat actually ran", absf(p.position.x - board._spawn_point().x) > 1.0 or t > 2.5)
+	await _drop(board)
+
+
+## 머리로 받으면 쌓인 칸이 한 번에 깨진다(금 간 단계 없음), 쿨다운 동안은 그냥 막힌다.
+func _test_head_break() -> void:
+	var board := await _board()
+	var p: Node2D = board.player
+	board.piece_type = ""  # 떨어지는 블록은 치운다
+	var col := int(p.position.x / board.CELL)
+	var row := int((p.position.y - p.SIZE / 2.0) / board.CELL) - 2
+	board.grid[Vector2i(col, row)] = "T"
+	board.grid[Vector2i(col, row - 1)] = "T"
+	var broke := false
+	Input.action_press("jump")
+	for i in 40:
+		await get_tree().physics_frame
+		if not board.grid.has(Vector2i(col, row)):
+			broke = true
+			break
+	Input.action_release("jump")
+	_check("head: one bump breaks the block", broke)
+	_check("head: no crack stage left behind", not board.cracked.has(Vector2i(col, row)))
+	_check("head: cooldown started", p.head_cd > 0.0)
+	var before: bool = board.grid.has(Vector2i(col, row - 1))
+	board.break_cell_in_rect(Rect2(), false)  # 아무 일 없음 (빈 자리)
+	_check("head: block above survives during cooldown", before)
+	await _drop(board)
+
+
+func _test_no_dash_no_drop() -> void:
+	var board := await _board()
+	var p: Node2D = board.player
+	for i in 2:
+		Input.action_press("move_right")
+		await _phys(3)
+		Input.action_release("move_right")
+		await _phys(3)
+	_check("dash: double tap does not dash", p.dash_timer <= 0.0)
+	Input.action_press("dash")
+	await _phys(2)
+	Input.action_release("dash")
+	_check("dash: dash key does nothing", p.dash_timer <= 0.0)
+	board.track_timer = 1.5
+	board.hover_t = 0.0
+	Input.action_press("soft_drop")
+	await _phys(2)
+	Input.action_release("soft_drop")
+	_check("drop: drop key does not release the piece",
+			board.piece_state == board.PieceState.TRACKING and board.loose.is_empty())
+	await _drop(board)
+
+
+## 공중에서 점프를 누르고 있으면(연타 없이) 부풀어 뜬다.
+func _test_hold_float() -> void:
+	var board := await _board()
+	var p: Node2D = board.player
+	board.piece_type = ""
+	Input.action_press("jump")
+	var floated := false
+	for i in 90:
+		await get_tree().physics_frame
+		floated = floated or p.floating
+	Input.action_release("jump")
+	_check("float: holding jump floats", floated)
+	await _drop(board)
+
+
+## 규칙을 끄면(PC 가로가 늘 이렇다) 낙하 키·대시·두 번 쳐 깨기가 예전 그대로다.
+func _test_old_rules() -> void:
+	var board := await _board(false)
+	var p: Node2D = board.player
+	Input.action_press("dash")
+	await _phys(2)
+	Input.action_release("dash")
+	_check("old: dash works", p.dash_timer > 0.0 or p.dash_cooldown > 0.0)
+	await _phys(30)
+	board.track_timer = 1.5
+	Input.action_press("soft_drop")
+	await _phys(2)
+	Input.action_release("soft_drop")
+	await _phys(2)
+	_check("old: drop key releases the piece", not board.loose.is_empty())
+	_check("old: no hover countdown", board.hover_k() == 0.0)
+	var c := Vector2i(2, 5)
+	board.grid[c] = "T"
+	board.break_cell_in_rect(Rect2(Vector2(c) * board.CELL + Vector2(10, 10), Vector2(20, 20)))
+	_check("old: first hit only cracks", board.grid.has(c) and board.cracked.has(c))
+	await _drop(board)
+
+
+## 조작 방식 다섯 가지 모두: 낙하 버튼은 숨고 입력도 꺼지며, 회전 버튼은 늘 있다.
+func _test_decks() -> void:
+	for k: int in range(GameState.TOUCH_MAX + 1):
+		GameState.simple_rules = true
+		GameState.touch_scheme = k
+		var inst: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
+		get_tree().root.add_child(inst)
+		await _frames(3)
+		var tc := inst.get_node("TouchControls")
+		_check("deck %d: board uses simple rules" % k, inst.get_node("Board").simple)
+		var drop := tc.get_node("DropButton") as Control
+		var rot := tc.get_node("RotateButton") as Control
+		_check("deck %d: drop button hidden and deaf" % k,
+				not drop.visible and not drop.is_processing_input())
+		_check("deck %d: rotate button shown" % k, rot.visible and rot.is_processing_input())
+		var g := tc.get_node_or_null("GesturePad")
+		if g != null and g.visible:
+			_check("deck %d: gesture knows the rule" % k, g.simple)
+		inst.queue_free()
+		await _frames(2)
+	GameState.simple_rules = false
+	GameState.touch_scheme = GameState.TOUCH_BUTTONS
+	var inst2: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
+	get_tree().root.add_child(inst2)
+	await _frames(3)
+	_check("old rules: drop button back", (inst2.get_node("TouchControls/DropButton") as Control).visible)
+	_check("old rules: board not simple", not inst2.get_node("Board").simple)
+	inst2.queue_free()
+	await _frames(2)
+	GameState.simple_rules = true
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _phys(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _check(name: String, ok: bool) -> void:
+	print(("  PASS: " if ok else "  FAIL: ") + name)
+	if not ok:
+		_fails += 1

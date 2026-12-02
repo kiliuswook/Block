@@ -28,6 +28,13 @@ const TRACK_TIME_MIN := 2.0
 ## 새 블록이 나온 뒤 이 시간 동안은 낙하 키로 놓을 수 없다 — 급하게 연타하다
 ## 다음 블록까지 줄줄이 떨어뜨리는 사고를 막는다.
 const DROP_LOCK_TIME := 1.0
+## --- 간편 규칙 (모바일, `simple`) — docs/systems/simple_rules.md ---
+## 따라오던 블록이 냥이 머리 위에 서서 이만큼 머물면 스스로 떨어진다 (초).
+const HOVER_DROP_TIME := 1.0
+## 냥이가 움직여 블록이 다시 따라가야 하면 머문 시간을 처음부터 다시 센다.
+const HOVER_RESET_ON_MOVE := true
+## 머리로 받아 한 칸 깨뜨린 뒤 다음 칸까지 (초) — 위로 줄줄이 뚫리지 않게.
+const HEAD_BREAK_COOLDOWN := 0.35
 const TRACK_STEP := 0.07
 const FALL_INTERVAL_BASE := 0.26
 const FALL_INTERVAL_MIN := 0.1
@@ -143,6 +150,10 @@ var piece_rot := 0
 var piece_pos := Vector2i.ZERO
 var piece_state := PieceState.TRACKING
 var track_timer := 0.0
+## 간편 규칙: 낙하 키·대시가 없고, 머리 위에 머문 블록이 1초 뒤 떨어지며, 머리로 받으면
+## 쌓인 칸이 한 번에 깨진다. 모바일 세로에서만 main.gd가 켠다 (PC 규칙은 그대로).
+var simple := false
+var hover_t := 0.0  # 블록이 머리 위에 머문 시간 (간편 규칙)
 var track_move_timer := 0.0
 var fall_timer := 0.0
 var land_timer := 0.0
@@ -710,7 +721,7 @@ func piece_hits_rect(r: Rect2) -> bool:
 
 
 func _track(delta: float) -> void:
-	if Input.is_action_just_pressed("soft_drop"):
+	if not simple and Input.is_action_just_pressed("soft_drop"):
 		# 두 번 누르기 = 방금 놓은 블록을 하드드롭. 한 번 = 지금 블록을 놓는다.
 		var now := Time.get_ticks_msec() / 1000.0
 		if now - drop_tap_time <= DROP_DOUBLE_TAP and _hard_drop_loose():
@@ -723,16 +734,58 @@ func _track(delta: float) -> void:
 	track_timer += delta
 	track_move_timer += delta
 	piece_pos.y = _spawn_row()
+	var moved := false
 	while track_move_timer >= TRACK_STEP:
 		track_move_timer -= TRACK_STEP
 		var target := _track_target()
 		var dir := signi(target - piece_pos.x)
 		if dir != 0 and not _piece_collides(piece_rot, piece_pos + Vector2i(dir, 0), true):
 			piece_pos.x += dir
+			moved = true
 			# 눈은 한 박자 늦게 따라온다 — 칸 단위 이동이 미끄러지듯 보이게.
 			slide_off = clampf(slide_off - float(dir), -1.5, 1.5)
+	if simple:
+		_hover(delta, moved)
+		if not playing or piece_state != PieceState.TRACKING:
+			return
 	if track_timer >= _track_time():
 		_release_piece()
+
+
+## 간편 규칙: 블록이 냥이를 따라잡아(또는 막혀 더 못 가고) 제자리에 선 동안 시간을 센다.
+## 냥이가 움직여 블록이 다시 따라가면 처음부터. 우물 밖에서 기다리는 동안은 세지 않는다.
+## 다 차면 스스로 놓는다 — 새 블록 직후의 놓기 잠금(DROP_LOCK_TIME)은 그대로 지킨다.
+func _hover(delta: float, moved: bool) -> void:
+	if moved and HOVER_RESET_ON_MOVE:
+		hover_t = 0.0
+		return
+	if mode != Mode.ENDLESS and piece_pos.y < 0:
+		return
+	hover_t += delta
+	if hover_t >= HOVER_DROP_TIME and not _drop_locked():
+		_drop_fx()
+		_release_piece()
+
+
+## 스스로 떨어지는 순간: 움츠렸던 블록이 툭 놓인다 (먼지 몇 점 · 작은 흔들림 · 소리).
+func _drop_fx() -> void:
+	var cells := _cells(piece_type, piece_rot, piece_pos)
+	var low := -1e9
+	for c: Vector2i in cells:
+		low = maxf(low, _cell_rect(c).end.y)
+	for c: Vector2i in cells:
+		var r := _cell_rect(c)
+		if r.end.y >= low - 1.0:
+			_spawn_dust(Vector2(r.get_center().x, r.end.y), 2, 0.3)
+	shake(2.0)
+	Sfx.play("shove", 1.25, -4.0)
+
+
+## 간편 규칙의 "곧 떨어진다" 정도 (0..1). 놓기 잠금 중이면 1 직전에서 기다린다.
+func hover_k() -> float:
+	if not simple or piece_state != PieceState.TRACKING or HOVER_DROP_TIME <= 0.0:
+		return 0.0
+	return clampf(hover_t / HOVER_DROP_TIME, 0.0, 1.0)
 
 
 ## 막 나온 블록은 잠깐 낙하 키를 받지 않는다 (두 번 누르기 하드드롭은 방금 놓은
@@ -1812,7 +1865,8 @@ func _shove_player_out_of_grid() -> bool:
 
 ## Destroys the single locked block nearest the probe rect's center
 ## (jump head-bump / dash impact). Always breaks at most one block.
-func break_cell_in_rect(r: Rect2) -> bool:
+## one_hit = 금 간 단계 없이 바로 깬다 (간편 규칙의 머리 받기).
+func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
 	var x0 := int(floor(r.position.x / CELL))
 	var x1 := int(floor((r.end.x - 0.01) / CELL))
 	var y0 := int(floor(r.position.y / CELL))
@@ -1849,7 +1903,7 @@ func break_cell_in_rect(r: Rect2) -> bool:
 			_settle_grid()  # 판 구멍을 남기지 않는다 — 위가 내려앉는다
 		queue_redraw()
 		return true
-	if cracked.has(best):
+	if cracked.has(best) or one_hit:
 		_break_fx_at(best, Board.COLORS[grid[best]])
 		cracked.erase(best)
 		grid.erase(best)
@@ -1881,6 +1935,7 @@ func _spawn_piece() -> void:
 	# 금은 블록 네 칸 중 한 곳에 박힌다 — 회전해도 같은 칸을 따라간다(_try_rotate).
 	piece_ore = randi() % Board.SHAPES[piece_type][0].size() if randf() < ORE_CHANCE else -1
 	track_timer = 0.0
+	hover_t = 0.0
 	track_move_timer = 0.0
 	# Classic Tetris block out: the new piece spawns inside the stack.
 	if _piece_collides(piece_rot, piece_pos, false):
@@ -2393,11 +2448,16 @@ func _spin_pivot(t: String, pos: Vector2i) -> Vector2:
 func _draw_piece() -> void:
 	var color: Color = Board.COLORS[piece_type]
 	var pulse := 0.0
+	var hk := hover_k()
 	if piece_state == PieceState.TRACKING:
 		var t := track_timer / _track_time()
 		color.a = 0.6 + 0.3 * t  # 너무 옅으면 잉크 테와 섞여 갈색으로 보인다
 		if t > 0.7 and fmod(track_timer, 0.3) < 0.15:
 			color.a = 1.0
+		if hk > 0.0:
+			# 간편 규칙: 곧 떨어진다 — 진해지고 하얗게 달아오른다.
+			color.a = lerpf(color.a, 1.0, hk)
+			color = color.lerp(Color(1.0, 0.97, 0.88, color.a), 0.35 * hk * hk)
 	elif piece_state == PieceState.LANDED:
 		# Landed but still shovable: glowing pulse until it locks.
 		pulse = 0.5 + 0.5 * sin(land_timer * 16.0)
@@ -2409,7 +2469,14 @@ func _draw_piece() -> void:
 	# 두 축이 달라서 변환을 따로 만들어 곱한다 (칸은 제자리 좌표로 그린다).
 	var pivot := _spin_pivot(piece_type, piece_pos)
 	var m := Transform2D(spin_off, Vector2.ONE, 0.0, Vector2.ZERO)
-	m = m.translated_local(-pivot).translated(pivot + Vector2(slide_off, rise_off) * CELL)
+	var shiver := Vector2.ZERO
+	if hk > 0.0:
+		# 점점 세게 부들부들 — 끝으로 갈수록 빨라지고, 살짝 웅크렸다 놓인다.
+		var tt := Time.get_ticks_msec() / 1000.0
+		var amp := (1.0 + 5.0 * hk * hk) / CELL
+		shiver = Vector2(sin(tt * (38.0 + 30.0 * hk)) * amp,
+				-0.06 * hk * hk + cos(tt * 47.0) * amp * 0.3)
+	m = m.translated_local(-pivot).translated(pivot + (Vector2(slide_off, rise_off) + shiver) * CELL)
 	var sq := land_squash * land_squash
 	if sq > 0.0:
 		var cen := Vector2.ZERO
@@ -2432,9 +2499,18 @@ func _draw_piece() -> void:
 			if spin_pop > 0.0:
 				draw_rect(Rect2(p, Vector2(CELL, CELL)),
 						Color(1.0, 1.0, 0.95, 0.5 * spin_pop), false, 3.0)
+			if hk > 0.0:
+				# 테두리가 아래에서부터 차오른다 — 다 차면 떨어진다.
+				var fill := (CELL - 8.0) * hk
+				draw_rect(Rect2(p + Vector2(4.0, CELL - 4.0 - fill), Vector2(CELL - 8.0, fill)),
+						Color(1.0, 0.86, 0.32, 0.22 + 0.2 * hk))
+				var blink := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * (10.0 + 20.0 * hk))
+				draw_rect(Rect2(p + Vector2(2.0, 2.0), Vector2(CELL - 4.0, CELL - 4.0)),
+						Color(1.0, 0.86, 0.32, (0.35 + 0.5 * blink) * hk), false, 3.0 + 2.0 * hk)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	# 스테이지 모드에서 우물 위(앞 블록이 비키길 기다리는 중)에 있을 땐 숫자도 숨긴다.
-	if piece_state == PieceState.TRACKING and (mode == Mode.ENDLESS or piece_pos.y >= 0):
+	if piece_state == PieceState.TRACKING and not simple \
+			and (mode == Mode.ENDLESS or piece_pos.y >= 0):
 		var remain := ceili(_track_time() - track_timer)
 		var top_left := Vector2(piece_pos) * CELL + Vector2(slide_off, rise_off) * CELL
 		draw_string(ThemeDB.fallback_font, top_left + Vector2(CELL * 1.6, CELL * 1.4),
@@ -2565,8 +2641,9 @@ func _draw_trails() -> void:
 ## 착지 예상 자리. 어디에 떨어질지 보이면 조작이 붙는다 — 무한의 계단은 블록이
 ## 제 갈 길로 떨어져 나가므로(loose) 그리지 않는다.
 func _draw_ghost() -> void:
-	if mode == Mode.ENDLESS or piece_state == PieceState.LANDED:
+	if piece_state == PieceState.LANDED or (mode == Mode.ENDLESS and hover_k() <= 0.0):
 		return
+	var hk := hover_k()
 	var p := piece_pos
 	var guard := 0
 	while guard < rows + 4 and not _piece_collides(piece_rot, p + Vector2i(0, 1), false):
@@ -2581,8 +2658,8 @@ func _draw_ghost() -> void:
 			continue
 		var r := _cell_rect(c).grow(-CELL * 0.13)
 		r.position += off
-		draw_rect(r, Color(col.r, col.g, col.b, 0.10))
-		draw_rect(r, Color(col.r, col.g, col.b, 0.5), false, 3.0)
+		draw_rect(r, Color(col.r, col.g, col.b, 0.10 + 0.2 * hk))
+		draw_rect(r, Color(col.r, col.g, col.b, 0.5 + 0.4 * hk), false, 3.0 + 2.0 * hk)
 
 
 func _draw_dust() -> void:

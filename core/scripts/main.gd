@@ -160,6 +160,9 @@ func _ready() -> void:
 	settings_panel.touch_scheme_changed.connect(_on_touch_scheme)
 	$PopupLayer.add_child(settings_panel)
 	Sfx.play_bgm("game")
+	# 간편 규칙은 모바일 세로에서만 (PC 가로 규칙은 그대로) — 판 도중에는 바꾸지 않는다.
+	var vp0 := get_viewport_rect().size
+	board.simple = GameState.simple_rules and vp0.y > vp0.x
 	_layout_portrait()  # 세로는 우물 배율까지 여기서 정한다 — 판을 열기 전에
 	_laid_vp = get_viewport_rect().size
 	get_viewport().size_changed.connect(_on_viewport_resized)
@@ -963,7 +966,12 @@ func _layout_touch(dy: float) -> void:
 	if deck == null:
 		return
 	var scheme := GameState.touch_scheme
-	var rows: Dictionary = TOUCH_LAYOUT[scheme]
+	var rows: Dictionary = TOUCH_LAYOUT[scheme].duplicate()
+	if board.simple:
+		# 간편 규칙: 낙하 키가 없다. 회전은 어느 방식이든 버튼으로 남긴다.
+		rows.erase("DropButton")
+		if not rows.has("RotateButton"):
+			rows["RotateButton"] = [908, 1416, 140, 140]
 	var changed := scheme != _touch_applied
 	if changed:
 		for path: String in TOUCH_NODES:
@@ -998,6 +1006,7 @@ func _layout_touch(dy: float) -> void:
 		return
 	touch.visible = true  # 데스크톱 모바일 흉내(`--mobile`)에서도 마우스로 해 본다
 	_gesture.mode = scheme
+	_gesture.simple = board.simple
 	var pad := touch.get_node("MovePad") as Control
 	_gesture.pad_view = pad if scheme == GameState.TOUCH_PAD else null
 	if scheme == GameState.TOUCH_PAD:

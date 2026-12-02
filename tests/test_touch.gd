@@ -10,6 +10,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	GameState.mode = GameState.MODE_ENDLESS
 	GameState.touch_scheme = GameState.TOUCH_BUTTONS  # 세이브에 남은 값과 상관없이 버튼부터
+	GameState.simple_rules = false  # 이 파일은 기존 규칙의 조작을 본다 (간편 규칙은 test_simple)
 	var inst: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
 	get_tree().root.add_child(inst)
 	var tc: CanvasLayer = inst.get_node("TouchControls")

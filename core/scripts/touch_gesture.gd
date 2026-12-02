@@ -129,6 +129,11 @@ var cat_x: Callable
 ## 이동을 누르기 직전에 부른다 — COLUMN·HALVES는 짧게 눌렀다 떼는 일이 잦아, 냥이의
 ## 더블탭 대시 기록을 지워 엉뚱한 대시가 나가지 않게 한다. main.gd가 건다.
 var calm: Callable
+## 간편 규칙: 아래로 튕기기(낙하)와 대시 손짓을 받지 않는다.
+var simple := false:
+	set(v):
+		simple = v
+		queue_redraw()
 ## PAD: 이 판이 그리지 않고 ◀▶ 패드가 눌린 쪽을 대신 그린다.
 var pad_view: Control
 ## 지금 입력을 받아도 되는가 (일시정지 · 결과창이면 거짓). main.gd가 건다.
@@ -338,7 +343,7 @@ func _lift(f: Finger) -> void:
 				_hop_t = halves_hop
 		elif mode != PAD:
 			_fire("rotate_cw", 0, f.start)
-	elif mode == COLUMN and column_dash:
+	elif mode == COLUMN and column_dash and not simple:
 		var v := f.pos - f.start
 		if absf(v.x) >= dash_distance and not _steep(v, dash_angle) \
 				and absf(v.x) / maxf(held, MIN_DT) >= dash_speed * 0.6:
@@ -397,7 +402,7 @@ func _flick_vertical(index: int, f: Finger, p: Vector2, t: float) -> void:
 	if f.v_lock != 0:
 		return
 	for dir: int in [-1, 1]:
-		if dir == 1 and (mode == PAD or mode == HALVES):
+		if dir == 1 and (mode == PAD or mode == HALVES or simple):
 			continue  # 낙하 버튼이 따로 있다
 		var need := jump_distance if dir == -1 else drop_distance
 		var speed := jump_speed if dir == -1 else drop_speed
@@ -449,7 +454,7 @@ func _drop_release() -> void:
 
 
 func _flick_dash(index: int, f: Finger, p: Vector2, t: float) -> void:
-	if not dash_flick or mode != GESTURE or index != _main or f.h_lock != 0:
+	if not dash_flick or simple or mode != GESTURE or index != _main or f.h_lock != 0:
 		return
 	for dir: int in [-1, 1]:
 		var base := f.samples[0]
@@ -546,7 +551,7 @@ func _steer_halves() -> void:
 	var dir := -1 if off < 0.0 else 1
 	if dir == _dir:
 		return
-	var again := _dir == 0 and dir == _last_side \
+	var again := not simple and _dir == 0 and dir == _last_side \
 			and best.start_t - _last_side_t <= halves_dash_gap
 	_set_dir(dir)
 	if again and halves_dash_gap > 0.0:
@@ -807,6 +812,8 @@ const HINTS := {
 
 func _draw_hint() -> void:
 	var cards: Array = HINTS[mode]
+	if simple:
+		cards = cards.filter(func(c: Array) -> bool: return c[0] != "soft_drop")
 	var font := UiKit.font_bold()
 	if mode == PAD:
 		# 패드 바로 위에 한 줄짜리 알약 하나.

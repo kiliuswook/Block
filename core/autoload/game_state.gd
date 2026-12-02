@@ -203,6 +203,9 @@ var padbinds: Dictionary = {}
 var touch_scheme: int = TOUCH_BUTTONS
 ## 조작 방식마다 시작한 판 수 {"<방식>": n} — 처음 GESTURE_HINT_GAMES판만 덱에 안내를 깐다.
 var touch_games: Dictionary = {}
+## 모바일 간편 규칙(낙하 키·대시 없음, 머리 위 1초 뒤 낙하, 머리 받기로 깨기). 세로 화면에서만
+## 통한다 — PC 가로 규칙은 그대로. 다음 판부터 적용.
+var simple_rules: bool = true
 
 var score: int = 0:
 	set(value):
@@ -1156,6 +1159,7 @@ func save_dict() -> Dictionary:
 		"padbinds": padbinds,
 		"touch_scheme": touch_scheme,
 		"touch_games": touch_games,
+		"simple_rules": simple_rules,
 		"cloud_rev": cloud_rev,
 	}
 
@@ -1306,6 +1310,7 @@ func load_game(path := save_path()) -> void:
 		resolution = str(data.get("resolution", ""))
 		touch_scheme = clampi(int(data.get("touch_scheme", TOUCH_BUTTONS)),
 				TOUCH_BUTTONS, TOUCH_MAX)
+		simple_rules = bool(data.get("simple_rules", true))
 		touch_games = {str(TOUCH_GESTURE): maxi(0, int(data.get("gesture_games", 0)))}
 		var tg: Variant = data.get("touch_games", {})
 		if tg is Dictionary:

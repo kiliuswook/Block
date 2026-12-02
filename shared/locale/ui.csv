@@ -383,3 +383,6 @@ TOUCH_G_COLUMN,Point: move,짚은 칸으로 이동,[Þôïńţ: ɱôṽé ——
 TOUCH_G_HOLD,Hold: move,꾹: 이동,[Ĥôłð: ɱôṽé ————————]
 TOUCH_G_TAP_JUMP,Tap: jump,톡: 점프,[Ţàþ: ĵüɱþ ———————]
 TOUCH_G_RUN_JUMP,Flick up: run and jump,위로 튕기기: 달리며 점프,[Ƒłïçķ üþ: řüń àńð ĵüɱþ —————————————————]
+SET_RULES,Rules,규칙,[Řüłéş ————]
+SET_RULES_SIMPLE,Easy (auto drop),간편 (블록 자동 낙하),[Éàşÿ (àüţô ðřôþ) ————————————]
+SET_RULES_CLASSIC,Classic,기존,[Çłàşşïç —————]

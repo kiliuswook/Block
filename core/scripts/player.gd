@@ -85,6 +85,10 @@ var gauge_show := 0.0  # 머리 위 게이지 막대가 보이는 남은 시간
 var gauge_flash := 0.0
 var puff := 0.0  # 부푼 정도 (0~1) — 그림만 따라간다
 var facing := 1
+var head_cd := 0.0  # 간편 규칙: 머리 받기 쿨다운
+var hold_flap := 0.0  # 간편 규칙: 점프를 누르고 있는 동안 다음 날갯짓까지
+## 간편 규칙에서 점프를 누르고 있을 때 날갯짓 간격 (초) — 연타하면 더 빨리도 된다.
+const HOLD_FLAP_TIME := 0.22
 var last_tap := {-1: -1e9, 1: -1e9}
 var skin_override := ""
 var scare := 0.0  # 머리 위 블록이 얼마나 가까운가 (0~1) — 움츠림·놀란 표정을 몬다
@@ -218,10 +222,12 @@ func _handle_input(delta: float) -> void:
 	else:
 		gauge_wait = float_gauge_refill_delay
 	var now := Time.get_ticks_msec() / 1000.0
+	var simple := board.simple  # 간편 규칙: 대시 없음 (같은 쪽 두 번·대시 키 모두)
+	head_cd = maxf(head_cd - delta, 0.0)
 	for dir in [-1, 1]:
 		var action := "move_left" if dir == -1 else "move_right"
 		if Input.is_action_just_pressed(action):
-			if now - last_tap[dir] <= DOUBLE_TAP and dash_cooldown <= 0.0:
+			if not simple and now - last_tap[dir] <= DOUBLE_TAP and dash_cooldown <= 0.0:
 				dash_timer = DASH_TIME
 				dash_dir = dir
 				dash_cooldown = DASH_COOLDOWN / stat_dash
@@ -231,7 +237,7 @@ func _handle_input(delta: float) -> void:
 	if axis != 0.0:
 		facing = int(signf(axis))
 	# Shift dash: dashes toward the held direction, or the way we last faced.
-	if Input.is_action_just_pressed("dash") and dash_cooldown <= 0.0:
+	if not simple and Input.is_action_just_pressed("dash") and dash_cooldown <= 0.0:
 		dash_timer = DASH_TIME
 		dash_dir = int(signf(axis)) if axis != 0.0 else facing
 		dash_cooldown = DASH_COOLDOWN / stat_dash
@@ -262,7 +268,18 @@ func _handle_input(delta: float) -> void:
 		Sfx.play("jump")
 	elif Input.is_action_just_pressed("jump") and not on_floor:
 		_air_jump()
-	var fast_fall := Input.is_action_pressed("soft_drop")
+		hold_flap = HOLD_FLAP_TIME
+	elif simple and Input.is_action_pressed("jump") and not on_floor and velocity.y >= 0.0:
+		# 간편 규칙: 공중에서 점프를 누르고 있으면 내려오기 시작할 때부터 저절로 퍼덕인다
+		# (게이지 규칙은 그대로 — 가득 차야 부풀기 시작하고, 다 쓰면 바람이 빠진다).
+		hold_flap -= delta
+		if hold_flap <= 0.0:
+			hold_flap = HOLD_FLAP_TIME
+			if floating or float_gauge >= 1.0:
+				_flap()
+	elif not Input.is_action_pressed("jump"):
+		hold_flap = 0.0
+	var fast_fall := not simple and Input.is_action_pressed("soft_drop")
 	if floating and fast_fall:
 		floating = false  # 낙하 키는 바람을 빼고 곧장 떨어진다
 	if floating:
@@ -352,7 +369,12 @@ func _apply_motion(delta: float) -> void:
 			# Head-bump smashes the single block above (부푼 몸으로는 못 부순다).
 			var head := rect()
 			head.position.y -= BREAK_PROBE
-			board.break_cell_in_rect(head.grow_individual(-6.0, 0.0, -6.0, 0.0))
+			if not board.simple:
+				board.break_cell_in_rect(head.grow_individual(-6.0, 0.0, -6.0, 0.0))
+			elif head_cd <= 0.0:
+				# 간편 규칙: 대시가 없으니 머리로 받으면 한 번에 깨진다 (쿨다운 사이엔 그냥 막힌다).
+				if board.break_cell_in_rect(head.grow_individual(-6.0, 0.0, -6.0, 0.0), true):
+					head_cd = board.HEAD_BREAK_COOLDOWN
 		velocity.y = 0.0
 	else:
 		var feet := Rect2(position.x - SIZE / 2.0, position.y + SIZE / 2.0, SIZE, 2.0)

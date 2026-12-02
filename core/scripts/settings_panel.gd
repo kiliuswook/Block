@@ -59,6 +59,8 @@ var _lang_label: Button
 var _vib_label: Button
 var _touch_row: Control  # 조작 방식 — 세로(모바일)만
 var _touch_label: Button
+var _rules_row: Control  # 규칙: 간편 / 기존 — 세로(모바일)만
+var _rules_label: Button
 var _res_idx := 0
 var _lang_idx := 0
 var _res_applied := 0
@@ -174,6 +176,8 @@ func _build_main_page() -> Control:
 	_touch_row = _build_dropdown(page, "SET_TOUCH_MODE", ctrl_w,
 			func() -> void: _open_touch_list())
 	_touch_label = _touch_row.get_meta("value")
+	_rules_row = _build_dropdown(page, "SET_RULES", ctrl_w, func() -> void: _open_rules_list())
+	_rules_label = _rules_row.get_meta("value")
 	# 적용 — 해상도·언어는 고르는 즉시가 아니라 여기서 반영한다.
 	_apply_btn = Button.new()
 	_apply_btn.text = tr("SET_APPLY")
@@ -664,6 +668,20 @@ func _open_touch_list() -> void:
 		panel.add_child(b)
 
 
+const RULE_NAMES := ["SET_RULES_SIMPLE", "SET_RULES_CLASSIC"]
+
+
+## 규칙: 간편(낙하 키·대시 없음, 머리 위 1초 뒤 낙하) / 기존. 다음 판부터 적용된다.
+func _open_rules_list() -> void:
+	var names: Array = []
+	for k: String in RULE_NAMES:
+		names.append(tr(k))
+	_open_list(_rules_label, names, 0 if GameState.simple_rules else 1, func(i: int) -> void:
+		GameState.simple_rules = i == 0
+		GameState.save_game()
+		_refresh())
+
+
 func _pick_touch(i: int) -> void:
 	if i != GameState.touch_scheme:
 		GameState.touch_scheme = i
@@ -792,6 +810,7 @@ func _refresh() -> void:
 	_vib_label.text = tr("SET_VIBRATION_OFF") if GameState.vibration == 0 \
 			else str(GameState.vibration)
 	_touch_label.text = _touch_name(GameState.touch_scheme)
+	_rules_label.text = tr(RULE_NAMES[0 if GameState.simple_rules else 1])
 	_pause_touch.text = tr("SET_TOUCH_NOW").format({"name": _touch_name(GameState.touch_scheme)})
 	for kind: String in _sliders:
 		_sliders[kind].set_value_no_signal(Sfx.get_volume(kind))
@@ -959,6 +978,7 @@ func open(on_title := true) -> void:
 	_restore_btn.visible = on_title and Bm.iap_on()
 	_restore_btn.text = tr("SET_RESTORE")
 	_touch_row.visible = on_title and vh > vw
+	_rules_row.visible = on_title and vh > vw
 	# 세로(모바일)에는 컨트롤러·키보드가 없다 — 구매 복원이 있으면 그 버튼만 남는다.
 	for b: Button in _links:
 		b.visible = vh <= vw
