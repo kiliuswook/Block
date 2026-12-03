@@ -462,7 +462,10 @@ func _test_mobile_shop() -> void:
 	t._user_hud.plus_pressed.emit("cans")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_chk(t._shop.visible and not t._charge.visible and not t._gacha.visible, "모바일 [+] = 상점 페이지")
+	# 세로 로비(docs/systems/lobby.md)는 뽑기도 탭이라 늘 펼쳐져 있다 — 상점 탭으로 넘어갔는지 본다.
+	var on_shop := func() -> bool:
+		return t._pager.page == t.TAB_SHOP if t._lobby else not t._gacha.visible
+	_chk(t._shop.visible and not t._charge.visible and on_shop.call(), "모바일 [+] = 상점 페이지")
 	var full: float = t._shop._hold.custom_minimum_size.y
 	t._shop.close()
 	t._open_gacha()
@@ -477,7 +480,7 @@ func _test_mobile_shop() -> void:
 	t._user_hud.plus_pressed.emit("cans")
 	await get_tree().process_frame
 	_chk(t._shop.visible and t._shop._hold.custom_minimum_size.y < full
-			and not t._gacha.visible, "결제가 없어도 [+]는 상점 (상품은 숨는다)")
+			and on_shop.call(), "결제가 없어도 [+]는 상점 (상품은 숨는다)")
 	GameState.cans = 10
 	GameState.gold = 0
 	_chk(Bm.exchange(0) == 800 and GameState.gold == 800, "결제가 없는 모바일도 골드 교환은 된다")

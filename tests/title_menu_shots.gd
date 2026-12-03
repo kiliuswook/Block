@@ -1,11 +1,15 @@
 extends Node
-## 모바일 타이틀 메인 메뉴 캡처 — 세 화면비(폰 1080×1920 · 긴 폰 1080×2400 · 폴드 펼침 1800×2160).
-## 메뉴 + 캐릭터 페이지(뒤로가기 자리) + 설정 페이지. 실행: godot --path . res://tests/title_menu_shots.tscn
-## → .tmp_shots/title_menu/<이름>_<가로>x<세로>.png, menu_sheet.png
+## 모바일 로비 캡처 (docs/systems/lobby.md) — 네 화면비(폰 9:16 · 긴 폰 9:20 + 노치 · 태블릿 10:16 ·
+## 폴드 펼침) × 네 탭(상점 · 캐릭터 · 플레이 · 뽑기) + 넘기는 중간 + 설정 · 모드 선택 · 종료 확인.
+## 실행: godot --path . res://tests/title_menu_shots.tscn
+## → .tmp_shots/title_menu/<탭>_<가로>x<세로>.png, lobby_sheet_<가로>x<세로>.png, menu_sheet.png
 
 const OUT := "E:/WonderWheel/Games/CatTris/dev/.tmp_shots/title_menu"
-const SIZES := [Vector2i(1080, 1920), Vector2i(1080, 2400), Vector2i(1800, 2160)]
+const SIZES := [Vector2i(1080, 1920), Vector2i(1080, 2400), Vector2i(1200, 1920),
+		Vector2i(1800, 2160)]
+const SAFE := [Vector2.ZERO, Vector2(110, 60), Vector2.ZERO, Vector2(40, 30)]  # 위 · 아래 여백
 const TITLE := "res://mobile/ui/title_mobile.tscn"
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 
 
 func _ready() -> void:
@@ -15,12 +19,31 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
 	await get_tree().process_frame
 	var menus: Array[Image] = []
-	for sz: Vector2i in SIZES:
+	for k in SIZES.size():
+		var sz: Vector2i = SIZES[k]
+		ScreenFit.debug_safe = SAFE[k]
 		await _fit(sz)
 		var tag := "%dx%d" % [sz.x, sz.y]
-		menus.append(await _shot("menu_" + tag + tag_arg, func(i: Node) -> void: i._dismiss_splash()))
-		await _shot("chars_" + tag + tag_arg, func(i: Node) -> void: i._open_chars(true))
+		var row: Array[Image] = []
+		for tab in 4:
+			var img := await _shot(["shop_", "chars_", "play_", "gacha_"][tab] + tag + tag_arg,
+					func(i: Node) -> void:
+						i._dismiss_splash()
+						i._lobby_goto(tab, false))
+			row.append(img)
+			if tab == 2:
+				menus.append(img)
+		row.append(await _shot("swipe_" + tag + tag_arg, func(i: Node) -> void:
+			i._dismiss_splash()
+			i._pager._set_x(-1.5 * i.vw)
+			i._tabs.at = 1.5))
 		await _shot("settings_" + tag + tag_arg, func(i: Node) -> void: i._settings.open())
+		await _shot("modes_" + tag + tag_arg, func(i: Node) -> void: i._open_modes())
+		await _shot("quit_" + tag + tag_arg, func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_back())
+		_sheet(row, 960).save_png(OUT + "/lobby_sheet_" + tag + tag_arg + ".png")
+	ScreenFit.debug_safe = Vector2(-1.0, -1.0)
 	var h := 960
 	var sheet := Image.create(1, 1, false, Image.FORMAT_RGBA8)
 	var ws: Array[int] = []
@@ -65,3 +88,22 @@ func _shot(name: String, setup: Callable) -> Image:
 	inst.queue_free()
 	await get_tree().process_frame
 	return img
+
+
+func _sheet(imgs: Array[Image], h: int) -> Image:
+	var total := 0
+	var ws: Array[int] = []
+	for im in imgs:
+		var w := int(im.get_width() * float(h) / im.get_height())
+		ws.append(w)
+		total += w + 20
+	var sheet := Image.create(total, h, false, Image.FORMAT_RGBA8)
+	sheet.fill(Color(0.2, 0.2, 0.2))
+	var x := 0
+	for i in imgs.size():
+		var im := imgs[i].duplicate() as Image
+		im.convert(Image.FORMAT_RGBA8)
+		im.resize(ws[i], h)
+		sheet.blit_rect(im, Rect2i(Vector2i.ZERO, im.get_size()), Vector2i(x, 0))
+		x += ws[i] + 20
+	return sheet

@@ -100,7 +100,7 @@ func _test_drag() -> void:
 	get_tree().root.add_child(inst)
 	await _frames(2)
 	inst._open_chars()
-	await _frames(3)
+	await get_tree().create_timer(0.4).timeout  # 로비 — 캐릭터 탭으로 미끄러진다
 	var sc: ScrollContainer = inst._char_scroll
 	var view: String = inst._char_view
 	var r := sc.get_global_rect()
@@ -129,7 +129,7 @@ func _test_drag() -> void:
 	Platform.impl.mock = true
 	var cans: int = GameState.cans
 	inst._user_hud.plus_pressed.emit("cans")
-	await _frames(4)
+	await get_tree().create_timer(0.4).timeout
 	var shop: ScrollContainer = inst._shop._scroll
 	var sr := shop.get_global_rect()
 	await _mouse_drag(sr.position + Vector2(sr.size.x * 0.2, sr.size.y * 0.66), Vector2(0.0, -200.0))
@@ -178,65 +178,142 @@ func _test_title_resize() -> void:
 	await get_tree().create_timer(1.2).timeout
 	var t2: Node = get_tree().current_scene
 	_check("rebuilt for new size", t2 != t and absf(t2.vw - t2.get_viewport_rect().size.x) < 1.0)
-	_check("page restored", t2._chars.visible and not t2._splash)
+	_check("page restored", t2._pager.page == t2.TAB_CHARS and not t2._splash)
 	t2.queue_free()
 	await _frames(2)
 
 
-## 세로 타이틀 메뉴 (2026-12-03): 플레이 + 그림 카드 둘만, 냥이 누르기 = 캐릭터, 오른쪽 위 톱니 =
-## 설정, 프로필 아래 알약 = 업적, 랭킹 버튼 없음. 화면비·안전 여백마다 겹치지 않고, 눌러서 열린다.
+## 세로 로비 (2026-12-03, docs/systems/lobby.md): 위 고정 바(프로필 · 재화 · 톱니) + 아래 탭 바
+## (상점 · 캐릭터 · 플레이 · 뽑기) + 가운데 네 페이지. 화면비·안전 여백마다 바와 페이지가 겹치지 않고,
+## 탭을 누르면 그 페이지로, 가로로 끌면 이웃 페이지로, 세로로 끌면 목록만 움직인다.
 func _test_title_menu() -> void:
 	for safe: Vector2 in [Vector2.ZERO, Vector2(110.0, 60.0)]:
 		ScreenFit.debug_safe = safe
 		for sz: Vector2i in [Vector2i(1080, 1920), Vector2i(1080, 2400), Vector2i(1800, 2160),
 				Vector2i(1200, 1920)]:
 			await _fit(sz)
-			var tag := "menu %s safe%d" % [sz, int(safe.x)]
+			var tag := "lobby %s safe%d" % [sz, int(safe.x)]
 			var t := await _title()
 			var vp: Vector2 = t.get_viewport_rect().size
 			var area := Rect2(Vector2(0.0, safe.x), vp - Vector2(0.0, safe.x + safe.y))
+			var top_r: Rect2 = t._topbar.get_global_rect()
+			var tab_r: Rect2 = t._tabs.get_global_rect()
+			var body := Rect2(0.0, top_r.end.y, vp.x, tab_r.position.y - top_r.end.y)
+			_check(tag + ": play tab first", t._pager.page == t.TAB_PLAY)
+			_check(tag + ": top bar under the notch", is_equal_approx(top_r.position.y, 0.0)
+					and top_r.end.y >= safe.x + 150.0)
+			_check(tag + ": tab bar on the bottom edge", is_equal_approx(tab_r.end.y, vp.y)
+					and tab_r.position.y <= vp.y - safe.y - 150.0 and is_equal_approx(tab_r.size.x, vp.x))
+			# 위 바 안: 프로필 카드 · 재화 · 톱니.
+			var head := {"card": t._user_hud.rect(),
+					"wallet": Rect2(t._user_hud._wallet.position, t._user_hud._wallet.size),
+					"gear": t._gear_btn.get_global_rect()}
+			for k: String in head:
+				var r: Rect2 = head[k]
+				_check("%s: %s in the top bar" % [tag, k], top_r.encloses(r) and area.encloses(r))
+			_check(tag + ": wallet / gear apart", not head.wallet.intersects(head.gear))
+			_check(tag + ": card / wallet apart", not head.card.intersects(head.wallet))
+			# 플레이 페이지.
 			var labels: Array[String] = []
-			for c in t.get_node("UI").get_children():
+			for c in t._pager.slots[t.TAB_PLAY].get_children():
 				if c is Button and (c as Button).is_visible_in_tree() and (c as Button).text != "":
 					labels.append((c as Button).text)
 			_check(tag + ": only play left as a text button (%s)" % str(labels),
 					labels == [tr("MENU_PLAY")] or labels == [tr("MENU_PLAY"), "DEV"])
-			var rects := {"play": t._play_btn.get_global_rect(), "seat": t._seat_btn.get_global_rect(),
-					"gear": t._gear_btn.get_global_rect(), "achv": t._achv_btn.get_global_rect(),
-					"gacha": t._menu_cards[0].get_global_rect(),
-					"shop": t._menu_cards[1].get_global_rect(),
-					"wallet": Rect2(t._user_hud._wallet.position, t._user_hud._wallet.size),
-					"card": t._user_hud.rect()}
-			var keys := rects.keys()
+			var play := {"play": t._play_btn.get_global_rect(), "seat": t._seat_btn.get_global_rect(),
+					"achv": t._achv_btn.get_global_rect(), "records": t._records.get_global_rect()}
+			var keys := play.keys()
 			for i in keys.size():
-				var r: Rect2 = rects[keys[i]]
-				_check("%s: %s inside the safe screen" % [tag, keys[i]], area.grow(1.0).encloses(r))
+				var r: Rect2 = play[keys[i]]
+				_check("%s: %s between the bars" % [tag, keys[i]], body.grow(1.0).encloses(r))
 				for j in range(i + 1, keys.size()):
 					_check("%s: %s / %s apart" % [tag, keys[i], keys[j]],
-							not r.intersects(rects[keys[j]]))
-			_check(tag + ": cards under play, in the lower half",
-					rects.gacha.position.y > rects.play.end.y and rects.play.position.y >= vp.y * 0.45)
-			_check(tag + ": seat button wraps the cat",
-					rects.seat.has_point(t._cat_anchor))
-			for k: String in ["seat", "gear", "achv", "gacha", "shop"]:
-				var at: Vector2 = (rects[k] as Rect2).get_center()
-				if k == "seat":
-					at = t._cat_anchor
+							not r.intersects(play[keys[j]]))
+			_check(tag + ": seat button wraps the cat", play.seat.has_point(t._cat_anchor))
+			# 다른 페이지 본문도 두 바 사이에.
+			t._lobby_goto(t.TAB_SHOP, false)
+			await _frames(3)
+			_check(tag + ": shop card between the bars",
+					body.grow(1.0).encloses(t._shop._card.get_global_rect()))
+			t._lobby_goto(t.TAB_CHARS, false)
+			await _frames(3)
+			var ch: Rect2 = t._char_body.get_global_rect().merge(t._char_tabs[0].get_global_rect())
+			_check(tag + ": character page between the bars (%s)" % ch, body.grow(1.0).encloses(ch))
+			t._lobby_goto(t.TAB_GACHA, false)
+			await _frames(3)
+			for c: Dictionary in t._gacha_cols:
+				var col: Control = c.col
+				if col.is_visible_in_tree():
+					var gr := col.get_global_rect()
+					for b: Button in t._gacha_tabs:
+						gr = gr.merge(b.get_global_rect())
+					_check(tag + ": gacha between the bars (%s)" % gr, body.grow(1.0).encloses(gr))
+			# 탭을 누르면 그 페이지로.
+			for i in 4:
+				var at: Vector2 = t._tabs.tab_rect(i).get_center() + tab_r.position
 				_mouse(at, true)
 				await _frames(1)
 				_mouse(at, false)
-				await _frames(3)
-				var opened: bool = {"seat": t._chars.visible and t._pick_seat,
-						"gear": t._settings.visible, "achv": t._achv.visible,
-						"gacha": t._gacha.visible, "shop": t._shop.visible}[k]
-				_check("%s: tapping %s opens it" % [tag, k], opened)
-				t.queue_free()
-				await _frames(2)
-				t = await _title()
+				await get_tree().create_timer(0.35).timeout
+				_check("%s: tab %d opens its page" % [tag, i], t._pager.page == i
+						and absf(t._pager.position_pages() - i) < 0.01)
+				_check("%s: tab %d only its page drawn" % [tag, i],
+						t._pager.slots.filter(func(s: Control) -> bool: return s.visible).size() == 1)
+			# 가로로 끌면 이웃으로 (뽑기 → 플레이 → 뽑기).
+			var mid := body.get_center()
+			await _mouse_drag(mid, Vector2(vp.x * 0.45, 0.0))
+			await get_tree().create_timer(0.35).timeout
+			_check(tag + ": swipe right goes to play", t._pager.page == t.TAB_PLAY)
+			_check(tag + ": swipe does not press play-page buttons", not t._modes.visible)
+			await _mouse_drag(mid + Vector2(0.0, -80.0), Vector2(-vp.x * 0.45, 0.0))
+			await get_tree().create_timer(0.35).timeout
+			_check(tag + ": swipe left goes to gacha", t._pager.page == t.TAB_GACHA)
+			# 세로로 끌면 목록만 — 페이지는 그대로.
+			t._lobby_goto(t.TAB_SHOP, false)
+			await _frames(3)
+			var sr: Rect2 = t._shop._scroll.get_global_rect()
+			await _mouse_drag(sr.position + Vector2(sr.size.x * 0.5, sr.size.y * 0.6),
+					Vector2(30.0, -200.0))
+			await get_tree().create_timer(0.35).timeout
+			_check(tag + ": vertical drag keeps the page", t._pager.page == t.TAB_SHOP)
+			# 알림 점.
+			_check(tag + ": badges", t.tab_badge("shop") == Bm.offered(Bm.DAILY_CAN)
+					and t.tab_badge("gacha") == (Bm.offered(Bm.FREE_GACHA)
+					and GameState.gacha_capacity(GameState.GACHA_RANDOM) > 0)
+					and not t.tab_badge("play"))
+			# 뒤로: 플레이 탭이 아니면 플레이로, 플레이면 종료 확인.
+			t._lobby_back()
+			await get_tree().create_timer(0.35).timeout
+			_check(tag + ": back goes to play", t._pager.page == t.TAB_PLAY)
+			t._lobby_back()
+			await _frames(2)
+			_check(tag + ": back on play asks to quit", t._quit_pop.visible)
+			t._quit_pop.visible = false
+			# 냥이 = 캐릭터 탭 · 톱니 = 설정 (바는 숨는다) · 알약 = 업적.
+			await _tap(t._cat_anchor)
+			await get_tree().create_timer(0.35).timeout
+			_check(tag + ": tapping the cat opens characters", t._pager.page == t.TAB_CHARS
+					and t._pick_seat)
+			t._lobby_goto(t.TAB_PLAY, false)
+			await _frames(2)
+			await _tap(t._gear_btn.get_global_rect().get_center())
+			_check(tag + ": gear opens settings", t._settings.visible and not t._tabs.visible)
+			t._settings.close()
+			await _frames(2)
+			_check(tag + ": bars back after settings", t._tabs.visible and t._topbar.visible)
+			await _tap(t._achv_btn.get_global_rect().get_center())
+			_check(tag + ": pill opens achievements", t._achv.visible)
 			print("title menu checked: ", tag)
 			t.queue_free()
 			await _frames(2)
 	ScreenFit.debug_safe = Vector2.ZERO
+
+
+func _tap(at: Vector2) -> void:
+	_mouse(at, true)
+	await _frames(1)
+	_mouse(at, false)
+	await _frames(3)
 
 
 func _title() -> Node:

@@ -18,6 +18,10 @@ var _k := 1.0
 var _gold_y := 0.0  # 골드 교환 절이 시작하는 자리 (본문 좌표)
 var _toast: Label
 var _toast_tw: Tween
+## 로비 탭 안에 담길 때(docs/systems/lobby.md): 본문 카드의 위·아래 y. 제목·뒤로가기는 없다
+## (탭 이름이 제목이고, 페이지는 닫히지 않는다). 음수 = 예전처럼 전체 화면 페이지.
+var lobby_top := -1.0
+var lobby_bottom := -1.0
 
 
 func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부르지 않는다
@@ -42,11 +46,19 @@ func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부
 	UiKit.label(head, UiKit.fit_size(UiKit.font_bold(), head.text, head.size.x, 54),
 			UiKit.BROWN, true)
 	add_child(head)
+	var in_lobby := lobby_top >= 0.0
+	head.visible = not in_lobby
+	var card_top := HEAD_H + drop
+	if in_lobby:
+		card_top = lobby_top
 	if Bm.web_mock():
 		# 웹 체험: 모의 광고·결제라 돈이 나가지 않는다는 것을 늘 보이게 한다.
 		var note := Label.new()
 		note.text = tr("BM_WEB_MOCK_NOTE")
 		note.position = Vector2(52.0, 146.0 + drop)
+		if in_lobby:
+			note.position.y = lobby_top
+			card_top += 44.0
 		note.size = Vector2(vp.x - 104.0, 36.0)
 		note.clip_text = true
 		UiKit.label(note, UiKit.fit_size(UiKit.font_bold(), note.text, note.size.x, 24),
@@ -59,7 +71,11 @@ func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부
 	UiKit.btn_normal(back, 30)
 	back.pressed.connect(close)
 	add_child(back)
-	var card := Rect2(20.0, HEAD_H + drop, vp.x - 40.0, vp.y - sa.y - HEAD_H - drop - 40.0)
+	back.visible = not in_lobby
+	var card_bottom := vp.y - sa.y - 40.0
+	if in_lobby:
+		card_bottom = lobby_bottom - 24.0
+	var card := Rect2(20.0, card_top, vp.x - 40.0, card_bottom - card_top)
 	_card = Panel.new()
 	_card.position = card.position
 	_card.size = card.size
@@ -96,8 +112,14 @@ func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부
 
 
 func _process(_delta: float) -> void:
-	if visible:
+	if is_visible_in_tree():
 		_bg.queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if lobby_top >= 0.0:
+		return  # 로비 탭 — Esc·뒤로는 로비가 받는다 (페이지를 닫지 않는다)
+	super(event)
 
 
 ## tab = TAB_CANS(맨 위) / TAB_GOLD(골드 교환 절까지 내려서 연다).

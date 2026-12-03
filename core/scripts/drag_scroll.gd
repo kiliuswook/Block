@@ -7,6 +7,10 @@ extends Node
 const DRAG_START := 8.0
 const FRICTION := 6.0  # 클수록 관성이 빨리 멈춘다
 
+## 참이면 처음 움직임이 가로 쪽일 때 목록을 끌지 않고 놓아준다 — 모바일 로비처럼 페이지를
+## 좌우로 넘기는 화면(`mobile/ui/lobby_pager.gd`)이 그 손짓을 받는다.
+var yield_horizontal := false
+
 var _bar: ScrollBar
 var _start := Vector2.ZERO
 var _last := Vector2.ZERO
@@ -43,6 +47,10 @@ func _input(event: InputEvent) -> void:
 			_bar = null
 			return
 		if not _dragging and event.position.distance_to(_start) >= DRAG_START:
+			var d: Vector2 = event.position - _start
+			if yield_horizontal and absf(d.x) > absf(d.y):
+				_bar = null  # 가로 손짓 — 페이지 넘기기 몫
+				return
 			_dragging = true
 			_block_button_at(_start)
 		if _dragging:

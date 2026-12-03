@@ -1,0 +1,114 @@
+extends Control
+## 모바일 로비 아래 탭 바 — 상점 · 캐릭터 · 플레이 · 뽑기 (docs/systems/lobby.md).
+## 지금 탭은 넓어지고 노란 판 위로 솟으며 이름이 커진다. 강조는 페이지 띠 위치(`at`)를
+## 따라 미끄러진다(스와이프 도중에도 손가락을 따라간다). 탭 그림 오른쪽 위에 알림 점.
+## 그림은 타이틀이 `draw_icon`(ci, kind, rect)로 그려 준다 — 기존 에셋 조합.
+## (class_name 없음 — preload)
+
+signal tab_pressed(index: int)
+
+const UiKit := preload("res://core/scripts/ui_kit.gd")
+
+const BAR_H := 176.0  # 안전 여백을 뺀 높이
+const LIFT := 16.0  # 지금 탭이 솟는 높이
+const WIDE := 1.45  # 지금 탭의 폭 (다른 탭 = 1)
+const BAR := Color("2f86bd")
+const BAR_TOP := Color("4aa6dc")
+
+var kinds: Array[String] = []
+var labels: Array[String] = []
+var at := 2.0  # 강조 위치 (페이지 단위, 소수 = 넘기는 중)
+var badge: Callable = func(_kind: String) -> bool: return false
+var draw_icon: Callable
+var bottom_inset := 0.0
+
+var _down := -1
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+## 탭 i 의 자리 — 폭은 강조 위치와 가까울수록 넓다.
+func tab_rect(i: int) -> Rect2:
+	var ws: Array[float] = []
+	var total := 0.0
+	for k in kinds.size():
+		var w := 1.0 + (WIDE - 1.0) * clampf(1.0 - absf(at - k), 0.0, 1.0)
+		ws.append(w)
+		total += w
+	var x := 0.0
+	for k in i:
+		x += ws[k] / total * size.x
+	return Rect2(x, 0.0, ws[i] / total * size.x, BAR_H)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var hit := -1
+		for i in kinds.size():
+			if tab_rect(i).grow_side(SIDE_TOP, LIFT).has_point(event.position):
+				hit = i
+		if event.pressed:
+			_down = hit
+		else:
+			if hit >= 0 and hit == _down:
+				Sfx.play("click")
+				tab_pressed.emit(hit)
+			_down = -1
+		queue_redraw()
+		accept_event()
+
+
+func _draw() -> void:
+	# 바 — 진한 파랑 + 잉크 윗선, 위쪽에 밝은 띠.
+	draw_rect(Rect2(0.0, 0.0, size.x, size.y), BAR)
+	draw_rect(Rect2(0.0, 0.0, size.x, 14.0), BAR_TOP)
+	draw_rect(Rect2(0.0, 0.0, size.x, 5.0), UiKit.INK)
+	for i in kinds.size():
+		var r := tab_rect(i)
+		if i > 0:
+			draw_rect(Rect2(r.position.x - 1.0, 30.0, 2.0, BAR_H - 60.0), Color(1, 1, 1, 0.18))
+	# 노란 판 하나가 강조 위치를 따라 미끄러진다 (두 탭 사이에서는 두 자리 사이).
+	var lo := clampi(int(floorf(at)), 0, kinds.size() - 1)
+	var hi := clampi(lo + 1, 0, kinds.size() - 1)
+	var f := clampf(at - lo, 0.0, 1.0)
+	var ra := tab_rect(lo)
+	var rb := tab_rect(hi)
+	var pr := Rect2(ra.position.lerp(rb.position, f), ra.size.lerp(rb.size, f))
+	var plate := Rect2(pr.position.x + 8.0, 12.0 - LIFT, pr.size.x - 16.0, BAR_H - 22.0)
+	UiKit.round_rect(self, Rect2(plate.position + Vector2(0.0, 8.0), plate.size), UiKit.YELLOW_DEEP, 26)
+	UiKit.round_rect(self, plate.grow(4.0), UiKit.INK, 30)
+	UiKit.round_rect(self, plate, UiKit.YELLOW, 26)
+	for i in kinds.size():
+		var r := tab_rect(i)
+		var on := clampf(1.0 - absf(at - i), 0.0, 1.0)
+		var lift := LIFT * on
+		var pressed := i == _down
+		var isz := lerpf(86.0, 112.0, on) * (0.94 if pressed else 1.0)
+		var cy := lerpf(BAR_H * 0.42, BAR_H * 0.38 - lift, on)
+		var icon := Rect2(r.get_center().x - isz / 2.0, cy - isz / 2.0, isz, isz)
+		if draw_icon.is_valid():
+			draw_icon.call(self, kinds[i], icon)
+		if badge.call(kinds[i]):
+			var c := icon.position + Vector2(icon.size.x * 0.92, icon.size.y * 0.08)
+			draw_circle(c, 17.0, UiKit.WHITE)
+			draw_circle(c, 13.0, UiKit.RED)
+		var fs := int(lerpf(26.0, 32.0, on))
+		var y := lerpf(BAR_H - 22.0, BAR_H - 26.0 - lift, on)
+		var col := UiKit.TEXT
+		if on < 0.75:
+			_outlined(labels[i], Vector2(r.get_center().x, y), fs, r.size.x - 16.0)
+		else:
+			UiKit.text(self, labels[i], Vector2(r.get_center().x, y), fs, col, true, 1,
+					r.size.x - 28.0)
+
+
+## 흰 글자 + 잉크 테 (어두운 바 위의 비활성 탭 이름).
+func _outlined(s: String, at: Vector2, fs: int, width: float) -> void:
+	var f := UiKit.font_bold()
+	fs = UiKit.fit_size(f, s, width, fs)
+	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var p := Vector2(at.x - w / 2.0, at.y)
+	draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, UiKit.INK)
+	draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.WHITE)

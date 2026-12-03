@@ -401,3 +401,6 @@ BM_WEB_MOCK_NOTE,"Web trial: no real payments or ads, rewards are given right aw
 TURN_BLOCK,Block turn,블록 차례,[Ɓłôçķ ţüřń ————————]
 TURN_CAT,Cat turn,냥이 차례,[Çàţ ţüřń ——————]
 TOUCH_PLACE,Place now,바로 놓기,[Þłàçé ńôŵ ———————]
+LOBBY_TAB_CHARS,Characters,캐릭터,[Çĥàřàçţéřş ————————]
+LOBBY_TAB_GACHA,Gacha,뽑기,[Ğàçĥà ————]
+LOBBY_QUIT_ASK,Quit the game?,게임을 종료할까요?,[Ɋüïţ ţĥé ğàɱé? ———————————]
