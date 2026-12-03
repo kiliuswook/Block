@@ -327,7 +327,7 @@ BM_STARTER_DESC,{cans} cans + {gold} gold + ramen costume set. One per player.,�
 BM_STARTER_GOT,The starter pack is yours!,스타터 팩을 받았다냥!,[Ţĥé şţàřţéř þàçķ ïş ÿôüřş! ————————————————————]
 BM_DAYS_LEFT,{n} days left,{n}일 남음,[{n} ðàÿş łéƒţ ——————————]
 BM_VIP,VIP,VIP,[ṼÏÞ ——]
-BM_VIP_DESC,"{d} days of ad rewards without ads (same daily limits), {n} cans right away, {m} cans each day you check in. No auto-renewal.",{d}일 이용권. 광고 없이 광고 보상 받기(하루 횟수 같음) + 바로 캔 {n} + 매일 출석 캔 {m}. 자동 결제 없음.,"[{d} ðàÿş ôƒ àð řéŵàřðş ŵïţĥôüţ àðş (şàɱé ðàïłÿ łïɱïţş), {n} çàńş řïğĥţ àŵàÿ, {m} çàńş éàçĥ ðàÿ ÿôü çĥéçķ ïń. Ńô àüţô-řéńéŵàł. ————————————————————————————————————————————————————————————————————————————————————————————————————]"
+BM_VIP_DESC,"{d} days of ad rewards without ads (same daily limits), {n} cans right away, {m} cans each day you check in, a VIP frame on your profile. No auto-renewal.",{d}일 이용권. 광고 없이 광고 보상 받기(하루 횟수 같음) + 바로 캔 {n} + 매일 출석 캔 {m} + 프로필 VIP 테두리. 자동 결제 없음.,"[{d} ðàÿş ôƒ àð řéŵàřðş ŵïţĥôüţ àðş (şàɱé ðàïłÿ łïɱïţş), {n} çàńş řïğĥţ àŵàÿ, {m} çàńş éàçĥ ðàÿ ÿôü çĥéçķ ïń, à ṼÏÞ ƒřàɱé ôń ÿôüř þřôƒïłé. Ńô àüţô-řéńéŵàł. ———————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————]"
 BM_VIP_FIRST,First buy 50% off,첫 결제 50% 할인,[Ƒïřşţ ƀüÿ 50% ôƒƒ —————————————]
 BM_VIP_LAST,Ends today,오늘까지,[Éńðş ţôðàÿ ————————]
 BM_VIP_ON,Active,이용 중,[Åçţïṽé ————]
