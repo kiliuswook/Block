@@ -78,7 +78,7 @@
 - **확률 표시**: 뽑기 열마다 "지금 나올 수 있는 냥이 n종, 각 1/n · 글자는 빈 글자 중 균등"을 볼 수 있어야 한다(게임산업법·구글 정책).
 - 캔 수 = 기본 + 보너스, 첫 구매는 기본 × 2 + 보너스 (예: `cans_55` 첫 구매 105).
 - 산 골드(스타터·골드 교환)는 누적 획득 골드(`gold_earned`, 업적)에 넣지 않는다. 광고로 받은 골드는 넣는다.
-- `구매 복원`: VIP가 이용권(소모성)이 되어 지금은 되살릴 상품이 없다(`Bm.restore()`는 늘 거짓). 설정의 버튼은 남아 있다 — 스토어 연동 때 스타터 팩 복원을 넣을지 정한다.
+- `구매 복원` 버튼은 없앴다(2026-12-03 원더): VIP가 30일 이용권(소모성)이 되어 되살릴 비소모성 상품이 없다. `Bm.restore()`와 설정 버튼·문구(`SET_RESTORE*`)를 지웠고, 플랫폼 쪽 `restore_purchases()`만 남아 있다. **스타터 팩(1회 구매)을 스토어에 비소모성으로 올리게 되면 iOS 심사 규정상 복원 버튼을 다시 넣어야 한다** — 소모성으로 올리고 구매 기록을 세이브로만 지키면 필요 없다.
 - 게임 초기화(`reset_all()`)는 광고 횟수만 지우고 **결제 기록(VIP 기간·구매 횟수·첫 구매·스타터·설치일)과 스타터 라면 세트는 남긴다** — 초기화로 첫 구매 2배를 되풀이하지 못하게.
 - 세이브를 읽을 때 결제 기록은 합친다(클라우드에서 받은 세이브가 산 것을 지우지 않는다). VIP는 `vip_until`·`vip_day`의 늦은 날, `vip_buys`의 큰 값.
 - 구매 창에 청약철회 안내 문구(`BM_REFUND` — 초안, 출시 전 문구 확인 필요).
@@ -95,7 +95,7 @@
 - `core/`는 `Platform`만 부른다. `core/ → mobile/` 참조 금지 규칙 유지.
 - 상태는 `GameState`(save.json): `vip_until`(VIP 마지막 날)·`vip_buys`(산 횟수)·`vip_day`(출석 캔 받은 날), `ad_counts`(`{"day", 자리 id: 횟수}`), `iap_first`, `starter_bought`, `install_day`.
 - 상한·보상·가격 판정과 지급은 `core/autoload/bm.gd`(autoload `Bm`) 한 곳. 화면은 `Bm.claim_*()`/`Bm.buy()`/`Bm.exchange()`만 부르고 `Bm.changed`로 다시 그린다.
-- 화면: `mobile/ui/shop_page.gd`(상점) · `core/scripts/charge_popup.gd`(카드·구매, PC 확인 모드의 충전 팝업) · `gacha_odds.gd`(확률) · `bm_popup.gd`(껍데기) · `bm_ui.gd`(광고 버튼), 결과창·레벨업 버튼은 `death_popup.gd`, 무료 뽑기·확률 버튼은 `title.gd`, VIP 테두리는 `user_hud.gd`, 구매 복원은 `settings_panel.gd`(컨트롤러·키보드와 같은 줄).
+- 화면: `mobile/ui/shop_page.gd`(상점) · `core/scripts/charge_popup.gd`(카드·구매, PC 확인 모드의 충전 팝업) · `gacha_odds.gd`(확률) · `bm_popup.gd`(껍데기) · `bm_ui.gd`(광고 버튼), 결과창·레벨업 버튼은 `death_popup.gd`, 무료 뽑기·확률 버튼은 `title.gd`, VIP 테두리는 `user_hud.gd`.
 - 확률 팝업은 광고·결제와 상관없이 **모든 플랫폼**에 뜬다.
 - 모의 광고 0.5초, 모의 결제 0.3초(`mobile_platform.gd`의 `MOCK_*`). 데스크톱에서 보려면 `-- --mobile`.
 - 테스트 `res://tests/test_bm.tscn` → `ALL TESTS PASSED`, 캡처 `res://tests/bm_shots.tscn` → `.tmp_shots/bm/<화면>@<크기>.png`.
@@ -103,7 +103,7 @@
 ### 4.0 평소 모바일 웹 (2026-12-03, 원더 지시 "웹에서도 광고보기, VIP 등 보이게" → 결정 "모의로 실제처럼")
 
 평소 모바일 웹(`m/`, `?bm=test` 없음)에는 광고·결제 SDK가 없다. 지금은 **모의 광고·모의 결제로 실제처럼 동작**한다(`WEB_PREVIEW = "mock"`) — 상점의 매일 무료(캔 받기)·VIP·스타터 팩·캔 팩 5종·골드 교환, 결과창 `골드 2배 받기`, 레벨업 `보상 2배`, 캡슐 뽑기 `무료 뽑기`가 다 보이고, 누르면 0.5초(광고)·0.3초(결제) 뒤 보상이 **평소 저장에 들어간다**(첫 구매 2배·하루 횟수·VIP 효과도 평소 규칙대로). 공개 주소라 누구나 공짜로 재화를 얻고 랭킹에도 반영된다 — 원더가 알고 고른 것이다. 실제 결제로 오해하지 않게 상점 제목 아래에 `웹 체험판: 실제 결제·광고 없이 바로 받아요`(`BM_WEB_MOCK_NOTE`)를 늘 띄운다.
-동작은 `core/autoload/bm.gd`의 `WEB_PREVIEW` 한 곳이 정한다: `"mock"`(지금 — `mobile_platform.gd`의 `mock`이 웹에서 켜진다) · `"show"`(보여만 주고 누르면 "안드로이드 앱에서 이용할 수 있어요"(`BM_APP_ONLY`), 재화 지급 없음, `구매 복원` 숨김) · `"hide"`(예전처럼 숨기고 "준비 중"). 안드로이드·스팀·PC 웹 루트·`?bm=test`(따로 저장)는 이 값과 상관없다. 회귀 `res://tests/test_bm.tscn`의 `_test_showcase`.
+동작은 `core/autoload/bm.gd`의 `WEB_PREVIEW` 한 곳이 정한다: `"mock"`(지금 — `mobile_platform.gd`의 `mock`이 웹에서 켜진다) · `"show"`(보여만 주고 누르면 "안드로이드 앱에서 이용할 수 있어요"(`BM_APP_ONLY`), 재화 지급 없음) · `"hide"`(예전처럼 숨기고 "준비 중"). 안드로이드·스팀·PC 웹 루트·`?bm=test`(따로 저장)는 이 값과 상관없다. 회귀 `res://tests/test_bm.tscn`의 `_test_showcase`.
 
 ### 4.1 웹 확인 모드 (`?bm=test`, 2026-12-01)
 

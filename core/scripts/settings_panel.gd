@@ -71,7 +71,6 @@ var _main_rows: Array[Dictionary] = []  # {"node": Control, "h": float}
 var _links_row: Control  # 컨트롤러 · 키보드 줄 — 세로(모바일)에는 없다
 var _links: Array[Button] = []  # 컨트롤러 · 키보드 진입 버튼
 var _reset_btn: Button
-var _restore_btn: Button
 var _main_card_h := 0.0
 
 ## 일시정지 오버레이 — 딤 위에 제목 + [타이틀로][이어하기].
@@ -207,13 +206,6 @@ func _build_main_page() -> Control:
 			_show_page(to_page))
 		links.add_child(b)
 		_links.append(b)
-	# 구매 복원 — 결제가 있는 모바일에서만 같은 줄 셋째 칸에 선다.
-	_restore_btn = Button.new()
-	_restore_btn.text = tr("SET_RESTORE")
-	UiKit.btn_normal(_restore_btn, 22)
-	_restore_btn.pressed.connect(_on_restore)
-	links.add_child(_restore_btn)
-	_restore_btn.visible = false
 	# 점선 구분 + 게임 초기화 (타이틀 전용).
 	var divider := Control.new()
 	divider.position = Vector2(CARD_PAD, 0.0)
@@ -976,14 +968,12 @@ func open(on_title := true) -> void:
 	_sync_values()
 	_res_row.visible = on_title and _desktop()
 	_lang_row.visible = on_title
-	_restore_btn.visible = on_title and Bm.iap_on() and not Bm.showcase()
-	_restore_btn.text = tr("SET_RESTORE")
 	_touch_row.visible = on_title and vh > vw
 	_rules_row.visible = on_title and vh > vw
-	# 세로(모바일)에는 컨트롤러·키보드가 없다 — 구매 복원이 있으면 그 버튼만 남는다.
+	# 세로(모바일)에는 컨트롤러·키보드가 없다 — 줄째로 숨는다. (구매 복원 버튼은 2026-12-03 제거)
 	for b: Button in _links:
 		b.visible = vh <= vw
-	_links_row.visible = vh <= vw or _restore_btn.visible
+	_links_row.visible = vh <= vw
 	_layout_links()
 	_reset_btn.text = tr("SET_RESET")
 	_reset_btn.disabled = false
@@ -993,14 +983,12 @@ func open(on_title := true) -> void:
 	_show_page(PAGE_MAIN)
 
 
-## 컨트롤러 · 키보드 (· 구매 복원)을 한 줄에 고르게 편다.
+## 컨트롤러 · 키보드를 한 줄에 고르게 편다.
 func _layout_links() -> void:
 	var row: Array[Button] = []
 	for b: Button in _links:
 		if b.visible:
 			row.append(b)
-	if _restore_btn.visible:
-		row.append(_restore_btn)
 	var w: float = (_links[0].get_parent() as Control).size.x
 	if row.is_empty():
 		return
@@ -1008,17 +996,6 @@ func _layout_links() -> void:
 	for i in row.size():
 		row[i].position = Vector2(i * (bw + 30.0), 0.0)
 		row[i].size = Vector2(bw, 70.0)
-
-
-## 구매 복원 — 결과는 버튼 글자로 알린다 (다시 열면 원래대로).
-func _on_restore() -> void:
-	Sfx.play("click")
-	_restore_btn.disabled = true
-	_restore_btn.text = tr("SET_RESTORING")
-	var got: bool = await Bm.restore()
-	_restore_btn.disabled = false
-	_restore_btn.text = tr("SET_RESTORED" if got else "SET_RESTORE_NONE")
-	Sfx.play("record" if got else "error")
 
 
 var _reset_armed := false

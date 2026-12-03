@@ -363,19 +363,6 @@ func grant_starter_parts() -> void:
 				GameState.parts_owned[str(part.key)] = owned
 
 
-## 구매 복원 — 스토어에 남은 비소모성 구매를 되살린다. 되살린 것이 있으면 참.
-## 지금은 되살릴 상품이 없다: VIP는 30일 이용권(소모성)이라 기간이 저장에 남는다.
-func restore() -> bool:
-	if busy or not iap_on():
-		return false
-	busy = true
-	changed.emit()
-	await Platform.restore_purchases()
-	busy = false
-	changed.emit()
-	return false
-
-
 ## 골드 교환 (결제 아님) — 캔을 골드로. 준 골드 (0 = 캔이 모자란다).
 func exchange(idx: int) -> int:
 	var pair: Array = EXCHANGES[idx]

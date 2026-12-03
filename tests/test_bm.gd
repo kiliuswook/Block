@@ -335,7 +335,6 @@ func _test_vip_buy() -> void:
 	GameState.cans = 0
 	_chk(await Bm.buy("vip") and GameState.cans == 50 and GameState.vip_until == "2027-01-31"
 			and GameState.vip_buys == 2, "기간이 끝나면 다시 살 수 있다")
-	_chk(not await Bm.restore(), "VIP는 이용권이라 복원 대상이 아니다")
 	Bm.debug_day = "2026-12-01"
 
 
@@ -546,18 +545,12 @@ func _test_title() -> void:
 		t._odds.open(m)
 		_chk(t._odds.visible, "확률 팝업 %d" % m)
 		t._odds.close()
-	t._settings.open()
-	_chk(t._settings._restore_btn.visible, "설정에 구매 복원")
-	t._settings.close()
 	t._close_gacha()
 	_impl.mock = false
 	t._user_hud.plus_pressed.emit("cans")
 	_chk(not t._charge.visible and t._gacha.visible, "결제가 없으면 [+]는 상점")
 	t._refresh_gacha()
 	_chk(not t._free_btn.visible, "광고가 없으면 무료 뽑기가 숨는다")
-	t._settings.open()
-	_chk(not t._settings._restore_btn.visible, "결제가 없으면 복원 버튼이 숨는다")
-	t._settings.close()
 	t.queue_free()
 	await _test_mobile_shop()
 	# VIP — 타이틀 진입 때 하루 캔.
