@@ -331,6 +331,8 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `keycap_price(
 
 ### 4.9 나만의 캐릭터 (꾸미기)
 
+> **잠시 숨김 (2026-12-03 원더)**: `game_state.gd` `MYCAT_HIDDEN` = true. 캐릭터 화면의 `나만의 냥이` 탭, 캐릭터 목록(`all_cats()`), 슬롯 추가, 대표 캐릭터 설정에서 빠진다. 마이캣을 고르고 있던 세이브는 크림으로 돌아간다. 꾸미기 저장값(`cat_custom`·`parts_owned`·`custom_slots`)은 지우지 않으므로 거짓으로 바꾸면 그대로 돌아온다. 아래는 다시 켤 때의 동작이다.
+
 정의: `core/scripts/custom_cat.gd` (`PARTS`, `GROUPS`, `CHARS`), UI `core/scripts/cat_customizer.gd`.
 
 | 항목 | 값 |

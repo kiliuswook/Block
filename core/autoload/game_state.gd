@@ -244,6 +244,9 @@ const KEYCAP_CAN_BULK_PRICE := 9
 ## 캐릭터 페이지의 "+" 타일이 슬롯을 하나씩 연다 (UI 문서 20~21p).
 const MYCAT_ID := "mycat"
 const MYCAT_SLOT_MAX := 3
+## [잠시 숨김] 나만의 냥이 (2026-12-03 원더). 참이면 캐릭터 목록·탭·선택에서 커스텀 슬롯이
+## 빠진다. 세이브(cat_custom·parts_owned·custom_slots)는 그대로 두므로 거짓으로 바꾸면 돌아온다.
+const MYCAT_HIDDEN := true
 
 ## 파츠 상점 — 꾸미기 부위 옵션은 **기본적으로 잠겨 있고** 꾸미기 화면에서
 ## 골드로 바로 산다. 값은 옵션의 희귀도(r 0~3), 색은 한 값으로 고정.
@@ -1044,15 +1047,20 @@ func custom_cat_def(n: int) -> Dictionary:
 func all_cats() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for cat in CATS:
-		if not str(cat.get("char", "")) in CustomCat.LATER_CHARS:
-			out.append(cat)
+		if str(cat.get("char", "")) in CustomCat.LATER_CHARS:
+			continue
+		if MYCAT_HIDDEN and is_custom_cat(str(cat.id)):
+			continue
+		out.append(cat)
+	if MYCAT_HIDDEN:
+		return out
 	for n in range(2, custom_slots + 1):
 		out.append(custom_cat_def(n))
 	return out
 
 
 func can_add_custom_slot() -> bool:
-	return custom_slots < MYCAT_SLOT_MAX
+	return not MYCAT_HIDDEN and custom_slots < MYCAT_SLOT_MAX
 
 
 ## 새 커스텀 슬롯을 연다 — 새 슬롯 id를 돌려준다 ("" = 더 열 수 없음).
@@ -1275,7 +1283,7 @@ func is_unlocked(id: String) -> bool:
 
 
 func select_cat(id: String) -> void:
-	if not is_unlocked(id):
+	if not is_unlocked(id) or (MYCAT_HIDDEN and is_custom_cat(id)):
 		return
 	selected_cat = id
 	save_game()
@@ -1526,5 +1534,5 @@ func load_game(path := save_path()) -> void:
 		var known := false
 		for cat in CATS:
 			known = known or cat.id == selected_cat
-		if not known or not is_unlocked(selected_cat) or is_later_cat(selected_cat):
+		if not known or not is_unlocked(selected_cat) or is_later_cat(selected_cat) 				or (MYCAT_HIDDEN and is_custom_cat(selected_cat)):
 			selected_cat = "cream"

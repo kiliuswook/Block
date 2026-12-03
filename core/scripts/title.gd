@@ -2810,7 +2810,8 @@ func _build_character_page() -> void:
 	var body_r := _char_body_rect()
 	var tab_y := body_r.position.y - CHAR_TAB_H
 	var tab_w := (body_r.size.x - 40.0 - CHAR_TAB_GAP) / 2.0
-	for i in 2:
+	# 나만의 냥이를 잠시 숨기면(GameState.MYCAT_HIDDEN) "나만의 냥이" 탭을 짓지 않는다.
+	for i in (1 if GameState.MYCAT_HIDDEN else 2):
 		var t := Button.new()
 		t.text = tr("CHAR_TAB_NORMAL") if i == 0 else tr("CHAR_TAB_MINE")
 		t.position = Vector2(body_r.position.x + 20.0 + i * (tab_w + CHAR_TAB_GAP), tab_y)
@@ -3123,6 +3124,8 @@ func _first_unlocked(id: String) -> String:
 
 ## 탭 전환 — 탭 1로 가면 첫 커스텀 슬롯을, 탭 0으로 가면 좌석 냥이(또는 첫 냥이)를 펼친다.
 func _set_char_tab(i: int) -> void:
+	if GameState.MYCAT_HIDDEN:
+		i = 0
 	if i == 1:
 		if not GameState.is_custom_cat(_char_view):
 			_char_view = GameState.custom_slot_id(1)
