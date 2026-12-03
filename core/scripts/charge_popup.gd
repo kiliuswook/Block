@@ -129,7 +129,7 @@ func _build_daily(y: float) -> float:
 		UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), UiKit.PANEL, 16)
 		UiKit.can_icon(ci, Vector2(56.0, h / 2.0), 60.0)
 		var room := w - 330.0 - 120.0
-		UiKit.text(ci, tr("BM_DAILY_CAN"), Vector2(104.0, 42.0), 26, UiKit.TEXT, true, 0, room)
+		UiKit.text(ci, tr("BM_DAILY_CAN").format({"n": Bm.daily_cans()}), Vector2(104.0, 42.0), 26, UiKit.TEXT, true, 0, room)
 		UiKit.text(ci, tr("BM_TODAY").format({"n": Bm.ad_used(Bm.DAILY_CAN),
 				"max": Bm.ad_cap(Bm.DAILY_CAN)}), Vector2(104.0, 72.0), 18, UiKit.MUTED,
 				false, 0, room))
@@ -139,7 +139,7 @@ func _build_daily(y: float) -> float:
 	if Bm.ad_left(Bm.DAILY_CAN) <= 0:
 		BmUi.set_ad_button(b, tr("BM_GOT_TODAY"), "", "", BmUi.DONE)
 	else:
-		BmUi.set_ad_button(b, tr("BM_GET_CAN"), "can", "+%d" % Bm.DAILY_CANS,
+		BmUi.set_ad_button(b, tr("BM_GET_CAN"), "can", "+%d" % Bm.daily_cans(),
 				BmUi.READY if Bm.ad_ready(Bm.DAILY_CAN) else BmUi.WAIT, not Bm.vip_on())
 	b.pressed.connect(_on_daily)
 	_body.add_child(b)
@@ -187,7 +187,7 @@ func _build_offer(r: Rect2, sku: String) -> void:
 		_buy_button(at, sku)
 
 
-## VIP 혜택 한 줄 — 기간 · 바로 캔 · 출석 캔.
+## VIP 혜택 한 줄 — 기간 · 바로 캔 · 매일 캔(광고 없이 10).
 func _vip_desc() -> String:
 	return tr("BM_VIP_DESC").format({"d": Bm.VIP_DAYS, "n": int(Bm.PRODUCTS[Bm.VIP].cans),
 			"m": Bm.VIP_DAILY_CANS})

@@ -306,7 +306,6 @@ var last_daily: String = ""  # date the daily first-run double-gold was claimed
 ## VIP (30일 이용권) — 판정은 Bm.vip_active(). 구독이 아니라 살 때마다 30일.
 var vip_until: String = ""  # 이용 마지막 날 (로컬 날짜, 이 날까지 포함). "" = 산 적 없음
 var vip_buys: int = 0  # VIP를 산 횟수 — 0이면 첫 결제 50% 할인
-var vip_day: String = ""  # VIP 출석 캔을 마지막으로 받은 날
 var ad_counts: Dictionary = {}  # 오늘 받은 광고 보상 {"day": "2026-12-01", "<자리 id>": n}
 var iap_first: Array = []  # 첫 구매 보너스를 이미 받은 캔 팩 sku
 var starter_bought: bool = false
@@ -1326,7 +1325,6 @@ func save_dict() -> Dictionary:
 		"gacha_intro_day": gacha_intro_day,
 		"vip_until": vip_until,
 		"vip_buys": vip_buys,
-		"vip_day": vip_day,
 		"ad_counts": ad_counts,
 		"iap_first": iap_first,
 		"starter_bought": starter_bought,
@@ -1478,9 +1476,6 @@ func load_game(path := save_path()) -> void:
 		if until > vip_until:
 			vip_until = until
 		vip_buys = maxi(vip_buys, int(data.get("vip_buys", 0)))
-		var vday := str(data.get("vip_day", ""))
-		if vday > vip_day:
-			vip_day = vday
 		starter_bought = bool(data.get("starter_bought", false)) or starter_bought
 		var firsts: Variant = data.get("iap_first", [])
 		if firsts is Array:

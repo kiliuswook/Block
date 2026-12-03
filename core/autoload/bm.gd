@@ -26,7 +26,7 @@ const STARTER := "starter"
 const VIP := "vip"
 const VIP_FIRST := "vip_first"  # 첫 결제 50% 할인 — 스토어에는 값이 다른 상품으로 따로 올린다
 const VIP_DAYS := 30  # 산 날 다음 날부터 30일 (산 날은 덤)
-const VIP_DAILY_CANS := 10  # 이용 중 매일 출석 캔
+const VIP_DAILY_CANS := 10  # 이용 중에는 상점 `매일 캔`이 광고 없이 이만큼 (보통은 DAILY_CANS)
 ## krw는 모의 결제의 가격표 — 실제 가격은 스토어(Platform.price_text)가 준다.
 const PRODUCTS := {
 	"cans_10": {"name": "BM_CANS_10", "krw": 1200, "cans": 10, "bonus": 0},
@@ -259,23 +259,19 @@ func claim_free_gacha() -> Array:
 	return pull
 
 
-## 상점 `캔 1개 받기`.
+## 상점 `매일 캔`으로 지금 받는 캔 수 — 보통 1(광고), VIP는 광고 없이 10.
+func daily_cans() -> int:
+	return VIP_DAILY_CANS if vip_on() else DAILY_CANS
+
+
+## 상점 `매일 캔 받기` — 하루 한 번. VIP는 광고 없이 10개.
 func claim_daily_can() -> int:
+	var n := daily_cans()
 	if not await _earn(DAILY_CAN):
 		return 0
-	GameState.add_cans(DAILY_CANS)
+	GameState.add_cans(n)
 	changed.emit()
-	return DAILY_CANS
-
-
-## VIP 출석 캔 — 이용 중이면 그날 첫 타이틀 진입 때 자동 (산 날은 없다). 준 캔 수.
-func vip_daily_can() -> int:
-	if not vip_on() or GameState.vip_day >= today():
-		return 0
-	GameState.vip_day = today()
-	GameState.add_cans(VIP_DAILY_CANS)
-	changed.emit()
-	return VIP_DAILY_CANS
+	return n
 
 
 # --- 결제 -----------------------------------------------------------------------
@@ -343,7 +339,6 @@ func _grant(sku: String) -> void:
 	if sku == VIP or sku == VIP_FIRST:
 		GameState.vip_until = day_after(today(), VIP_DAYS)
 		GameState.vip_buys += 1
-		GameState.vip_day = today()  # 출석 캔은 다음 날부터
 	elif sku == STARTER:
 		GameState.starter_bought = true
 		GameState.gold += int(p.gold)  # 산 골드는 누적 획득(업적)에 넣지 않는다

@@ -219,7 +219,6 @@ var _dev: Control
 var _charge: Control  # 충전 팝업 (모바일 BM)
 var _odds: Control  # 뽑기 확률 팝업
 var _free_btn: Button  # 랜덤 열 무료 뽑기 (광고)
-var _vip_cans := 0  # 방금 자동으로 받은 VIP 하루 캔 — 스플래시가 걷히면 알린다
 var _replay_viewer: Control
 
 
@@ -280,7 +279,6 @@ func _ready() -> void:
 		_refresh_currency())
 	_set_splash(true)
 	Sfx.play_bgm("title")
-	_vip_cans = Bm.vip_daily_can()  # VIP — 그날 첫 타이틀 진입 때 하루 캔
 
 
 ## 스테이지 모드 설명줄에 최고 기록을 얹는다.
@@ -311,9 +309,6 @@ func _build_settings() -> void:
 ## 로고 화면 ↔ 메뉴. 스플래시 동안은 메뉴·HUD를 감추고 로고만 그린다.
 func _set_splash(on: bool) -> void:
 	_splash = on
-	if not on and _vip_cans > 0:
-		_show_toast(tr("BM_VIP_DAILY").format({"n": _vip_cans}), CREAM)
-		_vip_cans = 0
 	for n: Control in _menu_nodes:
 		if is_instance_valid(n):
 			n.visible = not on
