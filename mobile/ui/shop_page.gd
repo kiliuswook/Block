@@ -10,6 +10,12 @@ const HEAD_H := 188.0
 const PAD := 32.0
 const SEC_H := 58.0
 const SCALE_LIMIT := 1.5
+## VIP 대표 카드 — 상점에서 가장 강조하는 상품이라 맨 위에 크게 선다 (2026-12-03 원더).
+const VIP_H := 372.0
+const VIP_FACE := Color("7448f0")
+const VIP_FACE_LIGHT := Color("9a6bff")
+const VIP_DEEP := Color("4425a8")
+const VIP_GOLD := Color("ffd84a")
 
 var _bg: Control
 var _scroll: ScrollContainer
@@ -18,6 +24,7 @@ var _k := 1.0
 var _gold_y := 0.0  # 골드 교환 절이 시작하는 자리 (본문 좌표)
 var _toast: Label
 var _toast_tw: Tween
+var _vip_plate: Control  # VIP 대표 카드 (반짝이를 매 프레임 다시 그린다)
 ## 로비 탭 안에 담길 때(docs/systems/lobby.md): 본문 카드의 위·아래 y. 제목·뒤로가기는 없다
 ## (탭 이름이 제목이고, 페이지는 닫히지 않는다). 음수 = 예전처럼 전체 화면 페이지.
 var lobby_top := -1.0
@@ -114,6 +121,8 @@ func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부
 func _process(_delta: float) -> void:
 	if is_visible_in_tree():
 		_bg.queue_redraw()
+		if is_instance_valid(_vip_plate):
+			_vip_plate.queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -158,13 +167,14 @@ func _rebuild() -> void:
 	_clear_body()
 	var y := 0.0
 	var w := _body.size.x
+	if Bm.iap_on():  # VIP 가 맨 위 대표 상품 — 절 제목 없이 큰 카드 한 장
+		_build_vip_hero(Rect2(0.0, y + 4.0, w, VIP_H))
+		y += 4.0 + VIP_H + GAP + 4.0
 	if Bm.ads_on() or Bm.vip_on():
 		y = _build_daily(_section(y, "SHOP_SEC_FREE"))
 	if Bm.iap_on():
-		y = _section(y + 6.0, "SHOP_SEC_PICK")
-		_build_offer(Rect2(0.0, y, w, 150.0), Bm.VIP)
-		y += 150.0 + GAP
 		if Bm.on_sale(Bm.STARTER):
+			y = _section(y + 6.0, "SHOP_SEC_PICK")
 			_build_offer(Rect2(0.0, y, w, 150.0), Bm.STARTER)
 			y += 150.0 + GAP
 		y = _section(y + 6.0, "SHOP_SEC_CANS")
@@ -203,3 +213,95 @@ func _build_soon(y: float) -> float:
 	_text_label(Rect2(146.0, y + 24.0, w - 170.0, 44.0), tr("SHOP_SOON"), 28, UiKit.TEXT, true)
 	_text_label(Rect2(146.0, y + 72.0, w - 170.0, 66.0), tr("SHOP_SOON_DESC"), 22, UiKit.MUTED)
 	return y + h + GAP
+
+
+# --- VIP 대표 카드 -----------------------------------------------------------------
+
+
+## 보라 바탕 + 잉크 테 + 아래 두께, 왼쪽 위 왕관 · 금색 `VIP` · 오른쪽 위 `추천 상품` 리본 ·
+## 바로 받는 캔 알약 · 혜택 설명 · 카드 폭을 다 쓰는 노란 가격 버튼 (산 뒤에는 `이용 중`).
+func _build_vip_hero(r: Rect2) -> void:
+	var p: Dictionary = Bm.PRODUCTS[Bm.VIP]
+	var w := r.size.x
+	var face_h := r.size.y - 10.0
+	_plate(r, func(ci: Control) -> void:
+		UiKit.round_rect(ci, Rect2(0.0, 10.0, w, face_h), VIP_DEEP, 30)
+		UiKit.round_rect_outline(ci, Rect2(0.0, 0.0, w, face_h), VIP_FACE, 30, 5)
+		# 위쪽 밝은 띠 + 반짝이
+		UiKit.round_rect(ci, Rect2(5.0, 5.0, w - 10.0, 150.0), Color(VIP_FACE_LIGHT, 0.55), 25)
+		var t := Time.get_ticks_msec() / 1000.0
+		var spots := [Vector2(0.44, 0.13), Vector2(0.57, 0.36), Vector2(0.9, 0.5),
+				Vector2(0.36, 0.42), Vector2(0.73, 0.1), Vector2(0.06, 0.52)]
+		for i in spots.size():
+			var a := 0.35 + 0.35 * sin(t * 2.2 + i * 1.7)
+			_spark(ci, Vector2(spots[i].x * w, spots[i].y * face_h), 9.0 + (i % 3) * 4.0,
+					Color(1, 1, 1, a))
+		_crown(ci, Vector2(86.0, 82.0), 112.0)
+		# VIP
+		var f := UiKit.font_black()
+		var nfs := UiKit.fit_size(f, tr(str(p.name)), w - 160.0 - 250.0, 92)  # 긴 번역
+		var at := Vector2(160.0, 118.0)
+		ci.draw_string_outline(f, at + Vector2(0.0, 5.0), tr(str(p.name)),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, 14, UiKit.INK)
+		ci.draw_string_outline(f, at, tr(str(p.name)), HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, 14,
+				UiKit.INK)
+		ci.draw_string(f, at, tr(str(p.name)), HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, VIP_GOLD)
+		# 오른쪽 위 리본 + 바로 받는 캔
+		var tag := tr("SHOP_SEC_PICK")
+		var fs := UiKit.fit_size(UiKit.font_bold(), tag, 200.0, 24)
+		var tw := UiKit.text_width(tag, fs, true) + 36.0
+		UiKit.pill(ci, tag, Vector2(w - 24.0 - tw, 22.0), 46.0, fs, UiKit.WHITE, UiKit.RED, true,
+				18.0, 3)
+		var num := "+%d" % int(p.cans)
+		var nw := UiKit.text_width(num, 38, true)
+		var chip := Rect2(w - 24.0 - nw - 92.0, 80.0, nw + 92.0, 64.0)
+		UiKit.round_rect_outline(ci, chip, UiKit.WHITE, 32, 3)
+		UiKit.can_icon(ci, Vector2(chip.position.x + 40.0, chip.get_center().y), 50.0)
+		UiKit.text(ci, num, Vector2(chip.position.x + 72.0, chip.position.y + 46.0), 38,
+				UiKit.TEXT, true))
+	var hero: Control = _body.get_child(_body.get_child_count() - 1)
+	_vip_plate = hero
+	_text_label(Rect2(r.position + Vector2(30.0, 156.0), Vector2(w - 60.0, 88.0)),
+			tr("BM_VIP_DESC").format({"n": int(p.cans)}), 24, UiKit.WHITE, true)
+	var at := Rect2(r.position + Vector2(26.0, face_h - 26.0 - 8.0 - 72.0), Vector2(w - 52.0, 72.0))
+	var b: Button
+	if GameState.vip:
+		b = _buy_button(at, "")
+		b.text = tr("BM_VIP_ON")
+		b.disabled = true
+	else:
+		b = _buy_button(at, Bm.VIP)
+	var was_off := b.disabled
+	UiKit.style_button(b, UiKit.YELLOW, UiKit.YELLOW_DEEP, UiKit.BTN_TEXT, 38, 22, true, 4, 8)
+	b.add_theme_font_override("font", UiKit.font_extra())
+	b.disabled = was_off
+
+
+## 왕관 — 금색 몸 + 잉크 테 + 보석 셋.
+func _crown(ci: CanvasItem, c: Vector2, s: float) -> void:
+	var h := s * 0.5
+	var pts := PackedVector2Array([c + Vector2(-h, h * 0.62), c + Vector2(-h * 1.04, -h * 0.5),
+			c + Vector2(-h * 0.48, h * 0.02), c + Vector2(0.0, -h * 0.86),
+			c + Vector2(h * 0.48, h * 0.02), c + Vector2(h * 1.04, -h * 0.5),
+			c + Vector2(h, h * 0.62)])
+	var shadow := PackedVector2Array()
+	for q in pts:
+		shadow.append(q + Vector2(0.0, 6.0))
+	ci.draw_colored_polygon(shadow, UiKit.INK)
+	ci.draw_colored_polygon(pts, VIP_GOLD)
+	ci.draw_polyline(pts + PackedVector2Array([pts[0]]), UiKit.INK, 5.0, true)
+	var band := Rect2(c + Vector2(-h, h * 0.34), Vector2(h * 2.0, h * 0.3))
+	ci.draw_rect(band, Color("f5a800"))
+	ci.draw_rect(band, UiKit.INK, false, 5.0)
+	for i in 3:
+		var tip: Vector2 = [pts[1], pts[3], pts[5]][i]
+		ci.draw_circle(tip, s * 0.085, UiKit.INK)
+		ci.draw_circle(tip, s * 0.05, [UiKit.RED, UiKit.CYAN, UiKit.RED][i])
+
+
+## 네 갈래 반짝이.
+func _spark(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 8:
+		pts.append(c + Vector2.from_angle(i * PI / 4.0) * (r if i % 2 == 0 else r * 0.28))
+	ci.draw_colored_polygon(pts, col)
