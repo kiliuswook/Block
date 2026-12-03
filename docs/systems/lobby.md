@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-03 |
+| 최종 수정일 | 2026-12-04 |
 | 게임 버전 | 0.1.0 |
 | 적용 | 모바일 세로 타이틀만 (`mobile/ui/title_mobile.gd`). PC·가로(태블릿 웹)는 예전 메뉴 그대로 |
 | 코드 | `mobile/ui/title_mobile.gd`(조립·흐름) · `mobile/ui/lobby_pager.gd`(넘기기) · `mobile/ui/lobby_tabs.gd`(탭 바) · `core/scripts/drag_scroll.gd`(`yield_horizontal`) · `mobile/ui/shop_page.gd`(`lobby_top`/`lobby_bottom`) |
@@ -26,10 +26,10 @@
 
 | 탭 | 번호 | 내용 | 그림 (탭 아이콘) | 알림 점 |
 |---|---|---|---|---|
-| 상점 | 0 | 상점 페이지(`shop_page.gd`) — 제목·뒤로가기 없이 위 바 아래 14 ~ 탭 바 위 24 | 빨간 쇼핑백 + 발바닥 + 코인 (`tab_shop.png`) | 오늘 무료 캔을 아직 안 받았다 (`Bm.offered(DAILY_CAN)`) |
-| 캐릭터 | 1 | 캐릭터 페이지 — 늘 펼쳐 두고 **타일을 누르면 바로 데리고 나갈 냥이**(`_pick_seat` 늘 참) | 주황 줄무늬 냥이 얼굴 (`tab_chars.png`) | 없음 |
-| 플레이 | 2 | 업적 알약 · 무대 냥이(누르면 캐릭터 탭) · 모드 버튼 두 장(`스테이지 모드` · `무한의 계단`, 누르면 바로 시작, 버튼 안에 그 모드 최고 기록) | 고양이 귀 달린 초록 ▶ 버튼 (`tab_play.png`) | 없음 |
-| 뽑기 | 3 | 캡슐 뽑기 페이지 — 화면 이름(`GACHA_TITLE`)과 뒤로가기는 뺐다(탭 이름이 대신) | 빨간 캡슐 뽑기 기계 (`tab_gacha.png`) | 오늘 무료 뽑기가 남았다 (`Bm.offered(FREE_GACHA)` + 뽑을 냥이 있음) |
+| 상점 | 0 | 상점 페이지(`shop_page.gd`) — 제목·뒤로가기 없이 위 바 아래 14 ~ 탭 바 위 24 | 빨간 쇼핑백에서 크림 냥이가 내다봄 (`tab_shop.png`) | 오늘 무료 캔을 아직 안 받았다 (`Bm.offered(DAILY_CAN)`) |
+| 캐릭터 | 1 | 캐릭터 페이지 — 늘 펼쳐 두고 **타일을 누르면 바로 데리고 나갈 냥이**(`_pick_seat` 늘 참) | 치즈 냥이 + 뒤에 크림·까망 (`tab_chars.png`) | 없음 |
+| 플레이 | 2 | 업적 알약 · 무대 냥이(누르면 캐릭터 탭) · 모드 버튼 두 장(`스테이지 모드` · `무한의 계단`, 누르면 바로 시작, 버튼 안에 그 모드 최고 기록) | 냥이 몸 모양(귀·앞발) 초록 블록에 ▶ (`tab_play.png`) | 없음 |
+| 뽑기 | 3 | 캡슐 뽑기 페이지 — 화면 이름(`GACHA_TITLE`)과 뒤로가기는 뺐다(탭 이름이 대신) | 고양이 귀 달린 빨간 캡슐 기계 (`tab_gacha.png`) | 오늘 무료 뽑기가 남았다 (`Bm.offered(FREE_GACHA)` + 뽑을 냥이 있음) |
 
 - **처음 탭 = 플레이.** 스플래시를 넘기면 플레이 탭, **판을 마치고 돌아와도 늘 플레이 탭**(씬을 새로 열면 2번으로 시작).
 - **스플래시(로고 · Press to play)는 앱을 켜고 처음 한 번만.** 판을 마치고 타이틀로 돌아오면(결과 창 `타이틀로` · 일시정지 `타이틀로` · Esc) 스플래시 없이 곧바로 로비 플레이 탭이 뜬다(2026-12-03 원더 "게임이 종료되면 메인 화면으로 돌아오게"). `title_mobile.gd`의 `static var _splash_seen` — 씬이 다시 열려도 앱이 켜져 있는 동안 남는다. 예전에는 돌아올 때마다 스플래시가 다시 떠서 한 번 더 눌러야 로비였다. 결과 창 `다시 하기`는 그대로 타이틀을 거치지 않고 같은 모드를 바로 다시 시작한다.
@@ -114,7 +114,26 @@
 - `res://tests/test_bm.tscn` — [+]가 상점 탭으로.
 - 캡처 `res://tests/title_menu_shots.tscn` → `.tmp_shots/title_menu/lobby_sheet_<가로>x<세로>.png`(네 탭 + 넘기는 중간), `settings_*` · `modes_*` · `quit_*`.
 
-## 9. 탭 아이콘 그림 (힉스필드, 2026-12-03)
+## 9. 탭 아이콘 그림 (힉스필드)
+
+### 9.1 지금 그림 — 냥이 그림체 (2차, 2026-12-04)
+
+원더 지시 "하단 상점, 캐릭터, 플레이, 뽑기 UI가 게임 톤이랑 맞지 않는다. 캐릭터 디자인을 참고해서 컨셉을 맞춰라". 1차 그림은 광택·그라데이션·갈색 선·둥근 얼굴이라 냥이(납작한 색, 굵은 검은 선, 네모 몸, 점 눈, 분홍 발바닥)와 달랐다. 냥이 그림 4장(치즈 1단계 · 선장 4단계 · 크림 1단계 · 까망 3단계)을 한 장에 모아 참고 그림으로 넣고 다시 뽑았다.
+
+| 파일 | 내용 | job id |
+|---|---|---|
+| `shared/assets/ui/tab_shop.png` | 발바닥이 찍힌 빨간 쇼핑백에서 크림 냥이가 앞발을 걸치고 내다본다 | 49aecdd0-f6ec-48a7-92cf-19d67b3d7e37 |
+| `shared/assets/ui/tab_chars.png` | 앞에 치즈 냥이, 뒤 양쪽에 크림·까망(선글라스) | 913a6aaa-c82e-4e61-be78-21435e810b13 |
+| `shared/assets/ui/tab_play.png` | 냥이 몸 모양(귀 둘 · 분홍 발바닥 앞발 둘)의 초록 블록 가운데 크림색 ▶ | e74391b9-9809-466a-a65e-b05b23696b85 |
+| `shared/assets/ui/tab_gacha.png` | 뚜껑에 고양이 귀가 달린 빨간 캡슐 기계, 통 안 캡슐 하나에 냥이 얼굴 | bb3bf3ef-38a7-4d69-a662-42429a90837d |
+
+- 모델 `gpt_image_2_5`, `aspect_ratio` 1:1, `quality` medium, 참고 그림 1장(`image_references`, media id c1b617a3-a09b-495a-81b1-30c0a25c0ee1). 4장, 장당 0.5크레딧 = **2크레딧** (생성 전 잔량 2384.7).
+- 공통 프롬프트 꼬리: `Drawn in exactly the same art style as the reference cats: completely flat solid colors, no gradients, no gloss, no highlights, no 3D shading, one uniform thick pure black outline. Centered, fills most of the frame, entire object inside the frame with margin, plain pure white background, no text, no shadow.` 앞부분은 위 표의 내용을 영어로 적었다(전문은 원본 폴더의 이 문서 기록으로 대신한다).
+- 원본 1024 PNG 와 자르기 스크립트: `E:\WonderWheel\Games\CatTrisrt_src	ab_icons_hf2\`(`*_raw.png`, `cut.py`, 저장소 밖). 상점·플레이는 투명 배경으로 나와 둘레의 옅은 빛 번짐(알파 120 이하)을 지웠고, 캐릭터·뽑기는 흰 배경을 테두리에서부터 지웠다. 256×256 투명 PNG, 여백 4%.
+- 그리기: `_draw_tab_icon()`이 아이콘 칸 크기 그대로 그린다(1차는 6% 키웠는데, 2차 그림은 칸을 꽉 채워 키우면 탭 이름을 덮는다).
+- 탭 바의 색·노란 판·글자는 그대로다.
+
+### 9.2 예전 그림 (1차, 2026-12-03 — 지금은 쓰지 않음)
 
 원더 지시 "하단 탭 아이콘은 아트 컨셉에 맞게 힉스필드로 생성해서 적용". 기존 UI 그림(`can.png` · `gift.png`)과 같은 결 — 납작한 만화 아이콘, 굵은 짙은 갈색 외곽선(`#2c1b17` = `UiKit.INK`), 밝은 색, 단순한 명암 + 흰 하이라이트.
 

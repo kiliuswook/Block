@@ -729,10 +729,12 @@ func tab_badge(kind: String) -> bool:
 
 func _draw_tab_icon(ci: CanvasItem, kind: String, r: Rect2) -> void:
 	# 탭 아이콘 넷은 힉스필드로 만든 그림 (shared/assets/ui/tab_<kind>.png, 256 정사각 투명) —
+	# 냥이 그림체(납작한 색 · 검은 굵은 선 · 네모 몸)에 맞춘 2차 그림이다 (2026-12-04).
 	# 생성 기록은 docs/systems/lobby.md 9절. 그림이 없으면 예전 조합 그림으로.
 	var t := UiKit.tex("tab_%s.png" % kind)
 	if t != null:
-		ci.draw_texture_rect(t, r.grow(r.size.x * 0.06), false)
+		# 그림이 칸을 꽉 채운다 — 키우면 아래 탭 이름을 덮는다.
+		ci.draw_texture_rect(t, r, false)
 		return
 	match kind:
 		"shop":
