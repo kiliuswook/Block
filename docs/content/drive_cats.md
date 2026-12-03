@@ -8,6 +8,7 @@
 | 그림 | `shared/assets/cats/charNN_t0~t3.png` + `gray/` (완성 렌더만, 파츠 레이어 없음) |
 | 원본 | `리소스/drive_chars/NN_<Name>.png`, 07~16번 새 그림은 `리소스/drive_chars/alt/NN_<Name>.png` (`.gdignore` — 게임에 안 들어간다) |
 | 변환 | `python tools/import_drive_cats.py [번호 ...]` → 점검 그림 `.tmp_shots/drive_cats_sheet.png` |
+| 단계 파츠 | 1순위 14종(08·10·11·13·17·22·24·26·27·28·33·34·38·44)은 **1단계 몸 + 단계 파츠**로 다시 만든 그림이다 → 아래 "단계 파츠" 절, `python tools/stage_parts.py` |
 
 구글 드라이브 캐릭터 작업 폴더의 **"확정"** 폴더(01~50번)에서 가져왔다(2026-12-02). 01~16번은 이미 게임에 있는
 냥이(크림~음메)와 같은 캐릭터라 빼고, **17~50번 34종**만 넣었다.
@@ -85,6 +86,17 @@
 ## 변환 방법
 
 흰 배경 시트라 테두리에 닿은 밝은 영역을 배경으로 지우고(외곽선이 닫혀 있어 몸 안의 흰색은 남는다), 가장 큰 연결 성분 네 개를 단계 1~4로, 그 세로 범위 안의 작은 조각(장식)은 가까운 판에 붙이고, 제목·라벨 글자는 버린다. 몸통 폭·발 위치를 `import_gen_cats.py`와 같은 방식(`body_fit`)으로 재서 기존 캔버스(278×293 + 사방 72px)에 맞춘다. 34종 × 4단계 모두 캔버스 안에 들어온다(잘림 없음). 새로 뽑은 뒤엔 `--import` → `.import`의 `mipmaps/generate=true` 확인.
+
+## 단계 파츠 (1단계 몸 + 파츠, 2026-12-03)
+
+드라이브 그림은 단계마다 따로 그린 4장이라 **단계가 오를 때 몸·얼굴·발이 미묘하게 달라졌다**(원더 지적). 그래서 출시 1순위 중 드라이브 그림을 쓰는 14종(08 선장 · 10 그림자 · 11 팔레트 · 13 왕자 · 17 단서 · 22 락스타 · 24 붕대 · 26 새싹 · 27 삐빅 · 28 드라큘 · 33 온천 · 34 기사 · 38 매표 · 44 도토리)을 다시 만들었다. 01~06번은 원래 파츠를 겹친 그림이라 해당 없다.
+
+- **규칙**: 1단계 그림(`charNN_t0`)이 모든 단계의 기본 몸이다. 2단계 = 몸 + 파츠1(머리 소품), 3단계 = + 파츠2(든 것·가슴 장식), 4단계 = + 파츠3(꼬리, 몸 **뒤**에 깐다). 그래서 몸·얼굴은 네 단계가 픽셀까지 같고 파츠만 늘어난다.
+- **파츠 파일**: `리소스/drive_chars/stage_parts/charNN_part1~3.png`(게임 캔버스 422×437과 같은 크기·좌표의 투명 PNG). `python tools/stage_parts.py [번호 ...]`가 `shared/assets/cats/charNN_t1~t3.png` + `gray/`를 다시 만든다. **`import_drive_cats.py`를 다시 돌리면 t1~t3이 단계별 원본으로 돌아가니 그 뒤에 `stage_parts.py`를 꼭 다시 돌릴 것.**
+- **파츠를 만든 방법**: 확정 4단계 그림을 힉스필드(GPT Image 2.5, quality medium, 1k, 1:1, 4단계 그림을 2배로 키워 1024 흰 판 가운데)에 넣고 파츠마다 "이것만 남기고 나머지는 마젠타 #FF00FF로 지워라, 자리·크기 그대로"로 한 장씩 뽑았다(냥이 14종 × 3 = 42장, 시험 1장 포함 43장 · 장당 0.5크레딧). 뽑은 그림은 자리가 거의 그대로라(어긋남 0~2px) 원본과 색이 맞는 픽셀만 남겨 모양 마스크로 쓰고, **그 자리의 확정 그림 픽셀을 오려** 파츠로 삼았다 — 그림 자체는 확정본 그대로다. 마스크 안에서도 1단계 몸과 거의 같은 픽셀은 빼서 몸이 두 번 겹치지 않게 했다. 힉스필드가 엉뚱한 부위를 남긴 두 장(22 기타, 34 투구)과 얼룩진 한 장(11 팔레트)은 손으로 그린 다각형 범위로 대신 잘랐다.
+- 프롬프트 틀: `Edit this image: keep ONLY <파츠 설명>, exactly as it is (same position, same size, same colors and black outline). Erase everything else - the cat's body, head, face, ears, paws, other accessories and the white background - and replace it with solid flat magenta #FF00FF. Where other things covered it, leave magenta. Do not redraw, move or resize it.` 파츠 설명은 냥이마다 "the black pirate hat with the white skull"처럼 그 소품을 적었다. 힉스필드 원본(1024 PNG 42장)은 저장소에 넣지 않았다(약 34MB).
+- 알려진 차이: 3단계 이상에서 손에 든 소품 아래 몸 모양은 1단계 몸이라 원래 단계 그림과 소품 가장자리가 1~2px 다를 수 있다. 22 락스타는 기타 끈의 왼쪽 위 끝이 조금 짧다.
+- 2·3순위 30종(업데이트 예정)은 아직 단계별 원본 그대로다 — 업데이트 때 같은 방법으로 만든다.
 
 ## 겹쳐서 뺀 것 / 남은 일
 

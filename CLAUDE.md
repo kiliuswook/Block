@@ -112,6 +112,7 @@ Godot 4.6 (2D) 게임 프로젝트. 구덩이에 빠진 큐브 고양이가 테�
 > - **완성 렌더만 있다** — 원본 `리소스/drive_chars/NN_<Name>.png`(흰 배경, 한 장에 4단계 가로, `.gdignore`)를 `python tools/import_drive_cats.py [번호 ...]`가 배경을 지우고 판마다 몸통을 기존 캔버스에 맞춰 `shared/assets/cats/charNN_tT.png` + `gray/`로 만든다(점검 그림 `.tmp_shots/drive_cats_sheet.png`). 38~45번 원본은 단계+파츠가 한 장이라 위쪽만 쓴다(`CROP_TOP`). 새로 뽑은 뒤엔 `--import` → `.import`의 `mipmaps/generate=true` 확인
 > - **파츠 레이어가 없다** — `CustomCat.CHARS`의 항목은 `BLANK_CHAR` 파츠에 몸·귀 색만 바꾼 것이고 `tiers`가 비어 있다. 그래서 나만의 캐릭터 꾸미기 재료가 되지 않는다(`is_layered()`가 거짓이라 프리셋·파츠 출처에서 빠진다)
 > - 능력치는 특성별 가안(`docs/content/drive_cats.md` 표)
+> - **단계 그림 = 1단계 몸 + 단계 파츠 (2026-12-03)**: 1순위 14종(08·10·11·13·17·22·24·26·27·28·33·34·38·44)의 `t1~t3`은 `t0` 위에 `리소스/drive_chars/stage_parts/charNN_part1~3.png`(머리 → 든 것 → 꼬리, 꼬리는 몸 뒤)를 얹어 `python tools/stage_parts.py`가 만든다. `import_drive_cats.py`를 다시 돌린 뒤엔 꼭 `stage_parts.py`도 다시 돌릴 것. 방법은 `docs/content/drive_cats.md` "단계 파츠"
 
 > ## 🎁 히든 파츠 (꾸미기 전용 파츠 세트, 2026-09-10)
 >
