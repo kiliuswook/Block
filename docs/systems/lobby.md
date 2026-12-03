@@ -5,7 +5,7 @@
 | 최종 수정일 | 2026-12-04 |
 | 게임 버전 | 0.1.0 |
 | 적용 | 모바일 세로 타이틀만 (`mobile/ui/title_mobile.gd`). PC·가로(태블릿 웹)는 예전 메뉴 그대로 |
-| 코드 | `mobile/ui/title_mobile.gd`(조립·흐름) · `mobile/ui/lobby_pager.gd`(넘기기) · `mobile/ui/lobby_tabs.gd`(탭 바) · `core/scripts/drag_scroll.gd`(`yield_horizontal`) · `mobile/ui/shop_page.gd`(`lobby_top`/`lobby_bottom`) |
+| 코드 | `mobile/ui/title_mobile.gd`(조립·흐름) · `mobile/ui/lobby_pager.gd`(넘기기) · `mobile/ui/lobby_tabs.gd`(탭 바) · `mobile/ui/battle_soon.gd`(대전 준비중) · `core/scripts/drag_scroll.gd`(`yield_horizontal`) · `mobile/ui/shop_page.gd`(`lobby_top`/`lobby_bottom`) |
 
 2026-12-03 원더 지시: 모바일 대전 게임에서 흔한 로비 구조(위 프로필·재화 고정, 아래 페이지 탭, 좌우로 밀어서 페이지 이동)를 그대로 쓴다. 구조와 조작만 따르고 그림·아이콘은 캣트리스 UI 키트와 기존 에셋을 쓴다.
 
@@ -16,7 +16,7 @@
 │ 위 고정 바 (안전 여백 + 176)  │ 프로필 카드(연필=닉네임) · 코인·캔 [+] · 설정 톱니
 ├──────────────────────────────┤
 │                              │
-│  페이지 4장이 가로로 나란히     │ 상점 | 캐릭터 | 플레이 | 뽑기
+│  페이지 5장이 가로로 나란히     │ 상점 | 캐릭터 | 플레이 | 대전 | 뽑기
 │  (지금 보는 1장 + 넘기는 중 2장) │
 │                              │
 ├──────────────────────────────┤
@@ -29,7 +29,8 @@
 | 상점 | 0 | 상점 페이지(`shop_page.gd`) — 제목·뒤로가기 없이 위 바 아래 14 ~ 탭 바 위 24 | 빨간 쇼핑백에서 크림 냥이가 내다봄 (`tab_shop.png`) | 오늘 무료 캔을 아직 안 받았다 (`Bm.offered(DAILY_CAN)`) |
 | 캐릭터 | 1 | 캐릭터 페이지 — 늘 펼쳐 두고 **타일을 누르면 바로 데리고 나갈 냥이**(`_pick_seat` 늘 참) | 치즈 냥이 + 뒤에 크림·까망 (`tab_chars.png`) | 없음 |
 | 플레이 | 2 | 업적 알약 · 무대 냥이(누르면 캐릭터 탭) · 모드 버튼 두 장(`스테이지 모드` · `무한의 계단`, 누르면 바로 시작, 버튼 안에 그 모드 최고 기록) | 냥이 몸 모양(귀·앞발) 초록 블록에 ▶ (`tab_play.png`) | 없음 |
-| 뽑기 | 3 | 캡슐 뽑기 페이지 — 화면 이름(`GACHA_TITLE`)과 뒤로가기는 뺐다(탭 이름이 대신) | 고양이 귀 달린 빨간 캡슐 기계 (`tab_gacha.png`) | 오늘 무료 뽑기가 남았다 (`Bm.offered(FREE_GACHA)` + 뽑을 냥이 있음) |
+| 대전 | 3 | **준비중 안내만** (2026-12-04) — 10절. 누를 것 없음 | 트로피를 사이에 두고 마주 본 치즈·까망 냥이 (`tab_battle.png`) | 없음 |
+| 뽑기 | 4 | 캡슐 뽑기 페이지 — 화면 이름(`GACHA_TITLE`)과 뒤로가기는 뺐다(탭 이름이 대신) | 고양이 귀 달린 빨간 캡슐 기계 (`tab_gacha.png`) | 오늘 무료 뽑기가 남았다 (`Bm.offered(FREE_GACHA)` + 뽑을 냥이 있음) |
 
 - **처음 탭 = 플레이.** 스플래시를 넘기면 플레이 탭, **판을 마치고 돌아와도 늘 플레이 탭**(씬을 새로 열면 2번으로 시작).
 - **스플래시(로고 · Press to play)는 앱을 켜고 처음 한 번만.** 판을 마치고 타이틀로 돌아오면(결과 창 `타이틀로` · 일시정지 `타이틀로` · Esc) 스플래시 없이 곧바로 로비 플레이 탭이 뜬다(2026-12-03 원더 "게임이 종료되면 메인 화면으로 돌아오게"). `title_mobile.gd`의 `static var _splash_seen` — 씬이 다시 열려도 앱이 켜져 있는 동안 남는다. 예전에는 돌아올 때마다 스플래시가 다시 떠서 한 번 더 눌러야 로비였다. 결과 창 `다시 하기`는 그대로 타이틀을 거치지 않고 같은 모드를 바로 다시 시작한다.
@@ -109,7 +110,7 @@
 
 ## 8. 점검
 
-- 회귀 `res://tests/test_mobile_layout.tscn`(창 필요)의 `_test_title_menu` — 1080×1920 · 1080×2400 · 1800×2160 · 1200×1920 × 안전 여백 0 / 위 110·아래 60: 처음 탭이 플레이, 위 바는 노치 아래까지 덮고 탭 바는 화면 아래 끝, 프로필·재화·톱니는 위 바 안에서 서로 안 겹침, 플레이 탭의 모드 버튼 두 장·냥이·알약이 두 바 사이에서 안 겹침, 상점 카드·캐릭터 본문(탭 줄은 숨김)·뽑기 열이 두 바 사이, 탭 넷을 누르면 그 페이지(보이는 슬롯은 하나), 가로로 끌면 이웃 페이지(끄는 동안 플레이 버튼이 눌리지 않음), 상점 목록을 세로로 끌면 페이지 그대로, 알림 점, 뒤로(플레이로 → 종료 확인), 냥이 = 캐릭터 탭, 톱니 = 설정(두 바 숨김), 알약 = 업적.
+- 회귀 `res://tests/test_mobile_layout.tscn`(창 필요)의 `_test_title_menu` — 1080×1920 · 1080×2400 · 1800×2160 · 1200×1920 × 안전 여백 0 / 위 110·아래 60: 처음 탭이 플레이, 위 바는 노치 아래까지 덮고 탭 바는 화면 아래 끝, 프로필·재화·톱니는 위 바 안에서 서로 안 겹침, 플레이 탭의 모드 버튼 두 장·냥이·알약이 두 바 사이에서 안 겹침, 상점 카드·캐릭터 본문(탭 줄은 숨김)·뽑기 열·대전 안내가 두 바 사이, 탭 다섯을 누르면 그 페이지(보이는 슬롯은 하나), 가로로 끌면 이웃 페이지(대전 ↔ 플레이)(끄는 동안 플레이 버튼이 눌리지 않음), 상점 목록을 세로로 끌면 페이지 그대로, 알림 점, 뒤로(플레이로 → 종료 확인), 냥이 = 캐릭터 탭, 톱니 = 설정(두 바 숨김), 알약 = 업적.
 - 같은 테스트 맨 앞: 처음 연 타이틀은 스플래시, 두 번째로 연 타이틀(판 뒤 복귀)은 스플래시 없이 플레이 탭.
 - `res://tests/test_bm.tscn` — [+]가 상점 탭으로.
 - 캡처 `res://tests/title_menu_shots.tscn` → `.tmp_shots/title_menu/lobby_sheet_<가로>x<세로>.png`(네 탭 + 넘기는 중간), `settings_*` · `modes_*` · `quit_*`.
@@ -148,3 +149,31 @@
 - 5장 생성, 장당 0.5크레딧 = **2.5크레딧** (남은 크레딧 2391.2). 플레이는 첫 장(블록 더미를 밟는 냥이 앞발, job 98f9af2c-1f39-44a5-b9a5-b568898ad375)이 팔이 그림 밖으로 잘려 작게 보면 무엇인지 흐려서 ▶ 버튼으로 다시 뽑았다.
 - 공통 프롬프트 꼬리: `Flat cartoon game icon style, thick dark brown outline (#2c1b17), bright saturated colors, simple soft cel shading with a small white highlight, chunky readable silhouette, centered, fills most of the frame, plain pure white background, no text.` 앞부분: 상점 `a cute red shopping bag with cream handles and a small cream cat paw print on the front, one gold coin peeking out` · 캐릭터 `a cute round orange tabby cat face, front view, big friendly eyes, pink nose, small smile, triangular ears with pink insides` (+ `no body`) · 플레이 `a chunky round bright green play button with a big cream-white play triangle in the middle, two small orange cat ears on top of the circle, a tiny yellow sparkle. Entire object fully inside the frame with margin.` · 뽑기 `a cute small capsule toy vending machine (gacha machine), red base with a round coin knob, clear glass dome filled with colorful round capsules (yellow, blue, pink, green)`.
 - 그리기: `title_mobile.gd` `_draw_tab_icon()`이 `UiKit.tex("tab_<kind>.png")`를 아이콘 칸보다 6% 크게 그린다(86 → 지금 탭 112). 그림이 없으면 예전 조합 그림. **캐릭터 탭은 이제 데리고 나갈 냥이 얼굴이 아니라 고정 그림**이다.
+
+## 10. 대전 탭 — 준비중 (2026-12-04)
+
+원더 지시: "하단에 멀티모드 탭만 추가. 일부 정보만 보여주고 준비중으로 표시. 대전 모드는 2명에서 최대 6명이 동시에 플레이, 개인마다 트로피 점수와 등급, 멀티플레이로 점수를 올리고 보상을 받는 모드. 이름은 꼭 멀티모드가 아니어도 된다."
+
+**지금 있는 것은 탭과 안내 화면뿐이다. 대전 자체(매칭·규칙·트로피 계산·보상)는 만들지 않았다.**
+
+| 항목 | 값 |
+|---|---|
+| 탭 이름 | `대전` / Battle (`LOBBY_TAB_BATTLE`). 화면 제목 `냥이 대전` / Cat Battle (`BATTLE_TITLE`). 이름은 Claude 가 정했다(원더 확인 전) |
+| 자리 | 플레이와 뽑기 사이 (`TAB_BATTLE` = 3, 뽑기는 4 로 밀림). 처음 탭은 그대로 플레이 |
+| 화면 (`mobile/ui/battle_soon.gd`) | 위에서 아래로: 그림(`battle_hero.png`, 430) · 제목 · 노란 `준비중` 알약(`BATTLE_SOON`) · 흰 안내 카드 세 줄 · 등급 줄(메달 다섯). 전체 960×1512, 화면이 낮으면 통째로 줄여 두 바 사이 가운데에 둔다 |
+| 안내 세 줄 | `2~6명이 동시에 대전` — 최대 6명이 한 판에서 함께 겨뤄요 / `트로피 점수와 등급` — 저마다 트로피 점수와 등급이 있어요 / `점수를 올리고 보상 받기` — 대전으로 점수를 올리면 보상을 받아요 (`BATTLE_INFO_*`) |
+| 등급 줄 | 브론즈 › 실버 › 골드 › 다이아 › 챔피언 (`BATTLE_TIER_1`~`5`). **자리값이다** — 등급 수·이름·점수 구간·보상은 대전을 만들 때 정한다 |
+| 조작 | 버튼 없음. 좌우 넘기기와 탭만. 알림 점 없음 |
+| 확정된 기획 (원더) | 2~6명 동시 플레이 · 개인 트로피 점수 · 등급 · 대전으로 점수를 올리고 보상 |
+| 미정 | 대전 규칙(같은 판인지, 방해가 있는지), 매칭, 트로피 증감, 등급 구간, 보상 내용, 서버 |
+
+그림: 힉스필드 `gpt_image_2_5` · 1:1 · medium · 참고 그림은 9.1 과 같은 냥이 4장(media id c1b617a3-a09b-495a-81b1-30c0a25c0ee1). 2장 뽑아(장당 0.5크레딧 = **1크레딧**, 남은 크레딧 2381.7) 첫 장을 썼다.
+
+| job id | 내용 | 쓰임 |
+|---|---|---|
+| 4096fe0a-dd12-496d-9b70-a9eaf1d81ce4 | 금 트로피(발바닥 무늬)를 사이에 두고 치즈 냥이(왼쪽)와 까망 냥이(오른쪽)가 앞발을 올리고 마주 본다 | `tab_battle.png`(256) · `battle_hero.png`(640) |
+| a89f62c8-6da6-4692-a55a-2d0bb052e38f | 고양이 귀 달린 금 트로피 + 엇갈린 주황·파랑 깃발 | 쓰지 않음 (냥이가 없어 다른 탭과 결이 다름) |
+
+프롬프트 앞부분(첫 장): `A single mobile game tab icon meaning 'versus battle': a golden trophy cup with two handles and a small cat paw print on its front, and on each side of the trophy one square cat from the reference facing each other with determined happy faces (the orange striped square cat on the left, the black-and-white square cat on the right), each resting one round white paw with pink toe pads on the trophy.` + 9.1 의 공통 꼬리. 원본은 `art_src/tab_icons_hf/v2/battle_a_raw.png`·`battle_b_raw.png`(저장소 밖), 자르기는 같은 폴더 `cut.py` 의 `cut()`.
+
+캡처: `tests/mobile_shots.tscn -- --only=battle`.

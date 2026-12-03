@@ -1,7 +1,7 @@
 extends "res://core/scripts/title.gd"
 ## 모바일 타이틀 — core 타이틀을 상속, 세로 화면(1080×1920) 레이아웃.
 ## 세로 화면은 **로비**다 (docs/systems/lobby.md, 2026-12-03): 위 고정 바(프로필 · 재화 · 설정 톱니) +
-## 아래 탭 바(상점 · 캐릭터 · 플레이 · 뽑기) + 가운데 네 페이지를 좌우로 넘긴다.
+## 아래 탭 바(상점 · 캐릭터 · 플레이 · 대전 · 뽑기) + 가운데 다섯 페이지를 좌우로 넘긴다.
 ## 가로(태블릿 웹)는 예전 core 메뉴 그대로.
 
 
@@ -19,8 +19,10 @@ var _shop: Control  # 상점 (로비 첫 탭 · 재화 [+])
 const TAB_SHOP := 0
 const TAB_CHARS := 1
 const TAB_PLAY := 2  # 처음 · 판을 마치고 돌아올 때 늘 여기
-const TAB_GACHA := 3
-const TAB_KINDS: Array[String] = ["shop", "chars", "play", "gacha"]
+const TAB_BATTLE := 3  # 대전 — 아직 준비중 안내만 (battle_soon.gd)
+const TAB_GACHA := 4
+const TAB_KINDS: Array[String] = ["shop", "chars", "play", "battle", "gacha"]
+const BATTLE_SOON := preload("res://mobile/ui/battle_soon.gd")
 const TOP_H := 176.0  # 위 고정 바 높이 (안전 여백 아래) — Lv 카드(40~158) + 18
 const LOBBY_DROP := 2.0  # 페이지 본문이 위 바 바로 아래(PAGE_HEAD_H + 이 값)에서 시작
 const BAR_BLUE := Color("2f86bd")
@@ -38,6 +40,7 @@ const HUD_MARGIN_R := 24.0  # user_hud 와 같은 오른쪽 여백
 var _lobby := false  # 세로 화면 = 로비
 var _pager: Control  # LobbyPager
 var _tabs: Control  # LobbyTabs
+var _battle: Control  # 대전 탭 준비중 안내
 var _topbar: Control
 var _endless_btn: Button  # 무한의 계단 바로 시작 (_play_btn = 스테이지 모드)
 var _mode_faces: Array[Control] = []
@@ -475,7 +478,15 @@ func _build_lobby() -> void:
 			if n is Button and (n as Button).text == "DEV":
 				_reparent(n, play)
 				n.position = Vector2(vw - 24.0 - n.size.x, _lobby_top() + PILL_GAP + 14.0)
-	# 3 뽑기
+	# 3 대전 — 준비중 안내 (누를 것 없음)
+	_battle = BATTLE_SOON.new()
+	_battle.name = "BattleSoon"
+	_battle.view = Vector2(vw, vh)
+	_battle.top = _lobby_top()
+	_battle.bottom = _lobby_bottom()
+	_pager.slots[TAB_BATTLE].add_child(_battle)
+	_flow_bgs.append(_battle)
+	# 4 뽑기
 	_reparent(_gacha, _pager.slots[TAB_GACHA])
 	(_gacha.get_meta("back") as Control).visible = false
 	_refresh_gacha()
@@ -494,7 +505,7 @@ func _build_lobby() -> void:
 	_tabs.name = "TabBar"
 	_tabs.kinds = TAB_KINDS
 	_tabs.labels.assign([tr("MENU_BTN_STORE"), tr("LOBBY_TAB_CHARS"), tr("MENU_PLAY"),
-			tr("LOBBY_TAB_GACHA")])
+			tr("LOBBY_TAB_BATTLE"), tr("LOBBY_TAB_GACHA")])
 	_tabs.badge = tab_badge
 	_tabs.draw_icon = _draw_tab_icon
 	_tabs.bottom_inset = sa.y
@@ -541,6 +552,8 @@ func _on_lobby_page(i: int) -> void:
 			_refresh_seats()
 			for f in _mode_faces:
 				f.queue_redraw()
+		TAB_BATTLE:
+			_battle.queue_redraw()
 		TAB_GACHA:
 			_refresh_gacha()
 	_tabs.queue_redraw()

@@ -255,6 +255,11 @@ func _test_title_menu() -> void:
 			var ch: Rect2 = t._char_body.get_global_rect()
 			_check(tag + ": character tab row hidden", not t._char_tabs[0].is_visible_in_tree())
 			_check(tag + ": character page between the bars (%s)" % ch, body.grow(1.0).encloses(ch))
+			t._lobby_goto(t.TAB_BATTLE, false)
+			await _frames(3)
+			var bt: Rect2 = t._battle.content_rect()
+			_check(tag + ": battle page between the bars (%s)" % bt, body.grow(1.0).encloses(bt)
+					and bt.size.x <= vp.x)
 			t._lobby_goto(t.TAB_GACHA, false)
 			await _frames(3)
 			for c: Dictionary in t._gacha_cols:
@@ -265,7 +270,7 @@ func _test_title_menu() -> void:
 						gr = gr.merge(b.get_global_rect())
 					_check(tag + ": gacha between the bars (%s)" % gr, body.grow(1.0).encloses(gr))
 			# 탭을 누르면 그 페이지로.
-			for i in 4:
+			for i in t.TAB_KINDS.size():
 				var at: Vector2 = t._tabs.tab_rect(i).get_center() + tab_r.position
 				_mouse(at, true)
 				await _frames(1)
@@ -275,7 +280,9 @@ func _test_title_menu() -> void:
 						and absf(t._pager.position_pages() - i) < 0.01)
 				_check("%s: tab %d only its page drawn" % [tag, i],
 						t._pager.slots.filter(func(s: Control) -> bool: return s.visible).size() == 1)
-			# 가로로 끌면 이웃으로 (뽑기 → 플레이 → 뽑기).
+			# 가로로 끌면 이웃으로 (대전 → 플레이 → 대전).
+			t._lobby_goto(t.TAB_BATTLE, false)
+			await _frames(3)
 			var mid := body.get_center()
 			await _mouse_drag(mid, Vector2(vp.x * 0.45, 0.0))
 			await get_tree().create_timer(0.35).timeout
@@ -283,7 +290,7 @@ func _test_title_menu() -> void:
 			_check(tag + ": swipe does not press play-page buttons", not t._modes.visible)
 			await _mouse_drag(mid + Vector2(0.0, -80.0), Vector2(-vp.x * 0.45, 0.0))
 			await get_tree().create_timer(0.35).timeout
-			_check(tag + ": swipe left goes to gacha", t._pager.page == t.TAB_GACHA)
+			_check(tag + ": swipe left goes to battle", t._pager.page == t.TAB_BATTLE)
 			# 세로로 끌면 목록만 — 페이지는 그대로.
 			t._lobby_goto(t.TAB_SHOP, false)
 			await _frames(3)

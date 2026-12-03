@@ -90,6 +90,9 @@ func _run_all() -> void:
 			i._customizer._cur = 5
 			i._customizer._refresh()
 			i._customizer._pick("eyes", 12))
+	await _shot(T, "battle", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false))
 	await _shot(T, "gacha", func(i: Node) -> void: i._open_gacha())
 	await _shot(T, "gacha_sel", func(i: Node) -> void:
 			i._open_gacha()
