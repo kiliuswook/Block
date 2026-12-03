@@ -8,7 +8,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
 	await get_tree().process_frame
 	var gold_before := GameState.gold
-	var caps_before: Dictionary = GameState.keycaps.duplicate(true)
+	var caps_before: Dictionary = GameState.copies.duplicate(true)
 	# --- PC(가로 1920×1080) ---
 	await _capture("res://core/scenes/title.tscn", OUT + "/title_ranks_alltime.png",
 			func(inst: Node) -> void:
@@ -19,13 +19,13 @@ func _ready() -> void:
 	await _capture("res://core/scenes/title.tscn", OUT + "/title_gacha_result.png",
 			func(inst: Node) -> void:
 				inst._open_gacha()
-				inst._gacha_n[0] = GameState.KEYCAP_GACHA_MAX
+				inst._gacha_n[0] = GameState.GACHA_MAX
 				inst._on_gacha(0)
 				inst._pull_t = 99.0
 				inst._process(0.0)
 				inst._gacha_tray.queue_redraw())
 	GameState.gold = gold_before
-	GameState.keycaps = caps_before
+	GameState.copies = caps_before
 	GameState.save_game()
 	await _capture("res://core/scenes/title.tscn", OUT + "/title_dev_cheats.png",
 			func(inst: Node) -> void:
@@ -86,20 +86,20 @@ func _ready() -> void:
 	await _capture(T, OUT + "/m_title_gacha_pull.png",
 			func(inst: Node) -> void:
 				inst._open_gacha()
-				inst._gacha_n[0] = GameState.KEYCAP_GACHA_MAX
+				inst._gacha_n[0] = GameState.GACHA_MAX
 				inst._on_gacha(0)
 				inst._pull_t = 1.15
 				inst._gacha_tray.queue_redraw())
 	await _capture(T, OUT + "/m_title_gacha_result.png",
 			func(inst: Node) -> void:
 				inst._open_gacha()
-				inst._gacha_n[0] = GameState.KEYCAP_GACHA_MAX
+				inst._gacha_n[0] = GameState.GACHA_MAX
 				inst._on_gacha(0)
 				inst._pull_t = 99.0
 				inst._process(0.0)
 				inst._gacha_tray.queue_redraw())
 	GameState.gold = gold_before
-	GameState.keycaps = caps_before
+	GameState.copies = caps_before
 	GameState.save_game()
 	await _capture(T, OUT + "/m_unlock_char.png",
 			func(inst: Node) -> void:

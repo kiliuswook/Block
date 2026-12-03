@@ -9,7 +9,7 @@ signal lines_changed(total_lines: int)
 signal level_changed(new_level: int)
 signal height_changed(new_height: int)
 signal next_piece_changed(piece_type: String)
-signal keycap_collected(cat_id: String, letter: String, count: int)  # 캐릭터별 키캡 적립
+signal cat_collected(cat_id: String, count: int)  # 캡슐에서 냥이 한 마리 적립 (count = 모은 마리 수)
 # Classic (arcade B-type): a level's board opens, its line goal ticks, and the
 # shutter finishes paying out the empty-row bonus.
 signal classic_level_started(level: int, quota: int, garbage: int)

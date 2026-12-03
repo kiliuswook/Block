@@ -248,13 +248,13 @@ func vip_levelup2x(gold: int) -> int:
 	return gold
 
 
-## 상점 랜덤 열 `무료 뽑기` — 뽑은 결과 (draw_keycaps와 같은 형식, 빈 배열 = 못 받음).
+## 상점 랜덤 열 `무료 뽑기` — 뽑은 결과 (draw_cats와 같은 형식, 빈 배열 = 못 받음).
 func claim_free_gacha() -> Array:
 	if GameState.gacha_capacity(GameState.GACHA_RANDOM) <= 0:
 		return []
 	if not await _earn(FREE_GACHA):
 		return []
-	var pull := GameState.draw_keycaps(1, GameState.GACHA_RANDOM, true)
+	var pull := GameState.draw_cats(1, GameState.GACHA_RANDOM, true)
 	changed.emit()
 	return pull
 

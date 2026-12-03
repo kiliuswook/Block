@@ -23,10 +23,10 @@ func _ready() -> void:
 	await get_tree().process_frame
 	GameState.gold = 9999
 	GameState.cans = 99
-	GameState.keycaps = {}
+	GameState.copies = {}
 	var kind := str(_args.get("case", "one"))
 	if kind.contains("lucky"):
-		GameState.keycaps = _almost()
+		GameState.copies = _almost()
 	var t: Node = (load("res://mobile/ui/title_mobile.tscn" if portrait
 			else "res://core/scenes/title.tscn") as PackedScene).instantiate()
 	get_tree().root.add_child(t)
@@ -63,19 +63,11 @@ func _ready() -> void:
 
 func _almost() -> Dictionary:
 	var out := {}
-	for id: String in ["space", "baker", "cow"]:
-		var d := {}
-		for i in 25:
-			d[char(65 + i)] = 1
-		out[id] = d
-	# 나머지는 만렙 근처로 보내 랜덤 풀에서 빼낸다 — 세 마리 중에서만 나온다.
-	for cat: Dictionary in GameState.keycap_cats():
-		if out.has(str(cat.id)):
-			continue
-		var d := {}
-		for i in 26:
-			d[char(65 + i)] = 4
-		out[str(cat.id)] = d
+	# 세 마리는 2단계까지 한 마리 남음 — 나머지는 만렙으로 보내 랜덤 풀에서 뺀다.
+	for cat: Dictionary in GameState.design_cats():
+		var id := str(cat.id)
+		out[id] = GameState.copies_for(id, 1, GameState.GRADE_COPIES[1] - 1) \
+				if id in ["space", "baker", "cow"] else GameState.copies_for(id, GameState.GRADE_MAX)
 	return out
 
 

@@ -13,11 +13,8 @@ func _ready() -> void:
 	var caps := {}
 	# 크림(무료) + 신규 넷을 서로 다른 등급으로 — 나머지는 잠김이라 목록에 없어야 한다.
 	for pair: Array in [["cream", 4], ["baker", 4], ["pirate", 2], ["ninja", 4], ["cow", 1]]:
-		var d := {}
-		for j in 26:
-			d[char(65 + j)] = int(pair[1])
-		caps[str(pair[0])] = d
-	GameState.keycaps = caps
+		caps[str(pair[0])] = GameState.copies_for(str(pair[0]), int(pair[1]))
+	GameState.copies = caps
 	GameState.cat_custom.erase("mycat")
 	await _shot("title_mycat_preset.png", "")
 	await _shot("title_mycat_preset_baker.png", "char07")

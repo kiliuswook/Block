@@ -49,7 +49,7 @@ func _reset() -> void:
 	GameState.starter_bought = false
 	GameState.install_day = "2026-12-01"
 	GameState.parts_owned = {}
-	GameState.keycaps = {}
+	GameState.copies = {}
 	_impl.mock = true
 	_impl.mock_result = true
 	_impl.mock_ready = true
@@ -222,7 +222,7 @@ func _test_caps() -> void:
 	for i in 3:
 		_chk((await Bm.claim_free_gacha()).size() == 1, "무료 뽑기 %d번째" % (i + 1))
 	_chk((await Bm.claim_free_gacha()).is_empty(), "무료 뽑기는 하루 3번")
-	_chk(GameState.gold == 800 and GameState.keycap_total() == 3, "무료 뽑기는 골드를 안 쓴다")
+	_chk(GameState.gold == 800 and GameState.cat_copies() == 4, "무료 뽑기는 골드를 안 쓴다")
 	_chk(await Bm.claim_daily_can() == 1 and await Bm.claim_daily_can() == 0
 			and GameState.cans == 1, "하루 캔은 하루 1번")
 	for i in 12:

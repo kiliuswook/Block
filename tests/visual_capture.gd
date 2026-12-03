@@ -52,17 +52,17 @@ func _ready() -> void:
 	# 10연차 캡슐이 굴러 나오는 중간 프레임. 뽑기는 진짜 저장을 건드리므로
 	# 지갑·키캡을 스냅샷 떠 두고 캡처가 끝나면 그대로 되돌린다.
 	var gold_before := GameState.gold
-	var caps_before: Dictionary = GameState.keycaps.duplicate(true)
+	var caps_before: Dictionary = GameState.copies.duplicate(true)
 	GameState.gold = 9999
 	await _capture("res://core/scenes/title.tscn", OUT + "/title_gacha_pull.png",
 			func(inst: Node) -> void:
 				inst._open_gacha()
-				inst._gacha_n[0] = GameState.KEYCAP_GACHA_MAX
+				inst._gacha_n[0] = GameState.GACHA_MAX
 				inst._on_gacha(0)
 				inst._pull_t = 1.15
 				inst._gacha_tray.queue_redraw())
 	GameState.gold = gold_before
-	GameState.keycaps = caps_before
+	GameState.copies = caps_before
 	GameState.save_game()
 	# 키캡 한 바퀴를 채웠을 때 뜨는 해금 안내 — 캐릭터 합류판과 파츠 단계판.
 	await _capture("res://core/scenes/title.tscn", OUT + "/title_unlock_char.png",
@@ -80,9 +80,9 @@ func _ready() -> void:
 				inst._open_unlock())
 	# 실제 뽑기 → 캡슐 연출 → 해금 안내까지 이어지는지 (전 냥이가 Z 한 장만 남은 상태).
 	gold_before = GameState.gold
-	caps_before = GameState.keycaps.duplicate(true)
+	caps_before = GameState.copies.duplicate(true)
 	GameState.gold = 9999
-	GameState.keycaps = _almost_full_keycaps()
+	GameState.copies = _almost_full_keycaps()
 	await _capture("res://core/scenes/title.tscn", OUT + "/title_unlock_flow.png",
 			func(inst: Node) -> void:
 				inst._open_gacha()
@@ -91,7 +91,7 @@ func _ready() -> void:
 				inst._pull_t = 99.0  # 캡슐 연출을 끝까지 돌린 셈 치고
 				inst._process(0.0))
 	GameState.gold = gold_before
-	GameState.keycaps = caps_before
+	GameState.copies = caps_before
 	GameState.save_game()
 	# 세로 화면에서도 팝업이 자리를 지키는지 (모바일은 상점도 세로다).
 	await _capture("res://mobile/ui/title_mobile.tscn", OUT + "/m_unlock_parts.png",
@@ -113,17 +113,15 @@ func _ready() -> void:
 					inst._dev.open()
 					inst._dev._tab = 1
 					inst._dev._rebuild())
-	var saved_caps: Dictionary = GameState.keycaps.duplicate()
+	var saved_caps: Dictionary = GameState.copies.duplicate()
 	# 업적 화면은 모바일에만 있다 (스팀은 오버레이가 대신한다).
 	await _capture("res://mobile/ui/title_mobile.tscn", OUT + "/m_title_achv.png",
 			func(inst: Node) -> void: inst._open_achv())
-	GameState.keycaps = _demo_keycaps()
-	await _capture("res://core/scenes/title.tscn", OUT + "/title_keycaps.png",
-			func(inst: Node) -> void: inst._open_keycap_dex("cheese"))
+	GameState.copies = _demo_keycaps()
 	# 보상 열: 등급별로 그 단계 파츠를 입은 모습이 칩마다 달라야 한다.
 	await _capture("res://core/scenes/title.tscn", OUT + "/title_char_rewards.png",
 			func(inst: Node) -> void: _view_cat(inst, "cream"))
-	GameState.keycaps = saved_caps
+	GameState.copies = saved_caps
 	# 유니크 냥이 — 키캡 게이지가 은빛이고 "캔 뽑기 전용" 안내가 붙는다.
 	await _capture("res://core/scenes/title.tscn", OUT + "/title_char_unique.png",
 			func(inst: Node) -> void: _view_cat(inst, "wizard"))
@@ -275,10 +273,6 @@ func _ready() -> void:
 			func(inst: Node) -> void: inst._open_gacha())
 	await _capture("res://mobile/ui/title_mobile.tscn", OUT + "/m_title_pick.png",
 			func(inst: Node) -> void: inst._open_chars())
-	GameState.keycaps = _demo_keycaps()
-	await _capture("res://mobile/ui/title_mobile.tscn", OUT + "/m_title_keycaps.png",
-			func(inst: Node) -> void: inst._open_keycap_dex("cheese"))
-	GameState.keycaps = saved_caps
 	await _capture("res://mobile/ui/title_mobile.tscn", OUT + "/m_title_customizer.png",
 			func(inst: Node) -> void: _view_cat(inst, "mycat"))
 	GameState.mode = GameState.MODE_ENDLESS
@@ -473,25 +467,20 @@ func _capture(scene_path: String, out: String, setup: Callable = Callable()) -> 
 	await get_tree().process_frame
 
 
-## 캡처용 더미 수집 상태: 냥이마다 다른 진행도 (일부는 해금, 일부는 잠김).
-## 모든 냥이가 Z 한 글자만 남은 상태 — 아무 키캡이나 뽑으면 등급이 오른다.
+## 모든 냥이가 2단계까지 한 마리 남은 상태 — 아무 냥이나 뽑으면 단계가 오른다.
 func _almost_full_keycaps() -> Dictionary:
 	var out := {}
-	for cat in GameState.CATS:
-		var d := {}
-		for j in 25:
-			d[char(65 + j)] = 1
-		out[str(cat.id)] = d
+	for cat in GameState.design_cats():
+		out[str(cat.id)] = GameState.copies_for(str(cat.id), 1, GameState.GRADE_COPIES[1] - 1)
 	return out
 
 
+## 캡처용 더미 수집 상태: 냥이마다 다른 진행도 (앞쪽은 높은 단계, 뒤로 갈수록 적게, 일부는 잠김).
 func _demo_keycaps() -> Dictionary:
 	var out := {}
-	for i in GameState.CATS.size():
-		var d := {}
-		# 0번은 전체 2바퀴, 뒤로 갈수록 적게 — 도감/등급 표시를 한눈에 본다.
-		var letters := maxi(3, 26 - i * 5)
-		for j in letters:
-			d[char(65 + j)] = 2 if i == 0 else 1
-		out[str(GameState.CATS[i].id)] = d
+	var cats := GameState.design_cats()
+	for i in cats.size():
+		var n := maxi(0, 30 - i * 4)
+		if n > 0:
+			out[str(cats[i].id)] = n
 	return out

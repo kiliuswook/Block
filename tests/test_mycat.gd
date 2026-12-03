@@ -18,9 +18,9 @@ func _ready() -> void:
 	_check(GameState.is_custom_cat("mycat"), "mycat is the custom slot")
 	_check(not GameState.is_custom_cat("cream"), "design cats are not custom slots")
 	_check(GameState.is_unlocked("mycat"), "mycat is available from the start")
-	# 미출시 냥이(CustomCat.LATER_CHARS)도 키캡 풀에서 빠진다.
-	_check(GameState.keycap_cats().size() == GameState.CATS.size() - 1 - CustomCat.LATER_CHARS.size(),
-			"mycat is out of the keycap pool")
+	# 미출시 냥이(CustomCat.LATER_CHARS)도 캡슐 풀에서 빠진다.
+	_check(GameState.design_cats().size() == GameState.CATS.size() - 1 - CustomCat.LATER_CHARS.size(),
+			"mycat is out of the capsule pool")
 	_check(GameState.cat_id_for_char("char01") == "cream", "char01 maps to cream")
 	_check(GameState.cat_id_for_char("custom") == "", "the blank body has no owner")
 
@@ -41,7 +41,7 @@ func _ready() -> void:
 			'"none" is always open')
 
 	# 해금 판정 — 냥이의 파츠는 그 냥이를 획득하면 열리고, 파츠 전용만 산다
-	GameState.keycaps = {}
+	GameState.copies = {}
 	_check(GameState.part_free("eyes", _idx("eyes", "oval")),
 			"the blank body's own parts are free")
 	_check(GameState.part_free("head", _idx("head", "none")),
@@ -57,13 +57,13 @@ func _ready() -> void:
 	var hint := GameState.part_unlock_hint("face", _idx("face", "sunglasses"))
 	_check(str(hint.get("cat", "")) == "black", "the hint names the owner cat")
 	# 주인 냥이를 데려오면(등급 1) 그 냥이의 파츠가 단계와 상관없이 전부 열린다.
-	GameState.keycaps["black"] = _one_ring()
+	GameState.copies["black"] = 1
 	_check(GameState.cat_grade("black") == 1, "black is recruited")
 	_check(GameState.part_unlocked("eyes", iris), "its eyes open")
 	_check(GameState.part_unlocked("face", _idx("face", "sunglasses")),
 			"even its later-tier parts open on recruit")
 	# 크림(무료 냥이)의 파츠는 처음부터 열려 있다.
-	GameState.keycaps = {}
+	GameState.copies = {}
 	var cream_open := 0
 	for k: String in ["eyes", "ear_shape", "mouth"]:
 		for i: int in CustomCat.my_options(k):
@@ -134,13 +134,6 @@ func _ready() -> void:
 
 
 ## A~Z 한 바퀴 (= 등급 1, 해금).
-func _one_ring() -> Dictionary:
-	var d := {}
-	for i in 26:
-		d[char(65 + i)] = 1
-	return d
-
-
 ## 부위 옵션 id -> index.
 func _idx(key: String, id: String) -> int:
 	var part := CustomCat.get_part(key)

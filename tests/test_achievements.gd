@@ -13,7 +13,7 @@ func _ready() -> void:
 	GameState.classic_best = 0
 	GameState.gacha_drawn = 0
 	GameState.gold_earned = 0
-	GameState.keycaps = {}
+	GameState.copies = {}
 	Achv.check()
 	var base: Array = GameState.achv.duplicate()
 	fails += _chk(Achv.HEIGHT_25 not in base, "빈 세이브에 높이 업적이 붙음")
@@ -29,16 +29,18 @@ func _ready() -> void:
 		fails += _chk(Achv.has(id), "조건을 채웠는데 %s 가 안 열림" % id)
 	fails += _chk(not Achv.has(Achv.HEIGHT_100), "100층 전에 HEIGHT_100 이 열림")
 
-	# 키캡: 한 냥이의 A~Z 한 바퀴 = 해금 + KEYCAP_RING
-	var cat: String = str(GameState.keycap_cats()[1].id)  # 첫 냥이는 공짜 바퀴라 제외
-	GameState.add_keycap(cat, "A", false)
+	# 냥이 모으기: 첫 한 마리 = 합류 + CAPSULE_FIRST, 2단계 = CAT_STAGE_2
+	var cat: String = str(GameState.design_cats()[1].id)  # 첫 냥이는 공짜 한 마리라 제외
+	GameState.add_copy(cat, false)
 	Achv.check()
-	fails += _chk(Achv.has(Achv.KEYCAP_FIRST), "키캡 1장에 KEYCAP_FIRST 가 안 열림")
-	fails += _chk(not Achv.has(Achv.KEYCAP_RING), "한 바퀴 전에 KEYCAP_RING 이 열림")
-	for i in 26:
-		GameState.add_keycap(cat, char(65 + i), false)
+	fails += _chk(GameState.cat_grade(cat) == 1, "한 마리를 뽑았는데 합류하지 않음")
+	fails += _chk(Achv.has(Achv.CAPSULE_FIRST), "냥이 1마리에 CAPSULE_FIRST 가 안 열림")
+	fails += _chk(not Achv.has(Achv.CAT_STAGE_2), "2단계 전에 CAT_STAGE_2 가 열림")
+	for i in GameState.GRADE_COPIES[1]:
+		GameState.add_copy(cat, false)
 	Achv.check()
-	fails += _chk(Achv.has(Achv.KEYCAP_RING), "한 바퀴를 채웠는데 KEYCAP_RING 이 안 열림")
+	fails += _chk(GameState.cat_grade(cat) == 2, "2단계 수량을 채웠는데 2단계가 아님")
+	fails += _chk(Achv.has(Achv.CAT_STAGE_2), "2단계가 됐는데 CAT_STAGE_2 가 안 열림")
 	fails += _chk(not Achv.has(Achv.CAT_UNLOCK_ALL), "한 마리만 열렸는데 전원 해금이 뜸")
 
 	# 중복 해금 방지

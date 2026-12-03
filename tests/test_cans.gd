@@ -5,7 +5,7 @@ extends Node
 ## 확인하는 규칙:
 ##  · 캔은 주간 랭킹 보상으로만 들어온다 (1위 10캔 ~ 100위 1캔, 그 밖 0).
 ##  · 유니크 냥이의 키캡은 일반(골드) 뽑기에는 없다 — 캔 뽑기(보류)나 자기 주 픽업으로만.
-##  · 선택 뽑기는 이번 주 픽업 냥이가 KEYCAP_PICKUP_RATE 확률로 나온다.
+##  · 선택 뽑기는 이번 주 픽업 냥이가 PICKUP_RATE 확률로 나온다.
 ##  · 유니크 파츠는 캔으로만 산다 (골드 지갑은 건드리지 않는다).
 ## 세이브는 읽기만 한다 (save_enabled = false).
 
@@ -46,8 +46,8 @@ func _ready() -> void:
 	# --- 유니크 냥이는 없앴다 (2026-12-03) — 마법사·회색도 보통 냥이 -----------------
 	var gold_pool := GameState.gacha_pool(GameState.GACHA_RANDOM)
 	for uid0: String in ["wizard", "gray"]:
-		_check(str(GameState.get_cat(uid0).unlock.type) == "keycap"
-				and not GameState.get_cat(uid0).has("unique"), "%s는 보통 키캡 냥이다" % uid0)
+		_check(str(GameState.get_cat(uid0).unlock.type) == "gacha"
+				and not GameState.get_cat(uid0).has("unique"), "%s는 보통 뽑기 냥이다" % uid0)
 		_check(GameState.is_later_cat(uid0) or uid0 in gold_pool,
 				"%s는 골드 뽑기 풀에 들어간다" % uid0)
 	GameState.gacha_can_pick = "wizard"
@@ -56,13 +56,13 @@ func _ready() -> void:
 	GameState.gacha_can_pick = ""
 	# --- 선택 뽑기 = 이번 주 픽업 냥이 (2026-12-03) -------------------------------
 	var rot := GameState.pickup_rotation()
-	_check(rot.size() == GameState.keycap_cats().size(), "픽업 순서에 나온 냥이가 다 있다")
+	_check(rot.size() == GameState.design_cats().size(), "픽업 순서에 나온 냥이가 다 있다")
 	_check(rot == GameState.pickup_rotation(), "픽업 순서는 늘 같다 (모두에게 같은 주 같은 냥이)")
 	var now_id := GameState.pickup_cat()
 	_check(now_id != "" and now_id != GameState.pickup_cat(1), "다음 주 냥이는 이번 주와 다르다")
 	_check(GameState.pickup_cat(rot.size()) == now_id, "한 바퀴 돌면 다시 같은 냥이")
-	var caps_pick: Dictionary = GameState.keycaps.duplicate(true)
-	GameState.keycaps = {}
+	var caps_pick: Dictionary = GameState.copies.duplicate(true)
+	GameState.copies = {}
 	var ppool := GameState.gacha_pool(GameState.GACHA_PICK)
 	_check(not ppool.is_empty() and ppool[0] == now_id, "선택 뽑기 풀 맨 앞은 픽업 냥이")
 	var sum := 0.0
@@ -70,12 +70,12 @@ func _ready() -> void:
 		sum += GameState.gacha_odds(id, GameState.GACHA_PICK)
 	_check(absf(sum - 1.0) < 0.0001, "선택 뽑기 확률의 합은 100%")
 	_check(is_equal_approx(GameState.gacha_odds(now_id, GameState.GACHA_PICK),
-			GameState.KEYCAP_PICKUP_RATE), "픽업 냥이 확률 = KEYCAP_PICKUP_RATE")
+			GameState.PICKUP_RATE), "픽업 냥이 확률 = PICKUP_RATE")
 	var gold_keep := GameState.gold
 	var hits := 0
 	GameState.cans = 60
 	for i in 60:
-		var one := GameState.draw_keycaps(1, GameState.GACHA_PICK)
+		var one := GameState.draw_cats(1, GameState.GACHA_PICK)
 		if one.size() == 1 and str(one[0].cat) == now_id:
 			hits += 1
 	# 25% → 60장 중 평균 15장. 균등(약 5%)이면 3장 안팎이라 6장 이상이면 픽업이 걸린 것.
@@ -83,24 +83,24 @@ func _ready() -> void:
 	_check(GameState.gold == gold_keep and GameState.cans == 0,
 			"선택 뽑기는 골드가 아니라 캔으로 산다 (60장 = 60캔)")
 	GameState.cans = 0
-	_check(GameState.draw_keycaps(1, GameState.GACHA_PICK).is_empty(), "캔이 없으면 선택 뽑기를 못 돌린다")
-	GameState.keycaps = caps_pick
+	_check(GameState.draw_cats(1, GameState.GACHA_PICK).is_empty(), "캔이 없으면 선택 뽑기를 못 돌린다")
+	GameState.copies = caps_pick
 
 	# --- 뽑기 값 ---------------------------------------------------------------
-	_check(GameState.keycap_price(1, GameState.GACHA_CAN)
-			== GameState.KEYCAP_CAN_PRICE, "캔 뽑기 낱장 값")
-	_check(GameState.keycap_price(GameState.KEYCAP_GACHA_BULK,
-			GameState.GACHA_CAN) == GameState.KEYCAP_CAN_BULK_PRICE,
+	_check(GameState.gacha_price(1, GameState.GACHA_CAN)
+			== GameState.GACHA_CAN_PRICE, "캔 뽑기 낱장 값")
+	_check(GameState.gacha_price(GameState.GACHA_BULK,
+			GameState.GACHA_CAN) == GameState.GACHA_CAN_BULK_PRICE,
 			"캔 10연차는 묶음값")
 	_check(GameState.gacha_uses_cans(GameState.GACHA_PICK)
 			and not GameState.gacha_uses_cans(GameState.GACHA_RANDOM)
-			and GameState.keycap_price(1, GameState.GACHA_PICK) == 1
-			and GameState.keycap_price(10, GameState.GACHA_PICK) == 10,
+			and GameState.gacha_price(1, GameState.GACHA_PICK) == 1
+			and GameState.gacha_price(10, GameState.GACHA_PICK) == 10,
 			"선택 뽑기는 장당 1캔, 10장은 10캔")
 
 	# --- 캔으로 뽑기 — 없앴다: 캔이 있어도 아무것도 안 나오고 캔도 안 빠진다 ----------
 	GameState.cans = 3
-	_check(GameState.draw_keycaps(2, GameState.GACHA_CAN).is_empty() and GameState.cans == 3,
+	_check(GameState.draw_cats(2, GameState.GACHA_CAN).is_empty() and GameState.cans == 3,
 			"캔 뽑기는 돌지 않는다")
 	GameState.cans = 0
 
@@ -113,18 +113,58 @@ func _ready() -> void:
 	_check(not GameState.part_can("eyes", _idx("eyes", "iris")),
 			"보통 파츠는 골드로 산다")
 	# 유니크 파츠도 냥이의 파츠면 파는 물건이 아니다 — 그 냥이(마법사)를 데려오면 열린다.
-	var caps_keep := GameState.keycaps
-	GameState.keycaps = {}
+	var caps_keep := GameState.copies
+	GameState.copies = {}
 	GameState.cans = 999
 	_check(not GameState.part_buyable("eyes", star), "냥이 파츠는 캔으로도 못 산다")
 	_check(not GameState.buy_part("eyes", star), "구매가 거절된다")
 	_check(GameState.cans == 999, "거절된 구매는 캔을 건드리지 않는다")
-	var ring := {}
-	for i in 26:
-		ring[char(65 + i)] = 1
-	GameState.keycaps["wizard"] = ring
+	GameState.copies["wizard"] = 1
 	_check(GameState.part_unlocked("eyes", star), "마법사를 데려오면 별눈이 열린다")
-	GameState.keycaps = caps_keep
+	GameState.copies = caps_keep
+
+	# --- 냥이 모으기: 단계별 필요 수 (합류 1 · 2단계 5 · 3단계 20 · 4단계 50) ---------
+	var keep2 := GameState.copies
+	GameState.copies = {}
+	var gid := "black"
+	var steps := [[0, 0, 0, 1], [1, 1, 0, 5], [5, 1, 4, 5], [6, 2, 0, 20], [25, 2, 19, 20],
+			[26, 3, 0, 50], [75, 3, 49, 50], [76, 4, 0, 0], [200, 4, 0, 0]]
+	for st: Array in steps:
+		GameState.copies[gid] = st[0]
+		_check(GameState.cat_grade(gid) == st[1] and GameState.copies_have(gid) == st[2]
+				and GameState.copies_need(gid) == st[3],
+				"%d마리 = %d단계 %d/%d" % [st[0], st[1], st[2], st[3]])
+	_check(GameState.copies_max() == 76, "한 마리 만렙 = 76마리")
+	GameState.copies = {}
+	_check(GameState.cat_grade("cream") == 1 and GameState.copies_need("cream") == 5,
+			"첫 냥이는 한 마리를 갖고 시작한다 (1단계, 2단계까지 5마리)")
+	GameState.copies[gid] = 76
+	_check(not gid in GameState.gacha_pool(GameState.GACHA_RANDOM), "만렙 냥이는 캡슐에서 빠진다")
+	_check(GameState.copies_for(gid, 2, 3) == 9 and GameState.copies_for("cream", 2, 3) == 8,
+			"copies_for 는 공짜 한 마리를 뺀 저장값")
+	# 뽑기 결과: 처음 나온 냥이는 fresh + grade_up, 장수만큼 마릿수가 는다.
+	GameState.copies = {}
+	GameState.gold = 100000
+	var before_total := GameState.cat_copies()
+	var pull := GameState.draw_cats(10, GameState.GACHA_RANDOM)
+	_check(pull.size() == 10 and GameState.cat_copies() == before_total + 10, "10장 = 10마리")
+	_check(not pull[0].has("letter") and (bool(pull[0].fresh) == bool(pull[0].grade_up)
+			or str(pull[0].cat) == "cream"), "첫 캡슐: 처음 나온 냥이는 합류한다")
+	# 키캡 시절 저장 옮기기: 단계는 그대로, 돌던 바퀴는 같은 비율로.
+	var old := {"black": {}, "cheese": {}, "cream": {}, "gray": {"A": 1}}
+	for i in 26:
+		old["black"][char(65 + i)] = 2 if i < 13 else 1  # 1바퀴 + 13/26
+		old["cheese"][char(65 + i)] = 4  # 만렙
+		if i < 13:
+			old["cream"][char(65 + i)] = 1  # 공짜 1단계 + 13/26
+	GameState.copies = GameState._copies_from_keycaps(old)
+	_check(GameState.cat_grade("black") == 1 and GameState.copies_have("black") == 2,
+			"옛 1등급 13/26 → 1단계 2/5")
+	_check(GameState.cat_grade("cheese") == 4, "옛 만렙 → 4단계")
+	_check(GameState.cat_grade("cream") == 1 and GameState.copies_have("cream") == 2,
+			"옛 무료 냥이 13/26 → 1단계 2/5")
+	_check(GameState.cat_grade("gray") == 1, "키캡이 한 장이라도 있던 잠긴 냥이는 합류한다")
+	GameState.copies = keep2
 
 	if failures == 0:
 		print("ALL TESTS PASSED")

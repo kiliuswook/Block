@@ -17,13 +17,13 @@ func _ready() -> void:
 		elif a.begins_with("--loc="):
 			TranslationServer.set_locale(a.get_slice("=", 1))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
-	GameState.keycaps = {}
-	_fill("cream", 1, 9)
-	_fill("cheese", 2, 14)
+	GameState.copies = {}
+	_fill("cream", 1, 2)
+	_fill("cheese", 2, 9)
 	_fill("ninja", 4, 0)
-	_fill("gray", 1, 20)
-	_fill("strawberry", 3, 5)
-	_fill("baker", 0, 7)
+	_fill("gray", 1, 4)
+	_fill("strawberry", 3, 12)
+	_fill("baker", 0, 0)
 	GameState.selected_cat = "cheese"
 	GameState.feature_cat = "ninja"
 	await get_tree().process_frame
@@ -43,14 +43,9 @@ func _ready() -> void:
 	get_tree().quit()
 
 
-## rings 바퀴를 채우고 다음 바퀴 앞 글자 more개.
-func _fill(id: String, rings: int, more: int) -> void:
-	var d := {}
-	for i in 26:
-		var n := rings + (1 if i < more else 0)
-		if n > 0:
-			d[char(65 + i)] = n
-	GameState.keycaps[id] = d
+## grade 단계 + 다음 단계로 more 마리.
+func _fill(id: String, grade: int, more: int) -> void:
+	GameState.copies[id] = GameState.copies_for(id, grade, more)
 
 
 func _run(tag: String, scene: String) -> void:
@@ -69,14 +64,7 @@ func _run(tag: String, scene: String) -> void:
 	(t._tiles["strawberry"] as Button).pressed.emit()
 	assert(GameState.selected_cat == "strawberry", "가진 냥이가 선택되지 않음")
 	assert(t._char_stage == 3, "새 냥이의 지금 단계부터 보이지 않음")
-	(t._char_keys_btn as Button).pressed.emit()
-	assert(t._keycap_dex.visible and t._keycap_cat == "strawberry", "보유 키캡 팝업이 안 열림")
-	(t._keycap_keys["C"] as Button).pressed.emit()
-	assert(t._keycap_letter == "C", "키캡이 안 골라짐")
-	await _snap("keycaps", tag)
-	(t._keycap_keys["Z"] as Button).pressed.emit()
-	await _snap("keycaps_none", tag)
-	t._keycap_dex.visible = false
+	await _snap("progress", tag)
 	t._set_char_tab(1)
 	await _snap("mine", tag)
 	t._set_char_tab(0)

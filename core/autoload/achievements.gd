@@ -26,8 +26,8 @@ const HEIGHT_100 := "HEIGHT_100"
 const CLASSIC_LV5 := "CLASSIC_LV5"
 const CLASSIC_LV10 := "CLASSIC_LV10"
 const CLASSIC_100K := "CLASSIC_100K"
-const KEYCAP_FIRST := "KEYCAP_FIRST"
-const KEYCAP_RING := "KEYCAP_RING"
+const CAPSULE_FIRST := "CAPSULE_FIRST"
+const CAT_STAGE_2 := "CAT_STAGE_2"
 const CAT_UNLOCK_ALL := "CAT_UNLOCK_ALL"
 const CAT_MAX_GRADE := "CAT_MAX_GRADE"
 const GACHA_100 := "GACHA_100"
@@ -48,11 +48,11 @@ const DEFS: Array[Dictionary] = [
 	{"id": CLASSIC_LV5, "cond": "스테이지 모드 LEVEL 5 도달"},
 	{"id": CLASSIC_LV10, "cond": "스테이지 모드 LEVEL 10 도달"},
 	{"id": CLASSIC_100K, "cond": "스테이지 모드 100,000점"},
-	{"id": KEYCAP_FIRST, "cond": "키캡 1장 획득"},
-	{"id": KEYCAP_RING, "cond": "아무 냥이나 A~Z 한 바퀴 완성"},
+	{"id": CAPSULE_FIRST, "cond": "캡슐에서 냥이 1마리 뽑기"},
+	{"id": CAT_STAGE_2, "cond": "아무 냥이나 2단계 달성"},
 	{"id": CAT_UNLOCK_ALL, "cond": "디자인 냥이 6종 전부 해금"},
-	{"id": CAT_MAX_GRADE, "cond": "아무 냥이나 등급 4 달성"},
-	{"id": GACHA_100, "cond": "키캡 가챠 누적 100장"},
+	{"id": CAT_MAX_GRADE, "cond": "아무 냥이나 4단계 달성"},
+	{"id": GACHA_100, "cond": "캡슐 뽑기 누적 100장"},
 	{"id": GOLD_10K, "cond": "누적 골드 10,000 획득"},
 	{"id": CUSTOM_CAT, "cond": "냥이 크리에이터로 커스터마이징 저장", "ev": true},
 	{"id": REPLAY_WATCH, "cond": "랭킹에서 남의 리플레이 재생", "ev": true},
@@ -102,18 +102,18 @@ func check() -> void:
 	_check_cats()
 
 
-## 키캡·등급으로 판정되는 것들. 나만의 캐릭터(mycat)는 키캡을 모으지 않으므로
-## keycap_cats()로 디자인 냥이만 센다.
+## 모은 냥이·단계로 판정되는 것들. 나만의 캐릭터(mycat)는 캡슐에서 나오지 않으므로
+## design_cats()로 디자인 냥이만 센다.
 func _check_cats() -> void:
-	var cats := GameState.keycap_cats()
+	var cats := GameState.design_cats()
 	var unlocked := 0
 	for cat: Dictionary in cats:
 		var id := str(cat.id)
 		if GameState.cat_grade(id) >= 1:
 			unlocked += 1
-		unlock_if(GameState.keycap_total(id) > 0, KEYCAP_FIRST)
-		unlock_if(GameState.keycap_sets(id) >= 1, KEYCAP_RING)
-		unlock_if(GameState.cat_grade(id) >= GameState.KEYCAP_GRADE_MAX, CAT_MAX_GRADE)
+		unlock_if(int(GameState.copies.get(id, 0)) > 0, CAPSULE_FIRST)
+		unlock_if(GameState.cat_grade(id) >= 2, CAT_STAGE_2)
+		unlock_if(GameState.cat_grade(id) >= GameState.GRADE_MAX, CAT_MAX_GRADE)
 	unlock_if(not cats.is_empty() and unlocked == cats.size(), CAT_UNLOCK_ALL)
 
 
@@ -147,17 +147,17 @@ func progress(id: String) -> Vector2i:
 			return Vector2i(Account.level(), 25)
 		LEVEL_50:
 			return Vector2i(Account.level(), Account.LEVEL_MAX)
-		KEYCAP_FIRST:
+		CAPSULE_FIRST:
 			return Vector2i(_cat_max(func(c: String) -> int:
-				return GameState.keycap_total(c)), 1)
-		KEYCAP_RING:
+				return int(GameState.copies.get(c, 0))), 1)
+		CAT_STAGE_2:
 			return Vector2i(_cat_max(func(c: String) -> int:
-				return GameState.keycap_sets(c)), 1)
+				return GameState.cat_grade(c)), 2)
 		CAT_MAX_GRADE:
 			return Vector2i(_cat_max(func(c: String) -> int:
-				return GameState.cat_grade(c)), GameState.KEYCAP_GRADE_MAX)
+				return GameState.cat_grade(c)), GameState.GRADE_MAX)
 		CAT_UNLOCK_ALL:
-			var cats := GameState.keycap_cats()
+			var cats := GameState.design_cats()
 			var n := 0
 			for cat: Dictionary in cats:
 				if GameState.cat_grade(str(cat.id)) >= 1:
@@ -169,6 +169,6 @@ func progress(id: String) -> Vector2i:
 ## 키캡을 모으는 냥이(= 디자인 냥이) 중 가장 앞선 값.
 func _cat_max(f: Callable) -> int:
 	var best := 0
-	for cat: Dictionary in GameState.keycap_cats():
+	for cat: Dictionary in GameState.design_cats():
 		best = maxi(best, int(f.call(str(cat.id))))
 	return best

@@ -49,6 +49,5 @@ func _draw() -> void:
 		Player.paint_cat(self, Vector2(500, y), S, 0.0, true, false,
 				GameState.cat_shadow_skin(id))
 		Player.paint_cat(self, Vector2(600, y), S, 0.0, false, false, GameState.cat_skin(id))
-		EscapeBoard.paint_keycap(self, Rect2(660, y - 34, 64, 64), "A", 0.5, false, id)
 		draw_string(ThemeDB.fallback_font, Vector2(740, y + 6), tr(str(GameState.get_cat(id).name)),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("2c1b17"))

@@ -71,7 +71,7 @@ unlock_if(GameState.best_height >= 50, HEIGHT_50)
 |---|---|
 | 타이틀 진입 | `title.gd._ready()` |
 | 판 종료 | `main.gd._on_game_over()` |
-| 가챠 | `game_state.gd.draw_keycaps()` |
+| 가챠 | `game_state.gd.draw_cats()` |
 | 스테이지 LEVEL 갱신 | `main.gd._on_classic_level_started()` |
 
 ### 사건형 (최후 수단)
@@ -106,8 +106,8 @@ Stat을 도입하면 파트너 사이트에 별도 등록·관리가 붙는데 �
 - **`reset_all()`("게임 초기화")은 `achv`를 지우지 않는다.** 스팀 업적은 클라이언트가
   되돌릴 수 없으므로 지워 봐야 다음 `check()`에서 다시 붙을 뿐이다. 카운터는 0으로 돌아간다.
 - `unlock()`은 이미 딴 업적을 걸러 낸다. 매 프레임 불러도 되지만, 그러라는 뜻은 아니다.
-- 나만의 캐릭터(`mycat`)는 키캡을 모으지 않는다 — 캐릭터를 세는 판정은 반드시
-  `GameState.keycap_cats()`(디자인 냥이만)를 쓴다.
+- 나만의 캐릭터(`mycat`)는 캡슐에서 나오지 않는다 — 캐릭터를 세는 판정은 반드시
+  `GameState.design_cats()`(디자인 냥이만)를 쓴다.
 
 ## ⚠️ 테스트가 실기 세이브를 덮어쓴다
 
@@ -126,7 +126,7 @@ GameState.save_enabled = false
 
 출시 전에 한 번 정주행하며 볼 것:
 
-- [ ] **난이도 곡선** — 첫 30분 안에 3~5개는 열려야 한다. 지금 `FIRST_ESCAPE`·`KEYCAP_FIRST`가
+- [ ] **난이도 곡선** — 첫 30분 안에 3~5개는 열려야 한다. 지금 `FIRST_ESCAPE`·`CAPSULE_FIRST`가
       그 역할이고, 반대편 끝(`CAT_MAX_GRADE` = 전원 만렙 ≈ 625장 ≈ 1.6만 골드)이 너무 멀지 않은지
 - [ ] **도달 불가 업적이 없는지** — 메뉴에서 내린 모드(스토리·대전·젤리 피크닉)에 걸린 조건이
       섞여 있으면 영영 못 딴다. 지금 목록은 스테이지 모드·무한의 계단·키캡·꾸미기만 쓴다

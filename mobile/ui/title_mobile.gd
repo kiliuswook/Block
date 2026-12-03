@@ -700,7 +700,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if esc:
 			_achv.close()
 		return
-	for n: Control in [_quit_pop, _keycap_dex, _ranks, _feature_ask, _modes]:
+	for n: Control in [_quit_pop, _ranks, _feature_ask, _modes]:
 		if n != null and n.visible:
 			if esc:
 				n.visible = false
@@ -858,7 +858,7 @@ func _draw_char_grid_card(ci: Control) -> void:
 	if not _lobby:
 		super(ci)
 		return
-	var cats := GameState.keycap_cats()
+	var cats := GameState.design_cats()
 	var owned := 0
 	for cat: Dictionary in cats:
 		owned += 1 if GameState.is_unlocked(str(cat.id)) else 0
@@ -911,7 +911,7 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	UiKit.text(ci, tr(str(cat.name)), Vector2(ts.x / 2.0, name_y), int(25.0 * k), ink, true, 1,
 			ts.x - 24.0)
 	# 단계 별
-	var top: int = GameState.KEYCAP_GRADE_MAX
+	var top: int = GameState.GRADE_MAX
 	var grade := GameState.cat_grade(id)
 	var sr := 10.0 * k
 	var step := sr * 2.0 + 5.0 * k
@@ -919,17 +919,19 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	for i in top:
 		_draw_star(ci, Vector2(sx + i * step, name_y + 22.0 * k), sr,
 				Color("ffb800") if i < grade else Color("dde3ea"))
-	# 키캡 게이지 + n/26
-	var ring := GameState.keycap_ring(id)
-	var prog := "%d/26" % ring
+	# 모은 냥이 게이지 + 모은 수/필요 수 (만렙은 꽉 찬 막대 + MAX)
+	var maxed := grade >= top
+	var need := 1 if maxed else GameState.copies_need(id)
+	var ring := 1 if maxed else GameState.copies_have(id)
+	var prog := "MAX" if maxed else "%d/%d" % [ring, need]
 	var pfs := int(17.0 * k)
-	var pw := UiKit.text_width("26/26", pfs, true)
+	var pw := UiKit.text_width("50/50", pfs, true)
 	var gy := card.end.y - 15.0 * k - 12.0 * k
 	var gauge := Rect2(15.0 * k, gy, ts.x - 30.0 * k - pw - 8.0 * k, 12.0 * k)
 	UiKit.round_rect(ci, gauge, Color("e7ecf1"), 6)
 	if ring > 0:
 		var fill := gauge
-		fill.size.x = maxf(gauge.size.y, gauge.size.x * ring / 26.0)
+		fill.size.x = maxf(gauge.size.y, gauge.size.x * ring / need)
 		UiKit.round_rect(ci, fill, Color("8ed62f") if unlocked else Color("b9c2cc"), 6)
 	UiKit.text(ci, prog, Vector2(ts.x - 15.0 * k, gy + 12.0 * k), pfs,
 			Color("6b7480") if unlocked else Color("a3abb5"), true, 2)

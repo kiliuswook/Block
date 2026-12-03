@@ -995,7 +995,7 @@ func _draw_friend(i: int, q: Vector2i, base: Vector2, cell: float, col: Color, u
 	var xf := _at(feet, sq)
 	draw_set_transform_matrix(xf)
 	UiKit.block(self, Rect2(-cell / 2.0 + 2.0, -cell + 2.0, cell - 4.0, cell - 4.0), col, 5.0)
-	var cats := GameState.keycap_cats()  # 출시한 디자인 냥이만 (미출시 냥이는 빠진다)
+	var cats := GameState.design_cats()  # 출시한 디자인 냥이만 (미출시 냥이는 빠진다)
 	var cat: Dictionary = cats[i % cats.size()]
 	Player.paint_cat(self, Vector2(0.0, -cell * 0.40), cell * 0.62, 0.0, true, false,
 			GameState.cat_skin(str(cat.id), 2))

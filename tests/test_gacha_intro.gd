@@ -38,7 +38,7 @@ func _make(sz: Vector2, force := 1) -> Control:
 func _pull(n: int, lucky := false) -> Array:
 	var out: Array = []
 	for i in n:
-		out.append({"cat": "cream", "letter": "A", "grade_up": lucky and i == n - 1})
+		out.append({"cat": "cream", "fresh": false, "grade_up": lucky and i == n - 1})
 	return out
 
 

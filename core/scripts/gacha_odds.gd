@@ -1,7 +1,7 @@
 extends "res://core/scripts/bm_popup.gd"
 ## 뽑기 확률 팝업 — 지금 그 열에서 나올 수 있는 냥이와 확률 (게임산업법·구글 정책).
 ## 풀은 실제 뽑기와 같은 GameState.gacha_pool(mode), 확률은 GameState.gacha_odds(id, mode)에서 계산한다.
-## 선택 뽑기는 이번 주 픽업 냥이가 맨 앞에 오고 KEYCAP_PICKUP_RATE를 가져간다.
+## 선택 뽑기는 이번 주 픽업 냥이가 맨 앞에 오고 PICKUP_RATE를 가져간다.
 
 const ROW_H := 62.0
 const ROWS := 8
@@ -29,7 +29,7 @@ func open(mode: int) -> void:
 		return
 	var summary := tr("ODDS_SUMMARY").format({"n": n})
 	if mode == GameState.GACHA_PICK and n > 1:
-		var p := GameState.KEYCAP_PICKUP_RATE * 100.0
+		var p := GameState.PICKUP_RATE * 100.0
 		summary = tr("ODDS_PICKUP").format({"p": String.num(p, 0), "q": String.num(100.0 - p, 0)})
 	_text_label(Rect2(0.0, 42.0, w, 46.0), summary, 24, UiKit.TEXT, false, true)
 	var cols := 1 if n == 1 else 2
@@ -48,8 +48,10 @@ func _draw_row(ci: Control, id: String, n: int, mode: int) -> void:
 	UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), UiKit.PANEL, 12)
 	UiKit.text(ci, tr(str(GameState.get_cat(id).name)), Vector2(16.0, 28.0), 22, UiKit.TEXT, true,
 			0, w - 180.0)
-	var left := GameState.keycaps_to_next(id)
-	UiKit.text(ci, tr("ODDS_LETTERS").format({"n": left}), Vector2(16.0, 52.0), 16,
+	var grade := GameState.cat_grade(id)
+	var line := tr("ODDS_NEW_CAT") if grade == 0 else tr("ODDS_COPIES").format(
+			{"left": GameState.copies_to_next(id), "grade": grade + 1})
+	UiKit.text(ci, line, Vector2(16.0, 52.0), 16,
 			UiKit.MUTED, false, 0, w - 180.0)
 	var odds := GameState.gacha_odds(id, mode)
 	if mode == GameState.GACHA_PICK:

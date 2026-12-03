@@ -504,7 +504,7 @@ func _land_d() -> float:
 
 func cap_color(i: int) -> String:
 	if single():  # 한 장은 뽑을 때마다 다른 색 — 등급이 오르면 금빛
-		i = 6 if lucky() else str(pull[0].letter).unicode_at(0)
+		i = 6 if lucky() else absi(str(pull[0].cat).hash())
 	return Machine.CAP_COLORS[i % Machine.CAP_COLORS.size()]
 
 
@@ -939,28 +939,23 @@ func _draw_caption(ci: Control, c: Vector2, d: float) -> void:
 			UiKit.round_rect_outline(ci, pill, Color("ffcd03"), 34.0 * ps, 5, UiKit.INK)
 			ci.draw_string(UiKit.font_extra(), Vector2(pill.position.x, pill.get_center().y + 15.0 * ps),
 					txt, HORIZONTAL_ALIGNMENT_CENTER, pill.size.x, int(44 * ps), UiKit.INK)
-	# 키캡은 캡슐에서 튀어나와 이름 왼쪽에 앉는다.
-	var kw := UiKit.font_extra().get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
-	var kc := Vector2(c.x - minf(kw / 2.0 + 92.0, size.x / 2.0 - 80.0), y - 24.0)
-	kc = (c + Vector2(d * 0.3, 0.0)).lerp(kc, 1.0 - pow(1.0 - u, 3.0))
-	var ks := 104.0 * _back(u)
-	if ks > 4.0:
-		letter_cap(ci, Rect2(kc - Vector2(ks, ks) / 2.0, Vector2(ks, ks)), str(hit.letter), id)
 	var a := clampf((t - 0.85) / 0.25, 0.0, 1.0)
 	if bool(hit.grade_up):
 		var g := GameState.cat_grade(id)
 		var line := tr("CHAR_RECRUITED").format({"name": nm}) if g <= 1 \
-				else tr("KEYCAP_GRADE_UP").format({"name": nm, "grade": g})
+				else tr("CHAR_STAGE_UP").format({"name": nm, "grade": g})
 		_title(ci, line, y + 84.0, 38, Color(1.0, 0.97, 0.75, a))
 	else:
-		var n := GameState.keycap_ring(id)
+		# 다음 단계까지 모은 수 — 방금 한 마리가 막대에 차오른다. (만렙이 되면 grade_up 쪽으로 간다.)
+		var n := GameState.copies_have(id)
+		var need := maxi(1, GameState.copies_need(id))
 		var bw := minf(460.0, size.x - 200.0)
 		var bar := Rect2(c.x - bw / 2.0, y + 54.0, bw, 34.0)
 		UiKit.round_rect_outline(ci, bar, Color(1, 1, 1, a), 17, 4, Color(UiKit.INK, a))
 		var fill := bar.grow(-6.0)
-		fill.size.x = maxf(22.0, fill.size.x * lerpf(maxf(0.0, n - 1), n, a) / 26.0)
+		fill.size.x = maxf(22.0, fill.size.x * lerpf(maxf(0.0, n - 1), n, a) / need)
 		UiKit.round_rect(ci, fill, Color(UiKit.GREEN, a), 11)
-		UiKit.text(ci, "%d / 26" % n, Vector2(c.x, bar.get_center().y + 8.0), 22,
+		UiKit.text(ci, "%d / %d" % [n, need], Vector2(c.x, bar.get_center().y + 8.0), 22,
 				Color(UiKit.INK, a), true, 1)
 	if t > 1.4:
 		UiKit.text(ci, tr("SHOP_GACHA_CONTINUE"), Vector2(c.x, minf(y + 152.0, size.y - 30.0)),
@@ -1045,22 +1040,6 @@ static func burst(ci: CanvasItem, c: Vector2, u: float, n: int, r: float, seed_i
 static func _hash(i: int) -> float:
 	var v := sin(float(i) * 127.1 + 11.7) * 43758.5453
 	return v - floorf(v)
-
-
-## 글자가 큼직한 키캡 한 알 (그 냥이의 몸 색·귀 색).
-static func letter_cap(ci: CanvasItem, r: Rect2, letter: String, cat_id: String) -> void:
-	var cat: Dictionary = GameState.get_cat(cat_id)
-	var face := (cat.body as Color).lerp(Color.WHITE, 0.7)
-	var s := r.size.x
-	var b := maxi(2, int(s * 0.045))
-	UiKit.round_rect_outline(ci, Rect2(r.position + Vector2(0.0, s * 0.10), r.size),
-			(cat.ear as Color).lerp(UiKit.INK, 0.15), int(s * 0.22), b)
-	UiKit.round_rect_outline(ci, r, face, int(s * 0.22), b)
-	var f := UiKit.font_extra()
-	var fs := int(s * 0.56)
-	var w := f.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	ci.draw_string(f, Vector2(r.get_center().x - w / 2.0, r.get_center().y + fs * 0.36), letter,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.INK)
 
 
 static func _back(x: float, c1 := 1.70158) -> float:

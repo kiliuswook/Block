@@ -74,7 +74,7 @@ func _shot(path: String, name: String, setup: Callable = Callable()) -> void:
 
 
 func _run_all() -> void:
-	var caps: Dictionary = GameState.keycaps.duplicate(true)
+	var caps: Dictionary = GameState.copies.duplicate(true)
 	var gold := GameState.gold
 	await _shot(T, "splash")
 	await _shot(T, "menu", func(i: Node) -> void: i._dismiss_splash())
@@ -100,13 +100,13 @@ func _run_all() -> void:
 	GameState.gold = 9999
 	await _shot(T, "gacha_result", func(i: Node) -> void:
 			i._open_gacha()
-			i._gacha_n[0] = GameState.KEYCAP_GACHA_MAX
+			i._gacha_n[0] = GameState.GACHA_MAX
 			i._on_gacha(0)
 			i._pull_t = 99.0
 			i._process(0.0)
 			i._gacha_tray.queue_redraw())
 	GameState.gold = gold
-	GameState.keycaps = caps
+	GameState.copies = caps
 	await _shot(T, "unlock", func(i: Node) -> void:
 			i._open_gacha()
 			i._unlock_queue.assign([{"cat": "cheese", "grade": 3}])
@@ -114,7 +114,6 @@ func _run_all() -> void:
 			i._open_unlock())
 	await _shot(T, "ranks", func(i: Node) -> void: i._open_ranks())
 	await _shot(T, "nick", func(i: Node) -> void: i._open_nick_pop())
-	await _shot(T, "keycaps", func(i: Node) -> void: i._open_keycap_dex("cheese"))
 	await _shot(T, "achv", func(i: Node) -> void: i._open_achv())
 	await _shot(T, "settings", func(i: Node) -> void: i._settings.open())
 	await _shot(T, "set_lang", func(i: Node) -> void:
@@ -192,5 +191,5 @@ func _run_all() -> void:
 			var d: Node = i.get_node("PopupLayer/DeathPopup")
 			d.open("", true, "+76", "", "+55", {}, [["SCORE", "1,520"], ["LEVEL", "2"], ["LINES", "3"]])
 			d._open_levelup())
-	GameState.keycaps = caps
+	GameState.copies = caps
 	GameState.gold = gold

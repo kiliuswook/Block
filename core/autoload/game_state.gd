@@ -22,11 +22,9 @@ const RULES_CLASSIC := 2  # 기존: 낙하 키·대시
 const GESTURE_HINT_GAMES := 3  # 제스처 조작 안내를 보여 주는 처음 판 수
 
 ## Playable cube-cat skins. Unlock types:
-##  free — 시작부터 지급되는 첫 캐릭터 (첫 키캡 한 바퀴를 공짜로 갖고 시작)
-##  keycap — 그 캐릭터의 키캡 A~Z를 한 바퀴 모으면 해금 (골드 뽑기).
-## (유니크 캐릭터 — 키캡이 캔 뽑기로만 나오던 "unique"/"can" — 는 2026-12-03 없앴다.
-##  마법사·회색도 다른 냥이와 같은 keycap 냥이다.)
-## 해금 뒤에도 한 바퀴를 더 모을 때마다 등급이 오른다 (등급 1~4, 파츠 해금).
+##  free — 시작부터 지급되는 첫 캐릭터 (한 마리를 공짜로 갖고 시작)
+##  gacha — 캡슐 뽑기에서 그 냥이가 한 번 나오면 합류한다 (골드·캔 뽑기).
+## 합류한 뒤에도 같은 냥이를 더 모으면 단계가 오른다 (단계 1~4, 파츠 해금 — GRADE_COPIES).
 ## Per-cat stat multipliers (1.0 = baseline cream):
 ##  speed — run speed / jump — jump velocity / dash — dash speed & cooldown
 ##  weight — heavier falls harder when fast-falling and resists knockback,
@@ -37,160 +35,160 @@ const CATS: Array[Dictionary] = [
 		"unlock": {"type": "free"}, "trait": "TRAIT_BALANCED",
 		"stats": {"speed": 1.0, "jump": 1.0, "dash": 1.0, "weight": 1.0, "push": 2}},
 	{"id": "black", "char": "char02", "name": "CAT_BLACK", "body": Color("3a3540"), "ear": Color("26232c"),
-		"ink": Color("f0d060"), "unlock": {"type": "keycap"}, "trait": "TRAIT_SPRINTER",
+		"ink": Color("f0d060"), "unlock": {"type": "gacha"}, "trait": "TRAIT_SPRINTER",
 		"stats": {"speed": 1.15, "jump": 1.0, "dash": 1.05, "weight": 0.9, "push": 2}},
 	{"id": "cheese", "char": "char03", "name": "CAT_CHEESE", "body": Color("f5b352"), "ear": Color("e08a3c"),
-		"unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVY",
+		"unlock": {"type": "gacha"}, "trait": "TRAIT_HEAVY",
 		"stats": {"speed": 0.92, "jump": 0.96, "dash": 1.0, "weight": 1.3, "push": 3}},
 	{"id": "sleepy", "char": "char04", "name": "CAT_SLEEPY", "body": Color("fbf6ee"),
-		"ear": Color("f0e2d8"), "unlock": {"type": "keycap"},
+		"ear": Color("f0e2d8"), "unlock": {"type": "gacha"},
 		"trait": "TRAIT_DREAMER",
 		"stats": {"speed": 0.95, "jump": 1.08, "dash": 0.95, "weight": 0.95, "push": 2}},
 	{"id": "wizard", "char": "char05", "name": "CAT_WIZARD", "body": Color("f0e2d0"),
-		"ear": Color("5a4038"), "unlock": {"type": "keycap"},
+		"ear": Color("5a4038"), "unlock": {"type": "gacha"},
 		"trait": "TRAIT_MAGIC",
 		"stats": {"speed": 1.02, "jump": 1.02, "dash": 1.12, "weight": 0.9, "push": 3}},
 	{"id": "gray", "char": "char06", "name": "CAT_GRAY", "body": Color("aeb6c2"), "ear": Color("7e8694"),
-		"unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVYJUMP",
+		"unlock": {"type": "gacha"}, "trait": "TRAIT_HEAVYJUMP",
 		"stats": {"speed": 0.94, "jump": 1.06, "dash": 0.9, "weight": 1.2, "push": 3}},
 	# 신규 디자인 냥이 10종 (char07~char16, docs/new_cats_10.md) — 그림은 생성 컨셉을
 	# 완성 렌더로만 옮긴 것(tools/import_gen_cats.py)이라 파츠 레이어가 없다.
 	{"id": "baker", "char": "char07", "name": "CAT_BAKER", "body": Color("f6dcaa"),
-		"ear": Color("c98b4f"), "unlock": {"type": "keycap"}, "trait": "TRAIT_BALANCED",
+		"ear": Color("c98b4f"), "unlock": {"type": "gacha"}, "trait": "TRAIT_BALANCED",
 		"stats": {"speed": 1.0, "jump": 1.02, "dash": 0.98, "weight": 1.05, "push": 2}},
 	{"id": "pirate", "char": "char08", "name": "CAT_PIRATE", "body": Color("b07a4a"),
-		"ear": Color("7a4f2e"), "unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVY",
+		"ear": Color("7a4f2e"), "unlock": {"type": "gacha"}, "trait": "TRAIT_HEAVY",
 		"stats": {"speed": 0.95, "jump": 0.96, "dash": 1.05, "weight": 1.25, "push": 3}},
 	{"id": "space", "char": "char09", "name": "CAT_SPACE", "body": Color("8d9cb8"),
-		"ear": Color("6c7a96"), "unlock": {"type": "keycap"}, "trait": "TRAIT_DREAMER",
+		"ear": Color("6c7a96"), "unlock": {"type": "gacha"}, "trait": "TRAIT_DREAMER",
 		"stats": {"speed": 0.98, "jump": 1.1, "dash": 0.95, "weight": 0.9, "push": 2}},
 	{"id": "ninja", "char": "char10", "name": "CAT_NINJA", "body": Color("34364a"),
-		"ear": Color("26232c"), "unlock": {"type": "keycap"}, "trait": "TRAIT_SPRINTER",
+		"ear": Color("26232c"), "unlock": {"type": "gacha"}, "trait": "TRAIT_SPRINTER",
 		"stats": {"speed": 1.15, "jump": 1.02, "dash": 1.1, "weight": 0.85, "push": 2}},
 	{"id": "painter", "char": "char11", "name": "CAT_PAINTER", "body": Color("fbf6ee"),
-		"ear": Color("f0932b"), "unlock": {"type": "keycap"}, "trait": "TRAIT_BALANCED",
+		"ear": Color("f0932b"), "unlock": {"type": "gacha"}, "trait": "TRAIT_BALANCED",
 		"stats": {"speed": 1.02, "jump": 1.0, "dash": 1.02, "weight": 1.0, "push": 2}},
 	{"id": "strawberry", "char": "char12", "name": "CAT_STRAWBERRY", "body": Color("f7c1cf"),
-		"ear": Color("e98aa4"), "unlock": {"type": "keycap"}, "trait": "TRAIT_DREAMER",
+		"ear": Color("e98aa4"), "unlock": {"type": "gacha"}, "trait": "TRAIT_DREAMER",
 		"stats": {"speed": 0.96, "jump": 1.08, "dash": 0.96, "weight": 0.92, "push": 2}},
 	{"id": "prince", "char": "char13", "name": "CAT_PRINCE", "body": Color("cdbde6"),
-		"ear": Color("9a82c4"), "unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVYJUMP",
+		"ear": Color("9a82c4"), "unlock": {"type": "gacha"}, "trait": "TRAIT_HEAVYJUMP",
 		"stats": {"speed": 0.94, "jump": 1.05, "dash": 0.92, "weight": 1.18, "push": 3}},
 	{"id": "summer", "char": "char14", "name": "CAT_SUMMER", "body": Color("e6b872"),
-		"ear": Color("8a5a34"), "unlock": {"type": "keycap"}, "trait": "TRAIT_SPRINTER",
+		"ear": Color("8a5a34"), "unlock": {"type": "gacha"}, "trait": "TRAIT_SPRINTER",
 		"stats": {"speed": 1.12, "jump": 0.98, "dash": 1.05, "weight": 0.95, "push": 2}},
 	{"id": "rainy", "char": "char15", "name": "CAT_RAINY", "body": Color("fbf6ee"),
-		"ear": Color("9aa3ad"), "unlock": {"type": "keycap"}, "trait": "TRAIT_MAGIC",
+		"ear": Color("9aa3ad"), "unlock": {"type": "gacha"}, "trait": "TRAIT_MAGIC",
 		"stats": {"speed": 1.0, "jump": 1.04, "dash": 1.1, "weight": 0.9, "push": 3}},
 	{"id": "cow", "char": "char16", "name": "CAT_COW", "body": Color("fbf6ee"),
-		"ear": Color("2f2c33"), "unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVY",
+		"ear": Color("2f2c33"), "unlock": {"type": "gacha"}, "trait": "TRAIT_HEAVY",
 		"stats": {"speed": 0.9, "jump": 0.95, "dash": 1.0, "weight": 1.32, "push": 3}},
 	# 드라이브 확정 냥이 34종 (char17~char50, docs/content/drive_cats.md) — 단계 시트를
 	# 완성 렌더로만 옮긴 것(tools/import_drive_cats.py)이라 파츠 레이어가 없다.
 	{"id": "detective", "char": "char17", "name": "CAT_DETECTIVE", "body": Color("bba697"),
-		"ear": Color("8a7464"), "unlock": {"type": "keycap"}, "trait": "TRAIT_BALANCED",
+		"ear": Color("8a7464"), "unlock": {"type": "gacha"}, "trait": "TRAIT_BALANCED",
 		"stats": {"speed": 1.0, "jump": 1.0, "dash": 1.0, "weight": 1.0, "push": 2}},
 	{"id": "postal", "char": "char18", "name": "CAT_POSTAL", "body": Color("aad4f5"),
-		"ear": Color("7fb0dc"), "unlock": {"type": "keycap"}, "trait": "TRAIT_SPRINTER",
+		"ear": Color("7fb0dc"), "unlock": {"type": "gacha"}, "trait": "TRAIT_SPRINTER",
 		"stats": {"speed": 1.12, "jump": 1.0, "dash": 1.06, "weight": 0.92, "push": 2}},
 	{"id": "bee", "char": "char19", "name": "CAT_BEE", "body": Color("fdd180"),
-		"ear": Color("754b2b"), "unlock": {"type": "keycap"}, "trait": "TRAIT_DREAMER",
+		"ear": Color("754b2b"), "unlock": {"type": "gacha"}, "trait": "TRAIT_DREAMER",
 		"stats": {"speed": 0.96, "jump": 1.08, "dash": 0.96, "weight": 0.92, "push": 2}},
 	{"id": "firefighter", "char": "char20", "name": "CAT_FIREFIGHTER", "body": Color("c15f40"),
-		"ear": Color("8a3e2a"), "unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVY",
+		"ear": Color("8a3e2a"), "unlock": {"type": "gacha"}, "trait": "TRAIT_HEAVY",
 		"stats": {"speed": 0.93, "jump": 0.96, "dash": 1.0, "weight": 1.26, "push": 3}},
 	{"id": "mushroom", "char": "char21", "name": "CAT_MUSHROOM", "body": Color("c2d3af"),
-		"ear": Color("98ad86"), "unlock": {"type": "keycap"}, "trait": "TRAIT_DREAMER",
+		"ear": Color("98ad86"), "unlock": {"type": "gacha"}, "trait": "TRAIT_DREAMER",
 		"stats": {"speed": 0.96, "jump": 1.08, "dash": 0.96, "weight": 0.92, "push": 2}},
 	{"id": "rockstar", "char": "char22", "name": "CAT_ROCKSTAR", "body": Color("5c5c5c"),
-		"ear": Color("3a3a3a"), "unlock": {"type": "keycap"}, "trait": "TRAIT_SPRINTER",
+		"ear": Color("3a3a3a"), "unlock": {"type": "gacha"}, "trait": "TRAIT_SPRINTER",
 		"stats": {"speed": 1.12, "jump": 1.0, "dash": 1.06, "weight": 0.92, "push": 2}},
 	{"id": "diver", "char": "char23", "name": "CAT_DIVER", "body": Color("1d5872"),
-		"ear": Color("123d52"), "unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVYJUMP",
+		"ear": Color("123d52"), "unlock": {"type": "gacha"}, "trait": "TRAIT_HEAVYJUMP",
 		"stats": {"speed": 0.94, "jump": 1.05, "dash": 0.92, "weight": 1.18, "push": 3}},
 	{"id": "mummy", "char": "char24", "name": "CAT_MUMMY", "body": Color("b7a6bf"),
-		"ear": Color("8e7c9a"), "unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVY",
+		"ear": Color("8e7c9a"), "unlock": {"type": "gacha"}, "trait": "TRAIT_HEAVY",
 		"stats": {"speed": 0.93, "jump": 0.96, "dash": 1.0, "weight": 1.26, "push": 3}},
 	{"id": "birthday", "char": "char25", "name": "CAT_BIRTHDAY", "body": Color("faaea0"),
-		"ear": Color("e88a7c"), "unlock": {"type": "keycap"}, "trait": "TRAIT_BALANCED",
+		"ear": Color("e88a7c"), "unlock": {"type": "gacha"}, "trait": "TRAIT_BALANCED",
 		"stats": {"speed": 1.0, "jump": 1.0, "dash": 1.0, "weight": 1.0, "push": 2}},
 	{"id": "gardener", "char": "char26", "name": "CAT_GARDENER", "body": Color("ebac60"),
-		"ear": Color("c9823f"), "unlock": {"type": "keycap"}, "trait": "TRAIT_BALANCED",
+		"ear": Color("c9823f"), "unlock": {"type": "gacha"}, "trait": "TRAIT_BALANCED",
 		"stats": {"speed": 1.0, "jump": 1.0, "dash": 1.0, "weight": 1.0, "push": 2}},
 	{"id": "robot", "char": "char27", "name": "CAT_ROBOT", "body": Color("b8c2cd"),
-		"ear": Color("7d8b99"), "unlock": {"type": "keycap"}, "trait": "TRAIT_MAGIC",
+		"ear": Color("7d8b99"), "unlock": {"type": "gacha"}, "trait": "TRAIT_MAGIC",
 		"stats": {"speed": 1.0, "jump": 1.03, "dash": 1.1, "weight": 0.9, "push": 3}},
 	{"id": "vampire", "char": "char28", "name": "CAT_VAMPIRE", "body": Color("6a2556"),
-		"ear": Color("4a173c"), "unlock": {"type": "keycap"}, "trait": "TRAIT_MAGIC",
+		"ear": Color("4a173c"), "unlock": {"type": "gacha"}, "trait": "TRAIT_MAGIC",
 		"stats": {"speed": 1.0, "jump": 1.03, "dash": 1.1, "weight": 0.9, "push": 3}},
 	{"id": "photographer", "char": "char29", "name": "CAT_PHOTOGRAPHER", "body": Color("6a88a8"),
-		"ear": Color("4e6a88"), "unlock": {"type": "keycap"}, "trait": "TRAIT_SPRINTER",
+		"ear": Color("4e6a88"), "unlock": {"type": "gacha"}, "trait": "TRAIT_SPRINTER",
 		"stats": {"speed": 1.12, "jump": 1.0, "dash": 1.06, "weight": 0.92, "push": 2}},
 	{"id": "explorer", "char": "char30", "name": "CAT_EXPLORER", "body": Color("98613d"),
-		"ear": Color("6e4227"), "unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVYJUMP",
+		"ear": Color("6e4227"), "unlock": {"type": "gacha"}, "trait": "TRAIT_HEAVYJUMP",
 		"stats": {"speed": 0.94, "jump": 1.05, "dash": 0.92, "weight": 1.18, "push": 3}},
 	{"id": "snowman", "char": "char31", "name": "CAT_SNOWMAN", "body": Color("fbfcfd"),
-		"ear": Color("cbe0f4"), "unlock": {"type": "keycap"}, "trait": "TRAIT_DREAMER",
+		"ear": Color("cbe0f4"), "unlock": {"type": "gacha"}, "trait": "TRAIT_DREAMER",
 		"stats": {"speed": 0.96, "jump": 1.08, "dash": 0.96, "weight": 0.92, "push": 2}},
 	{"id": "conductor", "char": "char32", "name": "CAT_CONDUCTOR", "body": Color("2c2c2b"),
-		"ear": Color("1c1c1c"), "unlock": {"type": "keycap"}, "trait": "TRAIT_BALANCED",
+		"ear": Color("1c1c1c"), "unlock": {"type": "gacha"}, "trait": "TRAIT_BALANCED",
 		"stats": {"speed": 1.0, "jump": 1.0, "dash": 1.0, "weight": 1.0, "push": 2}},
 	{"id": "onsen", "char": "char33", "name": "CAT_ONSEN", "body": Color("e3a875"),
-		"ear": Color("c4864f"), "unlock": {"type": "keycap"}, "trait": "TRAIT_DREAMER",
+		"ear": Color("c4864f"), "unlock": {"type": "gacha"}, "trait": "TRAIT_DREAMER",
 		"stats": {"speed": 0.96, "jump": 1.08, "dash": 0.96, "weight": 0.92, "push": 2}},
 	{"id": "knight", "char": "char34", "name": "CAT_KNIGHT", "body": Color("6b7791"),
-		"ear": Color("4f5a72"), "unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVY",
+		"ear": Color("4f5a72"), "unlock": {"type": "gacha"}, "trait": "TRAIT_HEAVY",
 		"stats": {"speed": 0.93, "jump": 0.96, "dash": 1.0, "weight": 1.26, "push": 3}},
 	{"id": "cowboy", "char": "char35", "name": "CAT_COWBOY", "body": Color("d1986b"),
-		"ear": Color("a8714a"), "unlock": {"type": "keycap"}, "trait": "TRAIT_SPRINTER",
+		"ear": Color("a8714a"), "unlock": {"type": "gacha"}, "trait": "TRAIT_SPRINTER",
 		"stats": {"speed": 1.12, "jump": 1.0, "dash": 1.06, "weight": 0.92, "push": 2}},
 	{"id": "icecream", "char": "char36", "name": "CAT_ICECREAM", "body": Color("fea0a5"),
-		"ear": Color("e97a82"), "unlock": {"type": "keycap"}, "trait": "TRAIT_DREAMER",
+		"ear": Color("e97a82"), "unlock": {"type": "gacha"}, "trait": "TRAIT_DREAMER",
 		"stats": {"speed": 0.96, "jump": 1.08, "dash": 0.96, "weight": 0.92, "push": 2}},
 	{"id": "tennis", "char": "char37", "name": "CAT_TENNIS", "body": Color("a6b88b"),
-		"ear": Color("82956a"), "unlock": {"type": "keycap"}, "trait": "TRAIT_SPRINTER",
+		"ear": Color("82956a"), "unlock": {"type": "gacha"}, "trait": "TRAIT_SPRINTER",
 		"stats": {"speed": 1.12, "jump": 1.0, "dash": 1.06, "weight": 0.92, "push": 2}},
 	{"id": "cinema_clerk", "char": "char38", "name": "CAT_CINEMA_CLERK", "body": Color("fdf4e3"),
-		"ear": Color("db813c"), "unlock": {"type": "keycap"}, "trait": "TRAIT_BALANCED",
+		"ear": Color("db813c"), "unlock": {"type": "gacha"}, "trait": "TRAIT_BALANCED",
 		"stats": {"speed": 1.0, "jump": 1.0, "dash": 1.0, "weight": 1.0, "push": 2}},
 	{"id": "butter_popcorn", "char": "char39", "name": "CAT_BUTTER_POPCORN", "body": Color("fdf6e0"),
-		"ear": Color("fdcf5b"), "unlock": {"type": "keycap"}, "trait": "TRAIT_DREAMER",
+		"ear": Color("fdcf5b"), "unlock": {"type": "gacha"}, "trait": "TRAIT_DREAMER",
 		"stats": {"speed": 0.96, "jump": 1.08, "dash": 0.96, "weight": 0.92, "push": 2}},
 	{"id": "caramel_popcorn", "char": "char40", "name": "CAT_CARAMEL_POPCORN", "body": Color("fdf2db"),
-		"ear": Color("cd7934"), "unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVY",
+		"ear": Color("cd7934"), "unlock": {"type": "gacha"}, "trait": "TRAIT_HEAVY",
 		"stats": {"speed": 0.93, "jump": 0.96, "dash": 1.0, "weight": 1.26, "push": 3}},
 	{"id": "usher", "char": "char41", "name": "CAT_USHER", "body": Color("f6efe4"),
-		"ear": Color("4f4641"), "unlock": {"type": "keycap"}, "trait": "TRAIT_BALANCED",
+		"ear": Color("4f4641"), "unlock": {"type": "gacha"}, "trait": "TRAIT_BALANCED",
 		"stats": {"speed": 1.0, "jump": 1.0, "dash": 1.0, "weight": 1.0, "push": 2}},
 	{"id": "moviegoer", "char": "char42", "name": "CAT_MOVIEGOER", "body": Color("ede8e8"),
-		"ear": Color("716376"), "unlock": {"type": "keycap"}, "trait": "TRAIT_DREAMER",
+		"ear": Color("716376"), "unlock": {"type": "gacha"}, "trait": "TRAIT_DREAMER",
 		"stats": {"speed": 0.96, "jump": 1.08, "dash": 0.96, "weight": 0.92, "push": 2}},
 	{"id": "carpenter", "char": "char43", "name": "CAT_CARPENTER", "body": Color("fef5e2"),
-		"ear": Color("bb6a31"), "unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVY",
+		"ear": Color("bb6a31"), "unlock": {"type": "gacha"}, "trait": "TRAIT_HEAVY",
 		"stats": {"speed": 0.93, "jump": 0.96, "dash": 1.0, "weight": 1.26, "push": 3}},
 	{"id": "acorn_fairy", "char": "char44", "name": "CAT_ACORN_FAIRY", "body": Color("fdf4e5"),
-		"ear": Color("c7875a"), "unlock": {"type": "keycap"}, "trait": "TRAIT_MAGIC",
+		"ear": Color("c7875a"), "unlock": {"type": "gacha"}, "trait": "TRAIT_MAGIC",
 		"stats": {"speed": 1.0, "jump": 1.03, "dash": 1.1, "weight": 0.9, "push": 3}},
 	{"id": "lemonade", "char": "char45", "name": "CAT_LEMONADE", "body": Color("fdf5e4"),
-		"ear": Color("fdd44d"), "unlock": {"type": "keycap"}, "trait": "TRAIT_SPRINTER",
+		"ear": Color("fdd44d"), "unlock": {"type": "gacha"}, "trait": "TRAIT_SPRINTER",
 		"stats": {"speed": 1.12, "jump": 1.0, "dash": 1.06, "weight": 0.92, "push": 2}},
 	{"id": "potter", "char": "char46", "name": "CAT_POTTER", "body": Color("fdfdfd"),
-		"ear": Color("fd7944"), "unlock": {"type": "keycap"}, "trait": "TRAIT_BALANCED",
+		"ear": Color("fd7944"), "unlock": {"type": "gacha"}, "trait": "TRAIT_BALANCED",
 		"stats": {"speed": 1.0, "jump": 1.0, "dash": 1.0, "weight": 1.0, "push": 2}},
 	{"id": "aviator", "char": "char47", "name": "CAT_AVIATOR", "body": Color("fefefe"),
-		"ear": Color("5479af"), "unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVYJUMP",
+		"ear": Color("5479af"), "unlock": {"type": "gacha"}, "trait": "TRAIT_HEAVYJUMP",
 		"stats": {"speed": 0.94, "jump": 1.05, "dash": 0.92, "weight": 1.18, "push": 3}},
 	{"id": "cherry_pudding", "char": "char48", "name": "CAT_CHERRY_PUDDING", "body": Color("fcfcfc"),
-		"ear": Color("fbb701"), "unlock": {"type": "keycap"}, "trait": "TRAIT_DREAMER",
+		"ear": Color("fbb701"), "unlock": {"type": "gacha"}, "trait": "TRAIT_DREAMER",
 		"stats": {"speed": 0.96, "jump": 1.08, "dash": 0.96, "weight": 0.92, "push": 2}},
 	{"id": "barista", "char": "char49", "name": "CAT_BARISTA", "body": Color("fefefe"),
-		"ear": Color("bf8c64"), "unlock": {"type": "keycap"}, "trait": "TRAIT_BALANCED",
+		"ear": Color("bf8c64"), "unlock": {"type": "gacha"}, "trait": "TRAIT_BALANCED",
 		"stats": {"speed": 1.0, "jump": 1.0, "dash": 1.0, "weight": 1.0, "push": 2}},
 	{"id": "astronomer", "char": "char50", "name": "CAT_ASTRONOMER", "body": Color("fefefe"),
-		"ear": Color("ccbae8"), "unlock": {"type": "keycap"}, "trait": "TRAIT_MAGIC",
+		"ear": Color("ccbae8"), "unlock": {"type": "gacha"}, "trait": "TRAIT_MAGIC",
 		"stats": {"speed": 1.0, "jump": 1.03, "dash": 1.1, "weight": 0.9, "push": 3}},
 	# 나만의 캐릭터 — 디자인 냥이가 아니라 백지 몸통(CustomCat.BLANK_CHAR)이다.
-	# 처음부터 열려 있고 키캡을 모으지 않는다(가챠 풀·도감에서 제외).
+	# 처음부터 열려 있고 캡슐에서 나오지 않는다(가챠 풀·도감에서 제외).
 	# 꾸미기에 쓸 수 있는 파츠는 "해금한 디자인 냥이가 가진 파츠"뿐이다.
 	{"id": "mycat", "char": "custom", "name": "CAT_MINE", "body": Color("fbf6ee"),
 		"ear": Color("e8d9c8"), "custom": true, "unlock": {"type": "free"},
@@ -201,32 +199,39 @@ const CATS: Array[Dictionary] = [
 const CustomCat := preload("res://core/scripts/custom_cat.gd")
 const CatSprite := preload("res://core/scripts/cat_sprite.gd")
 
-## 캐릭터 등급 1~4 (0 = 잠김). 등급 하나 = 그 캐릭터의 키캡 A~Z 한 바퀴.
-const KEYCAP_GRADE_MAX := 4
-## 키캡 가챠 — 상점에서 골드로 뽑는다. 10연차는 한 장 값을 깎아 준다.
-## 전원 만렙(6종 × 4등급)까지 대략 625장 = 약 1.6만 골드 (한 판 수입 150~400G 기준).
-const KEYCAP_GACHA_PRICE := 30
-const KEYCAP_GACHA_BULK := 10
-const KEYCAP_GACHA_BULK_PRICE := 250
+## 캐릭터 단계 1~4 (0 = 잠김). 키캡(A~Z)은 없앴다 (2026-12-04 원더) — 캡슐에서는
+## **냥이 그 자체**가 나오고, 같은 냥이를 정해진 수만큼 모으면 단계가 오른다.
+const GRADE_MAX := 4
+## 키캡 시절 업적 id → 지금 id (세이브에 남은 해금 기록을 옮긴다).
+const ACHV_RENAMED := {"KEYCAP_FIRST": "CAPSULE_FIRST", "KEYCAP_RING": "CAT_STAGE_2"}
+## 단계마다 새로 모아야 하는 마리 수 [합류, 2단계, 3단계, 4단계] — 단계가 오르면 0부터 다시 센다.
+## 카드 수집 게임(클래시 로얄: 카드 1장으로 열리고 강화에 2·4·10·20·50장…, 단계마다 2~2.5배)의
+## 곡선을 따랐다: 첫 한 마리로 바로 합류하고, 2단계는 금방, 뒤로 갈수록 2.5~4배씩 멀어진다.
+## 한 마리 만렙 = 1 + 5 + 20 + 50 = 76마리 (예전 키캡 26 × 4 = 104장보다 27% 가볍다).
+## 출시 20종 전원 만렙 ≈ 1,520마리 = 약 3.8만 골드. 근거·표는 docs/GDD.md 4.3.
+const GRADE_COPIES: Array[int] = [1, 5, 20, 50]
+## 캡슐 뽑기 — 상점에서 골드로 뽑는다. 10연차는 한 장 값을 깎아 준다.
+const GACHA_PRICE := 30
+const GACHA_BULK := 10
+const GACHA_BULK_PRICE := 250
 ## 한 번에 뽑을 수 있는 최대 장수 (상점 개수 스테퍼의 "최대").
-const KEYCAP_GACHA_MAX := 10
-## 키캡은 중복 소유를 허용하지 않는다 — 뽑기는 늘 이번 바퀴에서 비어 있는
-## 글자만 내주고, A~Z를 다 채운(만렙) 냥이는 아예 캡슐에 들어가지 않는다.
+const GACHA_MAX := 10
+## 버려지는 캡슐은 없다 — 만렙(4단계)이 된 냥이는 캡슐에 들어가지 않는다.
 ## 선택 뽑기 (2026-12-03 개편): 플레이어가 냥이를 고르지 않는다. 주마다 정해지는
-## **이번 주 픽업 냥이 1종**이 캡슐마다 KEYCAP_PICKUP_RATE 확률로 나오고, 나머지는
+## **이번 주 픽업 냥이 1종**이 캡슐마다 PICKUP_RATE 확률로 나오고, 나머지는
 ## 일반 뽑기 풀에서 균등하게 나온다. 다음 주 냥이도 미리 보여 준다.
 ## 주는 랭킹과 같다(월요일 00:00 KST, Ranks.week_id()). 차례는 pickup_rotation().
-## 값은 골드가 아니라 통조림 캔이다 — 한 장에 KEYCAP_PICK_CAN_PRICE캔, 묶음 할인 없음
+## 값은 골드가 아니라 통조림 캔이다 — 한 장에 PICK_CAN_PRICE캔, 묶음 할인 없음
 ## (2026-12-04 원더: "선택 뽑기는 코인이 아닌 통조림캔으로, 1회에 통조림 1개").
 ## 확률 근거 (2026-12-03 원더: 80%는 너무 세다): 수집형 RPG 픽업은 최고 등급 안에서 픽업 몫이
 ## 블루 아카이브 0.7/3% ≈ 23%, 우마무스메 0.75/3% = 25%, 원신 50%(+확정 천장). 등급 없이 냥이마다
-## 키캡을 모으는 우리 구조에서는 "한 캡슐 중 픽업 몫"이 같은 자리라 25%로 둔다 — 다른 냥이 한 마리(약 4%)의 6배쯤.
-const KEYCAP_PICKUP_RATE := 0.25
-const KEYCAP_PICK_CAN_PRICE := 1
+## 마릿수를 모으는 우리 구조에서는 "한 캡슐 중 픽업 몫"이 같은 자리라 25%로 둔다 — 다른 냥이 한 마리(약 4%)의 6배쯤.
+const PICKUP_RATE := 0.25
+const PICK_CAN_PRICE := 1
 ## 픽업 차례를 섞는 고정 씨앗 — 바꾸면 모든 기기의 주간 냥이가 함께 바뀐다.
 const PICKUP_SEED := 20261203
 ## [보류] 예전 선택 뽑기(5마리 고르기)의 자리 수 — 세이브 호환용으로만 남았다.
-const KEYCAP_PICK_SIZE := 5
+const GACHA_PICK_SIZE := 5
 
 ## 뽑기 종류 — 상점의 열이 이 값 하나로 갈린다 (풀·값·재화가 전부 다르다).
 ##   RANDOM — 골드. 냥이 전체에서 균등.
@@ -238,9 +243,9 @@ const GACHA_PICK := 1
 const GACHA_CAN := 2
 
 ## 캔 뽑기 값 (장당 1캔, 10연차는 한 캔 깎아 준다).
-## 유니크 냥이 1마리 만렙 = 26 × 4 = 104장 ≈ 94캔.
-const KEYCAP_CAN_PRICE := 1
-const KEYCAP_CAN_BULK_PRICE := 9
+## [없앤 열의 값 — 쓰는 곳 없음]
+const GACHA_CAN_PRICE := 1
+const GACHA_CAN_BULK_PRICE := 9
 
 ## 나만의 캐릭터(커스텀 슬롯). 슬롯 1은 CATS의 "mycat", 2번부터는 "mycat2"…
 ## 캐릭터 페이지의 "+" 타일이 슬롯을 하나씩 연다 (UI 문서 20~21p).
@@ -269,11 +274,11 @@ var xp: int = 0
 var account_level: int = 1
 var classic_level_best: int = 0  # 스테이지 모드에서 도달한 최고 LEVEL (업적용)
 var gold_earned: int = 0  # 누적 획득 골드 — 쓴 것과 무관한 총합 (업적용)
-var gacha_drawn: int = 0  # 키캡 가챠로 뽑은 누적 장수 (업적용)
+var gacha_drawn: int = 0  # 캡슐 뽑기로 뽑은 누적 장수 (업적용)
 var achv: Array = []  # 이미 해금한 업적 id — Achv가 소유, 재해금 방지용
 var gold: int = 0
 ## 통조림 캔 — 고양이 간식. **주간 랭킹 보상으로만** 들어오는 두 번째 재화다.
-## 쓰는 곳: 골드 교환, 유니크 파츠 구매 (유니크 냥이 키캡 뽑기는 없앴다).
+## 쓰는 곳: 골드 교환, 유니크 파츠 구매 (유니크 냥이 뽑기는 없앴다).
 var cans: int = 0
 var cans_earned: int = 0  # 누적 획득 캔 (업적·표시용)
 var selected_cat: String = "cream"
@@ -287,8 +292,8 @@ var weekly_claimed: int = 0  # last finished week whose prize was checked
 ## 클라우드 세이브 판 번호 — 올릴 때마다 1씩 오르고, 서버 쪽이 더 크면 서버가
 ## 이긴다(다른 기기에서 더 논 것). `Cloud` 참고. 서버를 안 쓰면 늘 0.
 var cloud_rev: int = 0
-var keycaps: Dictionary = {}  # 캐릭터별 키캡: {cat id: {"A".."Z" -> 개수}}
-## 선택 뽑기에 걸어 둔 냥이 id들 (최대 KEYCAP_PICK_SIZE) — 뽑기 화면에서 유지된다.
+var copies: Dictionary = {}  # 뽑아서 모은 냥이 마리 수: {cat id: n} (free 냥이의 공짜 한 마리는 빼고)
+## 선택 뽑기에 걸어 둔 냥이 id들 (최대 GACHA_PICK_SIZE) — 뽑기 화면에서 유지된다.
 var gacha_pick: Array = []
 ## [없앰] 캔 뽑기에 걸어 두던 유니크 냥이 — 늘 "" (세이브 호환용 자리).
 var gacha_can_pick: String = ""
@@ -446,7 +451,7 @@ func reset() -> void:
 
 
 ## Full progress wipe (설정 > 게임 초기화): records, wallet, unlocked cats,
-## keycaps, custom cat, weekly bests.
+## collected cats, custom cat, weekly bests.
 ## Keeps the volume settings, language, nickname and player_id (same identity).
 func reset_all() -> void:
 	score = 0
@@ -464,7 +469,7 @@ func reset_all() -> void:
 	selected_cat = "cream"
 	weekly = {}
 	weekly_claimed = 0
-	keycaps = {}
+	copies = {}
 	gacha_pick = []
 	gacha_can_pick = ""
 	cat_custom = {}
@@ -580,99 +585,131 @@ func claim_gacha_intro() -> bool:
 	return true
 
 
-# --- Keycaps (캐릭터별 알파벳 수집) ---------------------------------------------
-## 키캡은 **캐릭터마다 따로** 모은다: keycaps = {cat id: {"A": n, ...}}.
-## 한 캐릭터의 A~Z를 한 바퀴 채울 때마다 그 캐릭터의 등급이 1 오른다 —
-## 첫 바퀴가 해금(등급 1), 이후 세 바퀴가 파츠 단계 1~3(등급 4 = 만렙).
-## 첫 캐릭터(unlock.type == "free")만 첫 바퀴를 처음부터 갖고 시작한다.
+# --- 냥이 모으기 (단계) ----------------------------------------------------------
+## 캡슐에서 나온 냥이를 **냥이마다 따로** 센다: copies = {cat id: n}.
+## 첫 한 마리가 합류(1단계)이고, 그 뒤로 GRADE_COPIES 만큼 더 모을 때마다 단계가
+## 저절로 오른다(2~4단계 = 파츠 단계 1~3). 단계가 오르면 진행은 0부터 다시 센다.
+## 첫 캐릭터(unlock.type == "free")만 한 마리를 처음부터 갖고 시작한다.
 
 
-## 이 캐릭터가 모은 키캡 사전 ("A" -> 개수). 저장 사전을 그대로 돌려준다.
-func cat_keycaps(cat_id: String) -> Dictionary:
-	var d: Variant = keycaps.get(cat_id, {})
-	return d if d is Dictionary else {}
-
-
-func keycap_count(cat_id: String, letter: String) -> int:
-	return int(cat_keycaps(cat_id).get(letter, 0))
-
-
-## 이 캐릭터가 모은 글자 종류 수 (0..26).
-func keycap_kinds(cat_id: String) -> int:
-	return cat_keycaps(cat_id).size()
-
-
-## 중복 포함 총 장수. cat_id를 비우면 전 캐릭터 합계.
-func keycap_total(cat_id := "") -> int:
-	var total := 0
-	for id: String in keycaps:
-		if cat_id != "" and id != cat_id:
-			continue
-		var d: Dictionary = cat_keycaps(id)
-		for letter: String in d:
-			total += int(d[letter])
-	return total
-
-
-## 키캡 한 장을 그 캐릭터 앞으로 적립한다 (등급 바퀴마다 1씩 쌓인다).
-## 여러 장을 한꺼번에 뽑을 때는 save=false로 넘기고 마지막에 한 번만 저장한다.
-func add_keycap(cat_id: String, letter: String, save := true) -> void:
-	var d := cat_keycaps(cat_id)
-	d[letter] = int(d.get(letter, 0)) + 1
-	keycaps[cat_id] = d
-	if save:
-		save_game()
-	EventBus.keycap_collected.emit(cat_id, letter, int(d[letter]))
-
-
-## 이 캐릭터의 A~Z를 몇 바퀴 채웠는가 (= 26글자 중 가장 적게 가진 글자의 수).
-func keycap_sets(cat_id: String) -> int:
-	var d := cat_keycaps(cat_id)
-	if d.size() < 26:
-		return 0
-	var least := 99
-	for i in 26:
-		least = mini(least, int(d.get(char(65 + i), 0)))
-	return least
-
-
-## 시작부터 주는 바퀴 수 — 첫 캐릭터만 1 (즉 처음부터 해금 상태).
-func free_sets(id: String) -> int:
+## 시작부터 주는 마리 수 — 첫 캐릭터만 1 (즉 처음부터 합류 상태).
+func free_copies(id: String) -> int:
 	return 1 if str(get_cat(id).unlock.type) == "free" else 0
 
 
-## 캐릭터 등급 0~4. 0 = 잠김, 1 = 해금(기본 파츠), 4 = 파츠 만렙.
-func cat_grade(id: String) -> int:
-	return mini(keycap_sets(id) + free_sets(id), KEYCAP_GRADE_MAX)
-
-
-## 이번(=다음 등급) 바퀴에서 아직 못 채운 글자 수. 만렙이면 0.
-func keycaps_to_next(id: String) -> int:
-	if cat_grade(id) >= KEYCAP_GRADE_MAX:
+## 이 냥이를 모은 마리 수 (공짜 한 마리 포함). cat_id를 비우면 전 냥이 합계.
+func cat_copies(cat_id := "") -> int:
+	if cat_id == "":
+		var total := 0
+		for cat in design_cats():
+			total += cat_copies(str(cat.id))
+		return total
+	if not has_cat(cat_id):
 		return 0
-	var d := cat_keycaps(id)
-	var need := keycap_sets(id) + 1
-	var left := 0
-	for i in 26:
-		if int(d.get(char(65 + i), 0)) < need:
-			left += 1
-	return left
+	return maxi(0, int(copies.get(cat_id, 0))) + free_copies(cat_id)
 
 
-## 이번 바퀴에서 채운 글자 수 (0~26) — 도감·진행 바 표시용.
-func keycap_ring(id: String) -> int:
-	return 26 - keycaps_to_next(id)
+## 만렙까지 필요한 마리 수 (1 + 5 + 20 + 50 = 76).
+func copies_max() -> int:
+	var total := 0
+	for n in GRADE_COPIES:
+		total += n
+	return total
 
 
-## 이번 바퀴 기준으로 이 글자를 이미 갖고 있는가 (도감에서 불 켜진 자리).
-func has_keycap(cat_id: String, letter: String) -> bool:
-	if cat_grade(cat_id) >= KEYCAP_GRADE_MAX:
-		return keycap_count(cat_id, letter) > 0
-	return keycap_count(cat_id, letter) > keycap_sets(cat_id)
+## 캐릭터 단계 0~4. 0 = 잠김, 1 = 합류(기본 파츠), 4 = 파츠 만렙.
+func cat_grade(id: String) -> int:
+	var left := cat_copies(id)
+	var grade := 0
+	for need in GRADE_COPIES:
+		if left < need:
+			break
+		left -= need
+		grade += 1
+	return grade
 
 
-# --- 키캡 가챠 (상점) ------------------------------------------------------------
-## 인게임 드랍은 없다 — 키캡은 상점에서 뽑는다. 뽑기는 세 종류이고, 종류 하나가
+## 다음 단계로 가는 데 필요한 마리 수 (만렙이면 0).
+func copies_need(id: String) -> int:
+	var grade := cat_grade(id)
+	return 0 if grade >= GRADE_MAX else GRADE_COPIES[grade]
+
+
+## 이번 단계에서 모은 마리 수 (0 ~ copies_need - 1) — 진행 바 표시용. 만렙이면 0.
+func copies_have(id: String) -> int:
+	var grade := cat_grade(id)
+	if grade >= GRADE_MAX:
+		return 0
+	var have := cat_copies(id)
+	for i in grade:
+		have -= GRADE_COPIES[i]
+	return have
+
+
+## 다음 단계까지 더 모아야 하는 마리 수. 만렙이면 0.
+func copies_to_next(id: String) -> int:
+	return copies_need(id) - copies_have(id)
+
+
+## 만렙까지 남은 마리 수 — 이 냥이가 캡슐에서 더 나올 수 있는 횟수.
+func copies_left(id: String) -> int:
+	return maxi(0, copies_max() - cat_copies(id))
+
+
+## 이 냥이가 grade 단계(+ 다음 단계로 extra 마리)일 때의 `copies` 저장값 — 테스트·캡처·개발 패널용.
+func copies_for(id: String, grade: int, extra := 0) -> int:
+	var total := extra
+	for i in clampi(grade, 0, GRADE_MAX):
+		total += GRADE_COPIES[i]
+	return maxi(0, total - free_copies(id))
+
+
+## 냥이 한 마리를 적립한다. 여러 장을 한꺼번에 뽑을 때는 save=false로 넘기고
+## 마지막에 한 번만 저장한다.
+func add_copy(cat_id: String, save := true) -> void:
+	copies[cat_id] = int(copies.get(cat_id, 0)) + 1
+	if save:
+		save_game()
+	EventBus.cat_collected.emit(cat_id, cat_copies(cat_id))
+
+
+## 키캡(A~Z) 시절 저장을 마릿수로 옮긴다 (2026-12-04). 단계는 그대로 지키고
+## (한 바퀴 = 한 단계), 돌던 바퀴의 진행(n/26)은 다음 단계 필요 수에 같은 비율로 옮긴다.
+## 키캡이 한 장이라도 있던 잠긴 냥이는 한 마리로 쳐서 바로 합류한다.
+func _copies_from_keycaps(caps: Variant) -> Dictionary:
+	var out := {}
+	if not (caps is Dictionary):
+		return out
+	for k in caps:
+		var id := str(k)
+		var per: Variant = caps[k]
+		if not (per is Dictionary) or not has_cat(id) or is_custom_cat(id):
+			continue
+		var sets := 99
+		for i in 26:
+			sets = mini(sets, int(per.get(char(65 + i), 0)))
+		var ring := 0
+		for i in 26:
+			if int(per.get(char(65 + i), 0)) > sets:
+				ring += 1
+		var grade := mini(sets + free_copies(id), GRADE_MAX)
+		var total := 0
+		for i in grade:
+			total += GRADE_COPIES[i]
+		if grade < GRADE_MAX:
+			var need: int = GRADE_COPIES[grade]
+			if grade == 0:
+				total += 1 if ring > 0 else 0
+			else:
+				total += mini(int(floor(ring / 26.0 * need)), need - 1)
+		var n := total - free_copies(id)
+		if n > 0:
+			out[id] = n
+	return out
+
+
+# --- 캡슐 뽑기 (상점) ------------------------------------------------------------
+## 인게임 드랍은 없다 — 냥이는 상점에서 뽑는다. 뽑기는 세 종류이고, 종류 하나가
 ## 풀·값·재화를 한꺼번에 정한다 (GACHA_RANDOM / GACHA_PICK / GACHA_CAN).
 
 
@@ -685,7 +722,7 @@ func gacha_uses_cans(mode: int) -> bool:
 ## 출시 냥이가 늘면(LATER_CHARS에서 빠지면) 차례도 다시 섞인다.
 func pickup_rotation() -> Array[String]:
 	var ids: Array[String] = []
-	for cat in keycap_cats():
+	for cat in design_cats():
 		ids.append(str(cat.id))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = PICKUP_SEED
@@ -711,61 +748,56 @@ func pickup_cat(week_offset := 0) -> String:
 	return ids[posmod(Ranks.week_id() + week_offset, ids.size())]
 
 
-## 키캡을 n장 뽑는다. mode가 풀과 재화를 정한다:
+## 캡슐을 n장 뽑는다. mode가 풀과 재화를 정한다:
 ##  · GACHA_RANDOM — 골드. 냥이 전체에서 균등 랜덤
 ##    (잠긴 냥이 포함 — 아무나 먼저 완성한 순서대로 합류한다).
-##  · GACHA_PICK — 캔(장당 1). 이번 주 픽업 냥이가 KEYCAP_PICKUP_RATE, 나머지는 RANDOM 풀.
+##  · GACHA_PICK — 캔(장당 1). 이번 주 픽업 냥이가 PICKUP_RATE, 나머지는 RANDOM 풀.
 ##  · GACHA_CAN — [없앰] 풀이 늘 비어 아무것도 안 나온다.
-## 중복은 나오지 않는다 — 뽑을 때마다 풀에서 만렙 냥이를 걸러 내고, 냥이마다
-## 이번 바퀴에 비어 있는 글자에서만 고른다. 남은 키캡보다 많이 부르면 남은
-## 만큼으로 줄여서(그 장수 값만) 뽑는다.
-## 반환: [{"cat": id, "letter": "A", "fresh": true, "grade_up": bool}, ...]
-##       (중복이 없으니 fresh는 늘 참 — 연출 코드 호환용으로 남겨 둔다)
+## 뽑을 때마다 풀에서 만렙 냥이를 걸러 낸다(버려지는 캡슐 없음). 남은 마릿수보다
+## 많이 부르면 남은 만큼으로 줄여서(그 장수 값만) 뽑는다.
+## 반환: [{"cat": id, "fresh": 처음 나온 냥이인가, "grade_up": 이 캡슐로 단계가 올랐는가}, ...]
 ## 재화가 모자라거나 풀이 비면 빈 배열.
 ## free = 값을 받지 않는다 (광고 보상 무료 뽑기 — `Bm.claim_free_gacha()`만 쓴다).
-func draw_keycaps(n: int, mode: int = GACHA_RANDOM, free := false) -> Array:
-	n = mini(clampi(n, 1, KEYCAP_GACHA_MAX), gacha_capacity(mode))
+func draw_cats(n: int, mode: int = GACHA_RANDOM, free := false) -> Array:
+	n = mini(clampi(n, 1, GACHA_MAX), gacha_capacity(mode))
 	if n <= 0:
 		return []
 	var cans_mode := gacha_uses_cans(mode)
-	var paid := 0 if free else keycap_price(n, mode)
+	var paid := 0 if free else gacha_price(n, mode)
 	if not (spend_cans(paid) if cans_mode else spend_gold(paid)):
 		return []
 	var out: Array = []
 	for i in n:
-		# 방금 만렙이 된 냥이는 다음 장부터 빠진다 (= 중복 방지).
+		# 방금 만렙이 된 냥이는 다음 장부터 빠진다.
 		var pool := gacha_pool(mode)
 		if pool.is_empty():
 			break
 		var cat_id := _roll_gacha_cat(pool, mode)
 		var before := cat_grade(cat_id)
-		var letter := _roll_letter(cat_id)
-		if letter.is_empty():
-			break
-		add_keycap(cat_id, letter, false)
-		out.append({"cat": cat_id, "letter": letter, "fresh": true,
+		add_copy(cat_id, false)
+		out.append({"cat": cat_id, "fresh": before == 0,
 				"grade_up": cat_grade(cat_id) > before})
 	# 풀이 도중에 비면 부른 장수보다 적게 나온다 — 못 받은 몫은 돌려준다.
 	if out.size() < n:
-		var due := keycap_price(out.size(), mode) if not (free or out.is_empty()) else 0
+		var due := gacha_price(out.size(), mode) if not (free or out.is_empty()) else 0
 		if cans_mode:
 			cans += paid - due
 		else:
 			gold += paid - due
 	gacha_drawn += out.size()
 	save_game()
-	Achv.check()  # 키캡·등급·누적 뽑기 업적
+	Achv.check()  # 첫 캡슐·단계·누적 뽑기 업적
 	return out
 
 
-## 캡슐 한 알의 냥이. 선택 뽑기는 픽업 냥이(풀 맨 앞)가 KEYCAP_PICKUP_RATE,
+## 캡슐 한 알의 냥이. 선택 뽑기는 픽업 냥이(풀 맨 앞)가 PICKUP_RATE,
 ## 나머지는 다른 냥이들 중 균등 (다른 냥이가 없으면 픽업 냥이).
 func _roll_gacha_cat(pool: Array[String], mode: int) -> String:
 	if mode == GACHA_PICK:
 		var pick := pickup_cat()
 		if pick in pool:
 			var others := pool.filter(func(id: String) -> bool: return id != pick)
-			if others.is_empty() or randf() < KEYCAP_PICKUP_RATE:
+			if others.is_empty() or randf() < PICKUP_RATE:
 				return pick
 			return str(others[randi() % others.size()])
 	return pool[randi() % pool.size()]
@@ -782,12 +814,12 @@ func gacha_odds(id: String, mode: int = GACHA_RANDOM) -> float:
 		if pick in pool:
 			if others == 0:
 				return 1.0
-			return KEYCAP_PICKUP_RATE if id == pick else (1.0 - KEYCAP_PICKUP_RATE) / others
+			return PICKUP_RATE if id == pick else (1.0 - PICKUP_RATE) / others
 	return 1.0 / pool.size()
 
 
 ## 이번 뽑기에서 캡슐에 들어가는 냥이들 — 어느 쪽이든 **아직 만렙이 아닌**
-## 냥이만 들어간다 (중복 키캡은 나오지 않으므로 다 모은 냥이는 뽑을 게 없다).
+## 냥이만 들어간다 (다 모은 냥이는 더 뽑을 게 없다).
 func gacha_pool(mode: int = GACHA_RANDOM) -> Array[String]:
 	var pool: Array[String] = []
 	if mode == GACHA_CAN:
@@ -796,55 +828,40 @@ func gacha_pool(mode: int = GACHA_RANDOM) -> Array[String]:
 	if mode == GACHA_PICK:
 		# 픽업 냥이를 다 모았으면 이번 주 선택 뽑기는 닫힌다 (빈 풀).
 		var pick := pickup_cat()
-		if pick == "" or cat_grade(pick) >= KEYCAP_GRADE_MAX:
+		if pick == "" or cat_grade(pick) >= GRADE_MAX:
 			return pool
 		pool.append(pick)
 		for id in gacha_pool(GACHA_RANDOM):
 			if id != pick:
 				pool.append(id)
 		return pool
-	for cat in keycap_cats():
-		if cat_grade(str(cat.id)) < KEYCAP_GRADE_MAX:
+	for cat in design_cats():
+		if cat_grade(str(cat.id)) < GRADE_MAX:
 			pool.append(str(cat.id))
 	return pool
 
 
-## 이 냥이에게서 앞으로 더 뽑을 수 있는 키캡 수 (만렙까지 남은 글자 총합).
-## 글자마다 실제 부족분을 센다 — 중복을 허용하던 구버전 세이브는 어떤 글자가
-## 이번 바퀴보다 앞서 있을 수 있어서, 남은 바퀴 × 26으로 어림하면 실제보다
-## 많이 나온다 (그만큼 값을 받고 못 내주게 된다).
-func keycaps_left(id: String) -> int:
-	if cat_grade(id) >= KEYCAP_GRADE_MAX:
-		return 0
-	var d := cat_keycaps(id)
-	var need := KEYCAP_GRADE_MAX - free_sets(id)  # 만렙에 필요한 글자당 장수
-	var left := 0
-	for i in 26:
-		left += maxi(0, need - int(d.get(char(65 + i), 0)))
-	return left
-
-
-## 이번 뽑기 풀에 남아 있는 키캡 총량 — 중복이 없으니 이보다 많이는 못 뽑는다.
+## 이번 뽑기 풀에 남아 있는 마릿수 — 이보다 많이는 못 뽑는다.
 func gacha_capacity(mode: int = GACHA_RANDOM) -> int:
 	var left := 0
 	for id in gacha_pool(mode):
-		left += keycaps_left(id)
+		left += copies_left(id)
 	return left
 
 
-## 뽑기에 걸 수 있는 냥이인가 — 만렙(A~Z 전부 수집)이면 고를 수 없다.
+## 뽑기에 나올 수 있는 냥이인가 — 만렙(4단계)이면 빠진다.
 func can_pick_gacha(id: String) -> bool:
-	return cat_grade(id) < KEYCAP_GRADE_MAX and not is_later_cat(id)
+	return cat_grade(id) < GRADE_MAX and not is_later_cat(id)
 
 
 ## 골드 선택 뽑기를 돌리려면 걸어 둬야 하는 냥이 수. 고를 수 있는 냥이가
-## KEYCAP_PICK_SIZE보다 적게 남으면 그만큼만 요구한다.
+## GACHA_PICK_SIZE보다 적게 남으면 그만큼만 요구한다.
 func gacha_pick_need() -> int:
 	var pickable := 0
-	for cat in keycap_cats():
+	for cat in design_cats():
 		if can_pick_gacha(str(cat.id)):
 			pickable += 1
-	return mini(KEYCAP_PICK_SIZE, pickable)
+	return mini(GACHA_PICK_SIZE, pickable)
 
 
 ## 걸어 둔 뽑기 목록에서 만렙이 된 냥이를 걷어 낸다 (캔 뽑기의 1종도 함께).
@@ -864,47 +881,33 @@ func prune_gacha_pick() -> bool:
 	return true
 
 
-## n장 값 — KEYCAP_GACHA_BULK장 묶음은 묶음값으로 계산하고 나머지는 낱장값이다.
-## 선택 뽑기는 캔으로 산다 — 장당 KEYCAP_PICK_CAN_PRICE캔, 묶음 할인 없음.
-func keycap_price(n: int, mode: int = GACHA_RANDOM) -> int:
-	n = clampi(n, 1, KEYCAP_GACHA_MAX)
+## n장 값 — GACHA_BULK장 묶음은 묶음값으로 계산하고 나머지는 낱장값이다.
+## 선택 뽑기는 캔으로 산다 — 장당 PICK_CAN_PRICE캔, 묶음 할인 없음.
+func gacha_price(n: int, mode: int = GACHA_RANDOM) -> int:
+	n = clampi(n, 1, GACHA_MAX)
 	if mode == GACHA_CAN:
-		return (n / KEYCAP_GACHA_BULK) * KEYCAP_CAN_BULK_PRICE \
-				+ (n % KEYCAP_GACHA_BULK) * KEYCAP_CAN_PRICE
+		return (n / GACHA_BULK) * GACHA_CAN_BULK_PRICE \
+				+ (n % GACHA_BULK) * GACHA_CAN_PRICE
 	if mode == GACHA_PICK:
-		return n * KEYCAP_PICK_CAN_PRICE
-	var base := (n / KEYCAP_GACHA_BULK) * KEYCAP_GACHA_BULK_PRICE
-	base += (n % KEYCAP_GACHA_BULK) * KEYCAP_GACHA_PRICE
+		return n * PICK_CAN_PRICE
+	var base := (n / GACHA_BULK) * GACHA_BULK_PRICE
+	base += (n % GACHA_BULK) * GACHA_PRICE
 	return base
 
 
 ## 지금 지갑으로 살 수 있는 최대 장수 ("최대" 버튼). 묶음값이 낱장값보다 싸서
-## 값이 장수에 비례하지 않으므로 위에서부터 훑는다. 남은 키캡이 그보다 적으면
-## 거기서 멈춘다 (중복이 없으니 그 이상은 뽑히지 않는다). 못 사면 1.
-func keycap_max_draws(mode: int = GACHA_RANDOM) -> int:
+## 값이 장수에 비례하지 않으므로 위에서부터 훑는다. 남은 마릿수가 그보다 적으면
+## 거기서 멈춘다. 못 사면 1.
+func gacha_max_draws(mode: int = GACHA_RANDOM) -> int:
 	if mode == GACHA_CAN and gacha_can_pick == "":
 		return 1
 	var purse := cans if gacha_uses_cans(mode) else gold
-	var cap := mini(KEYCAP_GACHA_MAX, gacha_capacity(mode))
+	var cap := mini(GACHA_MAX, gacha_capacity(mode))
 	for n in range(cap, 1, -1):
-		if keycap_price(n, mode) <= purse:
+		if gacha_price(n, mode) <= purse:
 			return n
 	return 1
 
-
-
-## 이번 바퀴에서 비어 있는 글자 중 하나 — 중복은 절대 나오지 않는다.
-## 빈 글자가 없으면(=만렙) 빈 문자열. 풀이 만렙 냥이를 거르므로 정상 흐름에선
-## 안 나오지만, 부르는 쪽이 그때 뽑기를 멈추게 하는 안전장치다.
-func _roll_letter(cat_id: String) -> String:
-	var missing: Array[String] = []
-	for i in 26:
-		var letter := char(65 + i)
-		if not has_keycap(cat_id, letter):
-			missing.append(letter)
-	if missing.is_empty():
-		return ""
-	return missing[randi() % missing.size()]
 
 
 # --- 캐릭터 커스터마이징 ----------------------------------------------------------
@@ -952,13 +955,13 @@ func set_custom_all(id: String, sel: Dictionary) -> void:
 	save_game()
 
 
-## 디자인 캐릭터의 해금된 파츠 단계 (0=디폴트 ~ 3=꼬리까지) = 등급 - 1.
+## 디자인 캐릭터의 해금된 파츠 단계 (0=디폴트 ~ 3=꼬리까지) = 단계 - 1.
 func cat_tier(id: String) -> int:
 	return clampi(cat_grade(id) - 1, 0, CustomCat.TIER_MAX)
 
 
 ## 나중 업데이트로 미룬 냥이인가 (CustomCat.LATER_CHARS) — 목록·뽑기에서 빠진다.
-## has_cat()은 계속 참이라 세이브의 키캡·꾸미기 기록은 지워지지 않는다.
+## has_cat()은 계속 참이라 세이브의 마릿수·꾸미기 기록은 지워지지 않는다.
 func is_later_cat(id: String) -> bool:
 	return str(get_cat(id).get("char", "")) in CustomCat.LATER_CHARS
 
@@ -982,7 +985,7 @@ func get_cat(id: String) -> Dictionary:
 	return CATS[0]
 
 
-## 나만의 캐릭터(백지 슬롯)인가 — 키캡·해금 진행이 없는 자리.
+## 나만의 캐릭터(백지 슬롯)인가 — 모으기·해금 진행이 없는 자리.
 func is_custom_cat(id: String) -> bool:
 	return bool(get_cat(id).get("custom", false))
 
@@ -1075,8 +1078,8 @@ func set_feature_cat(id: String) -> void:
 	save_game()
 
 
-## 키캡을 모으는 냥이들 (가챠 풀·도감 탭 — 나만의 캐릭터는 빠진다).
-func keycap_cats() -> Array:
+## 캡슐에서 나오는 디자인 냥이들 (뽑기 풀·캐릭터 목록 — 나만의 캐릭터와 미출시 냥이는 빠진다).
+func design_cats() -> Array:
 	var out: Array = []
 	for cat in CATS:
 		if not cat.get("custom", false) and not str(cat.get("char", "")) in CustomCat.LATER_CHARS:
@@ -1095,7 +1098,7 @@ func cat_id_for_char(char_id: String) -> String:
 # --- 나만의 캐릭터의 파츠 해금 ------------------------------------------------------
 ## 꾸미기 카탈로그는 전체 냥이 목록이 가진 파츠를 모은 것이다 (CustomCat.my_options).
 ##  · 어느 냥이의 파츠 → 그 냥이를 획득(해금, 등급 1)하면 그 냥이의 파츠가 전부 열린다.
-##    파는 물건이 아니다 — 여는 길은 키캡 뽑기로 그 냥이를 데려오는 것뿐.
+##    파는 물건이 아니다 — 여는 길은 캡슐 뽑기로 그 냥이를 데려오는 것뿐.
 ##  · 어느 냥이에게도 없는 파츠 전용 옵션(히든 파츠) → 상점처럼 재화로 산다.
 ##  · 백지 몸통의 기본값과 "없음"은 처음부터 열려 있다.
 
@@ -1262,7 +1265,7 @@ func cat_shadow_skin(id: String, tier_override := -1) -> Dictionary:
 	return {"body": parts["body_col"], "ear": parts["ear_col"], "parts": parts}
 
 
-## 해금 = 그 캐릭터의 키캡 A~Z를 한 바퀴 채웠는가 (첫 캐릭터는 처음부터).
+## 해금 = 그 냥이를 한 마리라도 뽑았는가 (첫 캐릭터는 처음부터).
 func is_unlocked(id: String) -> bool:
 	return cat_grade(id) >= 1
 
@@ -1317,7 +1320,7 @@ func save_dict() -> Dictionary:
 		"player_id": player_id,
 		"weekly": weekly,
 		"weekly_claimed": weekly_claimed,
-		"keycaps": keycaps,
+		"copies": copies,
 		"gacha_pick": gacha_pick,
 		"gacha_can_pick": gacha_can_pick,
 		"cat_custom": cat_custom,
@@ -1366,7 +1369,11 @@ func load_game(path := save_path()) -> void:
 		gacha_drawn = int(data.get("gacha_drawn", 0))
 		var got: Variant = data.get("achv", [])
 		if got is Array:
-			achv = got
+			achv = []
+			for a: Variant in got:
+				var aid := str(ACHV_RENAMED.get(str(a), str(a)))
+				if not aid in achv:
+					achv.append(aid)
 		gold = int(data.get("gold", 0))
 		cans = int(data.get("cans", 0))
 		cans_earned = int(data.get("cans_earned", cans))
@@ -1381,26 +1388,15 @@ func load_game(path := save_path()) -> void:
 				weekly[str(k)] = int(wkly[k])
 		weekly_claimed = int(data.get("weekly_claimed", 0))
 		cloud_rev = int(data.get("cloud_rev", 0))
-		var caps: Variant = data.get("keycaps", {})
-		if caps is Dictionary:
-			keycaps = {}
-			for k in caps:
-				var per: Variant = caps[k]
-				if per is Dictionary:
-					var d := {}
-					for letter in per:
-						d[str(letter)] = int(per[letter])
-					keycaps[str(k)] = d
-				else:
-					# 구버전 저장(캐릭터 구분 없는 평면 A~Z)은 첫 캐릭터 몫으로 옮긴다.
-					var first := str(CATS[0].id)
-					var d0: Dictionary = keycaps.get(first, {})
-					d0[str(k)] = int(per)
-					keycaps[first] = d0
-			# 저장 이후 사라진 냥이(예: 임시 캐릭터 tmp07~tmp30)의 키캡은 버린다.
-			for cid: Variant in keycaps.keys():
-				if not has_cat(str(cid)):
-					keycaps.erase(cid)
+		copies = {}
+		var saved: Variant = data.get("copies", null)
+		if saved is Dictionary:
+			for k in saved:
+				# 저장 이후 사라진 냥이(예: 임시 캐릭터)의 몫은 버린다.
+				if has_cat(str(k)) and not is_custom_cat(str(k)):
+					copies[str(k)] = maxi(0, int(saved[k]))
+		else:
+			copies = _copies_from_keycaps(data.get("keycaps", {}))
 		var picked: Variant = data.get("gacha_pick", [])
 		if picked is Array:
 			gacha_pick = []
@@ -1412,7 +1408,7 @@ func load_game(path := save_path()) -> void:
 				if is_later_cat(id):
 					continue  # 미출시 냥이는 빠진다
 				gacha_pick.append(id)
-			gacha_pick.resize(mini(gacha_pick.size(), KEYCAP_PICK_SIZE))
+			gacha_pick.resize(mini(gacha_pick.size(), GACHA_PICK_SIZE))
 		gacha_can_pick = ""  # 유니크 냥이 제거 — 예전 세이브의 캔 뽑기 지정은 버린다
 		var cst: Variant = data.get("cat_custom", {})
 		if cst is Dictionary:
