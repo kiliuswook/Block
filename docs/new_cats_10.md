@@ -1,5 +1,7 @@
 # 신규 디자인 냥이 10종 (char07 ~ char16) — 컨셉안
 
+> **2026-12-03: 게임의 완성 그림은 드라이브 새 그림으로 바뀌었다** — [content/drive_cats.md](content/drive_cats.md). 이 문서의 Higgsfield 그림은 지금 파츠 레이어(나만의 냥이 재료)에만 쓰인다.
+
 > 2026-09-29 · Higgsfield(GPT Image 2.5)로 생성한 **컨셉 이미지**. 아트 전달용 초안이며 게임에 바로 들어가는 에셋이 아니다.
 > 그림: `리소스/new_chars/charNN_*.png`(4단계 한 장) · `리소스/new_chars/tiers/charNN_tT.png`(단계별 크롭) · 한눈에 보기 `리소스/new_chars/_overview.png`
 > Higgsfield 프로젝트: "Cat-Tris 신규 캐릭터 10종"(재생성 전 초안은 `리소스/new_chars/_rejected/`)

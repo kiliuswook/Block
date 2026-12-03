@@ -1,7 +1,9 @@
 """구글 드라이브 "확정" 캐릭터 단계 시트(흰 배경, 한 장에 4단계 가로) → 게임 스프라이트.
 
 원본: `리소스/drive_chars/NN_<Name>.png` (17~50번, 드라이브 확정 폴더에서 받은 *Stages* 그림.
-38~45번은 단계+파츠가 한 장에 있는 시트라 위쪽 단계 줄만 쓴다.) docs/drive_cats.md 참고.
+38~45번은 단계+파츠가 한 장에 있는 시트라 위쪽 단계 줄만 쓴다.) docs/content/drive_cats.md 참고.
+07~16번은 드라이브 새 그림(2026-12-03 원더 선택)으로 바꿨다 — 원본은 `리소스/drive_chars/alt/NN_<Name>.png`
+(07번은 원본 시트 `07_Baker_sheet.png`에서 단계 줄만 잘라 둔 것). 파츠 레이어(나만의 캐릭터 재료)는 예전 그림 그대로다.
 
 흰 배경이라 마젠타 크로마키(import_gen_cats.py) 대신, 테두리에서 밝은 배경을
 번져 지우고(검은 외곽선이 닫혀 있어 몸 안의 흰색은 남는다) 제목·라벨 글자는
@@ -144,7 +146,9 @@ def main() -> None:
 	os.makedirs(os.path.join(OUT, 'gray'), exist_ok=True)
 	want = {int(x) for x in sys.argv[1:]}
 	rows = []
-	for path in sorted(glob.glob(os.path.join(SRC, '[0-9][0-9]_*.png'))):
+	paths = glob.glob(os.path.join(SRC, '[0-9][0-9]_*.png'))
+	paths += [p for p in glob.glob(os.path.join(SRC, 'alt', '[0-9][0-9]_*.png')) if not p.endswith('_sheet.png')]
+	for path in sorted(paths, key=os.path.basename):
 		num = int(re.match(r'(\d\d)_', os.path.basename(path)).group(1))
 		if want and num not in want:
 			continue
