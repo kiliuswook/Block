@@ -41,10 +41,18 @@ const HOVER_FX_SHARE := 0.3
 const HEAD_BREAK_COOLDOWN := 0.35
 ## --- 턴 규칙 (모바일 기본, `turn`) — docs/systems/turn_rules.md ---
 ## 블록 차례(냥이 멈춤, 좌우 = 블록 한 칸, 점프 = 놓기) → 냥이 차례(놓은 블록이 닿을 때까지).
-## 블록 차례 제한 시간 (초): 난이도 1에서 BASE, 한 단계마다 STEP씩 줄고 MIN에서 멈춘다. BASE 0 = 제한 없음.
+## 턴 규칙의 난이도 = 플레이 시간 하나 (2026-12-04 원더: 스테이지·무한 같은 규칙, 체감되게).
+## 플레이 PACE_STEP_TIME초마다 한 단계(pace), PACE_MAX에서 멈춘다. 단계마다
+##   블록 차례 제한 시간 = TURN_TIME_BASE × TURN_TIME_RATE^pace (바닥 TURN_TIME_MIN, BASE 0 = 제한 없음)
+##   한 칸 낙하 간격     = FALL_INTERVAL_BASE × TURN_FALL_RATE^pace (바닥 TURN_FALL_MIN)
+## 단계가 오르는 순간 "속도 UP!" 배너·소리·흔들림으로 알린다. 높이·LEVEL은 여기에 끼지 않는다.
+const PACE_STEP_TIME := 20.0
+const PACE_MAX := 10
 const TURN_TIME_BASE := 6.0
-const TURN_TIME_STEP := 0.3
-const TURN_TIME_MIN := 3.0
+const TURN_TIME_RATE := 0.88
+const TURN_TIME_MIN := 1.8
+const TURN_FALL_RATE := 0.86
+const TURN_FALL_MIN := 0.07
 ## 블록 차례에 좌우를 누르고 있으면 이만큼 뒤부터 TURN_MOVE_REPEAT마다 한 칸씩 (초).
 const TURN_MOVE_DELAY := 0.2
 const TURN_MOVE_REPEAT := 0.08
@@ -184,6 +192,7 @@ var turn_count := 0  # 이 판에서 시작한 블록 차례 수 (테스트·기
 var turn_kick_y := 0  # 블록 차례의 벽 차기로 생긴 위아래 칸 수 (대기 줄 기준)
 ## 난이도 시계 (빨라지기, _speed_creep) — 턴 규칙의 블록 차례에는 흐르지 않는다.
 var creep_time := 0.0
+var pace_seen := 0  # 턴 규칙: 지금까지 알린 난이도 단계 (pace)
 ## 세로 화면에서 우물이 보이기 시작하는 화면 y (계기판 카드 아래) — 무한의 블록은 이 줄 바로
 ## 아래에서 기다린다. 0 = 예전 규칙(카메라 가운데에서 ENDLESS_SPAWN_AHEAD칸 위). main.gd가 넣는다.
 var portrait_top := 0.0
@@ -296,6 +305,7 @@ func start_game() -> void:
 	total_lines = 0
 	run_time = 0.0
 	creep_time = 0.0
+	pace_seen = 0
 	turn_tag = TURN_TAG_TIME
 	turn_count = 0
 	level_lines = 0
@@ -376,6 +386,9 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	run_time += delta  # only ticks while the board is actually being played
+	if turn and pace() > pace_seen:
+		pace_seen = pace()
+		_pace_up_fx()
 	if not block_turn():
 		creep_time += delta  # 턴 규칙: 냥이가 멈춘 블록 차례에는 난이도 시계도 멈춘다
 	turn_tag = minf(turn_tag + delta, TURN_TAG_TIME)
@@ -829,12 +842,26 @@ func cat_turn() -> bool:
 	return turn and playing and not block_turn()
 
 
-## 블록 차례 제한 시간 (0 = 제한 없음). 무한은 난이도(높이 + 시간), 스테이지는 LEVEL로 준다.
+## 턴 규칙의 난이도 단계: 플레이 시간 PACE_STEP_TIME초마다 +1 (스테이지·무한 공통).
+func pace() -> int:
+	return mini(int(run_time / PACE_STEP_TIME), PACE_MAX)
+
+
+## 블록 차례 제한 시간 (0 = 제한 없음). 스테이지·무한 모두 플레이 시간(pace)으로만 줄어든다.
 func turn_time() -> float:
 	if TURN_TIME_BASE <= 0.0:
 		return 0.0
-	var steps := (level - 1) if mode == Mode.CLASSIC else (_fall_difficulty() - 1)
-	return maxf(TURN_TIME_BASE - TURN_TIME_STEP * maxi(steps, 0), TURN_TIME_MIN)
+	return maxf(TURN_TIME_BASE * pow(TURN_TIME_RATE, pace()), TURN_TIME_MIN)
+
+
+## 난이도 단계가 오른 순간 — 배너 "속도 UP!" + 소리 + 살짝 흔들림.
+func _pace_up_fx() -> void:
+	shake(10.0)
+	GameState.haptic(0.6, 0.15)
+	banner_key = "FX_SPEED_UP"
+	banner_age = 0.0
+	banner_y = player.position.y - CELL * 1.6 if player else rows * CELL * 0.4
+	Sfx.play("milestone")
 
 
 ## 블록 차례: 블록은 냥이를 따라가지 않는다. 좌우 = 한 칸(누르고 있으면 반복), 회전은
@@ -2307,6 +2334,8 @@ func _track_time() -> float:
 
 
 func _fall_interval() -> float:
+	if turn:
+		return maxf(FALL_INTERVAL_BASE * pow(TURN_FALL_RATE, pace()), TURN_FALL_MIN)
 	if mode == Mode.CLASSIC:
 		return clampf(FALL_INTERVAL_BASE * _classic_frames() / 48.0,
 				0.03, FALL_INTERVAL_BASE)

@@ -255,20 +255,29 @@ func _test_old_rotation() -> void:
 
 func _test_turn_time_curve() -> void:
 	var board := await _board()
-	board.level = 1
+	# 난이도는 플레이 시간 하나 (2026-12-04): 20초마다 제한 시간·낙하 간격이 함께 줄고,
+	# 스테이지와 무한이 같은 값을 쓴다. LEVEL·높이는 끼지 않는다.
+	board.run_time = 0.0
 	var a: float = board.turn_time()
-	board.level = 5
+	var fa: float = board._fall_interval()
+	_check("curve: starts at the base (%.1f)" % a, is_equal_approx(a, board.TURN_TIME_BASE))
+	board.run_time = board.PACE_STEP_TIME * 3.0
 	var b: float = board.turn_time()
-	board.level = 99
-	var c: float = board.turn_time()
-	_check("curve: stage limit shrinks by level (%.1f -> %.1f)" % [a, b], b < a)
-	_check("curve: floor holds (%.1f)" % c, is_equal_approx(c, board.TURN_TIME_MIN))
+	var fb: float = board._fall_interval()
+	_check("curve: limit shrinks with time (%.1f -> %.1f)" % [a, b], b < a * 0.75)
+	_check("curve: fall speeds up with time (%.3f -> %.3f)" % [fa, fb], fb < fa * 0.7)
+	board.level = 9
+	_check("curve: level does not change it", is_equal_approx(board.turn_time(), b)
+			and is_equal_approx(board._fall_interval(), fb))
 	board.mode = board.Mode.ENDLESS
-	board.best_height = 0
-	var d: float = board.turn_time()
 	board.best_height = 80
-	var e: float = board.turn_time()
-	_check("curve: endless limit shrinks with height (%.1f -> %.1f)" % [d, e], e < d)
+	_check("curve: endless uses the same numbers", is_equal_approx(board.turn_time(), b)
+			and is_equal_approx(board._fall_interval(), fb))
+	board.run_time = 9999.0
+	_check("curve: floors hold (%.1f, %.2f)" % [board.turn_time(), board._fall_interval()],
+			is_equal_approx(board.turn_time(), board.TURN_TIME_MIN)
+			and is_equal_approx(board._fall_interval(), board.TURN_FALL_MIN))
+	board.run_time = 0.0
 	await _drop(board)
 
 
