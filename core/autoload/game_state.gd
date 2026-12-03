@@ -15,6 +15,10 @@ const TOUCH_PAD := 2  # 2안 패드 위로 밀어 점프
 const TOUCH_COLUMN := 3  # 3안 손가락 위치 = 칸
 const TOUCH_HALVES := 4  # 4안 좌우 반쪽 + 톡 점프
 const TOUCH_MAX := TOUCH_HALVES
+## 모바일 세로 규칙 (`rules`) — PC 가로는 늘 기존 규칙.
+const RULES_TURN := 0  # 턴: 블록 차례(냥이 멈춤) → 냥이 차례(블록이 닿을 때까지), docs/systems/turn_rules.md
+const RULES_SIMPLE := 1  # 간편: 머리 위 1초 머문 블록이 스스로 떨어진다, docs/systems/simple_rules.md
+const RULES_CLASSIC := 2  # 기존: 낙하 키·대시
 const GESTURE_HINT_GAMES := 3  # 제스처 조작 안내를 보여 주는 처음 판 수
 
 ## Playable cube-cat skins. Unlock types:
@@ -307,9 +311,16 @@ var padbinds: Dictionary = {}
 var touch_scheme: int = TOUCH_BUTTONS
 ## 조작 방식마다 시작한 판 수 {"<방식>": n} — 처음 GESTURE_HINT_GAMES판만 덱에 안내를 깐다.
 var touch_games: Dictionary = {}
-## 모바일 간편 규칙(낙하 키·대시 없음, 머리 위 1초 뒤 낙하, 머리 받기로 깨기). 세로 화면에서만
-## 통한다 — PC 가로 규칙은 그대로. 다음 판부터 적용.
-var simple_rules: bool = true
+## 모바일 규칙 (RULES_*, 기본 턴 — 2026-12-03). 세로 화면에서만 통한다 — PC 가로 규칙은 그대로.
+## 다음 판부터 적용. 저장 키 `rules` (예전 `simple_rules`는 불러올 때 옮긴다).
+var rules: int = RULES_TURN
+## 낙하 키·대시가 없는 규칙인가 (턴·간편). 예전 bool 저장·테스트와의 다리:
+## 쓰면 참 = 간편, 거짓 = 기존.
+var simple_rules: bool:
+	get:
+		return rules != RULES_CLASSIC
+	set(v):
+		rules = RULES_SIMPLE if v else RULES_CLASSIC
 
 var score: int = 0:
 	set(value):
@@ -1263,7 +1274,7 @@ func save_dict() -> Dictionary:
 		"padbinds": padbinds,
 		"touch_scheme": touch_scheme,
 		"touch_games": touch_games,
-		"simple_rules": simple_rules,
+		"rules": rules,
 		"cloud_rev": cloud_rev,
 	}
 
@@ -1414,7 +1425,11 @@ func load_game(path := save_path()) -> void:
 		resolution = str(data.get("resolution", ""))
 		touch_scheme = clampi(int(data.get("touch_scheme", TOUCH_BUTTONS)),
 				TOUCH_BUTTONS, TOUCH_MAX)
-		simple_rules = bool(data.get("simple_rules", true))
+		# 예전 저장: 간편(기본값)이었으면 새 기본인 턴으로, 기존을 골랐으면 기존 그대로.
+		if data.has("rules"):
+			rules = clampi(int(data.get("rules", RULES_TURN)), RULES_TURN, RULES_CLASSIC)
+		else:
+			rules = RULES_TURN if bool(data.get("simple_rules", true)) else RULES_CLASSIC
 		touch_games = {str(TOUCH_GESTURE): maxi(0, int(data.get("gesture_games", 0)))}
 		var tg: Variant = data.get("touch_games", {})
 		if tg is Dictionary:

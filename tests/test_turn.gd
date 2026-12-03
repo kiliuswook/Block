@@ -1,0 +1,302 @@
+extends Node
+## 턴 규칙(모바일 기본) 회귀 테스트 — docs/systems/turn_rules.md.
+## 블록 차례에 냥이 입력 무시·블록만 이동 · 점프 = 놓기(냥이는 그 점프를 먹지 않는다) ·
+## 놓은 뒤 블록 조작 불가·냥이 조작 가능 · 닿으면 냥이 정지와 새 블록 · 제한 시간 자동 놓기 ·
+## 제한 시간이 난이도로 줄기 · 블록 차례에 용암·난이도 시계 정지 · 다섯 조작 방식 ·
+## 간편·기존·PC(가로) 그대로 · 예전 저장 옮기기.
+## 실행: godot --headless --path . res://tests/test_turn.tscn → ALL TESTS PASSED
+
+var _fails := 0
+
+
+func _ready() -> void:
+	await get_tree().process_frame
+	await _test_block_turn()
+	await _test_place()
+	await _test_land_next()
+	await _test_time_limit()
+	await _test_turn_time_curve()
+	await _test_lava_waits()
+	await _test_decks()
+	await _test_other_rules()
+	_test_save_migration()
+	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
+	get_tree().quit()
+
+
+func _board() -> Node2D:
+	GameState.mode = GameState.MODE_CLASSIC
+	var board: Node2D = load("res://core/scripts/escape_board.gd").new()
+	var player: Node2D = load("res://core/scripts/player.gd").new()
+	player.name = "Player"
+	board.add_child(player)
+	add_child(board)
+	board.simple = true
+	board.turn = true
+	board.start_game()
+	await _phys(20)  # 냥이가 바닥에 내려앉게
+	return board
+
+
+func _drop(board: Node2D) -> void:
+	_release_all()
+	board.queue_free()
+	await _frames(2)
+
+
+func _release_all() -> void:
+	for a: String in ["move_left", "move_right", "jump", "rotate_cw"]:
+		Input.action_release(a)
+
+
+func _tap(action: String) -> void:
+	Input.action_press(action)
+	await _frames(2)
+	Input.action_release(action)
+	await _frames(2)
+
+
+## 블록 차례: 좌우는 블록을 한 칸씩, 냥이는 그대로. 누르고 있으면 반복해서 간다.
+func _test_block_turn() -> void:
+	var board := await _board()
+	var p: Node2D = board.player
+	_check("block: starts on the block's turn", board.block_turn() and not board.cat_turn())
+	var x0: float = p.position.x
+	var c0: int = board.piece_pos.x
+	await _tap("move_left")
+	_check("block: one tap = one cell (%d -> %d)" % [c0, board.piece_pos.x], board.piece_pos.x == c0 - 1)
+	_check("block: cat did not move", is_equal_approx(p.position.x, x0))
+	Input.action_press("move_right")
+	await _secs(0.6)
+	Input.action_release("move_right")
+	await _frames(2)
+	_check("block: holding repeats (%d -> %d)" % [c0 - 1, board.piece_pos.x], board.piece_pos.x >= c0 + 1)
+	_check("block: cat still did not move", is_equal_approx(p.position.x, x0))
+	_check("block: cat dimmed", p.modulate.r < 0.95)
+	_check("block: piece does not track the cat", board.piece_state == board.PieceState.TRACKING)
+	await _drop(board)
+
+
+## 점프 = 놓기. 놓은 블록은 떨어지고(좌우가 더 안 먹는다), 냥이는 움직인다.
+## 놓는 데 쓴 점프로 냥이가 뛰지는 않는다.
+func _test_place() -> void:
+	var board := await _board()
+	var p: Node2D = board.player
+	var y0: float = p.position.y
+	Input.action_press("jump")
+	await _phys(6)
+	_check("place: jump placed the piece", board.loose.size() == 1 and board.piece_type == "")
+	_check("place: now the cat's turn", board.cat_turn() and not board.block_turn())
+	var min_y := y0
+	for i in 20:
+		await get_tree().physics_frame
+		min_y = minf(min_y, p.position.y)
+	Input.action_release("jump")
+	_check("place: the placing jump did not lift the cat (%.1f)" % (y0 - min_y), y0 - min_y < 2.0)
+	var lx: int = (board.loose[0].p as Vector2i).x if not board.loose.is_empty() else -99
+	var x0: float = p.position.x
+	Input.action_press("move_left")
+	await _phys(12)
+	Input.action_release("move_left")
+	_check("place: cat moves on its turn", p.position.x < x0 - 5.0)
+	if not board.loose.is_empty():
+		_check("place: falling piece ignores the moves", (board.loose[0].p as Vector2i).x == lx)
+	await _frames(2)
+	if board.cat_turn():
+		var py: float = p.position.y
+		Input.action_press("jump")
+		var rose := false
+		for i in 15:
+			await get_tree().physics_frame
+			rose = rose or p.position.y < py - 10.0
+		Input.action_release("jump")
+		_check("place: a fresh jump works on the cat's turn", rose or not board.cat_turn())
+	await _drop(board)
+
+
+## 놓은 블록이 닿으면 냥이 조작이 끊기고 새 블록이 나와 다시 블록 차례.
+func _test_land_next() -> void:
+	var board := await _board()
+	var p: Node2D = board.player
+	# 냥이에게서 먼 쪽으로 옮겨 놓는다 (깔리지 않게)
+	var away := -1 if p.position.x > board.COLS * board.CELL / 2.0 else 1
+	for i in 6:
+		await _tap("move_left" if away == -1 else "move_right")
+	var n0: int = board.turn_count
+	await _tap("jump")
+	var t := 0.0
+	while not board.block_turn() and t < 8.0 and board.playing:
+		await get_tree().physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+	_check("land: back to the block's turn after the drop (%.1fs)" % t, board.block_turn())
+	_check("land: a new piece came out", board.turn_count == n0 + 1)
+	_check("land: the placed piece is locked in (no loose left)", board.loose.is_empty())
+	var x0: float = p.position.x
+	Input.action_press("move_right")
+	await _phys(10)
+	Input.action_release("move_right")
+	_check("land: cat stopped again", is_equal_approx(p.position.x, x0) and is_zero_approx(p.velocity.x))
+	await _drop(board)
+
+
+## 아무것도 안 하면 제한 시간 뒤 그 자리에 놓인다.
+func _test_time_limit() -> void:
+	var board := await _board()
+	var lim: float = board.turn_time()
+	_check("limit: level 1 limit is the base (%.1f)" % lim, is_equal_approx(lim, board.TURN_TIME_BASE))
+	var t0 := Time.get_ticks_msec()
+	while board.block_turn() and (Time.get_ticks_msec() - t0) / 1000.0 < lim + 2.0:
+		await get_tree().process_frame
+	var t := (Time.get_ticks_msec() - t0) / 1000.0
+	_check("limit: placed on its own near the limit (%.2fs)" % t,
+			not board.block_turn() and t >= lim - 1.0 and t <= lim + 1.0)
+	await _drop(board)
+
+
+func _test_turn_time_curve() -> void:
+	var board := await _board()
+	board.level = 1
+	var a: float = board.turn_time()
+	board.level = 5
+	var b: float = board.turn_time()
+	board.level = 99
+	var c: float = board.turn_time()
+	_check("curve: stage limit shrinks by level (%.1f -> %.1f)" % [a, b], b < a)
+	_check("curve: floor holds (%.1f)" % c, is_equal_approx(c, board.TURN_TIME_MIN))
+	board.mode = board.Mode.ENDLESS
+	board.best_height = 0
+	var d: float = board.turn_time()
+	board.best_height = 80
+	var e: float = board.turn_time()
+	_check("curve: endless limit shrinks with height (%.1f -> %.1f)" % [d, e], e < d)
+	await _drop(board)
+
+
+## 무한: 블록 차례에는 용암·난이도 시계가 멈추고, 냥이 차례에는 흐른다.
+func _test_lava_waits() -> void:
+	GameState.rules = GameState.RULES_TURN
+	GameState.mode = GameState.MODE_ENDLESS
+	GameState.touch_scheme = GameState.TOUCH_BUTTONS
+	var inst: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
+	get_tree().root.add_child(inst)
+	await _frames(10)
+	var board: Node2D = inst.get_node("Board")
+	_check("lava: endless board runs turns", board.turn)
+	if board.block_turn():
+		var lava0: float = board.lava_y
+		var creep0: float = board.creep_time
+		await _secs(1.0)
+		_check("lava: holds on the block's turn (%.1f -> %.1f)" % [lava0, board.lava_y],
+				is_equal_approx(lava0, board.lava_y) or board.lava_y >= lava0)
+		_check("lava: difficulty clock holds", is_equal_approx(creep0, board.creep_time))
+		await _tap("jump")
+		var lava1: float = board.lava_y
+		await _secs(0.5)
+		if board.cat_turn():
+			_check("lava: rises on the cat's turn", board.lava_y < lava1)
+			_check("lava: clock runs on the cat's turn", board.creep_time > creep0)
+	else:
+		_check("lava: board opened on the block's turn", false)
+	inst.queue_free()
+	await _frames(3)
+	GameState.mode = GameState.MODE_CLASSIC
+
+
+## 다섯 조작 방식 모두: 낙하 버튼 없음 · 회전 버튼 · 점프 버튼은 블록 차례에 "놓기" ·
+## 제스처 판이 턴 규칙을 안다 · 3안은 블록 차례에 블록 칸을 본다.
+func _test_decks() -> void:
+	GameState.rules = GameState.RULES_TURN
+	for k: int in range(GameState.TOUCH_MAX + 1):
+		GameState.touch_scheme = k
+		var inst: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
+		get_tree().root.add_child(inst)
+		await _frames(4)
+		var board: Node2D = inst.get_node("Board")
+		var tc := inst.get_node("TouchControls")
+		_check("deck %d: board runs turns" % k, board.turn and board.simple)
+		var drop := tc.get_node("DropButton") as Control
+		_check("deck %d: no drop button" % k, not drop.visible and not drop.is_processing_input())
+		_check("deck %d: rotate button shown" % k, (tc.get_node("RotateButton") as Control).visible)
+		var jb := tc.get_node("JumpButton")
+		if (jb as Control).visible:
+			_check("deck %d: jump button reads 'place' on the block's turn" % k,
+					board.block_turn() and jb.label == "TOUCH_PLACE")
+		var g := tc.get_node_or_null("GesturePad")
+		if g != null and g.visible:
+			_check("deck %d: gesture knows the turn rule" % k, g.turn)
+			if board.block_turn():
+				_check("deck %d: column steering looks at the piece" % k,
+						is_equal_approx(float(g.cat_x.call()), board.piece_center_col()))
+		# 차례 넘기기: 이 방식의 점프로 놓는다 (액션은 같다)
+		await _tap("jump")
+		await _frames(2)
+		if (jb as Control).visible and board.cat_turn():
+			_check("deck %d: jump button back to 'jump' on the cat's turn" % k, jb.label == "TOUCH_JUMP")
+		inst.queue_free()
+		await _frames(3)
+	GameState.touch_scheme = GameState.TOUCH_BUTTONS
+
+
+## 간편·기존 규칙과 PC 가로 화면은 턴이 없다.
+func _test_other_rules() -> void:
+	GameState.touch_scheme = GameState.TOUCH_BUTTONS
+	for r: int in [GameState.RULES_SIMPLE, GameState.RULES_CLASSIC]:
+		GameState.rules = r
+		var inst: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
+		get_tree().root.add_child(inst)
+		await _frames(4)
+		var board: Node2D = inst.get_node("Board")
+		_check("rules %d: no turns" % r, not board.turn and not board.block_turn())
+		_check("rules %d: simple flag as before" % r, board.simple == (r == GameState.RULES_SIMPLE))
+		inst.queue_free()
+		await _frames(3)
+	GameState.rules = GameState.RULES_TURN
+	var pc: Node = (load("res://core/scenes/main.tscn") as PackedScene).instantiate()
+	get_tree().root.add_child(pc)
+	await _frames(4)
+	var vp := get_viewport().get_visible_rect().size
+	if vp.x > vp.y:
+		_check("pc: landscape never runs turns", not pc.get_node("Board").turn)
+	pc.queue_free()
+	await _frames(3)
+
+
+## 예전 저장: 간편(기본값)이었으면 턴, 기존을 골랐으면 기존. 새 저장은 rules 그대로.
+func _test_save_migration() -> void:
+	var path := "user://turn_migrate_test.json"
+	for case: Array in [[{"simple_rules": true}, GameState.RULES_TURN],
+			[{"simple_rules": false}, GameState.RULES_CLASSIC],
+			[{"rules": GameState.RULES_SIMPLE}, GameState.RULES_SIMPLE], [{}, GameState.RULES_TURN]]:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(JSON.stringify(case[0]))
+		f.close()
+		GameState.rules = -1
+		GameState.load_game(path)
+		_check("save: %s -> %d (got %d)" % [JSON.stringify(case[0]), case[1], GameState.rules],
+				GameState.rules == int(case[1]))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	GameState.rules = GameState.RULES_TURN
+
+
+func _secs(s: float) -> void:
+	var t0 := Time.get_ticks_msec()
+	while (Time.get_ticks_msec() - t0) / 1000.0 < s:
+		await get_tree().process_frame
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _phys(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _check(name: String, ok: bool) -> void:
+	if ok:
+		print("PASS: ", name)
+	else:
+		_fails += 1
+		print("FAIL: ", name)

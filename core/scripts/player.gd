@@ -151,6 +151,10 @@ func die() -> void:
 	queue_redraw()
 
 
+## 턴 규칙: 블록을 놓는 데 쓴 점프 — 손을 뗄 때까지 냥이는 점프로 받지 않는다.
+var eat_jump := false
+
+
 func rect() -> Rect2:
 	return Rect2(position - Vector2.ONE * SIZE / 2.0, Vector2.ONE * SIZE)
 
@@ -170,7 +174,24 @@ func _physics_process(delta: float) -> void:
 	# 머리 위 블록: 놀라는 건 즉시, 푸는 건 천천히 — 스쳐 지나가도 여운이 남는다.
 	scare = maxf(board.overhead_threat(rect()), scare - delta * SCARE_EASE)
 	jolt = maxf(jolt - delta / JOLT_TIME, 0.0)
-	_handle_input(delta)
+	if eat_jump and not Input.is_action_pressed("jump"):
+		eat_jump = false
+	var frozen: bool = board.block_turn()
+	# 턴 규칙의 블록 차례: 조작은 블록 몫이라 냥이는 입력을 받지 않는다. 공중이었다면
+	# 얼리지 않고 가로 속도만 0으로 — 중력으로 그대로 내려앉는다.
+	modulate = modulate.lerp(Color(0.72, 0.74, 0.8) if frozen else Color.WHITE,
+			clampf(delta * 10.0, 0.0, 1.0))
+	if frozen:
+		velocity.x = 0.0
+		dash_timer = 0.0
+		knockback_timer = 0.0
+		jump_buffer = 0.0
+		hold_flap = 0.0
+		floating = false
+		coyote_timer = COYOTE if on_floor else 0.0
+		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL)
+	else:
+		_handle_input(delta)
 	_apply_motion(delta)
 	if was_floating and not floating:
 		# 바람이 빠지는 순간: 발밑으로 훅 불어 낸다.
@@ -254,7 +275,7 @@ func _handle_input(delta: float) -> void:
 			velocity.x *= float_move_factor
 	if dash_timer > 0.0:
 		floating = false  # 대시는 바람을 빼고 나간다
-	if Input.is_action_just_pressed("jump"):
+	if Input.is_action_just_pressed("jump") and not eat_jump:
 		jump_buffer = JUMP_BUFFER
 	else:
 		jump_buffer = maxf(jump_buffer - delta, 0.0)
@@ -266,7 +287,7 @@ func _handle_input(delta: float) -> void:
 		jump_buffer = 0.0
 		coyote_timer = 0.0
 		Sfx.play("jump")
-	elif Input.is_action_just_pressed("jump") and not on_floor:
+	elif Input.is_action_just_pressed("jump") and not on_floor and not eat_jump:
 		_air_jump()
 		hold_flap = HOLD_FLAP_TIME
 	elif simple and not board.no_float and Input.is_action_pressed("jump") and not on_floor \

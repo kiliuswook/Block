@@ -39,6 +39,17 @@ const DROP_DELAY := 1.0
 const HOVER_FX_SHARE := 0.3
 ## 머리로 받아 한 칸 깨뜨린 뒤 다음 칸까지 (초) — 위로 줄줄이 뚫리지 않게.
 const HEAD_BREAK_COOLDOWN := 0.35
+## --- 턴 규칙 (모바일 기본, `turn`) — docs/systems/turn_rules.md ---
+## 블록 차례(냥이 멈춤, 좌우 = 블록 한 칸, 점프 = 놓기) → 냥이 차례(놓은 블록이 닿을 때까지).
+## 블록 차례 제한 시간 (초): 난이도 1에서 BASE, 한 단계마다 STEP씩 줄고 MIN에서 멈춘다. BASE 0 = 제한 없음.
+const TURN_TIME_BASE := 6.0
+const TURN_TIME_STEP := 0.3
+const TURN_TIME_MIN := 3.0
+## 블록 차례에 좌우를 누르고 있으면 이만큼 뒤부터 TURN_MOVE_REPEAT마다 한 칸씩 (초).
+const TURN_MOVE_DELAY := 0.2
+const TURN_MOVE_REPEAT := 0.08
+## 차례가 바뀔 때 뜨는 작은 띠의 길이 (초).
+const TURN_TAG_TIME := 0.9
 const TRACK_STEP := 0.07
 const FALL_INTERVAL_BASE := 0.26
 const FALL_INTERVAL_MIN := 0.1
@@ -165,6 +176,14 @@ var no_float := false
 ## 한 번에 한 블록. 그래서 블록 하나의 박자 = 머리 위 1초 + 그 블록이 떨어지는 시간이고,
 ## 낙하 속도(_fall_interval)가 시간·높이·LEVEL로 빨라지는 만큼 박자도 줄어든다.
 var await_spawn := false
+## 턴 규칙: 블록 차례 ↔ 냥이 차례 (main.gd가 세로 화면 + GameState.RULES_TURN일 때 켠다).
+## 턴 규칙은 간편 규칙(simple) 위에 선다 — 낙하 키·대시 없음, 머리 받기 한 번에 깨기는 같다.
+var turn := false
+var _turn_hold := {-1: -1.0, 1: -1.0}  # 블록 차례에 방향별로 누르고 있던 시간 (-1 = 안 셈)
+var turn_tag := 0.0  # 차례가 바뀐 뒤 흐른 시간 (TURN_TAG_TIME 동안 띠를 띄운다)
+var turn_count := 0  # 이 판에서 시작한 블록 차례 수 (테스트·기록용)
+## 난이도 시계 (빨라지기, _speed_creep) — 턴 규칙의 블록 차례에는 흐르지 않는다.
+var creep_time := 0.0
 ## 세로 화면에서 우물이 보이기 시작하는 화면 y (계기판 카드 아래) — 무한의 블록은 이 줄 바로
 ## 아래에서 기다린다. 0 = 예전 규칙(카메라 가운데에서 ENDLESS_SPAWN_AHEAD칸 위). main.gd가 넣는다.
 var portrait_top := 0.0
@@ -276,6 +295,9 @@ func start_game() -> void:
 	level = 1
 	total_lines = 0
 	run_time = 0.0
+	creep_time = 0.0
+	turn_tag = TURN_TAG_TIME
+	turn_count = 0
 	level_lines = 0
 	level_garbage = 0
 	shutter_phase = Shutter.NONE
@@ -354,6 +376,9 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	run_time += delta  # only ticks while the board is actually being played
+	if not block_turn():
+		creep_time += delta  # 턴 규칙: 냥이가 멈춘 블록 차례에는 난이도 시계도 멈춘다
+	turn_tag = minf(turn_tag + delta, TURN_TAG_TIME)
 	# 피버타임 동안은 판이 통째로 멎는다 — 조각도, 굴러다니는 덩어리도. 조여 오던
 	# 것이 잠깐 사라지는 것이 이 6초의 전부라, 위에서 뭐가 내려오면 안 된다.
 	if not fever_on():
@@ -670,7 +695,8 @@ func _update_endless(delta: float) -> void:
 	# 골드러시가 도는 동안 용암은 멎는다 — 10초짜리 숨통이자, 낮게 파고들어 금을
 	# 캘 수 있는 유일한 창이다. (낙하 속도는 건드리지 않는다: 느려지면 긴장이
 	# 죽고, 빨라지면 벌 수가 없다.)
-	if not fever_on():
+	if not fever_on() and not block_turn():
+		# 턴 규칙의 블록 차례에는 냥이가 못 움직이므로 용암도 기다린다.
 		lava_y -= _lava_speed() * delta
 	lava_y = minf(lava_y, player.position.y + LAVA_MAX_GAP)
 	var feet := player.position.y + Player.SIZE / 2.0
@@ -739,6 +765,9 @@ func piece_hits_rect(r: Rect2) -> bool:
 
 
 func _track(delta: float) -> void:
+	if turn:
+		_turn_track(delta)
+		return
 	if not simple and Input.is_action_just_pressed("soft_drop"):
 		# 두 번 누르기 = 방금 놓은 블록을 하드드롭. 한 번 = 지금 블록을 놓는다.
 		var now := Time.get_ticks_msec() / 1000.0
@@ -781,6 +810,86 @@ func _track(delta: float) -> void:
 		_release_piece()
 
 
+## 턴 규칙: 지금 블록 차례인가 — 블록이 맨 위에서 자리를 고르는 중(냥이는 멈춘다).
+## 피버타임 중에는 피버가 먼저다 (판이 멎고 냥이 혼자 솟는다).
+func block_turn() -> bool:
+	return turn and playing and piece_type != "" and piece_state == PieceState.TRACKING \
+			and not fever_on()
+
+
+## 턴 규칙: 냥이 차례인가 — 놓은 블록이 떨어지는 동안(닿을 때까지).
+func cat_turn() -> bool:
+	return turn and playing and not block_turn()
+
+
+## 블록 차례 제한 시간 (0 = 제한 없음). 무한은 난이도(높이 + 시간), 스테이지는 LEVEL로 준다.
+func turn_time() -> float:
+	if TURN_TIME_BASE <= 0.0:
+		return 0.0
+	var steps := (level - 1) if mode == Mode.CLASSIC else (_fall_difficulty() - 1)
+	return maxf(TURN_TIME_BASE - TURN_TIME_STEP * maxi(steps, 0), TURN_TIME_MIN)
+
+
+## 블록 차례: 블록은 냥이를 따라가지 않는다. 좌우 = 한 칸(누르고 있으면 반복), 점프 = 놓기,
+## 제한 시간이 다 되면 그 자리에 놓인다. 회전은 _process가 늘 받는다.
+func _turn_track(delta: float) -> void:
+	track_timer += delta
+	piece_pos.y = _spawn_row()
+	if Input.is_action_just_pressed("jump"):
+		_turn_place()
+		return
+	for dir: int in [-1, 1]:
+		var act := "move_left" if dir == -1 else "move_right"
+		if not Input.is_action_pressed(act):
+			_turn_hold[dir] = -1.0
+		elif Input.is_action_just_pressed(act):
+			_turn_hold[dir] = 0.0
+			_turn_shift(dir)
+		elif float(_turn_hold[dir]) >= 0.0:
+			# 차례가 시작되기 전부터 누르고 있던 손가락은 한 번 떼야 센다 (-1 그대로).
+			_turn_hold[dir] = float(_turn_hold[dir]) + delta
+			while float(_turn_hold[dir]) >= TURN_MOVE_DELAY:
+				_turn_hold[dir] = float(_turn_hold[dir]) - TURN_MOVE_REPEAT
+				if not _turn_shift(dir):
+					break
+	var lim := turn_time()
+	if lim > 0.0 and track_timer >= lim:
+		_turn_place()
+
+
+## 블록 차례에 블록을 한 칸 옮긴다. 벽이나 쌓인 칸에 막히면 false.
+func _turn_shift(dir: int) -> bool:
+	if _piece_collides(piece_rot, piece_pos + Vector2i(dir, 0), false):
+		return false
+	piece_pos.x += dir
+	slide_off = clampf(slide_off - float(dir), -1.5, 1.5)
+	Sfx.play("click", 1.6, -12.0)
+	return true
+
+
+## 놓기 — 블록이 떨어지기 시작하고 냥이 차례가 된다. 놓는 데 쓴 점프는 냥이가 먹지 않는다.
+func _turn_place() -> void:
+	_turn_hold = {-1: -1.0, 1: -1.0}
+	_drop_fx()
+	land_squash = 0.35
+	if player:
+		player.eat_jump = true
+	_release_piece()
+	if piece_type == "":
+		turn_tag = 0.0
+
+
+## 블록 차례에 블록이 "서 있는" 칸의 한가운데 (칸 단위, 3안 손가락 칸 조작이 냥이 대신 본다).
+## 늘 칸 한가운데(n + 0.5)를 돌려준다 — 폭이 짝수인 블록도 한 칸 기준이 있어야 왔다 갔다 하지 않는다.
+func piece_center_col() -> float:
+	var lo := COLS
+	var hi := -1
+	for c: Vector2i in _cells(piece_type, piece_rot, piece_pos):
+		lo = mini(lo, c.x)
+		hi = maxi(hi, c.x)
+	return float(lo + (hi - lo + 1) / 2) + 0.5
+
+
 ## 간편 규칙: 블록이 냥이를 따라잡아(또는 막혀 더 못 가고) 제자리에 선 동안 시간을 센다.
 ## 냥이가 움직여 블록이 다시 따라가면 처음부터. 우물 밖에서 기다리는 동안은 세지 않는다.
 ## 다 차면 스스로 놓는다 — 새 블록 직후의 놓기 잠금(DROP_LOCK_TIME)은 그대로 지킨다.
@@ -819,7 +928,7 @@ func _drop_fx() -> void:
 
 ## 간편 규칙의 "곧 떨어진다" 정도 (0..1). 놓기 잠금 중이면 1 직전에서 기다린다.
 func hover_k() -> float:
-	if not simple or piece_state != PieceState.TRACKING or HOVER_DROP_TIME <= 0.0:
+	if not simple or turn or piece_state != PieceState.TRACKING or HOVER_DROP_TIME <= 0.0:
 		return 0.0
 	if drop_t > 0.0 and DROP_DELAY > 0.0:
 		return HOVER_FX_SHARE + (1.0 - HOVER_FX_SHARE) * (1.0 - drop_t / DROP_DELAY)
@@ -882,6 +991,8 @@ func _detach_piece() -> void:
 func _await_landing() -> void:
 	if not await_spawn or not playing or _shutter_on():
 		return
+	if turn and not loose.is_empty():
+		return  # 턴 규칙: 닿은 블록이 박히고 줄 지우기까지 끝난 뒤에 블록 차례
 	for e: Dictionary in loose:
 		if e.s == PieceState.FALLING:
 			return
@@ -944,7 +1055,8 @@ func _step_loose(delta: float) -> void:
 				e.f0 = e.p.y
 			else:
 				e.lt += delta
-				if e.lt >= LOCK_GRACE:
+				# 턴 규칙은 밀 수단(대시)이 없어 닿는 즉시 박는다 — 냥이 차례가 곧바로 끝난다.
+				if e.lt >= (0.0 if turn else LOCK_GRACE):
 					loose.remove_at(i)
 					_merge_piece(e.t, e.r, e.p, int(e.get("o", -1)))
 					if not playing:
@@ -1388,7 +1500,7 @@ func _fever_step(delta: float, feet: float) -> void:
 	# 올라가면 피버는 영영 안 터진다: 위험을 감수할 이유를 만드는 자리다.
 	var gap := lava_y - feet
 	fever_near = clampf(1.0 - gap / FEVER_NEAR_DIST, 0.0, 1.0) if gap > 0.0 else 0.0
-	if fever_near > 0.0:
+	if fever_near > 0.0 and not block_turn():  # 멈춰 있는 동안 공짜로 차지 않게
 		_fever_gain(FEVER_NEAR_GAIN * delta)
 	if not fever_on():
 		return
@@ -1997,6 +2109,12 @@ func _spawn_piece() -> void:
 	hover_t = 0.0
 	drop_t = 0.0
 	track_move_timer = 0.0
+	_turn_hold = {-1: -1.0, 1: -1.0}
+	if turn:
+		turn_tag = 0.0
+		turn_count += 1
+		if turn_count > 1:
+			Sfx.play("click", 0.75, -6.0)
 	# Classic Tetris block out: the new piece spawns inside the stack.
 	if _piece_collides(piece_rot, piece_pos, false):
 		_kill_player()
@@ -2157,7 +2275,7 @@ func _difficulty() -> int:
 ## marathons, so a long run keeps tightening even while the level (or the
 ## climb) stalls.
 func _speed_creep() -> int:
-	return mini(int(run_time / SPEED_CREEP_TIME), SPEED_CREEP_MAX)
+	return mini(int((creep_time if turn else run_time) / SPEED_CREEP_TIME), SPEED_CREEP_MAX)
 
 
 ## Difficulty driving piece speed only: the mode's own driver plus the creep.
@@ -2253,6 +2371,8 @@ func _draw() -> void:
 	if piece_type != "":
 		_draw_ghost()
 		_draw_piece()
+	if turn:
+		_draw_turn()
 	_draw_shards()
 	_draw_dust()
 	_draw_rings()
@@ -2529,7 +2649,9 @@ func _draw_piece() -> void:
 	if piece_state == PieceState.TRACKING:
 		var t := track_timer / _track_time()
 		color.a = 0.6 + 0.3 * t  # 너무 옅으면 잉크 테와 섞여 갈색으로 보인다
-		if t > 0.7 and fmod(track_timer, 0.3) < 0.15:
+		if turn:
+			color.a = 1.0  # 턴 규칙: 시간은 고리가 보여 준다
+		elif t > 0.7 and fmod(track_timer, 0.3) < 0.15:
 			color.a = 1.0
 		if hk > 0.0:
 			# 간편 규칙: 곧 떨어진다 — 진해지고 하얗게 달아오른다. 자리가 정해지면 확 붉어진다.
@@ -2720,12 +2842,13 @@ func _draw_trails() -> void:
 ## 착지 예상 자리. 어디에 떨어질지 보이면 조작이 붙는다 — 무한의 계단은 블록이
 ## 제 갈 길로 떨어져 나가므로(loose) 그리지 않는다.
 func _draw_ghost() -> void:
-	if piece_state == PieceState.LANDED or (mode == Mode.ENDLESS and hover_k() <= 0.0):
+	var bt := block_turn()  # 턴 규칙의 블록 차례: 착지 자리와 낙하 띠를 늘 보여 준다
+	if piece_state == PieceState.LANDED or (mode == Mode.ENDLESS and hover_k() <= 0.0 and not bt):
 		return
-	var hk := hover_k()
+	var hk := 0.55 if bt else hover_k()
 	var p := piece_pos
 	var guard := 0
-	var warn := drop_pending()
+	var warn := drop_pending() or bt
 	while guard < rows + 4 and not _piece_collides(piece_rot, p + Vector2i(0, 1), false):
 		p.y += 1
 		guard += 1
@@ -2745,9 +2868,12 @@ func _draw_ghost() -> void:
 		for x: int in cols:
 			var y0 := float(int(cols[x]) + 1) * CELL
 			var y1 := float(int(bottom.get(x, cols[x])) + 1) * CELL
+			# 턴 규칙의 블록 차례: 아직 고르는 중이라 옅은 흰 띠 (냥이 차례에 빨갛게 바뀐다).
 			draw_rect(Rect2(x * CELL + 3.0, y0, CELL - 6.0, maxf(y1 - y0, 0.0)),
+					Color(1.0, 1.0, 1.0, 0.07) if bt else
 					Color(1.0, 0.33, 0.33, (0.10 + 0.14 * blink) * (0.5 + 0.5 * hk)))
-		col = Color(1.0, 0.33, 0.33).lerp(Color.WHITE, 0.35 * blink)
+		if not bt:
+			col = Color(1.0, 0.33, 0.33).lerp(Color.WHITE, 0.35 * blink)
 	for c: Vector2i in _cells(piece_type, piece_rot, p):
 		if c.y < 0:
 			continue
@@ -2755,6 +2881,91 @@ func _draw_ghost() -> void:
 		r.position += off
 		draw_rect(r, Color(col.r, col.g, col.b, 0.10 + 0.2 * hk))
 		draw_rect(r, Color(col.r, col.g, col.b, 0.5 + 0.4 * hk), false, 3.0 + 2.0 * hk)
+
+
+## 턴 규칙의 차례 표시. 블록 차례: 블록에 흰 테 + 양옆 ◀ ▶ + 남은 시간 고리.
+## 냥이 차례: 떨어지는 블록 아래 빨간 낙하 띠 + 냥이 머리 위 통통 튀는 화살표.
+## 차례가 바뀐 직후엔 차례인 쪽 옆에 작은 띠("블록 차례"/"냥이 차례")가 잠깐 뜬다.
+func _draw_turn() -> void:
+	if not playing or fever_on():
+		return
+	var tt := Time.get_ticks_msec() / 1000.0
+	var tag_a := 1.0 - clampf(turn_tag / TURN_TAG_TIME, 0.0, 1.0)
+	if block_turn():
+		var cells := _cells(piece_type, piece_rot, piece_pos)
+		var box := Rect2()
+		var first := true
+		var off := Vector2(slide_off * CELL, rise_off * CELL)
+		var glow := 0.55 + 0.35 * sin(tt * 7.0)
+		for c: Vector2i in cells:
+			var r := _cell_rect(c)
+			r.position += off
+			box = r if first else box.merge(r)
+			first = false
+			if mode == Mode.ENDLESS or c.y >= 0:
+				draw_rect(r.grow(-1.0), Color(1.0, 1.0, 1.0, glow), false, 4.0)
+		var mid := box.get_center()
+		var nudge := 6.0 * sin(tt * 6.0)
+		for d: int in [-1, 1]:
+			var x := (box.position.x - CELL * 0.45 + nudge * -1.0) if d == -1 else (box.end.x + CELL * 0.45 + nudge)
+			if (d == -1 and box.position.x <= 1.0) or (d == 1 and box.end.x >= COLS * CELL - 1.0):
+				continue
+			var a := Vector2(x, mid.y)
+			var tri := PackedVector2Array([a + Vector2(CELL * 0.22 * d, 0.0),
+					a + Vector2(-CELL * 0.14 * d, -CELL * 0.22), a + Vector2(-CELL * 0.14 * d, CELL * 0.22)])
+			draw_colored_polygon(tri, Color(1.0, 1.0, 1.0, 0.85))
+		var lim := turn_time()
+		if lim > 0.0:
+			var left := clampf(1.0 - track_timer / lim, 0.0, 1.0)
+			var rc := Vector2(clampf(mid.x, CELL * 0.6, COLS * CELL - CELL * 0.6), box.end.y + CELL * 0.62)
+			var rad := CELL * 0.36
+			var hot := left < 0.34
+			draw_circle(rc, rad + 5.0, Color(UiKit.INK, 0.85))
+			draw_circle(rc, rad, Color(1, 1, 1, 0.95))
+			draw_arc(rc, rad * 0.72, -PI / 2.0, -PI / 2.0 + TAU * left, 32,
+					Color(1.0, 0.36, 0.33) if hot else Color("ffb81f"), rad * 0.42, true)
+			UiKit.text(self, str(ceili(lim * left)), rc + Vector2(0.0, rad * 0.36), int(rad * 1.0),
+					UiKit.INK, true, 1)
+		if tag_a > 0.0:
+			_turn_tag_pill(tr("TURN_BLOCK"), Vector2(mid.x, box.end.y + CELL * (1.65 if lim > 0.0 else 0.75)), tag_a)
+		return
+	# 냥이 차례
+	for e: Dictionary in loose:
+		if e.s != PieceState.FALLING:
+			continue
+		var low := {}
+		for c: Vector2i in _loose_cells(e):
+			low[c.x] = maxi(int(low.get(c.x, c.y)), c.y)
+		for x: int in low:
+			var y0 := float(int(low[x]) + 1) * CELL
+			var y1 := y0
+			while y1 < rows * CELL and not grid.has(Vector2i(x, int(y1 / CELL))):
+				y1 += CELL
+			var blink := 0.5 + 0.5 * sin(tt * 12.0)
+			draw_rect(Rect2(x * CELL + 3.0, y0, CELL - 6.0, y1 - y0),
+					Color(1.0, 0.33, 0.33, 0.10 + 0.10 * blink))
+	if player and player.alive:
+		var head := player.position + Vector2(0.0, -Player.SIZE * 0.5 - CELL * 0.55
+				- 8.0 * absf(sin(tt * 5.0)))
+		var s := CELL * 0.22
+		var arrow := PackedVector2Array([head + Vector2(0.0, s), head + Vector2(-s, -s * 0.4),
+				head + Vector2(s, -s * 0.4)])
+		draw_colored_polygon(arrow, Color("ffd54a"))
+		draw_polyline(PackedVector2Array([arrow[0], arrow[1], arrow[2], arrow[0]]), UiKit.INK, 3.0, true)
+		if tag_a > 0.0:
+			_turn_tag_pill(tr("TURN_CAT"), head + Vector2(0.0, -CELL * 0.55), tag_a)
+
+
+func _turn_tag_pill(text: String, at: Vector2, a: float) -> void:
+	var fs := int(CELL * 0.42)
+	var w := UiKit.text_width(text, fs, true) + CELL * 0.5
+	var h := CELL * 0.66
+	var r := Rect2(at - Vector2(w / 2.0, h / 2.0), Vector2(w, h))
+	r.position.x = clampf(r.position.x, 2.0, COLS * CELL - w - 2.0)
+	UiKit.round_rect(self, r.grow(3.0), Color(UiKit.INK, 0.9 * a), int(h / 2.0) + 3)
+	UiKit.round_rect(self, r, Color(1, 1, 1, 0.95 * a), int(h / 2.0))
+	UiKit.text(self, text, Vector2(r.get_center().x, r.position.y + h * 0.72), fs,
+			Color(UiKit.INK, a), true, 1)
 
 
 func _draw_dust() -> void:

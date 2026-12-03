@@ -130,6 +130,13 @@ var cat_x: Callable
 ## 더블탭 대시 기록을 지워 엉뚱한 대시가 나가지 않게 한다. main.gd가 건다.
 var calm: Callable
 ## 간편 규칙: 아래로 튕기기(낙하)와 대시 손짓을 받지 않는다.
+## 턴 규칙: 점프가 블록 차례에는 "놓기"다 — 안내 카드 문구만 바꾼다.
+var turn := false:
+	set(v):
+		turn = v
+		queue_redraw()
+const TURN_TEXT := {"TOUCH_G_JUMP": "TOUCH_G_JUMP_TURN", "TOUCH_G_PAD_JUMP": "TOUCH_G_PAD_JUMP_TURN",
+		"TOUCH_G_TAP_JUMP": "TOUCH_G_TAP_JUMP_TURN"}
 var simple := false:
 	set(v):
 		simple = v
@@ -820,7 +827,7 @@ func _draw_hint() -> void:
 		var pill := Rect2(0.0, -96.0, size.x, 84.0)
 		UiKit.round_rect(self, pill, Color(1, 1, 1, 0.86 * _hint_a), 20)
 		_icon("jump", 0, pill.position + Vector2(58.0, 42.0), 24.0, Color(UiKit.INK, _hint_a))
-		UiKit.text(self, tr(str(cards[0][1])), pill.position + Vector2(100.0, 53.0), 30,
+		UiKit.text(self, tr(_hint_key(str(cards[0][1]))), pill.position + Vector2(100.0, 53.0), 30,
 				Color(UiKit.INK, _hint_a), true, 0, size.x - 120.0)
 		return
 	var gap := 16.0
@@ -833,11 +840,15 @@ func _draw_hint() -> void:
 		UiKit.round_rect(self, r, Color(1, 1, 1, 0.86 * _hint_a), 20)
 		var c := Vector2(r.get_center().x, r.position.y + 78.0)
 		_icon(str(cards[i][0]), 0, c, 34.0, Color(UiKit.INK, _hint_a))
-		var text := tr(str(cards[i][1]))
+		var text := tr(_hint_key(str(cards[i][1])))
 		var fs := UiKit.fit_size(font, text, w - 16.0, 28, 12)
 		var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		draw_string(font, Vector2(c.x - ts.x / 2.0, r.end.y - 28.0), text,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(UiKit.INK, _hint_a))
+
+
+func _hint_key(k: String) -> String:
+	return str(TURN_TEXT.get(k, k)) if turn else k
 
 
 ## 제스처 그림: 손끝 점 + 움직이는 방향 화살표 (글리프 대신 도형).

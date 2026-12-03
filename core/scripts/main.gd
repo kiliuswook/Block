@@ -160,9 +160,10 @@ func _ready() -> void:
 	settings_panel.touch_scheme_changed.connect(_on_touch_scheme)
 	$PopupLayer.add_child(settings_panel)
 	Sfx.play_bgm("game")
-	# 간편 규칙은 모바일 세로에서만 (PC 가로 규칙은 그대로) — 판 도중에는 바꾸지 않는다.
+	# 턴·간편 규칙은 모바일 세로에서만 (PC 가로 규칙은 그대로) — 판 도중에는 바꾸지 않는다.
 	var vp0 := get_viewport_rect().size
 	board.simple = GameState.simple_rules and vp0.y > vp0.x
+	board.turn = GameState.rules == GameState.RULES_TURN and vp0.y > vp0.x
 	board.no_float = vp0.y > vp0.x  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
 	_layout_portrait()  # 세로는 우물 배율까지 여기서 정한다 — 판을 열기 전에
 	_laid_vp = get_viewport_rect().size
@@ -960,6 +961,26 @@ const TOUCH_LAYOUT := {
 	GameState.TOUCH_HALVES: {"DropButton": [748, 1416, 140, 140], "RotateButton": [908, 1416, 140, 140]},
 }
 const TOUCH_NODES := ["MovePad", "RotateButton", "DropButton", "JumpButton"]
+## 턴 규칙의 블록 차례에는 점프 버튼이 "놓기"가 된다 (그림·글자·색).
+const PLACE_FACE := [Color(0.949, 0.706, 0.118), Color(0.788, 0.549, 0.047)]
+const JUMP_FACE := [Color(0.969, 0.525, 0.114), Color(0.82, 0.4, 0.039)]
+var _jump_place := false
+
+
+func _process(_delta: float) -> void:
+	var want := board.turn and board.block_turn()
+	if want == _jump_place:
+		return
+	_jump_place = want
+	var jb := get_node_or_null("TouchControls/JumpButton")
+	if jb == null:
+		return
+	jb.label = "TOUCH_PLACE" if want else "TOUCH_JUMP"
+	jb.icon = "drop" if want else "jump"
+	var face: Array = PLACE_FACE if want else JUMP_FACE
+	jb.accent = face[0]
+	jb.deep = face[1]
+	jb.queue_redraw()
 
 
 ## 세로 덱의 조작을 지금 방식(GameState.touch_scheme)대로 깐다. 숨긴 컨트롤도 _input()은 계속
@@ -998,6 +1019,8 @@ func _layout_touch(dy: float) -> void:
 		_gesture.gate = func() -> bool:
 			return board.playing and not board.is_paused
 		_gesture.cat_x = func() -> float:
+			if board.block_turn():
+				return board.piece_center_col()  # 턴 규칙의 블록 차례: 손가락 칸으로 블록이 간다
 			return board.player.position.x / EscapeBoard.CELL
 		_gesture.calm = func(dir: int) -> void:
 			board.player.last_tap[dir] = -1e9
@@ -1011,6 +1034,7 @@ func _layout_touch(dy: float) -> void:
 	touch.visible = true  # 데스크톱 모바일 흉내(`--mobile`)에서도 마우스로 해 본다
 	_gesture.mode = scheme
 	_gesture.simple = board.simple
+	_gesture.turn = board.turn
 	var pad := touch.get_node("MovePad") as Control
 	_gesture.pad_view = pad if scheme == GameState.TOUCH_PAD else null
 	if scheme == GameState.TOUCH_PAD:

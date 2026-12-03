@@ -668,16 +668,17 @@ func _open_touch_list() -> void:
 		panel.add_child(b)
 
 
-const RULE_NAMES := ["SET_RULES_SIMPLE", "SET_RULES_CLASSIC"]
+## GameState.RULES_* 순서 (턴 · 간편 · 기존)
+const RULE_NAMES := ["SET_RULES_TURN", "SET_RULES_SIMPLE", "SET_RULES_CLASSIC"]
 
 
-## 규칙: 간편(낙하 키·대시 없음, 머리 위 1초 뒤 낙하) / 기존. 다음 판부터 적용된다.
+## 규칙: 턴(블록 차례 → 냥이 차례) / 간편(머리 위 1초 뒤 낙하) / 기존. 다음 판부터 적용된다.
 func _open_rules_list() -> void:
 	var names: Array = []
 	for k: String in RULE_NAMES:
 		names.append(tr(k))
-	_open_list(_rules_label, names, 0 if GameState.simple_rules else 1, func(i: int) -> void:
-		GameState.simple_rules = i == 0
+	_open_list(_rules_label, names, GameState.rules, func(i: int) -> void:
+		GameState.rules = i
 		GameState.save_game()
 		_refresh())
 
@@ -810,7 +811,7 @@ func _refresh() -> void:
 	_vib_label.text = tr("SET_VIBRATION_OFF") if GameState.vibration == 0 \
 			else str(GameState.vibration)
 	_touch_label.text = _touch_name(GameState.touch_scheme)
-	_rules_label.text = tr(RULE_NAMES[0 if GameState.simple_rules else 1])
+	_rules_label.text = tr(RULE_NAMES[GameState.rules])
 	_pause_touch.text = tr("SET_TOUCH_NOW").format({"name": _touch_name(GameState.touch_scheme)})
 	for kind: String in _sliders:
 		_sliders[kind].set_value_no_signal(Sfx.get_volume(kind))
