@@ -129,7 +129,7 @@
 
 - 모델 `gpt_image_2_5`, `aspect_ratio` 1:1, `quality` medium, 참고 그림 1장(`image_references`, media id c1b617a3-a09b-495a-81b1-30c0a25c0ee1). 4장, 장당 0.5크레딧 = **2크레딧** (생성 전 잔량 2384.7).
 - 공통 프롬프트 꼬리: `Drawn in exactly the same art style as the reference cats: completely flat solid colors, no gradients, no gloss, no highlights, no 3D shading, one uniform thick pure black outline. Centered, fills most of the frame, entire object inside the frame with margin, plain pure white background, no text, no shadow.` 앞부분은 위 표의 내용을 영어로 적었다(전문은 원본 폴더의 이 문서 기록으로 대신한다).
-- 원본 1024 PNG 와 자르기 스크립트: `E:\WonderWheel\Games\CatTrisrt_src	ab_icons_hf2\`(`*_raw.png`, `cut.py`, 저장소 밖). 상점·플레이는 투명 배경으로 나와 둘레의 옅은 빛 번짐(알파 120 이하)을 지웠고, 캐릭터·뽑기는 흰 배경을 테두리에서부터 지웠다. 256×256 투명 PNG, 여백 4%.
+- 원본 1024 PNG 와 자르기 스크립트: `E:\WonderWheel\Games\CatTris\art_src\tab_icons_hf\v2\`(`*_raw.png`, `cut.py`, 저장소 밖). 상점·플레이는 투명 배경으로 나와 둘레의 옅은 빛 번짐(알파 120 이하)을 지웠고, 캐릭터·뽑기는 흰 배경을 테두리에서부터 지웠다. 256×256 투명 PNG, 여백 4%.
 - 그리기: `_draw_tab_icon()`이 아이콘 칸 크기 그대로 그린다(1차는 6% 키웠는데, 2차 그림은 칸을 꽉 채워 키우면 탭 이름을 덮는다).
 - 탭 바의 색·노란 판·글자는 그대로다.
 
