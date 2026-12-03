@@ -44,6 +44,11 @@ var header := "menu":
 			return
 		header = v
 		_layout()
+## 세로 타이틀 메뉴: 오른쪽 끝에 설정 톱니가 서서, 재화 알약은 이만큼 왼쪽에서 끝난다.
+var reserve_right := 0.0:
+	set(v):
+		reserve_right = v
+		_layout()
 const BACK_W := 241.0  # 피그마 뒤로가기 폭
 const HEADER_GAP := 20.0
 
@@ -86,7 +91,12 @@ func _ready() -> void:
 	gear_face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	gear_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gear_face.draw.connect(func() -> void:
-		UiKit.draw_tex(gear_face, "gear.svg", Rect2(6.0, 6.0, 26.0, 26.0)))
+		var vp := get_viewport().get_visible_rect().size
+		if vp.y > vp.x:
+			# 세로 화면: 이 버튼은 닉네임 바꾸기라 연필 — 오른쪽 위 설정 톱니와 헷갈리지 않게.
+			_draw_pencil(gear_face, Vector2(19.0, 19.0))
+		else:
+			UiKit.draw_tex(gear_face, "gear.svg", Rect2(6.0, 6.0, 26.0, 26.0)))
 	_gear.add_child(gear_face)
 	_card.add_child(_gear)
 	_card_hit = Button.new()
@@ -105,6 +115,21 @@ func _ready() -> void:
 	_plus_gold = _make_plus("gold")
 	_plus_can = _make_plus("cans")
 	_layout()
+
+
+## 연필 (닉네임 바꾸기) — 45° 기울어진 몸통 + 뾰족한 심.
+static func _draw_pencil(ci: CanvasItem, c: Vector2) -> void:
+	var d := Vector2(1.0, -1.0).normalized()  # 심 → 꼭지 방향
+	var n := d.orthogonal()
+	var tip := c - d * 11.0
+	var a := tip + d * 6.0
+	var b := c + d * 11.0
+	var body := PackedVector2Array([a + n * 4.0, b + n * 4.0, b - n * 4.0, a - n * 4.0])
+	ci.draw_colored_polygon(PackedVector2Array([tip, a + n * 4.0, a - n * 4.0]), UiKit.INK)
+	ci.draw_colored_polygon(body, Color("f7b733"))
+	ci.draw_polyline(PackedVector2Array([a + n * 4.0, b + n * 4.0, b - n * 4.0, a - n * 4.0,
+			a + n * 4.0]), UiKit.INK, 2.0, true)
+	ci.draw_line(b - d * 3.0 + n * 4.0, b - d * 3.0 - n * 4.0, UiKit.INK, 2.0, true)
 
 
 ## [+] 버튼 — 흰 사각(잉크 외곽선 3) + 회색 두께.
@@ -166,9 +191,13 @@ func _layout() -> void:
 		# 세로 화면도 들어가면 Lv 카드와 같은 줄 오른쪽에 둔다(메뉴·페이지에서 자리가 안 바뀐다).
 		# 금액이 길어 카드와 부딪치면 아랫줄로 내려간다.
 		_wallet.position.x = vp.x - 24.0 - pw
+		if header == "menu" and _placed == Vector2.INF:
+			_wallet.position.x -= reserve_right
 		var one_row := _wallet.position.x >= MARGIN.x + w + 12.0
 		if not one_row:
 			_wallet.position = Vector2(vp.x - MARGIN.x + 28.0 - pw, top + CARD.y + 10.0)
+			if header == "menu" and reserve_right > 0.0:
+				_wallet.position.y += 6.0  # 톱니 두께 아래로
 		if header == "page" and not one_row:
 			# 같은 줄 오른쪽 끝에 `뒤로가기`가 선다 — 그 왼쪽에서 멈춘다(덮으면 못 누른다).
 			_wallet.position.x = maxf(8.0, vp.x - MARGIN.x - BACK_W - 12.0 - pw)

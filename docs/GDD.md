@@ -507,6 +507,8 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
    ↓
 타이틀                  스플래시(로고 + Press to play) → 아무 입력 → 메뉴
    ├─ 플레이 → 모드 선택(카드 2장, 데모 플레이 미리보기) → 인게임
+   │  (모바일 세로 메뉴는 2026-12-03부터 플레이 + 그림 카드 2장 — 캐릭터 = 무대 냥이 누르기, 설정 = 오른쪽 위 톱니,
+   │   업적 = 프로필 아래 알약, 랭킹 버튼 없음: systems/title_menu.md. 아래 목록은 PC 메뉴)
    ├─ 캐릭터 변경하기 → 캐릭터 페이지 (일반 냥이 = 전체 격자 + 큰 미리보기 + 1~4단계 보기 + 보유 키캡 팝업 / 나만의 냥이 = 꾸미기)
    ├─ 캡슐 뽑기(PC는 상점 가기) → 뽑기 페이지 (일반 / 선택(주간 픽업) 뽑기) → 결과 팝업 → 해금 안내
    ├─ 랭킹 보기 → 랭킹 팝업 (주간·누적 × 모드) → 리플레이 뷰어
@@ -642,6 +644,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 업적 | `systems/achievements.md` | 미작성 (등록표만 steam_setup.md에 있음) |
 | 저장·클라우드 | `systems/save.md` | 미작성 |
 | 캐릭터 변경 화면 | [`systems/character_select.md`](systems/character_select.md) | 작성 |
+| 모바일 타이틀 메인 메뉴 (냥이 누르기·톱니·업적 알약·그림 카드) | [`systems/title_menu.md`](systems/title_menu.md) | 작성 |
 | 꾸미기(나만의 캐릭터) | `systems/customizer.md` | 미작성 |
 | 설정·조작 바인딩 | `systems/settings.md` | 미작성 |
 | 다국어 | `systems/localization.md` | 미작성 |

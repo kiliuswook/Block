@@ -31,6 +31,7 @@ func _ready() -> void:
 	_test_window_rule()
 	await _test_restart()
 	await _test_title_resize()
+	await _test_title_menu()
 	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
 	get_tree().quit(1 if _fails > 0 else 0)
 
@@ -180,6 +181,71 @@ func _test_title_resize() -> void:
 	_check("page restored", t2._chars.visible and not t2._splash)
 	t2.queue_free()
 	await _frames(2)
+
+
+## 세로 타이틀 메뉴 (2026-12-03): 플레이 + 그림 카드 둘만, 냥이 누르기 = 캐릭터, 오른쪽 위 톱니 =
+## 설정, 프로필 아래 알약 = 업적, 랭킹 버튼 없음. 화면비·안전 여백마다 겹치지 않고, 눌러서 열린다.
+func _test_title_menu() -> void:
+	for safe: Vector2 in [Vector2.ZERO, Vector2(110.0, 60.0)]:
+		ScreenFit.debug_safe = safe
+		for sz: Vector2i in [Vector2i(1080, 1920), Vector2i(1080, 2400), Vector2i(1800, 2160),
+				Vector2i(1200, 1920)]:
+			await _fit(sz)
+			var tag := "menu %s safe%d" % [sz, int(safe.x)]
+			var t := await _title()
+			var vp: Vector2 = t.get_viewport_rect().size
+			var area := Rect2(Vector2(0.0, safe.x), vp - Vector2(0.0, safe.x + safe.y))
+			var labels: Array[String] = []
+			for c in t.get_node("UI").get_children():
+				if c is Button and (c as Button).is_visible_in_tree() and (c as Button).text != "":
+					labels.append((c as Button).text)
+			_check(tag + ": only play left as a text button (%s)" % str(labels),
+					labels == [tr("MENU_PLAY")] or labels == [tr("MENU_PLAY"), "DEV"])
+			var rects := {"play": t._play_btn.get_global_rect(), "seat": t._seat_btn.get_global_rect(),
+					"gear": t._gear_btn.get_global_rect(), "achv": t._achv_btn.get_global_rect(),
+					"gacha": t._menu_cards[0].get_global_rect(),
+					"shop": t._menu_cards[1].get_global_rect(),
+					"wallet": Rect2(t._user_hud._wallet.position, t._user_hud._wallet.size),
+					"card": t._user_hud.rect()}
+			var keys := rects.keys()
+			for i in keys.size():
+				var r: Rect2 = rects[keys[i]]
+				_check("%s: %s inside the safe screen" % [tag, keys[i]], area.grow(1.0).encloses(r))
+				for j in range(i + 1, keys.size()):
+					_check("%s: %s / %s apart" % [tag, keys[i], keys[j]],
+							not r.intersects(rects[keys[j]]))
+			_check(tag + ": cards under play, in the lower half",
+					rects.gacha.position.y > rects.play.end.y and rects.play.position.y >= vp.y * 0.45)
+			_check(tag + ": seat button wraps the cat",
+					rects.seat.has_point(t._cat_anchor))
+			for k: String in ["seat", "gear", "achv", "gacha", "shop"]:
+				var at: Vector2 = (rects[k] as Rect2).get_center()
+				if k == "seat":
+					at = t._cat_anchor
+				_mouse(at, true)
+				await _frames(1)
+				_mouse(at, false)
+				await _frames(3)
+				var opened: bool = {"seat": t._chars.visible and t._pick_seat,
+						"gear": t._settings.visible, "achv": t._achv.visible,
+						"gacha": t._gacha.visible, "shop": t._shop.visible}[k]
+				_check("%s: tapping %s opens it" % [tag, k], opened)
+				t.queue_free()
+				await _frames(2)
+				t = await _title()
+			print("title menu checked: ", tag)
+			t.queue_free()
+			await _frames(2)
+	ScreenFit.debug_safe = Vector2.ZERO
+
+
+func _title() -> Node:
+	var t: Node = (load(T) as PackedScene).instantiate()
+	get_tree().root.add_child(t)
+	await _frames(3)
+	t._dismiss_splash()
+	await _frames(3)
+	return t
 
 
 ## 휴대폰을 눕히면 세로 판을 가운데에, 세로로 길면 꽉 채운다.
