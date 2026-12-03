@@ -25,10 +25,12 @@ const TOP_H := 176.0  # 위 고정 바 높이 (안전 여백 아래) — Lv 카�
 const LOBBY_DROP := 2.0  # 페이지 본문이 위 바 바로 아래(PAGE_HEAD_H + 이 값)에서 시작
 const BAR_BLUE := Color("2f86bd")
 const BAR_BLUE_DEEP := Color("256f9f")
-const PLAY_H := 140.0
-const REC_H := 120.0  # 최고 기록 카드
-const REC_GAP := 30.0  # 플레이 ↔ 기록 카드
-const PLAY_BOTTOM := 36.0  # 기록 카드 ↔ 탭 바
+const MODE_H := 220.0  # 모드 버튼 (스테이지 · 무한의 계단) 얼굴 높이
+const MODE_GAP := 24.0  # 두 모드 버튼 사이
+const PLAY_BOTTOM := 36.0  # 모드 버튼 ↔ 탭 바
+const MODE_ORANGE := Color("ffa52e")  # 무한의 계단 버튼
+const MODE_ORANGE_DEEP := Color("d1740a")
+const TILE_RATIO := 1.3  # 캐릭터 카드 세로 / 가로
 const PILL_GAP := 24.0  # 위 바 ↔ 업적 알약
 const GEAR_SIZE := 96.0
 const HUD_MARGIN_R := 24.0  # user_hud 와 같은 오른쪽 여백
@@ -37,7 +39,8 @@ var _lobby := false  # 세로 화면 = 로비
 var _pager: Control  # LobbyPager
 var _tabs: Control  # LobbyTabs
 var _topbar: Control
-var _records: Control
+var _endless_btn: Button  # 무한의 계단 바로 시작 (_play_btn = 스테이지 모드)
+var _mode_faces: Array[Control] = []
 var _quit_pop: Control
 var _gear_btn: Button
 var _achv_btn: Button
@@ -245,16 +248,23 @@ func _build_toast() -> void:
 		_toast.position.y -= LOBBY_TABS.BAR_H
 
 
-## 플레이 버튼 자리 — 탭 바 위에 [플레이] → 최고 기록 카드 순서로 쌓는다.
+## 모드 버튼 줄 자리 — 탭 바 바로 위에 [스테이지 모드][무한의 계단] 두 장이 나란히.
 func _play_rect() -> Rect2:
 	if not _portrait():
 		return super()
-	var w := minf(vw - 120.0, 820.0)
-	var y := _lobby_bottom() - PLAY_BOTTOM - REC_H - REC_GAP - UiKit.BEVEL - PLAY_H
-	return Rect2((vw - w) / 2.0, y, w, PLAY_H)
+	var w := minf(vw - 80.0, 920.0)
+	var y := _lobby_bottom() - PLAY_BOTTOM - UiKit.BEVEL - MODE_H
+	return Rect2((vw - w) / 2.0, y, w, MODE_H)
 
 
-## 무대 냥이 — 업적 알약과 플레이 버튼 사이를 채우고, 앞발은 플레이 버튼 윗변에.
+## 모드 버튼 i (0 스테이지 · 1 무한의 계단) 자리.
+func _mode_rect(i: int) -> Rect2:
+	var r := _play_rect()
+	var w := (r.size.x - MODE_GAP) / 2.0
+	return Rect2(r.position.x + i * (w + MODE_GAP), r.position.y, w, r.size.y)
+
+
+## 무대 냥이 — 업적 알약과 모드 버튼 사이, 가운데보다 조금 아래에 선다 (2026-12-03 작게).
 func _compute_layout() -> void:
 	_lobby = vh > vw
 	super()
@@ -262,18 +272,18 @@ func _compute_layout() -> void:
 		return
 	var top := _hud_bottom()
 	var bottom := _play_rect().position.y
-	_cat_size = minf(minf(vw * 0.56, 640.0), (bottom - top) * 0.6)
-	_cat_anchor = Vector2(vw / 2.0, bottom - _cat_size * 0.52)
+	_cat_size = minf(minf(vw * 0.42, 480.0), (bottom - top) * 0.5)
+	var feet := bottom - clampf((bottom - top - _cat_size) * 0.4, 40.0, 320.0)
+	_cat_anchor = Vector2(vw / 2.0, feet - _cat_size * 0.52)
 	_stage = Rect2(0.0, top, vw, bottom - top)
 
 
-## 무대 냥이를 누르는 자리 — 냥이보다 넉넉하게, 플레이 버튼과는 겹치지 않게.
+## 무대 냥이를 누르는 자리 — 냥이보다 조금 넉넉하게, 모드 버튼과는 겹치지 않게.
 func _cat_hit_rect() -> Rect2:
-	var half := _cat_size * 0.7
-	var top := maxf(_cat_anchor.y - _cat_size * 0.85, _hud_bottom())
-	var bottom := _play_rect().position.y - 6.0
-	var r := Rect2(_cat_anchor.x - half, top, half * 2.0, bottom - top)
-	return r.merge(_hint_rect()).intersection(Rect2(0.0, _hud_bottom(), vw, bottom - _hud_bottom()))
+	var half := _cat_size * 0.62
+	var top := maxf(_cat_anchor.y - _cat_size * 0.8, _hud_bottom())
+	var bottom := minf(_cat_anchor.y + _cat_size * 0.62, _play_rect().position.y - 6.0)
+	return Rect2(_cat_anchor.x - half, top, half * 2.0, bottom - top)
 
 
 ## 플레이 페이지 위 줄(업적 알약)이 끝나는 y.
@@ -281,70 +291,78 @@ func _hud_bottom() -> float:
 	return _lobby_top() + PILL_GAP + 72.0 + 12.0
 
 
-## "눌러서 바꾸기" 말풍선 자리 (통통 튀기 전).
-func _hint_rect() -> Rect2:
-	var tw := UiKit.text_width(tr("MENU_TAP_CHANGE"), 30, true)
-	var pw := 22.0 + 34.0 + 10.0 + tw + 24.0
-	var ph := 62.0
-	var x := clampf(_cat_anchor.x + _cat_size * 0.18, 20.0, vw - 20.0 - pw)
-	var y := maxf(_cat_anchor.y - _cat_size * 0.62 - ph, _hud_bottom())
-	return Rect2(x, y, pw, ph)
-
-
-# --- 플레이 페이지 (무대 냥이 · 플레이 · 최고 기록) ---------------------------------
+# --- 플레이 페이지 (무대 냥이 · 모드 버튼 두 장) -----------------------------------
 
 
 func _build_menu() -> void:
 	if not _portrait():
 		super()
 		return
-	var pr := _play_rect()
-	_play_btn = Button.new()
-	_play_btn.text = tr("MENU_PLAY")
-	_play_btn.position = pr.position
-	_play_btn.size = pr.size
-	UiKit.btn_play(_play_btn, int(pr.size.y * 80.0 / 157.0))
-	_play_btn.pressed.connect(func() -> void:
-		Sfx.play("click")
-		_open_modes())
-	$UI.add_child(_play_btn)
-	_menu_nodes.append(_play_btn)
+	# 모드 선택 화면을 거치지 않는다 — 버튼 두 장이 곧 그 모드 시작 (2026-12-03).
+	_mode_faces.clear()
+	_play_btn = _make_mode_btn(GameState.MODE_CLASSIC, 0)
+	_endless_btn = _make_mode_btn(GameState.MODE_ENDLESS, 1)
 	_stage_cat = Control.new()
 	_stage_cat.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_stage_cat.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage_cat.draw.connect(_draw_seats)
 	$UI.add_child(_stage_cat)
 	_menu_nodes.append(_stage_cat)
-	_records = Control.new()
-	_records.name = "BestRecords"
-	_records.position = Vector2(pr.position.x, pr.end.y + UiKit.BEVEL + REC_GAP)
-	_records.size = Vector2(pr.size.x, REC_H)
-	_records.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_records.draw.connect(_draw_records)
-	$UI.add_child(_records)
-	_menu_nodes.append(_records)
 	_build_corner_buttons()
 
 
-## 최고 기록 카드 — 스테이지 모드 점수 | 무한의 계단 층.
-func _draw_records() -> void:
-	var ci := _records
+## 모드 버튼 — 모드 이름 + 그 모드 최고 기록. 누르면 바로 시작한다.
+func _make_mode_btn(mode: int, i: int) -> Button:
+	var r := _mode_rect(i)
+	var b := Button.new()
+	b.name = "ModeStage" if i == 0 else "ModeEndless"
+	b.position = r.position
+	b.size = r.size
+	b.focus_mode = Control.FOCUS_NONE
+	if i == 0:
+		UiKit.style_button(b, UiKit.GREEN, UiKit.GREEN_DEEP, UiKit.WHITE, 40, 30, true, 5, 10)
+	else:
+		UiKit.style_button(b, MODE_ORANGE, MODE_ORANGE_DEEP, UiKit.WHITE, 40, 30, true, 5, 10)
+	var face := Control.new()
+	face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.draw.connect(func() -> void: _draw_mode_face(face, b, i))
+	b.add_child(face)
+	b.button_down.connect(face.queue_redraw)
+	b.button_up.connect(face.queue_redraw)
+	b.pressed.connect(func() -> void: _start(mode))
+	$UI.add_child(b)
+	_menu_nodes.append(b)
+	_mode_faces.append(face)
+	return b
+
+
+func _draw_mode_face(ci: Control, b: Button, i: int) -> void:
+	var dy := 6.0 if b.is_pressed() else 0.0
 	var w := ci.size.x
-	var h := ci.size.y
-	UiKit.round_rect(ci, Rect2(0.0, 6.0, w, h - 6.0), Color(UiKit.INK, 0.18), 26)
-	UiKit.round_rect(ci, Rect2(0.0, 0.0, w, h - 6.0), Color(1, 1, 1, 0.92), 26)
-	ci.draw_rect(Rect2(w / 2.0 - 1.0, 22.0, 2.0, h - 50.0), UiKit.PANEL_LINE)
-	var cols := [
-		["MODE_CLASSIC", GameState.classic_best, "HUD_POINTS", "medal1.png"],
-		["MODE_ENDLESS", GameState.best_height, "HUD_FLOOR", "medal2.png"],
-	]
-	for i in cols.size():
-		var c: Array = cols[i]
-		var cx := w * (0.25 + 0.5 * i)
-		var v := int(c[1])
-		var val := tr(str(c[2])).format({"n": v}) if v > 0 else "-"
-		UiKit.text(ci, tr(str(c[0])), Vector2(cx, 44.0), 26, UiKit.MUTED, true, 1, w / 2.0 - 40.0)
-		UiKit.text(ci, val, Vector2(cx, 94.0), 42, UiKit.TEXT, true, 1, w / 2.0 - 40.0)
+	var s := tr("MODE_CLASSIC") if i == 0 else tr("MODE_ENDLESS")
+	var edge := UiKit.PRIMARY_OUTLINE if i == 0 else Color("5a2a00")
+	var f := UiKit.font_extra()
+	var fs := UiKit.fit_size(f, s, w - 56.0, 50)
+	var tw := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var at := Vector2((w - tw) / 2.0, 88.0 + dy)
+	ci.draw_string_outline(f, at + Vector2(0.0, 3.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 10, edge)
+	ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 10, edge)
+	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.WHITE)
+	# 최고 기록 알약 — 메달 + 점수(스테이지) / 층(무한). 기록이 없으면 "-".
+	var v: int = GameState.classic_best if i == 0 else GameState.best_height
+	var val := "-"
+	if v > 0:
+		val = tr("HUD_POINTS" if i == 0 else "HUD_FLOOR").format({"n": v})
+	var pill := Rect2(28.0, 122.0 + dy, w - 56.0, 66.0)
+	UiKit.round_rect(ci, pill, Color(0, 0, 0, 0.2), 33)
+	var vfs := 36
+	var vw_ := minf(UiKit.text_width(val, vfs, true), pill.size.x - 90.0)
+	var x := pill.get_center().x - (vw_ + 54.0) / 2.0
+	UiKit.draw_tex(ci, "medal1.png" if i == 0 else "medal2.png",
+			Rect2(x, pill.position.y + 9.0, 48.0, 48.0))
+	UiKit.text(ci, val, Vector2(x + 54.0, pill.position.y + 46.0), vfs, UiKit.WHITE, true, 0,
+			pill.size.x - 90.0)
 
 
 ## 위 바 오른쪽 설정 톱니 + 플레이 페이지 왼쪽 위 업적 알약.
@@ -428,6 +446,10 @@ func _build_lobby() -> void:
 	_char_view = _first_unlocked(GameState.selected_cat)
 	_refresh_char_page()
 	_chars.visible = true
+	if GameState.MYCAT_HIDDEN:  # 탭이 하나뿐이면 탭 줄을 보이지 않는다 (2026-12-03)
+		for t in _char_tabs:
+			t.visible = false
+	_soft_scrollbar(_char_scroll)
 	# 2 플레이
 	var play: Control = _pager.slots[TAB_PLAY]
 	var bg := Control.new()
@@ -437,7 +459,7 @@ func _build_lobby() -> void:
 	bg.draw.connect(func() -> void: UiKit.paint_backdrop(bg, Vector2(vw, vh), 0, true))
 	play.add_child(bg)
 	_flow_bgs.append(bg)
-	for n: Control in [_stage_cat, _seat_btn, _play_btn, _records, _achv_btn]:
+	for n: Control in [_stage_cat, _seat_btn, _play_btn, _endless_btn, _achv_btn]:
 		_reparent(n, play)
 	if _dev != null:  # [개발용] DEV 버튼 — 플레이 페이지 오른쪽 위
 		for n: Control in _menu_nodes:
@@ -508,7 +530,8 @@ func _on_lobby_page(i: int) -> void:
 			_refresh_char_page()
 		TAB_PLAY:
 			_refresh_seats()
-			_records.queue_redraw()
+			for f in _mode_faces:
+				f.queue_redraw()
 		TAB_GACHA:
 			_refresh_gacha()
 	_tabs.queue_redraw()
@@ -751,7 +774,7 @@ func _draw_shop_art(ci: CanvasItem, r: Rect2) -> void:
 # --- 무대 냥이 = 캐릭터 탭으로 -------------------------------------------------------
 
 
-## 캐릭터 변경 = 무대 냥이를 누른다 (세로). 가로 메뉴는 예전 CTA 첫 장 그대로.
+## 캐릭터 변경 = 무대 냥이를 누른다 (세로, 안내 말풍선 없음). 가로 메뉴는 예전 CTA 첫 장 그대로.
 func _refresh_seats() -> void:
 	if not _portrait():
 		super()
@@ -779,7 +802,7 @@ func _redraw_stage() -> void:
 	queue_redraw()
 
 
-## 무대 냥이 + "눌러서 바꾸기" 말풍선. 누르는 동안 냥이가 살짝 눌린다.
+## 무대 냥이 — 발밑에 옅은 그림자. 누르는 동안 살짝 눌린다 (누르면 캐릭터 탭).
 func _draw_seats() -> void:
 	if not _portrait() or _seat_btn == null:
 		super()
@@ -787,6 +810,8 @@ func _draw_seats() -> void:
 	var pressed := _seat_btn.is_pressed()
 	var keep_size := _cat_size
 	var keep_anchor := _cat_anchor
+	UiKit.ellipse(_stage_cat, keep_anchor + Vector2(0.0, keep_size * 0.5),
+			Vector2(keep_size * 0.46, keep_size * 0.07), Color(UiKit.INK, 0.14))
 	if pressed:
 		# 앞발 자리(아래)는 그대로 두고 조금 작아진다.
 		_cat_size = keep_size * 0.94
@@ -794,40 +819,118 @@ func _draw_seats() -> void:
 	super()
 	_cat_size = keep_size
 	_cat_anchor = keep_anchor
-	_draw_change_hint(_stage_cat, pressed)
 
 
-func _draw_change_hint(ci: CanvasItem, pressed: bool) -> void:
-	var s := tr("MENU_TAP_CHANGE")
-	var fs := 30
-	var icon := 34.0
-	var bob := 0.0 if pressed else sin(Time.get_ticks_msec() / 380.0) * 5.0
-	var r := _hint_rect()
-	r.position.y += bob
-	var x := r.position.x
-	var y := r.position.y
-	var ph := r.size.y
-	# 꼬리 — 냥이 머리 쪽으로.
-	var tail := PackedVector2Array([Vector2(x + 26.0, y + ph - 4.0),
-			Vector2(x + 54.0, y + ph - 4.0), Vector2(x + 18.0, y + ph + 20.0)])
-	ci.draw_colored_polygon(tail, UiKit.INK)
-	var inner := PackedVector2Array([Vector2(x + 31.0, y + ph - 6.0),
-			Vector2(x + 49.0, y + ph - 6.0), Vector2(x + 25.0, y + ph + 11.0)])
-	UiKit.round_rect(ci, r.grow(4.0), UiKit.INK, 34)
-	UiKit.round_rect(ci, r, UiKit.WHITE, 30)
-	ci.draw_colored_polygon(inner, UiKit.WHITE)
-	_draw_swap_icon(ci, Vector2(x + 22.0 + icon / 2.0, y + ph / 2.0), icon / 2.0)
-	UiKit.text(ci, s, Vector2(x + 22.0 + icon + 10.0, y + ph / 2.0 + fs * 0.36), fs,
-			UiKit.TEXT, true)
+# --- 캐릭터 탭: 전체 캐릭터 카드 (세로 로비만, docs/systems/character_select.md 6절) ---
 
 
-## 바꾸기 그림 — 서로 도는 화살표 두 개.
-func _draw_swap_icon(ci: CanvasItem, c: Vector2, r: float) -> void:
-	var col := UiKit.BLUE_DEEP
-	ci.draw_arc(c, r * 0.78, deg_to_rad(200.0), deg_to_rad(340.0), 12, col, 5.0, true)
-	ci.draw_arc(c, r * 0.78, deg_to_rad(20.0), deg_to_rad(160.0), 12, col, 5.0, true)
-	for a: float in [340.0, 160.0]:
-		var p := c + Vector2.from_angle(deg_to_rad(a)) * r * 0.78
-		var d := Vector2.from_angle(deg_to_rad(a + 90.0))
-		var n := d.orthogonal()
-		ci.draw_colored_polygon(PackedVector2Array([p + d * 9.0, p - n * 8.0, p + n * 8.0]), col)
+## 카드는 가로보다 세로가 길다 — 위에 냥이 판, 아래에 이름 · 단계 별 · 키캡 게이지.
+func _char_tile_size() -> Vector2:
+	var t := super()
+	if _lobby:
+		t.y = floorf(t.x * TILE_RATIO)
+	return t
+
+
+## 가는 회색 손잡이만 있는 스크롤 바 (트랙·테두리 없음).
+func _soft_scrollbar(sc: ScrollContainer) -> void:
+	var bar := sc.get_v_scroll_bar()
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = Color("c5ced8")
+	grab.set_corner_radius_all(99)
+	grab.content_margin_left = 4.0
+	grab.content_margin_right = 4.0
+	bar.add_theme_stylebox_override("scroll", StyleBoxEmpty.new())
+	for st in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		bar.add_theme_stylebox_override(st, grab)
+	bar.custom_minimum_size.x = 10.0
+
+
+func _draw_char_grid_card(ci: Control) -> void:
+	if not _lobby:
+		super(ci)
+		return
+	var cats := GameState.keycap_cats()
+	var owned := 0
+	for cat: Dictionary in cats:
+		owned += 1 if GameState.is_unlocked(str(cat.id)) else 0
+	var x := CHAR_RIGHT_PAD + 4.0
+	var y := CHAR_RIGHT_PAD + 32.0
+	var w := UiKit.text(ci, tr("CHAR_ALL"), Vector2(x, y), 30, UiKit.BROWN, true)
+	UiKit.pill(ci, tr("CHAR_ALL_OWNED").format({"n": owned, "m": cats.size()}),
+			Vector2(x + w + 14.0, y - 29.0), 38.0, 22, UiKit.WHITE, BAR_BLUE, true, 16.0)
+
+
+## 캐릭터 카드: 흰 카드 + 옅은 그림자, 위쪽은 그 냥이 색을 옅게 푼 판. 데리고 나갈 냥이는
+## 노란 테 + 체크, 잠긴 냥이는 회색 판 + 자물쇠 칩. 아래에 이름 · 단계 별 4개 · 키캡 게이지.
+func _draw_tile(ci: Control, cat: Dictionary) -> void:
+	if not _lobby or GameState.is_custom_cat(str(cat.id)):
+		super(ci, cat)
+		return
+	var ts := ci.size
+	var k := ts.x / 227.0
+	var id := str(cat.id)
+	var unlocked: bool = GameState.is_unlocked(id)
+	var viewing := id == _char_view
+	var chosen := _is_chosen(id)
+	var card := Rect2(0.0, 0.0, ts.x, ts.y - 5.0)
+	UiKit.round_rect(ci, Rect2(0.0, 5.0, ts.x, ts.y - 5.0), Color(UiKit.INK, 0.1), 24)
+	if chosen:
+		UiKit.round_rect_outline(ci, card, Color("fff8d6"), 24, 5, Color("ffb800"))
+	elif viewing:
+		UiKit.round_rect_outline(ci, card, UiKit.WHITE, 24, 4, BAR_BLUE)
+	else:
+		UiKit.round_rect_outline(ci, card, UiKit.WHITE, 24, 2, Color("e1e7ee"))
+	# 냥이 판
+	var plate := Rect2(11.0, 11.0, ts.x - 22.0, ts.x * 0.74)
+	var tint := Color("eceff3")
+	if unlocked:
+		tint = (cat.get("body", UiKit.WHITE) as Color).lerp(UiKit.WHITE, 0.72)
+		tint = tint.lerp(Color("ffe9a8"), 0.25) if chosen else tint
+	UiKit.round_rect(ci, plate, tint, 17)
+	var fit := _fit_cat(plate.grow(-10.0 * k))
+	Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false,
+			GameState.cat_skin(id) if unlocked else GameState.cat_shadow_skin(id))
+	var corner := Vector2(plate.end.x - 22.0 * k, plate.position.y + 22.0 * k)
+	if chosen:
+		UiKit.check_badge(ci, corner, 15.0 * k, Color("272727"))
+	elif not unlocked:
+		ci.draw_circle(corner, 17.0 * k, Color(1, 1, 1, 0.9))
+		UiKit.lock_icon(ci, corner + Vector2(0.0, -2.0 * k), 18.0 * k, Color("8b95a1"))
+	if GameState.is_unique_cat(id):
+		UiKit.can_icon(ci, plate.position + Vector2(22.0, 22.0) * k, 30.0 * k)
+	# 이름
+	var ink := UiKit.TEXT if unlocked else Color("9aa3ad")
+	var name_y := plate.end.y + 34.0 * k
+	UiKit.text(ci, tr(str(cat.name)), Vector2(ts.x / 2.0, name_y), int(25.0 * k), ink, true, 1,
+			ts.x - 24.0)
+	# 단계 별
+	var top: int = GameState.KEYCAP_GRADE_MAX
+	var grade := GameState.cat_grade(id)
+	var sr := 10.0 * k
+	var step := sr * 2.0 + 5.0 * k
+	var sx := ts.x / 2.0 - step * (top - 1) / 2.0
+	for i in top:
+		_draw_star(ci, Vector2(sx + i * step, name_y + 22.0 * k), sr,
+				Color("ffb800") if i < grade else Color("dde3ea"))
+	# 키캡 게이지 + n/26
+	var ring := GameState.keycap_ring(id)
+	var prog := "%d/26" % ring
+	var pfs := int(17.0 * k)
+	var pw := UiKit.text_width("26/26", pfs, true)
+	var gy := card.end.y - 15.0 * k - 12.0 * k
+	var gauge := Rect2(15.0 * k, gy, ts.x - 30.0 * k - pw - 8.0 * k, 12.0 * k)
+	UiKit.round_rect(ci, gauge, Color("e7ecf1"), 6)
+	if ring > 0:
+		var fill := gauge
+		fill.size.x = maxf(gauge.size.y, gauge.size.x * ring / 26.0)
+		UiKit.round_rect(ci, fill, Color("8ed62f") if unlocked else Color("b9c2cc"), 6)
+	UiKit.text(ci, prog, Vector2(ts.x - 15.0 * k, gy + 12.0 * k), pfs,
+			Color("6b7480") if unlocked else Color("a3abb5"), true, 2)
+
+
+func _draw_star(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		pts.append(c + Vector2.from_angle(-PI / 2.0 + i * PI / 5.0) * (r if i % 2 == 0 else r * 0.5))
+	ci.draw_colored_polygon(pts, col)

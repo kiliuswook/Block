@@ -218,10 +218,10 @@ func _test_title_menu() -> void:
 			for c in t._pager.slots[t.TAB_PLAY].get_children():
 				if c is Button and (c as Button).is_visible_in_tree() and (c as Button).text != "":
 					labels.append((c as Button).text)
-			_check(tag + ": only play left as a text button (%s)" % str(labels),
-					labels == [tr("MENU_PLAY")] or labels == [tr("MENU_PLAY"), "DEV"])
+			_check(tag + ": no text buttons on the play page but DEV (%s)" % str(labels),
+					labels == [] or labels == ["DEV"])
 			var play := {"play": t._play_btn.get_global_rect(), "seat": t._seat_btn.get_global_rect(),
-					"achv": t._achv_btn.get_global_rect(), "records": t._records.get_global_rect()}
+					"achv": t._achv_btn.get_global_rect(), "endless": t._endless_btn.get_global_rect()}
 			var keys := play.keys()
 			for i in keys.size():
 				var r: Rect2 = play[keys[i]]
@@ -237,7 +237,8 @@ func _test_title_menu() -> void:
 					body.grow(1.0).encloses(t._shop._card.get_global_rect()))
 			t._lobby_goto(t.TAB_CHARS, false)
 			await _frames(3)
-			var ch: Rect2 = t._char_body.get_global_rect().merge(t._char_tabs[0].get_global_rect())
+			var ch: Rect2 = t._char_body.get_global_rect()
+			_check(tag + ": character tab row hidden", not t._char_tabs[0].is_visible_in_tree())
 			_check(tag + ": character page between the bars (%s)" % ch, body.grow(1.0).encloses(ch))
 			t._lobby_goto(t.TAB_GACHA, false)
 			await _frames(3)
