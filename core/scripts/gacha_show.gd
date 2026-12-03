@@ -586,7 +586,7 @@ func _draw_coin(slot: Vector2, s: float) -> void:
 	var p := from.lerp(slot, k) - Vector2(0.0, sin(k * PI) * size.y * 0.10)
 	var h := lerpf(150.0, 60.0, k) * s
 	draw_set_transform(p, k * TAU, Vector2.ONE)
-	if mode == GameState.GACHA_CAN:
+	if GameState.gacha_uses_cans(mode):
 		UiKit.can_icon(self, Vector2.ZERO, h)
 	else:
 		UiKit.coin_icon(self, Vector2.ZERO, h)
@@ -645,7 +645,7 @@ func _draw_header_coin(slot: Vector2, s: float) -> void:
 		h = lerpf(h, 56.0 * s, k)
 		burst(self, head, (t - HEAD_AT) / 0.28, 6, _buddy_s() * 0.6, 9, true)
 	draw_set_transform(p, rot, Vector2.ONE)
-	if mode == GameState.GACHA_CAN:
+	if GameState.gacha_uses_cans(mode):
 		UiKit.can_icon(self, Vector2.ZERO, h)
 	else:
 		UiKit.coin_icon(self, Vector2.ZERO, h)

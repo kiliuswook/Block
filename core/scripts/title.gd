@@ -1160,7 +1160,7 @@ func _draw_gacha_week(ci: Control) -> void:
 
 ## 뽑기 버튼 얼굴 — "일반 뽑기" + 반투명 검은 값 알약(코인/캔 + 값). 재화가 모자라면 값이 붉다.
 func _draw_gacha_draw_btn(ci: Control, mode: int) -> void:
-	var cans_mode := mode == GameState.GACHA_CAN
+	var cans_mode := GameState.gacha_uses_cans(mode)  # 선택 뽑기는 캔으로 산다
 	var n: int = _gacha_n[mode]
 	var price: int = GameState.keycap_price(n, mode)
 	var w := ci.size.x
@@ -1529,7 +1529,7 @@ func _on_gacha(mode: int) -> void:
 	var pull := GameState.draw_keycaps(_gacha_n[mode], mode)
 	if pull.is_empty():
 		Sfx.play("error")
-		_show_toast(tr("SHOP_NO_CANS" if mode == GameState.GACHA_CAN
+		_show_toast(tr("SHOP_NO_CANS" if GameState.gacha_uses_cans(mode)
 				else "SHOP_NO_GOLD"), Color(1.0, 0.55, 0.5))
 		return
 	_play_pull(pull, mode)

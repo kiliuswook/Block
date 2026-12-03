@@ -73,14 +73,17 @@ func _ready() -> void:
 			GameState.KEYCAP_PICKUP_RATE), "픽업 냥이 확률 = KEYCAP_PICKUP_RATE")
 	var gold_keep := GameState.gold
 	var hits := 0
+	GameState.cans = 60
 	for i in 60:
-		GameState.gold = 99999
 		var one := GameState.draw_keycaps(1, GameState.GACHA_PICK)
 		if one.size() == 1 and str(one[0].cat) == now_id:
 			hits += 1
 	# 25% → 60장 중 평균 15장. 균등(약 5%)이면 3장 안팎이라 6장 이상이면 픽업이 걸린 것.
 	_check(hits >= 6 and hits <= 30, "선택 뽑기 60장 중 픽업 냥이가 약 1/4 (%d장)" % hits)
-	GameState.gold = gold_keep
+	_check(GameState.gold == gold_keep and GameState.cans == 0,
+			"선택 뽑기는 골드가 아니라 캔으로 산다 (60장 = 60캔)")
+	GameState.cans = 0
+	_check(GameState.draw_keycaps(1, GameState.GACHA_PICK).is_empty(), "캔이 없으면 선택 뽑기를 못 돌린다")
 	GameState.keycaps = caps_pick
 
 	# --- 뽑기 값 ---------------------------------------------------------------
@@ -89,9 +92,11 @@ func _ready() -> void:
 	_check(GameState.keycap_price(GameState.KEYCAP_GACHA_BULK,
 			GameState.GACHA_CAN) == GameState.KEYCAP_CAN_BULK_PRICE,
 			"캔 10연차는 묶음값")
-	_check(GameState.keycap_price(1, GameState.GACHA_PICK)
-			> GameState.keycap_price(1, GameState.GACHA_RANDOM),
-			"골드 선택 뽑기가 랜덤보다 비싸다")
+	_check(GameState.gacha_uses_cans(GameState.GACHA_PICK)
+			and not GameState.gacha_uses_cans(GameState.GACHA_RANDOM)
+			and GameState.keycap_price(1, GameState.GACHA_PICK) == 1
+			and GameState.keycap_price(10, GameState.GACHA_PICK) == 10,
+			"선택 뽑기는 장당 1캔, 10장은 10캔")
 
 	# --- 캔으로 뽑기 — 없앴다: 캔이 있어도 아무것도 안 나오고 캔도 안 빠진다 ----------
 	GameState.cans = 3

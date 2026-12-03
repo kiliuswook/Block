@@ -216,12 +216,13 @@ const KEYCAP_GACHA_MAX := 10
 ## **이번 주 픽업 냥이 1종**이 캡슐마다 KEYCAP_PICKUP_RATE 확률로 나오고, 나머지는
 ## 일반 뽑기 풀에서 균등하게 나온다. 다음 주 냥이도 미리 보여 준다.
 ## 주는 랭킹과 같다(월요일 00:00 KST, Ranks.week_id()). 차례는 pickup_rotation().
-## 겨냥할 수 있는 값이라 한 장 값이 KEYCAP_PICK_MARKUP배 비싸다.
+## 값은 골드가 아니라 통조림 캔이다 — 한 장에 KEYCAP_PICK_CAN_PRICE캔, 묶음 할인 없음
+## (2026-12-04 원더: "선택 뽑기는 코인이 아닌 통조림캔으로, 1회에 통조림 1개").
 ## 확률 근거 (2026-12-03 원더: 80%는 너무 세다): 수집형 RPG 픽업은 최고 등급 안에서 픽업 몫이
 ## 블루 아카이브 0.7/3% ≈ 23%, 우마무스메 0.75/3% = 25%, 원신 50%(+확정 천장). 등급 없이 냥이마다
 ## 키캡을 모으는 우리 구조에서는 "한 캡슐 중 픽업 몫"이 같은 자리라 25%로 둔다 — 다른 냥이 한 마리(약 4%)의 6배쯤.
 const KEYCAP_PICKUP_RATE := 0.25
-const KEYCAP_PICK_MARKUP := 1.2
+const KEYCAP_PICK_CAN_PRICE := 1
 ## 픽업 차례를 섞는 고정 씨앗 — 바꾸면 모든 기기의 주간 냥이가 함께 바뀐다.
 const PICKUP_SEED := 20261203
 ## [보류] 예전 선택 뽑기(5마리 고르기)의 자리 수 — 세이브 호환용으로만 남았다.
@@ -229,7 +230,7 @@ const KEYCAP_PICK_SIZE := 5
 
 ## 뽑기 종류 — 상점의 열이 이 값 하나로 갈린다 (풀·값·재화가 전부 다르다).
 ##   RANDOM — 골드. 냥이 전체에서 균등.
-##   PICK   — 골드. 이번 주 픽업 냥이가 높은 확률, 나머지는 RANDOM 풀.
+##   PICK   — 캔(장당 1). 이번 주 픽업 냥이가 높은 확률, 나머지는 RANDOM 풀.
 ##   CAN    — [없앰, 2026-12-03] 캔으로 유니크 냥이를 뽑던 열. 유니크 냥이가 없어져 풀이 늘 비어 있다
 ##            (값·연출 코드만 남은 빈 껍데기).
 const GACHA_RANDOM := 0
@@ -677,7 +678,7 @@ func has_keycap(cat_id: String, letter: String) -> bool:
 
 ## 이 뽑기가 캔으로 사는가 (거짓이면 골드).
 func gacha_uses_cans(mode: int) -> bool:
-	return mode == GACHA_CAN
+	return mode == GACHA_CAN or mode == GACHA_PICK
 
 
 ## 주간 픽업 차례 — 출시한 디자인 냥이 전부를 고정 씨앗으로 섞은 순서.
@@ -713,7 +714,7 @@ func pickup_cat(week_offset := 0) -> String:
 ## 키캡을 n장 뽑는다. mode가 풀과 재화를 정한다:
 ##  · GACHA_RANDOM — 골드. 냥이 전체에서 균등 랜덤
 ##    (잠긴 냥이 포함 — 아무나 먼저 완성한 순서대로 합류한다).
-##  · GACHA_PICK — 골드. 이번 주 픽업 냥이가 KEYCAP_PICKUP_RATE, 나머지는 RANDOM 풀. 값이 비싸다.
+##  · GACHA_PICK — 캔(장당 1). 이번 주 픽업 냥이가 KEYCAP_PICKUP_RATE, 나머지는 RANDOM 풀.
 ##  · GACHA_CAN — [없앰] 풀이 늘 비어 아무것도 안 나온다.
 ## 중복은 나오지 않는다 — 뽑을 때마다 풀에서 만렙 냥이를 걸러 내고, 냥이마다
 ## 이번 바퀴에 비어 있는 글자에서만 고른다. 남은 키캡보다 많이 부르면 남은
@@ -864,15 +865,17 @@ func prune_gacha_pick() -> bool:
 
 
 ## n장 값 — KEYCAP_GACHA_BULK장 묶음은 묶음값으로 계산하고 나머지는 낱장값이다.
-## 골드 선택 뽑기는 겨냥하는 대가로 KEYCAP_PICK_MARKUP배. 캔 뽑기는 캔 개수다.
+## 선택 뽑기는 캔으로 산다 — 장당 KEYCAP_PICK_CAN_PRICE캔, 묶음 할인 없음.
 func keycap_price(n: int, mode: int = GACHA_RANDOM) -> int:
 	n = clampi(n, 1, KEYCAP_GACHA_MAX)
 	if mode == GACHA_CAN:
 		return (n / KEYCAP_GACHA_BULK) * KEYCAP_CAN_BULK_PRICE \
 				+ (n % KEYCAP_GACHA_BULK) * KEYCAP_CAN_PRICE
+	if mode == GACHA_PICK:
+		return n * KEYCAP_PICK_CAN_PRICE
 	var base := (n / KEYCAP_GACHA_BULK) * KEYCAP_GACHA_BULK_PRICE
 	base += (n % KEYCAP_GACHA_BULK) * KEYCAP_GACHA_PRICE
-	return int(ceil(base * KEYCAP_PICK_MARKUP)) if mode == GACHA_PICK else base
+	return base
 
 
 ## 지금 지갑으로 살 수 있는 최대 장수 ("최대" 버튼). 묶음값이 낱장값보다 싸서
