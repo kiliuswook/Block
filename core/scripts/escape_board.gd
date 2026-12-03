@@ -382,10 +382,13 @@ func _process(delta: float) -> void:
 	# 피버타임 동안은 판이 통째로 멎는다 — 조각도, 굴러다니는 덩어리도. 조여 오던
 	# 것이 잠깐 사라지는 것이 이 6초의 전부라, 위에서 뭐가 내려오면 안 된다.
 	if not fever_on():
+		# 세로(모바일)는 회전 버튼·톡 한 번이 반시계 방향이다 (원더 결정 2026-12-04).
+		# 입력 이름은 그대로 두고 방향만 뒤집는다 — 가로(PC)는 Z 반시계 / X 시계 그대로.
+		var tap_dir := -1 if _portrait() else 1
 		if Input.is_action_just_pressed("rotate_cw"):
-			_try_rotate(1)
+			_try_rotate(tap_dir)
 		if Input.is_action_just_pressed("rotate_ccw"):
-			_try_rotate(-1)
+			_try_rotate(-tap_dir)
 		if piece_type != "":
 			match piece_state:
 				PieceState.TRACKING:
@@ -401,7 +404,7 @@ func _process(delta: float) -> void:
 	elif piece_type != "" and piece_state == PieceState.TRACKING:
 		# 매달린 블록은 화면 위 제자리를 지킨다 — 카메라가 솟는 만큼 같이 올라간다.
 		# (그대로 두면 판에 박힌 채 화면 아래로 흘러내려 "같이 내려오는" 것처럼 보인다.)
-		piece_pos.y = _spawn_row()
+		piece_pos.y = _spawn_row() + turn_kick_y
 	_rec_tick(delta)
 	if mode == Mode.ENDLESS:
 		_update_endless(delta)
@@ -2169,22 +2172,19 @@ func _endless_spawn_row() -> int:
 		# 세로 화면은 위로 훨씬 많이 보여서 고정 칸수로는 블록이 화면 가운데쯤에서 나왔다 —
 		# 보이는 우물의 맨 윗줄(계기판 카드 바로 아래)에서 기다리게 한다.
 		var top := cam.position.y + (portrait_top - vp.y * 0.5) / maxf(view_zoom, 0.05)
-		# 턴 규칙은 상자 자리를 그대로 둔다(맨 윗칸 맞추기 없음) — 회전이 표준(SRS)처럼 보이게.
-		row = int(ceil(top / CELL)) + (0 if turn else _shape_top())
+		# 상자 자리를 그대로 둔다(맨 윗칸 맞추기 없음) — 어느 규칙이든 회전이 표준(SRS)처럼
+		# 상자 가운데를 축으로 돌아 보이게 (턴 2026-12-03, 간편·기존 2026-12-04).
+		row = int(ceil(top / CELL))
 	for e: Dictionary in loose:
 		for c: Vector2i in _loose_cells(e):
 			row = mini(row, c.y - SPAWN_CLEARANCE)
 	return row
 
 
-## 지금 블록 도형이 4×4 상자 위쪽에 남기는 빈 줄 수 (그만큼 상자를 더 올려도 칸은 안 가린다).
-func _shape_top() -> int:
-	if piece_type == "":
-		return 0
-	var top := 3
-	for c: Vector2i in Board.SHAPES[piece_type][piece_rot]:
-		top = mini(top, c.y)
-	return -top
+## 세로 화면(모바일)인가 — 회전 방향처럼 세로에서만 다른 것을 가른다.
+func _portrait() -> bool:
+	var vp := get_viewport_rect().size
+	return vp.y > vp.x
 
 
 func _try_rotate(dir: int) -> void:

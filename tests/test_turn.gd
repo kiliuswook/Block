@@ -218,6 +218,22 @@ func _test_srs() -> void:
 	board.grid.erase(Vector2i(3, y0 + 2))
 	await _frames(3)
 	_check("srs: the kick's height stays (no re-anchoring)", board.piece_pos.y == y0 - 1)
+	# 세로(모바일)는 회전 버튼·톡이 반시계, 가로(PC)는 시계 그대로.
+	board.piece_type = "T"
+	board.piece_rot = 0
+	board.piece_pos = Vector2i(3, y0)
+	var scale0 := get_tree().root.content_scale_size
+	get_tree().root.content_scale_size = Vector2i(1080, 1920)
+	await _frames(2)
+	_check("srs: test window is portrait", board._portrait())
+	Input.action_press("rotate_cw")
+	await _frames(2)
+	Input.action_release("rotate_cw")
+	await _frames(2)
+	_check("srs: rotate button turns counter-clockwise on portrait (rot %d)" % board.piece_rot,
+			board.piece_rot == 3)
+	get_tree().root.content_scale_size = scale0
+	await _frames(2)
 	await _drop(board)
 
 

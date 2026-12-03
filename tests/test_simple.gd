@@ -262,13 +262,12 @@ func _test_spawn_top() -> void:
 		get_tree().root.add_child(inst)
 		await _frames(30)
 		var board: Node2D = inst.get_node("Board")
-		var top_y := INF
+		# 4×4 상자의 윗변이 기준이다 — 도형 맨 윗칸을 다시 맞추지 않는다(표준 회전, 2026-12-04).
 		var xf: Transform2D = board.get_global_transform_with_canvas()
-		for c: Vector2i in board._cells(board.piece_type, board.piece_rot, board.piece_pos):
-			top_y = minf(top_y, (xf * (Vector2(c) * board.CELL)).y)
+		var top_y: float = (xf * (Vector2(board.piece_pos) * board.CELL)).y
 		var want: float = board.portrait_top
 		var cell: float = board.CELL * board.view_zoom
-		_check("spawn %s: piece waits just under the HUD (top %.0f, line %.0f)" % [sz, top_y, want],
+		_check("spawn %s: piece waits just under the HUD (top %.0f, line %.0f, cell %.0f)" % [sz, top_y, want, cell],
 				top_y >= want - 2.0 and top_y <= want + cell * 1.2)
 		_check("spawn %s: no float on mobile" % sz, board.no_float)
 		inst.queue_free()
