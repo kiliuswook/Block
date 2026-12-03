@@ -187,6 +187,21 @@ func _test_title_resize() -> void:
 ## (상점 · 캐릭터 · 플레이 · 뽑기) + 가운데 네 페이지. 화면비·안전 여백마다 바와 페이지가 겹치지 않고,
 ## 탭을 누르면 그 페이지로, 가로로 끌면 이웃 페이지로, 세로로 끌면 목록만 움직인다.
 func _test_title_menu() -> void:
+	# 스플래시는 앱을 켜고 처음 타이틀에서만 — 판을 마치고 돌아오면(씬을 다시 열면) 바로 플레이 탭.
+	await _fit(Vector2i(1080, 1920))
+	var ts: GDScript = load("res://mobile/ui/title_mobile.gd")
+	ts.set("_splash_seen", false)
+	for k in 2:
+		var s: Node = (load(T) as PackedScene).instantiate()
+		get_tree().root.add_child(s)
+		await _frames(3)
+		if k == 0:
+			_check("first title shows the splash", s._splash)
+		else:
+			_check("title after a game skips the splash, play tab",
+					not s._splash and s._pager.page == s.TAB_PLAY and s._tabs.visible)
+		s.queue_free()
+		await _frames(2)
 	for safe: Vector2 in [Vector2.ZERO, Vector2(110.0, 60.0)]:
 		ScreenFit.debug_safe = safe
 		for sz: Vector2i in [Vector2i(1080, 1920), Vector2i(1080, 2400), Vector2i(1800, 2160),

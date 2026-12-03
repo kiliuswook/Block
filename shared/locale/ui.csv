@@ -400,7 +400,8 @@ BM_APP_ONLY,Available in the Android app,안드로이드 앱에서 이용할 수
 BM_WEB_MOCK_NOTE,"Web trial: no real payments or ads, rewards are given right away",웹 체험판: 실제 결제·광고 없이 바로 받아요,"[Ŵéƀ ţřïàł: ńô řéàł þàÿɱéńţş ôř àðş, řéŵàřðş àřé ğïṽéń řïğĥţ àŵàÿ ———————————————————————————————————————————————————]"
 TURN_BLOCK,Block turn,블록 차례,[Ɓłôçķ ţüřń ————————]
 TURN_CAT,Cat turn,냥이 차례,[Çàţ ţüřń ——————]
-TOUCH_PLACE,Place now,바로 놓기,[Þłàçé ńôŵ ———————]
+TOUCH_PLACE,Drop now,바로 내리기,[Ðřôþ ńôŵ ——————]
+TOUCH_FAST_DROP,Fast drop,빨리 내리기,[Ƒàşţ ðřôþ ———————]
 LOBBY_TAB_CHARS,Characters,캐릭터,[Çĥàřàçţéřş ————————]
 LOBBY_TAB_GACHA,Gacha,뽑기,[Ğàçĥà ————]
 LOBBY_QUIT_ASK,Quit the game?,게임을 종료할까요?,[Ɋüïţ ţĥé ğàɱé? ———————————]

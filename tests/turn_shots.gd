@@ -42,6 +42,30 @@ func _ready() -> void:
 			sheet.blit_rect(imgs[i], Rect2i(Vector2i.ZERO, isz), Vector2i(isz.x * i, 0))
 		sheet.resize(isz.x * 2, isz.y / 2)
 		sheet.save_png("%s/turn_sheet_%dx%d.png" % [OUT, sz.x, sz.y])
+	# 다섯 조작 방식 × 두 차례 (블록 차례 "바로 내리기" · 냥이 차례 "빨리 내리기") → scheme_sheet.png
+	await _fit(Vector2i(1080, 1920))
+	GameState.mode = GameState.MODE_CLASSIC
+	var rows: Array[Image] = []
+	for k: int in range(GameState.TOUCH_MAX + 1):
+		GameState.touch_scheme = k
+		var inst: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
+		add_child(inst)
+		inst.get_node("TouchControls").visible = true
+		await _secs(0.5)
+		rows.append(_shot("scheme%d_block" % k))
+		Input.action_press("soft_drop")
+		await _secs(0.35)
+		rows.append(_shot("scheme%d_cat" % k))
+		Input.action_release("soft_drop")
+		inst.queue_free()
+		await _frames(3)
+	var rs := rows[0].get_size()
+	var sh := Image.create(rs.x * rows.size(), rs.y, false, rows[0].get_format())
+	for i in rows.size():
+		sh.blit_rect(rows[i], Rect2i(Vector2i.ZERO, rs), Vector2i(rs.x * i, 0))
+	sh.resize(rs.x * rows.size() / 2, rs.y / 2)
+	sh.save_png(OUT + "/scheme_sheet.png")
+	GameState.touch_scheme = GameState.TOUCH_BUTTONS
 	print("turn_shots done")
 	get_tree().quit()
 

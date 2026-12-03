@@ -987,6 +987,7 @@ func _layout_touch(dy: float) -> void:
 		return
 	var scheme := GameState.touch_scheme
 	var rows: Dictionary = TOUCH_LAYOUT[scheme].duplicate()
+	var drop_slot: Array = rows.get("DropButton", [748, 1416, 140, 140])
 	if board.simple:
 		# 간편 규칙: 낙하 키가 없다. 회전은 어느 방식이든 버튼으로 남긴다.
 		rows.erase("DropButton")
@@ -996,16 +997,19 @@ func _layout_touch(dy: float) -> void:
 	if board.turn:
 		# 턴 규칙: 블록 차례엔 점프가 없고 회전이 엄지 자리(버튼 방식은 점프 자리)로,
 		# 냥이 차례엔 회전이 없다. 사라지는 버튼은 눌려 있었어도 놓인다(TouchButton).
+		# 낙하 버튼은 두 차례 모두 같은 자리 — 블록 차례 "바로 내리기"(누르면 놓기),
+		# 냥이 차례 "빨리 내리기"(누르고 있는 동안 떨어지는 블록이 SOFT_DROP_FACTOR배).
+		# 블록 차례에 꾹 누르면 놓은 뒤에도 손가락이 그대로라 빨리 내려간다.
+		rows["DropButton"] = drop_slot
 		if blk:
 			if rows.has("JumpButton"):
 				rows["RotateButton"] = rows["JumpButton"]
 				rows.erase("JumpButton")
-			if board.TURN_PLACE_BUTTON:
-				rows["DropButton"] = [625, 1425, 190, 190] if scheme == GameState.TOUCH_BUTTONS 						else [748, 1416, 140, 140]
 		else:
 			rows.erase("RotateButton")
 	var drop_btn := touch.get_node("DropButton")
-	drop_btn.label = "TOUCH_PLACE" if board.turn else "TOUCH_DROP"
+	drop_btn.label = ("TOUCH_PLACE" if blk else "TOUCH_FAST_DROP") if board.turn else "TOUCH_DROP"
+	drop_btn.queue_redraw()
 	var mpad := touch.get_node("MovePad")
 	mpad.look = ("block" if blk else "cat") if board.turn else ""
 	mpad.look_color = Board.COLORS.get(board.piece_type, UiKit.ORANGE) if blk else UiKit.ORANGE

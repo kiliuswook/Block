@@ -85,6 +85,9 @@ func _exit_tree() -> void:
 const RESIZE_HOLD := 0.35  # 크기가 멈춘 뒤 이만큼 기다린다
 static var _resume := {}
 var _resize_wait := 0.0
+## 스플래시(로고 · Press to play)는 앱을 켜고 처음 타이틀에서만 — 판을 마치고 돌아오면
+## 곧바로 로비 플레이 탭 (2026-12-03 원더 "게임이 종료되면 메인 화면으로"). docs/systems/lobby.md
+static var _splash_seen := false
 
 
 func _process(delta: float) -> void:
@@ -138,7 +141,13 @@ func _busy() -> bool:
 func _restore() -> void:
 	var r := _resume
 	_resume = {}
-	if r.is_empty() or str(r.page) == "splash":
+	var seen := _splash_seen
+	_splash_seen = true
+	if r.is_empty():
+		if seen and _lobby:
+			_set_splash(false)  # 판 뒤 복귀 — 스플래시 없이 플레이 탭 (클릭 소리 없음)
+		return
+	if str(r.page) == "splash":
 		return
 	_set_splash(false)
 	if _lobby:
@@ -719,6 +728,12 @@ func tab_badge(kind: String) -> bool:
 
 
 func _draw_tab_icon(ci: CanvasItem, kind: String, r: Rect2) -> void:
+	# 탭 아이콘 넷은 힉스필드로 만든 그림 (shared/assets/ui/tab_<kind>.png, 256 정사각 투명) —
+	# 생성 기록은 docs/systems/lobby.md 9절. 그림이 없으면 예전 조합 그림으로.
+	var t := UiKit.tex("tab_%s.png" % kind)
+	if t != null:
+		ci.draw_texture_rect(t, r.grow(r.size.x * 0.06), false)
+		return
 	match kind:
 		"shop":
 			_draw_shop_art(ci, r)
@@ -732,15 +747,8 @@ func _draw_tab_icon(ci: CanvasItem, kind: String, r: Rect2) -> void:
 		"play":
 			var c := r.get_center()
 			var rad := r.size.x * 0.4
-			ci.draw_circle(c + Vector2(0.0, 6.0), rad + 4.0, UiKit.INK)
 			ci.draw_circle(c, rad + 4.0, UiKit.INK)
 			ci.draw_circle(c, rad, UiKit.GREEN)
-			ci.draw_circle(c + Vector2(0.0, -rad * 0.35), rad * 0.55, Color(1, 1, 1, 0.25))
-			var t := rad * 0.5
-			var tri := PackedVector2Array([c + Vector2(-t * 0.7, -t), c + Vector2(t * 1.1, 0.0),
-					c + Vector2(-t * 0.7, t)])
-			ci.draw_colored_polygon(tri, UiKit.WHITE)
-			ci.draw_polyline(tri + PackedVector2Array([tri[0]]), UiKit.INK, 4.0, true)
 
 
 ## 뽑기 기계 (기계 + 통 속 캡슐 + 유리 반사광) — 기계 그림 540×862.

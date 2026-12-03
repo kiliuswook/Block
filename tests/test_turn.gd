@@ -142,45 +142,39 @@ func _test_land_next() -> void:
 	await _drop(board)
 
 
-## 무입력 낙하: 첫 입력 전엔 TURN_IDLE_FIRST, 움직이거나 돈 뒤엔 TURN_IDLE_DROP(0.5초) 동안 가만히 있으면 놓인다.
-## 벽에 막혀 안 움직인 입력은 치지 않는다.
+## 무입력 자동 낙하는 없다 (2026-12-03 원더 2차): 가만히 있어도 블록은 제한 시간(turn_time)까지
+## 떠 있다가 그때 놓인다. 냥이 차례에 낙하 키(화면 "빨리 내리기")를 누르고 있으면 블록이 빨리 떨어진다.
 func _test_idle_drop() -> void:
 	var board := await _board()
-	var t := await _until_placed(board, 4.0)
-	_check("idle: untouched piece drops after the first-input grace (%.2fs)" % t,
-			t >= board.TURN_IDLE_FIRST - 0.35 and t <= board.TURN_IDLE_FIRST + 0.4)
+	await _secs(2.0)
+	_check("no idle drop: untouched piece still up after 2s", board.block_turn())
+	var lim: float = board.turn_time()
+	var t := 2.0 + await _until_placed(board, lim + 1.0)
+	_check("no idle drop: placed by the time cap (%.2fs / %.1fs)" % [t, lim],
+			board.cat_turn() and t >= lim - 0.8 and t <= lim + 0.5)  # _board()가 20프레임 먼저 돈다
 	await _drop(board)
-	board = await _board()
-	await _secs(0.8)
-	await _tap("move_left")
-	_check("idle: a move keeps the piece up", board.block_turn() and board.turn_touched)
-	t = await _until_placed(board, 3.0)
-	_check("idle: then drops %.2fs after the last move" % t,
-			t >= board.TURN_IDLE_DROP - 0.2 and t <= board.TURN_IDLE_DROP + 0.3)
+	# 빨리 내리기: 같은 높이에서 놓은 블록이 누르고 있을 때 더 빨리 닿는다.
+	var slow := await _fall_time(false)
+	var fast := await _fall_time(true)
+	_check("fast drop: holding soft_drop in the cat turn speeds the fall (%.2fs → %.2fs)" % [slow, fast],
+			fast < slow * 0.6)
+
+
+## 블록을 놓고 닿을 때까지(다음 블록 차례) 걸린 시간. hold = 냥이 차례 내내 낙하 키를 누른다.
+func _fall_time(hold: bool) -> float:
+	var board := await _board()
+	board.player.position.x = 0.5 * board.CELL  # 블록 아래에서 비킨다
+	board.piece_pos.x = board.COLS - 4
+	await _tap("soft_drop")
+	if hold:
+		Input.action_press("soft_drop")
+	var t0 := Time.get_ticks_msec()
+	while board.cat_turn() and board.playing and (Time.get_ticks_msec() - t0) < 15000:
+		await get_tree().process_frame
+	Input.action_release("soft_drop")
+	var t := (Time.get_ticks_msec() - t0) / 1000.0
 	await _drop(board)
-	board = await _board()
-	board.piece_type = "T"
-	board.piece_rot = 0
-	var kept := true
-	for k in 4:  # 0.3초마다 돌리면 계속 떠 있다
-		await _secs(0.3)
-		Input.action_press("rotate_cw")
-		await _frames(2)
-		Input.action_release("rotate_cw")
-		kept = kept and board.block_turn()
-	_check("idle: rotating keeps resetting the clock", kept and board.piece_rot == 0)
-	await _drop(board)
-	board = await _board()
-	board.piece_pos.x = -1 if board.piece_type != "I" else 0  # 왼쪽 벽 쪽으로
-	while board._turn_shift(-1):
-		pass
-	board.turn_idle = 0.0
-	board.turn_touched = true  # 첫 입력 여유가 아니라 0.5초 쪽을 본다
-	Input.action_press("move_left")  # 벽에 막혀 안 움직인다
-	t = await _until_placed(board, 3.0)
-	Input.action_release("move_left")
-	_check("idle: pushing into the wall does not count (%.2fs)" % t, t <= board.TURN_IDLE_DROP + 0.3)
-	await _drop(board)
+	return t
 
 
 func _until_placed(board: Node2D, cap: float) -> float:
@@ -305,7 +299,6 @@ func _test_decks() -> void:
 		var tc := inst.get_node("TouchControls")
 		_check("deck %d: board runs turns" % k, board.turn and board.simple)
 		var drop := tc.get_node("DropButton") as Control
-		_check("deck %d: no drop button" % k, not drop.visible and not drop.is_processing_input())
 		var jb := tc.get_node("JumpButton") as Control
 		var rot := tc.get_node("RotateButton") as Control
 		var pad := tc.get_node("MovePad")
@@ -314,6 +307,13 @@ func _test_decks() -> void:
 				not jb.visible and not jb.is_processing_input())
 		_check("deck %d: block turn = rotate button" % k, rot.visible and rot.is_processing_input())
 		_check("deck %d: pad shows the block" % k, pad.look == "block")
+		_check("deck %d: block turn = drop-now button" % k,
+				drop.visible and drop.is_processing_input() and drop.label == "TOUCH_PLACE")
+		var slot := (drop as Control).get_global_rect()
+		for other: Control in [rot, pad as Control]:
+			if other.visible:
+				_check("deck %d: drop button clear of %s" % [k, other.name],
+						not slot.grow(-2.0).intersects(other.get_global_rect().grow(-2.0)))
 		var g := tc.get_node_or_null("GesturePad")
 		if g != null and g.visible:
 			_check("deck %d: gesture knows the turn rule" % k, g.turn and g.block_phase)
@@ -327,7 +327,12 @@ func _test_decks() -> void:
 		_check("deck %d: cat turn = jump button where the scheme has one" % k,
 				jb.visible == (k == GameState.TOUCH_BUTTONS))
 		_check("deck %d: pad shows the cat" % k, pad.look == "cat")
-		_check("deck %d: no place button (flag off)" % k, not drop.visible)
+		_check("deck %d: cat turn = fast-drop button in the same place" % k,
+				drop.visible and drop.is_processing_input() and drop.label == "TOUCH_FAST_DROP"
+				and drop.get_global_rect() == slot)
+		if jb.visible:
+			_check("deck %d: fast-drop clear of jump" % k,
+					not slot.grow(-2.0).intersects(jb.get_global_rect().grow(-2.0)))
 		if g != null and g.visible:
 			_check("deck %d: gesture on the cat's turn" % k, not g.block_phase)
 		inst.queue_free()

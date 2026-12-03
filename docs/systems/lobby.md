@@ -26,12 +26,13 @@
 
 | 탭 | 번호 | 내용 | 그림 (탭 아이콘) | 알림 점 |
 |---|---|---|---|---|
-| 상점 | 0 | 상점 페이지(`shop_page.gd`) — 제목·뒤로가기 없이 위 바 아래 14 ~ 탭 바 위 24 | 선물·캔·코인 | 오늘 무료 캔을 아직 안 받았다 (`Bm.offered(DAILY_CAN)`) |
-| 캐릭터 | 1 | 캐릭터 페이지 — 늘 펼쳐 두고 **타일을 누르면 바로 데리고 나갈 냥이**(`_pick_seat` 늘 참) | 지금 데리고 나갈 냥이 얼굴 | 없음 |
-| 플레이 | 2 | 업적 알약 · 무대 냥이(누르면 캐릭터 탭) · 모드 버튼 두 장(`스테이지 모드` · `무한의 계단`, 누르면 바로 시작, 버튼 안에 그 모드 최고 기록) | 초록 원 + ▶ | 없음 |
-| 뽑기 | 3 | 캡슐 뽑기 페이지 — 화면 이름(`GACHA_TITLE`)과 뒤로가기는 뺐다(탭 이름이 대신) | 뽑기 기계 | 오늘 무료 뽑기가 남았다 (`Bm.offered(FREE_GACHA)` + 뽑을 냥이 있음) |
+| 상점 | 0 | 상점 페이지(`shop_page.gd`) — 제목·뒤로가기 없이 위 바 아래 14 ~ 탭 바 위 24 | 빨간 쇼핑백 + 발바닥 + 코인 (`tab_shop.png`) | 오늘 무료 캔을 아직 안 받았다 (`Bm.offered(DAILY_CAN)`) |
+| 캐릭터 | 1 | 캐릭터 페이지 — 늘 펼쳐 두고 **타일을 누르면 바로 데리고 나갈 냥이**(`_pick_seat` 늘 참) | 주황 줄무늬 냥이 얼굴 (`tab_chars.png`) | 없음 |
+| 플레이 | 2 | 업적 알약 · 무대 냥이(누르면 캐릭터 탭) · 모드 버튼 두 장(`스테이지 모드` · `무한의 계단`, 누르면 바로 시작, 버튼 안에 그 모드 최고 기록) | 고양이 귀 달린 초록 ▶ 버튼 (`tab_play.png`) | 없음 |
+| 뽑기 | 3 | 캡슐 뽑기 페이지 — 화면 이름(`GACHA_TITLE`)과 뒤로가기는 뺐다(탭 이름이 대신) | 빨간 캡슐 뽑기 기계 (`tab_gacha.png`) | 오늘 무료 뽑기가 남았다 (`Bm.offered(FREE_GACHA)` + 뽑을 냥이 있음) |
 
 - **처음 탭 = 플레이.** 스플래시를 넘기면 플레이 탭, **판을 마치고 돌아와도 늘 플레이 탭**(씬을 새로 열면 2번으로 시작).
+- **스플래시(로고 · Press to play)는 앱을 켜고 처음 한 번만.** 판을 마치고 타이틀로 돌아오면(결과 창 `타이틀로` · 일시정지 `타이틀로` · Esc) 스플래시 없이 곧바로 로비 플레이 탭이 뜬다(2026-12-03 원더 "게임이 종료되면 메인 화면으로 돌아오게"). `title_mobile.gd`의 `static var _splash_seen` — 씬이 다시 열려도 앱이 켜져 있는 동안 남는다. 예전에는 돌아올 때마다 스플래시가 다시 떠서 한 번 더 눌러야 로비였다. 결과 창 `다시 하기`는 그대로 타이틀을 거치지 않고 같은 모드를 바로 다시 시작한다.
 - 위 바: 파란 띠(`#2f86bd`, 아래 16은 `#256f9f`, 맨 아래 잉크 5)를 깔고 그 위에 상단 유저 HUD(제 층 5)가 프로필·재화를 그린다. 재화는 톱니 자리만큼 왼쪽에서 끝난다(`reserve_right`). **모든 탭에서 같은 자리.**
 - 탭 바: 높이 176 + 아래 안전 여백. 지금 탭 폭 1.45배, 노란 판이 16 솟고, 그림 86 → 112, 이름 26 → 32. 강조(폭·판)는 페이지 위치를 따라 연속으로 움직여 **넘기는 동안 손가락을 따라간다**. 탭 사이에 옅은 세로 줄.
 - 페이지 본문은 위 바 아래(`PAGE_HEAD_H` 188 + 안전 여백 + 2)에서 시작해 탭 바 위에서 끝난다 — 캐릭터 본문은 `_char_body_rect()`가 탭 바만큼 줄이고, 뽑기는 짓는 동안 아래 여백에 탭 바 높이를 더한다(`_build_gacha`). 모드 선택 페이지는 예전 자리 그대로(`_core_drop`).
@@ -91,7 +92,7 @@
 | 업적 | 플레이 탭 왼쪽 위 알약 | 위 바는 프로필·재화로 꽉 찬다. 업적은 "놀이 기록"이라 플레이 탭 몫 |
 | 닉네임 | 프로필 카드의 연필(카드 전체 누름) 그대로 | 위 바에 고정이라 어느 탭에서나 바꿀 수 있다 |
 | 랭킹 | 이번에도 입구 없음 | 원더 확인 대기 — 넣는다면 플레이 탭 기록 카드를 누르면 랭킹이 뜨게 하는 것을 권한다(새 버튼 없이) |
-| 스플래시 → 로비 | 스플래시(로고 · Press to play) 그대로, 넘기면 플레이 탭 | 예전 흐름 유지 |
+| 스플래시 → 로비 | 앱을 켤 때만 스플래시, 넘기면 플레이 탭. 판 뒤 복귀는 스플래시 없이 플레이 탭 | 2026-12-03 원더 |
 | 판 뒤 돌아오는 탭 | 늘 플레이 | 다시 하기가 한 번에 |
 | 뽑기 · 캐릭터 내부 | 손대지 않음 (뒤로가기·제목만 숨김, 본문 높이만 맞춤) | 다른 작업이 캐릭터 그림을 고치는 중 |
 
@@ -109,5 +110,22 @@
 ## 8. 점검
 
 - 회귀 `res://tests/test_mobile_layout.tscn`(창 필요)의 `_test_title_menu` — 1080×1920 · 1080×2400 · 1800×2160 · 1200×1920 × 안전 여백 0 / 위 110·아래 60: 처음 탭이 플레이, 위 바는 노치 아래까지 덮고 탭 바는 화면 아래 끝, 프로필·재화·톱니는 위 바 안에서 서로 안 겹침, 플레이 탭의 모드 버튼 두 장·냥이·알약이 두 바 사이에서 안 겹침, 상점 카드·캐릭터 본문(탭 줄은 숨김)·뽑기 열이 두 바 사이, 탭 넷을 누르면 그 페이지(보이는 슬롯은 하나), 가로로 끌면 이웃 페이지(끄는 동안 플레이 버튼이 눌리지 않음), 상점 목록을 세로로 끌면 페이지 그대로, 알림 점, 뒤로(플레이로 → 종료 확인), 냥이 = 캐릭터 탭, 톱니 = 설정(두 바 숨김), 알약 = 업적.
+- 같은 테스트 맨 앞: 처음 연 타이틀은 스플래시, 두 번째로 연 타이틀(판 뒤 복귀)은 스플래시 없이 플레이 탭.
 - `res://tests/test_bm.tscn` — [+]가 상점 탭으로.
 - 캡처 `res://tests/title_menu_shots.tscn` → `.tmp_shots/title_menu/lobby_sheet_<가로>x<세로>.png`(네 탭 + 넘기는 중간), `settings_*` · `modes_*` · `quit_*`.
+
+## 9. 탭 아이콘 그림 (힉스필드, 2026-12-03)
+
+원더 지시 "하단 탭 아이콘은 아트 컨셉에 맞게 힉스필드로 생성해서 적용". 기존 UI 그림(`can.png` · `gift.png`)과 같은 결 — 납작한 만화 아이콘, 굵은 짙은 갈색 외곽선(`#2c1b17` = `UiKit.INK`), 밝은 색, 단순한 명암 + 흰 하이라이트.
+
+| 파일 | 내용 | job id |
+|---|---|---|
+| `shared/assets/ui/tab_shop.png` | 빨간 쇼핑백, 크림 손잡이, 앞에 발바닥, 코인이 삐죽 | 65f22b59-c49c-4229-bff0-95530d6563ec |
+| `shared/assets/ui/tab_chars.png` | 주황 줄무늬 냥이 얼굴(정면) | cd1c3511-9896-49e8-84e0-9123ebe0ff0f |
+| `shared/assets/ui/tab_play.png` | 고양이 귀 달린 둥근 초록 ▶ 버튼 + 노란 반짝 | f5f477c1-d573-4970-90a5-b021b88af4a1 |
+| `shared/assets/ui/tab_gacha.png` | 빨간 받침 + 유리 통 속 색색 캡슐의 뽑기 기계 | 437e6e0c-9519-4c5f-9589-929ed3401dad |
+
+- 모델 `gpt_image_2_5`, `aspect_ratio` 1:1, `quality` medium, 흰 배경으로 뽑고 테두리에 닿은 흰 바탕만 지워(가장자리 0.8px 흐림) 그림 둘레로 잘라 4% 여백을 두고 **256×256 투명 PNG**로 줄였다. 스크립트 `E:\WonderWheel\Games\CatTris\art_src\tab_icons_hf\cut.py`, 원본 1024 PNG(`*_raw.png`)도 같은 폴더(저장소 밖).
+- 5장 생성, 장당 0.5크레딧 = **2.5크레딧** (남은 크레딧 2391.2). 플레이는 첫 장(블록 더미를 밟는 냥이 앞발, job 98f9af2c-1f39-44a5-b9a5-b568898ad375)이 팔이 그림 밖으로 잘려 작게 보면 무엇인지 흐려서 ▶ 버튼으로 다시 뽑았다.
+- 공통 프롬프트 꼬리: `Flat cartoon game icon style, thick dark brown outline (#2c1b17), bright saturated colors, simple soft cel shading with a small white highlight, chunky readable silhouette, centered, fills most of the frame, plain pure white background, no text.` 앞부분: 상점 `a cute red shopping bag with cream handles and a small cream cat paw print on the front, one gold coin peeking out` · 캐릭터 `a cute round orange tabby cat face, front view, big friendly eyes, pink nose, small smile, triangular ears with pink insides` (+ `no body`) · 플레이 `a chunky round bright green play button with a big cream-white play triangle in the middle, two small orange cat ears on top of the circle, a tiny yellow sparkle. Entire object fully inside the frame with margin.` · 뽑기 `a cute small capsule toy vending machine (gacha machine), red base with a round coin knob, clear glass dome filled with colorful round capsules (yellow, blue, pink, green)`.
+- 그리기: `title_mobile.gd` `_draw_tab_icon()`이 `UiKit.tex("tab_<kind>.png")`를 아이콘 칸보다 6% 크게 그린다(86 → 지금 탭 112). 그림이 없으면 예전 조합 그림. **캐릭터 탭은 이제 데리고 나갈 냥이 얼굴이 아니라 고정 그림**이다.
