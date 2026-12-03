@@ -135,9 +135,15 @@ func single() -> bool:
 	return pull.size() == 1
 
 
-## 등급이 오르는 뽑기가 섞였나.
+## 등급이 오르거나 이번 주 픽업 냥이가 나온 뽑기가 섞였나 (금빛 연출).
 func lucky() -> bool:
-	return pull.any(func(h: Dictionary) -> bool: return bool(h.grade_up))
+	return pull.any(func(h: Dictionary) -> bool:
+			return bool(h.grade_up) or bool(h.get("pickup", false)))
+
+
+## 이번 주 픽업 냥이가 나왔나 (선택 뽑기).
+func pickup() -> bool:
+	return pull.any(func(h: Dictionary) -> bool: return bool(h.get("pickup", false)))
 
 
 ## 끝까지 건너뛰기 — 한 장은 열린 모습으로, 여러 장은 바로 결과 트레이로.
@@ -194,7 +200,10 @@ func _go(p: int) -> void:
 			_skip.visible = false
 			Sfx.play("capsule")
 			Sfx.play("record" if lucky() else "reveal")
-			GameState.haptic(0.5 if lucky() else 0.3, 0.2)
+			if pickup():
+				Sfx.play("milestone")
+				Sfx.play("fever")
+			GameState.haptic(0.9 if pickup() else (0.5 if lucky() else 0.3), 0.35 if pickup() else 0.2)
 	queue_redraw()
 
 
@@ -526,6 +535,12 @@ func _draw() -> void:
 		burst(self, c, t / 1.5, 40 if lucky() else 24, _hero_d() * (1.7 if lucky() else 1.35), 11)
 		if lucky():
 			burst(self, c, (t - 0.45) / 1.5, 30, _hero_d() * 1.5, 29)
+		if pickup():
+			# 픽업 — 무지개 빛살이 겹으로 돌고 종이 조각이 한 번 더 터진다.
+			for j in 3:
+				rays(self, c, size.length() * (0.6 - j * 0.12), _clock * (0.9 + j * 0.4) * (1.0 if j % 2 == 0 else -1.0),
+						16, Color.from_hsv(fposmod(_clock * 0.4 + j * 0.33, 1.0), 0.5, 1.0, 0.45))
+			burst(self, c, (t - 0.9) / 1.5, 36, _hero_d() * 1.8, 53)
 		oval(self, Vector2(c.x, _bowl_y() + 12.0 * k), Vector2(96.0, 16.5) * k,
 				CAP_RIM[cap_color(0)])
 
@@ -787,7 +802,7 @@ func _draw_drops(r: Rect2) -> void:
 			else:
 				p.y -= absf(sin((minf(u, 1.0) - 0.55) / 0.45 * PI)) * r.size.y * 0.035
 			rot = (1.0 - minf(u, 1.0)) * (-4.0 if i % 2 == 0 else 4.0)
-			if bool(pull[i].grade_up) and u > 0.5:
+			if (bool(pull[i].grade_up) or bool(pull[i].get("pickup", false))) and u > 0.5:
 				rays(self, p, d * 0.95, _clock * 1.5, 9, Color(1.0, 0.96, 0.7, 0.85))
 		elif single():
 			var k := clampf(t / T_LAUNCH, 0.0, 1.0)
@@ -913,6 +928,17 @@ func _draw_caption(ci: Control, c: Vector2, d: float) -> void:
 	var nm := tr(str(GameState.get_cat(id).name))
 	var y := c.y + d * 0.60 + 118.0
 	_title(ci, nm, y - (1.0 - _back(u)) * 30.0, 64, Color(1, 1, 1, u))
+	if bool(hit.get("pickup", false)):
+		# 픽업 냥이 — 머리 위에 노란 `픽업!` 알약이 통통 뛴다.
+		var ps := _back(u) * (1.0 + 0.06 * sin(_clock * 8.0))
+		var txt := tr("SHOP_PICKUP_HIT")
+		var tw := UiKit.font_extra().get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x + 56.0
+		var pc := Vector2(c.x, c.y - d * 0.78)
+		var pill := Rect2(pc - Vector2(tw, 68.0) * ps / 2.0, Vector2(tw, 68.0) * ps)
+		if ps > 0.2:
+			UiKit.round_rect_outline(ci, pill, Color("ffcd03"), 34.0 * ps, 5, UiKit.INK)
+			ci.draw_string(UiKit.font_extra(), Vector2(pill.position.x, pill.get_center().y + 15.0 * ps),
+					txt, HORIZONTAL_ALIGNMENT_CENTER, pill.size.x, int(44 * ps), UiKit.INK)
 	# 키캡은 캡슐에서 튀어나와 이름 왼쪽에 앉는다.
 	var kw := UiKit.font_extra().get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
 	var kc := Vector2(c.x - minf(kw / 2.0 + 92.0, size.x / 2.0 - 80.0), y - 24.0)

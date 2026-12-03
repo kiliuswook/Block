@@ -89,6 +89,8 @@ const RESULT_CAP := Vector2(200.0, 203.0)  # 닫힌 캡슐 한 알
 const RESULT_PITCH := Vector2(210.0, 284.75)  # 한 줄 5알 (간격 10) · 줄 간격
 const RESULT_LID_UP := 65.0  # 열리면 뚜껑이 올라가는 거리
 const RESULT_BOWL_DOWN := 15.0  # 열리면 아래통·냥이가 내려가는 거리
+const RESULT_CAT_W := 150.0  # 열린 캡슐 위에 올라서는 냥이 몸통 폭 (캡슐 200 기준, 예전 72)
+const RESULT_CAT_ROOM := 40.0  # 윗줄 냥이 머리가 트레이 밖으로 잘리지 않게 캡슐 줄을 내리는 여유
 ## 캡슐 색 10가지 (피그마 순서) — [아래통 그림, 통 안쪽 테 색].
 const RESULT_CAP_COLORS := [["red", "fb1e2c"], ["orange", "fd831c"], ["blue", "1cb5fc"],
 		["navy", "4c5aca"], ["purple", "a445f4"], ["green", "51db69"], ["yellow", "fdd020"],
@@ -122,6 +124,7 @@ var _gacha_hover := -1  # 마우스가 올라간 뽑기 열 (피그마 UI kit Co
 var _gacha_machines: Array[Control] = []
 var _gacha_rigs: Array = []  # 열마다 기계 한 대 (GachaMachine — 통 속 캡슐·손잡이)
 var _gacha_show: Control  # 뽑기 진행 연출 (GachaShow)
+var _pick_seen := 0  # 결과 트레이에서 열린 픽업 캡슐 수 (소리 한 번씩)
 var _open_rank: Array[int] = []  # 결과 트레이에서 캡슐이 열리는 차례 (등급 상승이 맨 뒤)
 var _open_seen := 0  # 여는 소리를 낸 캡슐 수
 var _fall_seen := 0
@@ -1544,6 +1547,10 @@ func _on_free_gacha() -> void:
 
 ## 이미 저장된 뽑기 결과를 연출로 보여 준다.
 func _play_pull(pull: Array, mode: int) -> void:
+	# 선택 뽑기에서 이번 주 픽업 냥이가 나온 캡슐 — 결과 연출을 더 세게 한다.
+	var pick := GameState.pickup_cat(0) if mode == GameState.GACHA_PICK else ""
+	for hit: Dictionary in pull:
+		hit["pickup"] = pick != "" and str(hit.cat) == pick
 	_last_pull = pull
 	_plan_open_order()
 	_pull_t = 0.0
@@ -1605,18 +1612,24 @@ func _end_pull() -> void:
 	_flush_unlocks()
 
 
-## 결과 트레이에서 열리는 차례 — 자리 순서대로, 등급이 오르는 캡슐은 맨 뒤에.
+## 등급이 오르거나 이번 주 픽업 냥이가 든 캡슐 — 맨 뒤에서 뜸을 들이고 열린다.
+func _special(hit: Dictionary) -> bool:
+	return bool(hit.grade_up) or bool(hit.get("pickup", false))
+
+
+## 결과 트레이에서 열리는 차례 — 자리 순서대로, 등급이 오르거나 픽업인 캡슐은 맨 뒤에.
 func _plan_open_order() -> void:
 	var order: Array[int] = []
 	for lucky in [false, true]:
 		for i in _last_pull.size():
-			if bool(_last_pull[i].grade_up) == lucky:
+			if _special(_last_pull[i]) == lucky:
 				order.append(i)
 	_open_rank.resize(_last_pull.size())
 	for r in order.size():
 		_open_rank[order[r]] = r
 	_open_seen = 0
 	_fall_seen = 0
+	_pick_seen = 0
 
 
 # --- 뽑기 기계 그리기 ----------------------------------------------------------
@@ -1748,7 +1761,7 @@ func _gacha_open_at(i: int) -> float:
 	var n := _last_pull.size()
 	var rank: int = _open_rank[i]
 	var at := (n - 1) * CAPSULE_STEP + CAPSULE_FALL + CAPSULE_HOLD + rank * CAPSULE_OPEN_STEP
-	var plain := _last_pull.filter(func(h: Dictionary) -> bool: return not h.grade_up).size()
+	var plain := _last_pull.filter(func(h: Dictionary) -> bool: return not _special(h)).size()
 	return at + maxi(0, rank - plain + 1) * CAPSULE_LUCKY_HOLD
 
 
@@ -1762,7 +1775,7 @@ func _tick_pull_sound() -> void:
 			down += 1
 		if _pull_t >= _gacha_open_at(i):
 			opened += 1
-			lucky = lucky or bool(_last_pull[i].grade_up)
+			lucky = lucky or _special(_last_pull[i])
 	if down > _fall_seen:
 		_fall_seen = down
 		Sfx.play("lock", 0.95 + 0.03 * down, -4.0)
@@ -1772,9 +1785,13 @@ func _tick_pull_sound() -> void:
 		if lucky:
 			Sfx.play("record")
 			GameState.haptic(0.5, 0.2)
+		if _pickup_opened() > _pick_seen:
+			_pick_seen = _pickup_opened()
+			Sfx.play("milestone")
+			Sfx.play("fever")
+			GameState.haptic(0.9, 0.35)
 	if opened == _last_pull.size() and _pull_t >= _gacha_opened_at():
-		(_gacha_result.get_meta("sub") as Label).text = tr("SHOP_GACHA_RESULT_DONE").format(
-				{"n": _last_pull.size()})
+		(_gacha_result.get_meta("sub") as Label).text = ""
 
 
 ## 뽑기 결과 트레이 (피그마 `뽑기결과` 두 장: 닫힌 캡슐 → 열린 캡슐). 닫힌 캡슐이 위에서
@@ -1796,7 +1813,8 @@ func _draw_gacha_tray(ci: Control) -> void:
 	var cols := mini(n, 5)
 	var rows := int(ceilf(n / float(cols)))
 	var rows_h := RESULT_CAP.y + (rows - 1) * RESULT_PITCH.y
-	var top := (RESULT_TRAY.y - rows_h) / 2.0
+	var top := (RESULT_TRAY.y - rows_h) / 2.0 + RESULT_CAT_ROOM / 2.0
+	var opened: Array = []
 	for i in n:
 		var t := _pull_t - i * CAPSULE_STEP
 		if t <= 0.0:
@@ -1814,6 +1832,17 @@ func _draw_gacha_tray(ci: Control) -> void:
 		var ot := clampf((_pull_t - _gacha_open_at(i)) / CAPSULE_OPEN, 0.0, 1.0)
 		var open_amt := _ease_out_back(ot)
 		_draw_result_capsule(ci, base, i, _last_pull[i], open_amt, squash, ot, xf)
+		if ot > 0.0:
+			opened.append([base, i, open_amt])
+	# 열린 냥이는 캡슐 밖으로 크게 튀어나온다 — 옆 캡슐 뚜껑에 가리지 않게 맨 위에 따로 그린다.
+	for o: Array in opened:
+		_draw_result_cat(ci, o[0], o[1], _last_pull[o[1]], o[2])
+	# 픽업 캡슐이 열리는 순간 트레이가 한 번 번쩍인다.
+	for i in n:
+		if bool(_last_pull[i].get("pickup", false)):
+			var ft := _pull_t - _gacha_open_at(i)
+			if ft > 0.0 and ft < 0.45:
+				ci.draw_rect(Rect2(Vector2.ZERO, RESULT_TRAY), Color(1.0, 0.98, 0.85, 0.75 * (1.0 - ft / 0.45)))
 	ci.draw_set_transform(Vector2.ZERO)
 
 
@@ -1823,7 +1852,15 @@ func _draw_result_capsule(ci: CanvasItem, base: Vector2, i: int, hit: Dictionary
 		open_amt: float, squash: float, ot: float, xf: Transform2D) -> void:
 	var tt := _pull_t - _gacha_open_at(i)  # 열리기 시작한 뒤 흐른 시간 (열기 전은 음수)
 	var mid := base + Vector2(100.0, 105.0)
-	if bool(hit.grade_up) and squash < 1.0 and _pull_t > i * CAPSULE_STEP + CAPSULE_FALL:
+	var pickup := bool(hit.get("pickup", false))
+	if pickup and squash < 1.0 and _pull_t > i * CAPSULE_STEP + CAPSULE_FALL:
+		# 픽업 캡슐 — 무지개빛이 돌고 열린 뒤에도 계속 빛난다.
+		for k in 3:
+			GachaShow.rays(ci, mid, 190.0 - k * 30.0, _pull_t * (1.6 + k * 0.5) * (1.0 if k % 2 == 0 else -1.0),
+					12, Color.from_hsv(fposmod(_pull_t * 0.5 + k * 0.33, 1.0), 0.55, 1.0, 0.7))
+		if tt < 0.0 and tt > -CAPSULE_LUCKY_HOLD:
+			base.x += sin(tt * 70.0) * 9.0 * (1.0 + tt / CAPSULE_LUCKY_HOLD)
+	elif bool(hit.grade_up) and squash < 1.0 and _pull_t > i * CAPSULE_STEP + CAPSULE_FALL:
 		# 등급이 오르는 캡슐 — 뒤에서 금빛이 새고, 열리기 직전엔 덜컹거린다.
 		GachaShow.rays(ci, mid, 150.0, _pull_t * 1.3, 10, Color(1.0, 0.76, 0.1, 0.75))
 		if tt < 0.0 and tt > -CAPSULE_LUCKY_HOLD:
@@ -1843,18 +1880,8 @@ func _draw_result_capsule(ci: CanvasItem, base: Vector2, i: int, hit: Dictionary
 	if squash <= 0.0:  # 눌린 순간엔 테만 옆으로 삐져나온다
 		_fill_ellipse(ci, rim, Color(str(cc[1])))
 	var cat_r: Rect2 = sub.call(Rect2(base.x + 58.55, bowl_y + 49.26, 83.64, 100.37))
-	# 피그마 냥이 그림(83.6×100.4)은 몸통이 판 폭을 거의 다 채운다 — 몸통 폭 = 판 폭 × 0.86,
-	# 발끝을 판 아래 변에 맞춘다 (머리 소품은 판 위로 삐져나가도 된다).
-	var body := cat_r.size.x * 0.86
-	if ot > 0.0:
-		# 열리면 냥이가 폴짝 뛰어올랐다 앉는다.
-		var hop := sin(clampf(tt / 0.42, 0.0, 1.0) * PI) * 34.0
-		var grow := _ease_out_back(clampf(tt / 0.3, 0.0, 1.0))
-		Player.paint_cat(ci, Vector2(cat_r.get_center().x,
-				cat_r.end.y - body * grow * CAT_DOWN - hop), body * grow,
-				0.0, true, tt < 0.6, GameState.cat_skin(str(hit.cat)))
-	else:
-		# 열기 전에는 누가 들었는지 보이지 않는다.
+	# 열리기 전에는 누가 들었는지 보이지 않는다 — 열린 냥이는 _draw_result_cat 이 크게 그린다.
+	if ot <= 0.0:
 		ci.draw_string(UiKit.font_extra(), Vector2(cat_r.get_center().x - 60.0,
 				base.y + 98.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 56,
 				Color(UiKit.INK, 0.5))
@@ -1871,17 +1898,59 @@ func _draw_result_capsule(ci: CanvasItem, base: Vector2, i: int, hit: Dictionary
 		return
 	# 열리는 순간 흰 링 + 종이 조각이 터진다.
 	GachaShow.ring(ci, mid, tt / 0.4, 140.0)
-	GachaShow.burst(ci, mid, tt / 0.9, 18 if bool(hit.grade_up) else 9,
-			190.0 if bool(hit.grade_up) else 125.0, i + 1, false, xf)
-	# 열린 뒤: 이번에 나온 키캡 글자가 아래통 한가운데에 찍힌다.
+	GachaShow.burst(ci, mid, tt / 0.9, 30 if pickup else (18 if bool(hit.grade_up) else 9),
+			260.0 if pickup else (190.0 if bool(hit.grade_up) else 125.0), i + 1, false, xf)
+	if pickup:
+		GachaShow.ring(ci, mid, (tt - 0.15) / 0.5, 230.0)
+		GachaShow.burst(ci, mid, (tt - 0.3) / 1.1, 24, 220.0, i + 31, false, xf)
+
+
+## 열린 캡슐의 냥이 — 아래통 위에 크게 올라서고, 키캡 글자는 아래통에 찍힌다.
+## 픽업 냥이는 조금 더 크고, 머리 위에 `픽업!` 알약이 뜬다.
+func _draw_result_cat(ci: CanvasItem, base: Vector2, i: int, hit: Dictionary, open_amt: float) -> void:
+	var tt := _pull_t - _gacha_open_at(i)
+	var pickup := bool(hit.get("pickup", false))
+	var bowl_y := base.y + RESULT_BOWL_DOWN * open_amt
+	var cx := base.x + RESULT_CAP.x / 2.0
+	var feet := bowl_y + 116.0
+	var body := RESULT_CAT_W * (1.12 if pickup else 1.0)
+	# 열리면 작게 튀어나와 크게 부풀며 폴짝 뛰었다가 아래통 위에 앉는다.
+	var grow := _ease_out_back(clampf(tt / 0.32, 0.0, 1.0))
+	var hop := sin(clampf(tt / (0.6 if pickup else 0.45), 0.0, 1.0) * PI) * (90.0 if pickup else 48.0)
+	var d := body * lerpf(0.45, 1.0, grow)
+	Player.paint_cat(ci, Vector2(cx, feet - d * CAT_DOWN - hop), d, 0.0, true, tt < 0.6,
+			GameState.cat_skin(str(hit.cat)))
 	var a := clampf((tt - 0.18) / 0.25, 0.0, 1.0)
-	if a <= 0.0:
+	if a > 0.0:
+		var cs := 58.0 * _ease_out_back(a)
+		if cs > 3.0:
+			var cap_c := Vector2(cx, bowl_y + 158.0)
+			GachaShow.letter_cap(ci, Rect2(cap_c - Vector2(cs, cs) / 2.0, Vector2(cs, cs)),
+					str(hit.letter), str(hit.cat))
+	if not pickup:
 		return
-	var cs := 62.0 * _ease_out_back(a)
-	if cs > 3.0:
-		var cap_c := Vector2(base.x + 100.0, bowl_y + 146.0)
-		GachaShow.letter_cap(ci, Rect2(cap_c - Vector2(cs, cs) / 2.0, Vector2(cs, cs)),
-				str(hit.letter), str(hit.cat))
+	var u := clampf((tt - 0.35) / 0.3, 0.0, 1.0)
+	if u <= 0.0:
+		return
+	var s := _ease_out_back(u) * (1.0 + 0.06 * sin(_pull_t * 8.0))
+	var txt := tr("SHOP_PICKUP_HIT")
+	var fs := 30
+	var tw := UiKit.font_extra().get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 36.0
+	var top := feet - body * (CAT_DOWN + 0.62) - 18.0
+	var pill := Rect2(cx - tw * s / 2.0, top - 44.0 * s, tw * s, 46.0 * s)
+	if s > 0.2:
+		UiKit.round_rect_outline(ci, pill, Color("ffcd03"), 23.0 * s, 4, UiKit.INK)
+		ci.draw_string(UiKit.font_extra(), Vector2(pill.position.x, pill.get_center().y + 11.0 * s), txt,
+				HORIZONTAL_ALIGNMENT_CENTER, pill.size.x, int(fs * s), UiKit.INK)
+
+
+## 지금까지 열린 픽업 캡슐 수.
+func _pickup_opened() -> int:
+	var c := 0
+	for i in _last_pull.size():
+		if bool(_last_pull[i].get("pickup", false)) and _pull_t >= _gacha_open_at(i):
+			c += 1
+	return c
 
 
 func _fill_ellipse(ci: CanvasItem, r: Rect2, col: Color) -> void:
