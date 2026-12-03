@@ -2883,7 +2883,7 @@ func _draw_ghost() -> void:
 			var y0 := float(int(cols[x]) + 1) * CELL
 			var y1 := float(int(bottom.get(x, cols[x])) + 1) * CELL
 			# 턴 규칙의 블록 차례에는 띠를 긋지 않는다 (2026-12-03 원더: 내려올 길 표시 제거) —
-			# 착지 자리 테두리만 남는다. 냥이 차례의 빨간 낙하 띠는 _draw_turn()이 그린다.
+			# 착지 자리 테두리만 남는다. 냥이 차례의 빨간 낙하 띠도 2026-12-04에 뺐다.
 			if bt:
 				continue
 			draw_rect(Rect2(x * CELL + 3.0, y0, CELL - 6.0, maxf(y1 - y0, 0.0)),
@@ -2900,7 +2900,7 @@ func _draw_ghost() -> void:
 
 
 ## 턴 규칙의 차례 표시. 블록 차례: 블록에 흰 테 + 양옆 ◀ ▶ + 남은 시간 고리.
-## 냥이 차례: 떨어지는 블록 아래 빨간 낙하 띠 + 냥이 머리 위 통통 튀는 화살표.
+## 냥이 차례: 냥이 머리 위 통통 튀는 화살표 (빨간 낙하 띠는 2026-12-04에 뺐다).
 ## 차례가 바뀐 직후엔 차례인 쪽 옆에 작은 띠("블록 차례"/"냥이 차례")가 잠깐 뜬다.
 func _draw_turn() -> void:
 	if not playing or fever_on():
@@ -2945,21 +2945,7 @@ func _draw_turn() -> void:
 		if tag_a > 0.0:
 			_turn_tag_pill(tr("TURN_BLOCK"), Vector2(mid.x, box.end.y + CELL * 1.5), tag_a)
 		return
-	# 냥이 차례
-	for e: Dictionary in loose:
-		if e.s != PieceState.FALLING:
-			continue
-		var low := {}
-		for c: Vector2i in _loose_cells(e):
-			low[c.x] = maxi(int(low.get(c.x, c.y)), c.y)
-		for x: int in low:
-			var y0 := float(int(low[x]) + 1) * CELL
-			var y1 := y0
-			while y1 < rows * CELL and not grid.has(Vector2i(x, int(y1 / CELL))):
-				y1 += CELL
-			var blink := 0.5 + 0.5 * sin(tt * 12.0)
-			draw_rect(Rect2(x * CELL + 3.0, y0, CELL - 6.0, y1 - y0),
-					Color(1.0, 0.33, 0.33, 0.10 + 0.10 * blink))
+	# 냥이 차례 — 떨어지는 블록 아래의 빨간 낙하 띠는 뺐다 (2026-12-04 원더).
 	if player and player.alive:
 		var head := player.position + Vector2(0.0, -Player.SIZE * 0.5 - CELL * 0.55
 				- 8.0 * absf(sin(tt * 5.0)))
