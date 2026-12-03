@@ -24,8 +24,8 @@ const GESTURE_HINT_GAMES := 3  # 제스처 조작 안내를 보여 주는 처음
 ## Playable cube-cat skins. Unlock types:
 ##  free — 시작부터 지급되는 첫 캐릭터 (첫 키캡 한 바퀴를 공짜로 갖고 시작)
 ##  keycap — 그 캐릭터의 키캡 A~Z를 한 바퀴 모으면 해금 (골드 뽑기).
-##  can — 유니크 캐릭터("unique": true). 조건은 keycap과 같지만 그 키캡은
-##        **통조림 캔 뽑기로만** 나온다 — 골드 뽑기 풀에는 아예 안 들어간다.
+## (유니크 캐릭터 — 키캡이 캔 뽑기로만 나오던 "unique"/"can" — 는 2026-12-03 없앴다.
+##  마법사·회색도 다른 냥이와 같은 keycap 냥이다.)
 ## 해금 뒤에도 한 바퀴를 더 모을 때마다 등급이 오른다 (등급 1~4, 파츠 해금).
 ## Per-cat stat multipliers (1.0 = baseline cream):
 ##  speed — run speed / jump — jump velocity / dash — dash speed & cooldown
@@ -47,11 +47,11 @@ const CATS: Array[Dictionary] = [
 		"trait": "TRAIT_DREAMER",
 		"stats": {"speed": 0.95, "jump": 1.08, "dash": 0.95, "weight": 0.95, "push": 2}},
 	{"id": "wizard", "char": "char05", "name": "CAT_WIZARD", "body": Color("f0e2d0"),
-		"ear": Color("5a4038"), "unique": true, "unlock": {"type": "can"},
+		"ear": Color("5a4038"), "unlock": {"type": "keycap"},
 		"trait": "TRAIT_MAGIC",
 		"stats": {"speed": 1.02, "jump": 1.02, "dash": 1.12, "weight": 0.9, "push": 3}},
 	{"id": "gray", "char": "char06", "name": "CAT_GRAY", "body": Color("aeb6c2"), "ear": Color("7e8694"),
-		"unique": true, "unlock": {"type": "can"}, "trait": "TRAIT_HEAVYJUMP",
+		"unlock": {"type": "keycap"}, "trait": "TRAIT_HEAVYJUMP",
 		"stats": {"speed": 0.94, "jump": 1.06, "dash": 0.9, "weight": 1.2, "push": 3}},
 	# 신규 디자인 냥이 10종 (char07~char16, docs/new_cats_10.md) — 그림은 생성 컨셉을
 	# 완성 렌더로만 옮긴 것(tools/import_gen_cats.py)이라 파츠 레이어가 없다.
@@ -228,9 +228,10 @@ const PICKUP_SEED := 20261203
 const KEYCAP_PICK_SIZE := 5
 
 ## 뽑기 종류 — 상점의 열이 이 값 하나로 갈린다 (풀·값·재화가 전부 다르다).
-##   RANDOM — 골드. 유니크가 아닌 냥이 전체에서 균등.
-##   PICK   — 골드. 이번 주 픽업 냥이(유니크 포함)가 높은 확률, 나머지는 RANDOM 풀.
-##   CAN    — [보류, 2026-12-03 상점에서 뺐다] 캔으로 유니크 냥이 1종. 코드·테스트만 남았다.
+##   RANDOM — 골드. 냥이 전체에서 균등.
+##   PICK   — 골드. 이번 주 픽업 냥이가 높은 확률, 나머지는 RANDOM 풀.
+##   CAN    — [없앰, 2026-12-03] 캔으로 유니크 냥이를 뽑던 열. 유니크 냥이가 없어져 풀이 늘 비어 있다
+##            (값·연출 코드만 남은 빈 껍데기).
 const GACHA_RANDOM := 0
 const GACHA_PICK := 1
 const GACHA_CAN := 2
@@ -271,7 +272,7 @@ var gacha_drawn: int = 0  # 키캡 가챠로 뽑은 누적 장수 (업적용)
 var achv: Array = []  # 이미 해금한 업적 id — Achv가 소유, 재해금 방지용
 var gold: int = 0
 ## 통조림 캔 — 고양이 간식. **주간 랭킹 보상으로만** 들어오는 두 번째 재화다.
-## 쓰는 곳은 둘뿐: 유니크 냥이의 키캡 뽑기, 유니크 파츠 구매.
+## 쓰는 곳: 골드 교환, 유니크 파츠 구매 (유니크 냥이 키캡 뽑기는 없앴다).
 var cans: int = 0
 var cans_earned: int = 0  # 누적 획득 캔 (업적·표시용)
 var selected_cat: String = "cream"
@@ -288,7 +289,7 @@ var cloud_rev: int = 0
 var keycaps: Dictionary = {}  # 캐릭터별 키캡: {cat id: {"A".."Z" -> 개수}}
 ## 선택 뽑기에 걸어 둔 냥이 id들 (최대 KEYCAP_PICK_SIZE) — 뽑기 화면에서 유지된다.
 var gacha_pick: Array = []
-## 캔 뽑기에 걸어 둔 유니크 냥이 1종 ("" = 아직 안 골랐다).
+## [없앰] 캔 뽑기에 걸어 두던 유니크 냥이 — 늘 "" (세이브 호환용 자리).
 var gacha_can_pick: String = ""
 # 캐릭터별 커스터마이징: 냥이 id -> {부위 key: 옵션 index}
 var cat_custom: Dictionary = {}
@@ -680,21 +681,7 @@ func gacha_uses_cans(mode: int) -> bool:
 	return mode == GACHA_CAN
 
 
-## 유니크 냥이인가 — 키캡이 캔 뽑기에서만 나오는 냥이.
-func is_unique_cat(id: String) -> bool:
-	return bool(get_cat(id).get("unique", false))
-
-
-## 유니크 냥이 목록 (캔 뽑기에 걸 수 있는 후보).
-func unique_cats() -> Array:
-	var out: Array = []
-	for cat in keycap_cats():
-		if bool(cat.get("unique", false)):
-			out.append(cat)
-	return out
-
-
-## 주간 픽업 차례 — 출시한 디자인 냥이 전부(유니크 포함)를 고정 씨앗으로 섞은 순서.
+## 주간 픽업 차례 — 출시한 디자인 냥이 전부를 고정 씨앗으로 섞은 순서.
 ## 출시 냥이가 늘면(LATER_CHARS에서 빠지면) 차례도 다시 섞인다.
 func pickup_rotation() -> Array[String]:
 	var ids: Array[String] = []
@@ -725,10 +712,10 @@ func pickup_cat(week_offset := 0) -> String:
 
 
 ## 키캡을 n장 뽑는다. mode가 풀과 재화를 정한다:
-##  · GACHA_RANDOM — 골드. 유니크가 아닌 냥이 전체에서 균등 랜덤
+##  · GACHA_RANDOM — 골드. 냥이 전체에서 균등 랜덤
 ##    (잠긴 냥이 포함 — 아무나 먼저 완성한 순서대로 합류한다).
 ##  · GACHA_PICK — 골드. 이번 주 픽업 냥이가 KEYCAP_PICKUP_RATE, 나머지는 RANDOM 풀. 값이 비싸다.
-##  · GACHA_CAN — 통조림 캔. 걸어 둔 **유니크 냥이 1종**만 나온다.
+##  · GACHA_CAN — [없앰] 풀이 늘 비어 아무것도 안 나온다.
 ## 중복은 나오지 않는다 — 뽑을 때마다 풀에서 만렙 냥이를 걸러 내고, 냥이마다
 ## 이번 바퀴에 비어 있는 글자에서만 고른다. 남은 키캡보다 많이 부르면 남은
 ## 만큼으로 줄여서(그 장수 값만) 뽑는다.
@@ -801,13 +788,10 @@ func gacha_odds(id: String, mode: int = GACHA_RANDOM) -> float:
 
 ## 이번 뽑기에서 캡슐에 들어가는 냥이들 — 어느 쪽이든 **아직 만렙이 아닌**
 ## 냥이만 들어간다 (중복 키캡은 나오지 않으므로 다 모은 냥이는 뽑을 게 없다).
-## 유니크 냥이는 캔 뽑기에만, 나머지는 골드 뽑기에만 들어간다.
 func gacha_pool(mode: int = GACHA_RANDOM) -> Array[String]:
 	var pool: Array[String] = []
 	if mode == GACHA_CAN:
-		if gacha_can_pick != "" and is_unique_cat(gacha_can_pick) \
-				and cat_grade(gacha_can_pick) < KEYCAP_GRADE_MAX:
-			pool.append(gacha_can_pick)
+		# 유니크 냥이가 없어져 캔 뽑기에는 나올 것이 없다
 		return pool
 	if mode == GACHA_PICK:
 		# 픽업 냥이를 다 모았으면 이번 주 선택 뽑기는 닫힌다 (빈 풀).
@@ -820,8 +804,6 @@ func gacha_pool(mode: int = GACHA_RANDOM) -> Array[String]:
 				pool.append(id)
 		return pool
 	for cat in keycap_cats():
-		if bool(cat.get("unique", false)):
-			continue
 		if cat_grade(str(cat.id)) < KEYCAP_GRADE_MAX:
 			pool.append(str(cat.id))
 	return pool
@@ -860,8 +842,6 @@ func can_pick_gacha(id: String) -> bool:
 func gacha_pick_need() -> int:
 	var pickable := 0
 	for cat in keycap_cats():
-		if bool(cat.get("unique", false)):
-			continue
 		if can_pick_gacha(str(cat.id)):
 			pickable += 1
 	return mini(KEYCAP_PICK_SIZE, pickable)
@@ -872,7 +852,7 @@ func gacha_pick_need() -> int:
 func prune_gacha_pick() -> bool:
 	var kept: Array = []
 	for cid in gacha_pick:
-		if can_pick_gacha(str(cid)) and not is_unique_cat(str(cid)):
+		if can_pick_gacha(str(cid)):
 			kept.append(str(cid))
 	var drop_can := gacha_can_pick != "" and not can_pick_gacha(gacha_can_pick)
 	if kept.size() == gacha_pick.size() and not drop_can:
@@ -1228,7 +1208,7 @@ func part_unlock_hint(key: String, idx: int) -> Dictionary:
 		var cid := cat_id_for_char(str(src.get("char", "")))
 		if cid == "":
 			continue
-		if best.is_empty() or (is_unique_cat(str(best.cat)) and not is_unique_cat(cid)):
+		if best.is_empty():
 			best = {"cat": cid}
 	return best
 
@@ -1428,13 +1408,11 @@ func load_game(path := save_path()) -> void:
 				var id := str(cid)
 				if id in gacha_pick or not has_cat(id) or is_custom_cat(id):
 					continue
-				if is_unique_cat(id) or is_later_cat(id):
-					continue  # 유니크 냥이는 골드 선택 뽑기에 걸 수 없다 · 미출시 냥이는 빠진다
+				if is_later_cat(id):
+					continue  # 미출시 냥이는 빠진다
 				gacha_pick.append(id)
 			gacha_pick.resize(mini(gacha_pick.size(), KEYCAP_PICK_SIZE))
-		gacha_can_pick = str(data.get("gacha_can_pick", ""))
-		if gacha_can_pick != "" and not is_unique_cat(gacha_can_pick):
-			gacha_can_pick = ""
+		gacha_can_pick = ""  # 유니크 냥이 제거 — 예전 세이브의 캔 뽑기 지정은 버린다
 		var cst: Variant = data.get("cat_custom", {})
 		if cst is Dictionary:
 			cat_custom = {}

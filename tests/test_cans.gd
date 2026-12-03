@@ -43,27 +43,21 @@ func _ready() -> void:
 	_check(Ranks.weekly_gold(1) == Ranks.WEEKLY_REWARDS[0], "골드는 3위까지 그대로")
 	_check(Ranks.weekly_gold(4) == 0, "골드는 4위부터 없다")
 
-	# --- 유니크 냥이 ------------------------------------------------------------
-	var uniques := GameState.unique_cats()
-	_check(not uniques.is_empty(), "유니크 냥이가 정의돼 있다")
-	var uid := str(uniques[0].id)
-	_check(GameState.is_unique_cat(uid), "유니크 판정")
-	_check(not GameState.is_unique_cat("cream"), "첫 냥이는 유니크가 아니다")
+	# --- 유니크 냥이는 없앴다 (2026-12-03) — 마법사·회색도 보통 냥이 -----------------
 	var gold_pool := GameState.gacha_pool(GameState.GACHA_RANDOM)
-	for cat in uniques:
-		_check(not (str(cat.id) in gold_pool),
-				"%s는 골드 뽑기 풀에 없다" % str(cat.id))
-	GameState.gacha_can_pick = uid
-	_check(GameState.gacha_pool(GameState.GACHA_CAN) == [uid],
-			"캔 뽑기는 걸어 둔 유니크 냥이 하나만 낸다")
-	GameState.gacha_can_pick = ""
+	for uid0: String in ["wizard", "gray"]:
+		_check(str(GameState.get_cat(uid0).unlock.type) == "keycap"
+				and not GameState.get_cat(uid0).has("unique"), "%s는 보통 키캡 냥이다" % uid0)
+		_check(GameState.is_later_cat(uid0) or uid0 in gold_pool,
+				"%s는 골드 뽑기 풀에 들어간다" % uid0)
+	GameState.gacha_can_pick = "wizard"
 	_check(GameState.gacha_pool(GameState.GACHA_CAN).is_empty(),
-			"안 걸어 두면 캔 뽑기는 돌지 않는다")
+			"캔 뽑기에는 나올 냥이가 없다")
+	GameState.gacha_can_pick = ""
 	# --- 선택 뽑기 = 이번 주 픽업 냥이 (2026-12-03) -------------------------------
 	var rot := GameState.pickup_rotation()
 	_check(rot.size() == GameState.keycap_cats().size(), "픽업 순서에 나온 냥이가 다 있다")
 	_check(rot == GameState.pickup_rotation(), "픽업 순서는 늘 같다 (모두에게 같은 주 같은 냥이)")
-	_check(uid in rot, "유니크 냥이도 자기 주에는 픽업으로 나온다")
 	var now_id := GameState.pickup_cat()
 	_check(now_id != "" and now_id != GameState.pickup_cat(1), "다음 주 냥이는 이번 주와 다르다")
 	_check(GameState.pickup_cat(rot.size()) == now_id, "한 바퀴 돌면 다시 같은 냥이")
@@ -99,24 +93,11 @@ func _ready() -> void:
 			> GameState.keycap_price(1, GameState.GACHA_RANDOM),
 			"골드 선택 뽑기가 랜덤보다 비싸다")
 
-	# --- 캔으로 뽑기 -------------------------------------------------------------
-	var caps_before: Dictionary = GameState.keycaps.duplicate(true)
-	GameState.keycaps = {}
-	GameState.gacha_can_pick = uid
+	# --- 캔으로 뽑기 — 없앴다: 캔이 있어도 아무것도 안 나오고 캔도 안 빠진다 ----------
 	GameState.cans = 3
-	GameState.gold = 0
-	var pull := GameState.draw_keycaps(2, GameState.GACHA_CAN)
-	_check(pull.size() == 2, "캔으로 2장 뽑힌다 (골드가 0이어도)")
-	_check(GameState.cans == 1, "캔만큼만 빠진다")
-	var all_unique := true
-	for hit: Dictionary in pull:
-		all_unique = all_unique and str(hit.cat) == uid
-	_check(all_unique, "캔 뽑기는 걸어 둔 유니크 냥이의 키캡만 낸다")
+	_check(GameState.draw_keycaps(2, GameState.GACHA_CAN).is_empty() and GameState.cans == 3,
+			"캔 뽑기는 돌지 않는다")
 	GameState.cans = 0
-	_check(GameState.draw_keycaps(1, GameState.GACHA_CAN).is_empty(),
-			"캔이 없으면 캔 뽑기는 아무것도 내주지 않는다")
-	GameState.keycaps = caps_before
-	GameState.gacha_can_pick = ""
 
 	# --- 유니크 파츠 ------------------------------------------------------------
 	GameState.parts_owned = {}

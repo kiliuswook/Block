@@ -27,7 +27,10 @@ const GACHA_ODDS := preload("res://core/scripts/gacha_odds.gd")
 const BmUi := preload("res://core/scripts/bm_ui.gd")
 const TILE_SIZE := Vector2(195.0, 190.0)  # 캐릭터 격자 타일 (피그마 cat list 195×190)
 const TILE_GAP := 20.0
-const KEY_ROWS: Array[String] = ["ABCDEFG", "HIJKLMN", "OPQRSTU", "VWXYZ"]  # 보유 키캡 팝업
+const KEY_ROWS: Array[String] = ["ABCDEFG", "HIJKLMN", "OPQRSTU", "VWXYZ"]  # 보유 키캡 팝업 (가로)
+## 세로(모바일) 보유 키캡은 진짜 키보드 배열 — 줄마다 반 칸씩 밀린다 (2026-12-03 원더).
+const KEY_ROWS_KB: Array[String] = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]
+const KB_GAP := 8.0
 const KEY_GAP := 12.0
 ## 페이지 공통 — 좌우 여백 · 헤더(유저 HUD 줄) 높이 · 뒤로가기 버튼 크기.
 const PAGE_MARGIN := 52.0
@@ -195,6 +198,8 @@ var _keycap_stats: Label
 var _keycap_letter := "A"  # 팝업에서 크게 보는 글자
 var _keycap_detail: Control
 var _keycap_keys := {}  # 글자 -> Button
+var _kb_case := Rect2()  # 세로 보유 키캡의 키보드 몸통 (크기 0 = 가로 격자)
+var _kb_space := Rect2()  # 스페이스 바
 var _keycap_cat := "cream"
 var _ranks: Control
 var _rank_tabs := {}
@@ -1276,7 +1281,7 @@ func _build_gacha_pick_ui(can_mode: bool) -> void:
 	scroll.add_child(grid)
 	var cats: Array = []
 	for cat in GameState.keycap_cats():
-		if bool(cat.get("unique", false)) == can_mode:
+		if not can_mode:  # 캔(고급) 열은 걸 냥이가 없다 — 유니크 냥이 제거 (2026-12-03)
 			cats.append(cat)
 	var grid_w := scroll.size.x - 18.0 - 20.0
 	var cols := 5
@@ -2150,10 +2155,6 @@ func _process(delta: float) -> void:
 
 
 func _gacha_sold_out(mode: int) -> bool:
-	if mode == GameState.GACHA_CAN and GameState.gacha_can_pick == "":
-		return GameState.unique_cats().all(
-				func(cat: Dictionary) -> bool:
-					return not GameState.can_pick_gacha(str(cat.id)))
 	return GameState.gacha_capacity(mode) <= 0
 
 
@@ -2278,30 +2279,12 @@ func _build_keycap_dex() -> void:
 	_keycap_board.position = board.position
 	_keycap_board.size = board.size
 	_keycap_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_keycap_board.draw.connect(func() -> void: UiKit.round_rect(_keycap_board,
-			Rect2(Vector2.ZERO, _keycap_board.size), UiKit.PANEL, 16))
+	_keycap_board.draw.connect(func() -> void: _draw_keycap_board(_keycap_board))
 	body.add_child(_keycap_board)
-	var rows := KEY_ROWS
-	var cols := rows[0].length()
-	var key := floorf(minf((board.size.x - 40.0 - KEY_GAP * (cols - 1)) / cols,
-			(board.size.y - 40.0 - KEY_GAP * (rows.size() - 1)) / rows.size()))
-	var y := (board.size.y - key * rows.size() - KEY_GAP * (rows.size() - 1)) / 2.0
-	for r in rows.size():
-		var n := rows[r].length()
-		var x := (board.size.x - n * key - (n - 1) * KEY_GAP) / 2.0
-		for i in n:
-			var letter := rows[r][i]
-			var b := Button.new()
-			b.position = Vector2(x + i * (key + KEY_GAP), y + r * (key + KEY_GAP))
-			b.size = Vector2(key, key)
-			_clear_button(b)
-			b.pressed.connect(func() -> void:
-				Sfx.play("click")
-				_keycap_letter = letter
-				_refresh_keycap_dex())
-			b.draw.connect(func() -> void: _draw_dex_key(b, letter))
-			_keycap_board.add_child(b)
-			_keycap_keys[letter] = b
+	if up:
+		_build_keyboard(board)
+	else:
+		_build_key_grid(board)
 	var hint := Label.new()
 	hint.text = tr("KEYCAP_PICK_HINT")
 	hint.position = Vector2(board.position.x, board.end.y + 14.0)
@@ -2311,6 +2294,73 @@ func _build_keycap_dex() -> void:
 	UiKit.label(hint, UiKit.fit_size(UiKit.font(), hint.text, board.size.x - 8.0,
 			26 if up else 22), UiKit.MUTED)
 	body.add_child(hint)
+
+
+## 자판 바탕 — 가로는 옅은 판, 세로는 키보드 몸통(어두운 판 + 안쪽 바닥 + 스페이스 바).
+func _draw_keycap_board(ci: Control) -> void:
+	if _kb_case.size == Vector2.ZERO:
+		UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), UiKit.PANEL, 16)
+		return
+	var c := _kb_case
+	UiKit.round_rect(ci, Rect2(c.position + Vector2(0.0, 10.0), c.size), Color("2b2f3a"), 28)
+	UiKit.round_rect_outline(ci, c, Color("4a5163"), 28, 5, UiKit.INK)
+	UiKit.round_rect(ci, c.grow(-14.0), Color("353a48"), 18)
+	# 스페이스 바 — 이번 바퀴에 모은 수를 적는다.
+	var sp := _kb_space
+	UiKit.round_rect(ci, Rect2(sp.position + Vector2(0.0, 7.0), sp.size), Color("b9bfcc"), 12)
+	UiKit.round_rect_outline(ci, Rect2(sp.position, sp.size - Vector2(0.0, 4.0)),
+			Color("f4f6fa"), 12, 3, Color("8d94a3"))
+	UiKit.text(ci, "%d / 26" % GameState.keycap_ring(_keycap_cat),
+			Vector2(sp.get_center().x, sp.get_center().y + 8.0), int(sp.size.y * 0.42),
+			Color("4a5163"), true, 1)
+
+
+## 세로: 키보드 배열 (10 · 9 · 7 + 스페이스 바). 키 크기는 판 폭에 맞춘다.
+func _build_keyboard(board: Rect2) -> void:
+	var rows := KEY_ROWS_KB
+	var pad := 24.0
+	var key := floorf((board.size.x - pad * 2.0 - KB_GAP * 9.0) / 10.0)
+	var kh := floorf(key * 1.42)  # 세로로 긴 키 — 위에 글자, 아래에 얼굴
+	var total := kh * 3.0 + key + KB_GAP * 3.0  # 스페이스 바는 정사각 높이
+	var y := maxf(pad, (board.size.y - total) / 2.0)
+	_kb_case = Rect2(0.0, y - pad, board.size.x, total + pad * 2.0)
+	for r in rows.size():
+		var n := rows[r].length()
+		var x := (board.size.x - n * key - (n - 1) * KB_GAP) / 2.0
+		for i in n:
+			_add_dex_key(rows[r][i], Rect2(x + i * (key + KB_GAP), y + r * (kh + KB_GAP),
+					key, kh))
+	var sw := key * 5.0 + KB_GAP * 4.0
+	_kb_space = Rect2((board.size.x - sw) / 2.0, y + 3.0 * (kh + KB_GAP), sw, key - 6.0)
+
+
+func _add_dex_key(letter: String, r: Rect2) -> void:
+	var b := Button.new()
+	b.position = r.position
+	b.size = r.size
+	_clear_button(b)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_keycap_letter = letter
+		_refresh_keycap_dex())
+	b.draw.connect(func() -> void: _draw_dex_key(b, letter))
+	_keycap_board.add_child(b)
+	_keycap_keys[letter] = b
+
+
+## 가로: A~Z 7열 격자.
+func _build_key_grid(board: Rect2) -> void:
+	var rows := KEY_ROWS
+	var cols := rows[0].length()
+	var key := floorf(minf((board.size.x - 40.0 - KEY_GAP * (cols - 1)) / cols,
+			(board.size.y - 40.0 - KEY_GAP * (rows.size() - 1)) / rows.size()))
+	var y := (board.size.y - key * rows.size() - KEY_GAP * (rows.size() - 1)) / 2.0
+	for r in rows.size():
+		var n := rows[r].length()
+		var x := (board.size.x - n * key - (n - 1) * KEY_GAP) / 2.0
+		for i in n:
+			_add_dex_key(rows[r][i], Rect2(x + i * (key + KEY_GAP), y + r * (key + KEY_GAP),
+					key, key))
 
 
 ## 배경은 draw 가 그리는 버튼 — 기본 스타일을 비운다.
@@ -2359,12 +2409,16 @@ func _refresh_keycap_dex() -> void:
 	_keycap_stats.add_theme_font_size_override("font_size", UiKit.fit_size(UiKit.font_bold(),
 			_keycap_stats.text, _keycap_stats.size.x - 8.0, 30))
 	_keycap_detail.queue_redraw()
+	_keycap_board.queue_redraw()
 	for letter: String in _keycap_keys:
 		(_keycap_keys[letter] as Button).queue_redraw()
 
 
 ## 팝업 자판 한 칸 — 모은 글자는 그 냥이 키캡 + ×개수, 못 모은 글자는 회색 소켓.
 func _draw_dex_key(ci: Control, letter: String) -> void:
+	if _kb_case.size != Vector2.ZERO:
+		_draw_kb_key(ci, letter)
+		return
 	var key := ci.size.x
 	var r := Rect2(Vector2.ZERO, ci.size)
 	var count := GameState.keycap_count(_keycap_cat, letter)
@@ -2383,6 +2437,47 @@ func _draw_dex_key(ci: Control, letter: String) -> void:
 				else Color("9a9a9a"))
 		UiKit.text(ci, "×%d" % mini(count, 99), at + Vector2(0.0, key * 0.06),
 				int(key * 0.17), Color.WHITE, true, 1)
+
+
+## 키보드 자판 한 칸 (세로) — 앞면 두께가 있는 키캡. 모은 글자는 그 냥이 색 캡에 얼굴 +
+## 왼쪽 위 글자, 못 모은 글자는 납작한 회색 캡. 고른 칸은 노란 테.
+func _draw_kb_key(ci: Control, letter: String) -> void:
+	var w := ci.size.x
+	var h := ci.size.y
+	var has := GameState.has_keycap(_keycap_cat, letter)
+	var count := GameState.keycap_count(_keycap_cat, letter)
+	var cat := GameState.get_cat(_keycap_cat)
+	var rad := int(w * 0.18)
+	var depth := h * (0.1 if has else 0.05)
+	var top := Rect2(0.0, 0.0, w, h - depth)
+	var face := (cat.body as Color).lerp(Color.WHITE, 0.6) if has else Color("596070")
+	var side := (cat.ear as Color).darkened(0.15) if has else Color("3f4553")
+	UiKit.round_rect(ci, Rect2(0.0, depth, w, h - depth), side, rad)
+	UiKit.round_rect_outline(ci, top, face, rad, 3, side)
+	UiKit.round_rect(ci, Rect2(w * 0.16, h * 0.04, w * 0.68, h * 0.035), Color(1, 1, 1,
+			0.5 if has else 0.1), int(h * 0.017))
+	var fs := int(w * 0.4)
+	if has:
+		var char_id := str(cat.get("char", ""))
+		var t: Texture2D = CatSprite.face_texture(char_id) if char_id != "" else null
+		if t != null:
+			var src: Rect2 = CatSprite.face_rect(char_id)
+			var fw := w * 0.86
+			var fh := fw * src.size.y / src.size.x
+			ci.draw_texture_rect_region(t, Rect2(Vector2((w - fw) / 2.0,
+					top.end.y - fh - 3.0), Vector2(fw, fh)), src)
+		UiKit.text(ci, letter, Vector2(w * 0.14, h * 0.08 + fs * 0.86), fs, UiKit.INK, true)
+	else:
+		UiKit.text(ci, letter, Vector2(w / 2.0, top.get_center().y + fs * 0.4), fs,
+				Color(1, 1, 1, 0.32), true, 1)
+	if letter == _keycap_letter:
+		UiKit.round_rect_outline(ci, Rect2(-3.0, -3.0, w + 6.0, h + 6.0), Color(0, 0, 0, 0),
+				rad + 3, 5, Color("ffcd03"))
+	if count > 1:
+		var at := Vector2(w * 0.82, w * 0.2)
+		ci.draw_circle(at, w * 0.17, UiKit.RED if has else Color("7b8494"))
+		UiKit.text(ci, "×%d" % mini(count, 99), at + Vector2(0.0, w * 0.06), int(w * 0.17),
+				Color.WHITE, true, 1)
 
 
 ## 크게 보는 키캡 — 작은 키캡처럼 얼굴만 오려 붙이면 잘린 면이 보여서 냥이를 통째로 세운다.
@@ -2434,9 +2529,6 @@ func _draw_keycap_detail(ci: Control) -> void:
 			{"left": GameState.keycaps_to_next(id), "grade": grade + 1})
 	ci.draw_multiline_string(UiKit.font(), Vector2(x, y + 204.0), next,
 			HORIZONTAL_ALIGNMENT_LEFT, w, 26, 2, Color("525252"))
-	if GameState.is_unique_cat(id) and grade < GameState.KEYCAP_GRADE_MAX:
-		UiKit.text(ci, tr("CHAR_UNIQUE_CAN"), Vector2(x, y + 276.0), 22, Color("7a5cc0"),
-				true, 0, w)
 
 
 # --- [개발용 · 출시 빌드에서 제거] 업적/리더보드 확인 패널 -----------------------
@@ -3318,8 +3410,6 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 		UiKit.check_badge(ci, Vector2(ts.x - 6.0 - 13.0, 6.0 + 13.0), 13.0, Color("272727"))
 	elif not unlocked:
 		UiKit.lock_icon(ci, Vector2(ts.x - 22.0, 22.0), 22.0)
-	if GameState.is_unique_cat(id):
-		UiKit.can_icon(ci, Vector2(6.0 + 15.0, 6.0 + 13.0), 26.0)
 	var ink := Color("272727") if unlocked else Color("9a9a9a")
 	var ck := maxf(1.0, ts.x / TILE_SIZE.x)
 	var cat_r := Rect2(ts.x / 2.0 - 40.0 * ck, (28.0 if vh > vw else 32.0) * ck, 80.0 * ck,
@@ -3421,23 +3511,27 @@ func _draw_char_detail(ci: Control) -> void:
 	var gains: Array[String] = []
 	for k in GameState.CustomCat.tier_gain_names(str(cat.get("char", "")), _char_stage - 2):
 		gains.append(tr(k))
-	var foot := 46.0 if not gains.is_empty() else 14.0
-	var fit := _fit_cat(Rect2(plate.position.x, plate.position.y + 60.0, plate.size.x,
-			plate.size.y - 60.0 - foot))
+	# 세로(모바일)는 단계 알약·미리보기 알약·파츠 문구가 없다 (2026-12-03 원더) — 판에는 냥이만,
+	# 단계를 바꿔도 같은 크기로 선다. (예전에는 파츠 문구 줄 유무로 냥이 크기가 달라졌다.)
+	var foot := 14.0 if up else (46.0 if not gains.is_empty() else 14.0)
+	var head := 24.0 if up else 60.0
+	var fit := _fit_cat(Rect2(plate.position.x, plate.position.y + head, plate.size.x,
+			plate.size.y - head - foot))
 	# 아직 못 연 단계도 제 색으로 — 모으면 어떤 모습이 되는지 미리 본다.
 	Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false,
 			GameState.cat_skin(id, _char_stage - 1))
 	var pfs := 24 if up else 20
 	var ph := 44.0 if up else 38.0
-	UiKit.pill(ci, tr("CHAR_REWARD_STEP").format({"n": _char_stage}),
-			plate.position + Vector2(16.0, 16.0), ph, pfs, Color("2e1d00"), UiKit.WHITE, true,
-			16.0, 3, Color("97832a"))
-	if not reached:
+	if not up:
+		UiKit.pill(ci, tr("CHAR_REWARD_STEP").format({"n": _char_stage}),
+				plate.position + Vector2(16.0, 16.0), ph, pfs, Color("2e1d00"), UiKit.WHITE, true,
+				16.0, 3, Color("97832a"))
+	if not reached and not up:
 		var t := tr("CHAR_STAGE_PREVIEW")
 		var tw := UiKit.text_width(t, pfs, true) + 32.0
 		UiKit.pill(ci, t, Vector2(plate.end.x - 16.0 - tw, plate.position.y + 16.0), ph, pfs,
 				UiKit.WHITE, Color("6f7f92"), true, 16.0)
-	if not gains.is_empty():
+	if not gains.is_empty() and not up:
 		UiKit.text(ci, tr("CHAR_UNLOCK_PARTS_GAIN").format({"parts": ", ".join(gains)}),
 				Vector2(plate.get_center().x, plate.end.y - 16.0), pfs, Color("5c4a1e"), true, 1,
 				plate.size.x - 32.0)

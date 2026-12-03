@@ -117,7 +117,6 @@ CHAR_KEYCAP,▦ Keycaps  {ring} / 26      Grade {grade} / {max},▦ 키캡  {rin
 CHAR_KEYCAP_NEXT,{left} more letters to reach Grade {grade},{left}글자만 더 모으면 {grade}등급,[{left} ɱôřé łéţţéřş ţô řéàçĥ Ğřàðé {grade} —————————————————————————————————]
 CHAR_KEYCAP_MAX,Top grade — every part unlocked,최고 등급 — 파츠 전부 해금,[Ţôþ ğřàðé — éṽéřÿ þàřţ üńłôçķéð ————————————————————————]
 CHAR_LOCK_KEYCAP,{left} more letters to recruit this cat,{left}글자만 더 모으면 이 냥이 합류,[{left} ɱôřé łéţţéřş ţô řéçřüïţ ţĥïş çàţ ———————————————————————————————]
-CHAR_UNIQUE_CAN,Unique — can draw only,유니크 — 캔 뽑기 전용,[Üńïɋüé — çàń ðřàŵ ôńłÿ —————————————————]
 SHOP_GACHA_EMPTY,Turn the crank — capsules pop out here!,손잡이를 돌려 보자냥! 캡슐이 여기로 굴러 나온다냥,[Ţüřń ţĥé çřàńķ — çàþşüłéş þôþ ôüţ ĥéřé! ———————————————————————————————]
 SHOP_GACHA_RANDOM,Normal draw,일반 뽑기,[Ńôřɱàł ðřàŵ ————————]
 SHOP_GACHA_PICK,Pick draw,선택 뽑기,[Þïçķ ðřàŵ ———————]

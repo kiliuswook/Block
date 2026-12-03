@@ -905,8 +905,6 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	elif not unlocked:
 		ci.draw_circle(corner, 17.0 * k, Color(1, 1, 1, 0.9))
 		UiKit.lock_icon(ci, corner + Vector2(0.0, -2.0 * k), 18.0 * k, Color("8b95a1"))
-	if GameState.is_unique_cat(id):
-		UiKit.can_icon(ci, plate.position + Vector2(22.0, 22.0) * k, 30.0 * k)
 	# 이름
 	var ink := UiKit.TEXT if unlocked else Color("9aa3ad")
 	var name_y := plate.end.y + 34.0 * k
