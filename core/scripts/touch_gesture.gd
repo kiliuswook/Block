@@ -130,13 +130,17 @@ var cat_x: Callable
 ## 더블탭 대시 기록을 지워 엉뚱한 대시가 나가지 않게 한다. main.gd가 건다.
 var calm: Callable
 ## 간편 규칙: 아래로 튕기기(낙하)와 대시 손짓을 받지 않는다.
-## 턴 규칙: 점프가 블록 차례에는 "놓기"다 — 안내 카드 문구만 바꾼다.
+## 턴 규칙 (차례마다 손짓의 뜻·안내가 바뀐다 — block_phase).
 var turn := false:
 	set(v):
 		turn = v
 		queue_redraw()
-const TURN_TEXT := {"TOUCH_G_JUMP": "TOUCH_G_JUMP_TURN", "TOUCH_G_PAD_JUMP": "TOUCH_G_PAD_JUMP_TURN",
-		"TOUCH_G_TAP_JUMP": "TOUCH_G_TAP_JUMP_TURN"}
+## 턴 규칙의 블록 차례인가 (main.gd가 차례가 바뀔 때마다 넣는다) — 4안 톡이 점프 대신 회전,
+## 안내 카드는 차례에 맞는 것만.
+var block_phase := false:
+	set(v):
+		block_phase = v
+		queue_redraw()
 var simple := false:
 	set(v):
 		simple = v
@@ -343,7 +347,9 @@ func _lift(f: Finger) -> void:
 	if f.acted or held > tap_time:
 		return
 	if f.far <= tap_move:
-		if mode == HALVES:
+		if mode == HALVES and turn and block_phase:
+			_fire("rotate_cw", 0, f.start)  # 턴 규칙 블록 차례: 톡 = 회전
+		elif mode == HALVES:
 			_fire("jump", 0, f.start)
 			if halves_hop > 0.0 and _dir == 0:
 				_set_dir(_side(f.start.x))
@@ -821,13 +827,29 @@ func _draw_hint() -> void:
 	var cards: Array = HINTS[mode]
 	if simple:
 		cards = cards.filter(func(c: Array) -> bool: return c[0] != "soft_drop")
+	if turn:
+		# 차례에 맞는 안내만: 블록 차례엔 점프가, 냥이 차례엔 회전이 없다.
+		var out: Array = []
+		for c: Array in cards:
+			var k := str(c[1])
+			if block_phase and k in ["TOUCH_G_JUMP", "TOUCH_G_PAD_JUMP", "TOUCH_G_RUN_JUMP"]:
+				continue
+			if block_phase and k == "TOUCH_G_TAP_JUMP":
+				out.append(["rotate_cw", "TOUCH_G_ROTATE"])
+				continue
+			if not block_phase and c[0] == "rotate_cw":
+				continue
+			out.append(c)
+		cards = out
+		if cards.is_empty():
+			return
 	var font := UiKit.font_bold()
 	if mode == PAD:
 		# 패드 바로 위에 한 줄짜리 알약 하나.
 		var pill := Rect2(0.0, -96.0, size.x, 84.0)
 		UiKit.round_rect(self, pill, Color(1, 1, 1, 0.86 * _hint_a), 20)
 		_icon("jump", 0, pill.position + Vector2(58.0, 42.0), 24.0, Color(UiKit.INK, _hint_a))
-		UiKit.text(self, tr(_hint_key(str(cards[0][1]))), pill.position + Vector2(100.0, 53.0), 30,
+		UiKit.text(self, tr(str(cards[0][1])), pill.position + Vector2(100.0, 53.0), 30,
 				Color(UiKit.INK, _hint_a), true, 0, size.x - 120.0)
 		return
 	var gap := 16.0
@@ -840,15 +862,11 @@ func _draw_hint() -> void:
 		UiKit.round_rect(self, r, Color(1, 1, 1, 0.86 * _hint_a), 20)
 		var c := Vector2(r.get_center().x, r.position.y + 78.0)
 		_icon(str(cards[i][0]), 0, c, 34.0, Color(UiKit.INK, _hint_a))
-		var text := tr(_hint_key(str(cards[i][1])))
+		var text := tr(str(cards[i][1]))
 		var fs := UiKit.fit_size(font, text, w - 16.0, 28, 12)
 		var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		draw_string(font, Vector2(c.x - ts.x / 2.0, r.end.y - 28.0), text,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(UiKit.INK, _hint_a))
-
-
-func _hint_key(k: String) -> String:
-	return str(TURN_TEXT.get(k, k)) if turn else k
 
 
 ## 제스처 그림: 손끝 점 + 움직이는 방향 화살표 (글리프 대신 도형).

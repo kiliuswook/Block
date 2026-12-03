@@ -961,31 +961,26 @@ const TOUCH_LAYOUT := {
 	GameState.TOUCH_HALVES: {"DropButton": [748, 1416, 140, 140], "RotateButton": [908, 1416, 140, 140]},
 }
 const TOUCH_NODES := ["MovePad", "RotateButton", "DropButton", "JumpButton"]
-## 턴 규칙의 블록 차례에는 점프 버튼이 "놓기"가 된다 (그림·글자·색).
-const PLACE_FACE := [Color(0.949, 0.706, 0.118), Color(0.788, 0.549, 0.047)]
-const JUMP_FACE := [Color(0.969, 0.525, 0.114), Color(0.82, 0.4, 0.039)]
-var _jump_place := false
+## 턴 규칙: 덱이 차례에 맞는 버튼만 보여 준다 — 블록 차례 = ◀▶ + 회전, 냥이 차례 = ◀▶ + 점프.
+## -1 = 아직 안 깔았다, 0 = 냥이 차례, 1 = 블록 차례.
+var _turn_phase := -1
+var _touch_dy := 0.0
 
 
 func _process(_delta: float) -> void:
-	var want := board.turn and board.block_turn()
-	if want == _jump_place:
+	if not board.turn:
 		return
-	_jump_place = want
-	var jb := get_node_or_null("TouchControls/JumpButton")
-	if jb == null:
+	var phase := 1 if board.block_turn() else 0
+	if phase == _turn_phase:
 		return
-	jb.label = "TOUCH_PLACE" if want else "TOUCH_JUMP"
-	jb.icon = "drop" if want else "jump"
-	var face: Array = PLACE_FACE if want else JUMP_FACE
-	jb.accent = face[0]
-	jb.deep = face[1]
-	jb.queue_redraw()
+	_turn_phase = phase
+	_layout_touch(_touch_dy)
 
 
 ## 세로 덱의 조작을 지금 방식(GameState.touch_scheme)대로 깐다. 숨긴 컨트롤도 _input()은 계속
 ## 받으므로 반드시 같이 끈다 — 안 보이는 ◀▶ 패드가 반대 방향을 눌러 이동이 상쇄된 적이 있다.
 func _layout_touch(dy: float) -> void:
+	_touch_dy = dy
 	var touch := $TouchControls
 	var deck := touch.get_node_or_null("Deck") as Control
 	if deck == null:
@@ -997,6 +992,24 @@ func _layout_touch(dy: float) -> void:
 		rows.erase("DropButton")
 		if not rows.has("RotateButton"):
 			rows["RotateButton"] = [908, 1416, 140, 140]
+	var blk := board.turn and board.block_turn()
+	if board.turn:
+		# 턴 규칙: 블록 차례엔 점프가 없고 회전이 엄지 자리(버튼 방식은 점프 자리)로,
+		# 냥이 차례엔 회전이 없다. 사라지는 버튼은 눌려 있었어도 놓인다(TouchButton).
+		if blk:
+			if rows.has("JumpButton"):
+				rows["RotateButton"] = rows["JumpButton"]
+				rows.erase("JumpButton")
+			if board.TURN_PLACE_BUTTON:
+				rows["DropButton"] = [625, 1425, 190, 190] if scheme == GameState.TOUCH_BUTTONS 						else [748, 1416, 140, 140]
+		else:
+			rows.erase("RotateButton")
+	var drop_btn := touch.get_node("DropButton")
+	drop_btn.label = "TOUCH_PLACE" if board.turn else "TOUCH_DROP"
+	var mpad := touch.get_node("MovePad")
+	mpad.look = ("block" if blk else "cat") if board.turn else ""
+	mpad.look_color = Board.COLORS.get(board.piece_type, UiKit.ORANGE) if blk else UiKit.ORANGE
+	mpad.queue_redraw()
 	var changed := scheme != _touch_applied
 	if changed:
 		for path: String in TOUCH_NODES:
@@ -1035,6 +1048,7 @@ func _layout_touch(dy: float) -> void:
 	_gesture.mode = scheme
 	_gesture.simple = board.simple
 	_gesture.turn = board.turn
+	_gesture.block_phase = blk
 	var pad := touch.get_node("MovePad") as Control
 	_gesture.pad_view = pad if scheme == GameState.TOUCH_PAD else null
 	if scheme == GameState.TOUCH_PAD:

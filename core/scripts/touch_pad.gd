@@ -21,6 +21,9 @@ var forced_dir := 0:
 			queue_redraw()
 ## 터치 index → 방향(-1/1). 손가락 둘이 양쪽을 따로 누를 수도 있다.
 var _touches: Dictionary = {}
+## 턴 규칙: 지금 무엇을 움직이나 — "block"(블록 색 + 블록 그림) / "cat"(발바닥) / ""(예전 그대로).
+var look := ""
+var look_color := Color("f7861d")
 
 
 func _ready() -> void:
@@ -123,13 +126,18 @@ func _draw() -> void:
 	# 아래 두께 → 흰 알약 → 눌린 반쪽 → 잉크 외곽선.
 	_pill(Vector2(0.0, BEVEL), w, h, UiKit.INK.lerp(UiKit.WHITE, 0.72))
 	_pill(Vector2.ZERO, w, h, UiKit.WHITE)
+	if look == "block":
+		_pill(Vector2.ZERO, w, h, UiKit.WHITE.lerp(look_color, 0.28))
 	for dir: int in [-1, 1]:
 		if _lit(dir):
-			_half(dir, w, h, UiKit.ORANGE)
+			_half(dir, w, h, look_color if look == "block" else UiKit.ORANGE)
 	_pill_outline(Vector2.ZERO, w, h, UiKit.INK)
-	# 가운데 구분선
-	draw_line(Vector2(w / 2.0, h * 0.22), Vector2(w / 2.0, h * 0.78),
-			Color(UiKit.INK, 0.25), 3.0)
+	if look == "":
+		# 가운데 구분선
+		draw_line(Vector2(w / 2.0, h * 0.22), Vector2(w / 2.0, h * 0.78),
+				Color(UiKit.INK, 0.25), 3.0)
+	else:
+		_draw_look(Vector2(w / 2.0, h / 2.0), h * 0.2)
 	# ◀ ▶ 화살표
 	var s := h * 0.24
 	for dir: int in [-1, 1]:
@@ -138,6 +146,23 @@ func _draw() -> void:
 		var tri := PackedVector2Array([c + Vector2(dir * s, 0.0), c + Vector2(-dir * s * 0.7, -s * 0.9),
 				c + Vector2(-dir * s * 0.7, s * 0.9)])
 		draw_colored_polygon(tri, col)
+
+
+## 가운데 배지: 블록 차례 = 작은 블록(2×2 칸), 냥이 차례 = 발바닥.
+func _draw_look(c: Vector2, s: float) -> void:
+	draw_circle(c, s * 1.45, UiKit.INK)
+	draw_circle(c, s * 1.45 - 4.0, UiKit.WHITE)
+	if look == "block":
+		var k := s * 0.62
+		for i in 4:
+			var at := c + Vector2((i % 2) * k - k, (i / 2) * k - k)
+			draw_rect(Rect2(at + Vector2(1.5, 1.5), Vector2(k - 3.0, k - 3.0)), look_color)
+			draw_rect(Rect2(at + Vector2(1.5, 1.5), Vector2(k - 3.0, k - 3.0)), UiKit.INK, false, 2.5)
+	else:
+		draw_circle(c + Vector2(0.0, s * 0.28), s * 0.46, UiKit.INK)
+		for i in 3:
+			var a := -PI / 2.0 + (float(i) - 1.0) * 0.72
+			draw_circle(c + Vector2(cos(a), sin(a)) * s * 0.66 + Vector2(0.0, s * 0.12), s * 0.2, UiKit.INK)
 
 
 ## 알약(양 끝이 반원인 가로 막대)을 채운다.

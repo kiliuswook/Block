@@ -50,6 +50,15 @@ const TURN_MOVE_DELAY := 0.2
 const TURN_MOVE_REPEAT := 0.08
 ## 차례가 바뀔 때 뜨는 작은 띠의 길이 (초).
 const TURN_TAG_TIME := 0.9
+## 블록 차례에 마지막 이동·회전 뒤 이만큼 아무것도 안 하면 그 자리에 놓인다 (초, 2026-12-03 원더).
+## 벽·블록에 막혀 실제로 안 움직인 입력은 치지 않는다.
+const TURN_IDLE_DROP := 0.5
+## 새 블록이 나온 뒤 첫 입력 전까지의 여유 (초) — 0.5초면 볼 틈이 없어서 따로 둔다.
+## 원더 말씀 그대로(나온 직후에도 0.5초)라면 TURN_IDLE_DROP과 같은 값으로.
+const TURN_IDLE_FIRST := 1.5
+## 블록 차례에 작은 "바로 놓기" 버튼을 둘까 (기본 끔 — 무입력 낙하가 놓기를 맡는다).
+## 끔이어도 낙하 키(soft_drop, 키보드 S·↓)는 바로 놓는다.
+const TURN_PLACE_BUTTON := false
 const TRACK_STEP := 0.07
 const FALL_INTERVAL_BASE := 0.26
 const FALL_INTERVAL_MIN := 0.1
@@ -182,6 +191,9 @@ var turn := false
 var _turn_hold := {-1: -1.0, 1: -1.0}  # 블록 차례에 방향별로 누르고 있던 시간 (-1 = 안 셈)
 var turn_tag := 0.0  # 차례가 바뀐 뒤 흐른 시간 (TURN_TAG_TIME 동안 띠를 띄운다)
 var turn_count := 0  # 이 판에서 시작한 블록 차례 수 (테스트·기록용)
+var turn_idle := 0.0  # 블록 차례에 마지막 이동·회전 뒤 흐른 시간
+var turn_touched := false  # 이번 블록 차례에 한 번이라도 움직이거나 돌렸나
+var turn_kick_y := 0  # 블록 차례의 벽 차기로 생긴 위아래 칸 수 (대기 줄 기준)
 ## 난이도 시계 (빨라지기, _speed_creep) — 턴 규칙의 블록 차례에는 흐르지 않는다.
 var creep_time := 0.0
 ## 세로 화면에서 우물이 보이기 시작하는 화면 y (계기판 카드 아래) — 무한의 블록은 이 줄 바로
@@ -830,13 +842,19 @@ func turn_time() -> float:
 	return maxf(TURN_TIME_BASE - TURN_TIME_STEP * maxi(steps, 0), TURN_TIME_MIN)
 
 
-## 블록 차례: 블록은 냥이를 따라가지 않는다. 좌우 = 한 칸(누르고 있으면 반복), 점프 = 놓기,
-## 제한 시간이 다 되면 그 자리에 놓인다. 회전은 _process가 늘 받는다.
+## 블록 차례: 블록은 냥이를 따라가지 않는다. 좌우 = 한 칸(누르고 있으면 반복), 회전은
+## _process가 받는다. 마지막 이동·회전 뒤 TURN_IDLE_DROP(첫 입력 전엔 TURN_IDLE_FIRST) 동안
+## 아무것도 안 하면 그 자리에 놓인다. 점프는 블록 차례에 아무 일도 하지 않는다.
+## 높이는 대기 줄(화면 맨 윗줄)을 따라가되, 표준(SRS) 벽 차기로 생긴 위아래 이동은 그대로 남는다.
 func _turn_track(delta: float) -> void:
 	track_timer += delta
-	piece_pos.y = _spawn_row()
-	if Input.is_action_just_pressed("jump"):
-		_turn_place()
+	turn_idle += delta
+	# 대기 줄은 화면(카메라)을 따라가고, 벽 차기로 생긴 위아래 이동은 그 위에 남긴다.
+	var y := _spawn_row() + turn_kick_y
+	if y != piece_pos.y and not _piece_collides(piece_rot, Vector2i(piece_pos.x, y), false):
+		piece_pos.y = y
+	if Input.is_action_just_pressed("soft_drop"):
+		_turn_place()  # 키보드 낙하 키 · 켜 두면 "바로 놓기" 버튼
 		return
 	for dir: int in [-1, 1]:
 		var act := "move_left" if dir == -1 else "move_right"
@@ -852,9 +870,23 @@ func _turn_track(delta: float) -> void:
 				_turn_hold[dir] = float(_turn_hold[dir]) - TURN_MOVE_REPEAT
 				if not _turn_shift(dir):
 					break
+	if turn_idle >= turn_idle_limit():
+		_turn_place()
+		return
 	var lim := turn_time()
 	if lim > 0.0 and track_timer >= lim:
-		_turn_place()
+		_turn_place()  # 상한 — 누르고만 있어도 언젠가는 놓인다
+
+
+## 지금 블록 차례의 무입력 한도 (첫 입력 전엔 여유를 더 준다).
+func turn_idle_limit() -> float:
+	return TURN_IDLE_DROP if turn_touched else TURN_IDLE_FIRST
+
+
+## 블록을 실제로 옮기거나 돌렸다 — 무입력 시계를 처음부터.
+func _turn_active() -> void:
+	turn_idle = 0.0
+	turn_touched = true
 
 
 ## 블록 차례에 블록을 한 칸 옮긴다. 벽이나 쌓인 칸에 막히면 false.
@@ -864,6 +896,7 @@ func _turn_shift(dir: int) -> bool:
 	piece_pos.x += dir
 	slide_off = clampf(slide_off - float(dir), -1.5, 1.5)
 	Sfx.play("click", 1.6, -12.0)
+	_turn_active()
 	return true
 
 
@@ -2110,6 +2143,9 @@ func _spawn_piece() -> void:
 	drop_t = 0.0
 	track_move_timer = 0.0
 	_turn_hold = {-1: -1.0, 1: -1.0}
+	turn_idle = 0.0
+	turn_touched = false
+	turn_kick_y = 0
 	if turn:
 		turn_tag = 0.0
 		turn_count += 1
@@ -2159,7 +2195,8 @@ func _endless_spawn_row() -> int:
 		# 세로 화면은 위로 훨씬 많이 보여서 고정 칸수로는 블록이 화면 가운데쯤에서 나왔다 —
 		# 보이는 우물의 맨 윗줄(계기판 카드 바로 아래)에서 기다리게 한다.
 		var top := cam.position.y + (portrait_top - vp.y * 0.5) / maxf(view_zoom, 0.05)
-		row = int(ceil(top / CELL)) + _shape_top()
+		# 턴 규칙은 상자 자리를 그대로 둔다(맨 윗칸 맞추기 없음) — 회전이 표준(SRS)처럼 보이게.
+		row = int(ceil(top / CELL)) + (0 if turn else _shape_top())
 	for e: Dictionary in loose:
 		for c: Vector2i in _loose_cells(e):
 			row = mini(row, c.y - SPAWN_CLEARANCE)
@@ -2184,7 +2221,8 @@ func _try_rotate(dir: int) -> void:
 	var new_rot := (piece_rot + dir + 4) % 4
 	var key := "%d>%d" % [piece_rot, new_rot]
 	var kicks: Array = Board.KICKS_I[key] if piece_type == "I" else Board.KICKS_JLSTZ[key]
-	var ignore_grid := piece_state == PieceState.TRACKING
+	# 턴 규칙은 표준(SRS)대로 쌓인 블록에도 막히고 벽 차기 표로 자리를 찾는다.
+	var ignore_grid := piece_state == PieceState.TRACKING and not turn
 	var player_rect := player.rect().grow(-CRUSH_MARGIN)
 	for kick in kicks:
 		var target: Vector2i = piece_pos + kick
@@ -2208,6 +2246,9 @@ func _try_rotate(dir: int) -> void:
 		spin_off = -float(dir) * PI * 0.5
 		spin_pop = 1.0
 		Sfx.play("rotate", 1.0 + 0.06 * dir)
+		if turn:
+			_turn_active()
+			turn_kick_y = piece_pos.y - _spawn_row()
 		return
 
 
@@ -2897,13 +2938,15 @@ func _draw_turn() -> void:
 		var first := true
 		var off := Vector2(slide_off * CELL, rise_off * CELL)
 		var glow := 0.55 + 0.35 * sin(tt * 7.0)
+		var heat := clampf(turn_idle / maxf(turn_idle_limit(), 0.01), 0.0, 1.0)
+		var edge := Color.WHITE.lerp(Color(1.0, 0.36, 0.33), heat * heat)
 		for c: Vector2i in cells:
 			var r := _cell_rect(c)
 			r.position += off
 			box = r if first else box.merge(r)
 			first = false
 			if mode == Mode.ENDLESS or c.y >= 0:
-				draw_rect(r.grow(-1.0), Color(1.0, 1.0, 1.0, glow), false, 4.0)
+				draw_rect(r.grow(-1.0), Color(edge, maxf(glow, heat)), false, 4.0 + 2.0 * heat)
 		var mid := box.get_center()
 		var nudge := 6.0 * sin(tt * 6.0)
 		for d: int in [-1, 1]:
@@ -2914,20 +2957,17 @@ func _draw_turn() -> void:
 			var tri := PackedVector2Array([a + Vector2(CELL * 0.22 * d, 0.0),
 					a + Vector2(-CELL * 0.14 * d, -CELL * 0.22), a + Vector2(-CELL * 0.14 * d, CELL * 0.22)])
 			draw_colored_polygon(tri, Color(1.0, 1.0, 1.0, 0.85))
-		var lim := turn_time()
-		if lim > 0.0:
-			var left := clampf(1.0 - track_timer / lim, 0.0, 1.0)
-			var rc := Vector2(clampf(mid.x, CELL * 0.6, COLS * CELL - CELL * 0.6), box.end.y + CELL * 0.62)
-			var rad := CELL * 0.36
-			var hot := left < 0.34
-			draw_circle(rc, rad + 5.0, Color(UiKit.INK, 0.85))
-			draw_circle(rc, rad, Color(1, 1, 1, 0.95))
-			draw_arc(rc, rad * 0.72, -PI / 2.0, -PI / 2.0 + TAU * left, 32,
-					Color(1.0, 0.36, 0.33) if hot else Color("ffb81f"), rad * 0.42, true)
-			UiKit.text(self, str(ceili(lim * left)), rc + Vector2(0.0, rad * 0.36), int(rad * 1.0),
-					UiKit.INK, true, 1)
+		# 무입력 고리: 마지막 이동·회전 뒤 남은 시간 — 비면 떨어진다.
+		var left := clampf(1.0 - turn_idle / maxf(turn_idle_limit(), 0.01), 0.0, 1.0)
+		var rc := Vector2(clampf(mid.x, CELL * 0.6, COLS * CELL - CELL * 0.6), box.end.y + CELL * 0.55)
+		var rad := CELL * 0.3
+		var hot := left < 0.5
+		draw_circle(rc, rad + 5.0, Color(UiKit.INK, 0.85))
+		draw_circle(rc, rad, Color(1, 1, 1, 0.95))
+		draw_arc(rc, rad * 0.62, -PI / 2.0, -PI / 2.0 + TAU * left, 32,
+				Color(1.0, 0.36, 0.33) if hot else Color("ffb81f"), rad * 0.6, true)
 		if tag_a > 0.0:
-			_turn_tag_pill(tr("TURN_BLOCK"), Vector2(mid.x, box.end.y + CELL * (1.65 if lim > 0.0 else 0.75)), tag_a)
+			_turn_tag_pill(tr("TURN_BLOCK"), Vector2(mid.x, box.end.y + CELL * 1.5), tag_a)
 		return
 	# 냥이 차례
 	for e: Dictionary in loose:

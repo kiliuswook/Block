@@ -1,9 +1,9 @@
 extends Node
 ## 턴 규칙(모바일 기본) 회귀 테스트 — docs/systems/turn_rules.md.
-## 블록 차례에 냥이 입력 무시·블록만 이동 · 점프 = 놓기(냥이는 그 점프를 먹지 않는다) ·
-## 놓은 뒤 블록 조작 불가·냥이 조작 가능 · 닿으면 냥이 정지와 새 블록 · 제한 시간 자동 놓기 ·
-## 제한 시간이 난이도로 줄기 · 블록 차례에 용암·난이도 시계 정지 · 다섯 조작 방식 ·
-## 간편·기존·PC(가로) 그대로 · 예전 저장 옮기기.
+## 블록 차례에 냥이 입력 무시·블록만 이동 · 점프는 블록 차례에 아무 일도 안 함 · 낙하 키 = 바로 놓기 ·
+## 놓은 뒤 블록 조작 불가·냥이 조작 가능 · 닿으면 냥이 정지와 새 블록 · 무입력 0.5초 낙하(첫 입력 전 여유,
+## 이동·회전하면 다시 세기, 벽에 막힌 입력은 안 침) · 상한 곡선 · 표준(SRS) 회전·벽 차기 · 블록 차례에 용암·
+## 난이도 시계 정지 · 다섯 조작 방식의 차례별 버튼 · 간편·기존·PC(가로) 그대로 · 예전 저장 옮기기.
 ## 실행: godot --headless --path . res://tests/test_turn.tscn → ALL TESTS PASSED
 
 var _fails := 0
@@ -14,7 +14,9 @@ func _ready() -> void:
 	await _test_block_turn()
 	await _test_place()
 	await _test_land_next()
-	await _test_time_limit()
+	await _test_idle_drop()
+	await _test_srs()
+	await _test_old_rotation()
 	await _test_turn_time_curve()
 	await _test_lava_waits()
 	await _test_decks()
@@ -84,15 +86,16 @@ func _test_place() -> void:
 	var p: Node2D = board.player
 	var y0: float = p.position.y
 	Input.action_press("jump")
-	await _phys(6)
-	_check("place: jump placed the piece", board.loose.size() == 1 and board.piece_type == "")
-	_check("place: now the cat's turn", board.cat_turn() and not board.block_turn())
 	var min_y := y0
-	for i in 20:
+	for i in 12:
 		await get_tree().physics_frame
 		min_y = minf(min_y, p.position.y)
 	Input.action_release("jump")
-	_check("place: the placing jump did not lift the cat (%.1f)" % (y0 - min_y), y0 - min_y < 2.0)
+	_check("place: jump does nothing on the block's turn", board.block_turn() and board.loose.is_empty())
+	_check("place: and the cat did not jump (%.1f)" % (y0 - min_y), y0 - min_y < 2.0)
+	await _tap("soft_drop")
+	_check("place: drop key places at once", board.loose.size() == 1 and board.piece_type == "")
+	_check("place: now the cat's turn", board.cat_turn() and not board.block_turn())
 	var lx: int = (board.loose[0].p as Vector2i).x if not board.loose.is_empty() else -99
 	var x0: float = p.position.x
 	Input.action_press("move_left")
@@ -123,7 +126,7 @@ func _test_land_next() -> void:
 	for i in 6:
 		await _tap("move_left" if away == -1 else "move_right")
 	var n0: int = board.turn_count
-	await _tap("jump")
+	await _tap("soft_drop")
 	var t := 0.0
 	while not board.block_turn() and t < 8.0 and board.playing:
 		await get_tree().physics_frame
@@ -139,17 +142,104 @@ func _test_land_next() -> void:
 	await _drop(board)
 
 
-## 아무것도 안 하면 제한 시간 뒤 그 자리에 놓인다.
-func _test_time_limit() -> void:
+## 무입력 낙하: 첫 입력 전엔 TURN_IDLE_FIRST, 움직이거나 돈 뒤엔 TURN_IDLE_DROP(0.5초) 동안 가만히 있으면 놓인다.
+## 벽에 막혀 안 움직인 입력은 치지 않는다.
+func _test_idle_drop() -> void:
 	var board := await _board()
-	var lim: float = board.turn_time()
-	_check("limit: level 1 limit is the base (%.1f)" % lim, is_equal_approx(lim, board.TURN_TIME_BASE))
+	var t := await _until_placed(board, 4.0)
+	_check("idle: untouched piece drops after the first-input grace (%.2fs)" % t,
+			t >= board.TURN_IDLE_FIRST - 0.35 and t <= board.TURN_IDLE_FIRST + 0.4)
+	await _drop(board)
+	board = await _board()
+	await _secs(0.8)
+	await _tap("move_left")
+	_check("idle: a move keeps the piece up", board.block_turn() and board.turn_touched)
+	t = await _until_placed(board, 3.0)
+	_check("idle: then drops %.2fs after the last move" % t,
+			t >= board.TURN_IDLE_DROP - 0.2 and t <= board.TURN_IDLE_DROP + 0.3)
+	await _drop(board)
+	board = await _board()
+	board.piece_type = "T"
+	board.piece_rot = 0
+	var kept := true
+	for k in 4:  # 0.3초마다 돌리면 계속 떠 있다
+		await _secs(0.3)
+		Input.action_press("rotate_cw")
+		await _frames(2)
+		Input.action_release("rotate_cw")
+		kept = kept and board.block_turn()
+	_check("idle: rotating keeps resetting the clock", kept and board.piece_rot == 0)
+	await _drop(board)
+	board = await _board()
+	board.piece_pos.x = -1 if board.piece_type != "I" else 0  # 왼쪽 벽 쪽으로
+	while board._turn_shift(-1):
+		pass
+	board.turn_idle = 0.0
+	board.turn_touched = true  # 첫 입력 여유가 아니라 0.5초 쪽을 본다
+	Input.action_press("move_left")  # 벽에 막혀 안 움직인다
+	t = await _until_placed(board, 3.0)
+	Input.action_release("move_left")
+	_check("idle: pushing into the wall does not count (%.2fs)" % t, t <= board.TURN_IDLE_DROP + 0.3)
+	await _drop(board)
+
+
+func _until_placed(board: Node2D, cap: float) -> float:
 	var t0 := Time.get_ticks_msec()
-	while board.block_turn() and (Time.get_ticks_msec() - t0) / 1000.0 < lim + 2.0:
+	while board.block_turn() and (Time.get_ticks_msec() - t0) / 1000.0 < cap:
 		await get_tree().process_frame
-	var t := (Time.get_ticks_msec() - t0) / 1000.0
-	_check("limit: placed on its own near the limit (%.2fs)" % t,
-			not board.block_turn() and t >= lim - 1.0 and t <= lim + 1.0)
+	return (Time.get_ticks_msec() - t0) / 1000.0
+
+
+## 턴 규칙의 회전은 표준(SRS): 상자 자리 그대로 돌고, 쌓인 블록·벽에 막히면 벽 차기 표로 자리를 찾는다.
+func _test_srs() -> void:
+	var board := await _board()
+	var y0: int = board.piece_pos.y
+	board.piece_type = "T"
+	board.piece_rot = 0
+	board.piece_pos = Vector2i(3, y0)
+	Input.action_press("rotate_cw")
+	await _frames(2)
+	Input.action_release("rotate_cw")
+	await _frames(2)
+	_check("srs: T 0->R turns in place", board.piece_rot == 1 and board.piece_pos == Vector2i(3, y0))
+	_check("srs: cells are the SRS R state", board._cells("T", 1, board.piece_pos)
+			== [Vector2i(4, y0), Vector2i(4, y0 + 1), Vector2i(5, y0 + 1), Vector2i(4, y0 + 2)])
+	# I 세로(R)를 왼쪽 벽에 붙여 두고 돌리면 SRS 표대로 (+2, 0)으로 차 낸다.
+	board.piece_type = "I"
+	board.piece_rot = 1
+	board.piece_pos = Vector2i(-2, y0)
+	board._try_rotate(1)
+	_check("srs: I R->2 kicks off the left wall (%s)" % str(board.piece_pos),
+			board.piece_rot == 2 and board.piece_pos == Vector2i(0, y0))
+	# 쌓인 블록에 막히면 그것도 벽 차기로 피한다 (예전 추적은 쌓인 블록을 무시했다).
+	board.piece_type = "T"
+	board.piece_rot = 0
+	board.piece_pos = Vector2i(3, y0)
+	board.grid[Vector2i(4, y0 + 2)] = "Z"
+	board.grid[Vector2i(3, y0 + 2)] = "Z"
+	board._try_rotate(1)
+	_check("srs: T 0->R kicks up around stacked blocks (%s)" % str(board.piece_pos),
+			board.piece_rot == 1 and board.piece_pos == Vector2i(2, y0 - 1))
+	board.grid.erase(Vector2i(4, y0 + 2))
+	board.grid.erase(Vector2i(3, y0 + 2))
+	await _frames(3)
+	_check("srs: the kick's height stays (no re-anchoring)", board.piece_pos.y == y0 - 1)
+	await _drop(board)
+
+
+## 턴이 아닌 규칙(간편·기존·PC)의 회전은 예전 그대로: 쌓인 블록을 무시하고 줄은 대기 줄로 다시 맞춘다.
+func _test_old_rotation() -> void:
+	var board := await _board()
+	board.turn = false
+	board.piece_type = "T"
+	board.piece_rot = 0
+	var y0: int = board._spawn_row()
+	board.piece_pos = Vector2i(3, y0)
+	board.grid[Vector2i(4, y0 + 2)] = "Z"
+	board._try_rotate(1)
+	_check("old: rotation ignores the stack while tracking", board.piece_rot == 1
+			and board.piece_pos == Vector2i(3, y0))
+	board.grid.erase(Vector2i(4, y0 + 2))
 	await _drop(board)
 
 
@@ -189,7 +279,7 @@ func _test_lava_waits() -> void:
 		_check("lava: holds on the block's turn (%.1f -> %.1f)" % [lava0, board.lava_y],
 				is_equal_approx(lava0, board.lava_y) or board.lava_y >= lava0)
 		_check("lava: difficulty clock holds", is_equal_approx(creep0, board.creep_time))
-		await _tap("jump")
+		await _tap("soft_drop")
 		var lava1: float = board.lava_y
 		await _secs(0.5)
 		if board.cat_turn():
@@ -216,22 +306,30 @@ func _test_decks() -> void:
 		_check("deck %d: board runs turns" % k, board.turn and board.simple)
 		var drop := tc.get_node("DropButton") as Control
 		_check("deck %d: no drop button" % k, not drop.visible and not drop.is_processing_input())
-		_check("deck %d: rotate button shown" % k, (tc.get_node("RotateButton") as Control).visible)
-		var jb := tc.get_node("JumpButton")
-		if (jb as Control).visible:
-			_check("deck %d: jump button reads 'place' on the block's turn" % k,
-					board.block_turn() and jb.label == "TOUCH_PLACE")
+		var jb := tc.get_node("JumpButton") as Control
+		var rot := tc.get_node("RotateButton") as Control
+		var pad := tc.get_node("MovePad")
+		_check("deck %d: block turn first" % k, board.block_turn())
+		_check("deck %d: block turn = no jump button (hidden, deaf)" % k,
+				not jb.visible and not jb.is_processing_input())
+		_check("deck %d: block turn = rotate button" % k, rot.visible and rot.is_processing_input())
+		_check("deck %d: pad shows the block" % k, pad.look == "block")
 		var g := tc.get_node_or_null("GesturePad")
 		if g != null and g.visible:
-			_check("deck %d: gesture knows the turn rule" % k, g.turn)
-			if board.block_turn():
-				_check("deck %d: column steering looks at the piece" % k,
-						is_equal_approx(float(g.cat_x.call()), board.piece_center_col()))
-		# 차례 넘기기: 이 방식의 점프로 놓는다 (액션은 같다)
-		await _tap("jump")
+			_check("deck %d: gesture knows the turn rule" % k, g.turn and g.block_phase)
+			_check("deck %d: column steering looks at the piece" % k,
+					is_equal_approx(float(g.cat_x.call()), board.piece_center_col()))
+		await _tap("soft_drop")
 		await _frames(2)
-		if (jb as Control).visible and board.cat_turn():
-			_check("deck %d: jump button back to 'jump' on the cat's turn" % k, jb.label == "TOUCH_JUMP")
+		_check("deck %d: now the cat's turn" % k, board.cat_turn())
+		_check("deck %d: cat turn = no rotate button (hidden, deaf)" % k,
+				not rot.visible and not rot.is_processing_input())
+		_check("deck %d: cat turn = jump button where the scheme has one" % k,
+				jb.visible == (k == GameState.TOUCH_BUTTONS))
+		_check("deck %d: pad shows the cat" % k, pad.look == "cat")
+		_check("deck %d: no place button (flag off)" % k, not drop.visible)
+		if g != null and g.visible:
+			_check("deck %d: gesture on the cat's turn" % k, not g.block_phase)
 		inst.queue_free()
 		await _frames(3)
 	GameState.touch_scheme = GameState.TOUCH_BUTTONS

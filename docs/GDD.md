@@ -357,7 +357,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `keycap_price(
 | 진동 | 0~3 (기본 2). 패드 진동 + 모바일·웹 기기 진동 |
 | 조작 | 키보드 8행·패드 6행 재설정, 기본값 복구. 가로(PC)만 — 세로(모바일) 설정에는 `컨트롤러`·`키보드` 버튼이 없다 |
 | 조작 방식 | 세로(모바일)만: 기본 버튼(기본값) / 한 손가락 제스처 / 패드 밀어 점프 / 손가락 따라가기 / 좌우 반쪽 + 톡 점프. 일시정지에서 고르면 바로 적용, 저장 `touch_scheme` |
-| 규칙 | 세로(모바일)만: **턴**(기본값, 2026-12-03 — 블록 차례에 블록을 옮기고 점프로 놓으면 그 블록이 닿을 때까지 냥이 차례) / 간편(블록 자동 낙하·대시 없음·머리 받기) / 기존. 다음 판부터 적용, 저장 `rules` — [systems/turn_rules.md](systems/turn_rules.md) · [systems/simple_rules.md](systems/simple_rules.md) |
+| 규칙 | 세로(모바일)만: **턴**(기본값, 2026-12-03 — 블록 차례에 블록을 옮기고·돌리다 0.5초 손을 떼면 놓이고 그 블록이 닿을 때까지 냥이 차례, 아래 버튼은 차례마다 ◀▶+회전 / ◀▶+점프, 회전은 표준 SRS) / 간편(블록 자동 낙하·대시 없음·머리 받기) / 기존. 다음 판부터 적용, 저장 `rules` — [systems/turn_rules.md](systems/turn_rules.md) · [systems/simple_rules.md](systems/simple_rules.md) |
 | 풍선 점프·블록 대기 자리 (모바일) | 세로 화면은 풍선 점프 없음(벽 점프만), 무한의 새 블록은 계기판 카드 바로 아래에서 기다린다 — [systems/simple_rules.md](systems/simple_rules.md) 8절 |
 | 게임 초기화 | 타이틀에서만 |
 
