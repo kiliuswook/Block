@@ -2856,7 +2856,7 @@ func _draw_trails() -> void:
 ## 착지 예상 자리. 어디에 떨어질지 보이면 조작이 붙는다 — 무한의 계단은 블록이
 ## 제 갈 길로 떨어져 나가므로(loose) 그리지 않는다.
 func _draw_ghost() -> void:
-	var bt := block_turn()  # 턴 규칙의 블록 차례: 착지 자리와 낙하 띠를 늘 보여 준다
+	var bt := block_turn()  # 턴 규칙의 블록 차례: 착지 자리를 늘 보여 준다 (낙하 띠는 없다)
 	if piece_state == PieceState.LANDED or (mode == Mode.ENDLESS and hover_k() <= 0.0 and not bt):
 		return
 	var hk := 0.55 if bt else hover_k()
@@ -2882,9 +2882,11 @@ func _draw_ghost() -> void:
 		for x: int in cols:
 			var y0 := float(int(cols[x]) + 1) * CELL
 			var y1 := float(int(bottom.get(x, cols[x])) + 1) * CELL
-			# 턴 규칙의 블록 차례: 아직 고르는 중이라 옅은 흰 띠 (냥이 차례에 빨갛게 바뀐다).
+			# 턴 규칙의 블록 차례에는 띠를 긋지 않는다 (2026-12-03 원더: 내려올 길 표시 제거) —
+			# 착지 자리 테두리만 남는다. 냥이 차례의 빨간 낙하 띠는 _draw_turn()이 그린다.
+			if bt:
+				continue
 			draw_rect(Rect2(x * CELL + 3.0, y0, CELL - 6.0, maxf(y1 - y0, 0.0)),
-					Color(1.0, 1.0, 1.0, 0.07) if bt else
 					Color(1.0, 0.33, 0.33, (0.10 + 0.14 * blink) * (0.5 + 0.5 * hk)))
 		if not bt:
 			col = Color(1.0, 0.33, 0.33).lerp(Color.WHITE, 0.35 * blink)
