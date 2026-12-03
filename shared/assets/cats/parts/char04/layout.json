@@ -191,7 +191,10 @@
   "layer": 0,
   "recolor": false,
   "tiers": [
-   0
+   0,
+   1,
+   2,
+   3
   ],
   "tint": "f0f0ef",
   "w": 247,

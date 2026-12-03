@@ -13,6 +13,7 @@ docs/content/drive_cats.md 의 "단계 파츠" 절: 힉스필드로 4단계 그�
 
 usage: python tools/stage_parts.py            (파츠가 있는 냥이 전부)
        python tools/stage_parts.py 22 34      (번호만)
+앞발은 단계와 상관없이 1단계 그림의 앞발을 맨 위에 다시 덮는다(파츠가 앞발을 가리지 않는다).
 주의: tools/import_drive_cats.py 를 다시 돌리면 t1~t3 이 단계별 원본으로 돌아간다 —
 그 뒤에 이 스크립트를 다시 돌릴 것.
 """
@@ -21,6 +22,7 @@ import os
 import re
 import sys
 
+import cv2
 import numpy as np
 from PIL import Image
 
@@ -42,9 +44,32 @@ def over(dst, src):
 	return np.dstack([rgb, oa * 255])
 
 
+def paw_mask(t0):
+	"""1단계 그림의 앞발(흰 원 두 개 + 테두리 선) 자리."""
+	h, w = t0.shape[:2]
+	yy = np.mgrid[0:h, 0:w][0]
+	white = (t0[..., :3].min(2) > 232) & (t0[..., 3] > 200) & (yy > h * 0.55)
+	n, lab, st, _ = cv2.connectedComponentsWithStats(white.astype(np.uint8))
+	disk = np.zeros((h, w), np.uint8)
+	for i in range(1, n):
+		x, y, bw, bh, area = st[i]
+		if 1500 < area < 6000 and 0.7 < bw / bh < 1.4:
+			disk |= (lab == i).astype(np.uint8)
+	cnts, _ = cv2.findContours(disk, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+	disk = np.zeros_like(disk)
+	cv2.drawContours(disk, cnts, -1, 1, -1)
+	ring = cv2.dilate(disk, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))) > 0
+	dark = (t0[..., :3].max(2) < 90) & (t0[..., 3] > 60)
+	return (disk > 0) | (ring & dark)
+
+
 def build(num):
 	cid = 'char%02d' % num
 	base = np.asarray(Image.open(os.path.join(OUT, cid + '_t0.png')).convert('RGBA')).astype(np.float32)
+	# 앞발은 늘 1단계 그림 그대로 맨 위에 다시 덮는다 — 파츠에 4단계 그림의 앞발이
+	# 섞여 있으면 단계가 오를 때 발바닥 크기·자리가 달라진다 (2026-12-04 검수).
+	paws = base.copy()
+	paws[..., 3] = base[..., 3] * paw_mask(base)
 	parts = []
 	for k in (1, 2, 3):
 		p = os.path.join(PARTS, '%s_part%d.png' % (cid, k))
