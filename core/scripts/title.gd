@@ -1500,7 +1500,7 @@ func _on_free_gacha() -> void:
 	Sfx.play("click")
 	var pull: Array = await Bm.claim_free_gacha()
 	if pull.is_empty():
-		_show_toast(tr("BM_AD_FAIL"), Color(1.0, 0.55, 0.5))
+		_show_toast(Bm.fail_text(true), Color(1.0, 0.55, 0.5))
 		return
 	_play_pull(pull, GameState.GACHA_RANDOM)
 

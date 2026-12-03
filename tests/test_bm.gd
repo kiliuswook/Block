@@ -19,6 +19,7 @@ func _ready() -> void:
 	_impl.mock = true
 	await _test_generic()
 	await _test_release()
+	await _test_showcase()
 	await _test_admob()
 	Platform.impl = _impl
 	await _test_caps()
@@ -78,6 +79,39 @@ func _test_release() -> void:
 			and GameState.cans == 0, "릴리스에서 공짜 캔이 나오지 않는다")
 	_chk((await Platform.restore_purchases()).is_empty(), "릴리스에서는 복원할 것도 없다")
 	_chk(Platform.price_text("vip") == "", "릴리스에서는 모의 가격이 안 나온다")
+
+
+## 평소 모바일 웹 — 상품·광고 버튼은 보이지만 누르면 앱 안내만, 재화는 그대로.
+func _test_showcase() -> void:
+	Platform.impl = _impl
+	_reset()
+	_impl.mock = false
+	Bm.web_force = 1
+	_chk(Bm.showcase() == (Bm.WEB_PREVIEW == "show"), "평소 웹: 보여 주기 모드")
+	if Bm.WEB_PREVIEW == "show":
+		_chk(Bm.ads_on() and Bm.iap_on() and Bm.on_sale(Bm.VIP) and Bm.on_sale("cans_10")
+				and Bm.offered(Bm.DAILY_CAN) and Bm.ad_ready(Bm.FREE_GACHA),
+				"평소 웹: 광고 보기·VIP·캔 팩이 보인다")
+		_chk(Bm.price_text(Bm.VIP) == "₩9,900", "평소 웹: 가격표가 보인다")
+		_chk(not await Bm.buy(Bm.VIP) and not await Bm.buy("cans_10")
+				and await Bm.claim_daily_can() == 0 and await Bm.claim_gold2x(100) == 0
+				and (await Bm.claim_free_gacha()).is_empty(),
+				"평소 웹: 눌러도 아무것도 받지 못한다")
+		_chk(GameState.cans == 0 and GameState.gold == 0 and not GameState.vip
+				and GameState.ad_counts.is_empty(), "평소 웹: 재화·VIP·광고 횟수 그대로")
+		_chk(Bm.fail_text(true) == tr("BM_APP_ONLY") and Bm.fail_text(false) == tr("BM_APP_ONLY"),
+				"평소 웹: 앱 안내 문구")
+	_impl.mock = true  # ?bm=test (모의) — 보여 주기가 아니라 실제처럼
+	_chk(not Bm.showcase() and Bm.fail_text(true) == tr("BM_AD_FAIL"), "?bm=test 는 예전 그대로")
+	_impl.mock = false
+	Bm.web_force = 0  # 안드로이드(웹 아님) — 플러그인이 없으면 예전처럼 숨는다
+	_chk(not Bm.showcase() and not Bm.ads_on() and not Bm.iap_on(), "안드로이드는 그대로")
+	Bm.web_force = 1
+	Platform.impl = PlatformBase.new()  # 스팀·PC 웹 루트
+	_chk(not Bm.showcase() and not Bm.iap_on(), "모바일이 아니면 보여 주기 없음")
+	Platform.impl = _impl
+	Bm.web_force = -1
+	_reset()
 
 
 ## AdMob 단위 ID 매핑과 어댑터 (애드온 API를 흉내 낸 가짜로).

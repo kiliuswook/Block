@@ -152,7 +152,7 @@ func _on_daily() -> void:
 	if n > 0:
 		_say(tr("BM_GOT_CANS").format({"n": n}))
 	else:
-		_say(tr("BM_AD_FAIL"), true)
+		_say(Bm.fail_text(true), true)
 
 
 ## VIP · 스타터 카드 — 왼쪽 이름과 내용, 오른쪽 가격 버튼.
@@ -217,9 +217,11 @@ func _buy_button(r: Rect2, sku: String) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	UiKit.btn_primary(b, 26)
 	if sku != "":
-		var price: String = Platform.price_text(sku)
+		var price: String = Bm.price_text(sku)
 		b.text = price if price != "" else "-"
 		b.disabled = price == "" or Bm.busy
+		if Bm.showcase():
+			b.modulate.a = 0.75  # 웹은 보여 주기만 — 누르면 앱 안내
 		b.pressed.connect(_on_buy.bind(sku))
 	_body.add_child(b)
 	return b
@@ -230,7 +232,7 @@ func _on_buy(sku: String) -> void:
 	var before := GameState.cans
 	var ok: bool = await Bm.buy(sku)
 	if not ok:
-		_say(tr("BM_BUY_FAIL"), true)
+		_say(Bm.fail_text(false), true)
 	elif sku == Bm.VIP:
 		_say(tr("BM_VIP_THANKS"))
 	elif sku == Bm.STARTER:

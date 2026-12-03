@@ -7,6 +7,7 @@ extends Node
 signal changed  # 상한·지갑·구매 상태가 바뀌었다 — 버튼을 다시 그린다
 
 const CustomCat := preload("res://core/scripts/custom_cat.gd")
+const UiKit := preload("res://core/scripts/ui_kit.gd")
 
 # --- 보상형 광고 자리 ---
 const GOLD2X := "gold2x"
@@ -51,12 +52,50 @@ func today() -> String:
 	return debug_day if debug_day != "" else Time.get_date_string_from_system()
 
 
+## 평소 모바일 웹(광고·결제 SDK가 없다)에서 상점·광고 버튼을 어떻게 다룰까 — 여기 한 곳만 바꾼다.
+##   "show" = 전부 보여 주되 누르면 "앱에서 이용할 수 있어요" 안내만, 재화는 안 준다 (2026-12-03 기본)
+##   "mock" = ?bm=test 처럼 모의 광고·결제로 실제처럼 동작 (mobile_platform.gd가 읽는다)
+##   "hide" = 예전처럼 숨기고 "준비 중" 안내만
+## 안드로이드·스팀·PC 웹 루트, ?bm=test 는 이 값과 상관없다.
+const WEB_PREVIEW := "show"
+
+## 테스트용: 1 = 평소 모바일 웹인 척, 0 = 아닌 척, -1 = 실제 환경대로.
+var web_force := -1
+
+
+## 광고·결제가 없는 평소 모바일 웹인가.
+func plain_web() -> bool:
+	var web := OS.has_feature("web") if web_force < 0 else web_force == 1
+	return web and Platform.platform_name() == "mobile" \
+			and not Platform.supports_ads() and not Platform.supports_iap()
+
+
+## 평소 모바일 웹에서 상품·광고 버튼을 보여만 주는 중인가 (누르면 앱 안내).
+func showcase() -> bool:
+	return WEB_PREVIEW == "show" and plain_web()
+
+
 func ads_on() -> bool:
-	return Platform.supports_ads()
+	return Platform.supports_ads() or showcase()
 
 
 func iap_on() -> bool:
-	return Platform.supports_iap()
+	return Platform.supports_iap() or showcase()
+
+
+## 광고·구매가 안 됐을 때 띄울 한 줄 — 보여 주기만 하는 웹이면 앱 안내.
+func fail_text(ad: bool) -> String:
+	if showcase():
+		return tr("BM_APP_ONLY")
+	return tr("BM_AD_FAIL" if ad else "BM_BUY_FAIL")
+
+
+## 가격 문구 — 스토어(또는 모의)가 주고, 보여 주기만 하는 웹은 가격표의 원화 값.
+func price_text(sku: String) -> String:
+	var s: String = Platform.price_text(sku)
+	if s == "" and showcase() and PRODUCTS.has(sku):
+		return "₩" + UiKit.commas(int(PRODUCTS[sku].krw))
+	return s
 
 
 ## 충전 팝업(PC 확인 모드)을 열 수 있는 빌드인가. 모바일은 늘 상점 페이지를 연다.
@@ -100,7 +139,7 @@ func offered(placement: String) -> bool:
 
 ## 지금 누를 수 있는가 — VIP는 광고를 기다리지 않는다.
 func ad_ready(placement := "") -> bool:
-	return not busy and (vip_on() or Platform.rewarded_ready(placement))
+	return not busy and (vip_on() or showcase() or Platform.rewarded_ready(placement))
 
 
 func _count(placement: String) -> void:
@@ -111,8 +150,8 @@ func _count(placement: String) -> void:
 
 ## 광고를 끝까지 봤으면(VIP는 바로) 횟수를 세고 참.
 func _earn(placement: String) -> bool:
-	if busy or not offered(placement):
-		return false
+	if busy or not offered(placement) or showcase():
+		return false  # 보여 주기만 하는 웹: 광고가 없다 — 앱 안내는 부른 쪽이 fail_text()로
 	if not vip_on():
 		if not Platform.rewarded_ready(placement):
 			return false
@@ -242,6 +281,8 @@ func on_sale(sku: String) -> bool:
 
 ## 산다 — 결제가 확정됐을 때만 지급하고 참.
 func buy(sku: String) -> bool:
+	if showcase():
+		return false  # 웹에는 결제가 없다 — 안내는 fail_text()
 	if busy or not on_sale(sku):
 		return false
 	busy = true

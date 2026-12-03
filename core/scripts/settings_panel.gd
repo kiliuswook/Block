@@ -975,7 +975,7 @@ func open(on_title := true) -> void:
 	_sync_values()
 	_res_row.visible = on_title and _desktop()
 	_lang_row.visible = on_title
-	_restore_btn.visible = on_title and Bm.iap_on()
+	_restore_btn.visible = on_title and Bm.iap_on() and not Bm.showcase()
 	_restore_btn.text = tr("SET_RESTORE")
 	_touch_row.visible = on_title and vh > vw
 	_rules_row.visible = on_title and vh > vw

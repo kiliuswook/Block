@@ -450,6 +450,8 @@ func _on_gold2x() -> void:
 	var got: int = await Bm.claim_gold2x(run)
 	if got <= 0 or not visible or _base_gold != run:
 		_refresh_bm()
+		if Bm.showcase():
+			BmUi.set_ad_button(_gold2x_btn, Bm.fail_text(true), "", "", BmUi.DONE)
 		return
 	_gold2x_got = true
 	_gold_to += got
@@ -464,6 +466,8 @@ func _on_levelup2x() -> void:
 	var got: int = await Bm.claim_levelup2x(_lvup_gold)
 	if got <= 0 or not visible or not _lvup.visible:
 		_refresh_bm()
+		if Bm.showcase():
+			BmUi.set_ad_button(_lv2x_btn, Bm.fail_text(true), "", "", BmUi.DONE)
 		return
 	_lv2x_got = true
 	_lvup_gold += got
