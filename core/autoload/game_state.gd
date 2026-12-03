@@ -739,7 +739,7 @@ func gacha_pool(mode: int = GACHA_RANDOM) -> Array[String]:
 			var id := str(cid)
 			if get_cat(id).is_empty() or is_custom_cat(id) or id in pool:
 				continue
-			if is_unique_cat(id):
+			if is_unique_cat(id) or is_later_cat(id):
 				continue
 			if cat_grade(id) < KEYCAP_GRADE_MAX:
 				pool.append(id)
@@ -777,7 +777,7 @@ func gacha_capacity(mode: int = GACHA_RANDOM) -> int:
 
 ## 뽑기에 걸 수 있는 냥이인가 — 만렙(A~Z 전부 수집)이면 고를 수 없다.
 func can_pick_gacha(id: String) -> bool:
-	return cat_grade(id) < KEYCAP_GRADE_MAX
+	return cat_grade(id) < KEYCAP_GRADE_MAX and not is_later_cat(id)
 
 
 ## 골드 선택 뽑기를 돌리려면 걸어 둬야 하는 냥이 수. 고를 수 있는 냥이가
@@ -902,6 +902,12 @@ func cat_tier(id: String) -> int:
 	return clampi(cat_grade(id) - 1, 0, CustomCat.TIER_MAX)
 
 
+## 나중 업데이트로 미룬 냥이인가 (CustomCat.LATER_CHARS) — 목록·뽑기에서 빠진다.
+## has_cat()은 계속 참이라 세이브의 키캡·꾸미기 기록은 지워지지 않는다.
+func is_later_cat(id: String) -> bool:
+	return str(get_cat(id).get("char", "")) in CustomCat.LATER_CHARS
+
+
 ## 이 id의 냥이가 지금 있는가 (get_cat은 모르는 id에 첫 냥이를 돌려준다).
 func has_cat(id: String) -> bool:
 	for cat in CATS:
@@ -971,7 +977,8 @@ func custom_cat_def(n: int) -> Dictionary:
 func all_cats() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for cat in CATS:
-		out.append(cat)
+		if not str(cat.get("char", "")) in CustomCat.LATER_CHARS:
+			out.append(cat)
 	for n in range(2, custom_slots + 1):
 		out.append(custom_cat_def(n))
 	return out
@@ -1012,7 +1019,7 @@ func set_feature_cat(id: String) -> void:
 func keycap_cats() -> Array:
 	var out: Array = []
 	for cat in CATS:
-		if not cat.get("custom", false):
+		if not cat.get("custom", false) and not str(cat.get("char", "")) in CustomCat.LATER_CHARS:
 			out.append(cat)
 	return out
 
@@ -1341,8 +1348,8 @@ func load_game(path := save_path()) -> void:
 				var id := str(cid)
 				if id in gacha_pick or not has_cat(id) or is_custom_cat(id):
 					continue
-				if is_unique_cat(id):
-					continue  # 유니크 냥이는 골드 선택 뽑기에 걸 수 없다
+				if is_unique_cat(id) or is_later_cat(id):
+					continue  # 유니크 냥이는 골드 선택 뽑기에 걸 수 없다 · 미출시 냥이는 빠진다
 				gacha_pick.append(id)
 			gacha_pick.resize(mini(gacha_pick.size(), KEYCAP_PICK_SIZE))
 		gacha_can_pick = str(data.get("gacha_can_pick", ""))
@@ -1397,7 +1404,7 @@ func load_game(path := save_path()) -> void:
 			else:
 				cat_custom[cid] = kept
 		feature_cat = str(data.get("feature_cat", ""))
-		if feature_cat != "" and not has_cat(feature_cat):
+		if feature_cat != "" and (not has_cat(feature_cat) or is_later_cat(feature_cat)):
 			feature_cat = ""  # 저장 이후 사라진 냥이
 		last_daily = str(data.get("last_daily", ""))
 		gacha_intro_day = str(data.get("gacha_intro_day", ""))
@@ -1452,5 +1459,5 @@ func load_game(path := save_path()) -> void:
 		var known := false
 		for cat in CATS:
 			known = known or cat.id == selected_cat
-		if not known or not is_unlocked(selected_cat):
+		if not known or not is_unlocked(selected_cat) or is_later_cat(selected_cat):
 			selected_cat = "cream"

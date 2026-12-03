@@ -1069,6 +1069,17 @@ const CHARS: Dictionary = {
 	},
 }
 
+## 나중 업데이트로 미룬 냥이 (2026-12-03 원더: 첫 출시는 1순위 20종만, 2·3순위 30종은 업데이트).
+## 여기 있는 그림의 냥이는 캐릭터 목록·뽑기 풀·꾸미기 재료에서 빠진다. 데이터(CATS·CHARS·번역·그림)와
+## 세이브의 키캡은 그대로 두므로, 업데이트 때 이 목록에서 지우기만 하면 다시 나온다.
+## 순위표: docs/content/drive_cats.md "최종 선택 순위".
+const LATER_CHARS: Array[String] = [
+	"char07", "char09", "char12", "char14", "char15", "char16", "char18", "char19",
+	"char20", "char21", "char23", "char25", "char29", "char30", "char31", "char32",
+	"char35", "char36", "char37", "char39", "char40", "char41", "char42", "char43",
+	"char45", "char46", "char47", "char48", "char49", "char50"
+]
+
 const TIER_MAX := 3
 
 
@@ -1430,6 +1441,8 @@ static func my_sources() -> Dictionary:
 		# 파츠 레이어가 있는 냥이만 재료를 빌려 줄 수 있다.
 		if not CatLayouts.LAYOUTS.has(char_id) and not GenLayouts.LAYOUTS.has(char_id):
 			continue
+		if char_id in LATER_CHARS:
+			continue  # 아직 출시하지 않은 냥이 — 재료로도 내놓지 않는다
 		var def: Dictionary = CHARS[char_id]
 		_collect_sources(out, char_id, 0, def.parts)
 		var tiers: Array = def.tiers

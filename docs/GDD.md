@@ -303,7 +303,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `keycap_price(
 | CLASSIC_100K | 십만 점 | 스테이지 모드 최고 점수 100,000 |
 | KEYCAP_FIRST | 첫 키캡 | 키캡 1장 보유 |
 | KEYCAP_RING | 에이 투 지 | 아무 냥이 A~Z 한 바퀴 |
-| CAT_UNLOCK_ALL | 다 모였다 | 키캡을 모으는 냥이 전부(현재 50종) 해금 |
+| CAT_UNLOCK_ALL | 다 모였다 | 키캡을 모으는 냥이 전부(현재 출시한 20종) 해금 |
 | CAT_MAX_GRADE | 만렙 냥이 | 아무 냥이 등급 4 |
 | GACHA_100 | 캡슐 중독 | 뽑기 누적 100장 |
 | GOLD_10K | 금맥 사냥꾼 | 누적 획득 골드 10,000 |
@@ -389,7 +389,7 @@ en·ko 외 11개 언어는 선택 목록에는 있으나 CSV에 번역 열이 �
 
 ## 5. 콘텐츠 목록
 
-### 5.1 캐릭터 (디자인 냥이 50종 + 나만의 캐릭터)
+### 5.1 캐릭터 (디자인 냥이 50종 — 출시 20종, 미출시 30종 + 나만의 캐릭터)
 
 데이터: `core/autoload/game_state.gd` `CATS`, 이름·소개 `shared/locale/content.csv`, 파츠 단계 `core/scripts/custom_cat.gd` `CHARS`, 그림 `shared/assets/cats/charNN_tT.png`.
 
@@ -449,7 +449,7 @@ en·ko 외 11개 언어는 선택 목록에는 있으나 CSV에 번역 열이 �
 
 - 신규 10종(char07~16)의 컨셉·파츠 구성: [new_cats_10.md](new_cats_10.md). 능력치·특성은 그 문서에서 "가안"으로 표시돼 있다.
 - 드라이브 확정 34종(char17~50, 2026-12-02): [content/drive_cats.md](content/drive_cats.md). 완성 그림만 있고 파츠 레이어가 없어 꾸미기 재료가 되지 않는다. 능력치는 특성별 가안.
-- char07~16 완성 그림은 2026-12-03 드라이브 새 그림으로 바꿨다(파츠 레이어는 예전 그림 그대로). 50종 최종 선택 순위(1순위 20 · 2순위 26 · 3순위 4)도 같은 문서에 있다. **첫 출시는 1순위 20종만, 2·3순위는 이후 업데이트**(2026-12-03 원더 결정, 코드에는 아직 50종).
+- char07~16 완성 그림은 2026-12-03 드라이브 새 그림으로 바꿨다(파츠 레이어는 예전 그림 그대로). 50종 최종 선택 순위(1순위 20 · 2순위 26 · 3순위 4)도 같은 문서에 있다. **첫 출시는 1순위 20종만, 2·3순위는 이후 업데이트**(2026-12-03 원더 결정). 2·3순위 30종은 `CustomCat.LATER_CHARS`에 올라 목록·뽑기·꾸미기 재료에서 빠져 있다 — 아래 표에는 50종이 다 있지만 게임에 보이는 것은 1순위 20종이다. 업데이트 때 그 목록에서 지우면 다시 나온다.
 - 파츠 이름은 `custom_cat.gd`의 옵션 id를 옮긴 것이다.
 
 ### 5.2 꾸미기 파츠
@@ -656,7 +656,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 |---|---|---|
 | 1 | 시작 씬은 `core/scenes/boot.tscn` | `project.godot` `run/main_scene` = `core/scenes/wonderwheel_boot.tscn` (회사 로고 스플래시 → boot) |
 | 2 | "익스포트 프리셋" 절에 Web / Steam / Mobile 3개 | `export_presets.cfg`에 `WebMobile` 포함 4개 (배포 절에는 언급됨) |
-| 3 | "캐릭터 6종", "전원 만렙 약 625장 ≈ 1.6만 골드" (`game_state.gd` 주석도 같음) | 디자인 냥이 50종. 골드 냥이(48종) 전원 만렙은 계산상 4,966장 |
+| 3 | "캐릭터 6종", "전원 만렙 약 625장 ≈ 1.6만 골드" (`game_state.gd` 주석도 같음) | 디자인 냥이 50종 중 출시 20종. 골드 냥이(18종) 전원 만렙은 계산상 1,846장 (미출시 30종까지 다 열면 48종 4,966장) |
 | 4 | `KEYCAP_FRESH_CHANCE`만큼 빈 글자 우선, 나머지는 중복 | 그 상수가 없다. 중복은 나오지 않는다 (`_roll_letter()`) |
 | 5 | 캐릭터 격자 "한 줄 5칸" (한 곳), `CHAR_LEFT_RATIO_V` 0.58 | `CHAR_GRID_COLS` = 4, `CHAR_LEFT_RATIO_V` = 0.55 (`title.gd`) |
 | 6 | "렌더링은 텍스처 없이 `_draw()`로 직접 그림" | 캐릭터 스프라이트·UI 그림은 PNG/SVG 텍스처를 쓴다 (`shared/assets/cats`, `shared/assets/ui`) |

@@ -18,7 +18,8 @@ func _ready() -> void:
 	_check(GameState.is_custom_cat("mycat"), "mycat is the custom slot")
 	_check(not GameState.is_custom_cat("cream"), "design cats are not custom slots")
 	_check(GameState.is_unlocked("mycat"), "mycat is available from the start")
-	_check(GameState.keycap_cats().size() == GameState.CATS.size() - 1,
+	# 미출시 냥이(CustomCat.LATER_CHARS)도 키캡 풀에서 빠진다.
+	_check(GameState.keycap_cats().size() == GameState.CATS.size() - 1 - CustomCat.LATER_CHARS.size(),
 			"mycat is out of the keycap pool")
 	_check(GameState.cat_id_for_char("char01") == "cream", "char01 maps to cream")
 	_check(GameState.cat_id_for_char("custom") == "", "the blank body has no owner")
