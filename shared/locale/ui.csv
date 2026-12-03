@@ -328,10 +328,12 @@ BM_STARTER_DESC,{cans} cans + {gold} gold + ramen costume set. One per player.,�
 BM_STARTER_GOT,The starter pack is yours!,스타터 팩을 받았다냥!,[Ţĥé şţàřţéř þàçķ ïş ÿôüřş! ————————————————————]
 BM_DAYS_LEFT,{n} days left,{n}일 남음,[{n} ðàÿş łéƒţ ——————————]
 BM_VIP,VIP,VIP,[ṼÏÞ ——]
-BM_VIP_DESC,"Ad rewards without ads (same daily limits), {n} cans right away, a VIP frame on your profile. Permanent.",광고 없이 광고 보상 받기(하루 횟수는 같음) + 바로 캔 {n} + 프로필 VIP 테두리. 한 번 사면 계속.,"[Åð řéŵàřðş ŵïţĥôüţ àðş (şàɱé ðàïłÿ łïɱïţş), {n} çàńş řïğĥţ àŵàÿ, à ṼÏÞ ƒřàɱé ôń ÿôüř þřôƒïłé. Þéřɱàńéńţ. ———————————————————————————————————————————————————————————————————————————————————]"
+BM_VIP_DESC,"{d} days of ad rewards without ads (same daily limits), {n} cans right away, {m} cans each day you check in. No auto-renewal.",{d}일 이용권. 광고 없이 광고 보상 받기(하루 횟수 같음) + 바로 캔 {n} + 매일 출석 캔 {m}. 자동 결제 없음.,"[{d} ðàÿş ôƒ àð řéŵàřðş ŵïţĥôüţ àðş (şàɱé ðàïłÿ łïɱïţş), {n} çàńş řïğĥţ àŵàÿ, {m} çàńş éàçĥ ðàÿ ÿôü çĥéçķ ïń. Ńô àüţô-řéńéŵàł. ————————————————————————————————————————————————————————————————————————————————————————————————————]"
+BM_VIP_FIRST,First buy 50% off,첫 결제 50% 할인,[Ƒïřşţ ƀüÿ 50% ôƒƒ —————————————]
+BM_VIP_LAST,Ends today,오늘까지,[Éńðş ţôðàÿ ————————]
 BM_VIP_ON,Active,이용 중,[Åçţïṽé ————]
 BM_VIP_THANKS,You are a VIP now!,이제 VIP다냥!,[Ÿôü àřé à ṼÏÞ ńôŵ! ——————————————]
-BM_VIP_DAILY,VIP daily can +{n},VIP 하루 캔 +{n},[ṼÏÞ ðàïłÿ çàń +{n} ——————————————]
+BM_VIP_DAILY,VIP check-in cans +{n},VIP 출석 캔 +{n},[ṼÏÞ çĥéçķ-ïń çàńş +{n} —————————————————]
 BM_REFUND,"You can cancel a purchase within 7 days if you haven't used the items. Used cans, gold or parts can't be refunded. Minors need a guardian's consent; without it the purchase can be cancelled. Refunds follow the store's policy.","구매 후 7일 안에, 쓰지 않은 상품은 청약철회할 수 있습니다. 이미 쓴 캔·골드·파츠는 철회할 수 없습니다. 미성년자가 법정대리인 동의 없이 결제하면 취소할 수 있습니다. 환불은 스토어 정책을 따릅니다.","[Ÿôü çàń çàńçéł à þüřçĥàşé ŵïţĥïń 7 ðàÿş ïƒ ÿôü ĥàṽéń'ţ üşéð ţĥé ïţéɱş. Üşéð çàńş, ğôłð ôř þàřţş çàń'ţ ƀé řéƒüńðéð. Ṁïńôřş ńééð à ğüàřðïàń'ş çôńşéńţ; ŵïţĥôüţ ïţ ţĥé þüřçĥàşé çàń ƀé çàńçéłłéð. Řéƒüńðş ƒôłłôŵ ţĥé şţôřé'ş þôłïçÿ. ————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————]"
 BM_EXCHANGE_HINT,Trade cans for gold. Exchanges can't be undone.,캔을 골드로 바꾼다. 바꾼 뒤에는 되돌릴 수 없다.,[Ţřàðé çàńş ƒôř ğôłð. Éẋçĥàńğéş çàń'ţ ƀé üńðôńé. —————————————————————————————————————]
 ODDS_BTN,Odds,확률,[Ôððş ———]

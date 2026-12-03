@@ -158,6 +158,8 @@ func _on_daily() -> void:
 ## VIP · 스타터 카드 — 왼쪽 이름과 내용, 오른쪽 가격 버튼.
 func _build_offer(r: Rect2, sku: String) -> void:
 	var vip := sku == Bm.VIP
+	if vip:
+		sku = Bm.vip_sku()  # 첫 결제는 반값 상품
 	var p: Dictionary = Bm.PRODUCTS[sku]
 	var btn_w := 200.0
 	_plate(r, func(ci: Control) -> void:
@@ -165,22 +167,36 @@ func _build_offer(r: Rect2, sku: String) -> void:
 				UiKit.LAVENDER if vip else UiKit.TRAY, 16, 3,
 				Color("b9b1f5") if vip else UiKit.YELLOW_DEEP)
 		var tw := UiKit.text(ci, tr(str(p.name)), Vector2(24.0, 46.0), 32, UiKit.BROWN, true, 0,
-				(r.size.x - btn_w - 60.0) * (1.0 if vip else 0.62))
-		if not vip:
+				(r.size.x - btn_w - 60.0) * 0.62)
+		if not vip or Bm.vip_active() or sku == Bm.VIP_FIRST:
 			var s := tr("BM_DAYS_LEFT").format({"n": Bm.starter_days_left()})
+			if vip:
+				s = _vip_left_text() if Bm.vip_active() else tr("BM_VIP_FIRST")
 			UiKit.pill(ci, s, Vector2(24.0 + tw + 14.0, 18.0), 34.0, UiKit.fit_size(
 					UiKit.font_bold(), s, r.size.x - btn_w - tw - 96.0, 18), UiKit.WHITE, UiKit.RED))
 	var tx := r.position + Vector2(24.0, 60.0)
-	var desc := tr("BM_VIP_DESC").format({"n": int(p.cans)}) if vip else tr(
+	var desc := _vip_desc() if vip else tr(
 			"BM_STARTER_DESC").format({"cans": int(p.cans), "gold": UiKit.commas(int(p.gold))})
 	_text_label(Rect2(tx, Vector2(r.size.x - btn_w - 64.0, r.size.y - 72.0)), desc, 20, UiKit.TEXT)
 	var at := Rect2(r.end - Vector2(btn_w + 20.0, r.size.y / 2.0 + 33.0), Vector2(btn_w, 62.0))
-	if vip and GameState.vip:
+	if vip and Bm.vip_active():
 		var b := _buy_button(at, "")
 		b.text = tr("BM_VIP_ON")
 		b.disabled = true
 	else:
 		_buy_button(at, sku)
+
+
+## VIP 혜택 한 줄 — 기간 · 바로 캔 · 출석 캔.
+func _vip_desc() -> String:
+	return tr("BM_VIP_DESC").format({"d": Bm.VIP_DAYS, "n": int(Bm.PRODUCTS[Bm.VIP].cans),
+			"m": Bm.VIP_DAILY_CANS})
+
+
+## VIP 남은 기간 — "12일 남음", 마지막 날은 "오늘까지".
+func _vip_left_text() -> String:
+	var n := Bm.vip_days_left()
+	return tr("BM_VIP_LAST") if n <= 0 else tr("BM_DAYS_LEFT").format({"n": n})
 
 
 ## 캔 팩 한 장.
@@ -233,7 +249,7 @@ func _on_buy(sku: String) -> void:
 	var ok: bool = await Bm.buy(sku)
 	if not ok:
 		_say(Bm.fail_text(false), true)
-	elif sku == Bm.VIP:
+	elif sku == Bm.VIP or sku == Bm.VIP_FIRST:
 		_say(tr("BM_VIP_THANKS"))
 	elif sku == Bm.STARTER:
 		_say(tr("BM_STARTER_GOT"))

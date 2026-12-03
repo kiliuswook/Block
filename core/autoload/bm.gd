@@ -24,6 +24,9 @@ const DAILY_CANS := 1
 const PACKS: Array[String] = ["cans_10", "cans_55", "cans_120", "cans_260", "cans_700"]
 const STARTER := "starter"
 const VIP := "vip"
+const VIP_FIRST := "vip_first"  # 첫 결제 50% 할인 — 스토어에는 값이 다른 상품으로 따로 올린다
+const VIP_DAYS := 30  # 산 날 다음 날부터 30일 (산 날은 덤)
+const VIP_DAILY_CANS := 10  # 이용 중 매일 출석 캔
 ## krw는 모의 결제의 가격표 — 실제 가격은 스토어(Platform.price_text)가 준다.
 const PRODUCTS := {
 	"cans_10": {"name": "BM_CANS_10", "krw": 1200, "cans": 10, "bonus": 0},
@@ -32,7 +35,8 @@ const PRODUCTS := {
 	"cans_260": {"name": "BM_CANS_260", "krw": 25000, "cans": 200, "bonus": 60},
 	"cans_700": {"name": "BM_CANS_700", "krw": 59000, "cans": 500, "bonus": 200},
 	STARTER: {"name": "BM_STARTER", "krw": 3300, "cans": 40, "gold": 3000},
-	VIP: {"name": "BM_VIP", "krw": 9900, "cans": 30},
+	VIP: {"name": "BM_VIP", "krw": 4900, "cans": 50},
+	VIP_FIRST: {"name": "BM_VIP", "krw": 2450, "cans": 50},
 }
 const STARTER_DAYS := 7
 ## 스타터 팩의 라면 세트 — 히든 파츠 A 줄(a01~a03) 전부.
@@ -118,7 +122,32 @@ func exchange_on() -> bool:
 
 ## VIP 혜택이 통하는가 — 광고가 없는 플랫폼(스팀·웹)에는 자동 적용도 없다.
 func vip_on() -> bool:
-	return GameState.vip and charge_on()
+	return vip_active() and charge_on()
+
+
+## date("YYYY-MM-DD")에서 days일 뒤 날짜.
+func day_after(date: String, days: int) -> String:
+	var t := int(Time.get_unix_time_from_datetime_string(date)) + days * 86400
+	return Time.get_date_string_from_unix_time(t)
+
+
+## VIP 이용 기간 안인가 (마지막 날 포함).
+func vip_active() -> bool:
+	return GameState.vip_until != "" and today() <= GameState.vip_until
+
+
+## VIP가 끝나기까지 남은 날 (마지막 날 = 0, 이용 중이 아니면 -1).
+func vip_days_left() -> int:
+	if not vip_active():
+		return -1
+	var a := Time.get_unix_time_from_datetime_string(today())
+	var b := Time.get_unix_time_from_datetime_string(GameState.vip_until)
+	return roundi((b - a) / 86400.0)
+
+
+## 지금 파는 VIP 상품 — 한 번도 안 샀으면 반값 상품.
+func vip_sku() -> String:
+	return VIP_FIRST if GameState.vip_buys <= 0 else VIP
 
 
 # --- 광고 횟수 -------------------------------------------------------------------
@@ -239,14 +268,14 @@ func claim_daily_can() -> int:
 	return DAILY_CANS
 
 
-## VIP — 그날 첫 타이틀 진입 때 자동. 준 캔 수.
+## VIP 출석 캔 — 이용 중이면 그날 첫 타이틀 진입 때 자동 (산 날은 없다). 준 캔 수.
 func vip_daily_can() -> int:
-	if not vip_on() or ad_left(DAILY_CAN) <= 0:
+	if not vip_on() or GameState.vip_day >= today():
 		return 0
-	_count(DAILY_CAN)
-	GameState.add_cans(DAILY_CANS)
+	GameState.vip_day = today()
+	GameState.add_cans(VIP_DAILY_CANS)
 	changed.emit()
-	return DAILY_CANS
+	return VIP_DAILY_CANS
 
 
 # --- 결제 -----------------------------------------------------------------------
@@ -280,8 +309,8 @@ func starter_days_left() -> int:
 func on_sale(sku: String) -> bool:
 	if not iap_on() or not PRODUCTS.has(sku):
 		return false
-	if sku == VIP:
-		return not GameState.vip
+	if sku == VIP or sku == VIP_FIRST:
+		return not vip_active() and sku == vip_sku()  # 이용 중에는 못 산다 (기간이 끝나면 다시)
 	if sku == STARTER:
 		return not GameState.starter_bought and starter_days_left() > 0
 	return true
@@ -311,8 +340,10 @@ func _grant(sku: String) -> void:
 			GameState.iap_first.append(sku)
 		GameState.add_cans(n)
 		return
-	if sku == VIP:
-		GameState.vip = true
+	if sku == VIP or sku == VIP_FIRST:
+		GameState.vip_until = day_after(today(), VIP_DAYS)
+		GameState.vip_buys += 1
+		GameState.vip_day = today()  # 출석 캔은 다음 날부터
 	elif sku == STARTER:
 		GameState.starter_bought = true
 		GameState.gold += int(p.gold)  # 산 골드는 누적 획득(업적)에 넣지 않는다
@@ -333,20 +364,16 @@ func grant_starter_parts() -> void:
 
 
 ## 구매 복원 — 스토어에 남은 비소모성 구매를 되살린다. 되살린 것이 있으면 참.
-## VIP의 즉시 캔 30은 다시 주지 않는다.
+## 지금은 되살릴 상품이 없다: VIP는 30일 이용권(소모성)이라 기간이 저장에 남는다.
 func restore() -> bool:
 	if busy or not iap_on():
 		return false
 	busy = true
 	changed.emit()
-	var skus: PackedStringArray = await Platform.restore_purchases()
+	await Platform.restore_purchases()
 	busy = false
-	var got := VIP in skus
-	if got and not GameState.vip:
-		GameState.vip = true
-		GameState.save_game()
 	changed.emit()
-	return got
+	return false
 
 
 ## 골드 교환 (결제 아님) — 캔을 골드로. 준 골드 (0 = 캔이 모자란다).

@@ -37,7 +37,7 @@ func _ready() -> void:
 func _run(tag: String) -> void:
 	GameState.gold = 12450
 	GameState.cans = 37
-	GameState.vip = false
+	GameState.vip_until = ""
 	GameState.ad_counts = {}
 	GameState.iap_first = []
 	GameState.starter_bought = false

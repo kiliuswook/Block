@@ -302,7 +302,10 @@ var feature_cat: String = ""
 var gacha_intro_day: String = ""
 var last_daily: String = ""  # date the daily first-run double-gold was claimed
 ## --- 모바일 BM (광고·결제). 판정과 지급은 전부 `Bm`(autoload)이 맡는다 ---
-var vip: bool = false  # VIP를 샀는가 (영구)
+## VIP (30일 이용권) — 판정은 Bm.vip_active(). 구독이 아니라 살 때마다 30일.
+var vip_until: String = ""  # 이용 마지막 날 (로컬 날짜, 이 날까지 포함). "" = 산 적 없음
+var vip_buys: int = 0  # VIP를 산 횟수 — 0이면 첫 결제 50% 할인
+var vip_day: String = ""  # VIP 출석 캔을 마지막으로 받은 날
 var ad_counts: Dictionary = {}  # 오늘 받은 광고 보상 {"day": "2026-12-01", "<자리 id>": n}
 var iap_first: Array = []  # 첫 구매 보너스를 이미 받은 캔 팩 sku
 var starter_bought: bool = false
@@ -469,7 +472,7 @@ func reset_all() -> void:
 	feature_cat = ""
 	last_daily = ""
 	gacha_intro_day = ""
-	# 결제 기록(vip · iap_first · starter_bought · install_day)은 남긴다 — 돈 주고 산 것이고,
+	# 결제 기록(vip_until · vip_buys · iap_first · starter_bought · install_day)은 남긴다 — 돈 주고 산 것이고,
 	# 지우면 첫 구매 2배·스타터를 초기화로 되풀이할 수 있다.
 	ad_counts = {}
 	if starter_bought:
@@ -1341,7 +1344,9 @@ func save_dict() -> Dictionary:
 		"feature_cat": feature_cat,
 		"last_daily": last_daily,
 		"gacha_intro_day": gacha_intro_day,
-		"vip": vip,
+		"vip_until": vip_until,
+		"vip_buys": vip_buys,
+		"vip_day": vip_day,
 		"ad_counts": ad_counts,
 		"iap_first": iap_first,
 		"starter_bought": starter_bought,
@@ -1484,7 +1489,20 @@ func load_game(path := save_path()) -> void:
 		last_daily = str(data.get("last_daily", ""))
 		gacha_intro_day = str(data.get("gacha_intro_day", ""))
 		# 결제 기록은 합친다 — 클라우드에서 받은 세이브가 산 것을 지우지 않게.
-		vip = bool(data.get("vip", false)) or vip
+		var until := str(data.get("vip_until", ""))
+		if until == "" and bool(data.get("vip", false)):
+			# 예전 영구 VIP → 오늘부터 30일 (Bm보다 먼저 읽힐 수 있어 여기서 센다)
+			var bm := get_node_or_null("/root/Bm")
+			var day0v: String = bm.today() if bm != null else Time.get_date_string_from_system()
+			until = Time.get_date_string_from_unix_time(
+					int(Time.get_unix_time_from_datetime_string(day0v)) + 30 * 86400)
+			vip_buys = maxi(vip_buys, 1)
+		if until > vip_until:
+			vip_until = until
+		vip_buys = maxi(vip_buys, int(data.get("vip_buys", 0)))
+		var vday := str(data.get("vip_day", ""))
+		if vday > vip_day:
+			vip_day = vday
 		starter_bought = bool(data.get("starter_bought", false)) or starter_bought
 		var firsts: Variant = data.get("iap_first", [])
 		if firsts is Array:

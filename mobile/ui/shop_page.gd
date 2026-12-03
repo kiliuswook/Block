@@ -221,7 +221,9 @@ func _build_soon(y: float) -> float:
 ## 보라 바탕 + 잉크 테 + 아래 두께, 왼쪽 위 왕관 · 금색 `VIP` · 오른쪽 위 `추천 상품` 리본 ·
 ## 바로 받는 캔 알약 · 혜택 설명 · 카드 폭을 다 쓰는 노란 가격 버튼 (산 뒤에는 `이용 중`).
 func _build_vip_hero(r: Rect2) -> void:
-	var p: Dictionary = Bm.PRODUCTS[Bm.VIP]
+	var sku := Bm.vip_sku()
+	var first := sku == Bm.VIP_FIRST and not Bm.vip_active()
+	var p: Dictionary = Bm.PRODUCTS[sku]
 	var w := r.size.x
 	var face_h := r.size.y - 10.0
 	_plate(r, func(ci: Control) -> void:
@@ -248,7 +250,11 @@ func _build_vip_hero(r: Rect2) -> void:
 		ci.draw_string(f, at, tr(str(p.name)), HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, VIP_GOLD)
 		# 오른쪽 위 리본 + 바로 받는 캔
 		var tag := tr("SHOP_SEC_PICK")
-		var fs := UiKit.fit_size(UiKit.font_bold(), tag, 200.0, 24)
+		if Bm.vip_active():
+			tag = _vip_left_text()
+		elif first:
+			tag = tr("BM_VIP_FIRST")
+		var fs := UiKit.fit_size(UiKit.font_bold(), tag, 300.0, 24)
 		var tw := UiKit.text_width(tag, fs, true) + 36.0
 		UiKit.pill(ci, tag, Vector2(w - 24.0 - tw, 22.0), 46.0, fs, UiKit.WHITE, UiKit.RED, true,
 				18.0, 3)
@@ -262,19 +268,39 @@ func _build_vip_hero(r: Rect2) -> void:
 	var hero: Control = _body.get_child(_body.get_child_count() - 1)
 	_vip_plate = hero
 	_text_label(Rect2(r.position + Vector2(30.0, 156.0), Vector2(w - 60.0, 88.0)),
-			tr("BM_VIP_DESC").format({"n": int(p.cans)}), 24, UiKit.WHITE, true)
+			_vip_desc(), 24, UiKit.WHITE, true)
 	var at := Rect2(r.position + Vector2(26.0, face_h - 26.0 - 8.0 - 72.0), Vector2(w - 52.0, 72.0))
 	var b: Button
-	if GameState.vip:
+	if Bm.vip_active():
 		b = _buy_button(at, "")
 		b.text = tr("BM_VIP_ON")
 		b.disabled = true
 	else:
-		b = _buy_button(at, Bm.VIP)
+		b = _buy_button(at, sku)
 	var was_off := b.disabled
 	UiKit.style_button(b, UiKit.YELLOW, UiKit.YELLOW_DEEP, UiKit.BTN_TEXT, 38, 22, true, 4, 8)
 	b.add_theme_font_override("font", UiKit.font_extra())
 	b.disabled = was_off
+	if first and b.text != "-":
+		_add_old_price(b, Bm.price_text(Bm.VIP))
+
+
+## 첫 결제 할인 — 가격 버튼 왼쪽에 원래 값을 줄 그어 보여 준다.
+func _add_old_price(b: Button, old: String) -> void:
+	if old == "":
+		return
+	var face := Control.new()
+	face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.draw.connect(func() -> void:
+		var pw := UiKit.text_width(b.text, 38, true)
+		var ow := UiKit.text_width(old, 26, true)
+		var x := face.size.x / 2.0 - pw / 2.0 - 22.0 - ow
+		var y := face.size.y / 2.0 + 6.0
+		var col := Color(UiKit.BTN_TEXT, 0.6)
+		UiKit.text(face, old, Vector2(x, y), 26, col, true)
+		face.draw_line(Vector2(x - 4.0, y - 10.0), Vector2(x + ow + 4.0, y - 10.0), UiKit.RED, 4.0))
+	b.add_child(face)
 
 
 ## 왕관 — 금색 몸 + 잉크 테 + 보석 셋.

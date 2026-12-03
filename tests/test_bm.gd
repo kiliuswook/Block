@@ -42,7 +42,9 @@ func _reset() -> void:
 	Bm.debug_day = "2026-12-01"
 	GameState.gold = 0
 	GameState.cans = 0
-	GameState.vip = false
+	GameState.vip_until = ""
+	GameState.vip_buys = 0
+	GameState.vip_day = ""
 	GameState.ad_counts = {}
 	GameState.iap_first = []
 	GameState.starter_bought = false
@@ -58,7 +60,7 @@ func _reset() -> void:
 func _test_generic() -> void:
 	Platform.impl = PlatformBase.new()
 	_reset()
-	GameState.vip = true
+	GameState.vip_until = "2099-01-01"
 	_chk(not Bm.charge_on() and not Bm.gold2x_ok(100) and not Bm.on_sale("cans_10"),
 			"기본 플랫폼에서는 광고·결제가 꺼져 있다")
 	_chk(Bm.vip_gold2x(100) == 0 and Bm.vip_daily_can() == 0,
@@ -89,15 +91,16 @@ func _test_showcase() -> void:
 	Bm.web_force = 1
 	_chk(Bm.showcase() == (Bm.WEB_PREVIEW == "show"), "평소 웹: 보여 주기 모드")
 	if Bm.WEB_PREVIEW == "show":
-		_chk(Bm.ads_on() and Bm.iap_on() and Bm.on_sale(Bm.VIP) and Bm.on_sale("cans_10")
+		_chk(Bm.ads_on() and Bm.iap_on() and Bm.on_sale(Bm.VIP_FIRST) and Bm.on_sale("cans_10")
 				and Bm.offered(Bm.DAILY_CAN) and Bm.ad_ready(Bm.FREE_GACHA),
 				"평소 웹: 광고 보기·VIP·캔 팩이 보인다")
-		_chk(Bm.price_text(Bm.VIP) == "₩9,900", "평소 웹: 가격표가 보인다")
-		_chk(not await Bm.buy(Bm.VIP) and not await Bm.buy("cans_10")
+		_chk(Bm.price_text(Bm.VIP) == "₩4,900" and Bm.price_text(Bm.VIP_FIRST) == "₩2,450",
+				"평소 웹: 가격표가 보인다")
+		_chk(not await Bm.buy(Bm.VIP_FIRST) and not await Bm.buy("cans_10")
 				and await Bm.claim_daily_can() == 0 and await Bm.claim_gold2x(100) == 0
 				and (await Bm.claim_free_gacha()).is_empty(),
 				"평소 웹: 눌러도 아무것도 받지 못한다")
-		_chk(GameState.cans == 0 and GameState.gold == 0 and not GameState.vip
+		_chk(GameState.cans == 0 and GameState.gold == 0 and not Bm.vip_active()
 				and GameState.ad_counts.is_empty(), "평소 웹: 재화·VIP·광고 횟수 그대로")
 		_chk(Bm.fail_text(true) == tr("BM_APP_ONLY") and Bm.fail_text(false) == tr("BM_APP_ONLY"),
 				"평소 웹: 앱 안내 문구")
@@ -110,7 +113,7 @@ func _test_showcase() -> void:
 		_chk(await Bm.buy("cans_10") and GameState.cans == 30, "웹 체험: 두 번째는 1배")
 		_chk(await Bm.claim_daily_can() == 1 and await Bm.claim_daily_can() == 0,
 				"웹 체험: 하루 캔은 하루 1번")
-		_chk(await Bm.buy(Bm.VIP) and GameState.vip and Bm.vip_on(), "웹 체험: VIP")
+		_chk(await Bm.buy(Bm.vip_sku()) and Bm.vip_active() and Bm.vip_on(), "웹 체험: VIP")
 		_impl.mock = false
 		_reset()
 		_impl.mock = false
@@ -255,14 +258,19 @@ func _test_fail() -> void:
 
 func _test_vip_auto() -> void:
 	_reset()
-	GameState.vip = true
+	GameState.vip_until = "2099-01-01"
 	_impl.mock_ready = false  # VIP는 광고를 기다리지 않는다
 	_chk(Bm.vip_gold2x(40) == 0, "VIP도 정산 50 미만은 2배가 없다")
 	for i in 8:
 		Bm.vip_gold2x(100)
 	_chk(GameState.gold == 800 and Bm.vip_gold2x(100) == 0, "VIP 골드 2배도 하루 8번")
 	_chk(Bm.vip_levelup2x(120) == 120, "VIP 레벨업 2배 자동")
-	_chk(Bm.vip_daily_can() == 1 and Bm.vip_daily_can() == 0, "VIP 하루 캔은 자동으로 한 번")
+	_chk(Bm.vip_daily_can() == 10 and Bm.vip_daily_can() == 0 and GameState.cans == 10,
+			"VIP 출석 캔 10은 하루 한 번")
+	Bm.debug_day = "2026-12-02"
+	_chk(Bm.vip_daily_can() == 10 and GameState.cans == 20, "다음 날 다시 출석 캔")
+	Bm.debug_day = "2026-12-01"
+	GameState.cans = 0
 	for i in 3:
 		_chk((await Bm.claim_free_gacha()).size() == 1, "VIP 무료 뽑기 %d" % (i + 1))
 	_chk((await Bm.claim_free_gacha()).is_empty(), "VIP 무료 뽑기도 하루 3번")
@@ -303,12 +311,32 @@ func _test_starter() -> void:
 
 func _test_vip_buy() -> void:
 	_reset()
-	_chk(await Bm.buy("vip") and GameState.vip and GameState.cans == 30, "VIP = 즉시 캔 30")
-	_chk(not Bm.on_sale("vip"), "VIP는 한 번만 판다")
-	GameState.vip = false
+	_chk(Platform.price_text("vip") == "₩4,900" and Platform.price_text("vip_first") == "₩2,450",
+			"VIP ₩4,900 · 첫 결제 반값 ₩2,450")
+	_chk(Bm.vip_sku() == "vip_first" and Bm.on_sale("vip_first") and not Bm.on_sale("vip"),
+			"첫 결제는 반값 상품만 판다")
+	_chk(await Bm.buy("vip_first") and Bm.vip_active() and GameState.cans == 50,
+			"VIP = 바로 캔 50")
+	_chk(GameState.vip_until == "2026-12-31" and Bm.vip_days_left() == 30, "산 날부터 30일")
+	_chk(not Bm.on_sale("vip") and not Bm.on_sale("vip_first") and not await Bm.buy("vip"),
+			"이용 중에는 다시 못 산다")
+	_chk(Bm.vip_daily_can() == 0, "산 날은 출석 캔이 없다")
+	Bm.debug_day = "2026-12-02"
+	_chk(Bm.vip_daily_can() == 10 and Bm.vip_daily_can() == 0 and GameState.cans == 60,
+			"다음 날부터 매일 출석 캔 10")
+	Bm.debug_day = "2026-12-31"
+	_chk(Bm.vip_active() and Bm.vip_days_left() == 0 and Bm.vip_daily_can() == 10,
+			"마지막 날까지 이용 · 출석")
+	Bm.debug_day = "2027-01-01"
+	_chk(not Bm.vip_active() and not Bm.vip_on() and Bm.vip_daily_can() == 0
+			and Bm.vip_gold2x(100) == 0, "30일이 지나면 혜택이 끝난다")
+	_chk(Bm.vip_sku() == "vip" and Bm.on_sale("vip") and not Bm.on_sale("vip_first"),
+			"두 번째부터는 제값 상품")
 	GameState.cans = 0
-	_chk(await Bm.restore() and GameState.vip and GameState.cans == 0,
-			"복원은 VIP만 되살리고 캔은 다시 안 준다")
+	_chk(await Bm.buy("vip") and GameState.cans == 50 and GameState.vip_until == "2027-01-31"
+			and GameState.vip_buys == 2, "기간이 끝나면 다시 살 수 있다")
+	_chk(not await Bm.restore(), "VIP는 이용권이라 복원 대상이 아니다")
+	Bm.debug_day = "2026-12-01"
 
 
 func _test_exchange() -> void:
@@ -324,14 +352,14 @@ func _test_exchange() -> void:
 ## 게임 초기화 — 지갑·광고 횟수는 지우고 결제 기록은 남긴다.
 func _test_reset() -> void:
 	_reset()
-	GameState.vip = true
+	GameState.vip_until = "2099-01-01"
 	GameState.starter_bought = true
 	GameState.iap_first = ["cans_10"]
 	GameState.cans = 5
 	GameState.ad_counts = {"day": "2026-12-01", "gold2x": 3}
 	GameState.reset_all()
 	_chk(GameState.cans == 0 and GameState.ad_counts.is_empty(), "초기화가 지갑·횟수를 지운다")
-	_chk(GameState.vip and GameState.starter_bought and "cans_10" in GameState.iap_first
+	_chk(Bm.vip_active() and GameState.starter_bought and "cans_10" in GameState.iap_first
 			and GameState.install_day == "2026-12-01", "결제 기록은 초기화에도 남는다")
 	_chk(GameState.part_owned("hold", _opt("hold", "ramen")), "산 라면 세트도 남는다")
 
@@ -339,7 +367,7 @@ func _test_reset() -> void:
 ## save_dict → JSON 파일 → load_game() 왕복 (임시 파일).
 func _test_roundtrip() -> void:
 	_reset()
-	GameState.vip = true
+	GameState.vip_until = "2099-01-01"
 	GameState.ad_counts = {"day": "2026-12-01", "gold2x": 3, "daily_can": 1}
 	GameState.iap_first = ["cans_10", "cans_700"]
 	GameState.starter_bought = true
@@ -349,19 +377,25 @@ func _test_roundtrip() -> void:
 	_reset()
 	GameState.install_day = ""
 	GameState.load_game(TMP_SAVE)
-	_chk(GameState.vip and GameState.starter_bought, "vip·스타터 왕복")
+	_chk(Bm.vip_active() and GameState.vip_until == "2099-01-01" and GameState.starter_bought,
+			"vip·스타터 왕복")
 	_chk(Bm.ad_used("gold2x") == 3 and Bm.ad_left("daily_can") == 0, "광고 횟수 왕복")
 	_chk(GameState.iap_first == ["cans_10", "cans_700"], "첫 구매 기록 왕복")
 	_chk(GameState.install_day == "2026-11-20", "설치일 왕복")
 	# 클라우드에서 산 적 없는 세이브가 내려와도 구매는 남는다.
 	var other: Dictionary = JSON.parse_string(text)
-	other["vip"] = false
+	other["vip_until"] = ""
 	other["iap_first"] = []
 	other["install_day"] = "2026-12-01"
 	_write(JSON.stringify(other))
 	GameState.load_game(TMP_SAVE)
-	_chk(GameState.vip and GameState.iap_first.size() == 2
+	_chk(Bm.vip_active() and GameState.iap_first.size() == 2
 			and GameState.install_day == "2026-11-20", "내려받은 세이브가 구매를 지우지 않는다")
+	# 예전 영구 VIP 세이브 → 오늘부터 30일.
+	_reset()
+	_write(JSON.stringify({"vip": true}))
+	GameState.load_game(TMP_SAVE)
+	_chk(GameState.vip_until == "2026-12-31" and GameState.vip_buys == 1, "예전 VIP는 30일로 바뀐다")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_SAVE))
 
 
@@ -385,7 +419,7 @@ func _test_run_award() -> void:
 	var a: Dictionary = m._award_run_rewards()
 	_chk(int(a.base) == 100 and int(a.gold) == 200 and not a.vip2x and GameState.gold == 200,
 			"하루 첫 판 2배 (VIP 아님)")
-	GameState.vip = true
+	GameState.vip_until = "2099-01-01"
 	GameState.gold = 0
 	GameState.last_daily = ""
 	m.gold_awarded = 0
@@ -442,7 +476,7 @@ func _test_popup() -> void:
 	pop.close()
 	pop.open("S", false, "g", "", "x", {"gold": 30, "gold_from": 0, "xp": 0, "xp_from": 0, "base": 30})
 	_chk(not pop._gold2x_btn.visible, "정산 50 미만은 버튼이 없다")
-	GameState.vip = true
+	GameState.vip_until = "2099-01-01"
 	pop.open("S", false, "g", "", "x", {"gold": 200, "gold_from": 0, "xp": 0, "xp_from": 0,
 			"base": 100, "vip2x": true})
 	_chk(pop._gold2x_btn.visible and pop._gold2x_btn.disabled, "VIP는 자동 적용 표시만")
@@ -528,10 +562,10 @@ func _test_title() -> void:
 	await _test_mobile_shop()
 	# VIP — 타이틀 진입 때 하루 캔.
 	_reset()
-	GameState.vip = true
+	GameState.vip_until = "2099-01-01"
 	var t2: Node = load("res://core/scenes/title.tscn").instantiate()
 	add_child(t2)
-	_chk(GameState.cans == 1, "VIP는 타이틀 진입 때 하루 캔")
+	_chk(GameState.cans == 10, "VIP는 타이틀 진입 때 출석 캔 10")
 	t2.queue_free()
 	await get_tree().process_frame
 

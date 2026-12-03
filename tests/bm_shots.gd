@@ -54,7 +54,7 @@ func _fit(sz: Vector2i) -> void:
 func _reset() -> void:
 	GameState.gold = 12450
 	GameState.cans = 37
-	GameState.vip = false
+	GameState.vip_until = ""
 	GameState.ad_counts = {}
 	GameState.iap_first = []
 	GameState.starter_bought = false
@@ -103,14 +103,14 @@ func _run() -> void:
 	_impl.mock_ready = false
 	await _shot(m, "result_wait", func(i: Node) -> void: _death(i, rw.duplicate()))
 	_reset()
-	GameState.vip = true
+	GameState.vip_until = "2099-01-01"
 	await _shot(m, "result_vip", func(i: Node) -> void:
 			_death(i, {"gold": 261, "gold_from": 12189, "xp": 0, "xp_from": 30, "base": 87,
 					"vip2x": true}))
 	_reset()
 	await _shot(m, "levelup", func(i: Node) -> void: _death(i, rw.duplicate(), true))
 	_reset()
-	GameState.vip = true
+	GameState.vip_until = "2099-01-01"
 	await _shot(m, "levelup_vip", func(i: Node) -> void:
 			var r := rw.duplicate()
 			r.merge({"lv2x": true, "vip2x": true})
@@ -143,7 +143,7 @@ func _run() -> void:
 			i._charge.open(1)
 			i._charge._say(tr("BM_GOT_GOLD").format({"n": "800"})))
 	_reset()
-	GameState.vip = true
+	GameState.vip_until = "2099-01-01"
 	GameState.starter_bought = true
 	GameState.iap_first = ["cans_10", "cans_55", "cans_120", "cans_260", "cans_700"]
 	GameState.ad_counts = {"day": Bm.today(), "daily_can": 1, "free_gacha": 3}
