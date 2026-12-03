@@ -371,7 +371,9 @@ func _draw_card() -> void:
 	UiKit.round_rect(ci, fill, UiKit.GAUGE, 8)
 
 
-## 아바타 — 회색 원 안에 대표 캐릭터(★) 얼굴 (키캡과 같은 얼굴 컷).
+## 아바타 — 회색 원 안에 대표 캐릭터(★)를 지금 단계 모습 그대로 통째로 세운다.
+## (예전에는 1단계 그림에서 얼굴 네모만 오려 붙여서, 원 밖으로 잘린 면이 삐져나오고
+##  머리띠·모자 같은 단계 파츠도 빠졌다.)
 func _draw_avatar(ci: CanvasItem, badge: Rect2) -> void:
 	var c := badge.get_center()
 	var r := badge.size.x / 2.0
@@ -382,18 +384,8 @@ func _draw_avatar(ci: CanvasItem, badge: Rect2) -> void:
 
 func _draw_avatar_face(ci: CanvasItem, badge: Rect2, c: Vector2) -> void:
 	var cat_id := GameState.featured_cat()
-	var char_id := str(GameState.get_cat(cat_id).get("char", ""))
-	var t: Texture2D = CatSprite.face_texture(char_id) if char_id != "" else null
-	if t != null:
-		var src: Rect2 = CatSprite.face_rect(char_id)
-		var fw := badge.size.x * 0.8
-		var fh := fw * src.size.y / src.size.x
-		ci.draw_texture_rect_region(t, Rect2(
-				Vector2(c.x - fw / 2.0, c.y - fh * 0.46), Vector2(fw, fh)), src)
-		return
-	# 시트 그림이 없는 냥이(나만의 캐릭터 등)는 코드 렌더를 작게 그린다.
 	Player.paint_cat(ci, c + Vector2(0.0, badge.size.y * 0.06),
-			badge.size.x * 0.46, 0.0, true, false, GameState.cat_skin(cat_id))
+			badge.size.x * 0.5, 0.0, true, false, GameState.cat_skin(cat_id))
 
 
 # --- 재화 알약 ------------------------------------------------------------------
