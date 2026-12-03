@@ -339,7 +339,13 @@ ODDS_TITLE,Draw odds,뽑기 확률,[Ðřàŵ ôððş ———————]
 ODDS_SUMMARY,"{n} cats can come out now, 1/{n} each","지금 나올 수 있는 냥이 {n}종, 각 1/{n}","[{n} çàţş çàń çôɱé ôüţ ńôŵ, 1/{n} éàçĥ —————————————————————————————]"
 ODDS_LETTERS,"{n} empty letters, 1/{n} each","빈 글자 {n}개, 각 1/{n}","[{n} éɱþţÿ łéţţéřş, 1/{n} éàçĥ ———————————————————————]"
 ODDS_NOTE,"The letter is picked evenly from that cat's empty letters. When drawing several at once, the odds are recalculated for every capsule.",글자는 그 냥이의 빈 글자 중에서 균등하게 나옵니다. 여러 장을 뽑으면 한 장마다 다시 계산합니다.,"[Ţĥé łéţţéř ïş þïçķéð éṽéńłÿ ƒřôɱ ţĥàţ çàţ'ş éɱþţÿ łéţţéřş. Ŵĥéń ðřàŵïńğ şéṽéřàł àţ ôńçé, ţĥé ôððş àřé řéçàłçüłàţéð ƒôř éṽéřÿ çàþşüłé. ——————————————————————————————————————————————————————————————————————————————————————————————————————————]"
-ODDS_EMPTY,Nothing can come out right now. Choose cats first.,지금 나올 수 있는 냥이가 없습니다. 냥이를 먼저 고르세요.,[Ńôţĥïńğ çàń çôɱé ôüţ řïğĥţ ńôŵ. Çĥôôşé çàţş ƒïřşţ. ————————————————————————————————————————]
+ODDS_EMPTY,Nothing can come out right now.,지금 나올 수 있는 냥이가 없습니다.,[Ńôţĥïńğ çàń çôɱé ôüţ řïğĥţ ńôŵ. ————————————————————————]
+ODDS_PICKUP,"This week's pick cat {p}%, the other cats share {q}%","이번 주 픽업 냥이 {p}%, 나머지 냥이가 {q}%를 나눠 갖습니다","[Ţĥïş ŵééķ'ş þïçķ çàţ {p}%, ţĥé ôţĥéř çàţş şĥàřé {q}% —————————————————————————————————————————]"
+SHOP_PICKUP_NOW,This week's pick,이번 주 픽업,[Ţĥïş ŵééķ'ş þïçķ ————————————]
+SHOP_PICKUP_NEXT,Next week,다음 주,[Ńéẋţ ŵééķ ———————]
+SHOP_PICKUP_RATE,{p}% chance,확률 {p}%,[{p}% çĥàńçé ————————]
+SHOP_PICKUP_IN,in {t},{t} 뒤,[ïń {t} ————]
+SHOP_PICKUP_DONE,All collected!,다 모았다냥!,[Åłł çôłłéçţéð! ———————————]
 SET_RESTORE,Restore purchases,구매 복원,[Řéşţôřé þüřçĥàşéş —————————————]
 SET_RESTORING,Checking...,확인 중...,[Çĥéçķïńğ... ————————]
 SET_RESTORED,Purchases restored,구매를 되살렸다냥,[Þüřçĥàşéş řéşţôřéð ——————————————]

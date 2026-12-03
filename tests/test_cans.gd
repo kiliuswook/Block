@@ -4,7 +4,8 @@ extends Node
 ##
 ## 확인하는 규칙:
 ##  · 캔은 주간 랭킹 보상으로만 들어온다 (1위 10캔 ~ 100위 1캔, 그 밖 0).
-##  · 유니크 냥이의 키캡은 캔 뽑기에서만 나온다 (골드 풀에는 없다).
+##  · 유니크 냥이의 키캡은 일반(골드) 뽑기에는 없다 — 캔 뽑기(보류)나 자기 주 픽업으로만.
+##  · 선택 뽑기는 이번 주 픽업 냥이가 KEYCAP_PICKUP_RATE 확률로 나온다.
 ##  · 유니크 파츠는 캔으로만 산다 (골드 지갑은 건드리지 않는다).
 ## 세이브는 읽기만 한다 (save_enabled = false).
 
@@ -58,11 +59,34 @@ func _ready() -> void:
 	GameState.gacha_can_pick = ""
 	_check(GameState.gacha_pool(GameState.GACHA_CAN).is_empty(),
 			"안 걸어 두면 캔 뽑기는 돌지 않는다")
-	# 유니크 냥이는 골드 선택 뽑기에도 걸리지 않는다.
-	GameState.gacha_pick = [uid]
-	_check(GameState.gacha_pool(GameState.GACHA_PICK).is_empty(),
-			"유니크 냥이는 골드 선택 뽑기 풀에 들어가지 않는다")
-	GameState.gacha_pick = []
+	# --- 선택 뽑기 = 이번 주 픽업 냥이 (2026-12-03) -------------------------------
+	var rot := GameState.pickup_rotation()
+	_check(rot.size() == GameState.keycap_cats().size(), "픽업 순서에 나온 냥이가 다 있다")
+	_check(rot == GameState.pickup_rotation(), "픽업 순서는 늘 같다 (모두에게 같은 주 같은 냥이)")
+	_check(uid in rot, "유니크 냥이도 자기 주에는 픽업으로 나온다")
+	var now_id := GameState.pickup_cat()
+	_check(now_id != "" and now_id != GameState.pickup_cat(1), "다음 주 냥이는 이번 주와 다르다")
+	_check(GameState.pickup_cat(rot.size()) == now_id, "한 바퀴 돌면 다시 같은 냥이")
+	var caps_pick: Dictionary = GameState.keycaps.duplicate(true)
+	GameState.keycaps = {}
+	var ppool := GameState.gacha_pool(GameState.GACHA_PICK)
+	_check(not ppool.is_empty() and ppool[0] == now_id, "선택 뽑기 풀 맨 앞은 픽업 냥이")
+	var sum := 0.0
+	for id: String in ppool:
+		sum += GameState.gacha_odds(id, GameState.GACHA_PICK)
+	_check(absf(sum - 1.0) < 0.0001, "선택 뽑기 확률의 합은 100%")
+	_check(is_equal_approx(GameState.gacha_odds(now_id, GameState.GACHA_PICK),
+			GameState.KEYCAP_PICKUP_RATE), "픽업 냥이 확률 = KEYCAP_PICKUP_RATE")
+	var gold_keep := GameState.gold
+	var hits := 0
+	for i in 60:
+		GameState.gold = 99999
+		var one := GameState.draw_keycaps(1, GameState.GACHA_PICK)
+		if one.size() == 1 and str(one[0].cat) == now_id:
+			hits += 1
+	_check(hits >= 36, "선택 뽑기 60장 중 픽업 냥이가 대부분 (%d장)" % hits)
+	GameState.gold = gold_keep
+	GameState.keycaps = caps_pick
 
 	# --- 뽑기 값 ---------------------------------------------------------------
 	_check(GameState.keycap_price(1, GameState.GACHA_CAN)

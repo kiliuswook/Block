@@ -128,6 +128,9 @@ var _fall_seen := 0
 var _pull_toast: Array = []  # 연출이 끝난 뒤에 띄울 한 줄 [문구, 색]
 var _gacha_n: Array[int] = [1, 1, 1]  # 열마다 뽑을 개수 [랜덤, 선택, 캔]
 var _gacha_tab := 0  # 세로 화면에서 펼친 열
+## 상점에 서는 뽑기 열 수 — 일반·선택 (고급 캔 뽑기는 2026-12-03에 뺐다).
+const GACHA_COLS := 2
+var _gacha_week: Control  # 선택 열의 이번 주·다음 주 픽업 판
 var _gacha_tabs: Array[Button] = []
 var _gacha_tray: Control
 var _gacha_pick_ui: Control
@@ -775,8 +778,9 @@ func _unhandled_input(event: InputEvent) -> void:
 # --- 상점 (캡슐 뽑기) ---------------------------------------------------------
 
 
-## 상점 페이지 (피그마 `상점`) — 흰 카드 셋이 나란히: 일반(골드) · 선택(골드) · 고급(캔).
-## 카드 하나 = 기계 판(기계 그림 + 캡슐 묶음) · (선택) 걸어 둔 냥이 캡슐 줄 + 고르기 버튼 ·
+## 상점 페이지 (피그마 `상점`) — 흰 카드 둘이 나란히: 일반(골드) · 선택(골드).
+## 고급(캔) 열은 2026-12-03에 뺐다 — GACHA_CAN 코드는 남아 있지만 열을 짓지 않는다.
+## 카드 하나 = 기계 판(기계 그림 + 캡슐 묶음) · (선택) 이번 주·다음 주 픽업 냥이 ·
 ## 개수 스테퍼 · 초록 뽑기 버튼(값 알약). 세로 화면은 탭으로 한 장씩 크게.
 func _build_gacha() -> void:
 	_gacha = _make_page(func() -> void: _close_gacha())
@@ -790,14 +794,14 @@ func _build_gacha() -> void:
 		UiKit.label(head, UiKit.fit_size(UiKit.font_bold(), head.text, head.size.x, 54),
 				UiKit.BROWN, true)
 		_gacha.add_child(head)
-	var cols := 3
+	var cols := GACHA_COLS
 	var top := SHOP_TOP + _page_drop()
 	if vh > vw:
 		var tab_w := (vw - PAGE_MARGIN * 2.0 - 16.0 * (cols - 1)) / cols
 		top = PAGE_HEAD_H + _page_drop()
 		for i in cols:
 			var tab := Button.new()
-			tab.text = tr(["SHOP_GACHA_RANDOM", "SHOP_GACHA_PICK", "SHOP_GACHA_CAN"][i])
+			tab.text = tr(["SHOP_GACHA_RANDOM", "SHOP_GACHA_PICK"][i])
 			tab.position = Vector2(PAGE_MARGIN + i * (tab_w + 16.0), top)
 			tab.size = Vector2(tab_w, SHOP_TAB_H)
 			tab.pressed.connect(func() -> void:
@@ -823,8 +827,6 @@ func _build_gacha() -> void:
 		for i in cols:
 			_build_gacha_col(_gacha, i,
 					Vector2(x0 + i * (SHOP_COL.x + SHOP_COL_GAP) * s, top), s)
-	_build_gacha_pick_ui(false)
-	_build_gacha_pick_ui(true)
 	_build_gacha_result()
 	_build_unlock_pop()
 	_build_gacha_show()
@@ -833,6 +835,7 @@ func _build_gacha() -> void:
 
 ## 세로 화면 — 탭을 누르면 그 열 카드만 보인다.
 func _set_gacha_tab(i: int) -> void:
+	i = clampi(i, 0, GACHA_COLS - 1)
 	if i != _gacha_tab:
 		_gacha_rigs[i].kick(0.45)
 	_gacha_tab = i
@@ -886,25 +889,14 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 			_open_gacha_can())
 		col.add_child(pick_b)
 	if mode == GameState.GACHA_PICK:
-		# 걸어 둔 냥이 캡슐 줄 + "캐릭터 N종 선택" (피그마 Frame 100: 폭 508, 판 아래 10).
-		var box := Rect2(area.position.x + 17.0, area.position.y + SHOP_PICK_PANEL_H + 10.0,
-				508.0, area.size.y - SHOP_PICK_PANEL_H - 10.0)
-		var chips := Control.new()
-		chips.position = box.position + Vector2(0.0, 10.0)
-		chips.size = Vector2(box.size.x, 81.8)
-		chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		chips.draw.connect(func() -> void: _draw_gacha_pick_row(chips))
-		col.add_child(chips)
-		var set_btn := Button.new()
-		set_btn.text = tr("SHOP_GACHA_PICK_SET").format({"n": GameState.KEYCAP_PICK_SIZE})
-		set_btn.size = Vector2(220.0, 57.0)
-		set_btn.position = box.position + Vector2((box.size.x - 220.0) / 2.0, 99.8)
-		UiKit.style_button(set_btn, UiKit.WHITE, Color("747474"), Color.BLACK, 25, 16,
-				true, 3, 7)
-		set_btn.pressed.connect(func() -> void:
-			Sfx.play("click")
-			_open_gacha_pick())
-		col.add_child(set_btn)
+		# 이번 주 픽업 냥이 + 다음 주 냥이 (기계 판 아래 자리, 플레이어가 고르지 않는다).
+		var week := Control.new()
+		week.position = Vector2(area.position.x + 17.0, area.position.y + SHOP_PICK_PANEL_H + 10.0)
+		week.size = Vector2(508.0, area.size.y - SHOP_PICK_PANEL_H - 10.0)
+		_gacha_week = week
+		week.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		week.draw.connect(func() -> void: _draw_gacha_week(week))
+		col.add_child(week)
 	# 개수 스테퍼 (피그마 btn_combo) — [최소|◀  n  ▶|최대]가 한 줄로 이어 붙는다.
 	var side := 100.0
 	var qty := 211.0
@@ -1096,27 +1088,46 @@ func _update_gacha_hover() -> void:
 		(c.panel as Control).queue_redraw()
 
 
-## 선택 열의 걸어 둔 냥이 줄 — 투명 뚜껑 + 냥이 얼굴 + 빨간 아래통 (피그마 Group 22~27).
-func _draw_gacha_pick_row(ci: Control) -> void:
-	var slots: int = GameState.KEYCAP_PICK_SIZE
-	var w := 80.63
-	var gap := 8.0
-	var x0 := (ci.size.x - (w * slots + gap * (slots - 1))) / 2.0
-	for i in slots:
-		var id := ""
-		if i < GameState.gacha_pick.size():
-			id = str(GameState.gacha_pick[i])
-		var o := Vector2(x0 + i * (w + gap), 0.0)
-		var tint := Color.WHITE if id != "" else Color(1, 1, 1, 0.35)
-		UiKit.draw_tex(ci, "capsule_lid.png", Rect2(o, Vector2(w, 53.31)), tint)
-		if id != "":
-			# 피그마는 캡슐 안에 냥이 한 마리(40×48)가 통째로 앉아 있다.
-			var fit := _fit_cat(Rect2(o + Vector2(18.0, 10.0), Vector2(45.0, 52.0)))
-			Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false, GameState.cat_skin(id))
-		UiKit.draw_tex(ci, "capsule_bot_red.png", Rect2(o + Vector2(0.0, 43.23),
-				Vector2(w, 38.57)), tint)
-		if id == "":
-			UiKit.text(ci, "?", o + Vector2(w / 2.0, 44.0), 28, Color(TEXT, 0.4), true, 1)
+## 선택 열의 픽업 냥이 판 — 왼쪽 큰 노란 카드 = 이번 주(냥이 · 이름 · 확률 · 키캡 진행),
+## 오른쪽 작은 회색 카드 = 다음 주(냥이 · 이름 · 바뀌기까지 남은 시간).
+func _draw_gacha_week(ci: Control) -> void:
+	var h := ci.size.y
+	var gap := 12.0
+	var now_w := (ci.size.x - gap) * 0.62
+	var now_r := Rect2(0.0, 0.0, now_w, h)
+	var next_r := Rect2(now_w + gap, 0.0, ci.size.x - now_w - gap, h)
+	var now_id := GameState.pickup_cat()
+	var next_id := GameState.pickup_cat(1)
+	UiKit.round_rect(ci, now_r, Color("ffcd03"), 16)
+	UiKit.round_rect(ci, next_r, Color("eeeeee"), 16)
+	if now_id != "":
+		var side := h - 34.0
+		var cat_r := Rect2(now_r.position + Vector2(10.0, 22.0), Vector2(side, side))
+		var fit := _fit_cat(cat_r)
+		Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false, GameState.cat_skin(now_id))
+		var tx := cat_r.end.x + 10.0
+		var tw := now_r.end.x - tx - 12.0
+		UiKit.text(ci, tr("SHOP_PICKUP_NOW"), Vector2(tx, 34.0), 20, Color("4e3f00"), true, 0, tw)
+		UiKit.text(ci, tr(str(GameState.get_cat(now_id).name)), Vector2(tx, 74.0), 32, INK,
+				true, 0, tw)
+		var done: bool = not GameState.can_pick_gacha(now_id)
+		var line := tr("SHOP_PICKUP_DONE") if done else tr("SHOP_PICKUP_RATE").format(
+				{"p": int(round(GameState.KEYCAP_PICKUP_RATE * 100.0))})
+		UiKit.text(ci, line, Vector2(tx, 110.0), 22, Color("4e3f00"), true, 0, tw)
+		if not done:
+			UiKit.text(ci, "%d/26" % GameState.keycap_ring(now_id), Vector2(tx, 144.0), 20,
+					Color(INK, 0.7), true, 0, tw)
+	UiKit.text(ci, tr("SHOP_PICKUP_NEXT"), Vector2(next_r.get_center().x, 30.0), 19,
+			Color("555555"), true, 1, next_r.size.x - 16.0)
+	if next_id != "":
+		var cat_r2 := Rect2(next_r.position.x + (next_r.size.x - 84.0) / 2.0, 40.0, 84.0, 78.0)
+		var fit2 := _fit_cat(cat_r2)
+		Player.paint_cat(ci, fit2[1], fit2[0], 0.0, true, false, GameState.cat_skin(next_id))
+		UiKit.text(ci, tr(str(GameState.get_cat(next_id).name)),
+				Vector2(next_r.get_center().x, 138.0), 20, INK, true, 1, next_r.size.x - 16.0)
+	UiKit.text(ci, tr("SHOP_PICKUP_IN").format({"t": Ranks.week_remaining_text()}),
+			Vector2(next_r.get_center().x, h - 10.0), 16, Color("777777"), false, 1,
+			next_r.size.x - 16.0)
 
 
 ## 뽑기 버튼 얼굴 — "일반 뽑기" + 반투명 검은 값 알약(코인/캔 + 값). 재화가 모자라면 값이 붉다.
@@ -1396,23 +1407,31 @@ func _draw_pick_card_body(ci: Control, r: Rect2, id: String, chosen: bool,
 
 
 func _open_gacha_pick() -> void:
+	if _gacha_pick_ui == null:  # 상점에서 고르기 창을 뺐다 (2026-12-03)
+		return
 	_raise(_gacha_pick_ui)
 	_refresh_gacha()
 	_gacha_pick_ui.visible = true
 
 
 func _close_gacha_pick() -> void:
+	if _gacha_pick_ui == null:  # 상점에서 고르기 창을 뺐다 (2026-12-03)
+		return
 	_gacha_pick_ui.visible = false
 	_refresh_gacha()
 
 
 func _open_gacha_can() -> void:
+	if _gacha_can_ui == null:  # 상점에서 고르기 창을 뺐다 (2026-12-03)
+		return
 	_raise(_gacha_can_ui)
 	_refresh_gacha()
 	_gacha_can_ui.visible = true
 
 
 func _close_gacha_can() -> void:
+	if _gacha_can_ui == null:  # 상점에서 고르기 창을 뺐다 (2026-12-03)
+		return
 	_gacha_can_ui.visible = false
 	_refresh_gacha()
 
@@ -1469,13 +1488,6 @@ func _toggle_gacha_pick(id: String) -> void:
 
 ## 캡슐 뽑기 (mode = GACHA_RANDOM/PICK/CAN, 개수는 그 열의 스테퍼 값).
 func _on_gacha(mode: int) -> void:
-	GameState.prune_gacha_pick()
-	if mode == GameState.GACHA_PICK \
-			and GameState.gacha_pick.size() < GameState.gacha_pick_need():
-		Sfx.play("error")
-		_show_toast(tr("SHOP_GACHA_PICK_NEED").format(
-				{"n": GameState.gacha_pick_need()}), Color(1.0, 0.55, 0.5))
-		return
 	if mode == GameState.GACHA_CAN and GameState.gacha_can_pick == "":
 		# 고급 열에는 고르기 버튼이 없다(피그마) — 바로 유니크 냥이 고르기를 연다.
 		Sfx.play("error")
@@ -2044,8 +2056,6 @@ func _process(delta: float) -> void:
 
 
 func _gacha_sold_out(mode: int) -> bool:
-	if mode == GameState.GACHA_PICK:
-		return GameState.gacha_capacity(GameState.GACHA_RANDOM) <= 0
 	if mode == GameState.GACHA_CAN and GameState.gacha_can_pick == "":
 		return GameState.unique_cats().all(
 				func(cat: Dictionary) -> bool:
@@ -2061,6 +2071,8 @@ func _gacha_cap(mode: int) -> int:
 func _refresh_gacha() -> void:
 	GameState.prune_gacha_pick()
 	_refresh_free_btn()
+	if _gacha_week:
+		_gacha_week.queue_redraw()
 	for c: Dictionary in _gacha_cols:
 		var mode: int = c.mode
 		_gacha_n[mode] = clampi(_gacha_n[mode], 1, _gacha_cap(mode))
@@ -2116,7 +2128,8 @@ func _open_gacha() -> void:
 
 func _close_gacha() -> void:
 	_gacha.visible = false
-	_gacha_pick_ui.visible = false
+	if _gacha_pick_ui:
+		_gacha_pick_ui.visible = false
 	_gacha_result.visible = false
 	_gacha_show.visible = false
 	_unlock_pop.visible = false

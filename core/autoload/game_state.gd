@@ -212,14 +212,22 @@ const KEYCAP_GACHA_BULK_PRICE := 250
 const KEYCAP_GACHA_MAX := 10
 ## 키캡은 중복 소유를 허용하지 않는다 — 뽑기는 늘 이번 바퀴에서 비어 있는
 ## 글자만 내주고, A~Z를 다 채운(만렙) 냥이는 아예 캡슐에 들어가지 않는다.
-## 선택 뽑기: 이만큼의 냥이를 골라 두면 그 냥이들만 캡슐에서 나온다.
-## 원하는 냥이를 겨냥할 수 있는 값이라 한 장 값이 그만큼 비싸다.
-const KEYCAP_PICK_SIZE := 5
+## 선택 뽑기 (2026-12-03 개편): 플레이어가 냥이를 고르지 않는다. 주마다 정해지는
+## **이번 주 픽업 냥이 1종**이 캡슐마다 KEYCAP_PICKUP_RATE 확률로 나오고, 나머지는
+## 일반 뽑기 풀에서 균등하게 나온다. 다음 주 냥이도 미리 보여 준다.
+## 주는 랭킹과 같다(월요일 00:00 KST, Ranks.week_id()). 차례는 pickup_rotation().
+## 겨냥할 수 있는 값이라 한 장 값이 KEYCAP_PICK_MARKUP배 비싸다.
+const KEYCAP_PICKUP_RATE := 0.8
 const KEYCAP_PICK_MARKUP := 1.5
+## 픽업 차례를 섞는 고정 씨앗 — 바꾸면 모든 기기의 주간 냥이가 함께 바뀐다.
+const PICKUP_SEED := 20261203
+## [보류] 예전 선택 뽑기(5마리 고르기)의 자리 수 — 세이브 호환용으로만 남았다.
+const KEYCAP_PICK_SIZE := 5
 
-## 뽑기 종류 — 상점의 세 열이 이 값 하나로 갈린다 (풀·값·재화가 전부 다르다).
-##   RANDOM/PICK — 골드로 뽑는다. 유니크가 아닌 냥이만 나온다.
-##   CAN         — 통조림 캔으로 뽑는다. **유니크 냥이 1종을 걸고** 그 냥이만 나온다.
+## 뽑기 종류 — 상점의 열이 이 값 하나로 갈린다 (풀·값·재화가 전부 다르다).
+##   RANDOM — 골드. 유니크가 아닌 냥이 전체에서 균등.
+##   PICK   — 골드. 이번 주 픽업 냥이(유니크 포함)가 높은 확률, 나머지는 RANDOM 풀.
+##   CAN    — [보류, 2026-12-03 상점에서 뺐다] 캔으로 유니크 냥이 1종. 코드·테스트만 남았다.
 const GACHA_RANDOM := 0
 const GACHA_PICK := 1
 const GACHA_CAN := 2
@@ -677,10 +685,34 @@ func unique_cats() -> Array:
 	return out
 
 
+## 주간 픽업 차례 — 출시한 디자인 냥이 전부(유니크 포함)를 고정 씨앗으로 섞은 순서.
+## 출시 냥이가 늘면(LATER_CHARS에서 빠지면) 차례도 다시 섞인다.
+func pickup_rotation() -> Array[String]:
+	var ids: Array[String] = []
+	for cat in keycap_cats():
+		ids.append(str(cat.id))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = PICKUP_SEED
+	for i in range(ids.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp := ids[i]
+		ids[i] = ids[j]
+		ids[j] = tmp
+	return ids
+
+
+## 선택 뽑기의 픽업 냥이 — week_offset 0 = 이번 주, 1 = 다음 주.
+func pickup_cat(week_offset := 0) -> String:
+	var ids := pickup_rotation()
+	if ids.is_empty():
+		return ""
+	return ids[posmod(Ranks.week_id() + week_offset, ids.size())]
+
+
 ## 키캡을 n장 뽑는다. mode가 풀과 재화를 정한다:
 ##  · GACHA_RANDOM — 골드. 유니크가 아닌 냥이 전체에서 균등 랜덤
 ##    (잠긴 냥이 포함 — 아무나 먼저 완성한 순서대로 합류한다).
-##  · GACHA_PICK — 골드. 걸어 둔 냥이들만 나온다. 대신 값이 비싸다.
+##  · GACHA_PICK — 골드. 이번 주 픽업 냥이가 KEYCAP_PICKUP_RATE, 나머지는 RANDOM 풀. 값이 비싸다.
 ##  · GACHA_CAN — 통조림 캔. 걸어 둔 **유니크 냥이 1종**만 나온다.
 ## 중복은 나오지 않는다 — 뽑을 때마다 풀에서 만렙 냥이를 걸러 내고, 냥이마다
 ## 이번 바퀴에 비어 있는 글자에서만 고른다. 남은 키캡보다 많이 부르면 남은
@@ -703,7 +735,7 @@ func draw_keycaps(n: int, mode: int = GACHA_RANDOM, free := false) -> Array:
 		var pool := gacha_pool(mode)
 		if pool.is_empty():
 			break
-		var cat_id := pool[randi() % pool.size()]
+		var cat_id := _roll_gacha_cat(pool, mode)
 		var before := cat_grade(cat_id)
 		var letter := _roll_letter(cat_id)
 		if letter.is_empty():
@@ -724,6 +756,34 @@ func draw_keycaps(n: int, mode: int = GACHA_RANDOM, free := false) -> Array:
 	return out
 
 
+## 캡슐 한 알의 냥이. 선택 뽑기는 픽업 냥이(풀 맨 앞)가 KEYCAP_PICKUP_RATE,
+## 나머지는 다른 냥이들 중 균등 (다른 냥이가 없으면 픽업 냥이).
+func _roll_gacha_cat(pool: Array[String], mode: int) -> String:
+	if mode == GACHA_PICK:
+		var pick := pickup_cat()
+		if pick in pool:
+			var others := pool.filter(func(id: String) -> bool: return id != pick)
+			if others.is_empty() or randf() < KEYCAP_PICKUP_RATE:
+				return pick
+			return str(others[randi() % others.size()])
+	return pool[randi() % pool.size()]
+
+
+## 선택 뽑기에서 냥이 한 마리가 캡슐에 나올 확률 (확률 표시용). 풀에 없으면 0.
+func gacha_odds(id: String, mode: int = GACHA_RANDOM) -> float:
+	var pool := gacha_pool(mode)
+	if not id in pool:
+		return 0.0
+	if mode == GACHA_PICK:
+		var pick := pickup_cat()
+		var others := pool.size() - (1 if pick in pool else 0)
+		if pick in pool:
+			if others == 0:
+				return 1.0
+			return KEYCAP_PICKUP_RATE if id == pick else (1.0 - KEYCAP_PICKUP_RATE) / others
+	return 1.0 / pool.size()
+
+
 ## 이번 뽑기에서 캡슐에 들어가는 냥이들 — 어느 쪽이든 **아직 만렙이 아닌**
 ## 냥이만 들어간다 (중복 키캡은 나오지 않으므로 다 모은 냥이는 뽑을 게 없다).
 ## 유니크 냥이는 캔 뽑기에만, 나머지는 골드 뽑기에만 들어간다.
@@ -735,13 +795,13 @@ func gacha_pool(mode: int = GACHA_RANDOM) -> Array[String]:
 			pool.append(gacha_can_pick)
 		return pool
 	if mode == GACHA_PICK:
-		for cid in gacha_pick:
-			var id := str(cid)
-			if get_cat(id).is_empty() or is_custom_cat(id) or id in pool:
-				continue
-			if is_unique_cat(id) or is_later_cat(id):
-				continue
-			if cat_grade(id) < KEYCAP_GRADE_MAX:
+		# 픽업 냥이를 다 모았으면 이번 주 선택 뽑기는 닫힌다 (빈 풀).
+		var pick := pickup_cat()
+		if pick == "" or cat_grade(pick) >= KEYCAP_GRADE_MAX:
+			return pool
+		pool.append(pick)
+		for id in gacha_pool(GACHA_RANDOM):
+			if id != pick:
 				pool.append(id)
 		return pool
 	for cat in keycap_cats():
@@ -825,8 +885,6 @@ func keycap_price(n: int, mode: int = GACHA_RANDOM) -> int:
 ## 값이 장수에 비례하지 않으므로 위에서부터 훑는다. 남은 키캡이 그보다 적으면
 ## 거기서 멈춘다 (중복이 없으니 그 이상은 뽑히지 않는다). 못 사면 1.
 func keycap_max_draws(mode: int = GACHA_RANDOM) -> int:
-	if mode == GACHA_PICK and gacha_pick.is_empty():
-		return 1  # 걸어 둔 냥이가 없으면 선택 뽑기는 돌지 않는다
 	if mode == GACHA_CAN and gacha_can_pick == "":
 		return 1
 	var purse := cans if gacha_uses_cans(mode) else gold
