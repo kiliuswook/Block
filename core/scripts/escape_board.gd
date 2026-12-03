@@ -116,9 +116,6 @@ const FEVER_BOOST_MAX := 0.35  # 다 주워도 여기까지 — "대부분 비�
 const FEVER_COIN_GOLD := 8  # 코인 하나의 골드
 const FEVER_LAVA_PUSH := 6  # 발동 순간 용암을 이만큼(칸) 밀어낸다
 const FEVER_FLASH_TIME := 0.5  # 발동 순간의 섬광
-# [테스트용 · 출시 전 0.0으로 되돌릴 것] 판을 시작할 때 게이지를 이만큼 채워 두면
-# 피버 발동·종료 연출을 몇 수 만에 확인할 수 있다.
-const FEVER_DEBUG_START := 90.0
 # Classic level-clear shutter (Atari B-type): a steel curtain rolls down over
 # the well, paying a bonus for every empty row it passes at the top, holds shut
 # while the next level's board is dealt behind it, then rolls back up.
@@ -334,7 +331,7 @@ func start_game() -> void:
 	EventBus.lines_changed.emit(0)
 	EventBus.level_changed.emit(level)
 	EventBus.height_changed.emit(0)
-	EventBus.fever_changed.emit(fever_gauge / FEVER_MAX, 0.0)  # [테스트용 시작 게이지 반영]
+	EventBus.fever_changed.emit(fever_gauge / FEVER_MAX, 0.0)
 	if mode == Mode.CLASSIC:
 		_classic_announce_level()
 	queue_redraw()
@@ -401,6 +398,10 @@ func _process(delta: float) -> void:
 			_step_loose(delta)
 		if simple:
 			_await_landing()
+	elif piece_type != "" and piece_state == PieceState.TRACKING:
+		# 매달린 블록은 화면 위 제자리를 지킨다 — 카메라가 솟는 만큼 같이 올라간다.
+		# (그대로 두면 판에 박힌 채 화면 아래로 흘러내려 "같이 내려오는" 것처럼 보인다.)
+		piece_pos.y = _spawn_row()
 	_rec_tick(delta)
 	if mode == Mode.ENDLESS:
 		_update_endless(delta)
@@ -426,7 +427,7 @@ func _fx_reset() -> void:
 	fall_from = 0
 	hard_drop_rows = 0
 	combo = 0
-	fever_gauge = FEVER_DEBUG_START  # [테스트용] 평소엔 0.0
+	fever_gauge = 0.0
 	fever_time = 0.0
 	fever_near = 0.0
 	fever_boost = 0.0

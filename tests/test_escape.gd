@@ -793,10 +793,8 @@ func _ready() -> void:
 	b8.add_child(cam8)
 	add_child(b8)
 	b8.start_game()
-	# [테스트용 시작 게이지(FEVER_DEBUG_START)가 걸려 있어도 나머지 단언이 흔들리지
-	# 않게, 판정한 뒤 곧바로 0으로 비운다. 출시 전 상수를 0.0으로 되돌리면 그대로다.]
-	_check(not b8.fever_on() and is_equal_approx(b8.fever_gauge, EscapeBoard.FEVER_DEBUG_START),
-			"fever: a run starts with the gauge at its configured start")
+	_check(not b8.fever_on() and is_equal_approx(b8.fever_gauge, 0.0),
+			"fever: a run starts with an empty gauge")
 	b8.fever_gauge = 0.0
 	# 시간만 흘려서는 절대 차지 않는다 — 실력이 터뜨리는 게이지다.
 	var feet_safe: float = b8.lava_y - EscapeBoard.FEVER_NEAR_DIST - 10.0
