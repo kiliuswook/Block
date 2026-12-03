@@ -388,3 +388,4 @@ SET_RULES_SIMPLE,Easy (auto drop),간편 (블록 자동 낙하),[Éàşÿ (àü�
 SET_RULES_CLASSIC,Classic,기존,[Çłàşşïç —————]
 MENU_BTN_STORE,Shop,상점,[Şĥôþ ———]
 BM_APP_ONLY,Available in the Android app,안드로이드 앱에서 이용할 수 있어요,[Åṽàïłàƀłé ïń ţĥé Åńðřôïð àþþ ——————————————————————]
+BM_WEB_MOCK_NOTE,"Web trial: no real payments or ads, rewards are given right away",웹 체험판: 실제 결제·광고 없이 바로 받아요,"[Ŵéƀ ţřïàł: ńô řéàł þàÿɱéńţş ôř àðş, řéŵàřðş àřé ğïṽéń řïğĥţ àŵàÿ ———————————————————————————————————————————————————]"

@@ -101,6 +101,19 @@ func _test_showcase() -> void:
 				and GameState.ad_counts.is_empty(), "평소 웹: 재화·VIP·광고 횟수 그대로")
 		_chk(Bm.fail_text(true) == tr("BM_APP_ONLY") and Bm.fail_text(false) == tr("BM_APP_ONLY"),
 				"평소 웹: 앱 안내 문구")
+	_chk(Bm.web_mock() == (Bm.WEB_PREVIEW == "mock"), "평소 웹: 모의 체험 표시 여부가 설정과 같다")
+	if Bm.WEB_PREVIEW == "mock":
+		# 웹 체험: 모의 플랫폼(mock)으로 실제처럼 — 첫 구매 2배·하루 횟수·VIP가 평소 규칙대로.
+		_impl.mock = true
+		_chk(not Bm.showcase(), "웹 체험: 보여 주기 아님")
+		_chk(await Bm.buy("cans_10") and GameState.cans == 20, "웹 체험: 캔 팩 첫 구매 2배")
+		_chk(await Bm.buy("cans_10") and GameState.cans == 30, "웹 체험: 두 번째는 1배")
+		_chk(await Bm.claim_daily_can() == 1 and await Bm.claim_daily_can() == 0,
+				"웹 체험: 하루 캔은 하루 1번")
+		_chk(await Bm.buy(Bm.VIP) and GameState.vip and Bm.vip_on(), "웹 체험: VIP")
+		_impl.mock = false
+		_reset()
+		_impl.mock = false
 	_impl.mock = true  # ?bm=test (모의) — 보여 주기가 아니라 실제처럼
 	_chk(not Bm.showcase() and Bm.fail_text(true) == tr("BM_AD_FAIL"), "?bm=test 는 예전 그대로")
 	_impl.mock = false

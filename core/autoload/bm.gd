@@ -8,6 +8,7 @@ signal changed  # 상한·지갑·구매 상태가 바뀌었다 — 버튼을 �
 
 const CustomCat := preload("res://core/scripts/custom_cat.gd")
 const UiKit := preload("res://core/scripts/ui_kit.gd")
+const BmTest := preload("res://platform/bm_test.gd")
 
 # --- 보상형 광고 자리 ---
 const GOLD2X := "gold2x"
@@ -57,7 +58,7 @@ func today() -> String:
 ##   "mock" = ?bm=test 처럼 모의 광고·결제로 실제처럼 동작 (mobile_platform.gd가 읽는다)
 ##   "hide" = 예전처럼 숨기고 "준비 중" 안내만
 ## 안드로이드·스팀·PC 웹 루트, ?bm=test 는 이 값과 상관없다.
-const WEB_PREVIEW := "show"
+const WEB_PREVIEW := "mock"  # 2026-12-03 원더 결정: 웹에서도 모의로 실제처럼 (보상이 평소 저장에 들어간다)
 
 ## 테스트용: 1 = 평소 모바일 웹인 척, 0 = 아닌 척, -1 = 실제 환경대로.
 var web_force := -1
@@ -68,6 +69,13 @@ func plain_web() -> bool:
 	var web := OS.has_feature("web") if web_force < 0 else web_force == 1
 	return web and Platform.platform_name() == "mobile" \
 			and not Platform.supports_ads() and not Platform.supports_iap()
+
+
+## 평소 모바일 웹을 모의 광고·결제로 실제처럼 돌리는 중인가 — 화면에 "웹 체험" 표시를 단다.
+## (`?bm=test`는 따로 저장을 쓰는 확인 모드라 여기 들지 않는다.)
+func web_mock() -> bool:
+	var web := OS.has_feature("web") if web_force < 0 else web_force == 1
+	return WEB_PREVIEW == "mock" and web and Platform.platform_name() == "mobile" 			and not BmTest.on()
 
 
 ## 평소 모바일 웹에서 상품·광고 버튼을 보여만 주는 중인가 (누르면 앱 안내).

@@ -42,6 +42,16 @@ func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부
 	UiKit.label(head, UiKit.fit_size(UiKit.font_bold(), head.text, head.size.x, 54),
 			UiKit.BROWN, true)
 	add_child(head)
+	if Bm.web_mock():
+		# 웹 체험: 모의 광고·결제라 돈이 나가지 않는다는 것을 늘 보이게 한다.
+		var note := Label.new()
+		note.text = tr("BM_WEB_MOCK_NOTE")
+		note.position = Vector2(52.0, 146.0 + drop)
+		note.size = Vector2(vp.x - 104.0, 36.0)
+		note.clip_text = true
+		UiKit.label(note, UiKit.fit_size(UiKit.font_bold(), note.text, note.size.x, 24),
+				UiKit.RED_DEEP, true)
+		add_child(note)
 	var back := Button.new()
 	back.text = tr("SET_BACK_FULL")
 	back.size = Vector2(241.0, 84.0)
