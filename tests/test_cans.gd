@@ -84,7 +84,8 @@ func _ready() -> void:
 		var one := GameState.draw_keycaps(1, GameState.GACHA_PICK)
 		if one.size() == 1 and str(one[0].cat) == now_id:
 			hits += 1
-	_check(hits >= 36, "선택 뽑기 60장 중 픽업 냥이가 대부분 (%d장)" % hits)
+	# 25% → 60장 중 평균 15장. 균등(약 5%)이면 3장 안팎이라 6장 이상이면 픽업이 걸린 것.
+	_check(hits >= 6 and hits <= 30, "선택 뽑기 60장 중 픽업 냥이가 약 1/4 (%d장)" % hits)
 	GameState.gold = gold_keep
 	GameState.keycaps = caps_pick
 

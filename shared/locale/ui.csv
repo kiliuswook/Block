@@ -345,6 +345,7 @@ ODDS_PICKUP,"This week's pick cat {p}%, the other cats share {q}%","이번 주 �
 SHOP_PICKUP_NOW,This week's pick,이번 주 픽업,[Ţĥïş ŵééķ'ş þïçķ ————————————]
 SHOP_PICKUP_NEXT,Next week,다음 주,[Ńéẋţ ŵééķ ———————]
 SHOP_PICKUP_RATE,{p}% chance,확률 {p}%,[{p}% çĥàńçé ————————]
+SHOP_PICKUP_LEFT,Pick ends in {d}d {h}h {m}m,이번 주 픽업 {d}일 {h}시간 {m}분 남음,[Þïçķ éńðş ïń {d}ð {h}ĥ {m}ɱ —————————————————————]
 SHOP_PICKUP_IN,in {t},{t} 뒤,[ïń {t} ————]
 SHOP_PICKUP_DONE,All collected!,다 모았다냥!,[Åłł çôłłéçţéð! ———————————]
 SET_RESTORE,Restore purchases,구매 복원,[Řéşţôřé þüřçĥàşéş —————————————]

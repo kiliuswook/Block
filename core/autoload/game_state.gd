@@ -217,8 +217,11 @@ const KEYCAP_GACHA_MAX := 10
 ## 일반 뽑기 풀에서 균등하게 나온다. 다음 주 냥이도 미리 보여 준다.
 ## 주는 랭킹과 같다(월요일 00:00 KST, Ranks.week_id()). 차례는 pickup_rotation().
 ## 겨냥할 수 있는 값이라 한 장 값이 KEYCAP_PICK_MARKUP배 비싸다.
-const KEYCAP_PICKUP_RATE := 0.8
-const KEYCAP_PICK_MARKUP := 1.5
+## 확률 근거 (2026-12-03 원더: 80%는 너무 세다): 수집형 RPG 픽업은 최고 등급 안에서 픽업 몫이
+## 블루 아카이브 0.7/3% ≈ 23%, 우마무스메 0.75/3% = 25%, 원신 50%(+확정 천장). 등급 없이 냥이마다
+## 키캡을 모으는 우리 구조에서는 "한 캡슐 중 픽업 몫"이 같은 자리라 25%로 둔다 — 다른 냥이 한 마리(약 4%)의 6배쯤.
+const KEYCAP_PICKUP_RATE := 0.25
+const KEYCAP_PICK_MARKUP := 1.2
 ## 픽업 차례를 섞는 고정 씨앗 — 바꾸면 모든 기기의 주간 냥이가 함께 바뀐다.
 const PICKUP_SEED := 20261203
 ## [보류] 예전 선택 뽑기(5마리 고르기)의 자리 수 — 세이브 호환용으로만 남았다.
@@ -702,6 +705,12 @@ func pickup_rotation() -> Array[String]:
 
 
 ## 선택 뽑기의 픽업 냥이 — week_offset 0 = 이번 주, 1 = 다음 주.
+## 이번 주 픽업이 바뀌기까지 남은 초 (월요일 00:00 KST).
+func pickup_left_sec() -> int:
+	var now := int(Time.get_unix_time_from_system())
+	return Ranks.WEEK_LEN - posmod(now - Ranks.WEEK_ANCHOR, Ranks.WEEK_LEN)
+
+
 func pickup_cat(week_offset := 0) -> String:
 	var ids := pickup_rotation()
 	if ids.is_empty():

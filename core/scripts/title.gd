@@ -897,6 +897,12 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 		week.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		week.draw.connect(func() -> void: _draw_gacha_week(week))
 		col.add_child(week)
+		# 남은 기간 게이지·분 단위 글자가 흐르도록 30초마다 다시 그린다.
+		var tick := Timer.new()
+		tick.wait_time = 30.0
+		tick.autostart = true
+		tick.timeout.connect(week.queue_redraw)
+		week.add_child(tick)
 	# 개수 스테퍼 (피그마 btn_combo) — [최소|◀  n  ▶|최대]가 한 줄로 이어 붙는다.
 	var side := 100.0
 	var qty := 211.0
@@ -1088,12 +1094,14 @@ func _update_gacha_hover() -> void:
 		(c.panel as Control).queue_redraw()
 
 
-## 선택 열의 픽업 냥이 판 — 왼쪽 큰 노란 카드 = 이번 주(냥이 · 이름 · 확률 · 키캡 진행),
-## 오른쪽 작은 회색 카드 = 다음 주(냥이 · 이름 · 바뀌기까지 남은 시간).
+## 선택 열의 픽업 냥이 판 — 위: 왼쪽 큰 노란 카드 = 이번 주(냥이 · 이름 · 확률 · 키캡 진행),
+## 오른쪽 회색 카드 = 다음 주 냥이. 아래: 이번 주 남은 기간 게이지(꽉 참 = 막 바뀜, 빔 = 곧 바뀜)
+## + "3일 4시간 12분 남음". 남은 초는 GameState.pickup_left_sec().
 func _draw_gacha_week(ci: Control) -> void:
-	var h := ci.size.y
+	var gauge_h := 40.0
+	var h := ci.size.y - gauge_h - 10.0
 	var gap := 12.0
-	var now_w := (ci.size.x - gap) * 0.62
+	var now_w := (ci.size.x - gap) * 0.64
 	var now_r := Rect2(0.0, 0.0, now_w, h)
 	var next_r := Rect2(now_w + gap, 0.0, ci.size.x - now_w - gap, h)
 	var now_id := GameState.pickup_cat()
@@ -1101,33 +1109,50 @@ func _draw_gacha_week(ci: Control) -> void:
 	UiKit.round_rect(ci, now_r, Color("ffcd03"), 16)
 	UiKit.round_rect(ci, next_r, Color("eeeeee"), 16)
 	if now_id != "":
-		var side := h - 34.0
-		var cat_r := Rect2(now_r.position + Vector2(10.0, 22.0), Vector2(side, side))
+		var side := h - 16.0
+		var cat_r := Rect2(now_r.position + Vector2(8.0, 8.0), Vector2(side, side))
 		var fit := _fit_cat(cat_r)
 		Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false, GameState.cat_skin(now_id))
-		var tx := cat_r.end.x + 10.0
-		var tw := now_r.end.x - tx - 12.0
-		UiKit.text(ci, tr("SHOP_PICKUP_NOW"), Vector2(tx, 34.0), 20, Color("4e3f00"), true, 0, tw)
-		UiKit.text(ci, tr(str(GameState.get_cat(now_id).name)), Vector2(tx, 74.0), 32, INK,
+		var tx := cat_r.end.x + 8.0
+		var tw := now_r.end.x - tx - 10.0
+		UiKit.text(ci, tr("SHOP_PICKUP_NOW"), Vector2(tx, 28.0), 18, Color("4e3f00"), true, 0, tw)
+		UiKit.text(ci, tr(str(GameState.get_cat(now_id).name)), Vector2(tx, 62.0), 28, INK,
 				true, 0, tw)
 		var done: bool = not GameState.can_pick_gacha(now_id)
-		var line := tr("SHOP_PICKUP_DONE") if done else tr("SHOP_PICKUP_RATE").format(
-				{"p": int(round(GameState.KEYCAP_PICKUP_RATE * 100.0))})
-		UiKit.text(ci, line, Vector2(tx, 110.0), 22, Color("4e3f00"), true, 0, tw)
-		if not done:
-			UiKit.text(ci, "%d/26" % GameState.keycap_ring(now_id), Vector2(tx, 144.0), 20,
-					Color(INK, 0.7), true, 0, tw)
-	UiKit.text(ci, tr("SHOP_PICKUP_NEXT"), Vector2(next_r.get_center().x, 30.0), 19,
+		var line := tr("SHOP_PICKUP_DONE") if done else "%s · %d/26" % [
+				tr("SHOP_PICKUP_RATE").format(
+				{"p": int(round(GameState.KEYCAP_PICKUP_RATE * 100.0))}),
+				GameState.keycap_ring(now_id)]
+		UiKit.text(ci, line, Vector2(tx, 96.0), 18, Color("4e3f00"), true, 0, tw)
+	UiKit.text(ci, tr("SHOP_PICKUP_NEXT"), Vector2(next_r.get_center().x, 24.0), 17,
 			Color("555555"), true, 1, next_r.size.x - 16.0)
 	if next_id != "":
-		var cat_r2 := Rect2(next_r.position.x + (next_r.size.x - 84.0) / 2.0, 40.0, 84.0, 78.0)
+		var cat_r2 := Rect2(next_r.position.x + (next_r.size.x - 60.0) / 2.0, 30.0, 60.0, 56.0)
 		var fit2 := _fit_cat(cat_r2)
 		Player.paint_cat(ci, fit2[1], fit2[0], 0.0, true, false, GameState.cat_skin(next_id))
 		UiKit.text(ci, tr(str(GameState.get_cat(next_id).name)),
-				Vector2(next_r.get_center().x, 138.0), 20, INK, true, 1, next_r.size.x - 16.0)
-	UiKit.text(ci, tr("SHOP_PICKUP_IN").format({"t": Ranks.week_remaining_text()}),
-			Vector2(next_r.get_center().x, h - 10.0), 16, Color("777777"), false, 1,
-			next_r.size.x - 16.0)
+				Vector2(next_r.get_center().x, h - 10.0), 18, INK, true, 1, next_r.size.x - 16.0)
+	# 남은 기간 게이지
+	var left := GameState.pickup_left_sec()
+	var frac := clampf(float(left) / float(Ranks.WEEK_LEN), 0.0, 1.0)
+	var g := Rect2(0.0, h + 10.0, ci.size.x, gauge_h)
+	UiKit.round_rect(ci, g, Color("ece6d6"), int(gauge_h / 2.0))
+	var inner := g.grow(-4.0)
+	if frac > 0.0:
+		var fw := maxf(inner.size.y, inner.size.x * frac)
+		UiKit.round_rect(ci, Rect2(inner.position, Vector2(fw, inner.size.y)),
+				Color("ff8a6a") if frac < 1.0 / 7.0 else Color("ffcd03"), int(inner.size.y / 2.0))
+	# 하루 눈금 6줄 — 칸 하나 = 하루.
+	for i in range(1, 7):
+		var x := inner.position.x + inner.size.x * i / 7.0
+		ci.draw_line(Vector2(x, inner.position.y + 6.0), Vector2(x, inner.end.y - 6.0),
+				Color(INK, 0.18), 2.0)
+	var d := left / 86400
+	var hr := (left % 86400) / 3600
+	var m := (left % 3600) / 60
+	UiKit.text(ci, tr("SHOP_PICKUP_LEFT").format({"d": d, "h": hr, "m": m}),
+			Vector2(g.get_center().x, g.get_center().y + 7.0), 19, INK, true, 1,
+			g.size.x - 20.0)
 
 
 ## 뽑기 버튼 얼굴 — "일반 뽑기" + 반투명 검은 값 알약(코인/캔 + 값). 재화가 모자라면 값이 붉다.
