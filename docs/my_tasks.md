@@ -13,7 +13,6 @@
 화면·지급·AdMob 코드 경로는 구현됐고, 광고 플러그인 설치와 결제가 비어 있다. 명세: [`docs/systems/bm.md`](systems/bm.md)
 
 - [x] AdMob 앱 "캣트리스"(안드로이드)와 보상형 광고 단위 4개 만들기 (2026-12-01 완료, ID는 bm.md 2절)
-- [ ] AdMob에 부활 보상형 광고 단위 `rewarded_revive` 만들기 (2026-12-04 부활 추가, bm.md 2.1절·5절). 말씀 주시면 내가 만든다
 - [ ] 광고 플러그인 설치 승인 — Poing Studios `godot-admob-plugin` v5.1.0 (받을 파일·절차는 bm.md 5절). 승인하면 설치는 내가 한다
 - [ ] 스토어 등록 뒤 AdMob 앱 설정에서 스토어 연결
 - [ ] 플레이 개발자 웹사이트 루트에 `app-ads.txt` 확인 (AdMob 앱 확인에 필요)

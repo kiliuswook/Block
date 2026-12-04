@@ -140,17 +140,13 @@ func _test_admob() -> void:
 			return k != Bm.FREE_GACHA), TYPE_STRING, "", null), "광고 자리 id가 Bm과 같다 (무료 뽑기는 광고가 아니다)")
 	var seen := {}
 	for p: String in ads.PLACEMENTS:
-		if p == Bm.REVIVE:
-			# 부활 광고 단위는 AdMob에 아직 안 만들었다 (bm.md 5절) — 만들면 이 예외를 지운다.
-			_chk(ads.unit_id(p) == "", "부활 단위는 아직 없다")
-			continue
 		ads.test_ads = true
 		_chk(ads.unit_id(p) == ads.TEST_UNIT, "디버그는 테스트 단위 " + p)
 		ads.test_ads = false
 		var id: String = ads.unit_id(p)
 		_chk(id.begins_with("ca-app-pub-8781487635021961/"), "릴리스는 실제 단위 " + p)
 		seen[id] = true
-	_chk(seen.size() == 3 and ads.unit_id("none") == "", "단위 3개가 서로 다르다")
+	_chk(seen.size() == 4 and ads.unit_id("none") == "", "단위 4개가 서로 다르다")
 	_chk(ads.app_id() == "ca-app-pub-8781487635021961~1063574615", "앱 ID")
 	# 가짜 애드온 — 불러오기 → 보기 → 보상/닫힘/실패 → 다시 불러오기.
 	ads = load("res://mobile/admob_ads.gd").new()

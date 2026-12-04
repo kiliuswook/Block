@@ -53,7 +53,7 @@
   - 점수·줄 수·층수·레벨은 그대로 이어진다.
 - **정산**: 부활 창이 떠 있는 동안에는 정산(기록·골드·경험치)을 하지 않는다. 그만하기·시간 초과·광고 실패면 그때 정산하고 결과창을 띄운다. 부활한 뒤 다시 쓰러지면 판 전체를 한 번에 정산한다. 부활 창에서 다시 시작·타이틀로 나가면 조용히 정산만 한다(`main.gd` `_settle_if_pending()`).
 - **알려진 빈틈**: 부활 창이 떠 있거나 광고를 보는 중에 앱이 강제로 꺼지면 그 판의 정산이 빠진다.
-- **광고 단위**: AdMob에 `rewarded_revive` 단위를 아직 만들지 않았다(5절). 단위가 없으면 광고가 준비되지 않으므로 실제 안드로이드 빌드에서는 VIP에게만 부활 창이 뜬다. 모바일 웹은 모의 광고라 지금도 된다.
+- **광고 단위**: 새 단위를 만들지 않고, 무료 뽑기가 쓰던 기존 보상형 단위(AdMob 이름 `rewarded_free_gacha`)를 부활이 같이 쓴다(2026-12-04 원더). 설정 키는 `cattris/ads/android/revive`.
 - 판정은 `Bm.revive_ready()`/`Bm.claim_revive()`, 흐름은 `main.gd` `_on_game_over()` → `_on_revive_yes()`/`_on_revive_no()` → `_finish_run()`.
 
 ### 광고 ID (AdMob, 안드로이드)
@@ -64,7 +64,7 @@
 |---|---|---|
 | `app_id` | 캣트리스 (앱 ID) | `ca-app-pub-8781487635021961~1063574615` |
 | `gold2x` | `rewarded_gold2x` | `ca-app-pub-8781487635021961/4811247933` |
-| (안 씀) | `rewarded_free_gacha` | `ca-app-pub-8781487635021961/4111254837` — 무료 뽑기가 광고 없이 바뀌어 2026-12-04부터 쓰지 않는다(`admob_ads.gd` `PLACEMENTS`에서 뺌). AdMob 콘솔의 단위는 그대로 있다 |
+| `revive` | `rewarded_free_gacha` | `ca-app-pub-8781487635021961/4111254837` — 원래 무료 뽑기 단위. 무료 뽑기가 광고 없이 바뀌어 2026-12-04부터 부활이 쓴다. AdMob 콘솔의 이름은 그대로다 |
 | `daily_can` | `rewarded_daily_can` | `ca-app-pub-8781487635021961/7758468762` |
 | `levelup2x` | `rewarded_levelup2x` | `ca-app-pub-8781487635021961/9680431230` |
 
@@ -159,7 +159,6 @@
   - `Web`·`WebMobile`·`Steam` 프리셋의 제외 목록에 `addons/admob/*` 추가, iOS를 안 하면 `admob/general/ios/enabled=false`
   - 빌드 때 gradle이 `com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.4.0` 등을 추가로 내려받는다
   - 설치 뒤 실기에서 디버그 빌드(테스트 단위)로 네 자리 확인
-- **부활 광고 단위 만들기**: AdMob에 보상형 단위 `rewarded_revive`를 만들고 `project.godot`의 `cattris/ads/android/revive`에 적는다. `tests/test_bm.gd` `_test_admob`의 부활 예외도 지운다
 - 유럽 동의 창(UMP) — `admob_ads.gd`의 `start()`는 아직 동의 없이 초기화한다. 유럽에 내기 전에 동의를 먼저 받게 한다
 - 스토어 등록 뒤 AdMob에 스토어 연결, 개발자 웹사이트에 `app-ads.txt`
 - 플레이 콘솔 결제 프로필·상품 등록, 구글 플레이 결제 플러그인 연동
