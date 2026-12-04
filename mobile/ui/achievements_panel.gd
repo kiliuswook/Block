@@ -14,6 +14,7 @@ const UiKit := preload("res://core/scripts/ui_kit.gd")
 const UserHud := preload("res://core/scripts/user_hud.gd")
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const CatSprite := preload("res://core/scripts/cat_sprite.gd")
+const GachaShow := preload("res://core/scripts/gacha_show.gd")
 
 ## 좌상단 유저 HUD 아래에서 헤더가 시작한다 (타이틀의 다른 전체 화면 페이지와 같은 규칙).
 const HEAD_DROP := 118.0
@@ -24,12 +25,27 @@ const BADGE := 92.0
 const SIDE := 216.0  # 오른쪽 보상 칸 폭
 const CLAIM_BG := Color("fff3bf")  # 받을 보상이 있는 줄
 
+## 보상 획득 연출 — 받기 버튼에서 보상이 튀어나와 화면 가운데에 모이고, 빛살·종이 조각이 터진다.
+const FX_FLY := 0.38  # 버튼 → 가운데
+const FX_STAGGER := 0.07  # 보상 사이 간격
+const FX_HOLD := 1.7  # 다 모인 뒤 머무는 시간
+const FX_OUT := 0.28  # 사라지기
+const FX_SKIP_AFTER := 0.45  # 이 뒤부터 화면을 누르면 바로 닫힌다
+const FX_COLS := 4
+const FX_CELL := Vector2(210.0, 236.0)
+const FX_ICON := 136.0
+
 signal closed
 
 var _list: VBoxContainer
 var _count: Label
 var _all: Button  # 모두 받기
-var _toast: Label
+var _fx: Control  # 보상 획득 연출 층
+var _fx_items: Array[Dictionary] = []  # [{"cat": id 또는 "", "n": 수}]
+var _fx_line := ""
+var _fx_from := Vector2.ZERO
+var _fx_t := -1.0  # < 0 = 꺼짐
+var _fx_end := 0.0  # 사라지기 시작하는 때
 var _row_w := 0.0
 var _vw := 0.0
 var _vh := 0.0
@@ -92,22 +108,22 @@ func _ready() -> void:
 	UiKit.btn_yellow(_all, 30)
 	_all.pressed.connect(func() -> void:
 		Sfx.play("click")
+		var from := _all.position + _all.size / 2.0
 		var got := Achv.claim_all()
 		if not got.is_empty():
-			Sfx.play("gold")
-			_say(_reward_line(got[0]) if got.size() == 1 else tr("ACHV_GOT_ALL")))
+			_play_fx(got, from))
 	add_child(_all)
-	_toast = Label.new()
-	_toast.visible = false
-	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_toast.clip_text = true
-	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast.size = Vector2(_vw - 160.0, 96.0)
-	_toast.position = Vector2(80.0, _vh - safe.y - 190.0)
-	UiKit.label(_toast, 34, UiKit.WHITE, true)
-	_toast.add_theme_stylebox_override("normal", UiKit.card_box(Color(UiKit.INK, 0.9), 30))
-	add_child(_toast)
+	_fx = Control.new()
+	_fx.visible = false
+	_fx.size = Vector2(_vw, _vh)
+	_fx.mouse_filter = Control.MOUSE_FILTER_STOP  # 연출 중에는 아래 버튼이 눌리지 않는다
+	_fx.draw.connect(_draw_fx)
+	_fx.gui_input.connect(func(ev: InputEvent) -> void:
+		var down: bool = (ev is InputEventMouseButton and ev.pressed) \
+				or (ev is InputEventScreenTouch and ev.pressed)
+		if down:
+			skip_fx())
+	add_child(_fx)
 	Achv.changed.connect(func() -> void:
 		if visible:
 			refresh())
@@ -133,11 +149,11 @@ func _make_row(c: Dictionary, w: float) -> Control:
 		b.position = Vector2(w - SIDE + 8.0, ROW_H - 70.0 - 20.0)
 		UiKit.btn_yellow(b, 30)
 		b.pressed.connect(func() -> void:
+			var from := b.global_position - global_position + b.size / 2.0
 			var got := Achv.claim(c)
 			if got.is_empty():
 				return
-			Sfx.play("gold")
-			_say(_reward_line(got)))
+			_play_fx([got], from))
 		row.add_child(b)
 	return row
 
@@ -223,15 +239,137 @@ func _reward_line(got: Dictionary) -> String:
 	return tr("ACHV_GOT_CANS").format({"n": int(got.get("cans", 0))})
 
 
-func _say(line: String) -> void:
-	_toast.text = line
-	_toast.visible = true
-	_toast.modulate.a = 1.0
-	move_child(_toast, -1)
-	var tw := create_tween()
-	tw.tween_interval(1.6)
-	tw.tween_property(_toast, "modulate:a", 0.0, 0.35)
-	tw.tween_callback(func() -> void: _toast.visible = false)
+## 받은 보상을 냥이별·캔으로 묶는다 (모두 받기는 여러 단계가 한꺼번에 온다).
+func _fx_bundle(got: Array) -> Array[Dictionary]:
+	var cans := 0
+	var cats := {}
+	for g: Dictionary in got:
+		cans += int(g.get("cans", 0))
+		if g.has("cat"):
+			cats[str(g.cat)] = int(cats.get(str(g.cat), 0)) + int(g.n)
+	var out: Array[Dictionary] = []
+	for id: String in cats:
+		out.append({"cat": id, "n": int(cats[id])})
+	if cans > 0:
+		out.append({"cat": "", "n": cans})
+	return out
+
+
+## 보상 획득 연출을 튼다. from = 누른 버튼의 가운데 (이 화면 좌표).
+func _play_fx(got: Array, from: Vector2) -> void:
+	_fx_items = _fx_bundle(got)
+	if _fx_items.is_empty():
+		return
+	_fx_line = _reward_line(got[0]) if got.size() == 1 else tr("ACHV_GOT_ALL")
+	_fx_from = from
+	_fx_t = 0.0
+	_fx_end = FX_FLY + FX_STAGGER * (_fx_items.size() - 1) + FX_HOLD
+	_fx.visible = true
+	move_child(_fx, -1)
+	_fx.queue_redraw()
+	Sfx.play("milestone" if _fx_items.size() > 1 or _fx_items[0].cat != "" else "gold")
+	GameState.haptic(0.5, 0.12)
+
+
+## 화면을 눌렀다 — 보상이 다 모인 뒤라면 바로 닫는다.
+func skip_fx() -> void:
+	if _fx_t >= FX_SKIP_AFTER and _fx_t < _fx_end:
+		_fx_t = _fx_end
+
+
+func fx_on() -> bool:
+	return _fx_t >= 0.0
+
+
+func _process(delta: float) -> void:
+	if _fx_t < 0.0:
+		return
+	_fx_t += delta
+	if _fx_t >= _fx_end + FX_OUT or not visible:
+		_fx_t = -1.0
+		_fx.visible = false
+		return
+	_fx.queue_redraw()
+
+
+## 보상 i 가 앉는 자리 — 한 줄에 FX_COLS 개, 화면 가운데에 모은다.
+func _fx_spot(i: int) -> Vector2:
+	var n := _fx_items.size()
+	var rows := ceili(float(n) / FX_COLS)
+	var row := i / FX_COLS
+	var in_row := mini(FX_COLS, n - row * FX_COLS)
+	var col := i % FX_COLS
+	return Vector2(_vw / 2.0 + (col - (in_row - 1) / 2.0) * FX_CELL.x,
+			_vh * 0.44 + (row - (rows - 1) / 2.0) * FX_CELL.y)
+
+
+func _draw_fx() -> void:
+	if _fx_t < 0.0:
+		return
+	var out := clampf((_fx_t - _fx_end) / FX_OUT, 0.0, 1.0)
+	var a := 1.0 - out
+	var n := _fx_items.size()
+	var rows := ceili(float(n) / FX_COLS)
+	var mid := Vector2(_vw / 2.0, _vh * 0.44)
+	var gather := FX_FLY + FX_STAGGER * (n - 1)  # 다 모이는 때
+	_fx.draw_rect(Rect2(Vector2.ZERO, _fx.size),
+			Color(0.09, 0.13, 0.18, 0.8 * a * clampf(_fx_t / 0.18, 0.0, 1.0)))
+	var glow := clampf((_fx_t - FX_FLY * 0.6) / 0.3, 0.0, 1.0) * a
+	if glow > 0.0:
+		var reach := 300.0 + 60.0 * rows
+		GachaShow.rays(_fx, mid, reach, _fx_t * 0.7, 14, Color(1.0, 0.82, 0.25, 0.55 * glow))
+		GachaShow.rays(_fx, mid, reach * 0.72, -_fx_t * 1.1, 10, Color(1.0, 0.95, 0.6, 0.45 * glow))
+	GachaShow.ring(_fx, mid, (_fx_t - FX_FLY) / 0.45, 260.0)
+	# 보상이 앉는 흰 카드 — 줄 수만큼 길어지고, 툭 튀어나오며 뜬다.
+	var cu := clampf(_fx_t / 0.26, 0.0, 1.0)
+	var cs := lerpf(0.7, 1.0, GachaShow._back(cu)) * (1.0 - 0.12 * out)
+	var cw := minf(_vw - 96.0, maxf(mini(n, FX_COLS) * FX_CELL.x + 90.0, 620.0))
+	var card := Rect2(-cw / 2.0, -rows * FX_CELL.y / 2.0 - 36.0, cw, rows * FX_CELL.y + 160.0)
+	_fx.draw_set_transform(mid, 0.0, Vector2(cs, cs))
+	UiKit.round_rect(_fx, Rect2(card.position + Vector2(0.0, 10.0), card.size).grow(6.0),
+			Color(UiKit.INK, a * cu), 46)
+	UiKit.round_rect(_fx, card.grow(6.0), Color(UiKit.INK, a * cu), 46)
+	UiKit.round_rect(_fx, card, Color(UiKit.WHITE, a * cu), 40)
+	_fx.draw_set_transform(Vector2.ZERO)
+	for i in n:
+		var it := _fx_items[i]
+		var u := clampf((_fx_t - FX_STAGGER * i) / FX_FLY, 0.0, 1.0)
+		if u <= 0.0:
+			continue
+		var e := 1.0 - pow(1.0 - u, 3.0)
+		var spot := _fx_spot(i)
+		var p := _fx_from.lerp(spot, e)
+		p.y -= sin(u * PI) * 120.0  # 포물선으로 솟았다 앉는다
+		var s := lerpf(0.3, 1.0, GachaShow._back(u)) * (1.0 - 0.25 * out)
+		_fx.draw_set_transform(p, 0.0, Vector2(s, s))
+		var r := Rect2(Vector2(-FX_ICON, -FX_ICON) / 2.0 - Vector2(0.0, 24.0),
+				Vector2(FX_ICON, FX_ICON))
+		if str(it.cat) != "":
+			var char_id := str(GameState.get_cat(str(it.cat)).get("char", ""))
+			var t := CatSprite.face_texture(char_id)
+			UiKit.round_rect(_fx, r.grow(7.0), Color(UiKit.INK, a), 26)
+			UiKit.round_rect(_fx, r, Color(UiKit.CARD_SKY, a), 20)
+			if t != null:
+				_fx.draw_texture_rect_region(t, r, CatSprite.face_rect(char_id),
+						Color(1, 1, 1, a))
+		else:
+			_fx.draw_set_transform(p, 0.0, Vector2(s, s) * (1.0 if a >= 1.0 else maxf(a, 0.01)))
+			UiKit.can_icon(_fx, r.get_center(), FX_ICON * 0.92)
+			_fx.draw_set_transform(p, 0.0, Vector2(s, s))
+		if u >= 1.0:
+			var pop := clampf((_fx_t - FX_STAGGER * i - FX_FLY) / 0.18, 0.0, 1.0)
+			var ts := 0.6 + 0.4 * GachaShow._back(pop)
+			_fx.draw_set_transform(p + Vector2(0.0, 84.0), 0.0, Vector2(ts, ts))
+			UiKit.text(_fx, "×%d" % int(it.n), Vector2(0.0, 16.0), 50, Color(UiKit.TEXT, a),
+					true, 1)
+	_fx.draw_set_transform(Vector2.ZERO)
+	GachaShow.burst(_fx, mid, (_fx_t - gather) / 1.2, 16 + 6 * mini(n, 4), 460.0, 7)
+	_fx.draw_set_transform(Vector2.ZERO)
+	var la := clampf((_fx_t - gather) / 0.2, 0.0, 1.0) * a
+	if la > 0.0:
+		var y := mid.y + rows * FX_CELL.y / 2.0 + 84.0
+		UiKit.text(_fx, _fx_line, Vector2(_vw / 2.0, y), 38, Color(UiKit.BROWN, la), true, 1,
+				cw - 60.0)
 
 
 func open() -> void:

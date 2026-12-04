@@ -151,6 +151,17 @@ func _run_all() -> void:
 	GameState.lines_total = 356
 	await _shot(T, "achv_mid", func(i: Node) -> void: i._open_achv())
 	await _shot(T, "menu_achv_dot", func(i: Node) -> void: i._dismiss_splash())
+	# 보상 획득 연출 — 하나 받기 · 모두 받기
+	await _shot(T, "achv_claim", func(i: Node) -> void:
+		i._open_achv()
+		i._achv._play_fx([{"cat": "ninja", "n": 3, "cans": 0}], Vector2(900.0, 600.0))
+		i._achv._fx_t = 0.75)
+	await _shot(T, "achv_claim_all", func(i: Node) -> void:
+		i._open_achv()
+		i._achv._play_fx([{"cat": "black", "n": 1, "cans": 0}, {"cans": 2},
+				{"cat": "ninja", "n": 3, "cans": 0}, {"cans": 5}, {"cat": "robot", "n": 3, "cans": 0}],
+				Vector2(170.0, 220.0))
+		i._achv._fx_t = 0.95)
 	GameState.achv = keep[0]
 	GameState.achv_claimed = keep[1]
 	GameState.best_height = keep[2]
