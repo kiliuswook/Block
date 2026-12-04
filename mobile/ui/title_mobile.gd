@@ -655,6 +655,10 @@ func _build_lobby() -> void:
 func _draw_topbar() -> void:
 	var w := _topbar.size.x
 	var h := _topbar.size.y
+	if UiKit.jelly_on():  # 젤리 스킨: 민트·하늘 젤리 판 (위·양 끝은 화면 밖)
+		_topbar.draw_rect(Rect2(0.0, 0.0, w, h - 40.0), Color("7fd3e8"))
+		UiKit.draw_jelly(_topbar, "topbar", Rect2(-60.0, -60.0, w + 120.0, h + 60.0), false, 70.0)
+		return
 	_topbar.draw_rect(Rect2(0.0, 0.0, w, h), BAR_BLUE)
 	_topbar.draw_rect(Rect2(0.0, h - 16.0, w, 16.0), BAR_BLUE_DEEP)
 	_topbar.draw_rect(Rect2(0.0, h - 5.0, w, 5.0), UiKit.INK)

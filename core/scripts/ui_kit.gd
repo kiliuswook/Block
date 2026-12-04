@@ -141,6 +141,90 @@ static func draw_tex_w(ci: CanvasItem, name: String, center: Vector2, w: float,
 	return h
 
 
+# --- 젤리 스킨 (B안 '말랑 젤리', 2026-12-04 — 모바일 세로만) ----------------------
+#
+# 버튼·흰 카드·탭·로비 위/아래 바를 코드 도형 대신 그림(`shared/assets/ui/jelly/`)으로 그린다.
+# 그림 다듬기는 `tools/jelly_ui.py`, 9칸 여백은 아래 JELLY_MARGINS(그 스크립트가 찍는 값).
+# PC(가로·스팀)는 예전 그대로 — jelly_on() 이 거짓이면 모든 함수가 예전 StyleBoxFlat 을 낸다.
+# 문서: docs/art/ui_jelly.md
+
+const JellyBox := preload("res://core/scripts/jelly_box.gd")
+const JELLY_DIR := "res://shared/assets/ui/jelly/"
+## 이름: [왼, 위, 오, 아래] (텍스처 px — jelly_margins.txt)
+const JELLY_MARGINS := {
+	"btn_green": [64, 54, 64, 54], "btn_yellow": [64, 54, 64, 54], "btn_pink": [64, 54, 64, 54],
+	"btn_blue": [64, 54, 64, 54], "btn_white": [64, 54, 64, 54], "btn_gray": [64, 54, 64, 54],
+	"btn_red": [64, 54, 64, 54], "panel": [61, 61, 61, 61], "circle": [92, 96, 92, 96],
+	"tabbar": [48, 43, 48, 43], "topbar": [48, 43, 48, 43],
+}
+## 끄면(테스트·전후 비교 캡처) 모바일에서도 예전 도형으로 그린다.
+static var jelly_enabled := true
+static var _jelly_arg := -1
+
+
+static func jelly_on() -> bool:
+	if not jelly_enabled:
+		return false
+	if OS.get_cmdline_user_args().has("--no-jelly"):  # 전후 비교·원인 가르기용
+		return false
+	if OS.has_feature("mobile"):
+		return true
+	if preload("res://core/scripts/boot.gd").dev_platform == "mobile":
+		return true
+	if _jelly_arg < 0:
+		var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
+		_jelly_arg = 1 if args.has("--mobile") else 0
+	return _jelly_arg == 1
+
+
+## 면 색에 가장 가까운 젤리 버튼 그림 이름.
+static func jelly_for(face: Color) -> String:
+	if face.s < 0.18:
+		return "btn_white" if face.v > 0.88 else "btn_gray"
+	var h := face.h * 360.0
+	if h < 15.0 or h >= 340.0:
+		return "btn_red" if face.s > 0.6 else "btn_pink"
+	if h < 40.0:
+		return "btn_pink"  # 주황(무한의 계단 카드 등) — 시안대로 딸기색
+	if h < 66.0:
+		return "btn_yellow"
+	if h < 165.0:
+		return "btn_green"
+	if h < 265.0:
+		return "btn_blue"
+	return "btn_pink"
+
+
+## 젤리 스타일박스. fit_height = 버튼(높이에 맞춤), 아니면 corner px 모서리 판.
+static func jelly_box(name: String, fit_height := true, corner := 40.0, bevel := 0.0,
+		sunk := false, mod := Color.WHITE) -> StyleBox:
+	var sb = JellyBox.new()
+	sb.tex = tex_path(JELLY_DIR + name + ".png")
+	sb.margins = PackedFloat32Array(JELLY_MARGINS.get(name, [40, 40, 40, 40]))
+	sb.fit_height = fit_height
+	sb.corner = corner
+	sb.bottom_extra = bevel
+	sb.shift = bevel * 0.5 if sunk else 0.0
+	sb.modulate = mod.darkened(0.08) if sunk else mod
+	sb.content_margin_top = bevel * 0.6 if sunk else 0.0
+	return sb
+
+
+## _draw() 안에서 젤리 판 하나를 그린다.
+static func draw_jelly(ci: CanvasItem, name: String, rect: Rect2, fit_height := true,
+		corner := 40.0, bevel := 0.0, mod := Color.WHITE) -> void:
+	ci.draw_style_box(jelly_box(name, fit_height, corner, bevel, false, mod), rect)
+
+
+## 경로로 그림 읽기 (캐시).
+static func tex_path(path: String) -> Texture2D:
+	if _tex_cache.has(path):
+		return _tex_cache[path]
+	var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_tex_cache[path] = t
+	return t
+
+
 # --- 폰트 -----------------------------------------------------------------------
 
 
@@ -210,7 +294,12 @@ static func label(l: Label, size: int, col: Color = TEXT, bold := false) -> void
 
 
 ## 흰 카드 — 디자인의 카드는 외곽선이 없다 (둥근 흰 판만).
-static func card_box(bg: Color = WHITE, radius: int = 24, pad: float = 0.0) -> StyleBoxFlat:
+static func card_box(bg: Color = WHITE, radius: int = 24, pad: float = 0.0) -> StyleBox:
+	if jelly_on() and bg == WHITE:  # 젤리 스킨: 흰 카드 = 폭신한 판 그림
+		var jb := jelly_box("panel", false, radius * 1.5)
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			jb.set_content_margin(side, pad)
+		return jb
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.set_corner_radius_all(radius)
@@ -257,6 +346,15 @@ static func style_button(b: Button, face: Color, deep: Color, text_col: Color,
 	b.add_theme_constant_override("outline_size", 0)
 	b.add_theme_constant_override("shadow_outline_size", 0)
 	b.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	if jelly_on():
+		var jn := jelly_for(face)
+		b.add_theme_stylebox_override("normal", jelly_box(jn, true, 40.0, bevel))
+		b.add_theme_stylebox_override("hover",
+				jelly_box(jn, true, 40.0, bevel, false, Color(1.06, 1.06, 1.06)))
+		b.add_theme_stylebox_override("pressed", jelly_box(jn, true, 40.0, bevel, true))
+		b.add_theme_stylebox_override("disabled", jelly_box("btn_gray", true, 40.0, bevel))
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		return
 	b.add_theme_stylebox_override("normal",
 			_bevel_box(face, deep, radius, false, border, bevel))
 	b.add_theme_stylebox_override("hover",
@@ -383,6 +481,16 @@ static func btn_tab(b: Button, active: bool, col: Color = YELLOW, font_size: int
 	var text_col := Color.BLACK if active and (col == YELLOW or col == RANK_BLUE) 			else (WHITE if active else Color(1, 1, 1, 0.75))
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, text_col)
+	if jelly_on():  # 젤리 스킨: 켜진 탭 = 그 색 젤리, 꺼진 탭 = 회색 젤리 (글자는 진하게)
+		var jn := jelly_for(col) if active else "btn_gray"
+		var tc := WHITE if active and col == RED_TAB else Color(TEXT, 1.0 if active else 0.6)
+		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(k, tc)
+		for st in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(st, jelly_box(jn, true, 40.0, 0.0))
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		b.add_theme_constant_override("outline_size", 0)
+		return
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = col if active else GRAY_TAB
 	# 위·옆 테 3px — 탭 색보다 한참 진한 색 (노랑 #a06800 · 빨강 #7f0002 · 회색 #969696).

@@ -4,7 +4,7 @@
 |---|---|
 | 최종 수정일 | 2026-12-04 |
 | 게임 버전 | 0.1.0 |
-| 상태 | 시안만 만듦, 원더 선택 대기. 게임 코드·리소스는 바꾸지 않았다 |
+| 상태 | **B안 '말랑 젤리' 선택(2026-12-04)** → 모바일에 적용, [ui_jelly.md](ui_jelly.md) |
 | 대상 | 모바일 세로 로비 (플레이·뽑기·캐릭터 탭) |
 | 시안 보드 | https://claude.ai/artifact/3ttcZWC8tAfGzewwzugoQt (디자인 캔버스, 기준 화면 + 4안) |
 | 원본 파일 | `E:\WonderWheel\Games\CatTris\art_src\ui_style_mockups_20261204\` (`A~D_<play|gacha|chars>.png` 1520×2688, 보드용 jpg는 `page/img/`) |

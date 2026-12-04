@@ -61,10 +61,15 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	# 바 — 진한 파랑 + 잉크 윗선, 위쪽에 밝은 띠.
-	draw_rect(Rect2(0.0, 0.0, size.x, size.y), BAR)
-	draw_rect(Rect2(0.0, 0.0, size.x, 14.0), BAR_TOP)
-	draw_rect(Rect2(0.0, 0.0, size.x, 5.0), UiKit.INK)
+	# 바 — 젤리 스킨이면 파란 젤리 판(양 끝·아래 둥근 끝은 화면 밖으로), 아니면 진한 파랑 + 잉크 윗선.
+	var jelly := UiKit.jelly_on()
+	if jelly:
+		draw_rect(Rect2(0.0, 40.0, size.x, size.y - 40.0), BAR)
+		UiKit.draw_jelly(self, "tabbar", Rect2(-60.0, 0.0, size.x + 120.0, size.y + 60.0), false, 70.0)
+	else:
+		draw_rect(Rect2(0.0, 0.0, size.x, size.y), BAR)
+		draw_rect(Rect2(0.0, 0.0, size.x, 14.0), BAR_TOP)
+		draw_rect(Rect2(0.0, 0.0, size.x, 5.0), UiKit.INK)
 	for i in kinds.size():
 		var r := tab_rect(i)
 		if i > 0:
@@ -77,9 +82,12 @@ func _draw() -> void:
 	var rb := tab_rect(hi)
 	var pr := Rect2(ra.position.lerp(rb.position, f), ra.size.lerp(rb.size, f))
 	var plate := Rect2(pr.position.x + 8.0, 12.0 - LIFT, pr.size.x - 16.0, BAR_H - 22.0)
-	UiKit.round_rect(self, Rect2(plate.position + Vector2(0.0, 8.0), plate.size), UiKit.YELLOW_DEEP, 26)
-	UiKit.round_rect(self, plate.grow(4.0), UiKit.INK, 30)
-	UiKit.round_rect(self, plate, UiKit.YELLOW, 26)
+	if jelly:
+		UiKit.draw_jelly(self, "btn_yellow", plate, false, 56.0)
+	else:
+		UiKit.round_rect(self, Rect2(plate.position + Vector2(0.0, 8.0), plate.size), UiKit.YELLOW_DEEP, 26)
+		UiKit.round_rect(self, plate.grow(4.0), UiKit.INK, 30)
+		UiKit.round_rect(self, plate, UiKit.YELLOW, 26)
 	for i in kinds.size():
 		var r := tab_rect(i)
 		var on := clampf(1.0 - absf(at - i), 0.0, 1.0)

@@ -338,7 +338,10 @@ func _draw_card() -> void:
 	var ci := _card
 	var w: float = ci.size.x
 	var h: float = ci.size.y
-	UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), UiKit.CARD_SKY, 20)
+	if UiKit.jelly_on():
+		UiKit.draw_jelly(ci, "btn_white", Rect2(Vector2.ZERO, ci.size), false, 44.0)
+	else:
+		UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), UiKit.CARD_SKY, 20)
 	# 아바타 — 회색 원 + 흰 테두리 4, 안에 대표 캐릭터 얼굴.
 	var av := Rect2(16.0, 16.0, 80.0, 80.0)
 	_draw_avatar(ci, av)
@@ -425,7 +428,10 @@ func _draw_wallet() -> void:
 
 ## 알약 하나 — 하늘색 판(흰 테두리 3) + 그림 60 + 숫자 (오른쪽 [+]는 버튼 노드).
 func _draw_pill(ci: CanvasItem, r: Rect2, icon: String, num: String) -> void:
-	UiKit.round_rect_outline(ci, r, UiKit.CARD_SKY, 20, 3, UiKit.WHITE)
+	if UiKit.jelly_on():
+		UiKit.draw_jelly(ci, "btn_white", r, true)
+	else:
+		UiKit.round_rect_outline(ci, r, UiKit.CARD_SKY, 20, 3, UiKit.WHITE)
 	UiKit.draw_tex(ci, icon, Rect2(r.position + Vector2(7.0, (r.size.y - 60.0) / 2.0),
 			Vector2(60.0, 60.0)))
 	UiKit.text(ci, num, r.position + Vector2(7.0 + 60.0 + 8.0, r.size.y / 2.0 + 10.0),
