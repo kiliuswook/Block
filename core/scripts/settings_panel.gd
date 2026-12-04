@@ -73,6 +73,14 @@ var _links: Array[Button] = []  # 컨트롤러 · 키보드 진입 버튼
 var _reset_btn: Button
 var _main_card_h := 0.0
 
+## 계정 (구글 · 애플 로그인) — 세로(모바일)만. docs/systems/account.md
+var _acct_row: Control  # 라벨 + 지금 상태 ("게스트" / "구글 · 메일")
+var _acct_state: Label
+var _acct_btns: Control  # 상태에 따라 [구글로 계속하기][Apple로 계속하기] 또는 [로그아웃][계정 삭제]
+var _acct_hint: Label
+var _acct_busy := false
+var _ask_layer: Control  # 확인 팝업 (계정 전환 · 로그아웃 · 계정 삭제)
+
 ## 일시정지 오버레이 — 딤 위에 제목 + [타이틀로][이어하기].
 var _pause: Control
 var _pause_title: Label
@@ -206,6 +214,7 @@ func _build_main_page() -> Control:
 			_show_page(to_page))
 		links.add_child(b)
 		_links.append(b)
+	_build_account_rows(page, inner, ctrl_w)
 	# 점선 구분 + 게임 초기화 (타이틀 전용).
 	var divider := Control.new()
 	divider.position = Vector2(CARD_PAD, 0.0)
@@ -978,9 +987,18 @@ func open(on_title := true) -> void:
 	_reset_btn.text = tr("SET_RESET")
 	_reset_btn.disabled = false
 	_reset_armed = false
+	var acct := on_title and vh > vw and not Platform.sign_in_providers().is_empty()
+	_acct_row.visible = acct
+	_acct_btns.visible = acct
+	_acct_hint.visible = acct
 	move_to_front()
 	visible = true
 	_show_page(PAGE_MAIN)
+	if acct:
+		_refresh_account()
+		_show_account_notice(Cloud.take_notice())
+		if Cloud.pending_conflict != "":
+			_ask_switch()
 
 
 ## 컨트롤러 · 키보드를 한 줄에 고르게 편다.
@@ -1015,6 +1033,238 @@ func _on_reset_pressed() -> void:
 	Replays.clear_all()
 	Sfx.play("click")
 	get_tree().reload_current_scene()
+
+
+# --- 계정 (구글 · 애플) — docs/systems/account.md ------------------------------------
+
+
+func _build_account_rows(page: Control, inner: float, ctrl_w: float) -> void:
+	_acct_row = Control.new()
+	_acct_row.position = Vector2(CARD_PAD, 0.0)
+	_acct_row.size = Vector2(inner, 66.0)
+	page.add_child(_acct_row)
+	_main_rows.append({"node": _acct_row, "h": 84.0})
+	_acct_row.add_child(_row_label("SET_ACCOUNT"))
+	_acct_state = Label.new()
+	_acct_state.position = Vector2(CTRL_X, 0.0)
+	_acct_state.size = Vector2(ctrl_w, 66.0)
+	_acct_state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_acct_state.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiKit.label(_acct_state, 30, UiKit.TEXT, true)
+	_acct_row.add_child(_acct_state)
+	_acct_btns = Control.new()
+	_acct_btns.position = Vector2(CARD_PAD, 0.0)
+	_acct_btns.size = Vector2(inner, 76.0)
+	page.add_child(_acct_btns)
+	_main_rows.append({"node": _acct_btns, "h": 96.0})
+	_acct_hint = Label.new()
+	_acct_hint.position = Vector2(CARD_PAD, 0.0)
+	_acct_hint.size = Vector2(inner, 72.0)
+	_acct_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiKit.label(_acct_hint, 24, UiKit.MUTED)
+	page.add_child(_acct_hint)
+	_main_rows.append({"node": _acct_hint, "h": 104.0})
+	Cloud.account_changed.connect(func() -> void:
+		if visible and _acct_row.visible and not _acct_busy:
+			_refresh_account()
+			_show_account_notice(Cloud.take_notice())
+			if Cloud.pending_conflict != "" and _ask_layer == null:
+				_ask_switch())
+
+
+## 지금 계정 상태대로 글자와 버튼을 다시 짓는다.
+func _refresh_account() -> void:
+	for c: Node in _acct_btns.get_children():
+		c.queue_free()
+	var row: Array[Button] = []
+	if Cloud.linked():
+		var who := tr("SET_ACCOUNT_" + Cloud.provider.to_upper())
+		_acct_state.text = who if Cloud.email == "" else "%s · %s" % [who, Cloud.email]
+		_acct_hint.text = tr("SET_ACCOUNT_HINT_LINKED")
+		var out := Button.new()
+		out.text = tr("SET_ACCOUNT_SIGN_OUT")
+		UiKit.btn_normal(out, 28)
+		out.pressed.connect(_ask_sign_out)
+		row.append(out)
+		var del := Button.new()
+		del.text = tr("SET_ACCOUNT_DELETE")
+		UiKit.btn_normal(del, 28, UiKit.WHITE)
+		del.add_theme_color_override("font_color", Color("d32f2f"))
+		del.pressed.connect(_ask_delete)
+		row.append(del)
+	else:
+		_acct_state.text = tr("SET_ACCOUNT_GUEST")
+		_acct_hint.text = tr("SET_ACCOUNT_HINT_GUEST")
+		for p: String in Platform.sign_in_providers():
+			var b := Button.new()
+			b.text = tr("SET_ACCOUNT_WITH_" + p.to_upper())
+			if p == "apple":  # 애플 지침: 검정 바탕 + 흰 글자
+				UiKit.style_button(b, Color("111111"), Color("000000"), UiKit.WHITE, 28, 16, true, 3, 7)
+			else:
+				UiKit.btn_normal(b, 28)
+			b.pressed.connect(_on_link.bind(p))
+			row.append(b)
+	var bw := (_acct_btns.size.x - 24.0 * (row.size() - 1)) / maxf(row.size(), 1)
+	for i in row.size():
+		row[i].position = Vector2(i * (bw + 24.0), 0.0)
+		row[i].size = Vector2(bw, 70.0)
+		row[i].disabled = _acct_busy
+		_acct_btns.add_child(row[i])
+
+
+func _set_acct_busy(on: bool) -> void:
+	_acct_busy = on
+	for c: Node in _acct_btns.get_children():
+		if c is Button:
+			(c as Button).disabled = on
+
+
+func _on_link(p: String) -> void:
+	if _acct_busy:
+		return
+	Sfx.play("click")
+	_set_acct_busy(true)
+	_msg.text = tr("SET_ACCOUNT_WORKING")
+	var r := await Cloud.link_account(p)
+	_set_acct_busy(false)
+	if r == "redirect":
+		return  # 웹: 페이지를 떠난다
+	_show_account_notice(r)
+	_refresh_account()
+	if r == "conflict":
+		_ask_switch()
+
+
+## 계정 결과를 아래 안내 줄에 한 번 띄운다.
+func _show_account_notice(r: String) -> void:
+	var keys := {"linked": "SET_ACCOUNT_LINKED", "switched": "SET_ACCOUNT_SWITCHED",
+		"off": "SET_ACCOUNT_OFF", "unsupported": "SET_ACCOUNT_UNSUPPORTED",
+		"error": "SET_ACCOUNT_ERROR", "cancel": "", "conflict": ""}
+	if r == "" or not keys.has(r):
+		return
+	_msg.text = tr(str(keys[r])) if str(keys[r]) != "" else ""
+	if r == "error" or r == "off" or r == "unsupported":
+		Sfx.play("error")
+
+
+## 고른 계정에 이미 다른 기록이 있다 — 그 기록을 불러올지 묻는다.
+func _ask_switch() -> void:
+	_ask(tr("SET_ACCOUNT_SWITCH_TITLE"), tr("SET_ACCOUNT_SWITCH_BODY"),
+			tr("SET_ACCOUNT_SWITCH_YES"), false, func() -> void:
+		_set_acct_busy(true)
+		_msg.text = tr("SET_ACCOUNT_WORKING")
+		var r := await Cloud.confirm_switch()
+		_set_acct_busy(false)
+		if r == "redirect":
+			return
+		if r == "switched":
+			return  # 타이틀이 서버 기록으로 새로 열리며 설정을 다시 띄운다 (Cloud._after_switch)
+		_show_account_notice(r)
+		_refresh_account(),
+		func() -> void: Cloud.cancel_switch())
+
+
+func _ask_sign_out() -> void:
+	Sfx.play("click")
+	_ask(tr("SET_ACCOUNT_SIGN_OUT"), tr("SET_ACCOUNT_SIGN_OUT_BODY"),
+			tr("SET_ACCOUNT_SIGN_OUT"), false, func() -> void:
+		_set_acct_busy(true)
+		await Cloud.sign_out()
+		_wipe_device())
+
+
+func _ask_delete() -> void:
+	Sfx.play("click")
+	_ask(tr("SET_ACCOUNT_DELETE"), tr("SET_ACCOUNT_DELETE_BODY"),
+			tr("SET_ACCOUNT_DELETE_YES"), true, func() -> void:
+		_set_acct_busy(true)
+		_msg.text = tr("SET_ACCOUNT_WORKING")
+		if await Cloud.delete_account():
+			_wipe_device()
+			return
+		_set_acct_busy(false)
+		_show_account_notice("error"))
+
+
+## 로그아웃·계정 삭제 뒤: 이 기기 기록을 지우고 처음 상태의 게스트로 다시 연다
+## (계정 기록은 서버에 남아 있어 다시 로그인하면 돌아온다 — 삭제는 서버도 지운 뒤다).
+func _wipe_device() -> void:
+	GameState.reset_all()
+	Replays.clear_all()
+	_reload_title()
+
+
+func _reload_title() -> void:
+	GameState.save_game()
+	get_tree().reload_current_scene()
+
+
+## 딤 + 흰 카드(제목 · 본문 · [취소][확인]) 확인 팝업.
+func _ask(title: String, body: String, yes_text: String, danger: bool,
+		on_yes: Callable, on_no := Callable()) -> void:
+	if _ask_layer != null:
+		_ask_layer.queue_free()
+	var layer := Control.new()
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(layer)
+	_ask_layer = layer
+	var dim := ColorRect.new()
+	dim.color = Color(0.16, 0.16, 0.16, 0.75)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dim)
+	var cw := minf(820.0, vw - 80.0)
+	var card := Panel.new()
+	card.add_theme_stylebox_override("panel", UiKit.card_box(UiKit.WHITE, 32))
+	layer.add_child(card)
+	var t := Label.new()
+	t.text = title
+	t.position = Vector2(40.0, 40.0)
+	t.size = Vector2(cw - 80.0, 60.0)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.label(t, 44, UiKit.BROWN, true)
+	card.add_child(t)
+	var b := Label.new()
+	b.text = body
+	b.position = Vector2(40.0, 120.0)
+	b.size = Vector2(cw - 80.0, 0.0)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiKit.label(b, 30, UiKit.TEXT)
+	card.add_child(b)
+	var body_h := maxf(b.get_minimum_size().y, 60.0)
+	var by := 120.0 + body_h + 40.0
+	var bw := (cw - 80.0 - 24.0) / 2.0
+	var no := Button.new()
+	no.text = tr("UI_CANCEL")
+	no.position = Vector2(40.0, by)
+	no.size = Vector2(bw, 84.0)
+	UiKit.btn_normal(no, 32)
+	card.add_child(no)
+	var yes := Button.new()
+	yes.text = yes_text
+	yes.position = Vector2(40.0 + bw + 24.0, by)
+	yes.size = Vector2(bw, 84.0)
+	if danger:
+		UiKit.btn_danger(yes, 32)
+	else:
+		UiKit.btn_primary(yes, 32)
+	card.add_child(yes)
+	var ch := by + 84.0 + 48.0
+	card.size = Vector2(cw, ch)
+	card.position = Vector2((vw - cw) / 2.0, (vh - ch) / 2.0)
+	var close_it := func() -> void:
+		if _ask_layer == layer:
+			_ask_layer = null
+		layer.queue_free()
+	no.pressed.connect(func() -> void:
+		Sfx.play("click")
+		close_it.call()
+		if on_no.is_valid():
+			on_no.call())
+	yes.pressed.connect(func() -> void:
+		Sfx.play("click")
+		close_it.call()
+		on_yes.call())
 
 
 func close() -> void:

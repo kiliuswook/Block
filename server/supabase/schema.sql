@@ -217,6 +217,20 @@ revoke execute on function public.settle_week(int) from public, anon, authentica
 revoke execute on function public.week_cans(int) from public, anon;
 grant execute on function public.claim_rewards() to authenticated;
 
+-- 계정 삭제 (설정 > 계정 > 계정 삭제 — App Store 5.1.1(v)). 내 auth 행을 지우면
+-- scores · saves · rewards 는 on delete cascade 로 같이 지워진다.
+create or replace function public.delete_my_account()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+	if auth.uid() is null then
+		raise exception 'not signed in';
+	end if;
+	delete from auth.users where id = auth.uid();
+end $$;
+
+revoke execute on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
+
 
 -- ---------------------------------------------------------------------------
 -- 주간 cron — 주 flip 은 월요일 00:00 KST = 일요일 15:00 UTC.

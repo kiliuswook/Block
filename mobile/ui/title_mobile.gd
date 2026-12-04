@@ -81,6 +81,22 @@ func _ready() -> void:
 		if dot > 0:
 			b.text = b.text.substr(dot + 1).strip_edges()
 	_restore()
+	# 계정: 웹 로그인(리디렉트)에서 돌아왔으면 설정을 다시 열어 결과를 보이고,
+	# 서버 기록으로 갈아 끼웠으면 타이틀을 새로 연다. docs/systems/account.md
+	Cloud.save_pulled.connect(func() -> void:
+		_cloud_reloading = true
+		get_tree().reload_current_scene.call_deferred())
+	Cloud.account_changed.connect(_open_account_return)
+	_open_account_return()
+
+
+var _cloud_reloading := false  # 서버 기록을 받아 새 타이틀을 여는 중 — 이 타이틀은 손대지 않는다
+
+
+func _open_account_return() -> void:
+	if Cloud.web_returned and _settings != null and not _cloud_reloading:
+		Cloud.web_returned = false
+		_settings.open()
 
 
 func _exit_tree() -> void:

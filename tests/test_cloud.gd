@@ -64,6 +64,33 @@ func _ready() -> void:
 	fails += _chk(int(GameState.save_dict().get("cloud_rev", -1)) == 7,
 			"save_dict 에 cloud_rev 가 안 들어감")
 
+	# --- 계정 연결 (구글 · 애플) — docs/systems/account.md ------------------------
+	var anon := Cloud.account_of({"id": "u9", "is_anonymous": true,
+			"app_metadata": {"provider": "anonymous"}, "identities": []})
+	fails += _chk(anon.uid == "u9" and anon.provider == "", "익명 계정이 게스트로 안 읽힘: %s" % [anon])
+	# 익명 계정에 구글을 붙이면 app_metadata.provider 는 anonymous 로 남을 수 있다 → identities 를 본다.
+	var g := Cloud.account_of({"id": "u9", "is_anonymous": false, "email": "cat@example.com",
+			"app_metadata": {"provider": "anonymous"},
+			"identities": [{"provider": "anonymous"}, {"provider": "google"}]})
+	fails += _chk(g.provider == "google" and g.email == "cat@example.com",
+			"연결된 구글 계정을 못 읽음: %s" % [g])
+	var a := Cloud.account_of({"id": "u8", "app_metadata": {"provider": "apple"}, "email": null})
+	fails += _chk(a.provider == "apple" and a.email == "", "애플 계정(메일 없음)을 못 읽음: %s" % [a])
+	fails += _chk(Cloud.account_of("x").uid == "", "사전이 아닌 user 가 안 걸러짐")
+	fails += _chk(Cloud.identity_taken({"code": 422, "error_code": "identity_already_exists"}),
+			"이미 묶인 계정 오류를 못 알아봄")
+	fails += _chk(Cloud.identity_taken({"error_description": "Identity is already linked to another user"}),
+			"이미 묶인 계정(문구)을 못 알아봄")
+	fails += _chk(not Cloud.identity_taken({"error_code": "bad_jwt"}), "다른 오류를 묶인 계정으로 봄")
+	var q := Cloud.parse_params("#access_token=abc&expires_in=3600&refresh_token=r%2B1&token_type=bearer")
+	fails += _chk(q.get("access_token") == "abc" and q.get("refresh_token") == "r+1"
+			and q.get("expires_in") == "3600", "리디렉트 해시를 못 읽음: %s" % [q])
+	var e := Cloud.parse_params("?error=server_error&error_code=identity_already_exists&error_description=Identity+is+already+linked")
+	fails += _chk(Cloud.identity_taken(e), "리디렉트 오류 쿼리를 못 알아봄: %s" % [e])
+	# 서버 설정이 없으면 연결은 요청 없이 "off".
+	fails += _chk(await Cloud.link_account("google") == "off", "꺼진 Cloud가 연결을 시도함")
+	fails += _chk(not Cloud.linked(), "연결 안 했는데 linked")
+
 	print("ALL TESTS PASSED" if fails == 0 else "FAILED: %d" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 

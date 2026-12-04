@@ -118,3 +118,17 @@ func fetch_replay(_entry: Dictionary) -> PackedByteArray:
 ## 삭제할 수 없어서 false — 설정 > 게임 초기화가 그 사실을 안내한다.
 func can_wipe_scores() -> bool:
 	return false
+
+
+# --- 계정 로그인 (설정 > 계정) — docs/systems/account.md --------------------------
+
+## 설정 화면에 보일 로그인 수단 ("google", "apple"). 빈 배열이면 계정 줄이 숨는다.
+func sign_in_providers() -> PackedStringArray:
+	return PackedStringArray()
+
+
+## 기기 로그인 창을 띄우고 id_token 을 받아 온다 (await 가능).
+## nonce_hash 는 Cloud가 만든 임의 문자열의 sha256 — 구글·애플 요청에 그대로 넣는다.
+## 반환: {"id_token": "...", "access_token": "..."(있으면)} 또는 {"error": "cancel"|"unsupported"|"..."}
+func native_sign_in(_provider: String, _nonce_hash: String) -> Dictionary:
+	return {"error": "unsupported"}

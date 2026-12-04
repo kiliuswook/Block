@@ -116,4 +116,30 @@ func _wait(sec: float) -> void:
 	await (Engine.get_main_loop() as SceneTree).create_timer(sec).timeout
 
 # TODO: unlock_achievement(Play Games/Game Center)
-# TODO: 구글/애플 로그인으로 익명 계정 승격 (기기 이전) — docs/cloud_setup.md ⑤
+
+
+# --- 계정 로그인 (구글 · 애플) — docs/systems/account.md ----------------------------
+# 구글은 어디서나, 애플은 iOS 에서만 보인다(원더 2026-12-04).
+# 웹은 Cloud가 Supabase OAuth 리디렉트로 직접 처리하므로 여기를 거치지 않는다.
+# Android/iOS 는 아래 이름의 엔진 싱글턴(플러그인)이 로그인 창을 띄우고 id_token 을
+# 돌려준다. 플러그인이 없는 빌드는 "unsupported" — 설정 화면이 "준비 중"을 알린다.
+#   AUTH_SINGLETON.signIn(provider: String, nonce_hash: String) -> void
+#   signal sign_in_finished(result: Dictionary)  # native_sign_in() 반환 형식과 같다
+
+const AUTH_SINGLETON := "CatTrisAuth"
+
+
+func sign_in_providers() -> PackedStringArray:
+	var out := PackedStringArray(["google"])
+	if OS.get_name() == "iOS":
+		out.append("apple")
+	return out
+
+
+func native_sign_in(provider: String, nonce_hash: String) -> Dictionary:
+	if not Engine.has_singleton(AUTH_SINGLETON):
+		return {"error": "unsupported"}
+	var plugin: Object = Engine.get_singleton(AUTH_SINGLETON)
+	plugin.call("signIn", provider, nonce_hash)
+	var result: Variant = await Signal(plugin, "sign_in_finished")
+	return result if result is Dictionary else {"error": "error"}

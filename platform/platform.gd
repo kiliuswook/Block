@@ -132,3 +132,13 @@ func fetch_replay(entry: Dictionary) -> PackedByteArray:
 
 func can_wipe_scores() -> bool:
 	return impl.can_wipe_scores()
+
+
+# --- 계정 로그인 (계약 설명은 platform_base.gd 참고) ------------------------------
+
+func sign_in_providers() -> PackedStringArray:
+	return impl.sign_in_providers() if impl != null else PackedStringArray()
+
+
+func native_sign_in(provider: String, nonce_hash: String) -> Dictionary:
+	return await impl.native_sign_in(provider, nonce_hash)

@@ -17,6 +17,7 @@ extends Node
 
 signal auth_changed(ok: bool)
 signal save_pulled  ## 서버 세이브가 더 최신이라 로컬을 갈아 끼웠다
+signal account_changed  ## 로그인 계정(구글·애플)이 붙거나 떨어지거나 바뀌었다
 
 const BmTest := preload("res://platform/bm_test.gd")
 const URL_SETTING := "cattris/cloud/url"
@@ -30,6 +31,10 @@ const PUSH_DELAY := 5.0
 const REPLAY_MAX := 60000
 ## scores.week_id 의 누적(전체 기간) 보드 표식. 주간 보드는 Ranks.week_id().
 const ALL_TIME := -1
+## 설정 화면에서 연결할 수 있는 로그인 수단. 어느 것을 보일지는 Platform.sign_in_providers().
+const PROVIDERS: Array[String] = ["google", "apple"]
+## 웹: OAuth 리디렉트로 페이지를 떠나기 전에 "무엇을 하러 갔나"를 적어 두는 localStorage 키.
+const OAUTH_MARK := "cattris_oauth"
 
 var uid := ""  ## 서버가 준 내 계정 id (auth.users.id) — 보드 엔트리의 "id"
 
@@ -43,6 +48,19 @@ var _pushing := false
 var _dirty := false
 var _push_at := 0.0
 var _suppress := false  # 우리가 부른 save_game()이 다시 푸시를 예약하지 않게
+
+## 계정 연결 상태 — docs/systems/account.md
+var provider := ""  ## 연결된 로그인 수단 ("google"/"apple", "" = 게스트(익명 계정))
+var email := ""  ## 연결된 계정의 메일 (애플 "메일 가리기"면 릴레이 주소)
+## 고른 계정에 이미 다른 기록이 묶여 있다 — 그 기록으로 바꿀지 묻는 중인 수단.
+## confirm_switch() / cancel_switch() 로 끝낸다.
+var pending_conflict := ""
+## 계정 일로 타이틀을 새로 열었다(웹 OAuth 리디렉트에서 돌아옴 · 다른 계정 기록으로 전환)
+## — 타이틀이 설정 화면을 다시 열고 결과(notice)를 알린다.
+var web_returned := false
+## 설정 화면이 한 번 띄우고 지우는 결과 ("linked"/"switched"/"error"/...).
+var notice := ""
+var _pending_cred := {}  # 네이티브: 전환을 확정하면 다시 쓸 id_token 묶음
 
 
 func _ready() -> void:
@@ -90,12 +108,16 @@ func mark_dirty() -> void:
 func sync() -> void:
 	if not enabled():
 		return
+	if await _take_web_return():
+		return
 	await pull_save()
 
 
 # --- 인증 ----------------------------------------------------------------------
-# 익명 로그인이라 가입 절차가 없다. 토큰은 user://cloud.json 에 남고, 앱을 지우면
-# 계정도 사라진다 — 기기 이전을 지원하려면 나중에 구글/애플 로그인 연동을 얹는다.
+# 처음에는 익명 로그인이라 가입 절차가 없다. 토큰은 user://cloud.json 에 남고, 앱을
+# 지우면 게스트 계정도 사라진다 — 그래서 설정 > 계정에서 구글·애플 계정을 **이 익명
+# 계정에 연결**(link identity)한다. uid가 그대로라 보드·세이브가 그대로 따라온다.
+# 아래 "계정 연결" 절과 docs/systems/account.md 참고.
 
 
 func ensure_auth() -> bool:
@@ -143,7 +165,10 @@ func _adopt_session(data: Variant) -> bool:
 	_expires = int(Time.get_unix_time_from_system()) + int(d.get("expires_in", 3600))
 	var user: Variant = d.get("user")
 	if user is Dictionary:
-		uid = str((user as Dictionary).get("id", uid))
+		var acc := account_of(user)
+		uid = str(acc.uid) if str(acc.uid) != "" else uid
+		provider = str(acc.provider)
+		email = str(acc.email)
 	_store_tokens()
 	return uid != ""
 
@@ -162,13 +187,16 @@ func _load_tokens() -> void:
 	_token = str(d.get("token", ""))
 	_refresh = str(d.get("refresh", ""))
 	_expires = int(d.get("expires", 0))
+	provider = str(d.get("provider", ""))
+	email = str(d.get("email", ""))
 
 
 func _store_tokens() -> void:
 	var f := FileAccess.open(TOKEN_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"uid": uid, "token": _token,
-				"refresh": _refresh, "expires": _expires}))
+				"refresh": _refresh, "expires": _expires,
+				"provider": provider, "email": email}))
 
 
 # --- 클라우드 세이브 -------------------------------------------------------------
@@ -181,7 +209,9 @@ func should_adopt(local_rev: int, remote_rev: int) -> bool:
 	return remote_rev > local_rev
 
 
-func pull_save() -> bool:
+## force: rev와 상관없이 서버 세이브로 갈아 끼운다 — 이미 기록이 있는 계정으로
+## 바꿔 들어왔을 때 쓴다(그 계정의 기록을 이어 하는 것이 사용자가 고른 일이다).
+func pull_save(force := false) -> bool:
 	if not await ensure_auth():
 		return false
 	var res := await _api(HTTPClient.METHOD_GET, "/rest/v1/saves?select=data,rev&limit=1")
@@ -196,7 +226,7 @@ func pull_save() -> bool:
 		return false
 	var rev := int((row as Dictionary).get("rev", 0))
 	var data: Variant = (row as Dictionary).get("data")
-	if data is not Dictionary or not should_adopt(GameState.cloud_rev, rev):
+	if data is not Dictionary or not (force or should_adopt(GameState.cloud_rev, rev)):
 		return false
 	_adopt_save(data, rev)
 	return true
@@ -323,14 +353,300 @@ func wipe_scores() -> void:
 	await _api(HTTPClient.METHOD_DELETE, "/rest/v1/scores?user_id=eq." + uid)
 
 
+# --- 계정 연결 (구글 · 애플) ------------------------------------------------------
+# 흐름(docs/systems/account.md):
+#   게스트(익명) → [구글/애플로 계속하기] → 그 계정을 지금 익명 계정에 **연결** → "linked"
+#     (uid 그대로 — 세이브·보드가 그대로 이어지고 이제 다른 기기에서도 불러올 수 있다)
+#   그 계정이 이미 다른 기록(다른 기기에서 연결한 것)에 묶여 있으면 → "conflict"
+#     → 설정 화면이 "그 기록을 불러올까요?"를 묻고 confirm_switch() → 그 계정으로 로그인 +
+#       서버 세이브로 이 기기 기록을 갈아 끼운다 → "switched"
+# 네이티브(Android/iOS)는 플랫폼 플러그인이 받아 온 id_token 으로 Supabase 에 로그인하고
+# (`Platform.native_sign_in()`), 웹은 Supabase OAuth 페이지로 갔다가 돌아온다(리디렉트).
+
+
+## 구글·애플 계정이 붙어 있는가 (거짓이면 게스트).
+func linked() -> bool:
+	return provider != ""
+
+
+## Supabase user 객체 → {"uid", "provider", "email"}. 네트워크 없이 테스트가 그대로 본다.
+## 익명 계정에 연결하면 app_metadata.provider 는 "anonymous"로 남을 수 있어서
+## identities 목록을 먼저 본다.
+static func account_of(user: Variant) -> Dictionary:
+	var out := {"uid": "", "provider": "", "email": ""}
+	if user is not Dictionary:
+		return out
+	var u: Dictionary = user
+	out.uid = str(u.get("id", ""))
+	var idents: Variant = u.get("identities")
+	if idents is Array:
+		for i: Variant in idents:
+			if i is Dictionary and str((i as Dictionary).get("provider", "")) in PROVIDERS:
+				out.provider = str((i as Dictionary).provider)
+				break
+	if out.provider == "" and not bool(u.get("is_anonymous", false)):
+		var meta: Variant = u.get("app_metadata")
+		if meta is Dictionary and str((meta as Dictionary).get("provider", "")) in PROVIDERS:
+			out.provider = str((meta as Dictionary).provider)
+	if out.provider != "" and u.get("email") != null:
+		out.email = str(u.get("email"))
+	return out
+
+
+## 서버 오류가 "이 계정은 이미 다른 사용자에게 묶여 있다"인가.
+static func identity_taken(data: Variant) -> bool:
+	if data is not Dictionary:
+		return false
+	var d: Dictionary = data
+	for k: String in ["error_code", "code", "error"]:
+		if str(d.get(k, "")) == "identity_already_exists":
+			return true
+	var msg := (str(d.get("msg", "")) + " " + str(d.get("message", "")) + " "
+			+ str(d.get("error_description", ""))).to_lower()
+	return "already" in msg and ("linked" in msg or "exists" in msg or "registered" in msg)
+
+
+## URL 의 '#a=1&b=2' 나 '?a=1' 부분 → 사전. 웹 OAuth 리디렉트 결과를 읽는다.
+static func parse_params(part: String) -> Dictionary:
+	var out := {}
+	var s := part
+	if s.begins_with("#") or s.begins_with("?"):
+		s = s.substr(1)
+	for pair: String in s.split("&", false):
+		var eq := pair.find("=")
+		if eq < 0:
+			out[pair.uri_decode()] = ""
+		else:
+			out[pair.substr(0, eq).uri_decode()] = pair.substr(eq + 1).replace("+", " ").uri_decode()
+	return out
+
+
+## 지금 계정에 로그인 수단을 붙인다. 결과:
+##   "linked"   — 붙였다(기록 그대로)
+##   "conflict" — 그 계정에 이미 다른 기록이 있다 (pending_conflict 에 남는다)
+##   "redirect" — 웹: OAuth 페이지로 떠났다 (돌아오면 _take_web_return() 이 이어 간다)
+##   "cancel" / "unsupported" / "off"(서버 설정 없음) / "error"
+func link_account(p: String) -> String:
+	if not enabled():
+		return "off"
+	if linked():
+		return "linked"
+	if not await ensure_auth():
+		return "error"
+	if OS.has_feature("web"):
+		return await _web_oauth(p, true)
+	var raw := _rand_hex(16)
+	var cred: Dictionary = await Platform.native_sign_in(p, raw.sha256_text())
+	if cred.has("error") or str(cred.get("id_token", "")) == "":
+		var err := str(cred.get("error", "error"))
+		return err if err in ["cancel", "unsupported"] else "error"
+	cred["nonce"] = raw
+	var body := _id_token_body(p, cred)
+	body["link_identity"] = true
+	var res := await _api(HTTPClient.METHOD_POST, "/auth/v1/token?grant_type=id_token",
+			JSON.stringify(body))
+	if int(res.get("code", 0)) < 300 and _adopt_session(res.get("data")) and linked():
+		account_changed.emit()
+		push_save()  # 이제 계정 기록 — 바로 한 번 올려 둔다
+		return "linked"
+	if identity_taken(res.get("data")):
+		pending_conflict = p
+		_pending_cred = cred
+		return "conflict"
+	return "error"
+
+
+## pending_conflict 계정으로 바꿔 들어가고 그 계정의 서버 기록을 받는다.
+## "switched" / "redirect"(웹) / "error". 이 기기의 게스트 기록은 버려진다.
+func confirm_switch() -> String:
+	var p := pending_conflict
+	pending_conflict = ""
+	if p == "" or not enabled():
+		return "error"
+	if OS.has_feature("web"):
+		return await _web_oauth(p, false)
+	var body := _id_token_body(p, _pending_cred)
+	_pending_cred = {}
+	var res := await _api(HTTPClient.METHOD_POST, "/auth/v1/token?grant_type=id_token",
+			JSON.stringify(body), PackedStringArray(), false)
+	if int(res.get("code", 0)) >= 300 or not _adopt_session(res.get("data")):
+		return "error"
+	await _after_switch()
+	return "switched"
+
+
+func cancel_switch() -> void:
+	pending_conflict = ""
+	_pending_cred = {}
+
+
+## 바꿔 들어간 계정의 기록으로 갈아 끼운다. 서버에 아직 기록이 없으면(드물다) 지금 것을 올린다.
+## 타이틀이 새로 열리며(save_pulled) 설정을 다시 띄워 결과를 알리도록 표시를 남긴다.
+func _after_switch() -> void:
+	notice = "switched"
+	web_returned = true
+	GameState.cloud_rev = 0
+	await pull_save(true)
+	account_changed.emit()
+
+
+## 로그아웃 — 계정 기록은 서버에 남고, 이 기기는 처음 상태의 게스트로 돌아간다
+## (기기 기록을 지우는 일은 부른 쪽이 한다: GameState.reset_all() + 씬 다시 열기).
+func sign_out() -> void:
+	if not enabled():
+		return
+	if _dirty or _pushing:
+		_dirty = false
+		while _pushing:
+			await get_tree().process_frame
+		await push_save()  # 마지막 판까지 올리고 나간다
+	if _token != "":
+		await _api(HTTPClient.METHOD_POST, "/auth/v1/logout", "{}")
+	_forget_session()
+
+
+## 계정 삭제 — 서버의 계정·세이브·랭킹·상금 행을 전부 지운다(App Store 5.1.1(v)).
+## 성공하면 참. 기기 기록은 부른 쪽이 지운다.
+func delete_account() -> bool:
+	if not enabled() or not await ensure_auth():
+		return false
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/delete_my_account", "{}")
+	if int(res.get("code", 0)) >= 300:
+		return false
+	_forget_session()
+	return true
+
+
+func _forget_session() -> void:
+	_dirty = false
+	uid = ""
+	_token = ""
+	_refresh = ""
+	_expires = 0
+	provider = ""
+	email = ""
+	_store_tokens()
+	account_changed.emit()
+
+
+func _id_token_body(p: String, cred: Dictionary) -> Dictionary:
+	var body := {"provider": p, "id_token": str(cred.get("id_token", ""))}
+	if str(cred.get("nonce", "")) != "":
+		body["nonce"] = str(cred.nonce)
+	if str(cred.get("access_token", "")) != "":
+		body["access_token"] = str(cred.access_token)
+	return body
+
+
+func _rand_hex(n: int) -> String:
+	var b := Crypto.new().generate_random_bytes(n)
+	return b.hex_encode()
+
+
+# --- 웹 OAuth (리디렉트) ---------------------------------------------------------
+# 연결: GET /auth/v1/user/identities/authorize (지금 토큰 필요) → 받은 주소로 이동
+# 전환: /auth/v1/authorize 로 이동 (그 계정으로 로그인)
+# 돌아오면 주소 뒤 '#access_token=...' 또는 '#error_code=identity_already_exists' 를 읽는다.
+# 돌아올 주소(지금 페이지)는 Supabase Authentication → URL Configuration 의
+# Redirect URLs 에 들어 있어야 한다.
+
+
+func _web_oauth(p: String, link: bool) -> String:
+	var back := _page_url()
+	if back == "":
+		return "error"
+	var url := ""
+	if link:
+		var res := await _api(HTTPClient.METHOD_GET,
+				"/auth/v1/user/identities/authorize?provider=%s&redirect_to=%s&skip_http_redirect=true"
+				% [p, back.uri_encode()])
+		var data: Variant = res.get("data")
+		if data is Dictionary:
+			url = str((data as Dictionary).get("url", ""))
+		if url == "":
+			return "error"
+	else:
+		url = _url + "/auth/v1/authorize?provider=%s&redirect_to=%s" % [p, back.uri_encode()]
+	GameState.save_game()
+	_js("localStorage.setItem(%s, %s)" % [JSON.stringify(OAUTH_MARK),
+			JSON.stringify(("link:" if link else "switch:") + p)])
+	_js("window.location.assign(%s)" % JSON.stringify(url))
+	return "redirect"
+
+
+## 부팅 때 한 번: OAuth 에서 막 돌아왔으면 결과를 반영한다. 세이브까지 처리했으면 참.
+## 끝나면 web_returned 를 세우고 account_changed 를 알린다 — 타이틀이 설정을 다시 연다.
+func _take_web_return() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	var mark := str(_js("localStorage.getItem(%s) || ''" % JSON.stringify(OAUTH_MARK)))
+	if mark == "" or mark == "<null>":
+		return false
+	var done := await _web_return(mark)
+	web_returned = true
+	account_changed.emit()
+	return done
+
+
+func _web_return(mark: String) -> bool:
+	var q := parse_params(str(_js("window.location.search || ''")))
+	q.merge(parse_params(str(_js("window.location.hash || ''"))), true)
+	_js("localStorage.removeItem(%s); history.replaceState(null, '', window.location.pathname)"
+			% JSON.stringify(OAUTH_MARK))
+	var parts := mark.split(":")
+	var link := parts[0] == "link"
+	var p := parts[1] if parts.size() > 1 else ""
+	if q.has("access_token"):
+		var old_token := _token
+		_token = str(q.access_token)
+		var res := await _api(HTTPClient.METHOD_GET, "/auth/v1/user")
+		var sess := {"access_token": q.access_token, "refresh_token": q.get("refresh_token", ""),
+				"expires_in": int(str(q.get("expires_in", "3600"))), "user": res.get("data")}
+		if int(res.get("code", 0)) < 300 and _adopt_session(sess) and linked():
+			if link:
+				notice = "linked"
+				push_save()
+			else:
+				notice = "switched"
+				GameState.cloud_rev = 0
+				await pull_save(true)
+			return true
+		_token = old_token
+		notice = "error"
+		return false
+	if link and identity_taken(q):
+		pending_conflict = p
+		return false  # 게스트 기록은 그대로 — 평소처럼 동기화한다
+	notice = "cancel" if str(q.get("error", "")) == "access_denied" else "error"
+	return false
+
+
+func _page_url() -> String:
+	return str(_js("window.location.origin + window.location.pathname"))
+
+
+func _js(code: String) -> Variant:
+	if not OS.has_feature("web"):
+		return ""
+	var v: Variant = JavaScriptBridge.eval(code, true)
+	return "" if v == null else v
+
+
+## 설정 화면이 한 번 읽고 지운다.
+func take_notice() -> String:
+	var n := notice
+	notice = ""
+	return n
+
+
 # --- HTTP -----------------------------------------------------------------------
 
 
 func _api(method: HTTPClient.Method, path: String, body := "",
-		extra := PackedStringArray()) -> Dictionary:
+		extra := PackedStringArray(), with_token := true) -> Dictionary:
 	var headers := PackedStringArray(["apikey: " + _key,
 			"Content-Type: application/json", "Accept: application/json"])
-	if _token != "":
+	if _token != "" and with_token:
 		headers.append("Authorization: Bearer " + _token)
 	for h: String in extra:
 		headers.append(h)

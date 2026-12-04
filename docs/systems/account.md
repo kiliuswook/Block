@@ -1,0 +1,78 @@
+# 계정 로그인 (구글 · 애플) · 기록 동기화
+
+| 항목 | 값 |
+|---|---|
+| 최종 수정일 | 2026-12-04 |
+| 게임 버전 | 0.1.0 |
+| 상태 | 게임 코드 완료. **서버(Supabase)와 로그인 수단 설정이 아직 없어 실제로는 꺼져 있다** — 아래 6절 |
+| 코드 | `core/autoload/cloud.gd`(계정 연결 절) · `core/scripts/settings_panel.gd`(계정 줄) · `platform/platform_base.gd`·`mobile/mobile_platform.gd`(`sign_in_providers`·`native_sign_in`) · `mobile/ui/title_mobile.gd`(돌아왔을 때 설정 다시 열기) · `server/supabase/schema.sql`(`delete_my_account`) |
+| 테스트 | `res://tests/test_cloud.tscn` (계정 읽기·오류 판정·리디렉트 주소 읽기) · `res://tests/mobile_shots.tscn -- --mobile --only=settings,set_account*` |
+
+원더 요청(2026-12-04): 설정 화면에 계정 인증을 넣고 게임 데이터가 그 계정에 동기화되게. 구글 로그인은 어디서나, 애플 로그인은 iOS 에서만.
+"메일 인증"은 인증번호 메일이 아니라 구글·애플 계정 로그인으로 읽었다.
+
+## 1. 한눈에
+
+- 게임을 처음 켜면 가입 없이 **게스트(익명 계정)** 가 생긴다(전부터 있던 동작). 기록은 저장 5초 뒤 서버에 백업된다.
+- 설정 > 계정에서 `구글로 계속하기`(iOS 는 `Apple로 계속하기`도)를 누르면 그 구글·애플 계정을 **지금 게스트 계정에 연결**한다.
+  계정 id 가 그대로라 기록·랭킹이 그대로 이어지고, 이제 다른 기기·앱 재설치 뒤에도 같은 계정으로 불러올 수 있다.
+- 다른 기기에서 같은 구글 계정으로 로그인하면 "저장된 기록을 불러올까요?"를 묻고, `불러오기`를 누르면 그 기기의 게스트 기록이 계정 기록으로 바뀐다.
+- 모바일 세로 화면에만 보인다(PC·스팀 설정에는 없다).
+
+## 2. 설정 화면 (세로)
+
+`규칙` 줄 아래, 게임 초기화 위.
+
+| 상태 | 계정 줄 글자 | 버튼 | 안내 문구 |
+|---|---|---|---|
+| 게스트 | `게스트 (이 기기에만 저장)` | `구글로 계속하기` (+ iOS 는 검정 `Apple로 계속하기`, 나란히) | 계정을 연결하면 폰을 바꾸거나 앱을 다시 깔아도 냥이와 기록을 이어서 할 수 있어요. |
+| 연결됨 | `구글 · 메일` / `애플 · 메일` | `로그아웃` · `계정 삭제`(빨간 글자) | 기록이 이 계정에 저장돼요. 다른 기기에서 같은 계정으로 로그인하면 이어서 할 수 있어요. |
+
+결과는 화면 아래 안내 줄에 한 번 뜬다: 연결함 / 기록을 불러옴 / 서버 준비 중(서버 설정 없음) / 이 버전에서는 아직 로그인할 수 없음(기기 로그인 플러그인 없음) / 연결 실패.
+문구 키는 `shared/locale/ui.csv` 의 `SET_ACCOUNT_*`.
+
+확인 팝업(딤 + 흰 카드 + [취소][확인]):
+
+| 팝업 | 확인 버튼 | 하는 일 |
+|---|---|---|
+| 저장된 기록을 불러올까요? | `불러오기`(초록) | 그 계정으로 로그인 → 서버 기록으로 이 기기 기록을 바꾸고 타이틀을 새로 연 뒤 설정을 다시 띄운다. 취소하면 게스트 그대로 |
+| 로그아웃 | `로그아웃`(초록) | 마지막 기록을 올리고 로그아웃 → **이 기기 기록을 지우고** 처음 상태의 게스트로 새로 시작(계정 기록은 서버에 남는다) |
+| 계정 삭제 | `삭제하기`(빨강) | 서버의 계정·세이브·랭킹·보상을 지우고(`delete_my_account`) 이 기기 기록도 지운다. 되돌릴 수 없다 (App Store 심사 5.1.1(v) 요건) |
+
+## 3. 동기화 규칙
+
+- 세이브는 `save.json` 통째로 서버 `saves` 한 행, `rev` 가 큰 쪽이 최신(예전 그대로). 앱을 켤 때 서버 `rev` 가 더 크면 받아 온다.
+- 연결(link)은 계정 id 가 바뀌지 않으므로 세이브를 옮길 일이 없다. 연결 직후 한 번 올린다.
+- 이미 기록이 있는 계정으로 **바꿔 들어갈 때**는 `rev` 와 상관없이 서버 기록을 받는다(`pull_save(true)`) — 사용자가 `불러오기`로 고른 일이기 때문이다. 서버에 그 계정 기록이 아직 없으면 지금 기록을 올린다.
+- 기록을 받아 오면(`Cloud.save_pulled`) 모바일 타이틀은 화면을 새로 연다(예전엔 받아도 화면이 옛 값이었다).
+- 바꿔 들어가면 버려진 게스트 계정의 서버 행은 그대로 남는다(정리 안 함).
+
+## 4. 계정 연결 흐름 (구현)
+
+**네이티브(Android·iOS)**: `Cloud.link_account(p)` → 임의 nonce 를 만들어 sha256 을 `Platform.native_sign_in(p, nonce_hash)` 에 넘김 → 플러그인이 기기 로그인 창에서 id_token 을 받아 옴 →
+`POST /auth/v1/token?grant_type=id_token` 에 `link_identity: true` 와 지금 토큰을 실어 연결. 서버가 `identity_already_exists` 를 돌려주면 `pending_conflict` 로 두고 팝업 → `confirm_switch()` 가 같은 id_token 으로(연결 없이) 로그인한다.
+
+**웹(모바일 웹판 `m/`)**: 리디렉트 방식.
+- 연결: `GET /auth/v1/user/identities/authorize?provider=…&redirect_to=<지금 페이지>&skip_http_redirect=true` 로 받은 주소로 이동.
+- 전환: `/auth/v1/authorize?provider=…&redirect_to=<지금 페이지>` 로 이동.
+- 떠나기 전에 localStorage `cattris_oauth` 에 `link:google` / `switch:google` 을 적고, 돌아오면 `Cloud.sync()` 가 주소 뒤 `#access_token=…` 또는 `error_code=identity_already_exists` 를 읽어 처리한 뒤 주소를 깨끗이 지운다. 처리가 끝나면 타이틀이 설정을 다시 열어 결과를 보인다.
+
+**플러그인 계약** (`mobile/mobile_platform.gd`): 엔진 싱글턴 `CatTrisAuth` 에 `signIn(provider, nonce_hash)` 와 시그널 `sign_in_finished(result: Dictionary)`.
+result 는 `{"id_token", "access_token"(있으면)}` 또는 `{"error": "cancel"|…}`. 싱글턴이 없으면 `unsupported`.
+**아직 플러그인은 없다** — Android 는 Credential Manager(구글 ID 토큰), iOS 는 AuthenticationServices(애플) + 구글 로그인 SDK 로 만들어야 하고, Android 는 내보내기를 gradle 빌드로 바꿔야 한다.
+
+## 5. 보이는 수단
+
+| 플랫폼 | 수단 |
+|---|---|
+| Android 앱 | 구글 (플러그인 전까지 누르면 "이 버전에서는 아직 로그인할 수 없어요") |
+| iOS 앱 | 애플 · 구글 (iOS 내보내기 프리셋 아직 없음) |
+| 모바일 웹판 | 구글 |
+| PC·스팀 | 계정 줄 없음 |
+
+## 6. 켜려면 필요한 것 (원더 손)
+
+1. Supabase 프로젝트 만들기와 `schema.sql` 실행 — [../cloud_setup.md](../cloud_setup.md) ①~④ (`delete_my_account` 가 새로 들어갔다. 이미 실행했다면 다시 Run).
+2. Supabase Authentication 설정 — [../cloud_setup.md](../cloud_setup.md) ⑤: Manual linking 켜기, Google·Apple 공급자, Redirect URL.
+3. Google Cloud 콘솔 OAuth 클라이언트(웹 · Android · iOS), Apple 개발자 Services ID·키.
+4. 앱 패키지 이름 확정 (지금 내보내기 설정은 `com.cattris.game`) — Android 구글 로그인 클라이언트가 패키지 이름과 서명 키 SHA-1 에 묶인다.

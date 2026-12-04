@@ -370,6 +370,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 | 모바일 서버 | `core/autoload/cloud.gd` (Supabase): 익명 로그인, 세이브 백업(저장 5초 뒤 업로드, `rev`가 큰 쪽이 최신), 리더보드, 주간 보상 청구. 토큰은 `user://cloud.json`. **설정이 비어 있어 현재 꺼져 있다** |
 | 서버 스키마 | `server/supabase/schema.sql`: `scores`, `saves`, `rewards` 테이블, `settle_week`/`claim_rewards`/`week_cans` 함수, cron 2개(일요일 15:05·15:20 UTC) |
 | 신뢰 모델 | 골드·모은 냥이·레벨의 주인은 로컬 세이브. 서버는 랭킹·주간 정산·세이브 백업만 |
+| 계정 로그인 (2026-12-04) | 설정 > 계정(세로만): 게스트(익명) 계정에 구글(어디서나)·애플(iOS만) 계정을 연결해 기기를 바꿔도 기록을 이어 한다. 이미 기록이 있는 계정이면 "불러오기" 확인 뒤 서버 기록으로 바꾼다. 로그아웃·계정 삭제(서버 행까지 삭제)는 이 기기 기록을 지우고 새 게스트로. 서버 설정·기기 로그인 플러그인이 없어 아직 꺼져 있다 — [systems/account.md](systems/account.md) |
 
 세팅 절차: [cloud_setup.md](cloud_setup.md), [steam_setup.md](steam_setup.md). 사용자 작업 목록: [my_tasks.md](my_tasks.md).
 
@@ -386,6 +387,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 | 조작 | 키보드 8행·패드 6행 재설정, 기본값 복구. 가로(PC)만 — 세로(모바일) 설정에는 `컨트롤러`·`키보드` 버튼이 없다 |
 | 조작 방식 | 세로(모바일)만: 기본 버튼(기본값) / 한 손가락 제스처 / 패드 밀어 점프 / 손가락 따라가기 / 좌우 반쪽 + 톡 점프. 일시정지에서 고르면 바로 적용, 저장 `touch_scheme` |
 | 규칙 | 세로(모바일)만: **턴**(기본값, 2026-12-03 — 블록 차례에 블록을 옮기고·돌리다 `바로 내리기`로 놓으면(자동 낙하 없음, 제한 시간 6초 → 1.8초. **난이도는 플레이 20초마다 한 단계씩 10단계 — 제한 시간과 낙하 속도가 함께 조여지고 `속도 UP!`으로 알린다, 스테이지·무한 같은 규칙, 2026-12-04**) 그 블록이 닿을 때까지 냥이 차례 — 이때 `빨리 내리기`를 누르고 있으면 4배 빨리 떨어진다. 아래 버튼은 차례마다 ◀▶+바로 내리기+회전 / ◀▶+빨리 내리기+점프, 회전은 표준 SRS) / 간편(블록 자동 낙하·대시 없음·머리 받기) / 기존. 다음 판부터 적용, 저장 `rules` — [systems/turn_rules.md](systems/turn_rules.md) · [systems/simple_rules.md](systems/simple_rules.md) |
+| 계정 | 세로(모바일)만, `규칙` 아래: 게스트면 `구글로 계속하기`(iOS 는 `Apple로 계속하기`도), 연결되면 `구글 · 메일` + `로그아웃`·`계정 삭제` — [systems/account.md](systems/account.md) |
 | 풍선 점프·블록 대기 자리 (모바일) | 세로 화면은 풍선 점프 없음(벽 점프만), 무한의 새 블록은 계기판 카드 바로 아래에서 기다린다 — [systems/simple_rules.md](systems/simple_rules.md) 8절 |
 | 게임 초기화 | 타이틀에서만 |
 
@@ -609,7 +611,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 모바일 인앱 결제 | 화면·판정·지급 구현됨([systems/bm.md](systems/bm.md)). 실제 구글 플레이 결제 연동·서버 영수증 확인 없음 — 디버그 빌드 모의 결제만, 릴리스는 `supports_iap()` false | `mobile/mobile_platform.gd` |
 | 모바일 보상형 광고 | 4자리·상한·VIP 구현됨. AdMob 연동·동의 창 없음 — 디버그 빌드 모의 광고만, 릴리스는 `supports_ads()` false | 같은 파일 |
 | 모바일 플랫폼 업적 (Play Games / Game Center) | TODO, 게임 안 기록만 | 같은 파일 |
-| 구글/애플 로그인 (기기 이전) | TODO, 지금은 익명 계정뿐 | 같은 파일, [cloud_setup.md](cloud_setup.md) ⑤ |
+| 구글/애플 로그인 (기기 이전) | 게임 코드·설정 화면 완료(2026-12-04). Supabase·구글·애플 콘솔 설정과 Android·iOS 로그인 플러그인이 없어 실제로는 꺼져 있음 | [systems/account.md](systems/account.md), [cloud_setup.md](cloud_setup.md) ⑤ |
 | Supabase 서버 연결 | 코드 완료, 설정값 비어 꺼짐 | `project.godot` `cattris/cloud/*` |
 | 번역 11개 언어 | 선택 목록만 있고 번역 열 없음 | `shared/locale/*.csv` |
 | 스팀 클라우드 업로드 호출 | 함수는 있으나 호출부 없음 | `platform/platform.gd` `sync_cloud_save()` |
@@ -661,6 +663,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 랭킹·주간 보상 화면 | [`systems/ranking.md`](systems/ranking.md) | 작성 (2026-12-04, 리플레이는 미작성) |
 | 업적 (연계·보상) | [`systems/achievements.md`](systems/achievements.md) | 작성 |
 | 저장·클라우드 | `systems/save.md` | 미작성 |
+| 계정 로그인 (구글·애플)·기록 동기화 | [`systems/account.md`](systems/account.md) | 작성 |
 | 캐릭터 변경 화면 | [`systems/character_select.md`](systems/character_select.md) | 작성 |
 | 모바일 로비 (위 고정 바 · 아래 탭 · 좌우 넘기기 · 뒤로가기) | [`systems/lobby.md`](systems/lobby.md) | 작성 |
 | 모바일 타이틀 메인 메뉴 (냥이 누르기·톱니·업적 알약 — 그림 카드는 로비 탭으로 바뀜) | [`systems/title_menu.md`](systems/title_menu.md) | 작성 |

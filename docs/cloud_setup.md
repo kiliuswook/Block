@@ -29,7 +29,7 @@
 ② Anonymous sign-in 켜기
 ③ schema.sql 실행 (테이블 · RLS · 정산 함수 · cron)
 ④ URL + anon key 확인  ────▶ [나한테 두 값 전달]  ──▶ 내가 project.godot 에 넣고 검증
-⑤ (나중) 구글/애플 로그인 — 기기 이전용
+⑤ 구글/애플 로그인 — 기기 이전 (게임 코드 완료)
 ```
 
 ---
@@ -82,14 +82,21 @@
 
 **📤 나한테 줄 것**: 위 두 값. 받으면 내가 `project.godot`에 넣고, 타이틀 → DEV 패널 → 리더보드 탭에서 백엔드가 `SERVER (Supabase)`로 뜨는지, 제출·조회·주간 정산이 도는지 확인한다.
 
-## ⑤ (나중) 구글/애플 로그인 — 기기 이전
+## ⑤ 구글/애플 로그인 — 기기 이전 (게임 코드 2026-12-04 완료)
 
-익명 계정은 앱을 지우면 끝이라, 폰을 바꾸면 기록이 못 따라간다. 출시 전에는 붙여야 한다.
+익명 계정은 앱을 지우면 끝이라, 설정 > 계정에서 구글·애플 계정을 익명 계정에 **연결**한다(uid 가 유지돼 보드·세이브가 그대로 따라온다).
+화면·규칙은 [systems/account.md](systems/account.md). 대시보드에서 할 일:
 
-- Android: Google Sign-In → Supabase **Authentication → Providers → Google**
-- iOS: Apple Sign-In → 같은 화면의 **Apple** (App Store 심사 요건이기도 하다)
+1. **Authentication → Sign In / Providers**
+   - **Allow manual linking** 켜기 (익명 계정에 구글·애플을 붙이는 데 필요)
+   - **Google** 켜기 → Client ID(웹 클라이언트 ID + Android·iOS 클라이언트 ID를 쉼표로) · Client Secret(웹 클라이언트 것)
+   - **Apple** 켜기 → Services ID · Team ID · Key ID · 비밀 키(.p8) (앱 번들 ID 도 Client ID 목록에)
+2. **Authentication → URL Configuration → Redirect URLs** 에 `https://kiliuswook.github.io/Block/m/` 추가 (웹판 로그인이 돌아올 주소)
+3. Google Cloud 콘솔: OAuth 동의 화면 + OAuth 클라이언트 — 웹(승인된 리디렉션 URI = `https://<프로젝트>.supabase.co/auth/v1/callback`), Android(패키지 이름 + 서명 키 SHA-1), iOS(번들 ID)
+4. Apple 개발자: App ID 에 Sign in with Apple 켜기, Services ID(리턴 URL = 위 callback), Sign in with Apple 키(.p8)
+5. `schema.sql` 다시 Run (`delete_my_account` 함수 — 설정의 계정 삭제)
 
-코드 쪽은 익명 계정을 그대로 **승격**(link identity)하는 방식이라 `uid`가 유지되고 보드·세이브가 그대로 따라온다. 붙일 때 알려 주면 된다.
+앱(Android·iOS)에서 실제로 로그인 창을 띄우는 플러그인은 아직 없다 — 웹판에서 먼저 확인하고, 플러그인은 패키지 이름이 정해지면 만든다.
 
 ---
 
