@@ -18,9 +18,9 @@ general/ios/enabled=false
 config/name="Cat-Tris"
 config/version="0.1.0"
 run/main_scene="res://core/scenes/wonderwheel_boot.tscn"
-boot_splash/show_image=false
-boot_splash/bg_color=Color(0.0706, 0.0588, 0.1412, 1)
 config/features=PackedStringArray("4.6", "Forward Plus")
+boot_splash/bg_color=Color(0.0706, 0.0588, 0.1412, 1)
+boot_splash/show_image=false
 config/icon="res://icon.svg"
 
 [autoload]
@@ -53,10 +53,14 @@ ads/android/levelup2x="ca-app-pub-8781487635021961/9680431230"
 window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
-window/stretch/aspect.mobile="expand"
 window/handheld/orientation=1
+window/stretch/aspect.mobile="expand"
 window/size/viewport_width.mobile=1080
 window/size/viewport_height.mobile=1920
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/admob/plugin.cfg", "res://addons/GodotGooglePlayBilling/plugin.cfg")
 
 [gui]
 
@@ -133,7 +137,7 @@ locale/translations=PackedStringArray("res://shared/locale/ui.en.translation", "
 
 [rendering]
 
-renderer/rendering_method.mobile="gl_compatibility"
 rendering_device/driver.windows="d3d12"
+renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.043, 0.047, 0.071, 1)

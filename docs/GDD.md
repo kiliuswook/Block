@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-04 |
+| 최종 수정일 | 2026-12-05 |
 | 게임 버전 | 0.1.0 (`project.godot` `config/version`) |
 | 기준 브랜치 / 커밋 | `main` / `e59c1c8` |
 | 엔진 | Godot 4.6 (2D, `config/features` = 4.6 / Forward Plus, 모바일은 `gl_compatibility`) |
@@ -608,7 +608,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 
 | 항목 | 상태 | 위치 |
 |---|---|---|
-| 모바일 인앱 결제 | 화면·판정·지급 구현됨([systems/bm.md](systems/bm.md)). 실제 구글 플레이 결제 연동·서버 영수증 확인 없음 — 디버그 빌드 모의 결제만, 릴리스는 `supports_iap()` false | `mobile/mobile_platform.gd` |
+| 모바일 인앱 결제 | 안드로이드는 구글 플레이 결제 연결됨(2026-12-05, 상품 8개 등록, [systems/bm.md](systems/bm.md)). 서버 영수증 확인 없음, iOS 결제 미구현 | `mobile/play_billing.gd` |
 | 모바일 보상형 광고 | 4자리·상한·VIP 구현됨. AdMob 연동·동의 창 없음 — 디버그 빌드 모의 광고만, 릴리스는 `supports_ads()` false | 같은 파일 |
 | 모바일 플랫폼 업적 (Play Games / Game Center) | TODO, 게임 안 기록만 | 같은 파일 |
 | 구글/애플 로그인 (기기 이전) | 게임 코드·설정 화면·Supabase·구글 웹 설정 완료(2026-12-04). 남음: 구글 OAuth 앱 게시, 애플, Android·iOS 로그인 플러그인 | [systems/account.md](systems/account.md), [cloud_setup.md](cloud_setup.md) ⑤ |
@@ -662,6 +662,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 상점 (모바일, 재화 [+]) | [`systems/shop.md`](systems/shop.md) | 작성 |
 | 캡슐 뽑기 | [`systems/gacha.md`](systems/gacha.md) | 기계·연출 작성 (규칙은 GDD 4.3~4.5) |
 | 모바일 BM (광고·결제·VIP) | [`systems/bm.md`](systems/bm.md) | 작성 |
+| 스토어 출시 (구글 플레이·App Store) | [`systems/store_release.md`](systems/store_release.md) | 작성 |
 | 계정 레벨 | `systems/account_level.md` | 미작성 |
 | 랭킹·주간 보상 화면 | [`systems/ranking.md`](systems/ranking.md) | 작성 (2026-12-04, 리플레이는 미작성) |
 | 업적 (연계·보상) | [`systems/achievements.md`](systems/achievements.md) | 작성 |

@@ -17,7 +17,7 @@
 - [ ] 스토어 등록 뒤 AdMob 앱 설정에서 스토어 연결
 - [ ] 플레이 개발자 웹사이트 루트에 `app-ads.txt` 확인 (AdMob 앱 확인에 필요)
 - [ ] 유럽에 낼 경우 AdMob 개인정보 보호 및 메시지에서 동의 메시지(GDPR) 만들기
-- [ ] 플레이 콘솔 결제 프로필 만들고 상품 7개(`cans_10`·`cans_55`·`cans_120`·`cans_260`·`cans_700`·`starter`·`vip`)를 bm.md 3절 가격대로 등록
+- [x] 플레이 콘솔 결제 상품 등록 (2026-12-05, 8개 활성화 — `tools/play_products.py`, 한국 원화만)
 - [x] Supabase 켜기 (2026-12-04) — 구매 영수증을 서버에서 확인한 뒤 캔을 주는 데 필요하다
 - [ ] 충전 팝업의 청약철회 안내 문구(`ui.csv`의 `BM_REFUND`) 확인
 
@@ -32,7 +32,7 @@ Supabase 프로젝트 `cattris` 연결, 모바일 웹판(m/)에서 구글 계정
 - [ ] **구글 로그인 앱을 '테스트 중' → '프로덕션'으로 게시** (Google Cloud `cattris-game` → Google 인증 플랫폼 → 대상 → 앱 게시).
       지금은 테스트 사용자(원더휠 계정)만 로그인된다. 게시하려면 브랜딩에 **홈페이지 주소와 개인정보처리방침 주소**가 있어야 한다.
       이메일·프로필만 받아서 구글 별도 심사는 없다. 개인정보처리방침은 플레이 등록정보에도 같은 주소를 쓴다.
-- [ ] Android 로그인: 패키지 이름 확정(지금 임시 `com.cattris.game`) → 업로드·플레이 앱 서명 키 SHA-1 로 Android OAuth 클라이언트 → Supabase Google Client IDs 에 추가 → `CatTrisAuth` 플러그인
+- [ ] Android 로그인: 패키지 이름 확정(2026-12-05 `com.wonderwheel.cattris`, 업로드 키 SHA-1 은 store_release.md) → 업로드·플레이 앱 서명 키 SHA-1 로 Android OAuth 클라이언트 → Supabase Google Client IDs 에 추가 → `CatTrisAuth` 플러그인
 - [ ] 애플 로그인(iOS 낼 때): Sign in with Apple 켠 App ID, Services ID, 키(.p8) → Supabase Apple 공급자
 
 ---

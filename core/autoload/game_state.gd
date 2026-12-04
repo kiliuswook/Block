@@ -324,6 +324,7 @@ var vip_buys: int = 0  # VIP를 산 횟수 — 0이면 첫 결제 50% 할인
 var free_gacha_at: int = 0  # 마지막 무료 뽑기 시각 (유닉스 초) — 다음 무료 뽑기는 30분 뒤 (Bm.free_gacha_wait)
 var ad_counts: Dictionary = {}  # 오늘 받은 광고 보상 {"day": "2026-12-01", "<자리 id>": n}
 var iap_first: Array = []  # 첫 구매 보너스를 이미 받은 캔 팩 sku
+var iap_orders: Array = []  # 스토어 결제 기록 [{sku, order, token, at}] — 서버 대조·고객 지원용 (mobile/play_billing.gd)
 var starter_bought: bool = false
 var install_day: String = ""  # 처음 실행한 날 (로컬 날짜) — 스타터 팩 노출 기간의 기준
 var locale: String = ""  # chosen UI language ("" = follow the system locale)
@@ -1363,6 +1364,7 @@ func save_dict() -> Dictionary:
 		"ad_counts": ad_counts,
 		"free_gacha_at": free_gacha_at,
 		"iap_first": iap_first,
+		"iap_orders": iap_orders,
 		"starter_bought": starter_bought,
 		"install_day": install_day,
 		"locale": locale,
@@ -1522,6 +1524,15 @@ func load_game(path := save_path()) -> void:
 			for sku in firsts:
 				if not str(sku) in iap_first:
 					iap_first.append(str(sku))
+		var orders: Variant = data.get("iap_orders", [])
+		if orders is Array:
+			var have := {}
+			for o: Variant in iap_orders:
+				if o is Dictionary:
+					have[str(o.get("token", ""))] = true
+			for o: Variant in orders:
+				if o is Dictionary and not have.has(str(o.get("token", ""))):
+					iap_orders.append(o)
 		var day0 := str(data.get("install_day", ""))
 		if day0 != "" and (install_day == "" or day0 < install_day):
 			install_day = day0

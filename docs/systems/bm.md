@@ -2,9 +2,9 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-04 |
+| 최종 수정일 | 2026-12-05 |
 | 게임 버전 | 0.1.0 |
-| 상태 | 1단계 구현됨(모의 광고·모의 결제, 디버그 빌드 전용). AdMob 광고 ID와 실제 광고 코드 경로까지 들어갔고 **광고 플러그인은 아직 설치 안 함**(원더 승인 대기, 실기 미확인). 결제 SDK와 서버 영수증 확인은 미구현 — 그 전까지 릴리스 빌드에서는 BM 화면이 전부 숨는다 |
+| 상태 | 안드로이드: AdMob 플러그인(v5.1.0)·구글 플레이 결제 플러그인(3.3.0) 설치, 실제 광고·실제 결제 연결(2026-12-05). 플레이 콘솔에 상품 8개 등록·활성화, 공개 테스트 준비 중 — 출시 과정은 [store_release.md](store_release.md). 서버 영수증 확인은 없음(앱 안 소모 확인만). iOS 결제(StoreKit)는 미구현이라 iOS 릴리스에서는 결제가 숨는다 |
 
 설계 원문: https://claude.ai/artifact/PtxBBQuGD4xyjHd4EUmXFN (2026-12-01 원더 확인).
 모바일 빌드 전용이다. 스팀·웹은 `Platform.supports_ads()`/`supports_iap()`가 거짓이라 관련 버튼이 전부 숨는다(웹 확인 모드 `?bm=test` 만 예외 — 4.1절).
@@ -126,6 +126,8 @@
   - 보기: 보상 신호(`on_user_earned_reward`)가 온 뒤에만 참. 닫힘이 먼저 오면 0.5초 더 기다린다. 10초 안에 광고 화면이 안 뜨거나 표시 실패면 거짓. 끝나면 `destroy()` 하고 그 자리를 다시 불러온다.
   - 불러오기 실패: 30초부터 두 배씩(최대 10분) 늘려 다시 시도. 불러온 지 55분 지난 광고는 버리고 다시 불러온다.
   - 준비 상태가 바뀌면 `store_state_changed` → `Bm.changed`로 버튼을 다시 그린다. 버튼은 자리별로 준비를 본다(`Bm.ad_ready(자리)`).
+- `mobile/play_billing.gd`: 구글 플레이 결제 어댑터(godot-google-play-billing 3.3.0, Billing Library 9.1). 애드온 스크립트를 경로로 `load()`한다. 안드로이드 + 싱글턴 `GodotGooglePlayBilling`이 있을 때만 켜진다. 시작하면 상품 정보(가격 글자)와 소모 안 된 구매를 조회하고, `buy(sku)`는 결제 → `consume` 성공까지 기다려 참을 돌려준다. 결제 중 앱이 꺼져 지급이 빠진 구매는 다음 연결 때 찾아 `Bm.grant_recovered(sku)`로 지급한다. 주문 기록은 세이브 `iap_orders`. 연결이 끊기면 5초부터 두 배씩(최대 5분) 다시 붙는다.
+- 출시(릴리스) 안드로이드·iOS 빌드에는 DEV 패널(골드·캔 치트)이 없다(`title.gd._build_dev_panel()`).
 - `core/`는 `Platform`만 부른다. `core/ → mobile/` 참조 금지 규칙 유지.
 - 상태는 `GameState`(save.json): `vip_until`(VIP 마지막 날)·`vip_buys`(산 횟수), `ad_counts`(`{"day", 자리 id: 횟수}`), `iap_first`, `starter_bought`, `install_day`.
 - 상한·보상·가격 판정과 지급은 `core/autoload/bm.gd`(autoload `Bm`) 한 곳. 화면은 `Bm.claim_*()`/`Bm.buy()`/`Bm.exchange()`만 부르고 `Bm.changed`로 다시 그린다.
@@ -151,19 +153,12 @@
 
 ## 5. 남은 것 (계정·외부 작업 필요, `docs/my_tasks.md`)
 
-- **광고 플러그인 설치**(원더 승인 대기): `godot-admob-plugin` v5.1.0 (MIT, https://github.com/poingstudios/godot-admob-plugin/releases/tag/v5.1.0). Godot 4.6.3용 파일이 따로 있다.
-  - `poing-godot-admob-v5.1.0.zip`(2,918,625바이트, sha256 `8c53ff52719edf6a81cc7d32a9cdaad2d9e11693c85faca25008a1c19355726f`) → `addons/admob/`, 프로젝트 설정 플러그인 `AdMob` 켜기(켜면 안드로이드·iOS 라이브러리를 스스로 내려받는다)
-  - `android-template-v4.6.3.zip`(359,197바이트, sha256 `f7fdf644d50c0e231d8f02ae044057e489d0bcafcf50e908a4858477e7ee05ee`) → `addons/admob/android/bin/`
-  - 에디터에서 안드로이드 빌드 템플릿 설치(`android/build`, git 제외) + `Mobile` 프리셋 `gradle_build/use_gradle_build=true`(미리 만든 APK 익스포트는 지원 안 함). minSdk 24 이상, compileSdk 35 이상(Godot 4.6.3 템플릿 기본값 24/36이라 충족)
-  - 앱 ID는 애드온이 매니페스트에 넣는다: `admob/general/android/app_id`에 위 앱 ID를 **꼭** 적는다(기본값은 구글 테스트 앱 ID). 광고 식별자 권한 `AD_ID`도 애드온이 넣는다 → 플레이 데이터 보안에 표시
-  - `Web`·`WebMobile`·`Steam` 프리셋의 제외 목록에 `addons/admob/*` 추가, iOS를 안 하면 `admob/general/ios/enabled=false`
-  - 빌드 때 gradle이 `com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.4.0` 등을 추가로 내려받는다
-  - 설치 뒤 실기에서 디버그 빌드(테스트 단위)로 네 자리 확인
-- 유럽 동의 창(UMP) — `admob_ads.gd`의 `start()`는 아직 동의 없이 초기화한다. 유럽에 내기 전에 동의를 먼저 받게 한다
+- 플러그인 설치·결제 연결·상품 등록은 2026-12-05 끝났다. 설치한 파일과 빌드 방법은 [store_release.md](store_release.md) 2~4절. 받은 zip 의 sha256: `poing-godot-admob-v5.1.0.zip` `8c53ff52719edf6a81cc7d32a9cdaad2d9e11693c85faca25008a1c19355726f`, `android-template-v4.6.3.zip` `f7fdf644d50c0e231d8f02ae044057e489d0bcafcf50e908a4858477e7ee05ee`
+- 실기에서 실제 결제(라이선스 테스터)로 상품 8개 확인 — 공개 테스트 심사가 끝나 상품이 조회되면
+- 유럽 동의 창(UMP) — `admob_ads.gd`의 `start()`는 아직 동의 없이 초기화한다. 이번 공개 테스트는 한국만이라 미룸, 유럽에 내기 전에 넣는다
 - 스토어 등록 뒤 AdMob에 스토어 연결, 개발자 웹사이트에 `app-ads.txt`
-- 플레이 콘솔 결제 프로필·상품 등록, 구글 플레이 결제 플러그인 연동
-- Supabase 켜기 + 구매 토큰 서버 확인 뒤 캔 지급
-- 출시 빌드에서 DEV 패널(골드·캔 치트) 제거
+- Supabase 켜기 + 구매 토큰 서버 확인 뒤 캔 지급(지금은 앱 안 확인만)
+- iOS: AdMob iOS 켜기, StoreKit 결제
 
 ## 6. 2단계 이후 (미구현)
 

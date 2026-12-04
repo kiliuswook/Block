@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>캣트리스 개인정보처리방침</title>
+<style>
+  body { font-family: "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; line-height: 1.7; color: #2d2d2d; background: #eaf8ff; margin: 0; padding: 24px 16px 60px; }
+  main { max-width: 760px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 24px 20px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 32px 0 8px; border-bottom: 2px solid #95dfff; padding-bottom: 4px; }
+  p, li { font-size: 16px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 15px; }
+  th, td { border: 1px solid #b9e6fb; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #dff4fe; }
+  .meta { color: #5a6b75; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>캣트리스 개인정보처리방침</h1>
+<p class="meta">시행일: 2026년 12월 5일 · 운영: 원더휠 (WonderWheel)</p>
+
+<p>원더휠(이하 "회사")은 모바일 게임 「캣트리스 (Cat-Tris)」(이하 "앱")를 운영하며, 「개인정보 보호법」 등 관련 법령을 지킵니다. 이 방침은 앱이 어떤 정보를 어떻게 다루는지 알려 드립니다.</p>
+
+<h2>1. 처리하는 정보와 목적</h2>
+<p>앱은 가입 없이 바로 할 수 있습니다. 앱을 처음 켜면 이름·연락처 없이 무작위 식별자만 있는 게스트(익명) 계정이 만들어지며, 기록 백업과 순위표에 쓰입니다. 설정 &gt; 계정에서 Google 또는 Apple 계정을 연결하면 아래의 계정 정보를 처리합니다.</p>
+<table>
+<tr><th>정보</th><th>목적</th><th>보관하는 곳</th></tr>
+<tr><td>게스트 계정 식별자, 계정을 만든 때, 마지막 접속 때</td><td>기록 백업, 순위표, 주간 보상 지급</td><td>회사의 서버 (Supabase)</td></tr>
+<tr><td>Google·Apple 계정 연결 정보 (이메일 주소, 계정 식별자, 이름·프로필 사진 주소가 제공되는 경우 그 값) — 이용자가 계정을 연결한 경우에만</td><td>다른 기기·앱을 다시 설치한 뒤 같은 기록을 이어서 하기</td><td>회사의 서버 (Supabase Auth). 비밀번호는 받지 않습니다 (Google·Apple 이 로그인을 처리합니다).</td></tr>
+<tr><td>게임 진행 기록 (모은 냥이, 레벨·경험치, 골드·캔, 꾸미기, 업적, 기록, 설정)</td><td>게임을 이어서 하기와 기록 백업</td><td>이용자의 기기 안에 저장되고, 같은 내용이 회사의 서버(Supabase)에도 백업됩니다.</td></tr>
+<tr><td>닉네임, 대표 냥이, 모드별 최고 기록과 그 판의 리플레이(블록·냥이 움직임)</td><td>순위표에 보이기</td><td>회사의 서버 (Supabase). 순위표에서 다른 이용자에게 보입니다.</td></tr>
+<tr><td>광고 식별자, IP 주소, 기기 정보(기종·운영체제·언어), 광고와의 상호작용, 진단 정보</td><td>보상형 광고 표시와 측정 (광고가 들어간 버전에 한함)</td><td>광고 사업자(Google AdMob)가 직접 처리합니다. 아래 4번을 보세요.</td></tr>
+<tr><td>결제 내역 (인앱 상품을 산 경우: 상품, 금액, 때, 영수증)</td><td>구매한 상품 지급, 고객 지원 (결제가 들어간 버전에 한함)</td><td>결제는 Google Play·App Store 가 처리하며, 회사는 카드 번호 등 결제 수단 정보를 받지 않습니다.</td></tr>
+</table>
+
+<h2>2. 보관과 파기</h2>
+<p>기기 안의 게임 기록은 앱을 지우거나 기기 설정에서 앱 데이터를 지우면 바로 사라집니다.</p>
+<p>서버의 계정·백업·순위 기록은 이용자가 계정을 지울 때까지 보관하고, 계정을 지우면 지체 없이 파기합니다. 다만 전자상거래법에 따라 대금 결제 기록은 Google Play·App Store 가 5년간 보관할 수 있습니다.</p>
+
+<h2>3. 제3자 제공과 처리 위탁</h2>
+<p>회사는 이용자의 개인정보를 제3자에게 팔거나 제공하지 않습니다. 서버·광고·결제는 아래 사업자가 처리합니다.</p>
+<table>
+<tr><th>사업자</th><th>하는 일</th><th>처리 위치</th></tr>
+<tr><td>Supabase, Inc.</td><td>계정, 기록 백업, 순위표 서버 (처리 위탁)</td><td>대한민국 서울 (Amazon Web Services 데이터 센터)</td></tr>
+<tr><td>Google LLC (Google 로그인)</td><td>Google 계정 연결 시 로그인 처리</td><td>미국 등 Google 의 데이터 센터 (국외)</td></tr>
+<tr><td>Apple Inc. (Apple 로 로그인)</td><td>Apple 계정 연결 시 로그인 처리 (iOS)</td><td>미국 등 Apple 의 데이터 센터 (국외)</td></tr>
+<tr><td>Google LLC (AdMob)</td><td>보상형 광고 표시와 측정</td><td>미국 등 Google 의 데이터 센터 (국외)</td></tr>
+<tr><td>Google LLC (Google Play 결제) · Apple Inc. (App Store)</td><td>인앱 상품 결제</td><td>미국 등 각 사업자의 데이터 센터 (국외)</td></tr>
+</table>
+
+<h2>4. 광고</h2>
+<p>앱은 이용자가 버튼을 눌러 보는 보상형 광고만 씁니다. 판 도중에 끼어드는 광고와 배너 광고는 없습니다. 광고가 들어간 버전에서는 Google AdMob 광고 SDK 가 광고 식별자, IP 주소(대략적인 위치 추정에 쓰일 수 있음), 기기 정보, 광고와의 상호작용, 진단 정보를 처리할 수 있습니다. 자세한 내용은 Google 의 <a href="https://policies.google.com/technologies/partner-sites">파트너 사이트 정책</a>을 참고하세요.</p>
+<ul>
+<li>광고 식별자는 안드로이드 기기의 설정 &gt; Google &gt; 광고 에서 재설정하거나 삭제할 수 있습니다.</li>
+<li>유럽경제지역 등 동의가 필요한 지역에서는 광고를 보여 주기 전에 동의를 묻습니다.</li>
+</ul>
+
+<h2>5. 이용자끼리 보이는 정보</h2>
+<p>앱에는 채팅, 댓글 등 이용자끼리 내용을 주고받는 기능이 없습니다. 순위표에는 이용자가 정한 닉네임, 대표 냥이, 최고 기록과 그 판의 리플레이가 다른 이용자에게 보입니다. 욕설이나 운영자를 사칭하는 닉네임은 회사가 바꾸거나 순위표에서 뺄 수 있습니다.</p>
+
+<h2 id="delete">6. 이용자의 권리와 계정 삭제</h2>
+<p><b>계정 삭제:</b> 앱의 설정 &gt; 계정 &gt; [계정 삭제] 를 누르면 서버의 계정, 백업, 순위 기록, 보상 기록과 기기 안의 기록이 바로 지워집니다. 앱을 쓸 수 없을 때는 연결한 Google·Apple 계정의 이메일 주소(게스트라면 앱 설정에 보이는 닉네임)를 적어 아래 연락처로 삭제를 요청해 주세요. 확인 후 7일 안에 지우고 결과를 알려 드립니다.</p>
+<p>그 밖에 개인정보에 관한 문의, 열람·정정·삭제·처리 정지 요청은 아래 연락처로 보내 주시면 지체 없이 처리하겠습니다.</p>
+
+<h2>7. 아동</h2>
+<p>앱은 만 14세 미만 아동을 대상으로 하지 않으며, 아동의 개인정보를 알면서 모으지 않습니다.</p>
+
+<h2>8. 안전성 확보 조치</h2>
+<p>회사는 꼭 필요한 정보만 처리하는 것을 원칙으로 합니다. 서버와 주고받는 정보는 전송 중 암호화되고, 서버에서는 이용자가 자기 기록만 읽고 쓸 수 있게 접근을 제한하며, 운영자 접근 권한을 최소로 둡니다.</p>
+
+<h2>9. 개인정보 보호책임자</h2>
+<p>원더휠 (WonderWheel) · 이메일: <a href="mailto:contact@wonderwheel.co.kr">contact@wonderwheel.co.kr</a></p>
+
+<h2>10. 권익 침해 구제</h2>
+<ul>
+<li>개인정보침해 신고센터: 국번 없이 118 (privacy.kisa.or.kr)</li>
+<li>개인정보 분쟁조정위원회: 1833-6972 (www.kopico.go.kr)</li>
+</ul>
+
+<h2>11. 방침의 변경</h2>
+<p>이 방침이 바뀌면 이 페이지에 시행일과 함께 알립니다. 광고나 결제 기능이 달라져 처리하는 정보가 바뀌는 경우에도 이 페이지를 먼저 고칩니다.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,59 @@
+# 스토어 출시 (구글 플레이 · App Store)
+
+| 항목 | 값 |
+|---|---|
+| 최종 수정일 | 2026-12-05 |
+| 게임 버전 | 0.1.0 (빌드 1) |
+| 상태 | 플레이: 앱 생성, 공개 테스트 트랙에 AAB 초안 업로드, 결제 상품 8개 활성화. 스토어 등록정보·앱 콘텐츠·아이콘·제출은 진행 중. iOS: 미착수 |
+
+원더 요청(2026-12-05): 구글 플레이·앱스토어 업로드, 결제까지 넣어 **공개 테스트**로. 이름은 `캣트리스`.
+
+## 1. 앱 정보
+
+| 항목 | 값 |
+|---|---|
+| 패키지 이름 / 번들 ID | `com.wonderwheel.cattris` (2026-12-05 원더 확정, 바꿀 수 없음. 예전 임시값 `com.cattris.game`) |
+| 플레이 앱 이름 | 캣트리스 (기본 언어 한국어 ko-KR, 게임, 무료) |
+| 플레이 콘솔 앱 id | 4975087861294753026 (원더휠 개발자 계정) |
+| 개인정보처리방침 | https://kiliuswook.github.io/Block/privacy.html (원본 `store/privacy.html`, gh-pages 루트에 복사) |
+| 업로드 키 | PC `%USERPROFILE%\keystores\cattris\upload-keystore.jks` (alias `upload`, 비밀번호는 같은 폴더 `key.properties`) · SHA-1 `60:18:7C:C9:BC:29:36:2C:65:A9:A4:65:A0:5A:F6:3D:30:BD:66:7F` · SHA-256 `95:58:25:F7:E7:88:71:78:23:1C:CE:A3:13:C5:45:AE:EE:C4:CD:B3:8D:96:FF:B3:7D:25:21:96:45:56:2F:28` |
+| SDK | min 24 · target 36 · compile 36 (Godot 4.6.3 안드로이드 빌드 템플릿 `android/build`, git 제외) |
+
+## 2. 빌드
+
+- 프리셋 `PlayStore`(AAB, gradle 빌드) → `build/play/cattris.aab`. `Mobile`(APK)도 gradle 빌드로 바꿨다(플러그인은 미리 만든 APK 익스포트를 지원하지 않는다).
+- 서명은 환경 변수로 넣는다(키 값을 프리셋 파일에 쓰지 않는다): `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `GODOT_ANDROID_KEYSTORE_RELEASE_USER=upload`, `GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD`.
+- 윈도우 gradle 루프백 오류를 피하려고 `JAVA_TOOL_OPTIONS=-Djava.io.tmpdir=E:/jtmp -Djdk.net.unixdomain.tmpdir=E:/jtmp`.
+- 명령: `godot --headless --path dev --export-release "PlayStore" build/play/cattris.aab`
+- 버전: `export_presets.cfg` 의 `version/code`·`version/name` (두 안드로이드 프리셋 모두). 올릴 때마다 `version/code` 를 1 올린다.
+- 안드로이드 프리셋은 `addons/admob/ios/*` 를 뺀다(12MB, iOS 전용).
+- 출시(릴리스) 안드로이드·iOS 빌드에는 DEV 치트 패널이 없다(`title.gd._build_dev_panel()`). 웹 릴리스 빌드는 그대로다.
+- 첫 빌드(0.1.0, 코드 1): 134MB AAB. 실제 AdMob 앱 ID가 매니페스트에 들어가고, 디버그 빌드에서 구글 테스트 보상형 광고가 불러와지는 것을 에뮬레이터(`nyam_voice`)에서 확인했다.
+
+## 3. 플러그인
+
+| 플러그인 | 버전 | 자리 | 비고 |
+|---|---|---|---|
+| Poing Studios godot-admob-plugin | 5.1.0 (MIT) | `addons/admob/` + `android/bin`(android-template-v4.6.3) + `ios/bin`(ios-template-v4.6.3) | bin 폴더도 커밋한다(Codemagic iOS 빌드가 저장소만 받는다). sha256 은 bm.md 5절 값과 같다 |
+| godot-google-play-billing | 3.3.0 (MIT, Billing Library 9.1.0) | `addons/GodotGooglePlayBilling/` | 어댑터 `mobile/play_billing.gd` |
+
+둘 다 `project.godot` 의 `[editor_plugins]` 에 켜져 있고, 웹·스팀 프리셋에서 뺀다.
+
+## 4. 결제 (구글 플레이)
+
+- 상품 8개는 `tools/play_products.py` 로 만들고 활성화했다(구매 옵션 id `default`, 하위 호환 켬, 한국 원화만, 새 지역은 미화 기준 자동). 값·내용은 [bm.md](bm.md) 3절 표와 같다.
+- 전부 **소모성**으로 다룬다: 결제 → `consume` 성공 → 지급(`Bm._grant`). 앱이 결제 중 꺼져 지급을 못 한 구매는 다음 연결 때 `query_purchases` 로 찾아 지급한다(`recovered` → `Bm.grant_recovered`).
+- 대기(PENDING, 편의점 결제 등) 구매는 그 자리에서는 실패로 보고, 결제가 끝나면 다음 실행 때 지급된다.
+- 결제 기록은 세이브 `iap_orders`(`[{sku, order, token, at}]`)에 남는다.
+- **서버 영수증 확인 없음**: 플레이 API 서비스 계정 키를 만들 수 없어(조직 정책) 앱 안에서만 확인한다. 조작된 기기에서 가짜 결제로 캔을 얻을 위험이 남는다.
+- 가격 글자는 스토어가 준 `formatted_price`, 연결 전에는 가격표 값.
+- 지역: 이번에는 한국만 판매한다. 다른 나라에 내려면 상품마다 지역 가격을 더한다.
+
+## 5. 남은 일
+
+- 앱 아이콘(시안 4장 `art_src/app_icon_20261205/`, 원더 선택 대기) → 안드로이드 런처 아이콘·512 아이콘
+- 스토어 등록정보(설명·스크린샷·그래픽 이미지), 앱 콘텐츠(데이터 보안·콘텐츠 등급·광고·타겟층·개인정보처리방침), 공개 테스트 국가·제출
+- 개인정보처리방침 게시(푸시 승인 대기)
+- AdMob 앱을 스토어에 연결, `app-ads.txt`
+- 구글 로그인 OAuth 앱 프로덕션 게시, 안드로이드 OAuth 클라이언트(업로드 키·앱 서명 키 SHA-1)
+- iOS: Codemagic 에서 Godot iOS 빌드 → TestFlight, StoreKit 결제, Apple 로그인

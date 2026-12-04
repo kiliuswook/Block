@@ -1,0 +1,2 @@
+# Remove /bin folder line if you want to commit
+# /bin (캣트리스: Codemagic iOS 빌드가 저장소만 받아서 bin 도 커밋한다)

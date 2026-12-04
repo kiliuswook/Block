@@ -2245,6 +2245,8 @@ func _copies_text(id: String) -> String:
 func _build_dev_panel() -> void:
 	if not DEV_PANEL.ENABLED:
 		return
+	if OS.get_name() in ["Android", "iOS"] and not OS.is_debug_build():
+		return  # 스토어 출시 빌드에는 치트 패널을 넣지 않는다
 	_dev = DEV_PANEL.new()
 	$UI.add_child(_dev)
 	var b := Button.new()

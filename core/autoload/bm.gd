@@ -109,7 +109,7 @@ func fail_text(ad: bool) -> String:
 ## 가격 문구 — 스토어(또는 모의)가 주고, 보여 주기만 하는 웹은 가격표의 원화 값.
 func price_text(sku: String) -> String:
 	var s: String = Platform.price_text(sku)
-	if s == "" and showcase() and PRODUCTS.has(sku):
+	if s == "" and (showcase() or iap_on()) and PRODUCTS.has(sku):  # 스토어 연결 전에는 가격표 값
 		return "₩" + UiKit.commas(int(PRODUCTS[sku].krw))
 	return s
 
@@ -392,6 +392,15 @@ func buy(sku: String) -> bool:
 		_grant(sku)
 	changed.emit()
 	return ok
+
+
+## 예전에 결제가 끝났지만 지급하지 못한 구매를 지금 지급한다 (앱이 결제 중에 꺼졌을 때 — 플랫폼이 부른다).
+func grant_recovered(sku: String) -> void:
+	if not PRODUCTS.has(sku):
+		return
+	_grant(sku)
+	GameState.save_game()
+	changed.emit()
 
 
 func _grant(sku: String) -> void:

@@ -11,6 +11,7 @@ extends PlatformBase
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const AdmobAds := preload("res://mobile/admob_ads.gd")
+const PlayBilling := preload("res://mobile/play_billing.gd")
 const BmTest := preload("res://platform/bm_test.gd")
 
 
@@ -22,6 +23,9 @@ func setup() -> void:
 	ScreenFit.fit_window(win)
 	ads.changed.connect(func() -> void: store_state_changed.emit())
 	ads.start()
+	billing.changed.connect(func() -> void: store_state_changed.emit())
+	billing.recovered.connect(func(sku: String) -> void: Bm.grant_recovered(sku))
+	billing.start(PackedStringArray(Bm.PRODUCTS.keys()))
 
 
 func platform_name() -> String:
@@ -35,7 +39,8 @@ func sync_cloud_save() -> void:
 
 
 # --- 보상형 광고 · 인앱결제 -----------------------------------------------------------
-# 광고는 AdMob 애드온이 들어 있으면 admob_ads.gd가 맡고, 결제 플러그인은 아직 없다.
+# 광고는 AdMob 애드온이 들어 있으면 admob_ads.gd가, 결제는 구글 플레이 결제 애드온이 있으면
+# play_billing.gd가 맡는다(iOS StoreKit 은 아직 없다).
 # 플러그인이 없으면 **디버그 빌드에서만** 모의 광고·모의 결제로 성공 처리하고, 릴리스 빌드는
 # supports_*()가 거짓이라 버튼이 전부 숨는다(공짜 캔 방지).
 
@@ -49,15 +54,16 @@ var mock_result := true  # 모의 광고·결제의 결과 (테스트가 실패�
 var mock_ready := true  # 모의 광고가 준비됐는가
 var _mock_owned := PackedStringArray()
 var ads := AdmobAds.new()
+var billing := PlayBilling.new()
 
 
 func _ads_plugin_ready() -> bool:
 	return ads.available()
 
 
-## TODO: 구글 플레이 결제(/StoreKit) 플러그인 연결 여부로 바꾼다.
+## 구글 플레이 결제 애드온이 있는 안드로이드 빌드인가 (연결 전이라도 참 — 버튼은 보이고, 값은 연결 뒤 채워진다).
 func _iap_plugin_ready() -> bool:
-	return false
+	return billing.available()
 
 
 func supports_ads() -> bool:
@@ -85,9 +91,10 @@ func show_rewarded(placement: String) -> bool:
 
 func purchase(sku: String) -> bool:
 	if _iap_plugin_ready():
-		# TODO: 결제 창 → 구매 토큰을 서버(Supabase)에서 확인 → 소모(consume)/승인(acknowledge)
-		# → true. 앱이 꺼져 지급을 못 한 구매는 다음 실행 때 조회해 이어서 지급한다.
-		return false
+		# 결제 창 → 소모(consume) 성공 → true. 앱이 꺼져 지급을 못 한 구매는 다음 연결 때
+		# play_billing.gd 가 찾아 recovered → Bm.grant_recovered() 로 이어서 지급한다.
+		# TODO: 구매 토큰 서버 확인 (서비스 계정 키가 생기면)
+		return await billing.buy(sku)
 	if not mock:
 		return false
 	await _wait(MOCK_BUY_SEC)
@@ -98,7 +105,7 @@ func purchase(sku: String) -> bool:
 
 func restore_purchases() -> PackedStringArray:
 	if _iap_plugin_ready():
-		return PackedStringArray()  # TODO: 스토어의 비소모성 구매 조회
+		return PackedStringArray()  # 상품이 전부 소모성이라 되살릴 것이 없다
 	if not mock:
 		return PackedStringArray()
 	await _wait(MOCK_BUY_SEC)
@@ -107,7 +114,7 @@ func restore_purchases() -> PackedStringArray:
 
 func price_text(sku: String) -> String:
 	if _iap_plugin_ready():
-		return ""  # TODO: 스토어가 준 formattedPrice
+		return billing.price(sku)  # 스토어가 준 formatted_price (연결 전에는 빈 글자 → Bm 가격표)
 	var p: Dictionary = Bm.PRODUCTS.get(sku, {})
 	return "₩" + UiKit.commas(int(p.krw)) if mock and not p.is_empty() else ""
 
