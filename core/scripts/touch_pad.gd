@@ -124,14 +124,22 @@ func _draw() -> void:
 	var r := h / 2.0
 	var w := size.x
 	# 아래 두께 → 흰 알약 → 눌린 반쪽 → 잉크 외곽선.
-	_pill(Vector2(0.0, BEVEL), w, h, UiKit.INK.lerp(UiKit.WHITE, 0.72))
-	_pill(Vector2.ZERO, w, h, UiKit.WHITE)
-	if look == "block":
-		_pill(Vector2.ZERO, w, h, UiKit.WHITE.lerp(look_color, 0.28))
-	for dir: int in [-1, 1]:
-		if _lit(dir):
-			_half(dir, w, h, look_color if look == "block" else UiKit.ORANGE)
-	_pill_outline(Vector2.ZERO, w, h, UiKit.INK)
+	var jelly := UiKit.jelly_on()
+	if jelly:  # 젤리 스킨: 흰 젤리 알약 (블록 차례는 블록 색으로 물든다), 눌린 쪽은 반투명 색
+		UiKit.draw_jelly(self, "btn_white", Rect2(0.0, 0.0, w, size.y), false, h * 0.48, 0.0,
+				Color.WHITE.lerp(look_color, 0.3) if look == "block" else Color.WHITE)
+		for dir: int in [-1, 1]:
+			if _lit(dir):
+				_half(dir, w, h, Color(look_color if look == "block" else UiKit.ORANGE, 0.45))
+	else:
+		_pill(Vector2(0.0, BEVEL), w, h, UiKit.INK.lerp(UiKit.WHITE, 0.72))
+		_pill(Vector2.ZERO, w, h, UiKit.WHITE)
+		if look == "block":
+			_pill(Vector2.ZERO, w, h, UiKit.WHITE.lerp(look_color, 0.28))
+		for dir: int in [-1, 1]:
+			if _lit(dir):
+				_half(dir, w, h, look_color if look == "block" else UiKit.ORANGE)
+		_pill_outline(Vector2.ZERO, w, h, UiKit.INK)
 	if look == "":
 		# 가운데 구분선
 		draw_line(Vector2(w / 2.0, h * 0.22), Vector2(w / 2.0, h * 0.78),

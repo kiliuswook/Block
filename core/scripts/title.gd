@@ -843,7 +843,10 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	col.size = SHOP_COL
 	col.scale = Vector2(s, s)
 	col.draw.connect(func() -> void:
-		UiKit.round_rect(col, Rect2(Vector2.ZERO, col.size), UiKit.WHITE, 24))
+		if UiKit.jelly_on():
+			UiKit.draw_jelly(col, "glass_panel", Rect2(Vector2.ZERO, col.size), false, 44.0)
+		else:
+			UiKit.round_rect(col, Rect2(Vector2.ZERO, col.size), UiKit.WHITE, 24))
 	parent.add_child(col)
 	var area := Rect2(SHOP_PAD, SHOP_PAD, SHOP_COL.x - SHOP_PAD * 2.0, SHOP_AREA_H)
 	# 기계 판 — 판 밖으로 나가는 기계(선택 열)는 판 아래 변에서 잘린다.
@@ -910,7 +913,11 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	qty_bg.size = Vector2(qty, face_h + 7.0)
 	qty_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	qty_bg.draw.connect(func() -> void:
-		UiKit.round_rect(qty_bg, Rect2(Vector2.ZERO, qty_bg.size), Color("f4f2eb"), 16))
+		if UiKit.jelly_on():
+			UiKit.draw_jelly(qty_bg, "field_cream", Rect2(arrow - 6.0, 0.0, qty - arrow * 2.0 + 12.0,
+					qty_bg.size.y), false, 22.0)
+		else:
+			UiKit.round_rect(qty_bg, Rect2(Vector2.ZERO, qty_bg.size), Color("f4f2eb"), 16))
 	col.add_child(qty_bg)
 	var dec := _gacha_step_btn("", Rect2(qx, SHOP_STEP_Y, arrow, face_h), [16, 0, 0, 16],
 			"ic_step_l.svg")
@@ -987,6 +994,9 @@ func _gacha_step_btn(label: String, r: Rect2, corners: Array, icon := "") -> But
 	UiKit.style_button(b, UiKit.WHITE, Color("888888") if icon == "" else Color("898989"),
 			Color.BLACK, 24, 16, true, 3, 7)
 	UiKit.btn_corners(b, corners[0], corners[1], corners[2], corners[3])
+	if UiKit.jelly_on():  # 시안 B: 최소 = 초록, ◀▶ = 파랑, 최대 = 빨강 젤리 (따로 떨어진 알약)
+		var face: Color = Color("5ab8ff") if icon != "" else (UiKit.GREEN if corners[0] > 0 else UiKit.RED)
+		UiKit.style_button(b, face, face.darkened(0.3), Color.BLACK, 24, 16, true, 3, 7)
 	if icon != "":
 		var ic := Control.new()
 		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -2682,7 +2692,10 @@ func _build_character_page() -> void:
 	_char_body.position = body_r.position
 	_char_body.size = body_r.size
 	_char_body.draw.connect(func() -> void:
-		UiKit.round_rect(_char_body, Rect2(Vector2.ZERO, _char_body.size), UiKit.WHITE, 20)
+		if UiKit.jelly_on():
+			UiKit.draw_jelly(_char_body, "glass_panel", Rect2(Vector2.ZERO, _char_body.size), false, 44.0)
+		else:
+			UiKit.round_rect(_char_body, Rect2(Vector2.ZERO, _char_body.size), UiKit.WHITE, 20)
 		# 왼쪽·오른쪽 칸 사이 구분선 (가로 화면).
 		if vw >= vh:
 			var x := _char_left_rect().size.x
@@ -3131,7 +3144,10 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 func _draw_char_prog(ci: Control) -> void:
 	var id := _char_view
 	var r := Rect2(Vector2.ZERO, ci.size)
-	UiKit.round_rect_outline(ci, r, UiKit.WHITE, 16, 3, UiKit.INK)
+	if UiKit.jelly_on():
+		UiKit.draw_jelly(ci, "btn_white", r, false, 30.0)
+	else:
+		UiKit.round_rect_outline(ci, r, UiKit.WHITE, 16, 3, UiKit.INK)
 	var grade := GameState.cat_grade(id)
 	var big := 22 if vh > vw else 18
 	var small := 17 if vh > vw else 15
@@ -3148,8 +3164,11 @@ func _draw_char_prog(ci: Control) -> void:
 	UiKit.text(ci, "%d / %d" % [have, need], Vector2(r.size.x - pad, 12.0 + big * 0.8), big,
 			UiKit.INK, true, 2)
 	var bar := Rect2(pad, r.size.y / 2.0 - 3.0, w, 12.0)
-	UiKit.round_rect(ci, bar, Color("e7ecf1"), 6)
-	if have > 0:
+	if UiKit.jelly_on():
+		UiKit.draw_jelly_bar(ci, Rect2(pad, r.size.y / 2.0 - 8.0, w, 22.0), float(have) / need)
+	else:
+		UiKit.round_rect(ci, bar, Color("e7ecf1"), 6)
+	if have > 0 and not UiKit.jelly_on():
 		var fill := bar
 		fill.size.x = maxf(bar.size.y, bar.size.x * have / need)
 		UiKit.round_rect(ci, fill, UiKit.GREEN, 6)
@@ -3226,7 +3245,10 @@ func _draw_char_detail(ci: Control) -> void:
 	var lay := _char_detail_layout()
 	var plate: Rect2 = lay.plate
 	var reached := GameState.cat_grade(id) >= _char_stage
-	UiKit.round_rect(ci, plate, Color("fff3c4") if reached else Color("e9eef4"), 24)
+	if UiKit.jelly_on():
+		UiKit.draw_jelly(ci, "tile_yellow" if reached else "tile_gray", plate, false, 48.0)
+	else:
+		UiKit.round_rect(ci, plate, Color("fff3c4") if reached else Color("e9eef4"), 24)
 	var gains: Array[String] = []
 	for k in GameState.CustomCat.tier_gain_names(str(cat.get("char", "")), _char_stage - 2):
 		gains.append(tr(k))
@@ -3283,8 +3305,12 @@ func _draw_stage_btn(ci: Control, lvl: int) -> void:
 	var done := grade >= lvl
 	var on := lvl == _char_stage
 	var r := Rect2(Vector2.ZERO, ci.size)
-	UiKit.round_rect_outline(ci, r.grow(-2.0), Color("fff3c4") if done else Color("e0e0e0"), 16,
-			5 if on else 2, Color("ffb300") if on else Color("cfcfcf"))
+	if UiKit.jelly_on():
+		UiKit.draw_jelly(ci, "tile_yellow" if on else ("tile_peach" if done else "tile_gray"),
+				r.grow(-2.0), false, 30.0)
+	else:
+		UiKit.round_rect_outline(ci, r.grow(-2.0), Color("fff3c4") if done else Color("e0e0e0"), 16,
+				5 if on else 2, Color("ffb300") if on else Color("cfcfcf"))
 	var up := vh > vw
 	var fs := 24 if up else 18
 	var fit := _fit_cat(Rect2(8.0, 22.0, r.size.x - 16.0, r.size.y - fs - 38.0))

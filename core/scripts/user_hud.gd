@@ -139,13 +139,17 @@ func _make_plus(kind: String) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	# 피그마 btn_icon: 흰 얼굴 56 + 잉크 테 3 + 회색 두께 2, 가운데 굵은 십자.
 	UiKit.style_button(b, UiKit.WHITE, Color("898989"), UiKit.TEXT, 34, 16, true, 3, 2)
+	var jelly := UiKit.jelly_on()
+	if jelly:  # 시안 B: 분홍 젤리 동그라미 + 흰 십자
+		UiKit.jelly_circle_button(b, "circle_pink")
 	var cross := Control.new()
 	cross.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cross.draw.connect(func() -> void:
 		var c := Vector2(28.0, 28.0)
-		cross.draw_rect(Rect2(c - Vector2(12.0, 3.0), Vector2(24.0, 6.0)), UiKit.INK)
-		cross.draw_rect(Rect2(c - Vector2(3.0, 12.0), Vector2(6.0, 24.0)), UiKit.INK))
+		var col := UiKit.WHITE if jelly else UiKit.INK
+		cross.draw_rect(Rect2(c - Vector2(12.0, 3.0), Vector2(24.0, 6.0)), col)
+		cross.draw_rect(Rect2(c - Vector2(3.0, 12.0), Vector2(6.0, 24.0)), col))
 	b.add_child(cross)
 	b.pressed.connect(func() -> void:
 		Sfx.play("click")
@@ -339,7 +343,7 @@ func _draw_card() -> void:
 	var w: float = ci.size.x
 	var h: float = ci.size.y
 	if UiKit.jelly_on():
-		UiKit.draw_jelly(ci, "btn_white", Rect2(Vector2.ZERO, ci.size), false, 44.0)
+		UiKit.draw_jelly(ci, "tile_blue", Rect2(Vector2.ZERO, ci.size), false, 40.0)
 	else:
 		UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), UiKit.CARD_SKY, 20)
 	# 아바타 — 회색 원 + 흰 테두리 4, 안에 대표 캐릭터 얼굴.
@@ -368,6 +372,10 @@ func _draw_card() -> void:
 				true, 2, right - x0 - 90.0)
 	# 경험치 바 — 흰 홈에 파란 채움.
 	var bar := Rect2(x0, h - 16.0 - 16.0, right - x0, 16.0)
+	if UiKit.jelly_on():  # 젤리 홈 + 파랗게 물든 젤리 채움
+		UiKit.draw_jelly_bar(ci, Rect2(x0, h - 36.0, right - x0, 22.0), Account.progress_at(xp_total),
+				Color(0.45, 0.75, 1.6))
+		return
 	UiKit.round_rect(ci, bar, UiKit.WHITE, 8)
 	var fill := bar
 	fill.size.x = maxf(8.0, bar.size.x * Account.progress_at(xp_total))

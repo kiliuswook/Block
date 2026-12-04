@@ -156,7 +156,63 @@ const JELLY_MARGINS := {
 	"btn_blue": [64, 54, 64, 54], "btn_white": [64, 54, 64, 54], "btn_gray": [64, 54, 64, 54],
 	"btn_red": [64, 54, 64, 54], "panel": [61, 61, 61, 61], "circle": [92, 96, 92, 96],
 	"tabbar": [48, 43, 48, 43], "topbar": [48, 43, 48, 43],
+	# 2차 (시안 B 그대로): 유리 판·카드 타일·동그라미·게이지·숫자 칸
+	"glass_panel": [61, 61, 61, 61], "tile_pink": [48, 48, 48, 48], "tile_blue": [48, 48, 48, 48],
+	"tile_yellow": [48, 48, 48, 48], "tile_gray": [48, 48, 48, 48], "tile_green": [48, 48, 48, 48],
+	"tile_peach": [48, 48, 48, 48], "topbar_glass": [48, 43, 48, 43],
+	"tabbar_glass": [48, 43, 48, 43], "bar_track": [24, 20, 24, 20], "bar_fill": [24, 20, 24, 20],
+	"field_cream": [46, 46, 46, 46], "circle_blue": [92, 96, 92, 96],
+	"circle_white": [93, 96, 93, 96], "circle_pink": [93, 96, 93, 96],
 }
+
+
+## 로비 배경 그림(무지개 빛 하늘 + 발바닥)을 화면을 덮게 그린다. 그림이 없으면 거짓.
+## part 를 주면(화면 좌표) 화면 전체에 깔았을 때 그 칸에 해당하는 조각만 (0,0)부터 그린다.
+static func jelly_backdrop(ci: CanvasItem, size: Vector2, part := Rect2()) -> bool:
+	var t := tex_path(JELLY_DIR + "bg_lobby.jpg")
+	if t == null:
+		return false
+	var ts := t.get_size()
+	var s := maxf(size.x / ts.x, size.y / ts.y)
+	var d := ts * s
+	var o := (size - d) / 2.0
+	if part.has_area():
+		var src := Rect2((part.position - o) / s, part.size / s)
+		ci.draw_texture_rect_region(t, Rect2(Vector2.ZERO, part.size), src)
+		return true
+	ci.draw_texture_rect(t, Rect2(o, d), false)
+	return true
+
+
+## 젤리 동그라미(circle_blue/white/pink)를 중심·반지름으로.
+static func draw_jelly_circle(ci: CanvasItem, name: String, c: Vector2, r: float,
+		mod := Color.WHITE) -> void:
+	var t := tex_path(JELLY_DIR + name + ".png")
+	if t == null:
+		ci.draw_circle(c, r, WHITE)
+		return
+	var k := 2.0 * r / t.get_size().y
+	var d := t.get_size() * k
+	ci.draw_texture_rect(t, Rect2(c - d / 2.0, d), false, mod)
+
+
+## 네모 버튼을 젤리 동그라미 그림 버튼으로 (톱니 등). 누르면 살짝 내려앉는다.
+static func jelly_circle_button(b: Button, name: String) -> void:
+	b.add_theme_stylebox_override("normal", jelly_box(name, true))
+	b.add_theme_stylebox_override("hover", jelly_box(name, true, 40.0, 0.0, false, Color(1.06, 1.06, 1.06)))
+	b.add_theme_stylebox_override("pressed", jelly_box(name, true, 40.0, 6.0, true))
+	b.add_theme_stylebox_override("disabled", jelly_box(name, true, 40.0, 0.0, false, Color(0.8, 0.8, 0.8)))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
+
+## 젤리 게이지: 홈(bar_track) + 차오른 몫(bar_fill, mod 로 색). ratio 0~1.
+static func draw_jelly_bar(ci: CanvasItem, r: Rect2, ratio: float, mod := Color.WHITE) -> void:
+	draw_jelly(ci, "bar_track", r, true)
+	if ratio <= 0.0:
+		return
+	var f := r.grow(-maxf(2.0, r.size.y * 0.12))
+	f.size.x = maxf(f.size.y, f.size.x * clampf(ratio, 0.0, 1.0))
+	draw_jelly(ci, "bar_fill", f, true, 40.0, 0.0, mod)
 ## 끄면(테스트·전후 비교 캡처) 모바일에서도 예전 도형으로 그린다.
 static var jelly_enabled := true
 static var _jelly_arg := -1
@@ -296,7 +352,7 @@ static func label(l: Label, size: int, col: Color = TEXT, bold := false) -> void
 ## 흰 카드 — 디자인의 카드는 외곽선이 없다 (둥근 흰 판만).
 static func card_box(bg: Color = WHITE, radius: int = 24, pad: float = 0.0) -> StyleBox:
 	if jelly_on() and bg == WHITE:  # 젤리 스킨: 흰 카드 = 폭신한 판 그림
-		var jb := jelly_box("panel", false, radius * 1.5)
+		var jb := jelly_box("glass_panel", false, radius * 1.5)
 		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
 			jb.set_content_margin(side, pad)
 		return jb
@@ -482,12 +538,13 @@ static func btn_tab(b: Button, active: bool, col: Color = YELLOW, font_size: int
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, text_col)
 	if jelly_on():  # 젤리 스킨: 켜진 탭 = 그 색 젤리, 꺼진 탭 = 회색 젤리 (글자는 진하게)
-		var jn := jelly_for(col) if active else "btn_gray"
-		var tc := WHITE if active and col == RED_TAB else Color(TEXT, 1.0 if active else 0.6)
+		var jn := jelly_for(col) if active else "btn_blue"  # 시안 B: 꺼진 탭은 옅은 하늘 젤리
+		var tc := WHITE if active and col == RED_TAB else (TEXT if active else Color("3d6fa8"))
 		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			b.add_theme_color_override(k, tc)
+		var mod := Color.WHITE if active else Color(1.45, 1.35, 1.2)  # 꺼진 탭은 밝게 바래서
 		for st in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(st, jelly_box(jn, true, 40.0, 0.0))
+			b.add_theme_stylebox_override(st, jelly_box(jn, true, 40.0, 0.0, false, mod))
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		b.add_theme_constant_override("outline_size", 0)
 		return
@@ -559,6 +616,8 @@ static func backdrop_shift() -> float:
 
 static func paint_backdrop(ci: CanvasItem, size: Vector2, _seed_off: int = 0,
 		flow := false) -> void:
+	if jelly_on() and jelly_backdrop(ci, size):
+		return
 	ci.draw_rect(Rect2(Vector2.ZERO, size), SKY)
 	var shift := backdrop_shift() if flow else 0.0
 	var paw_t := tex("paw.svg")
@@ -606,8 +665,19 @@ static func ellipse(ci: CanvasItem, at: Vector2, radius: Vector2, col: Color,
 	ci.draw_colored_polygon(pts, col)
 
 
+## 젤리 스킨: 손으로 그리던 큰 흰 카드(가로·세로 100px 이상)는 전부 유리 젤리 판으로 바꾼다.
+## (상점 상품 카드·업적 카드·대전 안내 카드 등 — 화면마다 고치지 않아도 시안 B 판이 된다.)
+static func _jelly_card(ci: CanvasItem, r: Rect2, col: Color, radius: int) -> bool:
+	if col != WHITE or r.size.x < 100.0 or r.size.y < 100.0 or not jelly_on():
+		return false
+	draw_jelly(ci, "glass_panel", r, false, clampf(radius * 1.5, 30.0, 60.0))
+	return true
+
+
 ## 둥근 상자 하나 (색만).
 static func round_rect(ci: CanvasItem, r: Rect2, col: Color, radius: int) -> void:
+	if _jelly_card(ci, r, col, radius):
+		return
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = col
 	sb.set_corner_radius_all(radius)
@@ -617,6 +687,8 @@ static func round_rect(ci: CanvasItem, r: Rect2, col: Color, radius: int) -> voi
 ## 둥근 상자 + 외곽선.
 static func round_rect_outline(ci: CanvasItem, r: Rect2, col: Color, radius: int,
 		border: int, border_col: Color = INK) -> void:
+	if _jelly_card(ci, r, col, radius):
+		return
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = col
 	sb.set_corner_radius_all(radius)

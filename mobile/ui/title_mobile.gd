@@ -469,8 +469,11 @@ func _draw_mode_face(ci: Control, b: Button, i: int) -> void:
 	# ▶ 동그라미 (오른쪽)
 	var pr := minf(top_h * 0.36, 62.0)
 	var pc := Vector2(w - 40.0 - pr, top_h / 2.0 + 8.0 + dy)
-	ci.draw_circle(pc + Vector2(0.0, 6.0), pr, edge)
-	ci.draw_circle(pc, pr, UiKit.WHITE)
+	if UiKit.jelly_on():
+		UiKit.draw_jelly_circle(ci, "circle_white", pc + Vector2(0.0, 3.0), pr + 6.0)
+	else:
+		ci.draw_circle(pc + Vector2(0.0, 6.0), pr, edge)
+		ci.draw_circle(pc, pr, UiKit.WHITE)
 	var t := pr * 0.42
 	ci.draw_colored_polygon(PackedVector2Array([pc + Vector2(-t * 0.7, -t), pc + Vector2(t * 1.1, 0.0),
 			pc + Vector2(-t * 0.7, t)]), UiKit.GREEN_DEEP if i == 0 else MODE_ORANGE_DEEP)
@@ -514,12 +517,15 @@ func _build_corner_buttons() -> void:
 	_gear_btn.position = Vector2(vw - HUD_MARGIN_R - GEAR_SIZE, top + (118.0 - GEAR_SIZE) / 2.0 - 3.0)
 	_gear_btn.focus_mode = Control.FOCUS_NONE
 	UiKit.style_button(_gear_btn, UiKit.WHITE, UiKit.GRAY_DEEP, UiKit.TEXT, 30, 26, true, 4, 6)
+	if UiKit.jelly_on():  # 시안 B: 파란 젤리 동그라미 + 흰 톱니
+		UiKit.jelly_circle_button(_gear_btn, "circle_blue")
 	var gear := Control.new()
 	gear.set_anchors_preset(Control.PRESET_FULL_RECT)
 	gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gear.draw.connect(func() -> void:
 		var dy := 4.0 if _gear_btn.is_pressed() else 0.0
-		UiKit.draw_tex(gear, "gear.svg", Rect2(18.0, 18.0 + dy, GEAR_SIZE - 36.0, GEAR_SIZE - 36.0)))
+		UiKit.draw_tex(gear, "gear.svg", Rect2(18.0, 18.0 + dy, GEAR_SIZE - 36.0, GEAR_SIZE - 36.0),
+				Color(2.4, 2.4, 2.4) if UiKit.jelly_on() else Color.WHITE))
 	_gear_btn.add_child(gear)
 	_gear_btn.button_down.connect(gear.queue_redraw)
 	_gear_btn.button_up.connect(gear.queue_redraw)
@@ -535,7 +541,8 @@ func _build_corner_buttons() -> void:
 	_achv_btn.size = Vector2(220.0, 72.0)
 	_achv_btn.position = Vector2(52.0, _lobby_top() + PILL_GAP)
 	_achv_btn.focus_mode = Control.FOCUS_NONE
-	UiKit.style_button(_achv_btn, UiKit.WHITE, UiKit.BLUE_DEEP, UiKit.TEXT, 30, 36, true, 4, 6)
+	UiKit.style_button(_achv_btn, UiKit.YELLOW if UiKit.jelly_on() else UiKit.WHITE, UiKit.BLUE_DEEP,
+			UiKit.TEXT, 30, 36, true, 4, 6)
 	var face := Control.new()
 	face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -655,9 +662,9 @@ func _build_lobby() -> void:
 func _draw_topbar() -> void:
 	var w := _topbar.size.x
 	var h := _topbar.size.y
-	if UiKit.jelly_on():  # 젤리 스킨: 민트·하늘 젤리 판 (위·양 끝은 화면 밖)
-		_topbar.draw_rect(Rect2(0.0, 0.0, w, h - 40.0), Color("7fd3e8"))
-		UiKit.draw_jelly(_topbar, "topbar", Rect2(-60.0, -60.0, w + 120.0, h + 60.0), false, 70.0)
+	if UiKit.jelly_on():  # 젤리 스킨: 민트 유리 바 (위·양 끝은 화면 밖, 아래만 둥글게)
+		_topbar.draw_rect(Rect2(0.0, 0.0, w, h - 50.0), Color("aceeef"))
+		UiKit.draw_jelly(_topbar, "topbar_glass", Rect2(-70.0, -80.0, w + 140.0, h + 80.0), false, 80.0)
 		return
 	_topbar.draw_rect(Rect2(0.0, 0.0, w, h), BAR_BLUE)
 	_topbar.draw_rect(Rect2(0.0, h - 16.0, w, 16.0), BAR_BLUE_DEEP)
@@ -1037,6 +1044,9 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	var viewing := id == _char_view
 	var chosen := _is_chosen(id)
 	var card := Rect2(0.0, 0.0, ts.x, ts.y - 5.0)
+	if UiKit.jelly_on():
+		_draw_tile_jelly(ci, cat, card, k, unlocked, viewing, chosen)
+		return
 	UiKit.round_rect(ci, Rect2(0.0, 5.0, ts.x, ts.y - 5.0), Color(UiKit.INK, 0.1), 24)
 	if chosen:
 		UiKit.round_rect_outline(ci, card, Color("fff8d6"), 24, 5, Color("ffb800"))
@@ -1090,6 +1100,54 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 		UiKit.round_rect(ci, fill, Color("8ed62f") if unlocked else Color("b9c2cc"), 6)
 	UiKit.text(ci, prog, Vector2(ts.x - 15.0 * k, gy + 12.0 * k), pfs,
 			Color("6b7480") if unlocked else Color("a3abb5"), true, 2)
+
+
+## 젤리 스킨의 캐릭터 카드 (시안 B): 카드 자체가 젤리 타일이다 — 데리고 나갈 냥이 = 노랑,
+## 잠긴 냥이 = 라벤더 회색, 나머지는 분홍·하늘을 번갈아. 냥이는 타일 위에 바로 앉고 게이지도 젤리.
+func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unlocked: bool,
+		viewing: bool, chosen: bool) -> void:
+	var ts := ci.size
+	var id := str(cat.id)
+	var tile := "tile_gray"
+	if chosen:
+		tile = "tile_yellow"
+	elif unlocked:
+		tile = "tile_pink" if GameState.design_cats().find(cat) % 2 == 0 else "tile_blue"
+	UiKit.draw_jelly(ci, tile, card, false, 34.0 * k)
+	if viewing and not chosen:
+		UiKit.round_rect_outline(ci, card.grow(-3.0), Color(0, 0, 0, 0), 30, 4, BAR_BLUE)
+	var plate := Rect2(14.0 * k, 12.0 * k, ts.x - 28.0 * k, ts.x * 0.72)
+	var fit := _fit_cat(plate.grow(-6.0 * k))
+	Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false,
+			GameState.cat_skin(id) if unlocked else GameState.cat_shadow_skin(id))
+	var corner := Vector2(plate.end.x - 16.0 * k, plate.position.y + 16.0 * k)
+	if chosen:
+		UiKit.check_badge(ci, corner, 15.0 * k, Color("272727"))
+	elif not unlocked:
+		UiKit.lock_icon(ci, corner + Vector2(0.0, -2.0 * k), 18.0 * k, Color("8b95a1"))
+	var ink := UiKit.TEXT if unlocked else Color("8c93a8")
+	var name_y := plate.end.y + 30.0 * k
+	UiKit.text(ci, tr(str(cat.name)), Vector2(ts.x / 2.0, name_y), int(25.0 * k), ink, true, 1,
+			ts.x - 24.0)
+	var top: int = GameState.GRADE_MAX
+	var grade := GameState.cat_grade(id)
+	var sr := 10.0 * k
+	var step := sr * 2.0 + 5.0 * k
+	var sx := ts.x / 2.0 - step * (top - 1) / 2.0
+	for i in top:
+		_draw_star(ci, Vector2(sx + i * step, name_y + 22.0 * k), sr,
+				Color("ffb800") if i < grade else Color(1, 1, 1, 0.75))
+	var maxed := grade >= top
+	var need := 1 if maxed else GameState.copies_need(id)
+	var ring := 1 if maxed else GameState.copies_have(id)
+	var prog := "MAX" if maxed else "%d/%d" % [ring, need]
+	var pfs := int(17.0 * k)
+	var pw := UiKit.text_width("50/50", pfs, true)
+	var gy := card.end.y - 20.0 * k - 16.0 * k
+	var gauge := Rect2(16.0 * k, gy, ts.x - 32.0 * k - pw - 6.0 * k, 18.0 * k)
+	UiKit.draw_jelly_bar(ci, gauge, float(ring) / need if unlocked else 0.0)
+	UiKit.text(ci, prog, Vector2(ts.x - 15.0 * k, gy + 15.0 * k), pfs,
+			Color("5b6472") if unlocked else Color("9aa1b5"), true, 2)
 
 
 func _draw_star(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:

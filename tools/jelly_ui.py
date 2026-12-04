@@ -31,16 +31,45 @@ SPEC = {
 }
 
 
-def clean(im: Image.Image) -> Image.Image:
+# 2차 (2026-12-04 저녁, 시안 B 그대로 맞추기): 원본 art_src/ui_jelly_20261204/raw2/
+RAW2 = ROOT.parent / "art_src" / "ui_jelly_20261204" / "raw2"
+SPEC2 = {
+	"glass_panel": (360, 0.17, 0.17, 0.17),
+	"tile_pink": (200, 0.24, 0.24, 0.24),
+	"tile_blue": (200, 0.24, 0.24, 0.24),
+	"tile_yellow": (200, 0.24, 0.24, 0.24),
+	"tile_gray": (200, 0.24, 0.24, 0.24),
+	"tile_green": (200, 0.24, 0.24, 0.24),
+	"tile_peach": (200, 0.24, 0.24, 0.24),
+	"circle_blue": (192, 0.5, 0.5, 0.5),
+	"circle_white": (192, 0.5, 0.5, 0.5),
+	"circle_pink": (192, 0.5, 0.5, 0.5),
+	"topbar_glass": (96, 0.5, 0.45, 0.45),
+	"tabbar_glass": (96, 0.5, 0.45, 0.45),
+	"bar_track": (48, 0.5, 0.42, 0.42),
+	"bar_fill": (48, 0.5, 0.42, 0.42),
+	"field_cream": (128, 0.36, 0.36, 0.36),
+}
+CUT2 = 110  # 2차 그림은 바깥에 빛 번짐이 있어 더 세게 자른다
+
+
+def clean(im: Image.Image, cut: int = 40) -> Image.Image:
 	im = im.convert("RGBA")
 	px = im.load()
 	w, h = im.size
 	for y in range(h):
 		for x in range(w):
 			r, g, b, a = px[x, y]
-			if a < 40:
+			if a < cut:
 				px[x, y] = (0, 0, 0, 0)
 	return im.crop(im.getbbox())
+
+
+def backdrop() -> None:
+	"""로비 배경: 1080×1920 로 맞추고 무지개 결을 흰색으로 25% 눌러 시안처럼 옅게."""
+	im = Image.open(RAW2 / "bg_lobby.png").convert("RGB").resize((1080, 1920), Image.LANCZOS)
+	im = Image.blend(im, Image.new("RGB", im.size, (255, 255, 255)), 0.25)
+	im.save(OUT / "bg_lobby.jpg", quality=90)
 
 
 # 흰 판·흰 버튼은 원본이 살짝 분홍빛이라 화면 전체가 분홍으로 보인다 — 밝고 색이 옅은 칸만 따뜻한 흰색으로 돌린다.
@@ -62,8 +91,9 @@ def neutral(im: Image.Image) -> Image.Image:
 def main() -> None:
 	OUT.mkdir(parents=True, exist_ok=True)
 	lines = []
-	for name, (th, mx, mt, mb) in SPEC.items():
-		im = clean(Image.open(RAW / f"{name}.png"))
+	jobs = [(RAW, n, s, 40) for n, s in SPEC.items()] + [(RAW2, n, s, CUT2) for n, s in SPEC2.items()]
+	for raw, name, (th, mx, mt, mb), cut in jobs:
+		im = clean(Image.open(raw / f"{name}.png"), cut)
 		if name in NEUTRAL:
 			im = neutral(im)
 		w = round(im.width * th / im.height)
@@ -75,6 +105,7 @@ def main() -> None:
 		lines.append(f"{name} {w} {th} {l} {t} {r} {b}")
 		print(name, (w, th), "margins", l, t, r, b)
 	(OUT / "jelly_margins.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+	backdrop()
 
 
 if __name__ == "__main__":

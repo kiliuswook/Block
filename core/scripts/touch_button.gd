@@ -119,6 +119,21 @@ func _draw() -> void:
 	var body := Rect2(Vector2.ZERO, Vector2(size.x, size.y - BEVEL))
 	var face := accent.darkened(0.08) if down else accent
 	var lift := BEVEL if down else 0.0
+	if UiKit.jelly_on():  # 젤리 스킨: 얼굴색으로 물든 진주 젤리 (흰 버튼은 그대로 흰 젤리)
+		var jr := Rect2(body.position + Vector2(0.0, lift), body.size + Vector2(0.0, BEVEL - lift))
+		var mod := Color.WHITE if accent.s < 0.1 else accent.lightened(0.15)
+		if down:
+			mod = mod.darkened(0.1)
+		if round:
+			UiKit.draw_jelly_circle(self, "circle_white", jr.get_center(),
+					minf(jr.size.x, jr.size.y) / 2.0, mod)
+		else:
+			UiKit.draw_jelly(self, "btn_white", jr, false, minf(jr.size.x, jr.size.y) * 0.4, 0.0, mod)
+		if _ring > 0.0:
+			var rr := minf(body.size.x, body.size.y) / 2.0 * (1.0 + (1.0 - _ring) * 0.45)
+			draw_arc(jr.get_center(), rr, 0.0, TAU, 48, Color(UiKit.WHITE, _ring * 0.7), 6.0, true)
+		_draw_icon(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y))
+		return
 	# 아래 두께 → 얼굴 → 잉크 외곽선. 눌리면 두께가 접히며 얼굴이 내려앉는다.
 	if not down:
 		_shape(body.position + Vector2(0.0, BEVEL), body.size, deep, true)
