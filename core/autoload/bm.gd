@@ -15,7 +15,7 @@ const GOLD2X := "gold2x"
 const FREE_GACHA := "free_gacha"
 const DAILY_CAN := "daily_can"
 const LEVELUP2X := "levelup2x"
-## 자리별 하루 상한 (0 = 없음). VIP도 같다.
+## 자리별 하루 상한 (0 = 없음). VIP도 같다 — 골드 2배만 VIP는 상한 없이 매 판 자동(vip_gold2x).
 const AD_CAPS := {GOLD2X: 8, FREE_GACHA: 3, DAILY_CAN: 1, LEVELUP2X: 0}
 const GOLD2X_MIN := 50  # 정산 골드(하루 첫 판 2배를 곱하기 전)가 이만큼은 돼야 한다
 const DAILY_CANS := 1
@@ -145,6 +145,23 @@ func vip_days_left() -> int:
 	return roundi((b - a) / 86400.0)
 
 
+## VIP 한 번으로 받는 캔 — 바로 받는 캔 + 매일 캔(산 날부터 마지막 날까지 날마다 받았을 때).
+func vip_total_cans() -> int:
+	return int(PRODUCTS[VIP].cans) + VIP_DAILY_CANS * (VIP_DAYS + 1)
+
+
+## 그 캔을 캔 상품으로 사면 드는 값(원) — 기준은 가장 작은 캔 팩의 캔 하나 값(보너스·첫 구매 2배 없이).
+func vip_worth_krw() -> int:
+	var p: Dictionary = PRODUCTS[PACKS[0]]
+	return vip_total_cans() * int(p.krw) / int(p.cans)
+
+
+## 가성비 배수 글자 — 캔 값 ÷ 상품 값, 소수 첫째 자리까지 버림 ("8.8", 딱 떨어지면 "9").
+func vip_ratio_text(sku: String) -> String:
+	var x := vip_worth_krw() * 10 / maxi(int(PRODUCTS[sku].krw), 1)
+	return str(x / 10) if x % 10 == 0 else "%d.%d" % [x / 10, x % 10]
+
+
 ## 지금 파는 VIP 상품 — 한 번도 안 샀으면 반값 상품.
 func vip_sku() -> String:
 	return VIP_FIRST if GameState.vip_buys <= 0 else VIP
@@ -221,11 +238,11 @@ func claim_gold2x(base: int) -> int:
 	return base
 
 
-## VIP 자동 적용 — 정산 때 부른다. 더 준 골드 (0 = VIP가 아니거나 상한·조건 미달).
+## VIP 자동 적용 — 정산 때 부른다. 더 준 골드 (0 = VIP가 아니다).
+## 광고를 볼 때와 달리 하루 상한(8번)·정산 50 이상 조건이 없다 — 매 판 늘 2배 (2026-12-04 원더).
 func vip_gold2x(base: int) -> int:
-	if not vip_on() or not gold2x_ok(base):
+	if base <= 0 or not vip_on():
 		return 0
-	_count(GOLD2X)
 	GameState.add_currency(base)
 	changed.emit()
 	return base

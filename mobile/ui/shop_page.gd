@@ -11,7 +11,7 @@ const PAD := 32.0
 const SEC_H := 58.0
 const SCALE_LIMIT := 1.5
 ## VIP 대표 카드 — 상점에서 가장 강조하는 상품이라 맨 위에 크게 선다 (2026-12-03 원더).
-const VIP_H := 372.0
+const VIP_H := 560.0
 const VIP_FACE := Color("7448f0")
 const VIP_FACE_LIGHT := Color("9a6bff")
 const VIP_DEEP := Color("4425a8")
@@ -248,7 +248,7 @@ func _build_vip_hero(r: Rect2) -> void:
 		ci.draw_string_outline(f, at, tr(str(p.name)), HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, 14,
 				UiKit.INK)
 		ci.draw_string(f, at, tr(str(p.name)), HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, VIP_GOLD)
-		# 오른쪽 위 리본 + 바로 받는 캔
+		# 오른쪽 위 리본 + 가성비 배수
 		var tag := tr("SHOP_SEC_PICK")
 		if Bm.vip_active():
 			tag = _vip_left_text()
@@ -258,16 +258,41 @@ func _build_vip_hero(r: Rect2) -> void:
 		var tw := UiKit.text_width(tag, fs, true) + 36.0
 		UiKit.pill(ci, tag, Vector2(w - 24.0 - tw, 22.0), 46.0, fs, UiKit.WHITE, UiKit.RED, true,
 				18.0, 3)
-		var num := "+%d" % int(p.cans)
-		var nw := UiKit.text_width(num, 38, true)
-		var chip := Rect2(w - 24.0 - nw - 92.0, 80.0, nw + 92.0, 64.0)
-		UiKit.round_rect_outline(ci, chip, UiKit.WHITE, 32, 3)
-		UiKit.can_icon(ci, Vector2(chip.position.x + 40.0, chip.get_center().y), 50.0)
-		UiKit.text(ci, num, Vector2(chip.position.x + 72.0, chip.position.y + 46.0), 38,
-				UiKit.TEXT, true))
+		var ratio := tr("BM_VIP_RATIO").format({"x": Bm.vip_ratio_text(sku)})
+		var rfs := UiKit.fit_size(UiKit.font_black(), ratio, 300.0, 44)
+		var rw := f.get_string_size(ratio, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x + 44.0
+		var chip := Rect2(w - 24.0 - rw, 78.0, rw, 68.0)
+		UiKit.round_rect(ci, Rect2(chip.position + Vector2(0.0, 6.0), chip.size), UiKit.INK, 34)
+		UiKit.round_rect_outline(ci, chip, VIP_GOLD, 34, 4)
+		ci.draw_string(f, Vector2(chip.position.x + 22.0, chip.position.y + 34.0 + rfs * 0.36),
+				ratio, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs, UiKit.RED)
+		# 값 판 — 왼쪽 받는 캔 합계, 오른쪽 캔 상품으로 샀을 때 값
+		var box := Rect2(24.0, 162.0, w - 48.0, 168.0)
+		UiKit.round_rect(ci, box, VIP_DEEP, 24)
+		var hw := box.size.x / 2.0
+		ci.draw_rect(Rect2(box.position.x + hw - 1.5, box.position.y + 22.0, 3.0, box.size.y - 44.0),
+				Color(1, 1, 1, 0.25))
+		var total := tr("BM_VIP_TOTAL").format({"n": Bm.vip_total_cans()})
+		var tfs := UiKit.fit_size(f, total, hw - 110.0, 50)
+		var tw2 := f.get_string_size(total, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x
+		var tx := box.position.x + (hw - tw2 - 66.0) / 2.0
+		UiKit.can_icon(ci, Vector2(tx + 28.0, box.position.y + 64.0), 62.0)
+		ci.draw_string(f, Vector2(tx + 66.0, box.position.y + 82.0), total,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, tfs, UiKit.WHITE)
+		UiKit.center_text(ci, tr("BM_VIP_TOTAL_SUB").format({"n": int(p.cans),
+				"m": Bm.VIP_DAILY_CANS, "d": Bm.VIP_DAYS + 1}), box.position.y + 134.0, hw - 32.0,
+				24, Color(1, 1, 1, 0.8), box.position.x + 16.0, true)
+		var worth := tr("BM_VIP_WORTH").format({"p": "₩" + UiKit.commas(Bm.vip_worth_krw())})
+		var wfs := UiKit.fit_size(f, worth, hw - 40.0, 50)
+		var ww := f.get_string_size(worth, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs).x
+		ci.draw_string(f, Vector2(box.position.x + hw + (hw - ww) / 2.0, box.position.y + 82.0),
+				worth, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs, VIP_GOLD)
+		UiKit.center_text(ci, tr("BM_VIP_WORTH_SUB").format({"p": Bm.price_text(sku)}),
+				box.position.y + 134.0, hw - 32.0, 24, Color(1, 1, 1, 0.8),
+				box.position.x + hw + 16.0, true))
 	var hero: Control = _body.get_child(_body.get_child_count() - 1)
 	_vip_plate = hero
-	_text_label(Rect2(r.position + Vector2(30.0, 156.0), Vector2(w - 60.0, 88.0)),
+	_text_label(Rect2(r.position + Vector2(30.0, 338.0), Vector2(w - 60.0, 100.0)),
 			_vip_desc(), 24, UiKit.WHITE, true)
 	var at := Rect2(r.position + Vector2(26.0, face_h - 26.0 - 8.0 - 72.0), Vector2(w - 52.0, 72.0))
 	var b: Button

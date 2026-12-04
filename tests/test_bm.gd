@@ -259,10 +259,15 @@ func _test_vip_auto() -> void:
 	_reset()
 	GameState.vip_until = "2099-01-01"
 	_impl.mock_ready = false  # VIP는 광고를 기다리지 않는다
-	_chk(Bm.vip_gold2x(40) == 0, "VIP도 정산 50 미만은 2배가 없다")
+	_chk(Bm.vip_gold2x(0) == 0 and Bm.vip_gold2x(40) == 40, "VIP는 정산 50 미만도 2배")
+	GameState.gold = 0
 	for i in 8:
 		Bm.vip_gold2x(100)
-	_chk(GameState.gold == 800 and Bm.vip_gold2x(100) == 0, "VIP 골드 2배도 하루 8번")
+	_chk(GameState.gold == 800 and Bm.vip_gold2x(100) == 100 and Bm.ad_used(Bm.GOLD2X) == 0,
+			"VIP 골드 2배는 하루 상한 없이 매 판")
+	_chk(Bm.vip_total_cans() == 360 and Bm.vip_worth_krw() == 43200
+			and Bm.vip_ratio_text(Bm.VIP) == "8.8" and Bm.vip_ratio_text(Bm.VIP_FIRST) == "17.6",
+			"VIP 캔 합계 360 · 캔 값 ₩43,200 · 가성비 8.8배(첫 결제 17.6배)")
 	_chk(Bm.vip_levelup2x(120) == 120, "VIP 레벨업 2배 자동")
 	_chk(Bm.daily_cans() == 10 and await Bm.claim_daily_can() == 10
 			and await Bm.claim_daily_can() == 0 and GameState.cans == 10,
