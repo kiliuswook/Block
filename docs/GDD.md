@@ -202,7 +202,7 @@
 | 재화 | 들어오는 곳 | 쓰는 곳 |
 |---|---|---|
 | 골드 | 판 정산, 골드 블록, 피버 코인, 레벨업 보상, 주간 랭킹 1~3위. 모바일은 골드 2배·레벨업 2배(광고·VIP), 골드 교환, 스타터 팩 | 캡슐 뽑기(일반), 파츠 전용 옵션 구매 |
-| 통조림 캔 | 주간 랭킹 보상 (100위까지). 모바일은 하루 캔 1개(광고·VIP)와 캔 팩·스타터·VIP 구매 | 유니크(`"u"`) 파츠 전용 옵션 구매 (유니크 냥이 뽑기는 2026-12-03 없앰). 모바일은 골드 교환(10캔 → 800, 50캔 → 4,500) |
+| 통조림 캔 | 주간 랭킹 보상 (100위까지). 모바일은 업적 보상, 하루 캔 1개(광고·VIP)와 캔 팩·스타터·VIP 구매 | 유니크(`"u"`) 파츠 전용 옵션 구매 (유니크 냥이 뽑기는 2026-12-03 없앰). 모바일은 골드 교환(10캔 → 800, 50캔 → 4,500) |
 
 | 골드 수입 | 값 |
 |---|---|
@@ -329,28 +329,14 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 - 재생: 랭킹 화면에서 엔트리를 눌러 `core/scripts/replay_viewer.gd`로 본다 (재생/속도/진행 바).
 - 한계: 리플레이에는 금 블록이 남지 않는다 (CLAUDE.md 기재).
 
-### 4.8 업적 (18개)
+### 4.8 업적 (연계 14줄기 · 61단계)
 
-정의·판정: `core/autoload/achievements.gd` (`Achv`). 해금 기록은 세이브의 `achv`. 표시 이름은 `shared/locale/ui.csv` `ACHV_<ID>_NAME`.
+세부 기획서: [systems/achievements.md](systems/achievements.md). 정의·판정·보상은 `core/autoload/achievements.gd` (`Achv`).
 
-| id | 이름(한국어) | 조건 |
-|---|---|---|
-| FIRST_ESCAPE | 첫 발자국 | 무한의 계단 한 판 종료 (사건형) |
-| HEIGHT_25 / 50 / 100 | 슬금슬금 / 하늘 절반 / 구름 위 냥이 | 무한 최고 높이 25 / 50 / 100층 |
-| CLASSIC_LV5 / LV10 | 다섯 판째 / 열 번의 셔터 | 스테이지 모드 LEVEL 5 / 10 도달 |
-| CLASSIC_100K | 십만 점 | 스테이지 모드 최고 점수 100,000 |
-| CAPSULE_FIRST | 첫 캡슐 | 캡슐에서 냥이 1마리 뽑기 (예전 KEYCAP_FIRST, 저장은 불러올 때 옮김) |
-| CAT_STAGE_2 | 한 단계 위로 | 아무 냥이 2단계 (예전 KEYCAP_RING) |
-| CAT_UNLOCK_ALL | 다 모였다 | 캡슐에서 나오는 냥이 전부(현재 출시한 20종) 합류 |
-| CAT_MAX_GRADE | 만렙 냥이 | 아무 냥이 4단계 |
-| GACHA_100 | 캡슐 중독 | 뽑기 누적 100장 |
-| GOLD_10K | 금맥 사냥꾼 | 누적 획득 골드 10,000 |
-| CUSTOM_CAT | 나만의 냥이 | 꾸미기 저장 (사건형) |
-| REPLAY_WATCH | 관중석 | 랭킹에서 남의 리플레이 재생 (사건형) |
-| LEVEL_10 / 25 / 50 | 단골 / 고인물 / 캣트리스 마스터 | 계정 레벨 10 / 25 / 50 |
-
-- 상태형은 `Achv.check()`가 세이브 값으로 소급 판정한다 (판 종료, 뽑기, 타이틀 진입, 레벨업, LEVEL 갱신).
-- 표시: 스팀은 오버레이(게임 안 목록 없음), 모바일은 타이틀 메뉴의 `업적` 화면(`mobile/ui/achievements_panel.gd`), 웹은 목록 화면 없음(DEV 패널로만 확인).
+- **대부분 연계 업적이다** (2026-12-04): 게임 판 수, 무한의 계단 최고 층·누적 층, 스테이지 LEVEL·점수, 지운 줄, 뽑기, 골드, 냥이 종 수·단계, 계정 레벨, 부활 — 줄기마다 3~6단계. 한 단계짜리는 대표 캐릭터 설정·리플레이 관전(·나만의 냥이, 숨김 중)뿐이다.
+- **보상은 캔 또는 특정 냥이 카드**이고 업적 화면에서 차례로 받는다. 합계 캔 254개 + 냥이 카드 22장.
+- 세이브: 채운 단계 `achv`, 받은 보상 `achv_claimed`, 누적 카운터 `height_total`·`lines_total`·`revives`.
+- 표시: 모바일은 플레이 탭 업적 알약 → 업적 화면(`mobile/ui/achievements_panel.gd`), 스팀은 오버레이(게임 안 목록 없음).
 - 스팀 등록 절차: [steam_setup.md](steam_setup.md) ③.
 
 ### 4.9 나만의 캐릭터 (꾸미기)
@@ -521,7 +507,7 @@ en·ko 외 11개 언어는 선택 목록에는 있으나 CSV에 번역 열이 �
 
 | 콘텐츠 | 개수 | 위치 |
 |---|---|---|
-| 업적 | 18 | §4.8 |
+| 업적 | 14줄기 61단계 | §4.8 |
 | 테트로미노 | 7 | `board.gd` `SHAPES`/`COLORS` |
 | 오프라인 랭킹 봇 | 24명 | `ranks.gd` `MOCK_NAMES` |
 | 계정 칭호 | 5 | §4.2 |
@@ -671,7 +657,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 모바일 BM (광고·결제·VIP) | [`systems/bm.md`](systems/bm.md) | 작성 |
 | 계정 레벨 | `systems/account_level.md` | 미작성 |
 | 랭킹·주간 보상·리플레이 | `systems/ranking.md` | 미작성 |
-| 업적 | `systems/achievements.md` | 미작성 (등록표만 steam_setup.md에 있음) |
+| 업적 (연계·보상) | [`systems/achievements.md`](systems/achievements.md) | 작성 |
 | 저장·클라우드 | `systems/save.md` | 미작성 |
 | 캐릭터 변경 화면 | [`systems/character_select.md`](systems/character_select.md) | 작성 |
 | 모바일 로비 (위 고정 바 · 아래 탭 · 좌우 넘기기 · 뒤로가기) | [`systems/lobby.md`](systems/lobby.md) | 작성 |

@@ -353,6 +353,7 @@ func _on_revive_yes() -> void:
 	_revive_pending = false
 	revive_prompt.close()
 	if ok and board.revive():
+		GameState.revives += 1  # 업적용 — 판이 끝날 때 저장된다
 		_screen_flash(0.3)
 	else:
 		_finish_run()  # 광고를 끝까지 못 봤다 — 결과로
@@ -427,10 +428,11 @@ func _finish_run(wait := 0.9) -> void:
 	}
 	if user_hud:
 		user_hud.hold(gold_before, xp_before)
-	# 업적: 무한 첫 완주는 판이 끝난 그 순간에만 알 수 있고, 나머지(기록·골드)는
-	# 위에서 갱신된 세이브 값으로 판정된다.
+	# 업적: 누적 층수·줄 수를 보태고, 갱신된 세이브 값으로 판정한다.
 	if endless:
-		Achv.unlock(Achv.FIRST_ESCAPE)
+		GameState.height_total += maxi(height, 0)
+	GameState.lines_total += maxi(int(board.total_lines), 0)
+	GameState.save_game()
 	Achv.check()
 	if wait < 0.0:
 		if user_hud:

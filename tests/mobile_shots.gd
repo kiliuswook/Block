@@ -126,6 +126,25 @@ func _run_all() -> void:
 	await _shot(T, "ranks", func(i: Node) -> void: i._open_ranks())
 	await _shot(T, "nick", func(i: Node) -> void: i._open_nick_pop())
 	await _shot(T, "achv", func(i: Node) -> void: i._open_achv())
+	# 연계 업적 — 받을 보상이 있는 줄기 · 진행 중 · 다 끝낸 줄기가 섞인 상태
+	var keep := [GameState.achv.duplicate(), GameState.achv_claimed.duplicate(), GameState.best_height,
+			GameState.games_played, GameState.gacha_drawn, GameState.gold_earned, GameState.lines_total]
+	GameState.achv = []
+	GameState.achv_claimed = ["HEIGHT_25", "GRADE_2", "GRADE_3", "GRADE_4", "GACHA_10"]
+	GameState.best_height = 63
+	GameState.games_played = 214
+	GameState.gacha_drawn = 37
+	GameState.gold_earned = 3420
+	GameState.lines_total = 356
+	await _shot(T, "achv_mid", func(i: Node) -> void: i._open_achv())
+	await _shot(T, "menu_achv_dot", func(i: Node) -> void: i._dismiss_splash())
+	GameState.achv = keep[0]
+	GameState.achv_claimed = keep[1]
+	GameState.best_height = keep[2]
+	GameState.games_played = keep[3]
+	GameState.gacha_drawn = keep[4]
+	GameState.gold_earned = keep[5]
+	GameState.lines_total = keep[6]
 	await _shot(T, "settings", func(i: Node) -> void: i._settings.open())
 	await _shot(T, "set_lang", func(i: Node) -> void:
 			i._settings.open()

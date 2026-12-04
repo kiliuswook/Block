@@ -482,12 +482,13 @@ func _build_corner_buttons() -> void:
 	face.draw.connect(func() -> void:
 		var dy := 4.0 if _achv_btn.is_pressed() else 0.0
 		UiKit.draw_tex(face, "medal1.png", Rect2(14.0, 8.0 + dy, 56.0, 56.0))
-		var got := 0
-		for d: Dictionary in Achv.DEFS:
-			if Achv.has(str(d.id)):
-				got += 1
-		UiKit.text(face, "%d / %d" % [got, Achv.DEFS.size()], Vector2(80.0, 47.0 + dy), 30,
-				UiKit.TEXT, true, 0, _achv_btn.size.x - 94.0))
+		UiKit.text(face, "%d / %d" % [Achv.done_count(), Achv.total()], Vector2(80.0, 47.0 + dy), 30,
+				UiKit.TEXT, true, 0, _achv_btn.size.x - 94.0)
+		if Achv.claimable_count() > 0:  # 받을 보상이 있다 — 알림 점
+			var dot := Vector2(_achv_btn.size.x - 8.0, 6.0 + dy)
+			face.draw_circle(dot, 15.0, UiKit.INK)
+			face.draw_circle(dot, 11.0, UiKit.RED))
+	Achv.changed.connect(face.queue_redraw)
 	_achv_btn.add_child(face)
 	_achv_btn.button_down.connect(face.queue_redraw)
 	_achv_btn.button_up.connect(face.queue_redraw)

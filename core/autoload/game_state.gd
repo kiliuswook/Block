@@ -203,7 +203,9 @@ const CatSprite := preload("res://core/scripts/cat_sprite.gd")
 ## **냥이 그 자체**가 나오고, 같은 냥이를 정해진 수만큼 모으면 단계가 오른다.
 const GRADE_MAX := 4
 ## 키캡 시절 업적 id → 지금 id (세이브에 남은 해금 기록을 옮긴다).
-const ACHV_RENAMED := {"KEYCAP_FIRST": "CAPSULE_FIRST", "KEYCAP_RING": "CAT_STAGE_2"}
+const ACHV_RENAMED := {"KEYCAP_RING": "GRADE_2", "CAT_STAGE_2": "GRADE_2", "CAT_MAX_GRADE": "GRADE_4",
+		"CAT_UNLOCK_ALL": "CATS_20", "CLASSIC_LV5": "STAGE_5", "CLASSIC_LV10": "STAGE_10",
+		"CLASSIC_100K": "SCORE_100000", "GOLD_10K": "GOLD_10000"}
 ## 단계마다 새로 모아야 하는 마리 수 [합류, 2단계, 3단계, 4단계] — 단계가 오르면 0부터 다시 센다.
 ## 카드 수집 게임(클래시 로얄: 카드 1장으로 열리고 강화에 2·4·10·20·50장…, 단계마다 2~2.5배)의
 ## 곡선을 따랐다: 첫 한 마리로 바로 합류하고, 2단계는 금방, 뒤로 갈수록 2.5~4배씩 멀어진다.
@@ -275,7 +277,11 @@ var account_level: int = 1
 var classic_level_best: int = 0  # 스테이지 모드에서 도달한 최고 LEVEL (업적용)
 var gold_earned: int = 0  # 누적 획득 골드 — 쓴 것과 무관한 총합 (업적용)
 var gacha_drawn: int = 0  # 캡슐 뽑기로 뽑은 누적 장수 (업적용)
-var achv: Array = []  # 이미 해금한 업적 id — Achv가 소유, 재해금 방지용
+var achv: Array = []  # 목표를 채운 업적 단계 id — Achv가 소유, 재해금 방지용
+var achv_claimed: Array = []  # 보상을 받은 업적 단계 id (Achv.claim)
+var height_total: int = 0  # 무한의 계단에서 오른 누적 층수 (업적용)
+var lines_total: int = 0  # 지운 누적 줄 수 (업적용)
+var revives: int = 0  # 부활한 누적 횟수 (업적용)
 var gold: int = 0
 ## 통조림 캔 — 고양이 간식. **주간 랭킹 보상으로만** 들어오는 두 번째 재화다.
 ## 쓰는 곳: 골드 교환, 유니크 파츠 구매 (유니크 냥이 뽑기는 없앴다).
@@ -467,6 +473,9 @@ func reset_all() -> void:
 	cans = 0
 	cans_earned = 0
 	gacha_drawn = 0
+	height_total = 0
+	lines_total = 0
+	revives = 0
 	selected_cat = "cream"
 	weekly = {}
 	weekly_claimed = 0
@@ -1313,6 +1322,10 @@ func save_dict() -> Dictionary:
 		"gold_earned": gold_earned,
 		"gacha_drawn": gacha_drawn,
 		"achv": achv,
+		"achv_claimed": achv_claimed,
+		"height_total": height_total,
+		"lines_total": lines_total,
+		"revives": revives,
 		"gold": gold,
 		"cans": cans,
 		"cans_earned": cans_earned,
@@ -1377,6 +1390,15 @@ func load_game(path := save_path()) -> void:
 				var aid := str(ACHV_RENAMED.get(str(a), str(a)))
 				if not aid in achv:
 					achv.append(aid)
+		var got_claimed: Variant = data.get("achv_claimed", [])
+		achv_claimed = []
+		if got_claimed is Array:
+			for a: Variant in got_claimed:
+				if not str(a) in achv_claimed:
+					achv_claimed.append(str(a))
+		height_total = int(data.get("height_total", 0))
+		lines_total = int(data.get("lines_total", 0))
+		revives = int(data.get("revives", 0))
 		gold = int(data.get("gold", 0))
 		cans = int(data.get("cans", 0))
 		cans_earned = int(data.get("cans_earned", cans))

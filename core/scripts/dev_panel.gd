@@ -144,23 +144,24 @@ func _rebuild() -> void:
 
 func _build_achievements() -> void:
 	var got := 0
-	for d: Dictionary in Achv.DEFS:
+	for d: Dictionary in Achv.defs():
 		if Achv.has(str(d.id)):
 			got += 1
 	_note.text = "해금 %d / %d  ·  기록은 GameState.achv (save.json), 스팀에는 Platform.unlock_achievement() 로 나간다" \
-			% [got, Achv.DEFS.size()]
+			% [got, Achv.defs().size()]
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 8)
 	_body.add_child(tools)
 	tools.add_child(_tool_btn("↻ 다시 판정 (Achv.check)", UiKit.CYAN_DEEP, func() -> void:
 		Achv.check()))
 	tools.add_child(_tool_btn("전부 해금", UiKit.ORANGE_DEEP, func() -> void:
-		for d: Dictionary in Achv.DEFS:
+		for d: Dictionary in Achv.defs():
 			Achv.unlock(str(d.id))))
 	tools.add_child(_tool_btn("해금 기록 비우기", UiKit.RED_DEEP, func() -> void:
 		GameState.achv.clear()
+		GameState.achv_claimed.clear()
 		GameState.save_game()))
-	for d: Dictionary in Achv.DEFS:
+	for d: Dictionary in Achv.defs():
 		_body.add_child(_achv_row(d))
 
 
@@ -195,7 +196,7 @@ func _achv_row(d: Dictionary) -> Control:
 	name_l.add_theme_color_override("font_color", UiKit.INK)
 	h.add_child(name_l)
 	var cond := Label.new()
-	cond.text = "%s%s" % [str(d.get("cond", "")),
+	cond.text = "%s%s" % ["%s 목표 %d · 보상 %s" % [d.chain, d.goal, str(d.reward)],
 			"   [사건형]" if bool(d.get("ev", false)) else ""]
 	cond.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cond.add_theme_font_size_override("font_size", 16)
@@ -226,7 +227,7 @@ func _achv_row(d: Dictionary) -> Control:
 
 ## 상태형 업적의 현재 진행 — 세는 것은 Achv.progress()가 하고, 여기선 표시만 한다.
 func _progress(id: String, ev: bool) -> String:
-	if ev or id == Achv.FIRST_ESCAPE:
+	if ev:
 		return "사건형"
 	var p := Achv.progress(id)
 	return "" if p.y <= 0 else _frac(p.x, p.y)

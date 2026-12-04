@@ -8,6 +8,19 @@ description: 업적 작업 규칙 — Achv autoload 구조, 업적 추가·판�
 판정은 한 벌(`Achv`), 표시는 플랫폼마다 다르다 — **스팀 빌드에는 게임 안 업적 목록 UI를
 만들지 않고**(오버레이가 대신한다), **모바일 빌드에는 반드시 만든다**(오버레이가 없다).
 
+## ⚠️ 2026-12-04 연계 업적으로 바뀜 — 먼저 읽을 것
+
+업적은 이제 **줄기(chain) + 단계** 구조이고 단계마다 **보상(캔 또는 특정 냥이 카드)** 이 있다.
+기준 문서는 `docs/systems/achievements.md`. 아래 본문에서 옛 구조를 말하는 부분은 이렇게 읽는다:
+
+- `Achv.DEFS` → `Achv.CHAINS`(줄기 표) · `Achv.defs()`(단계 전체 목록). 개별 id 상수는 사건형 셋뿐이다.
+- 단계 id(= 스팀 API Name)는 `<줄기>_<목표>` (예: `HEIGHT_50`). 한 단계짜리는 줄기 id 그대로.
+- 업적 추가 = `CHAINS`에 줄기(또는 단계) 추가 + `value()`에 세는 값 + 번역 `ACHV_<줄기>_NAME`/`_DESC`({n} = 목표)
+  + `docs/systems/achievements.md` 표 + `docs/steam_setup.md` ③ 표. `check()`는 고칠 필요가 없다.
+- 보상 기록은 `GameState.achv_claimed`. `reset_all()`은 `achv`·`achv_claimed`를 지우지 않는다(보상 되풀이 방지).
+- 이미 내보낸 단계의 id·목표는 바꾸지 말고 뒤에 단계를 덧붙인다.
+- 누적 카운터: `height_total` · `lines_total` · `revives` (+ 기존 `gold_earned` · `gacha_drawn` · `games_played`).
+
 ## 🔑 제일 먼저 알아야 할 것
 
 | | |

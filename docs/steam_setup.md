@@ -93,26 +93,23 @@
 
 ### 등록할 목록 (코드에 이미 박혀 있는 id)
 
-| API Name | 표시 이름(안) | 조건 |
-|---|---|---|
-| `FIRST_ESCAPE` | 첫 탈출 | 무한의 계단 첫 판 종료 |
-| `HEIGHT_25` | 고양이는 높은 곳을 좋아해 | 무한 25층 |
-| `HEIGHT_50` | 캣타워 정복 | 무한 50층 |
-| `HEIGHT_100` | 달까지 | 무한 100층 |
-| `CLASSIC_LV5` | 다섯 판째 | 스테이지 모드 LEVEL 5 도달 |
-| `CLASSIC_LV10` | 셔터 마스터 | 스테이지 모드 LEVEL 10 도달 |
-| `CLASSIC_100K` | 십만 점 | 스테이지 모드 100,000점 |
-| `CAPSULE_FIRST` | 첫 캡슐 | 캡슐에서 냥이 1마리 뽑기 |
-| `CAT_STAGE_2` | 한 단계 위로 | 아무 냥이나 2단계 달성 |
-| `CAT_UNLOCK_ALL` | 여섯 마리 대가족 | 디자인 냥이 6종 전부 해금 |
-| `CAT_MAX_GRADE` | 만렙 냥이 | 아무 냥이나 등급 4 달성 |
-| `GACHA_100` | 뽑기의 맛 | 캡슐 뽑기 누적 100장 |
-| `GOLD_10K` | 금맥 사냥꾼 | 누적 골드 10,000 획득 |
-| `CUSTOM_CAT` | 나만의 냥이 | 냥이 크리에이터로 커스터마이징 저장 |
-| `REPLAY_WATCH` | 관전 모드 | 랭킹에서 남의 리플레이 재생 |
-| `LEVEL_10` | 단골 손님 | 계정 레벨 10 |
-| `LEVEL_25` | 터줏대감 | 계정 레벨 25 |
-| `LEVEL_50` | 전설의 냥이 | 계정 레벨 50 (만렙) |
+2026-12-04에 연계 업적으로 바꿨다. **단계 하나가 스팀 업적 하나**이고 API Name은 `<줄기>_<목표>`다. 목표·이름의 기준은 [systems/achievements.md](systems/achievements.md) 2절이며, 표시 이름은 "줄기 이름 + 단계"(예: 하늘 높이 2)로 넣는다.
+
+| 줄기 | API Name |
+|---|---|
+| 단골 냥이 | `PLAY_10` `PLAY_50` `PLAY_200` `PLAY_500` `PLAY_1000` `PLAY_2000` |
+| 하늘 높이 | `HEIGHT_25` `HEIGHT_50` `HEIGHT_100` `HEIGHT_150` `HEIGHT_200` |
+| 계단 마라톤 | `CLIMB_100` `CLIMB_500` `CLIMB_2000` `CLIMB_5000` `CLIMB_10000` |
+| 스테이지 돌파 | `STAGE_3` `STAGE_5` `STAGE_10` `STAGE_15` `STAGE_20` |
+| 점수 사냥꾼 | `SCORE_10000` `SCORE_30000` `SCORE_100000` `SCORE_200000` `SCORE_500000` |
+| 줄 지우기 달인 | `LINES_100` `LINES_500` `LINES_2000` `LINES_5000` `LINES_10000` |
+| 캡슐 중독 | `GACHA_10` `GACHA_50` `GACHA_200` `GACHA_500` `GACHA_1000` |
+| 금맥 사냥꾼 | `GOLD_1000` `GOLD_5000` `GOLD_20000` `GOLD_50000` `GOLD_100000` |
+| 다 모였다 | `CATS_3` `CATS_5` `CATS_10` `CATS_15` `CATS_20` |
+| 한 단계 위로 | `GRADE_2` `GRADE_3` `GRADE_4` |
+| 고인물 | `LEVEL_5` `LEVEL_10` `LEVEL_20` `LEVEL_30` `LEVEL_40` `LEVEL_50` |
+| 아홉 목숨 | `REVIVE_1` `REVIVE_10` `REVIVE_50` `REVIVE_200` |
+| 한 단계짜리 | `FEATURE_CAT` `REPLAY_WATCH` `CUSTOM_CAT` |
 
 - 업적마다 **아이콘 2장**(해금/잠금, 각 256×256 png)이 필요하다. 없으면 기본 아이콘으로 임시 등록해도 되고, 나중에 교체 가능.
 - 누적 카운터(`GACHA_100`, `GOLD_10K`)와 도달 LEVEL(`CLASSIC_LV5/10`)은 **세이브 값으로 판정한다**

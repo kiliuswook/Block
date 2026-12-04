@@ -1,65 +1,150 @@
 extends Node
-## 업적 판정 회귀 테스트 — 상태형 조건이 세이브 값으로 정확히 걸리는지,
-## 이미 딴 업적이 두 번 쌓이지 않는지 본다. (스팀 없이도 돈다 — Platform이 no-op)
+## 업적 회귀 테스트 — 연계 단계가 세이브 값으로 정확히 걸리는지, 보상(캔·냥이 카드)이
+## 차례대로 한 번씩만 들어오는지 본다. (스팀 없이도 돈다 — Platform이 no-op)
+
+var _fails := 0
+
 
 func _ready() -> void:
 	# ⚠ 실기 세이브를 덮어쓰지 않도록 저장부터 끈다 (user:// 를 실기와 공유한다).
 	GameState.save_enabled = false
-	var fails := 0
-	# 세이브를 건드리지 않도록 값만 갈아 끼우고 판정한다.
+	_reset()
+	Achv.check()
+	_chk(GameState.achv.is_empty(), "빈 세이브에는 채운 단계가 없다")
+	_chk(Achv.claimable_count() == 0 and Achv.done_count() == 0, "받을 보상도 없다")
+
+	# 정의표 — 단계 id 중복 없음, 목표 오름차순, 보상 개수 = 단계 수, 보상 냥이는 출시 냥이
+	var ids := {}
+	var cans_total := 0
+	var cards_total := 0
+	var open_ids: Array = []
+	for cat: Dictionary in GameState.design_cats():
+		open_ids.append(str(cat.id))
+	for c in Achv.CHAINS:
+		_chk((c.goals as Array).size() == (c.rewards as Array).size(), "%s 보상 수 = 단계 수" % c.id)
+		for i in Achv.tier_count(c):
+			ids[Achv.tier_id(c, i)] = true
+			_chk(i == 0 or int(c.goals[i]) > int(c.goals[i - 1]), "%s 목표는 오름차순" % c.id)
+			var r: Dictionary = c.rewards[i]
+			if r.has("cat"):
+				_chk(str(r.cat) in open_ids, "%s 보상 냥이 %s 는 출시 냥이" % [c.id, r.cat])
+				cards_total += int(r.n)
+			else:
+				_chk(int(r.get("cans", 0)) > 0, "%s 보상은 캔 또는 냥이 카드" % c.id)
+				cans_total += int(r.cans)
+		if not bool(c.get("single", false)):
+			_chk(TranslationServer.translate("ACHV_%s_DESC" % c.id).contains("{n}"),
+					"%s 설명에 목표 자리 {n}" % c.id)
+		_chk(tr("ACHV_%s_NAME" % c.id) != "ACHV_%s_NAME" % c.id, "%s 이름 번역" % c.id)
+	_chk(ids.size() == 62, "단계는 모두 62개 (숨긴 나만의 냥이 1개 포함) (지금 %d)" % ids.size())
+	_chk(cans_total == 256 and cards_total == 22,
+			"보상 합계 캔 256(숨긴 2 포함) · 카드 22 (지금 %d · %d)" % [cans_total, cards_total])
+	_chk(GameState.MYCAT_HIDDEN == (Achv.chain(Achv.CUSTOM_CAT) not in Achv.chains()),
+			"나만의 냥이가 숨겨져 있으면 그 업적은 목록에 없다")
+	_chk(int(Achv.chain("CATS").goals[-1]) <= GameState.design_cats().size(),
+			"냥이 모으기 마지막 목표는 출시 냥이 수를 넘지 않는다")
+
+	# 연계 판정 — 값이 넘은 단계까지만 채워진다
+	GameState.best_height = 60
+	GameState.classic_level_best = 10
+	GameState.classic_best = 120000
+	GameState.gacha_drawn = 100
+	GameState.gold_earned = 10000
+	Achv.check()
+	for id in ["HEIGHT_25", "HEIGHT_50", "STAGE_3", "STAGE_5", "STAGE_10", "SCORE_100000",
+			"GACHA_10", "GACHA_50", "GOLD_1000", "GOLD_5000"]:
+		_chk(Achv.has(id), "조건을 채운 %s" % id)
+	for id in ["HEIGHT_100", "STAGE_15", "SCORE_200000", "GACHA_200", "GOLD_20000"]:
+		_chk(not Achv.has(id), "아직 못 채운 %s" % id)
+
+	# 보상은 앞 단계부터 차례로, 한 번씩만
+	var height := Achv.chain("HEIGHT")
+	_chk(Achv.claimable(height) and Achv.next_tier(height) == 0, "높이 1단계 보상을 받을 수 있다")
+	var cans := GameState.cans
+	_chk(Achv.claim(height) == {"cans": 1} and GameState.cans == cans + 1, "1단계 캔 1")
+	_chk(Achv.next_tier(height) == 1 and Achv.claim(height) == {"cans": 2}
+			and GameState.cans == cans + 3, "2단계 캔 2")
+	_chk(not Achv.claimable(height) and Achv.claim(height).is_empty()
+			and GameState.cans == cans + 3, "3단계는 100층 전에는 못 받는다")
+	GameState.best_height = 100
+	Achv.check()
+	var fairy := GameState.cat_copies("acorn_fairy")
+	var got := Achv.claim(height)
+	_chk(got.get("cat", "") == "acorn_fairy" and int(got.n) == 3
+			and GameState.cat_copies("acorn_fairy") == fairy + 3, "3단계는 도토리 요정 카드 3장")
+	_chk(Achv.has("CATS_3") == (Achv.value("CATS") >= 3), "받은 카드가 냥이 모으기에 바로 반영된다")
+
+	# 만렙 냥이의 카드는 캔으로 바뀐다
+	GameState.copies["pirate"] = GameState.copies_max()
+	cans = GameState.cans
+	var stage := Achv.chain("STAGE")
+	Achv.claim(stage)
+	Achv.claim(stage)
+	got = Achv.claim(stage)
+	_chk(got.get("from_cat", "") == "pirate" and GameState.cans == cans + 1 + 2 + 3,
+			"만렙 냥이 카드 3장은 캔 3개")
+
+	# 모두 받기 — 밀린 단계를 끝까지
+	var before := Achv.claimable_count()
+	var all := Achv.claim_all()
+	_chk(before > 0 and all.size() >= before and Achv.claimable_count() == 0, "모두 받기")
+	_chk(Achv.claim_all().is_empty(), "두 번 받지 못한다")
+
+	# 누적 카운터 · 대표 캐릭터 · 사건형
+	GameState.height_total = 500
+	GameState.lines_total = 100
+	GameState.revives = 1
+	GameState.games_played = 10
+	GameState.feature_cat = "cream"
+	Achv.check()
+	for id in ["CLIMB_100", "CLIMB_500", "LINES_100", "REVIVE_1", "PLAY_10", Achv.FEATURE_CAT]:
+		_chk(Achv.has(id), "누적 값으로 %s" % id)
+	Achv.unlock(Achv.REPLAY_WATCH)
+	Achv.unlock(Achv.REPLAY_WATCH)
+	_chk(GameState.achv.count(Achv.REPLAY_WATCH) == 1, "같은 단계가 두 번 쌓이지 않는다")
+	_chk(Achv.claimable(Achv.chain(Achv.REPLAY_WATCH)), "사건형도 보상을 받는다")
+	var black := GameState.cat_copies("black")
+	got = Achv.claim(Achv.chain("PLAY"))
+	_chk(got.get("cat", "") == "black" and GameState.cat_copies("black") == black + 1,
+			"10판 보상은 검은 냥이 카드 1장")
+
+	# 게임 초기화는 업적 기록(채운 단계·받은 보상)을 지우지 않는다 — 보상을 되풀이해 받을 수 없다
+	var done := GameState.achv.duplicate()
+	var claimed := GameState.achv_claimed.duplicate()
+	GameState.reset_all()
+	_chk(GameState.achv == done and GameState.achv_claimed == claimed
+			and GameState.height_total == 0 and GameState.lines_total == 0, "초기화 뒤에도 기록 유지")
+
+	# 저장·불러오기
+	var d := GameState.save_dict()
+	_chk(d.achv_claimed == claimed and d.has("height_total") and d.has("lines_total")
+			and d.has("revives"), "세이브에 들어간다")
+
+	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
+	get_tree().quit(0 if _fails == 0 else 1)
+
+
+func _reset() -> void:
 	GameState.achv = []
+	GameState.achv_claimed = []
 	GameState.best_height = 0
 	GameState.classic_level_best = 0
 	GameState.classic_best = 0
 	GameState.gacha_drawn = 0
 	GameState.gold_earned = 0
+	GameState.games_played = 0
+	GameState.height_total = 0
+	GameState.lines_total = 0
+	GameState.revives = 0
+	GameState.xp = 0
+	GameState.account_level = 1
+	GameState.feature_cat = ""
 	GameState.copies = {}
-	Achv.check()
-	var base: Array = GameState.achv.duplicate()
-	fails += _chk(Achv.HEIGHT_25 not in base, "빈 세이브에 높이 업적이 붙음")
-
-	GameState.best_height = 60
-	GameState.classic_level_best = 10
-	GameState.classic_best = 120000
-	GameState.gacha_drawn = Achv.GACHA_GOAL
-	GameState.gold_earned = Achv.GOLD_GOAL
-	Achv.check()
-	for id in [Achv.HEIGHT_25, Achv.HEIGHT_50, Achv.CLASSIC_LV5, Achv.CLASSIC_LV10,
-			Achv.CLASSIC_100K, Achv.GACHA_100, Achv.GOLD_10K]:
-		fails += _chk(Achv.has(id), "조건을 채웠는데 %s 가 안 열림" % id)
-	fails += _chk(not Achv.has(Achv.HEIGHT_100), "100층 전에 HEIGHT_100 이 열림")
-
-	# 냥이 모으기: 첫 한 마리 = 합류 + CAPSULE_FIRST, 2단계 = CAT_STAGE_2
-	var cat: String = str(GameState.design_cats()[1].id)  # 첫 냥이는 공짜 한 마리라 제외
-	GameState.add_copy(cat, false)
-	Achv.check()
-	fails += _chk(GameState.cat_grade(cat) == 1, "한 마리를 뽑았는데 합류하지 않음")
-	fails += _chk(Achv.has(Achv.CAPSULE_FIRST), "냥이 1마리에 CAPSULE_FIRST 가 안 열림")
-	fails += _chk(not Achv.has(Achv.CAT_STAGE_2), "2단계 전에 CAT_STAGE_2 가 열림")
-	for i in GameState.GRADE_COPIES[1]:
-		GameState.add_copy(cat, false)
-	Achv.check()
-	fails += _chk(GameState.cat_grade(cat) == 2, "2단계 수량을 채웠는데 2단계가 아님")
-	fails += _chk(Achv.has(Achv.CAT_STAGE_2), "2단계가 됐는데 CAT_STAGE_2 가 안 열림")
-	fails += _chk(not Achv.has(Achv.CAT_UNLOCK_ALL), "한 마리만 열렸는데 전원 해금이 뜸")
-
-	# 중복 해금 방지
-	Achv.unlock(Achv.REPLAY_WATCH)
-	Achv.unlock(Achv.REPLAY_WATCH)
-	fails += _chk(GameState.achv.count(Achv.REPLAY_WATCH) == 1, "업적이 두 번 쌓임")
-
-	# 정의표는 파트너 사이트 등록 목록과 1:1 — id 중복이 없어야 한다
-	var ids := {}
-	for d in Achv.DEFS:
-		ids[d.id] = true
-	fails += _chk(ids.size() == Achv.DEFS.size(), "DEFS 에 중복 id 가 있음")
-
-	print("ALL TESTS PASSED" if fails == 0 else "FAILED: %d" % fails)
-	get_tree().quit(0 if fails == 0 else 1)
+	GameState.cans = 0
 
 
-func _chk(ok: bool, msg: String) -> int:
+func _chk(ok: bool, msg: String) -> void:
 	if ok:
-		return 0
+		return
+	_fails += 1
 	print("  FAIL: ", msg)
-	return 1

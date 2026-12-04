@@ -66,7 +66,7 @@ func _ready() -> void:
 	fails += _chk(Account.xp_to_next() == 0, "만렙인데 다음 레벨 요구치가 남음")
 	fails += _chk(Account.progress() == 1.0, "만렙 진행도가 꽉 차지 않음")
 	Achv.check()
-	fails += _chk(Achv.has(Achv.LEVEL_50), "만렙인데 LEVEL_50 업적이 안 열림")
+	fails += _chk(Achv.has("LEVEL_50"), "만렙인데 LEVEL_50 업적이 안 열림")
 
 	print("ALL TESTS PASSED" if fails == 0 else "FAILED: %d" % fails)
 	get_tree().quit(0 if fails == 0 else 1)
