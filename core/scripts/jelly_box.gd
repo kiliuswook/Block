@@ -17,11 +17,14 @@ var modulate := Color.WHITE
 var bottom_extra := 0.0  # rect 아래 바깥으로 더 그리는 두께 (예전 베벨 자리)
 var shift := 0.0  # 눌림 — 아래로 민다
 ## D안 '장난감 블록' 스킨: 윗변에 돌기를 늘어놓는다(그림을 늘리면 돌기가 찌그러져서 따로 그린다).
-var stud_tex: Texture2D
-var stud_mod := Color.WHITE
-var ear_tex: Texture2D  # 높이 EAR_MIN 넘는 버튼의 위 두 모서리 (흰 그림을 stud_mod 로 물들인다)
-const EAR_MIN := 150.0
-var stud_k := 0.32  # 돌기 지름 = 그린 높이 × 이 값 (몸 뒤에 그려 윗선 위로 70%쯤 보인다)
+## 돌기는 그림이 아니라 코드로 그린 원통이다 — 몸과 같은 색 · 같은 굵기 잉크 테 · 몸 뒤에 그려 아랫단이
+## 몸 윗선에 묻힌다(시안 D 처럼 블록에 꽂힌 모양). 2026-12-04 2차: 납작한 그림 돌기가 따로 떠 보여서 바꿨다.
+var studs := false
+var stud_mod := Color.WHITE  # 돌기 몸 색
+const STUD_INK := Color("260c04")  # 버튼 그림 외곽선 색 (btn_*.png 윗선에서 잰 값)
+const OUTLINE_PX := 5.0  # 버튼 그림(높이 128)의 외곽선 굵기
+var stud_k := 0.30  # 돌기 지름 = 그린 높이 × 이 값
+const STUD_MIN_H := 72.0  # 이보다 낮은 버튼은 돌기를 달지 않는다
 
 
 func _draw(to_canvas_item: RID, rect: Rect2) -> void:
@@ -43,11 +46,8 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 	var dx := [r.position.x, r.position.x + ml * s, r.end.x - mr * s, r.end.x]
 	var dy := [r.position.y, r.position.y + mt * s, r.end.y - mb * s, r.end.y]
 	var rid := tex.get_rid()
-	if stud_tex != null:  # 몸 뒤에 먼저 — 아랫부분이 몸 윗선에 가려져 위에 꽂힌 것처럼 보인다
-		var inset := (ml + mr) * s * 0.5
-		if ear_tex != null and r.size.y >= EAR_MIN:
-			inset = _draw_ears(to_canvas_item, r) * 2.0
-		_draw_studs(to_canvas_item, r, inset)
+	if studs:  # 몸 뒤에 먼저 — 아랫부분이 몸 윗선에 가려져 위에 꽂힌 것처럼 보인다
+		_draw_studs(to_canvas_item, r, ml * s, mr * s, s * ts.y / 128.0)
 	for j in 3:
 		for i in 3:
 			var src := Rect2(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j])
@@ -58,35 +58,54 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 					modulate, false, true)
 
 
-func _draw_studs(ci: RID, r: Rect2, inset: float) -> void:
-	var ss := stud_tex.get_size()
-	var d := clampf(r.size.y * stud_k, 12.0, 46.0)
-	var h := d * ss.y / ss.x
-	var gap := d * 1.85
-	var x0 := r.position.x + maxf(inset * 0.55, d * 0.6)
-	var x1 := r.end.x - maxf(inset * 0.55, d * 0.6)
+func _draw_studs(ci: RID, r: Rect2, cl: float, cr: float, k: float) -> void:
+	if r.size.y < STUD_MIN_H:  # 작은 버튼(판 안의 '랭킹 보기' 등)은 돌기 없이 — 점처럼 보인다
+		return
+	# 작은 버튼·축소된 판 안의 넓적한 탭도 돌기가 점처럼 잘아지지 않게 폭으로도 잡는다(한 줄 열 알 안팎)
+	var d := minf(maxf(maxf(r.size.y * stud_k, r.size.x / 11.0), 26.0), minf(r.size.y * 0.5, 60.0))
+	var rx := d / 2.0
+	var ry := d * 0.19  # 윗면 타원 반높이
+	var ow := maxf(2.0, OUTLINE_PX * k)  # 몸 외곽선과 같은 굵기
+	var top := r.position.y
+	var yc := top - d * 0.30  # 윗면 타원 가운데 (몸 윗선 위로 솟은 높이)
+	var bot := top + ow * 1.6  # 몸 뒤로 묻히는 아랫단
+	var x0 := r.position.x + cl * 0.55 + rx
+	var x1 := r.end.x - cr * 0.55 - rx
+	var gap := d * 1.7
 	var n := maxi(1, int(floor((x1 - x0) / gap)) + 1)
-	if n == 1:
-		x0 = (r.position.x + r.end.x) / 2.0
-		gap = 0.0
+	if n == 1 or x1 <= x0:  # 좁은 버튼: 들어가면 두 알(30% · 70%), 아니면 가운데 한 알
+		n = 2 if r.size.x >= d * 2.4 else 1
+		x0 = r.position.x + r.size.x * (0.3 if n == 2 else 0.5)
+		gap = r.size.x * 0.4
 	else:
 		gap = (x1 - x0) / float(n - 1)
-	var y := r.position.y - h * 0.72 + maxf(2.0, r.size.y * 0.03)
+	var side := stud_mod.darkened(0.22)
+	var face := stud_mod.lightened(0.06)
+	var shine := Color(1, 1, 1, 0.55)
 	for i in n:
 		var cx := x0 + gap * i
-		RenderingServer.canvas_item_add_texture_rect(ci, Rect2(cx - d / 2.0, y, d, h),
-				stud_tex.get_rid(), false, stud_mod)
+		_poly(ci, _cyl(cx, yc, rx + ow, ry + ow, bot), STUD_INK)
+		_poly(ci, _cyl(cx, yc, rx, ry, bot), side)
+		_poly(ci, _ell(Vector2(cx, yc), rx, ry, 0.0, TAU), face)
+		_poly(ci, _ell(Vector2(cx - rx * 0.38, yc - ry * 0.15), rx * 0.30, ry * 0.42, 0.0, TAU), shine)
 
 
-## 위 두 모서리에 고양이 귀 (몸 뒤). 귀 하나 폭을 돌려준다.
-func _draw_ears(ci: RID, r: Rect2) -> float:
-	var es := ear_tex.get_size()
-	var w := clampf(r.size.y * 0.24, 36.0, 80.0)
-	var h := w * es.y / es.x
-	var y := r.position.y - h * 0.62
-	var xl := r.position.x + w * 0.05
-	var xr := r.end.x - w * 0.05
-	var rid := ear_tex.get_rid()
-	RenderingServer.canvas_item_add_texture_rect(ci, Rect2(xl, y, w, h), rid, false, stud_mod)
-	RenderingServer.canvas_item_add_texture_rect(ci, Rect2(xr, y, -w, h), rid, false, stud_mod)
-	return w
+## 원통 실루엣: 윗면 타원의 위쪽 반 + 아래로 곧게 bot 까지.
+func _cyl(cx: float, yc: float, rx: float, ry: float, bot: float) -> PackedVector2Array:
+	var pts := _ell(Vector2(cx, yc), rx, ry, PI, TAU)
+	pts.append(Vector2(cx + rx, bot))
+	pts.append(Vector2(cx - rx, bot))
+	return pts
+
+
+func _ell(c: Vector2, rx: float, ry: float, a0: float, a1: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var steps := 20
+	for i in steps + 1:
+		var a := lerpf(a0, a1, float(i) / steps)
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	return pts
+
+
+func _poly(ci: RID, pts: PackedVector2Array, col: Color) -> void:
+	RenderingServer.canvas_item_add_polygon(ci, pts, PackedColorArray([col]))

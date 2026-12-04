@@ -4,8 +4,8 @@
 결과: shared/assets/ui/block/<이름>.png + block_margins.txt, 그리고 ui_kit.gd 의 BLOCK_MARGINS 에 붙일 줄.
 
 젤리(tools/jelly_ui.py)와 같은 이름으로 만든다 — 그리는 코드는 하나이고 스킨 폴더만 바뀐다.
-버튼 윗변의 돌기는 그림에 넣지 않았다(늘리면 찌그러진다). stud.png 한 장을 jelly_box.gd 가 늘어놓고,
-여기서 잰 버튼 몸 색(5번째 칸)으로 물들인다. 고양이 귀(ear.png)는 card_ears.png 에서 왼쪽 귀를 오려 낸다.
+버튼 윗변의 돌기는 그림에 넣지 않았다(늘리면 찌그러진다). jelly_box.gd 가 코드로 원통을 그리고,
+여기서 잰 버튼 몸 색(5번째 칸)으로 칠한다. (1차의 stud.png·ear.png 는 2026-12-04 2차에서 뺐다 — stud()/ear() 는 기록용으로만 남김)
 
     python tools/block_ui.py
 """
@@ -106,8 +106,6 @@ def main() -> None:
 		lines.append(f"{name} {w} {th} {l} {t} {r} {b} {col}".strip())
 		gd.append(f'"{name}": [{l}, {t}, {r}, {b}' + (f', "{col}"' if col else "") + "],")
 		print(name, (w, th), l, t, r, b, col)
-	stud()
-	ear()
 	backdrop()
 	(OUT / "block_margins.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 	print("\n# ui_kit.gd BLOCK_MARGINS\n" + "\n".join("\t" + g for g in gd))

@@ -336,10 +336,9 @@ static func jelly_box(name: String, fit_height := true, corner := 40.0, bevel :=
 	sb.tex = tex_path(skin_dir() + name + ".png")
 	var m: Array = (skin_opt("margins") as Dictionary).get(name, [40, 40, 40, 40])
 	sb.margins = PackedFloat32Array(m.slice(0, 4))
-	if m.size() > 4 and fit_height:  # 블록 스킨: 윗변 돌기 (같은 색) + 큰 버튼(모드 카드)은 고양이 귀
-		sb.stud_tex = tex_path(skin_dir() + "stud.png")
+	if m.size() > 4 and fit_height:  # 블록 스킨: 윗변 돌기 (몸과 같은 색, jelly_box.gd 가 코드로 그린다)
+		sb.studs = true
 		sb.stud_mod = Color(m[4]) * mod
-		sb.ear_tex = tex_path(skin_dir() + "ear.png")
 	sb.fit_height = fit_height
 	sb.corner = corner
 	sb.bottom_extra = bevel
