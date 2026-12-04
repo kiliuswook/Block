@@ -116,6 +116,19 @@ func _run_all() -> void:
 			i._pull_t = 99.0
 			i._process(0.0)
 			i._gacha_tray.queue_redraw())
+	GameState.gold = 9999
+	# 픽업 알약 — 윗줄에서도 트레이 밖으로 잘리지 않고 아랫줄에서 윗줄 캡슐을 가리지 않는다
+	await _shot(T, "gacha_result_pickup", func(i: Node) -> void:
+			i._open_gacha()
+			i._gacha_n[0] = GameState.GACHA_MAX
+			i._on_gacha(0)
+			for k: int in [2, 3, 6]:
+				if k < i._last_pull.size():
+					i._last_pull[k]["pickup"] = true
+			i._unlock_queue.clear()  # 해금 팝업 없이 트레이만
+			i._pull_t = 99.0
+			i._process(0.0)
+			i._gacha_tray.queue_redraw())
 	GameState.gold = gold
 	GameState.copies = caps
 	await _shot(T, "unlock", func(i: Node) -> void:

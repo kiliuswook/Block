@@ -209,9 +209,12 @@ const ACHV_RENAMED := {"KEYCAP_RING": "GRADE_2", "CAT_STAGE_2": "GRADE_2", "CAT_
 ## 단계마다 새로 모아야 하는 마리 수 [합류, 2단계, 3단계, 4단계] — 단계가 오르면 0부터 다시 센다.
 ## 카드 수집 게임(클래시 로얄: 카드 1장으로 열리고 강화에 2·4·10·20·50장…, 단계마다 2~2.5배)의
 ## 곡선을 따랐다: 첫 한 마리로 바로 합류하고, 2단계는 금방, 뒤로 갈수록 2.5~4배씩 멀어진다.
-## 한 마리 만렙 = 1 + 5 + 20 + 50 = 76마리 (예전 키캡 26 × 4 = 104장보다 27% 가볍다).
-## 출시 20종 전원 만렙 ≈ 1,520마리 = 약 3.8만 골드. 근거·표는 docs/GDD.md 4.3.
-const GRADE_COPIES: Array[int] = [1, 5, 20, 50]
+## 2026-12-04 원더: 단계가 너무 빨리 올라 2~4단계 필요 수를 2배로 늘렸다 (5·20·50 → 10·40·100).
+## 한 마리 만렙 = 1 + 10 + 40 + 100 = 151마리. 출시 20종 전원 만렙 ≈ 3,019마리 = 약 7.5만 골드.
+## 근거·표는 docs/GDD.md 4.3.
+const GRADE_COPIES: Array[int] = [1, 10, 40, 100]
+## 세이브의 마릿수 기준 — 2 = 필요 수 2배(2026-12-04). 그 전 저장은 불러올 때 단계·진행 비율을 지켜 옮긴다.
+const COPIES_VERSION := 2
 ## 캡슐 뽑기 — 상점에서 골드로 뽑는다. 10연차는 한 장 값을 깎아 준다.
 const GACHA_PRICE := 30
 const GACHA_BULK := 10
@@ -620,7 +623,7 @@ func cat_copies(cat_id := "") -> int:
 	return maxi(0, int(copies.get(cat_id, 0))) + free_copies(cat_id)
 
 
-## 만렙까지 필요한 마리 수 (1 + 5 + 20 + 50 = 76).
+## 만렙까지 필요한 마리 수 (1 + 10 + 40 + 100 = 151).
 func copies_max() -> int:
 	var total := 0
 	for n in GRADE_COPIES:
@@ -682,6 +685,16 @@ func add_copy(cat_id: String, save := true) -> void:
 	if save:
 		save_game()
 	EventBus.cat_collected.emit(cat_id, cat_copies(cat_id))
+
+
+## 필요 수가 2배가 되기 전(1·5·20·50) 저장을 지금 기준(1·10·40·100)으로 옮긴다 — 합류한 한 마리를 뺀
+## 나머지를 2배로 늘려 단계와 진행 비율이 그대로 남는다 (예: 2단계 7/20 → 2단계 14/40).
+func _copies_doubled(old: Dictionary) -> Dictionary:
+	var out := {}
+	for k in old:
+		var total := int(old[k]) + free_copies(str(k))  # 공짜 한 마리 포함
+		out[k] = maxi(0, (1 + (total - 1) * 2 if total > 0 else 0) - free_copies(str(k)))
+	return out
 
 
 ## 키캡(A~Z) 시절 저장을 마릿수로 옮긴다 (2026-12-04). 단계는 그대로 지키고
@@ -1336,6 +1349,7 @@ func save_dict() -> Dictionary:
 		"weekly": weekly,
 		"weekly_claimed": weekly_claimed,
 		"copies": copies,
+		"copies_v": COPIES_VERSION,
 		"gacha_pick": gacha_pick,
 		"gacha_can_pick": gacha_can_pick,
 		"cat_custom": cat_custom,
@@ -1420,6 +1434,8 @@ func load_game(path := save_path()) -> void:
 				# 저장 이후 사라진 냥이(예: 임시 캐릭터)의 몫은 버린다.
 				if has_cat(str(k)) and not is_custom_cat(str(k)):
 					copies[str(k)] = maxi(0, int(saved[k]))
+			if int(data.get("copies_v", 1)) < 2:
+				copies = _copies_doubled(copies)
 		else:
 			copies = _copies_from_keycaps(data.get("keycaps", {}))
 		var picked: Variant = data.get("gacha_pick", [])

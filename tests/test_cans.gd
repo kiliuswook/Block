@@ -123,24 +123,34 @@ func _ready() -> void:
 	_check(GameState.part_unlocked("eyes", star), "마법사를 데려오면 별눈이 열린다")
 	GameState.copies = caps_keep
 
-	# --- 냥이 모으기: 단계별 필요 수 (합류 1 · 2단계 5 · 3단계 20 · 4단계 50) ---------
+	# --- 냥이 모으기: 단계별 필요 수 (합류 1 · 2단계 10 · 3단계 40 · 4단계 100) ---------
 	var keep2 := GameState.copies
 	GameState.copies = {}
 	var gid := "black"
-	var steps := [[0, 0, 0, 1], [1, 1, 0, 5], [5, 1, 4, 5], [6, 2, 0, 20], [25, 2, 19, 20],
-			[26, 3, 0, 50], [75, 3, 49, 50], [76, 4, 0, 0], [200, 4, 0, 0]]
+	var steps := [[0, 0, 0, 1], [1, 1, 0, 10], [10, 1, 9, 10], [11, 2, 0, 40], [50, 2, 39, 40],
+			[51, 3, 0, 100], [150, 3, 99, 100], [151, 4, 0, 0], [400, 4, 0, 0]]
 	for st: Array in steps:
 		GameState.copies[gid] = st[0]
 		_check(GameState.cat_grade(gid) == st[1] and GameState.copies_have(gid) == st[2]
 				and GameState.copies_need(gid) == st[3],
 				"%d마리 = %d단계 %d/%d" % [st[0], st[1], st[2], st[3]])
-	_check(GameState.copies_max() == 76, "한 마리 만렙 = 76마리")
+	_check(GameState.copies_max() == 151, "한 마리 만렙 = 151마리")
+	# 필요 수 2배 전 저장 옮기기 — 단계와 진행 비율이 그대로다
+	var old_copies := {"black": 13, "cream": 12, "ninja": 1, "pirate": 76, "robot": 0}
+	var moved: Dictionary = GameState._copies_doubled(old_copies)
+	GameState.copies = moved
+	_check(GameState.cat_grade("black") == 2 and GameState.copies_have("black") == 14
+			and GameState.copies_need("black") == 40, "옛 2단계 7/20 → 2단계 14/40")
+	_check(GameState.cat_grade("cream") == 2 and GameState.copies_have("cream") == 14,
+			"공짜 한 마리가 있는 첫 냥이도 같다")
+	_check(GameState.cat_grade("ninja") == 1 and GameState.copies_have("ninja") == 0, "막 합류한 냥이는 그대로")
+	_check(GameState.cat_grade("pirate") == 4 and GameState.cat_grade("robot") == 0, "만렙·잠김은 그대로")
 	GameState.copies = {}
-	_check(GameState.cat_grade("cream") == 1 and GameState.copies_need("cream") == 5,
-			"첫 냥이는 한 마리를 갖고 시작한다 (1단계, 2단계까지 5마리)")
-	GameState.copies[gid] = 76
+	_check(GameState.cat_grade("cream") == 1 and GameState.copies_need("cream") == 10,
+			"첫 냥이는 한 마리를 갖고 시작한다 (1단계, 2단계까지 10마리)")
+	GameState.copies[gid] = 151
 	_check(not gid in GameState.gacha_pool(GameState.GACHA_RANDOM), "만렙 냥이는 캡슐에서 빠진다")
-	_check(GameState.copies_for(gid, 2, 3) == 9 and GameState.copies_for("cream", 2, 3) == 8,
+	_check(GameState.copies_for(gid, 2, 3) == 14 and GameState.copies_for("cream", 2, 3) == 13,
 			"copies_for 는 공짜 한 마리를 뺀 저장값")
 	# 뽑기 결과: 처음 나온 냥이는 fresh + grade_up, 장수만큼 마릿수가 는다.
 	GameState.copies = {}
@@ -158,11 +168,11 @@ func _ready() -> void:
 		if i < 13:
 			old["cream"][char(65 + i)] = 1  # 공짜 1단계 + 13/26
 	GameState.copies = GameState._copies_from_keycaps(old)
-	_check(GameState.cat_grade("black") == 1 and GameState.copies_have("black") == 2,
-			"옛 1등급 13/26 → 1단계 2/5")
+	_check(GameState.cat_grade("black") == 1 and GameState.copies_have("black") == 5,
+			"옛 1등급 13/26 → 1단계 5/10")
 	_check(GameState.cat_grade("cheese") == 4, "옛 만렙 → 4단계")
-	_check(GameState.cat_grade("cream") == 1 and GameState.copies_have("cream") == 2,
-			"옛 무료 냥이 13/26 → 1단계 2/5")
+	_check(GameState.cat_grade("cream") == 1 and GameState.copies_have("cream") == 5,
+			"옛 무료 냥이 13/26 → 1단계 5/10")
 	_check(GameState.cat_grade("gray") == 1, "키캡이 한 장이라도 있던 잠긴 냥이는 합류한다")
 	GameState.copies = keep2
 

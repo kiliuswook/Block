@@ -1896,7 +1896,7 @@ func _draw_result_capsule(ci: CanvasItem, base: Vector2, i: int, hit: Dictionary
 
 
 ## 열린 캡슐의 냥이 — 아래통 위에 크게 올라서고, 키캡 글자는 아래통에 찍힌다.
-## 픽업 냥이는 조금 더 크고, 머리 위에 `픽업!` 알약이 뜬다.
+## 픽업 냥이는 조금 더 크고, 아래통에 `픽업!` 알약이 붙는다.
 func _draw_result_cat(ci: CanvasItem, base: Vector2, i: int, hit: Dictionary, open_amt: float) -> void:
 	var tt := _pull_t - _gacha_open_at(i)
 	var pickup := bool(hit.get("pickup", false))
@@ -1919,8 +1919,9 @@ func _draw_result_cat(ci: CanvasItem, base: Vector2, i: int, hit: Dictionary, op
 	var txt := tr("SHOP_PICKUP_HIT")
 	var fs := 30
 	var tw := UiKit.font_extra().get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 36.0
-	var top := feet - body * (CAT_DOWN + 0.62) - 18.0
-	var pill := Rect2(cx - tw * s / 2.0, top - 44.0 * s, tw * s, 46.0 * s)
+	# 알약은 아래통 위에 붙인다 — 머리 위에 띄우면 윗줄은 트레이 밖으로 잘리고 아랫줄은 윗줄 캡슐을 가린다.
+	var mid_y := bowl_y + 107.23 + 52.0
+	var pill := Rect2(cx - tw * s / 2.0, mid_y - 23.0 * s, tw * s, 46.0 * s)
 	if s > 0.2:
 		UiKit.round_rect_outline(ci, pill, Color("ffcd03"), 23.0 * s, 4, UiKit.INK)
 		ci.draw_string(UiKit.font_extra(), Vector2(pill.position.x, pill.get_center().y + 11.0 * s), txt,
