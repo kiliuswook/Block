@@ -326,10 +326,13 @@ func _draw_fx() -> void:
 	var cw := minf(_vw - 96.0, maxf(mini(n, FX_COLS) * FX_CELL.x + 90.0, 620.0))
 	var card := Rect2(-cw / 2.0, -rows * FX_CELL.y / 2.0 - 36.0, cw, rows * FX_CELL.y + 160.0)
 	_fx.draw_set_transform(mid, 0.0, Vector2(cs, cs))
-	UiKit.round_rect(_fx, Rect2(card.position + Vector2(0.0, 10.0), card.size).grow(6.0),
-			Color(UiKit.INK, a * cu), 46)
-	UiKit.round_rect(_fx, card.grow(6.0), Color(UiKit.INK, a * cu), 46)
-	UiKit.round_rect(_fx, card, Color(UiKit.WHITE, a * cu), 40)
+	if UiKit.jelly_on():  # 그림 스킨: 판 그림이 테두리·두께를 다 갖고 있다 — 잉크 판·그림자를 깔면 뒤로 검게 비친다
+		UiKit.draw_jelly(_fx, "glass_panel", card, false, 60.0, 0.0, Color(1, 1, 1, a * cu))
+	else:
+		UiKit.round_rect(_fx, Rect2(card.position + Vector2(0.0, 10.0), card.size).grow(6.0),
+				Color(UiKit.INK, a * cu), 46)
+		UiKit.round_rect(_fx, card.grow(6.0), Color(UiKit.INK, a * cu), 46)
+		UiKit.round_rect(_fx, card, Color(UiKit.WHITE, a * cu), 40)
 	_fx.draw_set_transform(Vector2.ZERO)
 	for i in n:
 		var it := _fx_items[i]
