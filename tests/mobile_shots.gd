@@ -171,6 +171,12 @@ func _run_all() -> void:
 	GameState.gold_earned = 3420
 	GameState.lines_total = 356
 	await _shot(T, "achv_mid", func(i: Node) -> void: i._open_achv())
+	# 같은 상태를 아래로 굴려 진행 중 · 다 끝낸 줄기(회색 판)가 보이게
+	await _shot(T, "achv_mid_scrolled", func(i: Node) -> void:
+		i._open_achv()
+		var sc: ScrollContainer = i._achv._list.get_parent()
+		await get_tree().process_frame
+		sc.scroll_vertical = 100000)
 	await _shot(T, "menu_achv_dot", func(i: Node) -> void: i._dismiss_splash())
 	# 보상 획득 연출 — 하나 받기 · 모두 받기
 	await _shot(T, "achv_claim", func(i: Node) -> void:

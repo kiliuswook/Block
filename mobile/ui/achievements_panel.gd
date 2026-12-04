@@ -24,6 +24,8 @@ const ROW_GAP := 14.0
 const BADGE := 92.0
 const SIDE := 216.0  # 오른쪽 보상 칸 폭
 const CLAIM_BG := Color("fff3bf")  # 받을 보상이 있는 줄
+const CLAIM_TINT := Color(1.0, 0.80, 0.62)  # 그림 스킨: 받을 보상이 있는 줄의 판 (노란 테 → 주황, 크림 → 살구)
+const DONE_TINT := Color(0.80, 0.80, 0.84)  # 그림 스킨: 모든 단계를 끝낸 줄기의 판 (회색)
 
 ## 보상 획득 연출 — 받기 버튼에서 보상이 튀어나와 화면 가운데에 모이고, 빛살·종이 조각이 터진다.
 const FX_FLY := 0.38  # 버튼 → 가운데
@@ -166,9 +168,12 @@ func _draw_row(ci: Control, c: Dictionary) -> void:
 	var can_claim := Achv.claimable(c)
 	var goal := int(c.goals[i])
 	var card := Rect2(Vector2.ZERO, ci.size)
-	UiKit.round_rect(ci, Rect2(card.position + Vector2(0.0, 6.0), card.size),
-			UiKit.YELLOW_DEEP if can_claim else UiKit.BLUE_DEEP, 26)
-	UiKit.round_rect_outline(ci, card, CLAIM_BG if can_claim else UiKit.WHITE, 26, 4)
+	if UiKit.jelly_on():  # 그림 스킨: 세 상태 모두 같은 판 그림 — 달성(받기)은 주황 판 + '완료' 알약, 다 끝낸 줄기는 회색
+		_draw_skin_card(ci, card, can_claim, done)
+	else:
+		UiKit.round_rect(ci, Rect2(card.position + Vector2(0.0, 6.0), card.size),
+				UiKit.YELLOW_DEEP if can_claim else UiKit.BLUE_DEEP, 26)
+		UiKit.round_rect_outline(ci, card, CLAIM_BG if can_claim else UiKit.WHITE, 26, 4)
 	# 뱃지 — 다 끝낸 줄기는 금색 별, 아니면 지금 단계 숫자.
 	var bc := Vector2(24.0 + BADGE / 2.0, ROW_H / 2.0)
 	ci.draw_circle(bc, BADGE / 2.0, UiKit.INK)
@@ -187,6 +192,9 @@ func _draw_row(ci: Control, c: Dictionary) -> void:
 	if step != "":
 		UiKit.pill(ci, step, Vector2(x + name_w + 12.0, 24.0), 40.0, 24, UiKit.WHITE,
 				UiKit.GRAY_DEEP if not done else UiKit.GOLD_DEEP)
+	if can_claim and UiKit.jelly_on():  # 달성 표시 — 단계 알약 옆 초록 '완료'
+		var px := x + name_w + 12.0 + (step_w if step != "" else 0.0)
+		UiKit.pill(ci, tr("ACHV_COMPLETE"), Vector2(px, 24.0), 40.0, 24, UiKit.WHITE, UiKit.GREEN_DEEP)
 	UiKit.text(ci, tr("ACHV_%s_DESC" % c.id).format({"n": UiKit.commas(goal)}),
 			Vector2(x, 98.0), 27, UiKit.MUTED, false, 0, tw)
 	# 진행 — 숫자를 오른쪽 끝에 먼저 앉히고 바는 그 앞까지만.
@@ -209,6 +217,17 @@ func _draw_row(ci: Control, c: Dictionary) -> void:
 		UiKit.text(ci, tr("ACHV_COMPLETE"), Vector2(mid, 142.0), 28, UiKit.MUTED, true, 1, sw)
 		return
 	_draw_reward(ci, c.rewards[i], Vector2(mid, 62.0 if can_claim else ROW_H / 2.0), sw)
+
+
+## 그림 스킨 업적 카드. 달성(받기 대기) = 판을 주황으로 물들임 + 이름 옆 초록 '완료' 알약, 다 끝낸 줄기 = 판을 회색으로 눌러 뒤로 물린다.
+func _draw_skin_card(ci: Control, card: Rect2, can_claim: bool, done: bool) -> void:
+	# 판 그림 뒤에 사각형을 깔면 위 귀 사이(투명)로 비쳐 띠가 생긴다 — 판 자체를 물들인다.
+	var mod := Color.WHITE
+	if can_claim:
+		mod = CLAIM_TINT
+	elif done:
+		mod = DONE_TINT
+	UiKit.draw_jelly(ci, "glass_panel", card, false, 39.0, 0.0, mod)
 
 
 ## 보상 한 덩이 — 캔 아이콘 또는 냥이 얼굴 + ×n. at = 가운데.
