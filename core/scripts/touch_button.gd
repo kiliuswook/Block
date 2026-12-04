@@ -14,7 +14,7 @@ const RING_TIME := 0.28  # 누를 때 퍼지는 링
 const MOUSE := -100  # 마우스 왼쪽 버튼 (세로 화면만 — PC에서 모바일판을 해 보기)
 
 @export var action := ""
-@export var label := ""  # 아이콘 아래 작은 글자의 번역 키 (비우면 아이콘만)
+@export var label := ""  # 버튼 역할의 번역 키 — 2026-12-04부터 화면에 그리지 않는다(아이콘만, SHOW_LABEL)
 @export var font_size := 26
 @export_enum("none", "jump", "rotate", "drop", "pause", "title") var icon := "none"
 @export var accent: Color = Color("ffffff")  # 버튼 얼굴색
@@ -152,11 +152,14 @@ func _shape(at: Vector2, sz: Vector2, col: Color, filled: bool) -> void:
 	draw_style_box(sb, Rect2(at, sz))
 
 
+const SHOW_LABEL := false  # 조작 버튼에는 글자를 넣지 않는다 (원더 2026-12-04)
+
+
 ## 아이콘은 글리프 대신 도형으로 그린다 — 폰트마다 ⟳·▲ 모양이 달라 보이는
 ## 것을 피하고, 잉크 외곽선 컨셉과 같은 선 굵기로 맞춘다.
 func _draw_icon(c: Vector2, d: float) -> void:
 	var ink := UiKit.INK
-	var has_label := label != ""
+	var has_label := SHOW_LABEL and label != ""
 	var s := d * (0.26 if has_label else 0.36)  # 아이콘 반지름
 	var ic := c + Vector2(0.0, -d * 0.13 if has_label else 0.0)  # 글자 자리를 비워 위로
 	var w := maxf(d * 0.075, 6.0)
