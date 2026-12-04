@@ -4,7 +4,7 @@
 > 각 항목의 자세한 절차는 링크된 체크리스트에 있다. 끝낸 항목은 `[x]`로 바꾸고,
 > "📤 줄 것"에 적힌 값을 나한테 주면 내가 코드에 넣고 검증한다.
 >
-> 마지막 갱신: 2026-12-01
+> 마지막 갱신: 2026-12-04
 
 ---
 
@@ -18,35 +18,22 @@
 - [ ] 플레이 개발자 웹사이트 루트에 `app-ads.txt` 확인 (AdMob 앱 확인에 필요)
 - [ ] 유럽에 낼 경우 AdMob 개인정보 보호 및 메시지에서 동의 메시지(GDPR) 만들기
 - [ ] 플레이 콘솔 결제 프로필 만들고 상품 7개(`cans_10`·`cans_55`·`cans_120`·`cans_260`·`cans_700`·`starter`·`vip`)를 bm.md 3절 가격대로 등록
-- [ ] Supabase 켜기(아래 항목) — 구매 영수증을 서버에서 확인한 뒤 캔을 주는 데 필요하다
+- [x] Supabase 켜기 (2026-12-04) — 구매 영수증을 서버에서 확인한 뒤 캔을 주는 데 필요하다
 - [ ] 충전 팝업의 청약철회 안내 문구(`ui.csv`의 `BM_REFUND`) 확인
 
 ---
 
-## 🟡 모바일 백엔드 — Supabase 세팅 · **대기 중 (사용자가 나중에 하기로)**
+## ✅ 모바일 백엔드 — Supabase · 구글 웹 로그인 (2026-12-04 완료)
 
-**왜 필요한가**: 모바일에는 스팀이 없어서 랭킹·클라우드 세이브를 대신할 곳이 필요하고,
-특히 **주간 랭크 정산**은 서버가 해야 한다(클라이언트가 자기 순위를 읽고 상금을 챙기면 공짜 골드).
+Supabase 프로젝트 `cattris` 연결, 모바일 웹판(m/)에서 구글 계정 연결까지 확인했다. 상세: [`docs/cloud_setup.md`](cloud_setup.md), [`docs/systems/account.md`](systems/account.md)
 
-**코드는 끝났다** — `core/autoload/cloud.gd` + `Ranks`의 `Backend.SERVER` + 서버 스키마까지 붙어 있고,
-지금은 설정이 비어 있어 **서버 기능이 꺼진 채** 예전대로(스팀=Steamworks, 그 외=jsonblob/오프라인) 돈다.
-아래 4단계를 하고 값 두 개를 주면 그대로 켜진다.
+## 🟡 스토어 출시 때 함께 할 것 — 구글 로그인 공개 (원더 요청 2026-12-04: 플레이 등록 때 챙기기)
 
-- [ ] ① Supabase 프로젝트 생성 (무료, Northeast Asia/Seoul 권장)
-- [ ] ② Authentication → **Anonymous sign-ins 켜기** (캡차는 켜지 말 것)
-- [ ] ③ SQL Editor에 `server/supabase/schema.sql` 붙여넣고 Run
-      (⚠ **이미 올린 적이 있어도 다시 Run 할 것** — 2026-09-01 통조림 캔 보상이 붙어
-      `rewards.cans` 열과 `settle_week`/`claim_rewards`가 바뀌었다. 다시 돌려도 안전하다)
-- [ ] ④ Project Settings → API 에서 **Project URL** + **anon public key** 확인
-
-**📤 나한테 줄 것**: `Project URL`, `anon public key` 두 개
-**⚠ 주지 말 것**: `service_role` 키 (RLS를 무시하는 키라 클라이언트에 들어가면 안 된다)
-**⏱ 소요**: 30분쯤. 프로비저닝 2~3분 + 스키마 실행 1분
-
-📄 상세: [`docs/cloud_setup.md`](cloud_setup.md)
-
-> 그 뒤에 이어질 것(내가 코드를 붙일 때 알려 준다): **구글/애플 로그인** — 익명 계정은
-> 앱을 지우면 사라져서 기기 이전이 안 된다. 출시 전에는 필요하다.
+- [ ] **구글 로그인 앱을 '테스트 중' → '프로덕션'으로 게시** (Google Cloud `cattris-game` → Google 인증 플랫폼 → 대상 → 앱 게시).
+      지금은 테스트 사용자(원더휠 계정)만 로그인된다. 게시하려면 브랜딩에 **홈페이지 주소와 개인정보처리방침 주소**가 있어야 한다.
+      이메일·프로필만 받아서 구글 별도 심사는 없다. 개인정보처리방침은 플레이 등록정보에도 같은 주소를 쓴다.
+- [ ] Android 로그인: 패키지 이름 확정(지금 임시 `com.cattris.game`) → 업로드·플레이 앱 서명 키 SHA-1 로 Android OAuth 클라이언트 → Supabase Google Client IDs 에 추가 → `CatTrisAuth` 플러그인
+- [ ] 애플 로그인(iOS 낼 때): Sign in with Apple 켠 App ID, Services ID, 키(.p8) → Supabase Apple 공급자
 
 ---
 
