@@ -26,6 +26,10 @@ const SIDE := 216.0  # 오른쪽 보상 칸 폭
 const CLAIM_BG := Color("fff3bf")  # 받을 보상이 있는 줄
 const CLAIM_TINT := Color(1.0, 0.80, 0.62)  # 그림 스킨: 받을 보상이 있는 줄의 판 (노란 테 → 주황, 크림 → 살구)
 const DONE_TINT := Color(0.80, 0.80, 0.84)  # 그림 스킨: 모든 단계를 끝낸 줄기의 판 (회색)
+## 그림 스킨 판: 모서리 30 px (= 판 그림 배율 30/61). 판 그림(338×360)의 크림 안쪽은 테 왼·오 42 · 위 69(귀 포함) · 아래 50 px
+## → 화면에서 21 · 34 · 25 px. 내용 줄(ROW_H)을 그 안쪽에 앉히는 바깥 여백(position = 왼·위, size = 오·아래).
+const SKIN_CORNER := 30.0
+const SKIN_PAD := Rect2(22.0, 35.0, 22.0, 26.0)
 
 ## 보상 획득 연출 — 받기 버튼에서 보상이 튀어나와 화면 가운데에 모이고, 빛살·종이 조각이 터진다.
 const FX_FLY := 0.38  # 버튼 → 가운데
@@ -157,7 +161,22 @@ func _make_row(c: Dictionary, w: float) -> Control:
 				return
 			_play_fx([got], from))
 		row.add_child(b)
-	return row
+	if not UiKit.jelly_on():
+		return row
+	# 그림 스킨: 판 그림의 노란 테 안(크림)에만 내용이 앉게, 판을 줄 바깥에 한 겹 더 두른다.
+	var outer := Control.new()
+	outer.custom_minimum_size = Vector2(w, ROW_H + SKIN_PAD.position.y + SKIN_PAD.size.y)
+	outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outer.draw.connect(func() -> void:
+		_draw_skin_card(outer, Rect2(Vector2.ZERO, outer.size), Achv.claimable(c), Achv.chain_done(c)))
+	row.custom_minimum_size = Vector2(w - SKIN_PAD.position.x - SKIN_PAD.size.x, ROW_H)
+	row.size = row.custom_minimum_size
+	row.position = SKIN_PAD.position
+	if Achv.claimable(c):
+		var b: Button = row.get_child(0)
+		b.position.x = row.size.x - SIDE + 8.0
+	outer.add_child(row)
+	return outer
 
 
 func _draw_row(ci: Control, c: Dictionary) -> void:
@@ -168,9 +187,7 @@ func _draw_row(ci: Control, c: Dictionary) -> void:
 	var can_claim := Achv.claimable(c)
 	var goal := int(c.goals[i])
 	var card := Rect2(Vector2.ZERO, ci.size)
-	if UiKit.jelly_on():  # 그림 스킨: 세 상태 모두 같은 판 그림 — 달성(받기)은 주황 판 + '완료' 알약, 다 끝낸 줄기는 회색
-		_draw_skin_card(ci, card, can_claim, done)
-	else:
+	if not UiKit.jelly_on():  # 그림 스킨은 판을 바깥 줄(_make_row 의 outer)이 그린다
 		UiKit.round_rect(ci, Rect2(card.position + Vector2(0.0, 6.0), card.size),
 				UiKit.YELLOW_DEEP if can_claim else UiKit.BLUE_DEEP, 26)
 		UiKit.round_rect_outline(ci, card, CLAIM_BG if can_claim else UiKit.WHITE, 26, 4)
@@ -227,7 +244,7 @@ func _draw_skin_card(ci: Control, card: Rect2, can_claim: bool, done: bool) -> v
 		mod = CLAIM_TINT
 	elif done:
 		mod = DONE_TINT
-	UiKit.draw_jelly(ci, "glass_panel", card, false, 39.0, 0.0, mod)
+	UiKit.draw_jelly(ci, "glass_panel", card, false, SKIN_CORNER, 0.0, mod)
 
 
 ## 보상 한 덩이 — 캔 아이콘 또는 냥이 얼굴 + ×n. at = 가운데.
