@@ -13,6 +13,7 @@ const FEVER_METER := preload("res://core/scripts/fever_meter.gd")
 const USER_HUD := preload("res://core/scripts/user_hud.gd")
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const PIECE_FLYER := preload("res://core/scripts/piece_flyer.gd")
+const TURN_WIPE := preload("res://core/scripts/turn_wipe.gd")
 const REVIVE_PROMPT := preload("res://core/scripts/revive_prompt.gd")
 ## 계기판 카드(타이틀과 같은 흰 카드): 열의 폭과 카드가 그 둘레에 두는 여백.
 const HUD_COL_W := 305.0
@@ -95,6 +96,7 @@ var revive_prompt: Control  # 부활 창 (결과창보다 먼저, 판마다 한 
 var _revive_pending := false  # 부활 창이 떠 있다 — 정산은 아직
 var user_hud: CanvasLayer  # 타이틀과 같은 자리·같은 카드의 유저 정보 HUD
 var piece_flyer: Control  # NEXT 카드 → 우물로 넘어오는 블록 조각 연출
+var turn_wipe: Control  # 턴 규칙: 차례가 바뀔 때 화면 전체 전환 연출 (turn_wipe.gd)
 var _flyer_armed := false  # 판을 열 때의 첫 블록은 예고된 적이 없다
 ## 계기판 뒤에 깔리는 흰 카드(들)를 그리는 레이어와, 카드가 감쌀 노드 묶음.
 var hud_cards: Control
@@ -157,6 +159,9 @@ func _ready() -> void:
 	piece_flyer = PIECE_FLYER.new()
 	$PopupLayer.add_child(piece_flyer)
 	$PopupLayer.move_child(piece_flyer, 0)  # 결과 팝업·설정 아래에 깔린다
+	turn_wipe = TURN_WIPE.new()
+	$PopupLayer.add_child(turn_wipe)
+	$PopupLayer.move_child(turn_wipe, 0)  # 결과 팝업·설정 아래에 깔린다
 	revive_prompt = REVIVE_PROMPT.new()
 	revive_prompt.accepted.connect(_on_revive_yes)
 	revive_prompt.declined.connect(_on_revive_no)
@@ -1034,6 +1039,9 @@ func _process(_delta: float) -> void:
 	var phase := 1 if board.block_turn() else 0
 	if phase == _turn_phase:
 		return
+	# 차례가 바뀌는 순간 화면 전체 전환 연출 — 판의 첫 블록 차례, 피버·사망으로 멎는 때는 빼고.
+	if _turn_phase != -1 and board.playing and not board.fever_on() and turn_wipe:
+		turn_wipe.play(phase == 1, board.piece_type)
 	_turn_phase = phase
 	_layout_touch(_touch_dy)
 
