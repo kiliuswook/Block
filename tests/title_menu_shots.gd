@@ -25,8 +25,8 @@ func _ready() -> void:
 		await _fit(sz)
 		var tag := "%dx%d" % [sz.x, sz.y]
 		var row: Array[Image] = []
-		for tab in 4:
-			var img := await _shot(["shop_", "chars_", "play_", "gacha_"][tab] + tag + tag_arg,
+		for tab in 5:  # 2026-12-04 대전 탭이 3번에 들어와 뽑기는 4번
+			var img := await _shot(["shop_", "chars_", "play_", "battle_", "gacha_"][tab] + tag + tag_arg,
 					func(i: Node) -> void:
 						i._dismiss_splash()
 						i._lobby_goto(tab, false))

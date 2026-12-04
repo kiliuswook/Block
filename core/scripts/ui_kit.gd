@@ -149,7 +149,85 @@ static func draw_tex_w(ci: CanvasItem, name: String, center: Vector2, w: float,
 # 문서: docs/art/ui_jelly.md
 
 const JellyBox := preload("res://core/scripts/jelly_box.gd")
-const JELLY_DIR := "res://shared/assets/ui/jelly/"
+## 그림 스킨 (2026-12-04): "block" = D안 장난감 블록(지금 쓰는 것), "jelly" = B안 말랑 젤리(보관).
+## 두 스킨은 같은 이름의 그림을 각자 폴더(`shared/assets/ui/<스킨>/`)에 둔다 — 그리는 코드는 하나다.
+## 바꾸기: SKIN_DEFAULT, 또는 실행 인자 `--skin=jelly`. 문서 docs/art/ui_block.md · ui_jelly.md
+const SKIN_DEFAULT := "block"
+static var _skin := ""
+
+
+static func skin() -> String:
+	if _skin == "":
+		_skin = SKIN_DEFAULT
+		for a: String in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+			if a.begins_with("--skin="):
+				_skin = a.trim_prefix("--skin=")
+		if not SKINS.has(_skin):
+			_skin = SKIN_DEFAULT
+	return _skin
+
+
+static func set_skin(name: String) -> void:
+	_skin = name if SKINS.has(name) else SKIN_DEFAULT
+
+
+static func skin_dir() -> String:
+	return "res://shared/assets/ui/%s/" % skin()
+
+
+## 스킨마다 다른 값 (바 밑 색·탭 타일 등). 없는 키는 젤리 값을 쓴다.
+static func skin_opt(key: String) -> Variant:
+	var o: Dictionary = SKINS[skin()]
+	return o[key] if o.has(key) else SKINS["jelly"][key]
+
+
+const SKINS := {
+	"jelly": {
+		"margins": JELLY_MARGINS,
+		"topbar": true, "topbar_fill": Color("aceeef"),
+		"tab_fill": Color("bbcbfa"), "deck_fill": Color("bbcbfa", 0.55),
+		"tab_tiles": ["tile_pink", "tile_peach", "tile_green", "tile_blue", "tile_pink"],
+		"tab_active": "tile_yellow", "tab_off": "btn_blue", "tab_off_mod": Color(1.45, 1.35, 1.2),
+		"tab_off_text": Color("3d6fa8"), "card_tiles": ["tile_pink", "tile_blue"], "studs": false,
+		"tab_text_on_tile": Color("2d2d2d"),
+		"hud_card": "tile_blue", "pill_gold": "btn_white", "pill_can": "btn_white",
+		"plus_circle": "circle_pink", "plus_ink": Color.WHITE, "gear": "circle_blue",
+	},
+	"block": {
+		"margins": BLOCK_MARGINS,
+		"topbar": false, "tab_fill": Color("7fc4f5"), "deck_fill": Color("7fc4f5", 0.6),
+		"tab_tiles": ["btn_blue", "btn_blue", "btn_blue", "btn_blue", "btn_blue"],
+		"tab_active": "btn_yellow", "tab_off": "btn_white", "tab_off_mod": Color.WHITE,
+		"tab_off_text": Color("2d2d2d"), "card_tiles": ["tile_pink", "tile_blue"], "studs": true,
+		"tab_text_on_tile": Color.WHITE,
+		"hud_card": "btn_yellow", "pill_gold": "btn_blue", "pill_can": "btn_red",
+		"plus_circle": "circle_white", "plus_ink": Color("2c1b17"), "gear": "btn_green",
+	},
+}
+## 블록 스킨 그림 여백 + 돌기 색 (tools/block_ui.py 가 찍는 값). 돌기가 붙는 그림만 5번째 칸에 색.
+const BLOCK_MARGINS := {
+	"btn_green": [46, 46, 46, 51, "#82dc35"],
+	"btn_yellow": [46, 46, 46, 51, "#ffe90f"],
+	"btn_pink": [46, 46, 46, 51, "#ff9109"],
+	"btn_blue": [46, 46, 46, 51, "#0187ff"],
+	"btn_white": [46, 46, 46, 51, "#ffffff"],
+	"btn_gray": [46, 46, 46, 51, "#bbbabb"],
+	"btn_red": [46, 46, 46, 51, "#ff2326"],
+	"field_cream": [46, 46, 46, 51],
+	"glass_panel": [61, 97, 61, 61],
+	"tile_pink": [44, 44, 44, 48],
+	"tile_blue": [44, 44, 44, 48],
+	"tile_green": [44, 44, 44, 48],
+	"tile_peach": [44, 44, 44, 48],
+	"tile_yellow": [44, 60, 44, 48],
+	"tile_gray": [44, 44, 44, 48],
+	"circle_white": [90, 96, 90, 96],
+	"circle_blue": [90, 96, 90, 96],
+	"circle_pink": [88, 96, 88, 96],
+	"tabbar_glass": [43, 40, 43, 40],
+	"bar_track": [24, 20, 24, 20],
+	"bar_fill": [24, 20, 24, 20],
+}
 ## 이름: [왼, 위, 오, 아래] (텍스처 px — jelly_margins.txt)
 const JELLY_MARGINS := {
 	"btn_green": [64, 54, 64, 54], "btn_yellow": [64, 54, 64, 54], "btn_pink": [64, 54, 64, 54],
@@ -169,7 +247,7 @@ const JELLY_MARGINS := {
 ## 로비 배경 그림(무지개 빛 하늘 + 발바닥)을 화면을 덮게 그린다. 그림이 없으면 거짓.
 ## part 를 주면(화면 좌표) 화면 전체에 깔았을 때 그 칸에 해당하는 조각만 (0,0)부터 그린다.
 static func jelly_backdrop(ci: CanvasItem, size: Vector2, part := Rect2()) -> bool:
-	var t := tex_path(JELLY_DIR + "bg_lobby.jpg")
+	var t := tex_path(skin_dir() + "bg_lobby.jpg")
 	if t == null:
 		return false
 	var ts := t.get_size()
@@ -187,7 +265,7 @@ static func jelly_backdrop(ci: CanvasItem, size: Vector2, part := Rect2()) -> bo
 ## 젤리 동그라미(circle_blue/white/pink)를 중심·반지름으로.
 static func draw_jelly_circle(ci: CanvasItem, name: String, c: Vector2, r: float,
 		mod := Color.WHITE) -> void:
-	var t := tex_path(JELLY_DIR + name + ".png")
+	var t := tex_path(skin_dir() + name + ".png")
 	if t == null:
 		ci.draw_circle(c, r, WHITE)
 		return
@@ -255,8 +333,13 @@ static func jelly_for(face: Color) -> String:
 static func jelly_box(name: String, fit_height := true, corner := 40.0, bevel := 0.0,
 		sunk := false, mod := Color.WHITE) -> StyleBox:
 	var sb = JellyBox.new()
-	sb.tex = tex_path(JELLY_DIR + name + ".png")
-	sb.margins = PackedFloat32Array(JELLY_MARGINS.get(name, [40, 40, 40, 40]))
+	sb.tex = tex_path(skin_dir() + name + ".png")
+	var m: Array = (skin_opt("margins") as Dictionary).get(name, [40, 40, 40, 40])
+	sb.margins = PackedFloat32Array(m.slice(0, 4))
+	if m.size() > 4 and fit_height:  # 블록 스킨: 윗변 돌기 (같은 색) + 큰 버튼(모드 카드)은 고양이 귀
+		sb.stud_tex = tex_path(skin_dir() + "stud.png")
+		sb.stud_mod = Color(m[4]) * mod
+		sb.ear_tex = tex_path(skin_dir() + "ear.png")
 	sb.fit_height = fit_height
 	sb.corner = corner
 	sb.bottom_extra = bevel
@@ -538,11 +621,11 @@ static func btn_tab(b: Button, active: bool, col: Color = YELLOW, font_size: int
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, text_col)
 	if jelly_on():  # 젤리 스킨: 켜진 탭 = 그 색 젤리, 꺼진 탭 = 회색 젤리 (글자는 진하게)
-		var jn := jelly_for(col) if active else "btn_blue"  # 시안 B: 꺼진 탭은 옅은 하늘 젤리
-		var tc := WHITE if active and col == RED_TAB else (TEXT if active else Color("3d6fa8"))
+		var jn: String = jelly_for(col) if active else skin_opt("tab_off")  # 젤리: 옅은 하늘, 블록: 흰 블록
+		var tc: Color = WHITE if active and col == RED_TAB else (TEXT if active else skin_opt("tab_off_text"))
 		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			b.add_theme_color_override(k, tc)
-		var mod := Color.WHITE if active else Color(1.45, 1.35, 1.2)  # 꺼진 탭은 밝게 바래서
+		var mod: Color = Color.WHITE if active else skin_opt("tab_off_mod")  # 젤리: 꺼진 탭은 밝게 바래서
 		for st in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(st, jelly_box(jn, true, 40.0, 0.0, false, mod))
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())

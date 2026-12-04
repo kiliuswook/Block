@@ -140,14 +140,14 @@ func _make_plus(kind: String) -> Button:
 	# 피그마 btn_icon: 흰 얼굴 56 + 잉크 테 3 + 회색 두께 2, 가운데 굵은 십자.
 	UiKit.style_button(b, UiKit.WHITE, Color("898989"), UiKit.TEXT, 34, 16, true, 3, 2)
 	var jelly := UiKit.jelly_on()
-	if jelly:  # 시안 B: 분홍 젤리 동그라미 + 흰 십자
-		UiKit.jelly_circle_button(b, "circle_pink")
+	if jelly:  # 시안 B: 분홍 젤리 동그라미 + 흰 십자 / 시안 D: 흰 동그라미 + 진한 십자
+		UiKit.jelly_circle_button(b, UiKit.skin_opt("plus_circle"))
 	var cross := Control.new()
 	cross.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cross.draw.connect(func() -> void:
 		var c := Vector2(28.0, 28.0)
-		var col := UiKit.WHITE if jelly else UiKit.INK
+		var col: Color = UiKit.skin_opt("plus_ink") if jelly else UiKit.INK
 		cross.draw_rect(Rect2(c - Vector2(12.0, 3.0), Vector2(24.0, 6.0)), col)
 		cross.draw_rect(Rect2(c - Vector2(3.0, 12.0), Vector2(6.0, 24.0)), col))
 	b.add_child(cross)
@@ -343,7 +343,8 @@ func _draw_card() -> void:
 	var w: float = ci.size.x
 	var h: float = ci.size.y
 	if UiKit.jelly_on():
-		UiKit.draw_jelly(ci, "tile_blue", Rect2(Vector2.ZERO, ci.size), false, 40.0)
+		var card: String = UiKit.skin_opt("hud_card")
+		UiKit.draw_jelly(ci, card, Rect2(Vector2.ZERO, ci.size), card.begins_with("btn_"), 40.0)
 	else:
 		UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), UiKit.CARD_SKY, 20)
 	# 아바타 — 회색 원 + 흰 테두리 4, 안에 대표 캐릭터 얼굴.
@@ -437,7 +438,11 @@ func _draw_wallet() -> void:
 ## 알약 하나 — 하늘색 판(흰 테두리 3) + 그림 60 + 숫자 (오른쪽 [+]는 버튼 노드).
 func _draw_pill(ci: CanvasItem, r: Rect2, icon: String, num: String) -> void:
 	if UiKit.jelly_on():
-		UiKit.draw_jelly(ci, "btn_white", r, true)
+		var pill: String = UiKit.skin_opt("pill_gold" if icon == "coin.png" else "pill_can")
+		UiKit.draw_jelly(ci, pill, r, true)
+		if pill != "btn_white":  # 블록: 색 블록 위에 흰 숫자 칸 (시안 D)
+			var inner := Rect2(r.position + Vector2(62.0, 14.0), Vector2(r.size.x - 70.0, r.size.y - 30.0))
+			UiKit.round_rect(ci, inner, Color(1, 1, 1, 0.92), 14)
 	else:
 		UiKit.round_rect_outline(ci, r, UiKit.CARD_SKY, 20, 3, UiKit.WHITE)
 	UiKit.draw_tex(ci, icon, Rect2(r.position + Vector2(7.0, (r.size.y - 60.0) / 2.0),

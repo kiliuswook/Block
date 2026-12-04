@@ -4,14 +4,14 @@
 |---|---|
 | 최종 수정일 | 2026-12-04 |
 | 게임 버전 | 0.1.0 |
-| 상태 | 모바일 세로에 적용됨(2차 — 배경·유리 판·타일·동그라미·게이지·터치 덱까지 그림으로). PC 가로는 예전 평면 도형 그대로 |
+| 상태 | **보관(2026-12-04)** — 원더가 D안 블록 스킨으로 바꾸며 젤리는 남겨 두라고 함. 실행 인자 `--skin=jelly`로 볼 수 있다. 지금 스킨은 [ui_block.md](ui_block.md). 그림 폴더 `shared/assets/ui/jelly/`, 여백 `UiKit.JELLY_MARGINS` |
 | 고른 시안 | [ui_style_mockups.md](ui_style_mockups.md)의 B안 (원더 선택 2026-12-04) |
 
 코드로 긋던 평면 버튼·흰 카드·탭 바를 **힉스필드로 그린 젤리 그림 한 벌**로 바꾼다. 통통하고 반투명한 젤리 사탕 같은 몸, 위쪽 반짝 띠, 아래쪽 진한 입술, 일정한 진갈색 외곽선(#2c1b17)이 특징이다.
 
 ## 1. 어디에 켜지나
 
-- `UiKit.jelly_on()`이 참일 때만 그림을 쓴다. 참인 경우: 모바일 빌드(`mobile` 피처 — Android·WebMobile), `boot.gd`의 `dev_platform == "mobile"`, 실행 인자 `--mobile`.
+- 스킨은 `UiKit.skin()`이 고른다(`block` 기본, `jelly`). 같은 이름 그림을 스킨 폴더에서 읽는다. `UiKit.jelly_on()`이 참일 때만 그림을 쓴다. 참인 경우: 모바일 빌드(`mobile` 피처 — Android·WebMobile), `boot.gd`의 `dev_platform == "mobile"`, 실행 인자 `--mobile`.
 - PC 가로(Web·Steam)는 거짓 → 예전 `StyleBoxFlat` 그대로라 화면이 바뀌지 않는다.
 - 끄기: `UiKit.jelly_enabled = false`(코드) 또는 실행 인자 `--no-jelly`(전후 비교 캡처·원인 가르기용).
 

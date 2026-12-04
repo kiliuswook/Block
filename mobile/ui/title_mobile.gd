@@ -518,7 +518,7 @@ func _build_corner_buttons() -> void:
 	_gear_btn.focus_mode = Control.FOCUS_NONE
 	UiKit.style_button(_gear_btn, UiKit.WHITE, UiKit.GRAY_DEEP, UiKit.TEXT, 30, 26, true, 4, 6)
 	if UiKit.jelly_on():  # 시안 B: 파란 젤리 동그라미 + 흰 톱니
-		UiKit.jelly_circle_button(_gear_btn, "circle_blue")
+		UiKit.jelly_circle_button(_gear_btn, UiKit.skin_opt("gear"))
 	var gear := Control.new()
 	gear.set_anchors_preset(Control.PRESET_FULL_RECT)
 	gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -662,8 +662,10 @@ func _build_lobby() -> void:
 func _draw_topbar() -> void:
 	var w := _topbar.size.x
 	var h := _topbar.size.y
+	if UiKit.jelly_on() and not UiKit.skin_opt("topbar"):
+		return  # 블록 스킨(시안 D): 바 없이 배경 위에 블록 알약들만 선다
 	if UiKit.jelly_on():  # 젤리 스킨: 민트 유리 바 (위·양 끝은 화면 밖, 아래만 둥글게)
-		_topbar.draw_rect(Rect2(0.0, 0.0, w, h - 50.0), Color("aceeef"))
+		_topbar.draw_rect(Rect2(0.0, 0.0, w, h - 50.0), UiKit.skin_opt("topbar_fill"))
 		UiKit.draw_jelly(_topbar, "topbar_glass", Rect2(-70.0, -80.0, w + 140.0, h + 80.0), false, 80.0)
 		return
 	_topbar.draw_rect(Rect2(0.0, 0.0, w, h), BAR_BLUE)

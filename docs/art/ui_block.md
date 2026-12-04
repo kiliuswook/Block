@@ -1,0 +1,80 @@
+# UI 블록 스킨 (D안 '장난감 블록', 2026-12-04)
+
+| 항목 | 값 |
+|---|---|
+| 최종 수정일 | 2026-12-04 |
+| 게임 버전 | 0.1.0 |
+| 상태 | **지금 쓰는 스킨**(모바일 세로). 젤리 스킨([ui_jelly.md](ui_jelly.md))은 그대로 보관돼 있고 실행 인자로 바꿔 볼 수 있다. PC 가로는 예전 평면 도형 그대로 |
+| 고른 시안 | [ui_style_mockups.md](ui_style_mockups.md)의 D안 (원더 2026-12-04: "젤리는 킵해두고 4번 블록 시안으로 다시") |
+
+원색 플라스틱 블록 장난감 느낌이다: 두꺼운 플라스틱 블록 버튼과 그 위 돌기, 큰 카드 위 두 모서리의 고양이 귀, 노란 테 판, 연하늘 블록 바닥판 배경. 외곽선은 다른 스킨과 같은 진갈색(#2c1b17)이다.
+
+## 1. 스킨 고르기
+
+- 그림 스킨은 둘이다: `block`(D안, 기본값)과 `jelly`(B안, 보관). 그리는 코드는 하나이고, 두 스킨이 **같은 이름의 그림**을 각자 폴더 `shared/assets/ui/<스킨>/`에 둔다.
+- 기본값은 `ui_kit.gd`의 `SKIN_DEFAULT`이다. 실행 인자 `--skin=jelly`로 그 판만 바꿀 수 있다(코드에서는 `UiKit.set_skin()`). 설정 화면에는 아직 넣지 않았다.
+- 켜지는 조건은 젤리와 같다: `UiKit.jelly_on()`(모바일 피처·`--mobile`)일 때만 그림을 쓴다. `--no-jelly`면 두 스킨 다 끄고 예전 도형으로 그린다.
+- 스킨마다 다른 값(바 밑 색, 탭 타일, HUD 카드, 재화 알약 색 등)은 `UiKit.SKINS`의 표에 있고 `UiKit.skin_opt(키)`로 읽는다.
+
+| 키 | 젤리 | 블록 |
+|---|---|---|
+| 위 고정 바 | 민트 유리 바 | 없음(배경 위에 알약들만) |
+| 아래 탭 바 | 라벤더 + 색 젤리 타일 | 하늘 + 파란 블록 위 탭마다 돌기 달린 파란 블록, 켜진 탭 노란 블록, 꺼진 탭 글자는 흰 글자 + 잉크 테 |
+| 유저 HUD Lv 카드 | `tile_blue` | `btn_yellow`(돌기) |
+| 재화 알약 (골드 / 캔) | 흰 젤리 / 흰 젤리 | 파란 블록 / 빨간 블록 + 흰 숫자 칸 |
+| [+] | 분홍 동그라미 + 흰 십자 | 흰 동그라미 + 진갈색 십자 |
+| 톱니 | 파란 동그라미 | 초록 블록 |
+| 꺼진 탭 버튼(`btn_tab`) | 옅은 `btn_blue` + 파란 글자 | `btn_white` + 진한 글자 |
+| 터치 덱 밑 색 | 라벤더 55% | 하늘(#7fc4f5) 60% |
+
+적용 자리(카드·버튼·타일·게이지·덱 등)는 젤리 2차와 같다: [ui_jelly.md](ui_jelly.md) 2·2-1절. 같은 이름 그림이 블록 모양으로 바뀔 뿐이다.
+
+## 2. 돌기·고양이 귀 (`core/scripts/jelly_box.gd`)
+
+돌기를 그림에 넣으면 9칸으로 늘릴 때 찌그러진다. 그래서 버튼 그림에는 돌기가 없고, `stud.png` 한 장을 상자가 그릴 때 윗변에 늘어놓는다.
+
+- 돌기가 붙는 것: 여백 표(`BLOCK_MARGINS`)에 5번째 칸(몸 색)이 있는 `btn_*` 그림을 **높이에 맞춰**(`fit_height`) 그릴 때. 즉 버튼·탭·HUD 카드·재화 알약. 판(`glass_panel`)과 타일에는 안 붙는다.
+- 돌기 지름 = 그린 높이 × 0.32 (12~46 px), 간격은 지름의 1.85배 안팎으로 고르게 벌린다. 몸 뒤에 먼저 그려 윗선 위로 70%쯤 보인다. 색은 흰 돌기를 버튼 몸 색으로 물들인 것이다.
+- 고양이 귀(`ear.png`): 높이 150 px 넘는 버튼(모드 카드 등)은 위 두 모서리에 귀를 달고, 돌기는 두 귀 사이에만 놓는다.
+- 블록 스킨의 흰 판(`glass_panel`)은 노란 테 + 크림 안쪽 + 고양이 귀가 그림에 들어 있다.
+
+## 3. 그림 파일
+
+게임에 쓰는 것: `shared/assets/ui/block/<이름>.png` + `block_margins.txt`. 여백은 `ui_kit.gd`의 `BLOCK_MARGINS`에도 같은 값이 있다(파일을 다시 만들면 둘 다 맞출 것).
+
+| 이름 | 원본 | 크기 (px) | 9칸 여백 왼·위·오·아래 | 돌기 색 |
+|---|---|---|---|---|
+| btn_green · yellow · pink(주황) · blue · white · gray · red | 같은 이름 | 높이 128 | 46·46·46·51 | #82dc35 · #ffe90f · #ff9109 · #0187ff · #ffffff · #bbbabb · #ff2326 |
+| field_cream | btn_yellow | 높이 128 | 46·46·46·51 | (없음) |
+| glass_panel | glass_panel | 높이 360 | 61·97·61·61 | |
+| tile_pink · blue · green · peach | tile_white (넷 다 같은 흰 타일) | 높이 200 | 44·44·44·48 | |
+| tile_yellow | tile_yellow | 높이 200 | 44·60·44·48 | |
+| tile_gray | tile_gray | 190×200 | 44·44·44·48 | |
+| circle_white · blue · pink(빨강) | 같은 이름 | 약 182×192 | 88~90·96 | |
+| tabbar_glass | tabbar_glass | 428×96 | 43·40·43·40 | |
+| bar_track / bar_fill | 같은 이름 | 343×48 / 406×48 | 24·20·24·20 | |
+| stud | stud (키를 70%로 눌러 납작하게) | 96 폭 | — | |
+| ear | card_ears의 왼쪽 귀 | 96 폭 | — | |
+| bg_lobby.jpg | bg_lobby | 1080×1920 | — | |
+
+원본: `E:\WonderWheel\Games\CatTris\art_src\ui_block_20261204\raw\` (그림 한눈에 보기 `sheet.jpg`, 시안 대비 `mockup_vs_game.png`, 그 밖의 화면 `more_screens.png`). 다시 만들기: `python tools/block_ui.py` → `--import`. 이 스크립트는 반투명 찌꺼기(알파 < 100)를 지우고, 그림만 남게 자르고, 정한 높이로 줄이고, 버튼 몸 가운데 평균 색(6% 밝게)을 돌기 색으로 찍는다.
+
+## 4. 생성 기록 (힉스필드)
+
+| 항목 | 값 |
+|---|---|
+| 모델 | `gpt_image_2_5`, quality high, 배경 투명(배경 그림만 불투명) |
+| 비율 | 버튼 3:2 · 판·타일·동그라미·돌기·귀 카드 1:1 · 탭 바·게이지 21:9 · 배경 9:16 |
+| 참조 그림 | D안 시안 결과 id: 뽑기 `fa735461-39b6-4c3c-a371-ef24587948c2`, 플레이 `6f1d401c-c6ce-43ae-a4d2-59a45266050d`, 캐릭터 `686b39c7-20c5-4984-baa9-b789f12769fe` |
+| job id | btn_green 6cd71b61 · btn_yellow 125e9b0c · btn_pink 61e4724c · btn_blue 6b7f55db · btn_white cb3c9490 · btn_gray 4d28006c · btn_red b768df12 · glass_panel 919284a6 · tile_white d708a78d · tile_yellow 4b1a84d2 · tile_gray 07578b88 · circle_white f98f0623 · circle_blue bd0a141c · circle_pink a06b89f7 · tabbar_glass 7909639e · bar_track c31d7a4b · bar_fill 2174fd8a · bg_lobby c766f4f2 · stud dec1b534 · card_ears d31568e7 (20장) |
+| 쓴 크레딧 | 25 크레딧 (장당 1.25, 잔량 2,277.95 → 2,252.95) |
+
+프롬프트 틀(버튼): "One single empty mobile game UI button asset, no text, no letters, no icons. Glossy toy plastic building-brick style matching the reference image: a chunky &lt;색&gt; plastic brick, rounded rectangle about 2.4:1, smooth flat top face with NO studs, soft white highlight along the top, darker lip along the bottom edge for thickness, uniform thick dark-brown outline (#2c1b17). Front view, centered, flat even middle area so it can be stretched as a nine-patch. Transparent background." 판은 "thick bright YELLOW plastic rim, cream inner plate, two small rounded cat ears on the top corners", 돌기는 "single round white plastic toy-brick stud … neutral white so it can be tinted", 배경은 "light sky-blue plastic toy baseplate seen from above, grid of square plates, a few small studs, no UI".
+
+## 5. 확인
+
+- 캡처(세로): `res://tests/title_menu_shots.tscn -- --mobile`(로비 다섯 탭: shop·chars·play·battle·gacha), `res://tests/mobile_shots.tscn -- --mobile --sizes=1080x2400`(인게임·결과·업적·설정 등). 젤리로 보려면 `--skin=jelly`를 더한다(파일 이름 끝이 `--skin=jelly`).
+- 회귀(2026-12-04): `test_flow` PASS, `test_mobile_layout`·`test_touch`·`test_reward_fx -- --mobile` ALL TESTS PASSED.
+- Godot 창 테스트는 PowerShell 에서 `Start-Process -Wait` 로 돌려야 끝날 때까지 기다린다(그냥 부르면 바로 돌아와 예전 캡처를 보게 된다).
+
+**아직 시안과 다른 곳**: 뽑기 판의 여러 색 블록 테(지금은 노란 테 하나), 뽑기 종류 탭(일반·선택)이 작다, 스테퍼 색(시안은 파랑·빨강·노랑, 지금은 초록·파랑·빨강), 모드 카드 ▶ 동그라미(시안 노랑, 지금 흰색), 인게임 덱은 파란 판 하나.

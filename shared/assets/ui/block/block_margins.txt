@@ -1,0 +1,21 @@
+btn_green 407 128 46 46 46 51 #82dc35
+btn_yellow 353 128 46 46 46 51 #ffe90f
+btn_pink 330 128 46 46 46 51 #ff9109
+btn_blue 371 128 46 46 46 51 #0187ff
+btn_white 347 128 46 46 46 51 #ffffff
+btn_gray 406 128 46 46 46 51 #bbbabb
+btn_red 320 128 46 46 46 51 #ff2326
+field_cream 353 128 46 46 46 51
+glass_panel 338 360 61 97 61 61
+tile_pink 191 200 44 44 44 48
+tile_blue 191 200 44 44 44 48
+tile_green 191 200 44 44 44 48
+tile_peach 191 200 44 44 44 48
+tile_yellow 201 200 44 60 44 48
+tile_gray 190 200 44 44 44 48
+circle_white 182 192 90 96 90 96
+circle_blue 183 192 90 96 90 96
+circle_pink 178 192 88 96 88 96
+tabbar_glass 428 96 43 40 43 40
+bar_track 343 48 24 20 24 20
+bar_fill 406 48 24 20 24 20
