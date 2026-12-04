@@ -301,7 +301,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 
 ### 4.6 랭킹·주간 보상
 
-정의: `core/autoload/ranks.gd`.
+정의: `core/autoload/ranks.gd`. 화면(모바일 세로 팝업은 연 모드의 순위만 보여 준다): [systems/ranking.md](systems/ranking.md).
 
 | 항목 | 값 |
 |---|---|
@@ -658,7 +658,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 캡슐 뽑기 | [`systems/gacha.md`](systems/gacha.md) | 기계·연출 작성 (규칙은 GDD 4.3~4.5) |
 | 모바일 BM (광고·결제·VIP) | [`systems/bm.md`](systems/bm.md) | 작성 |
 | 계정 레벨 | `systems/account_level.md` | 미작성 |
-| 랭킹·주간 보상·리플레이 | `systems/ranking.md` | 미작성 |
+| 랭킹·주간 보상 화면 | [`systems/ranking.md`](systems/ranking.md) | 작성 (2026-12-04, 리플레이는 미작성) |
 | 업적 (연계·보상) | [`systems/achievements.md`](systems/achievements.md) | 작성 |
 | 저장·클라우드 | `systems/save.md` | 미작성 |
 | 캐릭터 변경 화면 | [`systems/character_select.md`](systems/character_select.md) | 작성 |

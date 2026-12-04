@@ -8,11 +8,13 @@ extends "res://core/scripts/title.gd"
 const BootScript := preload("res://core/scripts/boot.gd")
 ## 업적 화면은 모바일에만 있다 — 스팀은 오버레이가 그 일을 한다.
 const ACHV_PANEL := preload("res://mobile/ui/achievements_panel.gd")
+const RANK_BOARD := preload("res://mobile/ui/rank_board.gd")
 const SHOP_PAGE := preload("res://mobile/ui/shop_page.gd")
 const LOBBY_PAGER := preload("res://mobile/ui/lobby_pager.gd")
 const LOBBY_TABS := preload("res://mobile/ui/lobby_tabs.gd")
 
 var _achv: Control
+var _rank_board: Control  # 세로 랭킹 팝업 본문 (rank_board.gd)
 var _shop: Control  # 상점 (로비 첫 탭 · 재화 [+])
 
 # --- 로비 -------------------------------------------------------------------------
@@ -380,6 +382,48 @@ func _make_mode_btn(mode: int, i: int) -> Button:
 	_menu_nodes.append(b)
 	_mode_faces.append(face)
 	return b
+
+
+## 세로 랭킹 팝업 — 연 모드의 순위만 보여 준다 (모드 전환 없음). 본문은 rank_board.gd.
+func _build_ranks() -> void:
+	if not _portrait():
+		super()
+		return
+	var ph := clampf((vh - sa.x - sa.y - 260.0) / POPUP_SCALE_V, 760.0, 1200.0)
+	_ranks = _make_overlay(tr("RANK_TITLE"), func() -> void: _ranks.visible = false,
+			Vector2(716.0, ph), false, UiKit.DIM_SOFT)
+	var body: Control = _ranks.get_meta("body")
+	_rank_board = RANK_BOARD.new()
+	body.add_child(_rank_board)
+	_rank_board.build(body.size)
+	_rank_board.close_pressed.connect(func() -> void:
+		Sfx.play("click")
+		_ranks.visible = false)
+	_rank_board.scope_changed.connect(func(weekly: bool) -> void:
+		_rank_weekly = weekly
+		_refresh_rank_list()
+		Ranks.view(_rank_mode, _rank_weekly))
+	_rank_board.replay_pressed.connect(func(entry: Dictionary, name_text: String, v: int) -> void:
+		var mode_key := _rank_mode
+		var rep: Dictionary = await Ranks.replay_for(mode_key, entry)
+		if rep.is_empty():
+			_show_toast(tr("RANK_REPLAY_FAIL"), Color(1.0, 0.55, 0.5))
+			return
+		Achv.unlock(Achv.REPLAY_WATCH)
+		_replay_viewer.open(rep, "%s  ·  %s" % [name_text, Ranks.value_text(mode_key, v)]))
+	_replay_viewer = preload("res://core/scripts/replay_viewer.gd").new()
+	$UI.add_child(_replay_viewer)
+
+
+func _refresh_rank_list() -> void:
+	if _rank_board == null:
+		super()
+		return
+	var head: Label = _ranks.get_meta("head")
+	head.text = tr("RANK_TITLE_MODE").format(
+			{"mode": tr("MODE_CLASSIC" if _rank_mode == "classic" else "MODE_ENDLESS")})
+	head.clip_text = true
+	_rank_board.show_board(_rank_mode, _rank_weekly)
 
 
 ## 모드 카드의 내 랭킹이 낡지 않게 랭킹을 다시 받는다 (로비를 지을 때 · 플레이 탭에 들어설 때, 1분에 한 번).

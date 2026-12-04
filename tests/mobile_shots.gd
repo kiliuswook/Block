@@ -137,6 +137,27 @@ func _run_all() -> void:
 			i._unlock_at = 0
 			i._open_unlock())
 	await _shot(T, "ranks", func(i: Node) -> void: i._open_ranks())
+	# 랭킹 팝업 — 주간(내가 6위) · 누적(스테이지 모드, STAGE 줄) · 순위 없음
+	await _shot(T, "ranks_weekly", func(i: Node) -> void:
+		_seed_board("endless", true, 5, 61)
+		i._rank_mode = "endless"
+		i._rank_weekly = true
+		i._open_ranks()
+		_seed_board("endless", true, 5, 61))
+	await _shot(T, "ranks_all", func(i: Node) -> void:
+		_seed_board("classic", false, 11, 31200)
+		i._rank_mode = "classic"
+		i._rank_weekly = false
+		i._open_ranks()
+		_seed_board("classic", false, 11, 31200)
+		i._refresh_rank_list())
+	await _shot(T, "ranks_none", func(i: Node) -> void:
+		_seed_board("classic", true, -1, 0)
+		i._rank_mode = "classic"
+		i._rank_weekly = true
+		i._open_ranks()
+		_seed_board("classic", true, -1, 0)
+		i._refresh_rank_list())
 	await _shot(T, "nick", func(i: Node) -> void: i._open_nick_pop())
 	await _shot(T, "achv", func(i: Node) -> void: i._open_achv())
 	# 연계 업적 — 받을 보상이 있는 줄기 · 진행 중 · 다 끝낸 줄기가 섞인 상태
@@ -170,6 +191,16 @@ func _run_all() -> void:
 	GameState.gold_earned = keep[5]
 	GameState.lines_total = keep[6]
 	await _shot(T, "settings", func(i: Node) -> void: i._settings.open())
+	# 계정 줄 — 연결된 상태와 "기록 불러오기" 확인 팝업 (docs/systems/account.md)
+	await _shot(T, "set_account_linked", func(i: Node) -> void:
+			Cloud.provider = "google"
+			Cloud.email = "cattris.player@gmail.com"
+			i._settings.open())
+	Cloud.provider = ""
+	Cloud.email = ""
+	await _shot(T, "set_account_switch", func(i: Node) -> void:
+			i._settings.open()
+			i._settings._ask_switch())
 	await _shot(T, "set_lang", func(i: Node) -> void:
 			i._settings.open()
 			i._settings._open_lang_list())
@@ -255,3 +286,26 @@ func _run_all() -> void:
 			d._open_levelup())
 	GameState.copies = caps
 	GameState.gold = gold
+
+
+## 랭킹 보드에 봇 줄을 채우고 내 줄을 at 번째(0부터, -1 = 없음)에 넣는다.
+func _seed_board(mode_key: String, weekly: bool, at: int, my_v: int) -> void:
+	var list: Array = Ranks._mock_entries(mode_key, weekly)
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.v) > int(b.v))
+	for n in list.size():
+		list[n]["stage"] = maxi(1, 14 - n)
+	if at >= 0:
+		list.insert(at, {"id": Ranks.my_id(), "name": GameState.display_name(), "v": my_v,
+				"cat": GameState.selected_cat, "stage": 6})
+		for n in list.size():  # 내 줄이 그 자리에 서도록 위쪽 값을 올린다
+			if n < at:
+				list[n]["v"] = maxi(int(list[n].v), my_v + (at - n) * 3)
+			elif n > at:
+				list[n]["v"] = mini(int(list[n].v), my_v - (n - at))
+	Ranks.board[("wk_" if weekly else "") + mode_key] = list
+	if weekly:
+		GameState.weekly[mode_key] = my_v
+	elif mode_key == "classic":
+		GameState.classic_best = my_v
+	else:
+		GameState.best_height = my_v
