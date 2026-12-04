@@ -1063,18 +1063,18 @@ func add_custom_slot() -> String:
 # --- 대표 캐릭터 (타이틀 화면에 앉는 냥이) ------------------------------------------
 
 
-## 타이틀에 그릴 냥이 — 따로 정하지 않았으면 지금 고른 냥이를 따라간다.
+## 대표 캐릭터 = 플레이에 나가는 냥이 (2026-12-04 원더: 플레이 캐릭터는 대표 캐릭터 설정을 할 때 바뀐다).
+## 프로필 아바타·타이틀 무대·인게임이 모두 이 냥이다. feature_cat 은 옛 세이브 호환으로만 남는다.
 func featured_cat() -> String:
-	if feature_cat != "" and is_unlocked(feature_cat):
-		return feature_cat
 	return selected_cat
 
 
+## 대표 캐릭터 설정 — 플레이 캐릭터가 이때 바뀐다. 대표 해제는 없다(다른 냥이를 대표로 정하면 된다).
 func set_feature_cat(id: String) -> void:
-	# 빈 id = 대표 해제 (그러면 좌석 냥이를 따라간다).
-	if id != "" and not is_unlocked(id):
+	if id == "" or not is_unlocked(id) or (MYCAT_HIDDEN and is_custom_cat(id)):
 		return
 	feature_cat = id
+	selected_cat = id
 	save_game()
 
 

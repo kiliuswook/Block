@@ -2693,11 +2693,7 @@ func _build_character_page() -> void:
 	_char_star.clip_text = true
 	_char_star.pressed.connect(func() -> void:
 		Sfx.play("click")
-		if GameState.feature_cat == _char_view:
-			GameState.set_feature_cat("")
-			_refresh_currency()
-			_refresh_char_page()
-		else:
+		if GameState.selected_cat != _char_view:
 			_open_feature_ask())
 	_char_left.add_child(_char_star)
 	# 모은 냥이 게이지 — 다음 단계까지 몇 마리 남았는지 (누르는 곳이 아니다).
@@ -3013,7 +3009,7 @@ func _refresh_char_page() -> void:
 	_char_star.visible = unlocked and not custom
 	# 버튼은 **명시적으로** 대표로 찍어 둔 냥이에게만 "해제"다 (featured_cat()은
 	# 비어 있으면 좌석 냥이를 돌려주므로 그걸로 판단하면 해제가 안 먹는다).
-	var featured := GameState.feature_cat == _char_view
+	var featured := GameState.selected_cat == _char_view
 	if _char_stage_for != _char_view:
 		_char_stage_for = _char_view
 		_char_stage = maxi(1, GameState.cat_grade(_char_view))
@@ -3027,8 +3023,10 @@ func _refresh_char_page() -> void:
 	_char_prog.queue_redraw()
 	for sb in _char_stage_btns:
 		sb.queue_redraw()
-	_char_star.text = tr("CHAR_FEATURE_OFF") if featured else tr("CHAR_FEATURE_SET_BTN")
+	# 지금 대표(= 플레이 캐릭터)면 누를 것이 없다 — `★ 대표 캐릭터`로 알리기만 한다.
+	_char_star.text = tr("CHAR_FEATURE_ON") if featured else tr("CHAR_FEATURE_SET_BTN")
 	UiKit.btn_yellow(_char_star, 28 if vh > vw else 24)
+	_char_star.disabled = featured
 	_customizer_on = custom
 	if _customizer_on:
 		_customizer.open(_char_view)
@@ -3172,14 +3170,12 @@ func _draw_grade_pips(ci: Control, id: String, y: float,
 		ci.draw_style_box(sb, r)
 
 
-## 타일 누르기 = 그 냥이를 펼친다. 자리 몫으로 연 페이지에서만 해금된 냥이를 앉힌다.
+## 타일 누르기 = 그 냥이를 펼쳐 보기만 한다. 플레이 캐릭터는 `대표 캐릭터 설정`을 해야 바뀐다
+## (2026-12-04 원더 — 예전에는 누르는 즉시 장착됐다).
 func _on_tile_pressed(cat: Dictionary) -> void:
 	_char_view = str(cat.id)
-	if _pick_seat and GameState.is_unlocked(cat.id):
-		_assign_pick(str(cat.id))
-	else:
-		Sfx.play("click")
-		_refresh_char_page()
+	Sfx.play("click")
+	_refresh_char_page()
 
 
 func _is_chosen(id: String) -> bool:
@@ -3250,10 +3246,8 @@ func _draw_char_detail(ci: Control) -> void:
 	# 이름 + 상태 태그, 소개.
 	var info: Rect2 = lay.info
 	var tag := ""
-	if GameState.feature_cat == id:
+	if _is_chosen(id):
 		tag = tr("CHAR_FEATURE_TAG")
-	elif _is_chosen(id):
-		tag = tr("CHAR_EQUIPPED")
 	elif not unlocked:
 		tag = tr("CHAR_REWARD_LOCKED")
 	var nfs := 44 if up else 38
@@ -3385,6 +3379,7 @@ func _build_feature_ask() -> void:
 		_feature_ask.visible = false
 		_refresh_currency()
 		_refresh_char_page()
+		_refresh_seats()
 		queue_redraw())
 	body.add_child(ok)
 

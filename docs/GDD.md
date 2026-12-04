@@ -369,7 +369,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 | 저장 | 고르는 즉시 저장. `cat_custom[냥이 id]`, 산 파츠는 계정 단위 `parts_owned` |
 | 능력치 | 크림과 같은 기준값 |
 
-디자인 냥이는 꾸미기 대상이 아니다. 대표 캐릭터(`feature_cat`)는 유저 HUD 아바타에만 쓰이고, 플레이에 나가는 것은 좌석 냥이(`selected_cat`)다.
+디자인 냥이는 꾸미기 대상이 아니다. **대표 캐릭터가 곧 플레이 캐릭터다**(2026-12-04): 캐릭터 화면에서 냥이를 누르면 보기만 하고, `대표 캐릭터 설정`을 해야 플레이 캐릭터(`selected_cat`)와 유저 HUD 아바타가 함께 바뀐다 — [systems/character_select.md](systems/character_select.md).
 
 ### 4.10 저장·계정·클라우드
 

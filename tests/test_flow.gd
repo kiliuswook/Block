@@ -28,6 +28,18 @@ func _ready() -> void:
 		t._on_tile_pressed(GameState.get_cat(other))
 		assert(t._char_view == other, "둘러보기에서 냥이가 안 펼쳐짐")
 		assert(GameState.selected_cat == first, "둘러보기가 자리 냥이를 바꿈")
+		# 좌석으로 연 페이지에서도 타일은 보기만 — 대표 캐릭터 설정을 해야 플레이 캐릭터가 바뀐다.
+		t._close_chars()
+		t._open_chars(true)
+		t._on_tile_pressed(GameState.get_cat(other))
+		assert(GameState.selected_cat == first, "타일을 누르기만 했는데 플레이 캐릭터가 바뀜")
+		assert(not t._char_star.disabled, "대표가 아닌 냥이인데 설정 버튼이 막혀 있음")
+		GameState.set_feature_cat(other)
+		t._refresh_char_page()
+		assert(GameState.selected_cat == other and GameState.featured_cat() == other,
+				"대표 캐릭터 설정이 플레이 캐릭터를 안 바꿈")
+		assert(t._char_star.disabled, "지금 대표인데 설정 버튼이 눌림")
+		GameState.set_feature_cat(first)
 	# --- 격자는 디자인 냥이, 아래 줄은 커스텀 슬롯 ---
 	var design := 0
 	for cat in GameState.all_cats():
