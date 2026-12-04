@@ -15,8 +15,9 @@ const GOLD2X := "gold2x"
 const FREE_GACHA := "free_gacha"
 const DAILY_CAN := "daily_can"
 const LEVELUP2X := "levelup2x"
+const REVIVE := "revive"  # 쓰러졌을 때 부활 — 판마다 한 번(보드가 센다), 하루 상한 없음
 ## 자리별 하루 상한 (0 = 없음). VIP도 같다 — 골드 2배만 VIP는 상한 없이 매 판 자동(vip_gold2x).
-const AD_CAPS := {GOLD2X: 8, FREE_GACHA: 3, DAILY_CAN: 1, LEVELUP2X: 0}
+const AD_CAPS := {GOLD2X: 8, FREE_GACHA: 3, DAILY_CAN: 1, LEVELUP2X: 0, REVIVE: 0}
 const GOLD2X_MIN := 50  # 정산 골드(하루 첫 판 2배를 곱하기 전)가 이만큼은 돼야 한다
 const DAILY_CANS := 1
 
@@ -246,6 +247,18 @@ func vip_gold2x(base: int) -> int:
 	GameState.add_currency(base)
 	changed.emit()
 	return base
+
+
+## 부활 창을 띄울 것인가 — 광고(또는 VIP)가 지금 바로 될 때만. 광고가 준비 안 됐으면 창 없이 결과로 간다.
+func revive_ready() -> bool:
+	return offered(REVIVE) and not showcase() and ad_ready(REVIVE)
+
+
+## 부활 창 `부활하기` — 광고를 끝까지 봤으면(VIP는 바로) 참. 부활 자체는 보드가 한다.
+func claim_revive() -> bool:
+	var ok: bool = await _earn(REVIVE)
+	changed.emit()
+	return ok
 
 
 ## 레벨업 팝업 `보상 2배`.

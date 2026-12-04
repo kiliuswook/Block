@@ -183,6 +183,14 @@ func _run_all() -> void:
 			EventBus.height_changed.emit(130)
 			i._show_milestone(130)
 			i._show_new_record())
+	# 부활 창 — 모의 광고가 되는 플랫폼에서만 뜬다 (docs/systems/bm.md 2.1절).
+	var keep_impl: PlatformBase = Platform.impl
+	Platform.impl = load("res://mobile/mobile_platform.gd").new()
+	Platform.impl.mock = true
+	await _shot(M, "revive", func(i: Node) -> void:
+			i.get_node("Board")._kill_player()
+			i.revive_prompt.open())
+	Platform.impl = keep_impl
 	await _shot(M, "death", func(i: Node) -> void:
 			i.get_node("Board")._kill_player()
 			i._reveal_user_hud()

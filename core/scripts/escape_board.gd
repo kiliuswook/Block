@@ -87,6 +87,9 @@ const LAVA_START_OFFSET := CELL * 3.0
 const LAVA_SPEED_BASE := 8.0
 const LAVA_SPEED_STEP := 2.0
 const LAVA_SPEED_MAX := 45.0
+const REVIVE_CLEAR_ABOVE := 3  # 부활: 냥이 머리 위 이 줄부터 위쪽 블록을 모두 지운다
+const REVIVE_CLASSIC_ROWS := 8  # 부활(스테이지): 우물 위쪽 이만큼은 늘 비운다
+const REVIVE_LAVA_GAP := 0.8  # 부활(무한): 용암을 발밑 LAVA_MAX_GAP 의 이 비율만큼 밀어낸다
 const LAVA_MAX_GAP := 980.0  # lava never trails the player by more than this
 const LAVA_PUSH := [0, 2, 5, 9, 15]  # endless: lava shoved down this many cells per clear size
 # --- 피버타임 (무한의 계단 전용 스파이크) --------------------------------------
@@ -229,6 +232,7 @@ var best_height := 0
 var run_score := 0
 var drop_tap_time := -1e9
 var lava_y := 0.0
+var revived := false  # 이 판에서 부활을 썼다
 var lava_phase := 0.0
 # Endless: once its countdown ends a piece detaches and falls on its own (no
 # more rotation), so the next piece starts tracking immediately. Each entry:
@@ -287,7 +291,46 @@ var fever_flash := 0.0  # 발동 순간의 섬광 (초)
 @onready var cam: Camera2D = get_node_or_null("Cam")
 
 
+## 부활 — 이 판에서 한 번만. 쓰러진 원인(깔림·블록이 꼭대기까지 참·용암)을 치우고 이어서 한다.
+func can_revive() -> bool:
+	return not playing and not revived and player != null and not player.alive 			and not _shutter_on()
+
+
+func revive() -> bool:
+	if not can_revive():
+		return false
+	revived = true
+	var col := clampi(int(floor(player.position.x / CELL)), 0, COLS - 1)
+	var row := int(floor(player.position.y / CELL))
+	var cut := row - REVIVE_CLEAR_ABOVE
+	if mode == Mode.CLASSIC:
+		cut = maxi(cut, REVIVE_CLASSIC_ROWS)
+	var gone: Array = []
+	for c: Vector2i in grid.keys():
+		# 냥이 머리 위 줄부터 위쪽 전부 + 냥이가 선 칸과 양옆 칸의 머리 위
+		if c.y < cut or (absi(c.x - col) <= 1 and c.y <= row):
+			gone.append(c)
+	for c: Vector2i in gone:
+		grid.erase(c)
+		cracked.erase(c)
+		ore.erase(c)
+	if not gone.is_empty():
+		_impact(gone, Color.WHITE, 0.6)
+	loose.clear()
+	if mode == Mode.ENDLESS:
+		lava_y = maxf(lava_y, player.position.y + Player.SIZE / 2.0 + LAVA_MAX_GAP * REVIVE_LAVA_GAP)
+	player.respawn(player.position)
+	_shove_player_out_of_grid()
+	is_paused = false
+	playing = true
+	_spawn_piece()
+	Sfx.play("record")
+	queue_redraw()
+	return playing
+
+
 func start_game() -> void:
+	revived = false
 	drop_t = 0.0
 	await_spawn = false
 	mode = GameState.mode as Mode

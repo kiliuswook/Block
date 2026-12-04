@@ -13,6 +13,7 @@ const FEVER_METER := preload("res://core/scripts/fever_meter.gd")
 const USER_HUD := preload("res://core/scripts/user_hud.gd")
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const PIECE_FLYER := preload("res://core/scripts/piece_flyer.gd")
+const REVIVE_PROMPT := preload("res://core/scripts/revive_prompt.gd")
 ## 계기판 카드(타이틀과 같은 흰 카드): 열의 폭과 카드가 그 둘레에 두는 여백.
 const HUD_COL_W := 305.0
 const HUD_CARD_PAD := Vector2(25.0, 24.0)
@@ -90,6 +91,8 @@ var fever_meter: Control  # endless: the fever-time gauge
 var gold_awarded := 0
 var xp_awarded := 0  # 이 판이 이미 지급한 계정 경험치 (중복 지급 방지)
 var settings_panel: Control  # doubles as the pause menu (volume sliders)
+var revive_prompt: Control  # 부활 창 (결과창보다 먼저, 판마다 한 번)
+var _revive_pending := false  # 부활 창이 떠 있다 — 정산은 아직
 var user_hud: CanvasLayer  # 타이틀과 같은 자리·같은 카드의 유저 정보 HUD
 var piece_flyer: Control  # NEXT 카드 → 우물로 넘어오는 블록 조각 연출
 var _flyer_armed := false  # 판을 열 때의 첫 블록은 예고된 적이 없다
@@ -154,6 +157,10 @@ func _ready() -> void:
 	piece_flyer = PIECE_FLYER.new()
 	$PopupLayer.add_child(piece_flyer)
 	$PopupLayer.move_child(piece_flyer, 0)  # 결과 팝업·설정 아래에 깔린다
+	revive_prompt = REVIVE_PROMPT.new()
+	revive_prompt.accepted.connect(_on_revive_yes)
+	revive_prompt.declined.connect(_on_revive_no)
+	$PopupLayer.add_child(revive_prompt)
 	settings_panel = SETTINGS_PANEL.new()
 	settings_panel.closed.connect(_on_settings_closed)
 	settings_panel.quit_requested.connect(_to_title)
@@ -323,7 +330,53 @@ func _show_new_record() -> void:
 	_screen_flash(0.18)
 
 
+## 쓰러졌다 — 부활할 수 있으면(판마다 한 번, 광고·VIP가 될 때) 부활 창이 먼저 뜬다.
+## 정산은 부활을 안 하거나 못 할 때, 그리고 부활한 뒤 다시 쓰러졌을 때 한다.
 func _on_game_over() -> void:
+	if board.can_revive() and Bm.revive_ready():
+		_revive_pending = true
+		var tw := create_tween()
+		tw.tween_interval(0.7)
+		tw.tween_callback(func() -> void:
+			if _revive_pending and not board.playing:
+				revive_prompt.open())
+		return
+	_finish_run()
+
+
+func _on_revive_yes() -> void:
+	if not _revive_pending:
+		return
+	var ok: bool = await Bm.claim_revive()
+	if not _revive_pending:
+		return  # 광고를 보는 사이 다시 시작·나가기를 눌렀다
+	_revive_pending = false
+	revive_prompt.close()
+	if ok and board.revive():
+		_screen_flash(0.3)
+	else:
+		_finish_run()  # 광고를 끝까지 못 봤다 — 결과로
+
+
+func _on_revive_no() -> void:
+	if not _revive_pending:
+		return
+	_revive_pending = false
+	revive_prompt.close()
+	_finish_run(0.15)
+
+
+## 부활 창이 떠 있는 채로 다시 시작·나가기 — 아직 안 한 정산(기록·골드·경험치)을 조용히 끝낸다.
+func _settle_if_pending() -> void:
+	if not _revive_pending:
+		return
+	_revive_pending = false
+	revive_prompt.close()
+	_finish_run(-1.0)
+
+
+## 판 정산과 결과창. wait = 결과창이 뜨기까지(초), 음수면 정산만 하고 결과창은 안 띄운다.
+func _finish_run(wait := 0.9) -> void:
 	var was_record := false
 	var stats := ""
 	var stat_cols: Array = []
@@ -379,9 +432,13 @@ func _on_game_over() -> void:
 	if endless:
 		Achv.unlock(Achv.FIRST_ESCAPE)
 	Achv.check()
+	if wait < 0.0:
+		if user_hud:
+			user_hud.release()
+		return
 	# Let the death sink in for a beat before the popup slides up.
 	var tw := create_tween()
-	tw.tween_interval(0.9)
+	tw.tween_interval(wait)
 	tw.tween_callback(func() -> void:
 		if not board.playing:
 			if user_hud:
@@ -881,6 +938,7 @@ func _award_run_xp(record: bool) -> Dictionary:
 	return {"xp": earn_xp, "levels": levels, "line": line, "lv2x": vip_gold > 0}
 
 func _restart() -> void:
+	_settle_if_pending()
 	death_popup.close()
 	pause_label.visible = false
 	settings_panel.visible = false  # bypass close(): start_game resets pause
@@ -890,6 +948,7 @@ func _restart() -> void:
 
 
 func _to_title() -> void:
+	_settle_if_pending()
 	# 인게임에서 주운 골드 블록은 저장을 미뤄 뒀다 — 나가기 전에 한 번 쓴다.
 	GameState.save_game()
 	get_tree().change_scene_to_file("res://core/scenes/boot.tscn")

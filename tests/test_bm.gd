@@ -25,6 +25,7 @@ func _ready() -> void:
 	await _test_caps()
 	await _test_fail()
 	await _test_vip_auto()
+	await _test_revive()
 	await _test_packs()
 	await _test_starter()
 	await _test_vip_buy()
@@ -136,6 +137,10 @@ func _test_admob() -> void:
 	_chk(ads.PLACEMENTS == Array(Bm.AD_CAPS.keys(), TYPE_STRING, "", null), "광고 자리 id가 Bm과 같다")
 	var seen := {}
 	for p: String in ads.PLACEMENTS:
+		if p == Bm.REVIVE:
+			# 부활 광고 단위는 AdMob에 아직 안 만들었다 (bm.md 5절) — 만들면 이 예외를 지운다.
+			_chk(ads.unit_id(p) == "", "부활 단위는 아직 없다")
+			continue
 		ads.test_ads = true
 		_chk(ads.unit_id(p) == ads.TEST_UNIT, "디버그는 테스트 단위 " + p)
 		ads.test_ads = false
@@ -253,6 +258,49 @@ func _test_fail() -> void:
 	_impl.mock_ready = false
 	_chk(not Bm.ad_ready() and Bm.gold2x_ok(100), "광고가 없으면 버튼은 보이되 못 누른다")
 	_chk(await Bm.claim_gold2x(100) == 0, "광고가 준비 안 되면 못 받는다")
+
+
+## 부활 — 광고를 보면(VIP는 바로) 참, 하루 상한 없음. 광고가 준비 안 됐으면 창을 띄우지 않는다.
+func _test_revive() -> void:
+	_reset()
+	_chk(Bm.revive_ready() and await Bm.claim_revive() and await Bm.claim_revive(),
+			"광고를 보면 부활 (하루 상한 없음)")
+	_impl.mock_result = false
+	_chk(not await Bm.claim_revive(), "광고를 끝까지 안 보면 부활 못 한다")
+	_impl.mock_result = true
+	_impl.mock_ready = false
+	_chk(not Bm.revive_ready(), "광고가 준비 안 됐으면 부활 창이 없다")
+	GameState.vip_until = "2099-01-01"
+	_chk(Bm.revive_ready() and await Bm.claim_revive(), "VIP는 광고 없이 부활")
+	_impl.mock_ready = true
+	# 보드: 판마다 한 번, 머리 위 블록을 치우고 이어서 한다.
+	for mode: int in [GameState.MODE_CLASSIC, GameState.MODE_ENDLESS]:
+		GameState.mode = mode
+		var m: Node = load("res://core/scenes/main.tscn").instantiate()
+		add_child(m)
+		await get_tree().process_frame
+		var b: Node = m.get_node("Board")
+		_chk(not b.can_revive(), "살아 있을 때는 부활이 없다")
+		for y in range(-2, b.rows):
+			for x in b.COLS:
+				b.grid[Vector2i(x, y)] = "T"
+		b._kill_player()
+		_chk(m._revive_pending and not m.death_popup.visible and b.can_revive(),
+				"쓰러지면 정산보다 부활 창이 먼저")
+		var gold := GameState.gold
+		await m._on_revive_yes()
+		var row := int(floor(b.player.position.y / b.CELL))
+		var above := 0
+		for c: Vector2i in b.grid:
+			if c.y < row - b.REVIVE_CLEAR_ABOVE or (c.y < b.REVIVE_CLASSIC_ROWS and mode == GameState.MODE_CLASSIC):
+				above += 1
+		_chk(b.playing and b.player.alive and b.revived and above == 0 and GameState.gold == gold,
+				"부활: 이어서 하고 머리 위가 비었다 (정산 전)")
+		b._kill_player()
+		_chk(not b.can_revive() and not m._revive_pending, "두 번째는 부활이 없다 — 바로 정산")
+		m.queue_free()
+		await get_tree().process_frame
+	GameState.mode = GameState.MODE_CLASSIC
 
 
 func _test_vip_auto() -> void:
