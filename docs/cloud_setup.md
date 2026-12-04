@@ -5,8 +5,8 @@
 > `server/supabase/schema.sql`에 그대로 있다.
 > 남은 건 **Supabase 대시보드에서 사람이 해야 하는 일**과, 그 결과로 나오는 값 두 개를 나한테 주는 것뿐이다.
 >
-> 지금은 `project.godot`의 `cattris/cloud/url`·`cattris/cloud/anon_key`가 **비어 있어서 서버 기능이 통째로 꺼져 있다** —
-> 게임은 예전대로(스팀 빌드는 Steamworks, 그 외는 jsonblob/오프라인) 돈다. 값을 채우는 순간 서버 백엔드로 갈아탄다.
+> **2026-12-04 연결 완료**: 프로젝트 `cattris`(ref `snwhurmwwthfydtsvyaf`), `project.godot`의 `cattris/cloud/url`·`anon_key`가 채워져
+> 스팀이 아닌 빌드(모바일·웹)는 서버 백엔드로 돈다. 스팀 빌드는 그대로 Steamworks. ①~④는 끝났고, ⑤는 웹 구글까지 끝났다.
 
 ## 무엇을 서버에 맡기는가 (A안)
 
@@ -95,6 +95,9 @@
 3. Google Cloud 콘솔: OAuth 동의 화면 + OAuth 클라이언트 — 웹(승인된 리디렉션 URI = `https://<프로젝트>.supabase.co/auth/v1/callback`), Android(패키지 이름 + 서명 키 SHA-1), iOS(번들 ID)
 4. Apple 개발자: App ID 에 Sign in with Apple 켜기, Services ID(리턴 URL = 위 callback), Sign in with Apple 키(.p8)
 5. `schema.sql` 다시 Run (`delete_my_account` 함수 — 설정의 계정 삭제)
+
+**현황(2026-12-04)**: 1·2·3(웹)·5 완료. Google Cloud 프로젝트 `cattris-game`, 웹 클라이언트 `CatTris Supabase Web`, 동의 화면은 '테스트 중'(테스트 사용자만).
+남은 것: 구글 OAuth 앱 게시(브랜딩에 홈페이지·개인정보처리방침 주소 필요), Android·iOS 클라이언트, 4(애플).
 
 앱(Android·iOS)에서 실제로 로그인 창을 띄우는 플러그인은 아직 없다 — 웹판에서 먼저 확인하고, 플러그인은 패키지 이름이 정해지면 만든다.
 

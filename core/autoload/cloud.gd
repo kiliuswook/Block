@@ -667,4 +667,6 @@ func _http(method: HTTPClient.Method, url: String, body: String,
 	if int(result[0]) != HTTPRequest.RESULT_SUCCESS:
 		return {"code": 0, "data": null}
 	var text := (result[3] as PackedByteArray).get_string_from_utf8()
-	return {"code": int(result[1]), "data": JSON.parse_string(text)}
+	# 204(내용 없음) 같은 빈 응답은 JSON으로 읽지 않는다 — 엔진이 오류 줄을 찍는다.
+	var data: Variant = null if text.strip_edges() == "" else JSON.parse_string(text)
+	return {"code": int(result[1]), "data": data}

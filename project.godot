@@ -40,8 +40,8 @@ Bm="*res://core/autoload/bm.gd"
 [cattris]
 
 steam/app_id=480
-cloud/url=""
-cloud/anon_key=""
+cloud/url="https://snwhurmwwthfydtsvyaf.supabase.co"
+cloud/anon_key="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNud2h1cm13d3RoZnlkdHN2eWFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMzIyOTgsImV4cCI6MjExMTkwODI5OH0.nB7l7wN8d066bXe-jS43AEXiWYklovnnPGGxrJzKla0"
 ads/android/app_id="ca-app-pub-8781487635021961~1063574615"
 ads/android/gold2x="ca-app-pub-8781487635021961/4811247933"
 ads/android/revive="ca-app-pub-8781487635021961/4111254837"

@@ -321,7 +321,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 | 3 | HTTP (jsonblob) | `Ranks.BOARD_URL`이 채워져 있음 | 클라이언트가 blob에서 읽음 |
 | 4 | OFFLINE | 위가 모두 아님 | 없음. 봇 24명 + 내 기록 표시 |
 
-현재 설정: 스팀 앱 id 480(Valve 테스트 앱), Supabase 설정 비어 있음 → 스팀이 아닌 빌드는 HTTP(jsonblob) 백엔드로 돈다.
+현재 설정: 스팀 앱 id 480(Valve 테스트 앱), Supabase 연결됨(2026-12-04, 프로젝트 `cattris`) → 스팀이 아닌 빌드(모바일·웹)는 SERVER 백엔드로 돈다. jsonblob 보드의 예전 기록은 옮기지 않았다.
 
 ### 4.7 리플레이
 
@@ -367,10 +367,10 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 | 식별 | 첫 실행 때 `player_id`(무작위 8자리 16진수)와 기본 닉네임 `냥이-XXXX` 생성 |
 | 게임 초기화 | 설정에서 진행도 전체 삭제. 음량·언어·닉네임·`player_id`·업적 기록은 유지 (`reset_all()`) |
 | 스팀 | 클라우드 세이브는 파트너 사이트 Auto-Cloud 설정에 맡기는 구조. `steam_platform.gd` `sync_cloud_save()`(업로드 전용)는 있으나 게임 코드에서 부르는 곳을 찾지 못했다 |
-| 모바일 서버 | `core/autoload/cloud.gd` (Supabase): 익명 로그인, 세이브 백업(저장 5초 뒤 업로드, `rev`가 큰 쪽이 최신), 리더보드, 주간 보상 청구. 토큰은 `user://cloud.json`. **설정이 비어 있어 현재 꺼져 있다** |
+| 모바일 서버 | `core/autoload/cloud.gd` (Supabase): 익명 로그인, 세이브 백업(저장 5초 뒤 업로드, `rev`가 큰 쪽이 최신), 리더보드, 주간 보상 청구. 토큰은 `user://cloud.json`. 2026-12-04 연결(프로젝트 `cattris`, [cloud_setup.md](cloud_setup.md)) |
 | 서버 스키마 | `server/supabase/schema.sql`: `scores`, `saves`, `rewards` 테이블, `settle_week`/`claim_rewards`/`week_cans` 함수, cron 2개(일요일 15:05·15:20 UTC) |
 | 신뢰 모델 | 골드·모은 냥이·레벨의 주인은 로컬 세이브. 서버는 랭킹·주간 정산·세이브 백업만 |
-| 계정 로그인 (2026-12-04) | 설정 > 계정(세로만): 게스트(익명) 계정에 구글(어디서나)·애플(iOS만) 계정을 연결해 기기를 바꿔도 기록을 이어 한다. 이미 기록이 있는 계정이면 "불러오기" 확인 뒤 서버 기록으로 바꾼다. 로그아웃·계정 삭제(서버 행까지 삭제)는 이 기기 기록을 지우고 새 게스트로. 서버 설정·기기 로그인 플러그인이 없어 아직 꺼져 있다 — [systems/account.md](systems/account.md) |
+| 계정 로그인 (2026-12-04) | 설정 > 계정(세로만): 게스트(익명) 계정에 구글(어디서나)·애플(iOS만) 계정을 연결해 기기를 바꿔도 기록을 이어 한다. 이미 기록이 있는 계정이면 "불러오기" 확인 뒤 서버 기록으로 바꾼다. 로그아웃·계정 삭제(서버 행까지 삭제)는 이 기기 기록을 지우고 새 게스트로. 모바일 웹판 구글 로그인 켜짐(구글 앱이 '테스트 중'이라 테스트 사용자만), 애플·앱 플러그인은 아직 — [systems/account.md](systems/account.md) |
 
 세팅 절차: [cloud_setup.md](cloud_setup.md), [steam_setup.md](steam_setup.md). 사용자 작업 목록: [my_tasks.md](my_tasks.md).
 
@@ -611,8 +611,8 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 모바일 인앱 결제 | 화면·판정·지급 구현됨([systems/bm.md](systems/bm.md)). 실제 구글 플레이 결제 연동·서버 영수증 확인 없음 — 디버그 빌드 모의 결제만, 릴리스는 `supports_iap()` false | `mobile/mobile_platform.gd` |
 | 모바일 보상형 광고 | 4자리·상한·VIP 구현됨. AdMob 연동·동의 창 없음 — 디버그 빌드 모의 광고만, 릴리스는 `supports_ads()` false | 같은 파일 |
 | 모바일 플랫폼 업적 (Play Games / Game Center) | TODO, 게임 안 기록만 | 같은 파일 |
-| 구글/애플 로그인 (기기 이전) | 게임 코드·설정 화면 완료(2026-12-04). Supabase·구글·애플 콘솔 설정과 Android·iOS 로그인 플러그인이 없어 실제로는 꺼져 있음 | [systems/account.md](systems/account.md), [cloud_setup.md](cloud_setup.md) ⑤ |
-| Supabase 서버 연결 | 코드 완료, 설정값 비어 꺼짐 | `project.godot` `cattris/cloud/*` |
+| 구글/애플 로그인 (기기 이전) | 게임 코드·설정 화면·Supabase·구글 웹 설정 완료(2026-12-04). 남음: 구글 OAuth 앱 게시, 애플, Android·iOS 로그인 플러그인 | [systems/account.md](systems/account.md), [cloud_setup.md](cloud_setup.md) ⑤ |
+| Supabase 서버 연결 | 연결됨(2026-12-04) | `project.godot` `cattris/cloud/*` |
 | 번역 11개 언어 | 선택 목록만 있고 번역 열 없음 | `shared/locale/*.csv` |
 | 스팀 클라우드 업로드 호출 | 함수는 있으나 호출부 없음 | `platform/platform.gd` `sync_cloud_save()` |
 | 홀드, 전용 하드드롭 키 | 입력 액션만 정의 | `project.godot` `[input]` |

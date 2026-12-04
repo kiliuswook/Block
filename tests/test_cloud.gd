@@ -8,15 +8,18 @@ func _ready() -> void:
 	GameState.save_enabled = false
 	var fails := 0
 
-	# --- 설정이 비어 있으면 서버 기능은 통째로 꺼진다 -------------------------
-	fails += _chk(not Cloud.enabled(), "cloud/url 이 비었는데 Cloud가 켜져 있음")
-	fails += _chk(Ranks.backend() != Ranks.Backend.SERVER,
-			"Cloud가 꺼졌는데 백엔드가 SERVER 임")
-	fails += _chk(Ranks.backend() == Ranks.Backend.HTTP,
-			"기본 백엔드가 HTTP(jsonblob) 가 아님: %d" % Ranks.backend())
-	# 꺼진 상태에서 부르는 것들이 조용히 넘어가야 한다 (요청이 나가면 안 된다).
-	Cloud.mark_dirty()
-	fails += _chk(not await Cloud.ensure_auth(), "꺼진 Cloud가 로그인을 시도함")
+	# --- 서버 설정이 있으면 SERVER, 비어 있으면 통째로 꺼진다 (2026-12-04 서버 켬) -----
+	var configured := str(ProjectSettings.get_setting(Cloud.URL_SETTING, "")) != ""
+	fails += _chk(Cloud.enabled() == configured, "Cloud 켜짐이 설정과 다름")
+	if configured:
+		fails += _chk(Ranks.backend() == Ranks.Backend.SERVER,
+				"서버가 설정됐는데 백엔드가 SERVER 가 아님: %d" % Ranks.backend())
+	else:
+		fails += _chk(Ranks.backend() == Ranks.Backend.HTTP,
+				"기본 백엔드가 HTTP(jsonblob) 가 아님: %d" % Ranks.backend())
+		# 꺼진 상태에서 부르는 것들이 조용히 넘어가야 한다 (요청이 나가면 안 된다).
+		Cloud.mark_dirty()
+		fails += _chk(not await Cloud.ensure_auth(), "꺼진 Cloud가 로그인을 시도함")
 
 	# --- 주차 기준이 서버 week_id() SQL 과 같은가 -----------------------------
 	# WEEK_ANCHOR 는 "월요일 00:00 KST" 여야 한다 — schema.sql 의 313200 과 같은 값.
@@ -88,8 +91,10 @@ func _ready() -> void:
 	var e := Cloud.parse_params("?error=server_error&error_code=identity_already_exists&error_description=Identity+is+already+linked")
 	fails += _chk(Cloud.identity_taken(e), "리디렉트 오류 쿼리를 못 알아봄: %s" % [e])
 	# 서버 설정이 없으면 연결은 요청 없이 "off".
-	fails += _chk(await Cloud.link_account("google") == "off", "꺼진 Cloud가 연결을 시도함")
-	fails += _chk(not Cloud.linked(), "연결 안 했는데 linked")
+	if not configured:
+		fails += _chk(await Cloud.link_account("google") == "off", "꺼진 Cloud가 연결을 시도함")
+	fails += _chk(Cloud.account_of({"id": "x", "is_anonymous": true}).provider == "",
+			"게스트가 연결된 것으로 읽힘")
 
 	print("ALL TESTS PASSED" if fails == 0 else "FAILED: %d" % fails)
 	get_tree().quit(1 if fails > 0 else 0)

@@ -4,7 +4,7 @@
 |---|---|
 | 최종 수정일 | 2026-12-04 |
 | 게임 버전 | 0.1.0 |
-| 상태 | 게임 코드 완료. **서버(Supabase)와 로그인 수단 설정이 아직 없어 실제로는 꺼져 있다** — 아래 6절 |
+| 상태 | 2026-12-04 서버 연결. **모바일 웹판 구글 로그인 켜짐**(구글 OAuth 앱이 '테스트 중'이라 등록한 테스트 사용자만). 애플·앱(Android·iOS) 로그인 플러그인은 아직 — 아래 6절 |
 | 코드 | `core/autoload/cloud.gd`(계정 연결 절) · `core/scripts/settings_panel.gd`(계정 줄) · `platform/platform_base.gd`·`mobile/mobile_platform.gd`(`sign_in_providers`·`native_sign_in`) · `mobile/ui/title_mobile.gd`(돌아왔을 때 설정 다시 열기) · `server/supabase/schema.sql`(`delete_my_account`) |
 | 테스트 | `res://tests/test_cloud.tscn` (계정 읽기·오류 판정·리디렉트 주소 읽기) · `res://tests/mobile_shots.tscn -- --mobile --only=settings,set_account*` |
 
@@ -70,9 +70,21 @@ result 는 `{"id_token", "access_token"(있으면)}` 또는 `{"error": "cancel"|
 | 모바일 웹판 | 구글 |
 | PC·스팀 | 계정 줄 없음 |
 
-## 6. 켜려면 필요한 것 (원더 손)
+## 6. 설정 현황 (2026-12-04)
 
-1. Supabase 프로젝트 만들기와 `schema.sql` 실행 — [../cloud_setup.md](../cloud_setup.md) ①~④ (`delete_my_account` 가 새로 들어갔다. 이미 실행했다면 다시 Run).
-2. Supabase Authentication 설정 — [../cloud_setup.md](../cloud_setup.md) ⑤: Manual linking 켜기, Google·Apple 공급자, Redirect URL.
-3. Google Cloud 콘솔 OAuth 클라이언트(웹 · Android · iOS), Apple 개발자 Services ID·키.
-4. 앱 패키지 이름 확정 (지금 내보내기 설정은 `com.cattris.game`) — Android 구글 로그인 클라이언트가 패키지 이름과 서명 키 SHA-1 에 묶인다.
+| 할 일 | 상태 |
+|---|---|
+| Supabase 프로젝트 `cattris` (ref `snwhurmwwthfydtsvyaf`, 원더휠 조직, 무료) · `schema.sql` 실행 | 완료. `project.godot` 에 주소·anon 키(공개 값) 넣음 |
+| Authentication: 익명 로그인 · Manual linking · Site URL/Redirect URL `https://kiliuswook.github.io/Block/m/**` | 완료 |
+| Google Cloud 프로젝트 `cattris-game`: OAuth 동의 화면(외부, 테스트 중) · 웹 클라이언트 `CatTris Supabase Web`(JS 원본 `https://kiliuswook.github.io`, 리디렉션 `https://snwhurmwwthfydtsvyaf.supabase.co/auth/v1/callback`) | 완료. 테스트 사용자 1명(원더휠 계정) |
+| Supabase Google 공급자 켜기(웹 클라이언트 ID·비밀번호) | 완료 |
+| 구글 OAuth 앱 게시(테스트 중 → 프로덕션) | 남음. 브랜딩에 홈페이지·개인정보처리방침 주소가 있어야 게시 버튼이 켜진다. 게시 전엔 테스트 사용자만 로그인된다 |
+| Android·iOS 구글 클라이언트, Apple Services ID·키 | 남음 (앱 플러그인과 함께) |
+
+비밀값: DB 비밀번호는 허브 `.secrets/cattris_supabase_db_password.txt`(게임은 안 씀). 구글 웹 클라이언트 비밀번호는 Supabase 에만 있다(필요하면 GCP 에서 새로 발급).
+
+남은 일:
+1. 앱 패키지 이름 확정 (지금 내보내기 설정은 `com.cattris.game`) — Android 구글 로그인 클라이언트가 패키지 이름과 서명 키 SHA-1 에 묶인다.
+2. Android·iOS 로그인 플러그인(`CatTrisAuth`)과 그 플랫폼용 구글 클라이언트 ID(Supabase Google 공급자의 Client IDs 에 쉼표로 더하기).
+3. 애플: App ID 에 Sign in with Apple, Services ID·키(.p8) → Supabase Apple 공급자.
+4. 구글 OAuth 앱 게시(브랜딩에 홈페이지·개인정보처리방침 주소).
