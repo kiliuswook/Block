@@ -78,6 +78,14 @@ func _run_all() -> void:
 	var gold := GameState.gold
 	await _shot(T, "splash")
 	await _shot(T, "menu", func(i: Node) -> void: i._dismiss_splash())
+	# 기록·주간 랭킹이 있는 플레이 탭 (모드 카드의 최고 기록 · 내 랭킹).
+	await _shot(T, "menu_rank", func(i: Node) -> void:
+			GameState.record_classic(128450)
+			GameState.record_weekly("classic", 128450)
+			GameState.record_height(87)
+			GameState.record_weekly("endless", 87)
+			i._dismiss_splash()
+			i._on_lobby_page(i.TAB_PLAY))
 	await _shot(T, "modes", func(i: Node) -> void: i._open_modes())
 	await _shot(T, "chars", func(i: Node) -> void: i._open_chars())
 	await _shot(T, "char_locked", func(i: Node) -> void: _view_cat(i, "baker"))

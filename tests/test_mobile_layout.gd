@@ -245,6 +245,19 @@ func _test_title_menu() -> void:
 					_check("%s: %s / %s apart" % [tag, keys[i], keys[j]],
 							not r.intersects(play[keys[j]]))
 			_check(tag + ": seat button wraps the cat", play.seat.has_point(t._cat_anchor))
+			# 모드 카드: 위아래로 서고(폭을 다 쓴다), 카드마다 `랭킹 보기`가 카드 안에 있다.
+			_check(tag + ": mode cards stacked", play.endless.position.y >= play.play.end.y
+					and is_equal_approx(play.play.size.x, play.endless.size.x))
+			_check(tag + ": cat smaller than a mode card", t._cat_size < play.play.size.y * 1.4)
+			for bi in 2:
+				var rb: Button = t._rank_btns[bi]
+				var card: Rect2 = [play.play, play.endless][bi]
+				_check("%s: rank button %d inside its card" % [tag, bi],
+						card.encloses(rb.get_global_rect()))
+			t._rank_btns[1].pressed.emit()
+			_check(tag + ": rank button opens the weekly board of its mode",
+					t._ranks.visible and t._rank_mode == "endless" and t._rank_weekly)
+			t._ranks.visible = false
 			# 다른 페이지 본문도 두 바 사이에.
 			t._lobby_goto(t.TAB_SHOP, false)
 			await _frames(3)
