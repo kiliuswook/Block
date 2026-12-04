@@ -146,10 +146,13 @@ func _make_plus(kind: String) -> Button:
 	cross.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cross.draw.connect(func() -> void:
-		var c := Vector2(28.0, 28.0)
+		var c := cross.size / 2.0
+		var k := cross.size.x / 56.0
+		if _block():  # 블록 동그라미는 아래 두께가 있어 면 가운데가 조금 위다
+			c.y -= cross.size.y * 0.06
 		var col: Color = UiKit.skin_opt("plus_ink") if jelly else UiKit.INK
-		cross.draw_rect(Rect2(c - Vector2(12.0, 3.0), Vector2(24.0, 6.0)), col)
-		cross.draw_rect(Rect2(c - Vector2(3.0, 12.0), Vector2(6.0, 24.0)), col))
+		cross.draw_rect(Rect2(c - Vector2(12.0, 3.0) * k, Vector2(24.0, 6.0) * k), col)
+		cross.draw_rect(Rect2(c - Vector2(3.0, 12.0) * k, Vector2(6.0, 24.0) * k), col))
 	b.add_child(cross)
 	b.pressed.connect(func() -> void:
 		Sfx.play("click")
@@ -210,10 +213,43 @@ func _layout() -> void:
 			_wallet.position = Vector2(_card.position.x + (w - pw) / 2.0,
 					_card.position.y + CARD.y + 10.0)
 	var gw := _pill_w(_gold_text())
-	_plus_gold.position = Vector2(gw - 7.0 - 56.0, (PILL_H - 56.0) / 2.0)
-	_plus_can.position = Vector2(pw - 7.0 - 56.0, (PILL_H - 56.0) / 2.0)
+	var ps := _plus_rect(Rect2(0.0, 0.0, gw, PILL_H))
+	_plus_gold.size = ps.size
+	_plus_gold.position = ps.position
+	_plus_can.size = ps.size
+	_plus_can.position = ps.position + Vector2(pw - gw, 0.0)
 	_card.queue_redraw()
 	_wallet.queue_redraw()
+
+
+## 블록 스킨인가 (알약 안쪽 면 맞춤을 쓴다).
+static func _block() -> bool:
+	return UiKit.jelly_on() and UiKit.skin() == "block"
+
+
+## 알약 안쪽 면 — 블록 스킨이면 테·아래 두께를 뺀 면, 아니면 알약 전체.
+func _pill_face(r: Rect2, icon := "coin.png") -> Rect2:
+	if not _block():
+		return r
+	return UiKit.skin_face(UiKit.skin_opt("pill_gold" if icon == "coin.png" else "pill_can"), r)
+
+
+## 알약 안 [+] 자리. 블록 스킨은 면 높이에 맞춘 동그라미를 면 오른쪽 끝 안쪽에 둔다(2026-12-04).
+func _plus_rect(r: Rect2) -> Rect2:
+	if not _block():
+		return Rect2(r.end.x - 7.0 - 56.0, (r.size.y - 56.0) / 2.0, 56.0, 56.0)
+	var f := _pill_face(r)
+	var d := f.size.y - 4.0
+	return Rect2(f.end.x - 4.0 - d, f.position.y + 1.0, d, d * 1.055)
+
+
+## 알약 안 아이콘 자리.
+func _icon_rect(r: Rect2, icon: String) -> Rect2:
+	if not _block():
+		return Rect2(r.position + Vector2(7.0, (r.size.y - 60.0) / 2.0), Vector2(60.0, 60.0))
+	var f := _pill_face(r, icon)
+	var d := f.size.y - 6.0
+	return Rect2(f.position.x + 7.0, f.get_center().y - d / 2.0, d, d)
 
 
 ## 알약 하나의 폭: 7 + 아이콘 60 + 8 + 숫자 + 8 + [+] 56 + 7.
@@ -349,32 +385,43 @@ func _draw_card() -> void:
 		UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), UiKit.CARD_SKY, 20)
 	# 아바타 — 회색 원 + 흰 테두리 4, 안에 대표 캐릭터 얼굴.
 	var av := Rect2(16.0, 16.0, 80.0, 80.0)
-	_draw_avatar(ci, av)
-	var x0 := av.end.x + 16.0
 	var right := w - 16.0
+	var y_name := 42.0
+	var y_lv := 76.0
+	var bar_r := Rect2(0.0, h - 36.0, 0.0, 22.0)
+	if _block():  # 블록: 노란 블록의 안쪽 면(테·아래 두께 제외)에만 앉힌다 (2026-12-04)
+		var f := UiKit.skin_face(UiKit.skin_opt("hud_card"), Rect2(Vector2.ZERO, ci.size))
+		var d := f.size.y - 10.0
+		av = Rect2(f.position.x + 8.0, f.get_center().y - d / 2.0, d, d)
+		right = f.end.x - 10.0
+		y_name = f.position.y + 30.0
+		y_lv = f.position.y + 55.0
+		bar_r = Rect2(0.0, f.end.y - 24.0, 0.0, 18.0)
+	_draw_avatar(ci, av)
+	var x0 := av.end.x + 14.0
 	var xp_total := GameState.xp if _xp_shown < 0 else _xp_shown
 	# 윗줄: 이름 + ⚙ (이름 바로 오른쪽).
 	var who := display_name()
 	var name_size := UiKit.fit_size(UiKit.font_bold(), who, right - x0 - 46.0, 28)
-	var nw := UiKit.text(ci, who, Vector2(x0, 42.0), name_size, Color.BLACK, true)
-	_gear.position = Vector2(minf(x0 + nw + 8.0, right - 38.0), 14.0)
+	var nw := UiKit.text(ci, who, Vector2(x0, y_name), name_size, Color.BLACK, true)
+	_gear.position = Vector2(minf(x0 + nw + 8.0, right - 38.0), y_name - 28.0)
 	# 둘째 줄: Lv.N 왼쪽 / n / need XP 오른쪽.
 	var lv := tr("MENU_LEVEL").format({"level": Account.level_at(xp_total)})
-	UiKit.text(ci, lv, Vector2(x0, 76.0), 20, Color.BLACK, false, 0, 120.0)
+	UiKit.text(ci, lv, Vector2(x0, y_lv), 20, Color.BLACK, false, 0, 120.0)
 	var need := Account.xp_to_next_at(xp_total)
 	if need > 0:
 		var cur := str(Account.xp_in_level_at(xp_total))
 		var rest := " / %d XP" % need
 		var rw := UiKit.text_width(rest, 20, false)
-		UiKit.text(ci, rest, Vector2(right - rw, 76.0), 20, Color.BLACK)
-		UiKit.text(ci, cur, Vector2(right - rw - 4.0, 76.0), 20, Color.BLACK, true, 2)
+		UiKit.text(ci, rest, Vector2(right - rw, y_lv), 20, Color.BLACK)
+		UiKit.text(ci, cur, Vector2(right - rw - 4.0, y_lv), 20, Color.BLACK, true, 2)
 	else:
-		UiKit.text(ci, tr("MENU_LEVEL_MAX"), Vector2(right, 76.0), 20, Color.BLACK,
+		UiKit.text(ci, tr("MENU_LEVEL_MAX"), Vector2(right, y_lv), 20, Color.BLACK,
 				true, 2, right - x0 - 90.0)
 	# 경험치 바 — 흰 홈에 파란 채움.
 	var bar := Rect2(x0, h - 16.0 - 16.0, right - x0, 16.0)
 	if UiKit.jelly_on():  # 젤리 홈 + 파랗게 물든 젤리 채움
-		UiKit.draw_jelly_bar(ci, Rect2(x0, h - 36.0, right - x0, 22.0), Account.progress_at(xp_total),
+		UiKit.draw_jelly_bar(ci, Rect2(x0, bar_r.position.y, right - x0, bar_r.size.y), Account.progress_at(xp_total),
 				Color(0.45, 0.75, 1.6))
 		return
 	UiKit.round_rect(ci, bar, UiKit.WHITE, 8)
@@ -427,7 +474,8 @@ func _draw_wallet() -> void:
 	var gold := _gold_text()
 	var gw := _pill_w(gold)
 	_draw_pill(ci, Rect2(0.0, 0.0, gw, PILL_H), "coin.png", gold)
-	_gold_rect = Rect2(7.0 + 60.0 + 8.0, 20.0, UiKit.text_width(gold, 28, true), 38.0)
+	_gold_rect = Rect2(_icon_rect(Rect2(0.0, 0.0, gw, PILL_H), "coin.png").end.x + 8.0, 20.0,
+			UiKit.text_width(gold, 28, true), 38.0)
 	var can := UiKit.commas(GameState.cans)
 	_draw_pill(ci, Rect2(gw + PILL_GAP, 0.0, _pill_w(can), PILL_H), "can.png", can)
 	if _gain_a > 0.0 and _gain_text != "":
@@ -440,15 +488,17 @@ func _draw_pill(ci: CanvasItem, r: Rect2, icon: String, num: String) -> void:
 	if UiKit.jelly_on():
 		var pill: String = UiKit.skin_opt("pill_gold" if icon == "coin.png" else "pill_can")
 		UiKit.draw_jelly(ci, pill, r, true)
-		if pill != "btn_white":  # 블록: 색 블록 위에 흰 숫자 칸 (시안 D)
-			var inner := Rect2(r.position + Vector2(62.0, 14.0), Vector2(r.size.x - 70.0, r.size.y - 30.0))
+		if pill != "btn_white":  # 블록: 색 블록 면 안에 흰 숫자 칸 (시안 D) — 테·아래 두께는 밟지 않는다
+			var f := _pill_face(r, icon)
+			var ix := _icon_rect(r, icon).end.x - 6.0
+			var inner := Rect2(ix, f.position.y + 5.0, f.end.x - 3.0 - ix, f.size.y - 10.0)
 			UiKit.round_rect(ci, inner, Color(1, 1, 1, 0.92), 14)
 	else:
 		UiKit.round_rect_outline(ci, r, UiKit.CARD_SKY, 20, 3, UiKit.WHITE)
-	UiKit.draw_tex(ci, icon, Rect2(r.position + Vector2(7.0, (r.size.y - 60.0) / 2.0),
-			Vector2(60.0, 60.0)))
-	UiKit.text(ci, num, r.position + Vector2(7.0 + 60.0 + 8.0, r.size.y / 2.0 + 10.0),
-			28, Color.BLACK, true)
+	var ir := _icon_rect(r, icon)
+	UiKit.draw_tex(ci, icon, ir)
+	var ty := _pill_face(r, icon).get_center().y + 10.0
+	UiKit.text(ci, num, Vector2(ir.end.x + 8.0, ty), 28, Color.BLACK, true)
 
 
 ## 1234567 → "1,234,567" (예전 호출부 호환).

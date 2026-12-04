@@ -606,6 +606,8 @@ func _ask_card() -> Rect2:
 		lbl.size.x = inner
 		h += _ask_text_h(lbl) + ASK_GAP
 	h += _ask_btn_h() + ASK_PAD
+	if UiKit.jelly_on() and UiKit.skin_opt("studs"):
+		h += 20.0  # 블록 스킨: 버튼 돌기가 '가진 골드' 줄에 박히지 않게 (2026-12-04)
 	return Rect2(((vp - Vector2(w, h)) / 2.0).floor(), Vector2(w, h))
 
 

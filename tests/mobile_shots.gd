@@ -53,7 +53,7 @@ func _fit(sz: Vector2i) -> void:
 		await get_tree().process_frame
 
 
-func _shot(path: String, name: String, setup: Callable = Callable()) -> void:
+func _shot(path: String, name: String, setup: Callable = Callable(), frames := 40) -> void:
 	if not _only.is_empty():
 		var hit := false
 		for o in _only:
@@ -66,7 +66,7 @@ func _shot(path: String, name: String, setup: Callable = Callable()) -> void:
 		inst.get_node("TouchControls").visible = true
 	if setup.is_valid():
 		setup.call(inst)
-	for i in range(40):
+	for i in range(frames):
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png("%s/%s@%s.png" % [_out, name, _tag])
 	inst.queue_free()
@@ -277,7 +277,7 @@ func _run_all() -> void:
 	Platform.impl.mock = true
 	await _shot(M, "revive", func(i: Node) -> void:
 			i.get_node("Board")._kill_player()
-			i.revive_prompt.open())
+			i.revive_prompt.open(), 150)  # 창이 다 떠오른 뒤 (2026-12-04 테 검수)
 	Platform.impl = keep_impl
 	await _shot(M, "death", func(i: Node) -> void:
 			i.get_node("Board")._kill_player()

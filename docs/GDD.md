@@ -644,7 +644,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | [steam_setup.md](steam_setup.md) | 스팀 파트너 사이트 작업 체크리스트, 업적 등록표 | 유효 (일부 수치 어긋남, §10) |
 | [cloud_setup.md](cloud_setup.md) | Supabase 세팅 체크리스트, 서버가 맡는 범위 | 유효 |
 | [figma_questions.md](figma_questions.md) | 피그마 UI 적용 중 기획 확인 필요 항목 | 유효 (미결) |
-| [art/ui_block.md](art/ui_block.md) | 모바일 UI 블록 스킨(D안, 지금 스킨): 스킨 고르기·돌기(코드 원통, 12-04 2차)·그림 목록·생성 기록 | 유효 (2026-12-04) |
+| [art/ui_block.md](art/ui_block.md) | 모바일 UI 블록 스킨(D안, 지금 스킨): 스킨 고르기·돌기(코드 원통, 12-04 2차)·내용은 안쪽 면에만(skin_face·판 테 바깥으로)·그림 목록·생성 기록 | 유효 (2026-12-04) |
 | [art/ui_jelly.md](art/ui_jelly.md) | 모바일 UI 젤리 스킨(B안): 적용 자리·그림 목록·생성 기록 | 보관 (`--skin=jelly`, 2026-12-04) |
 | [art/ui_style_mockups.md](art/ui_style_mockups.md) | UI 아트 스타일 시안 4안 | D안 적용(B안 보관) |
 | [ui_audit.md](ui_audit.md) | UI/UX 점검 결과(2026-10-09): 수정한 버그, 버그 후보, 일관성, UX·연출 제안 | 유효 (제안은 선택 대기) |

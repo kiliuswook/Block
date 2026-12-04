@@ -83,6 +83,7 @@ func _ready() -> void:
 		if k > 0.02:
 			UiKit.round_rect(_bar, Rect2(0.0, 0.0, r.size.x * k, r.size.y), UiKit.YELLOW_DEEP, 9))
 	v.add_child(_bar)
+	_stud_gap(v)
 	_btn = BmUi.ad_button(34)
 	_btn.custom_minimum_size = Vector2(0.0, 96.0)
 	_btn.pressed.connect(func() -> void:
@@ -91,6 +92,7 @@ func _ready() -> void:
 		Sfx.play("click")
 		accepted.emit())
 	v.add_child(_btn)
+	_stud_gap(v)
 	_no = Button.new()
 	_no.text = tr("REVIVE_NO")
 	_no.clip_text = true
@@ -103,6 +105,16 @@ func _ready() -> void:
 	v.add_child(_no)
 	Bm.changed.connect(_refresh)
 	set_process(false)
+
+
+## 블록 스킨: 버튼 윗변 돌기가 위 줄(시간 막대·앞 버튼)에 박히지 않게 틈을 더 둔다 (2026-12-04).
+func _stud_gap(v: VBoxContainer) -> void:
+	if not (UiKit.jelly_on() and UiKit.skin_opt("studs")):
+		return
+	var gap := Control.new()
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap.custom_minimum_size = Vector2(0.0, 14.0)
+	v.add_child(gap)
 
 
 func open() -> void:

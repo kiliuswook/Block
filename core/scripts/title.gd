@@ -945,6 +945,8 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	# 뽑기 버튼 (피그마 btn_option) — 글자와 값 알약은 얼굴 Control이 직접 그린다.
 	var draw_b := Button.new()
 	draw_b.position = Vector2(SHOP_PAD, SHOP_DRAW_Y)
+	if UiKit.jelly_on() and UiKit.skin_opt("studs"):
+		draw_b.position.y += 12.0  # 블록 스킨: 돌기가 스테퍼 아래 두께에 박히지 않게 (2026-12-04)
 	draw_b.size = Vector2(SHOP_COL.x - SHOP_PAD * 2.0, 84.0)
 	_style_draw_btn(draw_b, false)
 	draw_b.text = ""
@@ -3146,35 +3148,51 @@ func _draw_char_prog(ci: Control) -> void:
 	var r := Rect2(Vector2.ZERO, ci.size)
 	if UiKit.jelly_on():
 		UiKit.draw_jelly(ci, "btn_white", r, false, 30.0)
+		r = UiKit.skin_face("btn_white", r, false, 30.0)  # 블록: 글자·막대는 안쪽 면에만 (2026-12-04)
 	else:
 		UiKit.round_rect_outline(ci, r, UiKit.WHITE, 16, 3, UiKit.INK)
 	var grade := GameState.cat_grade(id)
 	var big := 22 if vh > vw else 18
 	var small := 17 if vh > vw else 15
 	var pad := 16.0
+	var blk := r.position != Vector2.ZERO  # 블록 스킨이라 안쪽 면으로 좁혔다
+	var top := 8.0 if blk else 12.0
 	var w := r.size.x - pad * 2.0
 	if grade >= GameState.GRADE_MAX:
-		UiKit.text(ci, tr("CHAR_COPIES_MAX"), Vector2(r.size.x / 2.0, r.size.y / 2.0 + big * 0.36),
+		UiKit.text(ci, tr("CHAR_COPIES_MAX"), r.get_center() + Vector2(0.0, big * 0.36),
 				big, UiKit.INK, true, 1, w)
 		return
 	var have := GameState.copies_have(id)
 	var need := GameState.copies_need(id)
-	UiKit.text(ci, tr("CHAR_COPIES_LABEL"), Vector2(pad, 12.0 + big * 0.8), big, UiKit.INK, true,
+	var hint := tr("CHAR_COPIES_LOCKED") if grade == 0 else tr("CHAR_COPIES_NEXT").format(
+			{"left": need - have, "grade": grade + 1})
+	if blk and r.size.y < big * 3.2:
+		# 블록 스킨: 안쪽 면이 세 줄엔 낮다 — 윗줄 "모은 냥이 3/10" + 오른쪽 안내, 아랫줄 막대 (2026-12-04)
+		var by := r.position.y + 6.0 + big * 0.8
+		var lw := UiKit.text(ci, tr("CHAR_COPIES_LABEL"), Vector2(r.position.x + pad, by), big,
+				UiKit.INK, true, 0, w * 0.4)
+		var cw := UiKit.text(ci, "%d / %d" % [have, need], Vector2(r.position.x + pad + lw + 10.0, by),
+				big, UiKit.INK, true)
+		var room := w - lw - cw - 24.0
+		UiKit.text(ci, hint, Vector2(r.end.x - pad, by), small, UiKit.MUTED, false, 2, room)
+		var bh := minf(18.0, r.end.y - by - 10.0)
+		UiKit.draw_jelly_bar(ci, Rect2(r.position.x + pad, r.end.y - 5.0 - bh, w, bh),
+				float(have) / need)
+		return
+	UiKit.text(ci, tr("CHAR_COPIES_LABEL"), r.position + Vector2(pad, top + big * 0.8), big, UiKit.INK, true,
 			0, w * 0.62)
-	UiKit.text(ci, "%d / %d" % [have, need], Vector2(r.size.x - pad, 12.0 + big * 0.8), big,
+	UiKit.text(ci, "%d / %d" % [have, need], r.position + Vector2(r.size.x - pad, top + big * 0.8), big,
 			UiKit.INK, true, 2)
-	var bar := Rect2(pad, r.size.y / 2.0 - 3.0, w, 12.0)
+	var bar := Rect2(r.position.x + pad, r.get_center().y - 3.0, w, 12.0)
 	if UiKit.jelly_on():
-		UiKit.draw_jelly_bar(ci, Rect2(pad, r.size.y / 2.0 - 8.0, w, 22.0), float(have) / need)
+		UiKit.draw_jelly_bar(ci, Rect2(r.position.x + pad, r.get_center().y - (9.0 if blk else 8.0), w, 20.0 if blk else 22.0), float(have) / need)
 	else:
 		UiKit.round_rect(ci, bar, Color("e7ecf1"), 6)
 	if have > 0 and not UiKit.jelly_on():
 		var fill := bar
 		fill.size.x = maxf(bar.size.y, bar.size.x * have / need)
 		UiKit.round_rect(ci, fill, UiKit.GREEN, 6)
-	var hint := tr("CHAR_COPIES_LOCKED") if grade == 0 else tr("CHAR_COPIES_NEXT").format(
-			{"left": need - have, "grade": grade + 1})
-	UiKit.text(ci, hint, Vector2(r.size.x / 2.0, r.size.y - 10.0), small, UiKit.MUTED, false, 1, w)
+	UiKit.text(ci, hint, Vector2(r.get_center().x, r.end.y - (8.0 if blk else 10.0)), small, UiKit.MUTED, false, 1, w)
 
 
 ## 등급 바 — 4칸(높이 8, 간격 2, 양 끝 둥글게). 채운 칸 #272727, 빈 칸 #d2d2d2
@@ -3305,23 +3323,29 @@ func _draw_stage_btn(ci: Control, lvl: int) -> void:
 	var done := grade >= lvl
 	var on := lvl == _char_stage
 	var r := Rect2(Vector2.ZERO, ci.size)
+	var tile := "tile_yellow" if on else ("tile_peach" if done else "tile_gray")
 	if UiKit.jelly_on():
-		UiKit.draw_jelly(ci, "tile_yellow" if on else ("tile_peach" if done else "tile_gray"),
-				r.grow(-2.0), false, 30.0)
+		UiKit.draw_jelly(ci, tile, r.grow(-2.0), false, 30.0)
 	else:
 		UiKit.round_rect_outline(ci, r.grow(-2.0), Color("fff3c4") if done else Color("e0e0e0"), 16,
 				5 if on else 2, Color("ffb300") if on else Color("cfcfcf"))
 	var up := vh > vw
 	var fs := 24 if up else 18
-	var fit := _fit_cat(Rect2(8.0, 22.0, r.size.x - 16.0, r.size.y - fs - 38.0))
+	# 블록 스킨: 냥이·글자·자물쇠는 타일의 안쪽 면(테·아래 두께 제외)에만 (2026-12-04 원더)
+	var block := UiKit.jelly_on() and UiKit.skin() == "block"
+	var f := UiKit.skin_face(tile, r.grow(-2.0), false, 30.0) if block else r
+	var art := Rect2(f.position.x + 6.0, f.position.y + 8.0, f.size.x - 12.0, f.size.y - fs - 24.0) \
+			if block else Rect2(8.0, 22.0, r.size.x - 16.0, r.size.y - fs - 38.0)
+	var fit := _fit_cat(art)
 	Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false,
 			GameState.cat_skin(_char_view, lvl - 1) if done
 			else GameState.cat_shadow_skin(_char_view, lvl - 1))
 	UiKit.text(ci, tr("CHAR_REWARD_STEP").format({"n": lvl}),
-			Vector2(r.get_center().x, r.end.y - 12.0), fs,
-			Color("2e1d00") if done else Color("6a6a6a"), true, 1, r.size.x - 16.0)
+			Vector2(f.get_center().x, f.end.y - (8.0 if block else 12.0)), fs,
+			Color("2e1d00") if done else Color("6a6a6a"), true, 1, f.size.x - 16.0)
 	if not done:
-		UiKit.lock_icon(ci, Vector2(r.end.x - 24.0, 24.0), 20.0)
+		UiKit.lock_icon(ci, Vector2(f.end.x - 20.0, f.position.y + 20.0) if block
+				else Vector2(r.end.x - 24.0, 24.0), 18.0 if block else 20.0)
 
 
 ## 탭 1 왼쪽 (피그마 119:3229, 안쪽 20): 연살구 판(#fff7ed, 모서리 10, 위 20 아래 50)

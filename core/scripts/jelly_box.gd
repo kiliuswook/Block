@@ -16,6 +16,9 @@ var corner := 40.0
 var modulate := Color.WHITE
 var bottom_extra := 0.0  # rect 아래 바깥으로 더 그리는 두께 (예전 베벨 자리)
 var shift := 0.0  # 눌림 — 아래로 민다
+## 블록 스킨 판: 주어진 rect 가 그림의 "안쪽 면"(크림)이 되도록 테·귀·입술을 rect 바깥으로 내민다.
+## [왼, 위, 오, 아래] 텍스처 px (UiKit.BLOCK_FACE). 비어 있으면 예전처럼 rect 에 그림 전체를 맞춘다.
+var outset := PackedFloat32Array()
 ## D안 '장난감 블록' 스킨: 윗변에 돌기를 늘어놓는다(그림을 늘리면 돌기가 찌그러져서 따로 그린다).
 ## 돌기는 그림이 아니라 코드로 그린 원통이다 — 몸과 같은 색 · 같은 굵기 잉크 테 · 몸 뒤에 그려 아랫단이
 ## 몸 윗선에 묻힌다(시안 D 처럼 블록에 꽂힌 모양). 2026-12-04 2차: 납작한 그림 돌기가 따로 떠 보여서 바꿨다.
@@ -41,6 +44,8 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 	var s := minf(r.size.y / ts.y, max_scale) if fit_height else corner / maxf(ml, 1.0)
 	s = minf(s, r.size.x / maxf(ml + mr, 1.0))
 	s = minf(s, r.size.y / maxf(mt + mb, 1.0))
+	if outset.size() == 4:  # 2026-12-04: 내용이 테 위에 올라앉지 않게 판을 바깥으로 키운다
+		r = r.grow_individual(outset[0] * s, outset[1] * s, outset[2] * s, outset[3] * s)
 	var xs := [0.0, ml, ts.x - mr, ts.x]
 	var ys := [0.0, mt, ts.y - mb, ts.y]
 	var dx := [r.position.x, r.position.x + ml * s, r.end.x - mr * s, r.end.x]

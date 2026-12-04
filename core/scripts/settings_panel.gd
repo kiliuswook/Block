@@ -233,7 +233,7 @@ func _build_main_page() -> Control:
 	UiKit.btn_danger(_reset_btn, 30)
 	_reset_btn.pressed.connect(_on_reset_pressed)
 	page.add_child(_reset_btn)
-	_main_rows.append({"node": _reset_btn, "h": 80.0})
+	_main_rows.append({"node": _reset_btn, "h": 80.0, "studs": true})
 	_layout_main()
 	return page
 
@@ -242,10 +242,14 @@ func _build_main_page() -> Control:
 func _layout_main() -> void:
 	var page := _pages[PAGE_MAIN] if not _pages.is_empty() else null
 	var y := CARD_PAD
+	# 블록 스킨: 버튼 윗변 돌기가 윗줄 글자·점선에 박히지 않게 버튼 줄 앞에 틈을 더 둔다 (2026-12-04)
+	var stud_gap := 16.0 if UiKit.jelly_on() and UiKit.skin_opt("studs") else 0.0
 	for r: Dictionary in _main_rows:
 		var node: Control = r.node
 		if not node.visible:
 			continue
+		if r.get("studs", false):
+			y += stud_gap
 		node.position.y = y
 		y += float(r.h)
 	_main_card_h = y + CARD_PAD - 20.0
@@ -508,7 +512,9 @@ func _layout_pause() -> void:
 	_pause_resume.position = Vector2(vw / 2.0 + 10.0, vh / 2.0 - 10.0)
 	_pause_touch.visible = vh > vw
 	_pause_touch.size = Vector2(b.x * 2.0 + 20.0, 92.0)
-	_pause_touch.position = Vector2(vw / 2.0 - b.x - 10.0, vh / 2.0 + b.y + 14.0)
+	# 블록 스킨: 아래 버튼 돌기가 윗줄 버튼 아래 두께에 박히지 않게 틈을 더 둔다 (2026-12-04)
+	var gap := 14.0 + (22.0 if UiKit.jelly_on() and UiKit.skin_opt("studs") else 0.0)
+	_pause_touch.position = Vector2(vw / 2.0 - b.x - 10.0, vh / 2.0 + b.y + gap)
 
 
 ## 판 도중 화면 크기가 바뀌었다 — 인게임에서는 일시정지 줄만 쓴다.
@@ -1056,7 +1062,7 @@ func _build_account_rows(page: Control, inner: float, ctrl_w: float) -> void:
 	_acct_btns.position = Vector2(CARD_PAD, 0.0)
 	_acct_btns.size = Vector2(inner, 76.0)
 	page.add_child(_acct_btns)
-	_main_rows.append({"node": _acct_btns, "h": 96.0})
+	_main_rows.append({"node": _acct_btns, "h": 96.0, "studs": true})
 	_acct_hint = Label.new()
 	_acct_hint.position = Vector2(CARD_PAD, 0.0)
 	_acct_hint.size = Vector2(inner, 72.0)

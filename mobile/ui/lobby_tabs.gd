@@ -107,6 +107,16 @@ func _draw() -> void:
 		var pressed := i == _down
 		var isz := lerpf(86.0, 112.0, on) * (0.94 if pressed else 1.0)
 		var cy := lerpf(BAR_H * 0.42, BAR_H * 0.38 - lift, on)
+		var fs := int(lerpf(26.0, 32.0, on))
+		var y := lerpf(BAR_H - 22.0, BAR_H - 26.0 - lift, on)
+		if studs:  # 블록: 아이콘·이름을 블록의 안쪽 면(테·아래 두께 제외)에만 앉힌다 (2026-12-04)
+			var face := _tab_face(r, on)
+			fs = int(lerpf(24.0, 28.0, on))
+			y = face.end.y - fs * 0.24
+			var itop := face.position.y + 2.0
+			var ibot := y - fs * 0.86 - 2.0
+			isz = minf(ibot - itop, face.size.x * 0.62) * (0.94 if pressed else 1.0)
+			cy = (itop + ibot) / 2.0
 		var icon := Rect2(r.get_center().x - isz / 2.0, cy - isz / 2.0, isz, isz)
 		if draw_icon.is_valid():
 			draw_icon.call(self, kinds[i], icon)
@@ -114,8 +124,6 @@ func _draw() -> void:
 			var c := icon.position + Vector2(icon.size.x * 0.92, icon.size.y * 0.08)
 			draw_circle(c, 17.0, UiKit.WHITE)
 			draw_circle(c, 13.0, UiKit.RED)
-		var fs := int(lerpf(26.0, 32.0, on))
-		var y := lerpf(BAR_H - 22.0, BAR_H - 26.0 - lift, on)
 		var col := UiKit.TEXT
 		if studs and on < 0.75:  # 블록: 파란 블록 위 흰 글자 + 잉크 테
 			_outlined(labels[i], Vector2(r.get_center().x, y), fs, r.size.x - 16.0)
@@ -124,6 +132,15 @@ func _draw() -> void:
 		else:
 			UiKit.text(self, labels[i], Vector2(r.get_center().x, y), fs, col, true, 1,
 					r.size.x - 28.0)
+
+
+## 블록 스킨: 탭 i 의 안쪽 면. 꺼진 파란 블록 면과 켜진 노란 판 면을 on(0~1)으로 섞는다.
+func _tab_face(r: Rect2, on: float) -> Rect2:
+	var tiles: Array = UiKit.skin_opt("tab_tiles")
+	var off := UiKit.skin_face(tiles[0], Rect2(r.position.x + 4.0, 22.0, r.size.x - 8.0, BAR_H - 34.0))
+	var act := UiKit.skin_face(UiKit.skin_opt("tab_active"),
+			Rect2(r.position.x + 8.0, 12.0 - LIFT, r.size.x - 16.0, BAR_H - 22.0))
+	return Rect2(off.position.lerp(act.position, on), off.size.lerp(act.size, on))
 
 
 ## 흰 글자 + 잉크 테 (어두운 바 위의 비활성 탭 이름).

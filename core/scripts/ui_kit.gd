@@ -228,6 +228,16 @@ const BLOCK_MARGINS := {
 	"bar_track": [24, 20, 24, 20],
 	"bar_fill": [24, 20, 24, 20],
 }
+## 블록 스킨 그림의 "안쪽 면" — 외곽선·옆 테·아래 두께(입술)를 뺀, 글자·아이콘이 앉아도 되는 자리.
+## [왼, 위, 오, 아래] 텍스처 px (그림 가운데 줄·열의 밝기로 잰 값, 2026-12-04). skin_face() 가 화면 px 로 바꾼다.
+const BLOCK_FACE := {
+	"btn": [12, 8, 12, 25],  # btn_* · field_cream (높이 128): 면 y 6~103, 아래 입술 103~123 + 외곽선
+	"tile": [10, 8, 10, 24],  # 흰 타일 (높이 200): 면 y 6~177
+	"tile_yellow": [22, 33, 22, 27],  # 노란 테 타일: 테 안쪽 크림
+	"circle": [10, 8, 10, 30],  # 동그라미 (높이 192): 면 y 7~162
+	"glass_panel": [42, 69, 42, 50],  # 노란 테 판: 크림 안쪽 (위는 귀 포함)
+	"tabbar_glass": [14, 12, 14, 20],
+}
 ## 이름: [왼, 위, 오, 아래] (텍스처 px — jelly_margins.txt)
 const JELLY_MARGINS := {
 	"btn_green": [64, 54, 64, 54], "btn_yellow": [64, 54, 64, 54], "btn_pink": [64, 54, 64, 54],
@@ -348,6 +358,33 @@ static func jelly_box(name: String, fit_height := true, corner := 40.0, bevel :=
 	return sb
 
 
+## 그림 스킨 판을 rect 에 그렸을 때 글자·아이콘이 앉아도 되는 안쪽 면(화면 좌표).
+## jelly_box()/draw_jelly() 와 같은 인자를 주면 같은 배율로 계산한다. 블록 스킨이 아니면 rect 그대로.
+static func skin_face(name: String, rect: Rect2, fit_height := true, corner := 40.0, bevel := 0.0) -> Rect2:
+	if not jelly_on() or skin() != "block":
+		return rect
+	var key := name
+	if name.begins_with("btn_") or name == "field_cream":
+		key = "btn"
+	elif name.begins_with("circle_"):
+		key = "circle"
+	elif name.begins_with("tile_") and name != "tile_yellow":
+		key = "tile"
+	var f: Array = BLOCK_FACE.get(key, [])
+	var t := tex_path(skin_dir() + name + ".png")
+	if f.is_empty() or t == null:
+		return rect
+	var m: Array = (skin_opt("margins") as Dictionary).get(name, [40, 40, 40, 40])
+	var r := rect
+	r.size.y += bevel
+	var ts := t.get_size()
+	var sc := minf(r.size.y / ts.y, 1.3) if fit_height else corner / maxf(float(m[0]), 1.0)
+	sc = minf(sc, r.size.x / maxf(float(m[0]) + float(m[2]), 1.0))
+	sc = minf(sc, r.size.y / maxf(float(m[1]) + float(m[3]), 1.0))
+	return Rect2(r.position.x + f[0] * sc, r.position.y + f[1] * sc,
+			r.size.x - (f[0] + f[2]) * sc, r.size.y - (f[1] + f[3]) * sc)
+
+
 ## _draw() 안에서 젤리 판 하나를 그린다.
 static func draw_jelly(ci: CanvasItem, name: String, rect: Rect2, fit_height := true,
 		corner := 40.0, bevel := 0.0, mod := Color.WHITE) -> void:
@@ -434,7 +471,7 @@ static func label(l: Label, size: int, col: Color = TEXT, bold := false) -> void
 ## 흰 카드 — 디자인의 카드는 외곽선이 없다 (둥근 흰 판만).
 static func card_box(bg: Color = WHITE, radius: int = 24, pad: float = 0.0) -> StyleBox:
 	if jelly_on() and bg == WHITE:  # 젤리 스킨: 흰 카드 = 폭신한 판 그림
-		var jb := jelly_box("glass_panel", false, radius * 1.5)
+		var jb := skin_card(radius)
 		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
 			jb.set_content_margin(side, pad)
 		return jb
@@ -752,8 +789,21 @@ static func ellipse(ci: CanvasItem, at: Vector2, radius: Vector2, col: Color,
 static func _jelly_card(ci: CanvasItem, r: Rect2, col: Color, radius: int) -> bool:
 	if col != WHITE or r.size.x < 100.0 or r.size.y < 100.0 or not jelly_on():
 		return false
-	draw_jelly(ci, "glass_panel", r, false, clampf(radius * 1.5, 30.0, 60.0))
+	ci.draw_style_box(skin_card(radius), r)
 	return true
+
+
+## 흰 카드 자리에 까는 그림 판(glass_panel). 블록 스킨이면 rect 가 곧 크림 안쪽 면이 되도록
+## 노란 테·귀·아래 두께를 rect 바깥으로 내민다(2026-12-04 원더: "내용은 테두리 안쪽 흰 부분에만") —
+## 그래서 카드 안에 글자를 앉히던 화면들을 하나하나 고치지 않아도 테를 밟지 않는다.
+## 테가 바깥으로 21·위 34·아래 25 px 쯤 나가니 카드 둘레에 그만한 틈을 둘 것.
+const SKIN_CARD_CORNER := 30.0
+static func skin_card(radius: int = 24) -> StyleBox:
+	if skin() == "block":
+		var jb = jelly_box("glass_panel", false, SKIN_CARD_CORNER)
+		jb.outset = PackedFloat32Array(BLOCK_FACE["glass_panel"])
+		return jb
+	return jelly_box("glass_panel", false, clampf(radius * 1.5, 30.0, 60.0))
 
 
 ## 둥근 상자 하나 (색만).
