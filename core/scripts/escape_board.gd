@@ -2944,7 +2944,9 @@ func _draw_ghost() -> void:
 	var p := piece_pos
 	var guard := 0
 	var warn := drop_pending() or bt
-	while guard < rows + 4 and not _piece_collides(piece_rot, p + Vector2i(0, 1), false):
+	# 무한의 계단은 블록이 냥이 위 한참에서 내려오므로 우물 높이보다 멀 수 있다
+	var reach := rows + 4 if mode != Mode.ENDLESS else rows * 3 + 40
+	while guard < reach and not _piece_collides(piece_rot, p + Vector2i(0, 1), false):
 		p.y += 1
 		guard += 1
 	if p == piece_pos:
@@ -2972,7 +2974,9 @@ func _draw_ghost() -> void:
 		if not bt:
 			col = Color(1.0, 0.33, 0.33).lerp(Color.WHITE, 0.35 * blink)
 	for c: Vector2i in _cells(piece_type, piece_rot, p):
-		if c.y < 0:
+		# 고정 우물은 0줄 위(우물 밖)를 그리지 않는다. 무한의 계단은 오를수록 줄 번호가
+		# 음수가 되므로 거르면 일정 높이부터 착지 자리가 사라졌다 (2026-12-04 원더 제보).
+		if c.y < 0 and mode != Mode.ENDLESS:
 			continue
 		var r := _cell_rect(c).grow(-CELL * 0.13)
 		r.position += off
