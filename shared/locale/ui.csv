@@ -292,6 +292,7 @@ BM_LEVELUP2X,Double reward,보상 2배,[Ðôüƀłé řéŵàřð ————�
 BM_LEVELUP2X_GOT,Reward doubled,보상 2배 받음,[Řéŵàřð ðôüƀłéð ———————————]
 BM_LEVELUP2X_VIP,VIP reward doubled,VIP 보상 2배 적용,[ṼÏÞ řéŵàřð ðôüƀłéð ——————————————]
 BM_FREE_GACHA,Free draw x1,무료 뽑기 1장,[Ƒřéé ðřàŵ ẋ1 —————————]
+BM_FREE_WAIT,Next free draw {t},다음 무료 뽑기 {t},[Ńéẋţ ƒřéé ðřàŵ {t} ——————————————]
 BM_FREE_DONE,No free draws left today,오늘 무료 뽑기 끝,[Ńô ƒřéé ðřàŵş łéƒţ ţôðàÿ ———————————————————]
 BM_CHARGE_TITLE,Top up,충전,[Ţôþ üþ ————]
 BM_TAB_CANS,Cans,캔,[Çàńş ———]
@@ -314,7 +315,7 @@ BM_STARTER_DESC,{cans} cans + {gold} gold + ramen costume set. One per player.,�
 BM_STARTER_GOT,The starter pack is yours!,스타터 팩을 받았다냥!,[Ţĥé şţàřţéř þàçķ ïş ÿôüřş! ————————————————————]
 BM_DAYS_LEFT,{n} days left,{n}일 남음,[{n} ðàÿş łéƒţ ——————————]
 BM_VIP,VIP,VIP,[ṼÏÞ ——]
-BM_VIP_DESC,"{d}-day pass. Auto double gold every game, double level-up rewards, ad-free draws, VIP frame. No auto-renewal.",{d}일 이용권. 게임이 끝날 때마다 광고 없이 골드 2배·레벨업 보상 2배 자동 + 광고 없이 무료 뽑기 + 프로필 VIP 테두리. 자동 결제 없음.,"[{d}-ðàÿ þàşş. Åüţô ðôüƀłé ğôłð éṽéřÿ ğàɱé, ðôüƀłé łéṽéł-üþ řéŵàřðş, àð-ƒřéé ðřàŵş, ṼÏÞ ƒřàɱé. Ńô àüţô-řéńéŵàł. ————————————————————————————————————————————————————————————————————————————————————————]"
+BM_VIP_DESC,"{d}-day pass. Auto double gold every game, double level-up rewards, ad-free revive, VIP frame. No auto-renewal.",{d}일 이용권. 게임이 끝날 때마다 광고 없이 골드 2배·레벨업 보상 2배 자동 + 광고 없이 부활 + 프로필 VIP 테두리. 자동 결제 없음.,"[{d}-ðàÿ þàşş. Åüţô ðôüƀłé ğôłð éṽéřÿ ğàɱé, ðôüƀłé łéṽéł-üþ řéŵàřðş, àð-ƒřéé řéṽïṽé, ṼÏÞ ƒřàɱé. Ńô àüţô-řéńéŵàł. ————————————————————————————————————————————————————————————————————————————————————————]"
 BM_VIP_RATIO,{x}x value,가성비 {x}배,[{x}ẋ ṽàłüé ————————]
 BM_VIP_TOTAL,Up to {n} cans,캔 최대 {n}개,[Üþ ţô {n} çàńş ———————————]
 BM_VIP_TOTAL_SUB,{n} now + {m} a day x {d} days,바로 {n} + 매일 {m} × {d}일,[{n} ńôŵ + {m} à ðàÿ ẋ {d} ðàÿş ————————————————————————]

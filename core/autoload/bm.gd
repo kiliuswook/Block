@@ -16,6 +16,8 @@ const FREE_GACHA := "free_gacha"
 const DAILY_CAN := "daily_can"
 const LEVELUP2X := "levelup2x"
 const REVIVE := "revive"  # 쓰러졌을 때 부활 — 판마다 한 번(보드가 센다), 하루 상한 없음
+## 무료 뽑기 — 광고 없이 하루 3번(AD_CAPS), 한 번 뽑으면 다음은 이만큼(초) 뒤 (2026-12-04 원더).
+const FREE_GACHA_COOLDOWN := 30 * 60
 ## 자리별 하루 상한 (0 = 없음). VIP도 같다 — 골드 2배만 VIP는 상한 없이 매 판 자동(vip_gold2x).
 const AD_CAPS := {GOLD2X: 8, FREE_GACHA: 3, DAILY_CAN: 1, LEVELUP2X: 0, REVIVE: 0}
 const GOLD2X_MIN := 50  # 정산 골드(하루 첫 판 2배를 곱하기 전)가 이만큼은 돼야 한다
@@ -46,6 +48,7 @@ const STARTER_SETS: Array[String] = ["hidden_a01", "hidden_a02", "hidden_a03"]
 const EXCHANGES := [[10, 800], [50, 4500]]
 
 var debug_day := ""  # 테스트용 — 오늘 날짜를 바꿔 끼운다
+var debug_now := -1  # 테스트용 — 지금 시각(유닉스 초)을 바꿔 끼운다
 var busy := false  # 광고·결제가 진행 중 (겹쳐 누르기 방지)
 
 
@@ -278,12 +281,45 @@ func vip_levelup2x(gold: int) -> int:
 	return gold
 
 
-## 상점 랜덤 열 `무료 뽑기` — 뽑은 결과 (draw_cats와 같은 형식, 빈 배열 = 못 받음).
+func now() -> int:
+	return debug_now if debug_now >= 0 else int(Time.get_unix_time_from_system())
+
+
+## 무료 뽑기 버튼을 보일 것인가 — 광고가 필요 없어 모바일이면 늘 (PC 확인 모드 포함).
+func free_gacha_on() -> bool:
+	return exchange_on()
+
+
+## 오늘 남은 무료 뽑기 수.
+func free_gacha_left() -> int:
+	return ad_left(FREE_GACHA)
+
+
+## 다음 무료 뽑기까지 남은 초 (0 = 지금 된다). 기기 시계를 뒤로 돌려도 30분을 넘지 않는다.
+func free_gacha_wait() -> int:
+	if GameState.free_gacha_at <= 0:
+		return 0
+	return clampi(GameState.free_gacha_at + FREE_GACHA_COOLDOWN - now(), 0, FREE_GACHA_COOLDOWN)
+
+
+## 지금 무료 뽑기를 할 수 있는가 (횟수 · 30분 텀 · 뽑을 냥이).
+func free_gacha_ready() -> bool:
+	return free_gacha_on() and free_gacha_left() > 0 and free_gacha_wait() <= 0 \
+			and GameState.gacha_capacity(GameState.GACHA_RANDOM) > 0
+
+
+## 남은 시간 글자 "29:59".
+func free_gacha_wait_text() -> String:
+	var s := free_gacha_wait()
+	return "%d:%02d" % [s / 60, s % 60]
+
+
+## 상점 랜덤 열 `무료 뽑기` — 광고 없이 한 장. 뽑은 결과 (draw_cats와 같은 형식, 빈 배열 = 못 받음).
 func claim_free_gacha() -> Array:
-	if GameState.gacha_capacity(GameState.GACHA_RANDOM) <= 0:
+	if busy or not free_gacha_ready():
 		return []
-	if not await _earn(FREE_GACHA):
-		return []
+	_count(FREE_GACHA)
+	GameState.free_gacha_at = now()
 	var pull := GameState.draw_cats(1, GameState.GACHA_RANDOM, true)
 	changed.emit()
 	return pull

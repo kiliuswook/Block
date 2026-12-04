@@ -965,6 +965,14 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 		_free_btn.position = Vector2((SHOP_COL.x - 330.0) / 2.0, area.end.y - 48.0 - 12.0)
 		_free_btn.pressed.connect(_on_free_gacha)
 		col.add_child(_free_btn)
+		# 30분 텀의 남은 시간을 1초마다 다시 적는다.
+		var tick := Timer.new()
+		tick.wait_time = 1.0
+		tick.autostart = true
+		tick.timeout.connect(func() -> void:
+			if _free_btn.is_visible_in_tree() or Bm.free_gacha_wait() <= 1:
+				_refresh_free_btn())
+		col.add_child(tick)
 	_gacha_cols.append({"mode": mode, "col": col, "count": count, "face": face,
 			"panel": panel, "machine": machine, "draw": draw_b, "steps": steps})
 
@@ -1519,12 +1527,12 @@ func _on_gacha(mode: int) -> void:
 	_play_pull(pull, mode)
 
 
-## 랜덤 열 무료 뽑기 — 광고를 보고(VIP는 그냥) 한 장, 연출은 그대로.
+## 랜덤 열 무료 뽑기 — 광고 없이 한 장(하루 3번, 30분 텀), 연출은 그대로.
 func _on_free_gacha() -> void:
 	Sfx.play("click")
-	var pull: Array = await Bm.claim_free_gacha()
+	var pull: Array = Bm.claim_free_gacha()
 	if pull.is_empty():
-		_show_toast(Bm.fail_text(true), Color(1.0, 0.55, 0.5))
+		_refresh_free_btn()
 		return
 	_play_pull(pull, GameState.GACHA_RANDOM)
 
@@ -2166,15 +2174,17 @@ func _refresh_gacha() -> void:
 
 
 func _refresh_free_btn() -> void:
-	_free_btn.visible = (Bm.ads_on() or Bm.vip_on()) \
-			and not _gacha_sold_out(GameState.GACHA_RANDOM)
-	var left: int = Bm.ad_left(Bm.FREE_GACHA)
+	_free_btn.visible = Bm.free_gacha_on() and not _gacha_sold_out(GameState.GACHA_RANDOM)
+	var left: int = Bm.free_gacha_left()
 	var count := "%d/%d" % [left, Bm.ad_cap(Bm.FREE_GACHA)]
 	if left <= 0:
 		BmUi.set_ad_button(_free_btn, tr("BM_FREE_DONE"), "", "", BmUi.DONE)
+	elif Bm.free_gacha_wait() > 0:  # 30분 텀 — 남은 시간
+		BmUi.set_ad_button(_free_btn, tr("BM_FREE_WAIT").format({"t": Bm.free_gacha_wait_text()}),
+				"", count, BmUi.DONE)
 	else:
 		BmUi.set_ad_button(_free_btn, tr("BM_FREE_GACHA"), "", count,
-				BmUi.READY if Bm.ad_ready(Bm.FREE_GACHA) else BmUi.WAIT, not Bm.vip_on())
+				BmUi.WAIT if Bm.busy else BmUi.READY, false)
 
 
 func _style_gacha_chip(b: Button) -> void:

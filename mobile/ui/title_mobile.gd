@@ -795,6 +795,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_lobby_back()
 
 
+## 무료 뽑기 버튼이 바뀌면(30분 텀이 끝났다 등) 뽑기 탭의 알림 점도 다시 그린다.
+func _refresh_free_btn() -> void:
+	super()
+	if _tabs != null:
+		_tabs.queue_redraw()
+
+
 # --- 탭 그림 · 알림 점 --------------------------------------------------------------
 
 
@@ -802,8 +809,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func tab_badge(kind: String) -> bool:
 	match kind:
 		"gacha":
-			return Bm.offered(Bm.FREE_GACHA) \
-					and GameState.gacha_capacity(GameState.GACHA_RANDOM) > 0
+			return Bm.free_gacha_ready()  # 횟수가 남았고 30분 텀이 끝났다
 		"shop":
 			return Bm.offered(Bm.DAILY_CAN)
 	return false

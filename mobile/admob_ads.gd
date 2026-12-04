@@ -9,7 +9,7 @@ extends RefCounted
 signal changed  # 준비 상태가 바뀌었다
 
 const SETTING := "cattris/ads/android/"
-const PLACEMENTS: Array[String] = ["gold2x", "free_gacha", "daily_can", "levelup2x", "revive"]
+const PLACEMENTS: Array[String] = ["gold2x", "daily_can", "levelup2x", "revive"]  # 무료 뽑기는 2026-12-04 광고 없이
 ## 구글 공개 테스트 단위(안드로이드 보상형) — 디버그 빌드는 늘 이것을 쓴다.
 const TEST_UNIT := "ca-app-pub-3940256099942544/5224354917"
 

@@ -312,6 +312,7 @@ var last_daily: String = ""  # date the daily first-run double-gold was claimed
 ## VIP (30일 이용권) — 판정은 Bm.vip_active(). 구독이 아니라 살 때마다 30일.
 var vip_until: String = ""  # 이용 마지막 날 (로컬 날짜, 이 날까지 포함). "" = 산 적 없음
 var vip_buys: int = 0  # VIP를 산 횟수 — 0이면 첫 결제 50% 할인
+var free_gacha_at: int = 0  # 마지막 무료 뽑기 시각 (유닉스 초) — 다음 무료 뽑기는 30분 뒤 (Bm.free_gacha_wait)
 var ad_counts: Dictionary = {}  # 오늘 받은 광고 보상 {"day": "2026-12-01", "<자리 id>": n}
 var iap_first: Array = []  # 첫 구매 보너스를 이미 받은 캔 팩 sku
 var starter_bought: bool = false
@@ -481,6 +482,7 @@ func reset_all() -> void:
 	# 결제 기록(vip_until · vip_buys · iap_first · starter_bought · install_day)은 남긴다 — 돈 주고 산 것이고,
 	# 지우면 첫 구매 2배·스타터를 초기화로 되풀이할 수 있다.
 	ad_counts = {}
+	free_gacha_at = 0
 	if starter_bought:
 		Bm.grant_starter_parts()
 	save_game()
@@ -757,7 +759,7 @@ func pickup_cat(week_offset := 0) -> String:
 ## 많이 부르면 남은 만큼으로 줄여서(그 장수 값만) 뽑는다.
 ## 반환: [{"cat": id, "fresh": 처음 나온 냥이인가, "grade_up": 이 캡슐로 단계가 올랐는가}, ...]
 ## 재화가 모자라거나 풀이 비면 빈 배열.
-## free = 값을 받지 않는다 (광고 보상 무료 뽑기 — `Bm.claim_free_gacha()`만 쓴다).
+## free = 값을 받지 않는다 (하루 3번 무료 뽑기 — `Bm.claim_free_gacha()`만 쓴다).
 func draw_cats(n: int, mode: int = GACHA_RANDOM, free := false) -> Array:
 	n = mini(clampi(n, 1, GACHA_MAX), gacha_capacity(mode))
 	if n <= 0:
@@ -1332,6 +1334,7 @@ func save_dict() -> Dictionary:
 		"vip_until": vip_until,
 		"vip_buys": vip_buys,
 		"ad_counts": ad_counts,
+		"free_gacha_at": free_gacha_at,
 		"iap_first": iap_first,
 		"starter_bought": starter_bought,
 		"install_day": install_day,
@@ -1484,6 +1487,7 @@ func load_game(path := save_path()) -> void:
 		var day0 := str(data.get("install_day", ""))
 		if day0 != "" and (install_day == "" or day0 < install_day):
 			install_day = day0
+		free_gacha_at = int(data.get("free_gacha_at", 0))
 		ad_counts = {}
 		var ads: Variant = data.get("ad_counts", {})
 		if ads is Dictionary:

@@ -56,6 +56,7 @@ func _reset() -> void:
 	GameState.cans = 37
 	GameState.vip_until = ""
 	GameState.ad_counts = {}
+	GameState.free_gacha_at = 0
 	GameState.iap_first = []
 	GameState.starter_bought = false
 	GameState.install_day = Time.get_date_string_from_system()
@@ -124,6 +125,12 @@ func _run() -> void:
 		await _shot(t, "shop_can", func(i: Node) -> void:
 				i._open_gacha()
 				i._set_gacha_tab(2))
+	# 무료 뽑기 30분 텀 — 한 번 뽑은 뒤 남은 시간
+	GameState.free_gacha_at = Bm.now() - 9 * 60 - 18
+	GameState.ad_counts = {"day": Bm.today(), "free_gacha": 1}
+	await _shot(t, "shop_wait", func(i: Node) -> void: i._open_gacha())
+	GameState.free_gacha_at = 0
+	GameState.ad_counts = {}
 	await _shot(t, "odds", func(i: Node) -> void:
 			i._open_gacha()
 			i._odds.open(0))

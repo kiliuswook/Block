@@ -314,8 +314,7 @@ func _test_title_menu() -> void:
 			_check(tag + ": vertical drag keeps the page", t._pager.page == t.TAB_SHOP)
 			# 알림 점.
 			_check(tag + ": badges", t.tab_badge("shop") == Bm.offered(Bm.DAILY_CAN)
-					and t.tab_badge("gacha") == (Bm.offered(Bm.FREE_GACHA)
-					and GameState.gacha_capacity(GameState.GACHA_RANDOM) > 0)
+					and t.tab_badge("gacha") == Bm.free_gacha_ready()
 					and not t.tab_badge("play"))
 			# 뒤로: 플레이 탭이 아니면 플레이로, 플레이면 종료 확인.
 			t._lobby_back()
