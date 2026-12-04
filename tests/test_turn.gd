@@ -14,6 +14,7 @@ func _ready() -> void:
 	await _test_block_turn()
 	await _test_place()
 	await _test_land_next()
+	await _test_land_grace()
 	await _test_idle_drop()
 	await _test_srs()
 	await _test_old_rotation()
@@ -139,6 +140,34 @@ func _test_land_next() -> void:
 	await _phys(10)
 	Input.action_release("move_right")
 	_check("land: cat stopped again", is_equal_approx(p.position.x, x0) and is_zero_approx(p.velocity.x))
+	await _drop(board)
+
+
+## 착지 뒤 냥이 여유 (2026-12-04 원더 A안): 블록이 박혀도 TURN_LAND_GRACE초 동안은 냥이 차례가
+## 이어지고 냥이가 움직인다. 그 뒤에 새 블록이 나온다.
+func _test_land_grace() -> void:
+	var board := await _board()
+	var p: Node2D = board.player
+	board.player.position.x = 0.5 * board.CELL  # 블록 아래에서 비킨다
+	board.piece_pos.x = board.COLS - 4
+	await _tap("soft_drop")
+	var t := 0.0
+	while not board.loose.is_empty() and t < 8.0 and board.playing:
+		await get_tree().physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+	_check("grace: the piece locked in", board.loose.is_empty() and board.playing)
+	_check("grace: still the cat's turn right after locking", board.cat_turn() and not board.block_turn())
+	var x0: float = p.position.x
+	Input.action_press("move_right")
+	await _phys(12)
+	Input.action_release("move_right")
+	_check("grace: the cat moves during the grace", p.position.x > x0 + 10.0)
+	var w := 12.0 / Engine.physics_ticks_per_second
+	while not board.block_turn() and w < 3.0 and board.playing:
+		await get_tree().physics_frame
+		w += 1.0 / Engine.physics_ticks_per_second
+	_check("grace: next piece after about %.1fs (%.2fs)" % [board.TURN_LAND_GRACE, w],
+			board.block_turn() and absf(w - board.TURN_LAND_GRACE) < 0.25)
 	await _drop(board)
 
 

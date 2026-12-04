@@ -52,7 +52,10 @@ const TURN_TIME_BASE := 6.0
 const TURN_TIME_RATE := 0.88
 const TURN_TIME_MIN := 1.8
 const TURN_FALL_RATE := 0.86
-const TURN_FALL_MIN := 0.07
+const TURN_FALL_MIN := 0.12  # 2026-12-04 원더: 0.07 → 0.12 (고속 단계에도 냥이가 움직일 시간)
+## 턴 규칙: 놓은 블록이 박히고(줄 지우기까지) 다음 블록이 나오기 전 냥이가 더 움직이는 시간 (초).
+## 깔릴 위험이 없는 시간이라 자리 잡기·머리 받기에 쓴다 (2026-12-04 원더, 0 = 없음).
+const TURN_LAND_GRACE := 0.6
 ## 블록 차례에 좌우를 누르고 있으면 이만큼 뒤부터 TURN_MOVE_REPEAT마다 한 칸씩 (초).
 const TURN_MOVE_DELAY := 0.2
 const TURN_MOVE_REPEAT := 0.08
@@ -186,6 +189,7 @@ var no_float := false
 ## 한 번에 한 블록. 그래서 블록 하나의 박자 = 머리 위 1초 + 그 블록이 떨어지는 시간이고,
 ## 낙하 속도(_fall_interval)가 시간·높이·LEVEL로 빨라지는 만큼 박자도 줄어든다.
 var await_spawn := false
+var land_grace_t := 0.0  # 턴 규칙: 블록이 박힌 뒤 흐른 냥이 여유 시간 (TURN_LAND_GRACE까지)
 ## 턴 규칙: 블록 차례 ↔ 냥이 차례 (main.gd가 세로 화면 + GameState.RULES_TURN일 때 켠다).
 ## 턴 규칙은 간편 규칙(simple) 위에 선다 — 낙하 키·대시 없음, 머리 받기 한 번에 깨기는 같다.
 var turn := false
@@ -333,6 +337,7 @@ func start_game() -> void:
 	revived = false
 	drop_t = 0.0
 	await_spawn = false
+	land_grace_t = 0.0
 	mode = GameState.mode as Mode
 	rows = PIT_ROWS
 	grid.clear()
@@ -456,7 +461,7 @@ func _process(delta: float) -> void:
 		if playing:
 			_step_loose(delta)
 		if simple:
-			_await_landing()
+			_await_landing(delta)
 	elif piece_type != "" and piece_state == PieceState.TRACKING:
 		# 매달린 블록은 화면 위 제자리를 지킨다 — 카메라가 솟는 만큼 같이 올라간다.
 		# (그대로 두면 판에 박힌 채 화면 아래로 흘러내려 "같이 내려오는" 것처럼 보인다.)
@@ -1065,16 +1070,20 @@ func _detach_piece() -> void:
 	if simple:
 		piece_type = ""  # 다음 블록은 이 블록이 닿은 뒤에 (_await_landing)
 		await_spawn = true
+		land_grace_t = 0.0
 		return
 	_spawn_piece()
 
 
 ## 간편 규칙: 떨어지는 블록이 하나도 없으면(전부 닿았으면) 곧바로 다음 블록을 낸다.
-func _await_landing() -> void:
+func _await_landing(delta: float = 0.0) -> void:
 	if not await_spawn or not playing or _shutter_on():
 		return
 	if turn and not loose.is_empty():
 		return  # 턴 규칙: 닿은 블록이 박히고 줄 지우기까지 끝난 뒤에 블록 차례
+	if turn and land_grace_t < TURN_LAND_GRACE:
+		land_grace_t += delta  # 턴 규칙: 박힌 뒤에도 TURN_LAND_GRACE초 더 냥이 차례
+		return
 	for e: Dictionary in loose:
 		if e.s == PieceState.FALLING:
 			return
