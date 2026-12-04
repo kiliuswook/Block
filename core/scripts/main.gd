@@ -1039,9 +1039,18 @@ func _process(_delta: float) -> void:
 	var phase := 1 if board.block_turn() else 0
 	if phase == _turn_phase:
 		return
-	# 차례가 바뀌는 순간 화면 전체 전환 연출 — 판의 첫 블록 차례, 피버·사망으로 멎는 때는 빼고.
+	# 차례가 바뀌는 순간 다음 차례 대상(블록·냥이)만 밝게 남기는 집중 연출 (turn_wipe.gd)
+	# — 판의 첫 블록 차례, 피버·사망으로 멎는 때는 빼고.
 	if _turn_phase != -1 and board.playing and not board.fever_on() and turn_wipe:
-		turn_wipe.play(phase == 1, board.piece_type)
+		var sc: float = board.get_global_transform_with_canvas().get_scale().x
+		if phase == 1:
+			turn_wipe.play(func() -> Vector2:
+				return board.get_global_transform_with_canvas() * board.piece_center(),
+				board.CELL * 1.9 * sc)
+		elif board.player:
+			turn_wipe.play(func() -> Vector2:
+				return board.get_global_transform_with_canvas() * board.player.position,
+				board.CELL * 1.5 * sc)
 	_turn_phase = phase
 	_layout_touch(_touch_dy)
 

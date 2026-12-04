@@ -1,10 +1,10 @@
 extends Node
-## 턴 규칙 차례 전환 연출(turn_wipe.gd) 캡처 — 1080×1920 스테이지 모드에서
+## 턴 규칙 차례 전환 집중 연출(turn_wipe.gd) 캡처 — 1080×1920 스테이지 모드에서
 ## 블록 → 냥이 차례(바로 내리기 직후)와 냥이 → 블록 차례(새 블록이 나온 직후)를 세 순간씩.
 ## 실행: godot --path . res://tests/turn_wipe_shots.tscn → .tmp_shots/turn/turn_wipe_sheet.png
 
 const OUT := "E:/WonderWheel/Games/CatTris/dev/.tmp_shots/turn"
-const MOMENTS := [0.04, 0.25, 0.5]
+const MOMENTS := [0.06, 0.2, 0.4]
 
 
 func _ready() -> void:
