@@ -4,7 +4,7 @@
 |---|---|
 | 최종 수정일 | 2026-12-05 |
 | 게임 버전 | 0.1.0 (빌드 2) |
-| 상태 | 플레이: 앱 생성, 결제 상품 8개 활성화, 스토어 글·스크린샷·그래픽·카테고리·앱 콘텐츠 선언·콘텐츠 등급 입력, 공개 테스트 0.1.0 (2)(한국) **2026-12-05 Google 검토 제출**(보통 7일 안). iOS: 번들 ID·배포 프로파일 만듦, Xcode 내보내기 프리셋·Codemagic 워크플로 준비, ASC 앱·빌드 남음 |
+| 상태 | 플레이: 앱 생성, 결제 상품 8개 활성화, 스토어 글·스크린샷·그래픽·카테고리·앱 콘텐츠 선언·콘텐츠 등급 입력, 공개 테스트 0.1.0 (2)(한국) **2026-12-05 Google 검토 제출**(보통 7일 안). iOS: ASC 앱 캣트리스(6843327708), TestFlight 0.1.0 (4) 내부 테스트 배포(2026-12-05) |
 
 원더 요청(2026-12-05): 구글 플레이·앱스토어 업로드, 결제까지 넣어 **공개 테스트**로. 이름은 `캣트리스`.
 
@@ -90,13 +90,16 @@
 |---|---|
 | 번들 ID | `com.wonderwheel.cattris` (2026-12-05 API 로 등록, 이름 CatTris) |
 | 배포 프로파일 | `CatTris App Store` (팀 배포 인증서 wonderwheel_distribution) |
-| ASC 앱 | 아직 없음 — 크롬 ASC 로그인이 필요하다 |
+| ASC 앱 | `캣트리스` (Apple ID 6843327708, SKU `cattris-ios`, 기본 언어 한국어, 2026-12-05 크롬으로 만듦) |
+| Codemagic 앱 | `Block` (kiliuswook/Block, 개인 계정), 워크플로 `ios-testflight`, 프로파일 참조 이름 `cattris_app_store` |
 | 빌드 | `codemagic.yaml` 의 `ios-testflight`: Mac 에서 Godot 4.6.3 과 iOS 템플릿을 받아 프리셋 `iOS`(export_project_only)로 Xcode 프로젝트를 내보내고 `xcode-project build-ipa` 로 IPA → TestFlight. 빌드 번호는 Codemagic 값 |
-| 최소 iOS | 14.0 |
+| 최소 iOS | 15.0 (Xcode 27 은 15 미만 배포 대상을 거절한다, 2026-12-05) |
 | 표시 이름 | 지금 `Cat-Tris`(프로젝트 이름). 한국어 이름을 쓰려면 `config/name_localized` 를 넣어야 하는데 PC 창 제목도 바뀌어 보류 |
 
 - iOS 에는 광고(AdMob iOS 꺼짐, `admob/general/ios/enabled=false`)와 결제(StoreKit 없음)가 없다. 릴리스 빌드에서는 플러그인이 없으면 광고·결제 버튼이 숨는다.
 - 계정 화면의 구글·애플 버튼은 네이티브 로그인 플러그인(`CatTrisAuth`)이 없어 누르면 "준비 중"이다(안드로이드도 같다).
+- 첫 TestFlight 업로드: 2026-12-05 Codemagic 빌드 4번(커밋 aeaaac7) → 0.1.0 (4) 처리 완료(VALID), 내부 테스트 그룹 `내부 테스트`(모든 빌드 자동, 팀 사용자 원더 계정) 만듦. IPA 는 `build/ios/ipa/cattris.ipa`(yaml artifacts 경로). 빌드 1~3 실패 원인: Xcode 27 최소 iOS 15, artifacts 경로 오타.
+- iOS 프리셋은 AdMob iOS 라이브러리(`addons/admob/ios/*`)를 빼고 내보낸다(광고 꺼짐). Godot 가 Info.plist 에 `ITSAppUsesNonExemptEncryption=false` 를 스스로 넣으므로 따로 넣지 않는다(넣으면 키가 겹친다).
 - PC(윈도우)에서도 iOS 템플릿으로 Xcode 프로젝트 내보내기가 된다(`--export-release "iOS" build/ios/cattris.xcodeproj`, 2026-12-05 확인). IPA 는 Mac 에서만.
 
 ## 7. 남은 일
@@ -104,4 +107,4 @@
 - 플레이 공개 테스트 트랙 재개 검토 결과 확인(제출 2026-12-05), 통과 뒤 스토어 페이지·참여 링크 확인
 - AdMob 앱을 스토어에 연결, `app-ads.txt`
 - 구글 로그인 OAuth 앱 프로덕션 게시, 안드로이드 OAuth 클라이언트(업로드 키·앱 서명 키 SHA-1)
-- iOS: Codemagic 에서 Godot iOS 빌드 → TestFlight, StoreKit 결제, Apple 로그인
+- iOS: StoreKit 결제, Apple 로그인, 표시 이름 한국어, 심사용 등록정보(store/appstore/)
