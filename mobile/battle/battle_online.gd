@@ -81,6 +81,8 @@ func begin(match_node: Node, info: Dictionary, sig: RefCounted = null) -> void:
 	add_child(net)
 	net.received.connect(_on_received)
 	net.all_connected.connect(_on_all_connected)
+	net.fetch_ice = not match_id.begins_with("test-")  # 진짜 판만 TURN 계정을 받는다
+	net.relay_only = Engine.has_meta("battle_relay_only")  # 시험: TURN 길만
 	var ok: bool = humans > 1 and net.begin(my_seat, humans, sig)
 	if not ok:
 		# WebRTC 를 못 쓴다 · 혼자 잡힌 판 — 다른 사람은 다 놓고 내가 방장으로 AI 와 치른다.

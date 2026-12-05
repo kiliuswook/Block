@@ -54,6 +54,28 @@ static func signal_send(match_id: String, to: int, kind: String, payload: String
 			{"p_match": match_id, "p_to": to, "p_kind": kind, "p_payload": payload}))
 
 
+## 이번 판에 쓸 TURN(·STUN) 목록 — 서버 함수 turn-credentials(Cloudflare TURN, 10분짜리 계정).
+## WebRTC iceServers 모양 [{"urls": [...], "username", "credential"}, ...]. 실패면 [] (STUN 만으로).
+static func ice_servers() -> Array:
+	if not await Cloud.ensure_auth():
+		return []
+	var res := await Cloud._api(HTTPClient.METHOD_POST, "/functions/v1/turn-credentials", "{}")
+	var d: Variant = res.get("data")
+	if not _ok(res) or not (d is Dictionary) or not ((d as Dictionary).get("iceServers") is Array):
+		return []
+	var out: Array = []
+	for v: Variant in d.iceServers:
+		if not (v is Dictionary) or not v.has("urls"):
+			continue
+		var urls: Variant = v.urls
+		var e := {"urls": urls if urls is Array else [str(urls)]}
+		if v.has("username"):
+			e["username"] = str(v.username)
+			e["credential"] = str(v.get("credential", ""))
+		out.append(e)
+	return out
+
+
 ## [{id, from_seat, kind, payload}, ...]
 static func signal_poll(match_id: String, after: int) -> Array:
 	var res := await _call("battle_signal_poll", {"p_match": match_id, "p_after": after})

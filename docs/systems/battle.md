@@ -4,7 +4,7 @@
 |---|---|
 | 최종 수정일 | 2026-12-05 |
 | 게임 버전 | 0.1.0 |
-| 상태 | **3단계(실매칭 + WebRTC 4인) 코드 구현 · PC 다중 실행으로 연결 확인**. 서버 SQL(`schema.sql` 대전 두 절)은 **대시보드 실행 전** — 실행 전에는 늘 오프라인(나 + AI 3명). TURN 없음(STUN 만), 실기기 확인 전 |
+| 상태 | **3단계(실매칭 + WebRTC 4인) 운영 서버 적용**(2026-12-05): 대전 SQL 을 운영 Supabase `cattris` 에 실행, PC Godot 2개로 운영 서버 실매칭 한 판 끝까지 확인. TURN = Cloudflare(서버 함수 `turn-credentials` 배포, **키 시크릿 넣기 전** — 그동안 STUN 만). 실기기 확인 전 |
 | 플랫폼 | 모바일 세로만. PC(가로)는 대전이 없다 |
 | 코드 | `mobile/battle/` (전부 class_name 없음 — preload) |
 | 회귀 테스트 | `res://tests/test_battle.tscn` → `ALL TESTS PASSED` (검사기·온라인 판·WebRTC 메시 포함) · 대전 보상 냥이 `res://tests/test_battle_cats.tscn` (10절) |
@@ -149,9 +149,9 @@ AI 자리: 닉네임 `AI 냥이 NN`, 냥이는 출시된 디자인 냥이 중 �
 | `end` | 방장 | `r: {id: 순위}` — 판 끝, 마지막 순위 |
 | `quit` | 누구나 | 스스로 나감(⏸ → `타이틀로`, 앱 끄기) |
 
-## 7. 서버 (SQL — 대시보드 실행 전)
+## 7. 서버 (SQL — 운영 Supabase 에 실행함, 2026-12-05)
 
-`server/supabase/schema.sql` 의 두 절: "4인 대전 트로피"(253줄~) · "4인 대전 실매칭 + WebRTC 연결 중개"(513줄~끝). **둘 다 대시보드에서 아직 실행하지 않았다.** 로컬 Postgres 16 에서 실행·호출 확인함(2026-12-05). 표는 모두 쓰기 정책이 없어 클라이언트는 아래 함수(security definer)로만 쓴다.
+`server/supabase/schema.sql` 의 두 절: "4인 대전 트로피"(253줄~) · "4인 대전 실매칭 + WebRTC 연결 중개"(513줄~끝). 2026-12-05 운영 프로젝트 `cattris` 에 한 트랜잭션으로 실행했다(그 전 로컬 Postgres 16 에서 확인). 운영에서 PC 두 대 몫(익명 계정 2개)으로 한 판을 끝까지 치러 과반 결과·트로피 반영을 봤고, 시험 계정·판은 지웠다. 표는 모두 쓰기 정책이 없어 클라이언트는 아래 함수(security definer)로만 쓴다.
 
 | 표·함수 | 내용 |
 |---|---|
@@ -179,7 +179,8 @@ AI 자리: 닉네임 `AI 냥이 NN`, 냥이는 출시된 디자인 냥이 중 �
 
 ### 8.3 연결과 판 진행 (`battle_net.gd`, `battle_signal.gd`, `battle_online.gd`)
 
-- **메시:** 사람끼리 모두 WebRTC 로 직접 잇는다(`WebRTCMultiplayerPeer` mesh, peer id = 자리 + 1, 낮은 자리가 제안). 확장 `addons/webrtc_native`(webrtc-native 1.2.2). STUN = 구글 공개 두 개, **TURN 은 빈 자리**(`battle_net.gd` `TURN`).
+- **메시:** 사람끼리 모두 WebRTC 로 직접 잇는다(`WebRTCMultiplayerPeer` mesh, peer id = 자리 + 1, 낮은 자리가 제안). 확장 `addons/webrtc_native`(webrtc-native 1.2.2). STUN = 구글 공개 두 개.
+- **TURN (Cloudflare Realtime TURN, 원더 결정 2026-12-05):** 판 연결 직전에 서버 함수 `turn-credentials`(Supabase Edge Function, `server/supabase/functions/turn-credentials/index.ts`)를 불러 10분짜리 TURN 계정을 받는다(`battle_server.ice_servers()`, 3초까지 기다림 `ICE_WAIT`). 함수는 로그인한 계정(익명 포함)만 받고(anon 키만이면 401), Cloudflare 키는 Supabase 시크릿 `CF_TURN_KEY_ID`·`CF_TURN_KEY_API_TOKEN` 에만 둔다(없으면 503). 못 받으면 STUN 만으로 잇는다. 시험 옵션 `relay_only`(relay 후보만 주고받기)로 TURN 길만 쓰게 할 수 있다(`tests/battle_net_peer.gd --online --relay`).
 - **연결 정보 전달:** Supabase Realtime 채널 대신 RPC 폴링(`battle_signal_send/poll`, 0.3초마다, 다 이어진 뒤 4초 더 받고 멈춤). 판 데이터는 서버를 거치지 않는다.
 - **방장:** 남아 있는 사람 중 자리 번호가 가장 낮은 사람. 방장이 판 시계(`clk`)·AI 자리(직접 돌려서 흐름을 `p` 붙여 보냄)·탈락 순위(`rank`)·판 끝(`end`)을 맡는다. 나머지는 방장 값을 따른다(`battle_match.follower`).
 - **시작:** 10초(`CONNECT_WAIT`) 안에 못 이어진 사람은 빼고 시작(그 사람은 탈락 처리). 방장의 `go` 를 16초(`GO_WAIT`) 못 받으면 방장을 다시 고른다.
@@ -200,6 +201,7 @@ Godot 를 사람 수만큼 띄워(headless, APPDATA 격리) 서버 대신 빈 �
 
 - 기본: 사람 3 + AI 1, 1번이 10초에 가짜 방해 줄(놓음 없이 4줄) · 2번이 18초에 그냥 꺼짐 · 0번(방장)이 28초에 꺼짐(시험 손이 단순해 40초쯤이면 다 떨어지므로 일찍).
 - `--humans 2 --ai 2 --plain`: 끊김·가짜 공격 없이.
+- 운영 서버로: `godot --headless --path . res://tests/battle_net_peer.tscn -- --online [--relay] --out=<파일>` 을 APPDATA 를 따로 줘서 둘 띄운다. 익명 계정이 새로 생기니 끝나면 그 계정·판을 지운다.
 
 ## 9. 파일
 
@@ -222,7 +224,8 @@ Godot 를 사람 수만큼 띄워(headless, APPDATA 격리) 서버 대신 빈 �
 | `mobile/battle/battle_verify.gd` | 받는 쪽 검사 (8.4절) |
 | `mobile/battle/battle_server.gd` | 서버 함수 부르기 (매칭·연결 정보·결과·트로피) |
 | `addons/webrtc_native/` | WebRTC GDExtension (webrtc-native 1.2.2) |
-| `tests/battle_net_peer.gd` · `tools/battle_net_test.py` | PC 실연결 시험 (8.6절) |
+| `tests/battle_net_peer.gd` · `tools/battle_net_test.py` | PC 실연결 시험 (8.6절, `--online` 이면 운영 서버로 매칭) |
+| `server/supabase/functions/turn-credentials/index.ts` | TURN 계정 서버 함수 (Cloudflare) |
 | `mobile/battle/trophy_store.gd` | 기기 트로피 저장 + 주간 카드 기록(`[week]`) |
 | `mobile/battle/battle_reward.gd` | 대전 보상 냥이 카드 (판 순위 · 주 상한 · 주 끝 등급 정산, 10절) |
 | `core/autoload/game_state.gd` | (공용) `BATTLE_CATS` · `battle_cat()` · 뽑기 풀에서 빼기 · 픽업 순서 나누기 (10절) |

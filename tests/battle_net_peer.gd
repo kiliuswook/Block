@@ -7,6 +7,7 @@ extends Node
 ## 실행: python tools/battle_net_test.py (사람 셋 + 중간에 하나 끊기 + 방장 끊기)
 ##   godot --headless --path . res://tests/battle_net_peer.tscn -- --seat=0 --humans=3 --ai=1
 ##       --dir=<빈 폴더> --seed=4242 --out=<파일> [--fake-attack=30] [--quit-at=60]
+##   진짜 서버로: -- --online [--relay] --out=<파일>  (익명 계정을 새로 만든다 — 시험 뒤 지울 것)
 ## class_name 없음.
 
 const MATCHMAKER := preload("res://mobile/battle/matchmaker.gd")
@@ -19,6 +20,7 @@ var dir := ""
 var seed_value := 4242
 var out := ""
 var fake_attack := -1.0  # 이 초에 가짜 방해 줄을 한 번 보낸다 (받는 쪽이 버려야 한다)
+var online_real := false  # --online: 진짜 서버(Supabase)로 매칭·연결 (익명 계정을 새로 만든다)
 var quit_at := -1.0  # 이 초에 프로세스를 그냥 끈다 (끊김 흉내 — "quit" 도 안 보낸다)
 var _t := 0.0
 var _w := 0.0
@@ -46,6 +48,13 @@ func _ready() -> void:
 			fake_attack = v.to_float()
 		elif a.begins_with("--quit-at="):
 			quit_at = v.to_float()
+		elif a == "--online":
+			online_real = true
+		elif a == "--relay":
+			Engine.set_meta("battle_relay_only", true)  # TURN 길만 (battle_net relay_only)
+	if online_real:
+		_match_real.call_deferred()
+		return
 	var ids: Array = []
 	var names: Array = []
 	var cats: Array = []
@@ -65,6 +74,23 @@ func _ready() -> void:
 	# 대전 판을 따로 띄우고 지금 장면으로 삼는다 — 이 노드는 그대로 남아 판을 지켜본다
 	# (change_scene_to_file 은 지금 장면인 이 노드를 지워 버린다).
 	_open.call_deferred()
+
+
+## 진짜 서버로 매칭 — 대기열에 들어가 판이 잡히면 그 판으로 간다.
+func _match_real() -> void:
+	if not await Cloud.ensure_auth():
+		print("PEER no auth")
+		get_tree().quit(2)
+		return
+	GameState.nickname = "test-peer"
+	var mm: Node = MATCHMAKER.new()
+	add_child(mm)
+	mm.matched.connect(func(setup: Dictionary) -> void:
+		print("PEER matched online=", setup.has("net"), " ", JSON.stringify(setup.get("net", {})))
+		Engine.set_meta("battle_setup", setup)
+		_open())
+	mm.start()
+	print("PEER uid=", Cloud.uid, " online=", mm.online)
 
 
 func _open() -> void:
@@ -103,7 +129,7 @@ func _process(delta: float) -> void:
 		if _end_t < 0.0:
 			_end_t = 0.0
 		_end_t += delta
-		if _end_t > 3.0:
+		if _end_t > (25.0 if online_real else 3.0):  # 진짜 서버면 결과가 정해질 시간을 준다
 			_write(m, "done")
 			get_tree().quit()
 	if _t > 420.0:
