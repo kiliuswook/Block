@@ -657,6 +657,9 @@ func _http(method: HTTPClient.Method, url: String, body: String,
 		headers: PackedStringArray) -> Dictionary:
 	var req := HTTPRequest.new()
 	req.timeout = TIMEOUT
+	# 웹은 브라우저가 이미 압축을 풀어 준다 — 엔진이 한 번 더 풀려다 실패해 응답이 비는 것을 막는다
+	# (큰 응답만 gzip 으로 와서 대전 판 정보 등이 사라졌다, 2026-12-05).
+	req.accept_gzip = not OS.has_feature("web")
 	add_child(req)
 	var err := req.request(url, headers, method, body)
 	if err != OK:

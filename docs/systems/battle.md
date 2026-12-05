@@ -181,6 +181,7 @@ AI 자리: 닉네임 `AI 냥이 NN`, 냥이는 출시된 디자인 냥이 중 �
 
 - **메시:** 사람끼리 모두 WebRTC 로 직접 잇는다(`WebRTCMultiplayerPeer` mesh, peer id = 자리 + 1, 낮은 자리가 제안). 확장 `addons/webrtc_native`(webrtc-native 1.2.2). STUN = 구글 공개 두 개.
 - **TURN (Cloudflare Realtime TURN, 원더 결정 2026-12-05):** 판 연결 직전에 서버 함수 `turn-credentials`(Supabase Edge Function, `server/supabase/functions/turn-credentials/index.ts`)를 불러 10분짜리 TURN 계정을 받는다(`battle_server.ice_servers()`, 3초까지 기다림 `ICE_WAIT`). 함수는 로그인한 계정(익명 포함)만 받고(anon 키만이면 401), Cloudflare 키는 Supabase 시크릿 `CF_TURN_KEY_ID`·`CF_TURN_KEY_API_TOKEN` 에만 둔다(없으면 503). 못 받으면 STUN 만으로 잇는다. 시험 옵션 `relay_only`(relay 후보만 주고받기)로 TURN 길만 쓰게 할 수 있다(`tests/battle_net_peer.gd --online --relay`).
+- **웹(m/):** 웹 빌드는 GDExtension 을 못 쓰므로 브라우저 WebRTC 를 그대로 쓴다. 그래서 웹 내보내기 두 개(Web·WebMobile)는 `addons/webrtc_native/*` 를 뺀다(`export_presets.cfg`). 웹에서는 서버 요청의 `accept_gzip` 을 끈다(`cloud.gd _http`) — 브라우저가 이미 푼 gzip 응답을 엔진이 한 번 더 풀다 빈 응답이 되어, 매칭이 되고도 판 정보를 잃고 AI 판으로 빠지던 문제(2026-12-05 고침). 웹끼리·웹↔PC(Godot) 연결을 운영 서버로 확인했다(2026-12-05).
 - **연결 정보 전달:** Supabase Realtime 채널 대신 RPC 폴링(`battle_signal_send/poll`, 0.3초마다, 다 이어진 뒤 4초 더 받고 멈춤). 판 데이터는 서버를 거치지 않는다.
 - **방장:** 남아 있는 사람 중 자리 번호가 가장 낮은 사람. 방장이 판 시계(`clk`)·AI 자리(직접 돌려서 흐름을 `p` 붙여 보냄)·탈락 순위(`rank`)·판 끝(`end`)을 맡는다. 나머지는 방장 값을 따른다(`battle_match.follower`).
 - **시작:** 10초(`CONNECT_WAIT`) 안에 못 이어진 사람은 빼고 시작(그 사람은 탈락 처리). 방장의 `go` 를 16초(`GO_WAIT`) 못 받으면 방장을 다시 고른다.
