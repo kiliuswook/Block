@@ -17,8 +17,8 @@ const SCENE := "res://mobile/battle/battle_main.tscn"
 
 const BAR_H := 118.0
 const SIDE := 24.0  # 화면 양옆 여백
-const MINI_W := 250.0  # 오른쪽 상대 미니 판 폭
-const MINI_GAP := 14.0
+const MINI_W := 236.0  # 오른쪽 상대 미니 판 폭 (흰 면 — 블록 테는 바깥으로 더 나간다)
+const MINI_GAP := 16.0  # 미니 판 테와 테 사이 (2026-12-05: 테가 서로 겹치던 것을 띄움)
 const METER_W := 24.0  # 받을 방해 줄 막대
 
 var battle: Node  # battle_match.gd
@@ -77,15 +77,23 @@ func _layout_portrait() -> void:
 ## 내 우물 자리 · 카메라 배율을 정한다 (판을 열기 전에도 불린다).
 func _battle_well() -> void:
 	var vp := get_viewport_rect().size
-	var top := _safe.x + 12.0 + BAR_H + 14.0
+	var rim := UiKit.card_rim()
+	var top := _bar_rect().end.y + rim[3] + 16.0
 	var deck_top := vp.y - _deck_h
 	var left := SIDE + METER_W + 10.0
-	var right := vp.x - SIDE - MINI_W - 18.0
+	var right := vp.x - SIDE - rim[2] - MINI_W - rim[0] - 14.0
 	var z := (right - left) / (EscapeBoard.COLS * EscapeBoard.CELL)
 	board.portrait_zoom = z
 	board.portrait_top = top
 	board.cam_x = (vp.x / 2.0 - left) / z
 	_well = Rect2(left, top, right - left, deck_top - top)
+
+
+## 위 바 자리 — 블록 테가 화면 위·옆 끝에 잘리지 않게 테 두께만큼 안으로 (2026-12-05).
+func _bar_rect() -> Rect2:
+	var vp := get_viewport_rect().size
+	var rim := UiKit.card_rim()
+	return Rect2(SIDE + rim[0], _safe.x + 12.0 + rim[1], vp.x - SIDE * 2.0 - rim[0] - rim[2], BAR_H)
 
 
 func _layout_battle() -> void:
@@ -94,7 +102,7 @@ func _layout_battle() -> void:
 	if board.cam:
 		board.cam.position.x = board.cam_x
 	var vp := get_viewport_rect().size
-	var bar := Rect2(SIDE, _safe.x + 12.0, vp.x - SIDE * 2.0, BAR_H)
+	var bar := _bar_rect()
 	var menu := $TouchControls.get_node_or_null("MenuButton") as Control
 	if menu != null:
 		menu.position = Vector2(bar.position.x + 14.0, bar.get_center().y - menu.size.y / 2.0)
@@ -119,16 +127,19 @@ func _layout_battle() -> void:
 	bhud.next_rect = nr
 	bhud.row_px = EscapeBoard.CELL * board.portrait_zoom
 	bhud.meter = Rect2(SIDE, _well.position.y, METER_W, _well.size.y - 8.0)
-	var col_x := vp.x - SIDE - MINI_W
-	var col_top := bar.end.y + 14.0
-	var mh := (vp.y - _deck_h - 14.0 - col_top - MINI_GAP * 2.0) / 3.0
+	# 미니 판 셋: 블록 테(위 귀·아래 입술·옆 테)까지 넣어 서로·화면 끝·덱에 닿지 않게 쌓는다.
+	var rim := UiKit.card_rim()
+	var col_x := vp.x - SIDE - rim[2] - MINI_W
+	var col_top := bar.end.y + rim[3] + 16.0 + rim[1]
+	var pitch_pad := rim[3] + MINI_GAP + rim[1]
+	var mh := (vp.y - _deck_h - 14.0 - rim[3] - col_top - pitch_pad * 2.0) / 3.0
 	for i in minis.size():
 		var m: Control = minis[i]
-		m.position = Vector2(col_x, col_top + i * (mh + MINI_GAP))
+		m.position = Vector2(col_x, col_top + i * (mh + pitch_pad))
 		m.size = Vector2(MINI_W, mh)
-	if spectate != null:
-		spectate.position = _well.position
-		spectate.size = _well.size - Vector2(0.0, 8.0)
+	if spectate != null:  # 관전 판도 블록 테가 미니 판 · 덱에 닿지 않게 테 두께만큼 안으로
+		spectate.position = _well.position + Vector2(rim[0], rim[1])
+		spectate.size = _well.size - Vector2(rim[0] + rim[2], rim[1] + rim[3] + 8.0)
 	if watch_btn != null:
 		watch_btn.size = Vector2(300.0, 100.0)
 		watch_btn.position = Vector2(_well.get_center().x - 150.0, _well.end.y - 130.0)

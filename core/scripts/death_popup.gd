@@ -97,7 +97,9 @@ func _ready() -> void:
 	var vp := get_viewport_rect().size
 	if vp.y > vp.x:
 		# 세로 화면은 PC 크기 카드를 통째로 키운다 (폰에서 글자·버튼이 작아진다).
-		var k := minf((vp.x - 64.0) / 850.0, 1.3)
+		# 2026-12-05: 블록 판의 노란 테가 카드 바깥으로 나가니 양옆 70 px 씩 남긴다 (예전 32 — 테가 화면 밖에 잘렸다).
+		var k := minf((vp.x - 140.0) / 850.0, 1.3)
+		box.content_margin_bottom = 44.0  # 버튼 아래 두께가 판 입술에 닿지 않게
 		# (컨테이너는 자식의 scale을 1로 되돌리므로 카드가 아니라 컨테이너를 키운다.)
 		center.scale = Vector2(k, k)
 		_up = true
@@ -185,7 +187,7 @@ func _ready() -> void:
 		if visible:
 			_refresh_bm())
 
-	v.add_child(_spacer(6.0))
+	v.add_child(_spacer(26.0 if _up else 6.0))  # 세로: 버튼 돌기가 경험치 줄에 닿지 않게 (2026-12-05)
 
 	var btns := HBoxContainer.new()
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -611,7 +613,7 @@ func _open_levelup() -> void:
 	_lvup_face.size = card
 	if vp.y > vp.x:
 		_lvup_face.pivot_offset = card / 2.0
-		_lvup_face.scale = Vector2.ONE * minf((vp.x - 64.0) / card.x, 1.3)
+		_lvup_face.scale = Vector2.ONE * minf((vp.x - 140.0) / card.x, 1.3)
 	var ok: Button = _lvup.get_meta("ok")
 	ok.position = Vector2((card.x - ok.size.x) / 2.0, card.y - 30.0 - ok.size.y)
 	_lvup.visible = true

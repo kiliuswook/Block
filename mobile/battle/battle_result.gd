@@ -9,7 +9,7 @@ signal lobby_pressed()
 signal again_pressed()
 
 const CARD_W := 900.0
-const CARD_H := 1240.0
+const CARD_H := 1300.0  # 2026-12-05: 트로피 칸 ↔ 버튼 돌기 사이 70 px (예전엔 돌기가 칸에 닿았다)
 
 var rows: Array = []  # Feed 순위 순
 var my_rank := 4
@@ -68,7 +68,7 @@ func _layout() -> void:
 	var s := _scale()
 	var bw := (CARD_W - 120.0) / 2.0 * s
 	var bh := 130.0 * s
-	var y := c.end.y - 60.0 * s - bh
+	var y := c.end.y - 50.0 * s - bh
 	_lobby.position = Vector2(c.position.x + 40.0 * s, y)
 	_lobby.size = Vector2(bw, bh)
 	_again.position = Vector2(c.end.x - 40.0 * s - bw, y)

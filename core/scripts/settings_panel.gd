@@ -504,7 +504,8 @@ func _build_pause() -> void:
 func _layout_pause() -> void:
 	var b := Vector2(380.0, 104.0) if vh > vw else Vector2(250.0, 68.0)
 	var th := 80.0 if vh > vw else 60.0
-	_pause_title.position = Vector2(0.0, vh / 2.0 - 30.0 - th)
+	# 세로: 제목과 버튼 돌기 사이를 띄운다 (2026-12-05 — 돌기가 제목 글자에 닿았다)
+	_pause_title.position = Vector2(0.0, vh / 2.0 - (70.0 if vh > vw else 30.0) - th)
 	_pause_title.size = Vector2(vw, th)
 	_pause_quit.size = b
 	_pause_quit.position = Vector2(vw / 2.0 - b.x - 10.0, vh / 2.0 - 10.0)
@@ -514,6 +515,8 @@ func _layout_pause() -> void:
 	_pause_touch.size = Vector2(b.x * 2.0 + 20.0, 92.0)
 	# 블록 스킨: 아래 버튼 돌기가 윗줄 버튼 아래 두께에 박히지 않게 틈을 더 둔다 (2026-12-04)
 	var gap := 14.0 + (22.0 if UiKit.jelly_on() and UiKit.skin_opt("studs") else 0.0)
+	if vh > vw:
+		gap += 18.0  # 2026-12-05: 여유 있게
 	_pause_touch.position = Vector2(vw / 2.0 - b.x - 10.0, vh / 2.0 + b.y + gap)
 
 

@@ -798,9 +798,14 @@ func _build_gacha() -> void:
 				_set_gacha_tab(i))
 			_gacha.add_child(tab)
 			_gacha_tabs.append(tab)
-		top += SHOP_TAB_H + 16.0
-		var room := vh - sa.y - top - 40.0
-		var s := minf((vw - PAGE_MARGIN * 2.0) / SHOP_COL.x, room / SHOP_COL.y)
+		# 2026-12-05: 블록 판의 귀·노란 테(위 34 · 아래 25, 열 배율만큼 커진다)가 탭과 아래 탭 바에
+		# 닿지 않게 그만큼 더 띄운다.
+		var rim := UiKit.card_rim()
+		var room := vh - sa.y - top - SHOP_TAB_H - 40.0 - 40.0
+		var s := minf((vw - PAGE_MARGIN * 2.0 - (rim[0] + rim[2]) * 1.6) / SHOP_COL.x,
+				(room - (rim[1] + rim[3]) * 1.6) / SHOP_COL.y)
+		top += SHOP_TAB_H + 50.0 + rim[1] * s
+		room = vh - sa.y - top - 40.0 - rim[3] * s
 		# 길쭉한 폰은 높이가 남는다 — 탭과 카드를 같이 내려 뽑기 버튼이 엄지 가까이 온다.
 		var drop := maxf(0.0, room - SHOP_COL.y * s) * 0.45
 		top += drop
@@ -946,7 +951,7 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	var draw_b := Button.new()
 	draw_b.position = Vector2(SHOP_PAD, SHOP_DRAW_Y)
 	if UiKit.jelly_on() and UiKit.skin_opt("studs"):
-		draw_b.position.y += 12.0  # 블록 스킨: 돌기가 스테퍼 아래 두께에 박히지 않게 (2026-12-04)
+		draw_b.position.y += 30.0  # 블록 스킨: 돌기가 스테퍼 아래 두께에 박히지 않게 (2026-12-04, 12-05 12 → 30)
 	draw_b.size = Vector2(SHOP_COL.x - SHOP_PAD * 2.0, 84.0)
 	_style_draw_btn(draw_b, false)
 	draw_b.text = ""
@@ -2823,6 +2828,8 @@ func _page_drop() -> float:
 
 
 ## 흰 본문 자리 (탭 아래) — 피그마 1822×792, 화면 가운데.
+## 세로: 단계 버튼 줄 아래 ↔ `전체 캐릭터` 머리줄 사이 (2026-12-05 24 → 46, 버튼 입술이 머리줄에 닿았다).
+const CHAR_STAGE_FOOT_V := 46.0
 func _char_body_rect() -> Rect2:
 	var top := PAGE_HEAD_H + _page_drop() + CHAR_TAB_H
 	var w := minf(CHAR_BODY_W, vw - 40.0)
@@ -2836,7 +2843,7 @@ func _char_left_rect(tab := -1) -> Rect2:
 	var b := _char_body_rect()
 	if vh > vw:
 		var h := CHAR_MINE_H_V if tab == 1 else minf(b.size.y * 0.52,
-				CHAR_PAD + CHAR_PLATE_V + 16.0 + CHAR_STAGE_H_V + 24.0)
+				CHAR_PAD + CHAR_PLATE_V + 16.0 + CHAR_STAGE_H_V + CHAR_STAGE_FOOT_V)
 		return Rect2(Vector2.ZERO, Vector2(b.size.x, minf(h, b.size.y * 0.67)))
 	var w := CHAR_LEFT_W * b.size.x / CHAR_BODY_W if tab == 1 else CHAR_SIDE_W
 	return Rect2(Vector2.ZERO, Vector2(w, b.size.y))
@@ -2858,7 +2865,7 @@ func _char_detail_layout() -> Dictionary:
 	var stages: Array[Rect2] = []
 	if vh > vw:
 		var inner := size.x - CHAR_PAD * 2.0
-		var ph := size.y - CHAR_PAD - 16.0 - CHAR_STAGE_H_V - 24.0
+		var ph := size.y - CHAR_PAD - 16.0 - CHAR_STAGE_H_V - CHAR_STAGE_FOOT_V
 		var pw := minf(ph, inner * 0.54)
 		var plate := Rect2(CHAR_PAD, CHAR_PAD, pw, ph)
 		var ix := plate.end.x + 30.0
@@ -2868,8 +2875,8 @@ func _char_detail_layout() -> Dictionary:
 			stages.append(Rect2(CHAR_PAD + i * (sw + gap), plate.end.y + 16.0, sw,
 					CHAR_STAGE_H_V))
 		return {"plate": plate, "stages": stages,
-				"info": Rect2(ix, CHAR_PAD, iw, ph - 210.0),
-				"star": Rect2(ix, plate.end.y - 187.0, iw, 80.0),
+				"info": Rect2(ix, CHAR_PAD, iw, ph - 250.0),
+				"star": Rect2(ix, plate.end.y - 197.0, iw, 80.0),
 				"keys": Rect2(ix, plate.end.y - 87.0, iw, 80.0)}
 	var p := CHAR_SIDE_PAD
 	var w := size.x - p * 2.0

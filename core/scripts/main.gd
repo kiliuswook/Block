@@ -45,7 +45,7 @@ const PORTRAIT_DECK_H := 520.0
 # 세로 side 배치: 우물 틀 윗변(큰 숫자 카드 아래) · strip 배치: 위 한 줄의 자리와 높이.
 const HUD_P_SIDE_TOP := 186.0
 const HUD_P_STRIP_Y := 14.0
-const HUD_P_STRIP_H := 196.0
+const HUD_P_STRIP_H := 232.0  # 2026-12-05: 블록 테(위 귀 34 · 아래 25)를 카드 안에 그리며 196 → 232
 const HUD_P_MAX_SCALE := 1.4  # 세로 우물 배율 상한 (칸 64px 기준)
 const HUD_P_CAPTION_H := 26.0  # 세로 소제목은 20px (14px은 폰에서 5pt쯤이다)
 
@@ -836,6 +836,11 @@ func _key(act: String, slot: int) -> String:
 
 func _draw_hud_cards() -> void:
 	var box := UiKit.card_box(UiKit.WHITE, 24)
+	# 세로 화면: 블록 판의 테를 카드 자리 안에 그린다 (2026-12-05). 테를 바깥으로 내밀면 화면 끝에
+	# 붙은 NEXT·기록 카드의 테가 화면 밖으로 잘리고, 큰 숫자 카드 아래 테가 우물 틀을 덮었다.
+	# 카드 자리에 이미 HUD_CARD_PAD 만큼 여백이 있어 글자는 크림 면에 남는다.
+	if get_viewport_rect().size.y > get_viewport_rect().size.x and box.get("outset") != null:
+		box.outset = PackedFloat32Array()
 	for g: Dictionary in hud_groups:
 		var r: Rect2 = g["rect"] if g.has("rect") else _group_rect(g)
 		if g.get("full", false) and r.size.x > 0.0:
@@ -1194,24 +1199,24 @@ func _layout_strip() -> void:
 	var next_title: Label = $UI/NextTitle
 	var next_prev: Control = $UI/NextPreview
 	var nx: Rect2 = r[0]
-	next_title.position = nx.position + Vector2(16.0, 8.0)
-	next_title.size = Vector2(nx.size.x - 32.0, 28.0)
-	next_prev.position = nx.position + Vector2(14.0, 44.0)
-	next_prev.size = Vector2(nx.size.x - 28.0, nx.size.y - 58.0)
+	next_title.position = nx.position + Vector2(26.0, 30.0)
+	next_title.size = Vector2(nx.size.x - 52.0, 28.0)
+	next_prev.position = nx.position + Vector2(26.0, 62.0)
+	next_prev.size = Vector2(nx.size.x - 52.0, nx.size.y - 92.0)
 	var big: Rect2 = r[1]
 	var fever := fever_meter != null
-	height_title.position = big.position + Vector2(0.0, 10.0)
+	height_title.position = big.position + Vector2(0.0, 34.0)
 	height_title.size = Vector2(big.size.x, 26.0)
 	height_label.add_theme_font_size_override("font_size", 68 if fever else 92)
-	_set_height_label(Rect2(big.position + Vector2(0.0, 34.0),
-			Vector2(big.size.x, 88.0 if fever else big.size.y - 48.0)))
+	_set_height_label(Rect2(big.position + Vector2(0.0, 58.0),
+			Vector2(big.size.x, 84.0 if fever else big.size.y - 92.0)))
 	if fever:
-		fever_meter.position = big.position + Vector2(22.0, big.size.y - 62.0)
-		fever_meter.size = Vector2(big.size.x - 44.0, 50.0)
+		fever_meter.position = big.position + Vector2(30.0, big.size.y - 80.0)
+		fever_meter.size = Vector2(big.size.x - 60.0, 50.0)
 	var st: Rect2 = r[2]
-	var pad := 20.0
-	var y := st.position.y + 8.0
-	var row_h := 46.0
+	var pad := 28.0
+	var y := st.position.y + 32.0
+	var row_h := 44.0
 	for row: Array in [[best_title, best_label], [score_title, score_label],
 			[level_title, level_label], [lines_title, lines_label]]:
 		var cap: Label = row[0]
@@ -1234,7 +1239,7 @@ func _layout_strip() -> void:
 	record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	record_label.add_theme_font_size_override("font_size", 18)
 	record_label.size = Vector2(st.size.x - pad * 2.0, 26.0)
-	record_label.position = Vector2(st.position.x + pad, st.end.y - 30.0)
+	record_label.position = Vector2(st.position.x + pad, st.end.y - 54.0)
 	if goal_meter != null:
 		# LINES 숫자 아래 한 줄짜리 타일 랙 (목표는 최대 10줄).
 		goal_meter.per_row = 10

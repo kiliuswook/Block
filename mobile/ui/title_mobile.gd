@@ -32,8 +32,9 @@ const BAR_BLUE := Color("2f86bd")
 const BAR_BLUE_DEEP := Color("256f9f")
 const MODE_H := 290.0  # 모드 카드 (스테이지 · 무한의 계단) 얼굴 높이 — 낮은 화면에서는 MODE_H_MIN 까지 준다
 const MODE_H_MIN := 230.0
-const MODE_GAP := 22.0  # 두 모드 카드 사이 (위아래)
+const MODE_GAP := 40.0  # 두 모드 카드 사이 (위아래) — 2026-12-05 22 → 40, 아래 카드 돌기가 윗카드 입술에 닿았다
 const MODE_STRIP_H := 84.0  # 카드 아래 랭킹 띠 (내 랭킹 + 랭킹 보기)
+const MODE_STRIP_B := 36.0  # 띠 아랫변 ↔ 카드 아랫변 (블록 입술 위로 — 2026-12-05 20 → 36)
 const RANK_REFRESH_SEC := 60.0  # 플레이 탭에 들어설 때 랭킹을 다시 받는 최소 간격
 const PLAY_BOTTOM := 36.0  # 모드 버튼 ↔ 탭 바
 const MODE_ORANGE := Color("ffa52e")  # 무한의 계단 버튼
@@ -396,7 +397,7 @@ func _make_mode_btn(mode: int, i: int) -> Button:
 	rb.text = tr("MENU_BTN_RANKS")
 	rb.focus_mode = Control.FOCUS_NONE
 	rb.size = Vector2(236.0, MODE_STRIP_H - 22.0)
-	rb.position = Vector2(r.size.x - 22.0 - 14.0 - rb.size.x, r.size.y - 20.0 - MODE_STRIP_H + 11.0)
+	rb.position = Vector2(r.size.x - 22.0 - 14.0 - rb.size.x, r.size.y - MODE_STRIP_B - MODE_STRIP_H + 11.0)
 	UiKit.style_button(rb, UiKit.WHITE, UiKit.GRAY_DEEP, UiKit.TEXT, 28, 22, true, 3, 5)
 	rb.pressed.connect(func() -> void:
 		Sfx.play("click")
@@ -473,7 +474,7 @@ func _draw_mode_face(ci: Control, b: Button, i: int) -> void:
 	var dy := 6.0 if b.is_pressed() else 0.0
 	var w := ci.size.x
 	var h := ci.size.y
-	var top_h := h - 20.0 - MODE_STRIP_H  # 띠 위쪽 자리
+	var top_h := h - MODE_STRIP_B - MODE_STRIP_H  # 띠 위쪽 자리
 	var s := tr("MODE_CLASSIC") if i == 0 else tr("MODE_ENDLESS")
 	var edge := UiKit.PRIMARY_OUTLINE if i == 0 else Color("5a2a00")
 	var f := UiKit.font_extra()
@@ -504,7 +505,7 @@ func _draw_mode_face(ci: Control, b: Button, i: int) -> void:
 	UiKit.draw_tex(ci, "medal1.png" if i == 0 else "medal2.png", Rect2(40.0, mid + 12.0, 50.0, 50.0))
 	UiKit.text(ci, val, Vector2(98.0, mid + 51.0), 40, UiKit.WHITE, true, 0, room - 52.0)
 	# 랭킹 띠 — 주간 내 랭킹 (오른쪽 `랭킹 보기`는 버튼 노드)
-	var strip := Rect2(22.0, h - 20.0 - MODE_STRIP_H + dy, w - 44.0, MODE_STRIP_H)
+	var strip := Rect2(22.0, h - MODE_STRIP_B - MODE_STRIP_H + dy, w - 44.0, MODE_STRIP_H)
 	UiKit.round_rect(ci, strip, Color(0, 0, 0, 0.22), 26)
 	var key := "classic" if i == 0 else "endless"
 	var rank := Ranks.my_rank(key, true)

@@ -37,8 +37,10 @@ const PREVIEW_COL := Color("2f9cc4")  # 잠긴 파츠 "입혀 보는 중" 표시
 const LIST_W_V := 196.0
 const ROW_H_V := 72.0
 const TILE_GAP_V := 14
+const ROW_GAP_V := 30.0  # 2026-12-05: 세로 부위 목록 줄은 돌기가 달려 윗줄 입술에 박혔다 (17 → 30)
 var _list_w := LIST_W
 var _row_h := ROW_H
+var _row_gap := ROW_GAP  # 세로는 ROW_GAP_V
 var _tile_gap := TILE_GAP
 var _up := false  # 세로 화면
 var _cat_id := "mycat"  # 지금 꾸미는 중인 캐릭터
@@ -84,13 +86,14 @@ func _ready() -> void:
 	if _up:
 		_list_w = LIST_W_V
 		_row_h = ROW_H_V
+		_row_gap = ROW_GAP_V
 		_tile_gap = TILE_GAP_V
 	_list_scroll = ScrollContainer.new()
 	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_style_scroll(_list_scroll)
 	add_child(_list_scroll)
 	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", int(ROW_GAP))
+	_list.add_theme_constant_override("separation", int(_row_gap))
 	_list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_list_scroll.add_child(_list)
 	_grid_scroll = ScrollContainer.new()
@@ -143,9 +146,9 @@ func set_area(rect: Rect2) -> void:
 	var grid_h := rect.size.y - BAR_H - 20.0
 	_list_scroll.position = Vector2.ZERO
 	# 부위 목록은 줄 단위로 끊는다 — 반쯤 잘린 줄이 보이면 고장 난 것처럼 보인다.
-	var step := _row_h + ROW_GAP
+	var step := _row_h + _row_gap
 	_list_scroll.size = Vector2(_list_w + LIST_SCROLL,
-			maxf(step, floorf((grid_h + ROW_GAP) / step) * step - ROW_GAP + 3.0))
+			maxf(step, floorf((grid_h + _row_gap) / step) * step - _row_gap + 3.0))
 	var gx := _list_w + LIST_SCROLL + 10.0
 	_grid_w = rect.size.x - gx
 	_grid_scroll.position = Vector2(gx, 0.0)
@@ -607,7 +610,7 @@ func _ask_card() -> Rect2:
 		h += _ask_text_h(lbl) + ASK_GAP
 	h += _ask_btn_h() + ASK_PAD
 	if UiKit.jelly_on() and UiKit.skin_opt("studs"):
-		h += 20.0  # 블록 스킨: 버튼 돌기가 '가진 골드' 줄에 박히지 않게 (2026-12-04)
+		h += 40.0 if _up else 20.0  # 블록 스킨: 버튼 돌기가 '가진 골드' 줄에 박히지 않게 (2026-12-04, 세로 12-05 40)
 	return Rect2(((vp - Vector2(w, h)) / 2.0).floor(), Vector2(w, h))
 
 

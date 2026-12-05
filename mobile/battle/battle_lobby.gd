@@ -10,15 +10,18 @@ const Store := preload("res://mobile/battle/trophy_store.gd")
 signal start_pressed()
 
 const W := 960.0  # 카드 폭 (1080 기준 양옆 60)
-const H := 1500.0  # 내용 전체 높이 — 화면이 낮으면 통째로 줄인다
-const HERO := 300.0
-const TROPHY_Y := 400.0
+## 2026-12-05 겹침 정리: 블록 스킨 판은 테가 rect 바깥으로 위 34 · 아래 25 px 나가고 버튼 돌기는 위로 약 30 px
+## 솟는다. 묶음 사이를 그만큼 + 30 px 쯤 더 벌렸다(제목 ↔ 트로피 카드 · 카드 ↔ 돌기 · 안내 ↔ 등급 줄).
+const H := 1660.0  # 내용 전체 높이 — 화면이 낮으면 통째로 줄인다
+const HERO := 280.0
+const TITLE_Y := 352.0  # 제목 글자 기준선
+const TROPHY_Y := 420.0
 const TROPHY_H := 240.0
-const START_Y := 672.0
+const START_Y := 752.0
 const START_H := 150.0
-const INFO_Y := 860.0
-const INFO_H := 400.0
-const TIER_Y := 1290.0
+const INFO_Y := 984.0
+const INFO_H := 390.0
+const TIER_Y := 1440.0
 const TIER_H := 210.0
 const ROWS: Array = [
 	["BATTLE_INFO_PLAYERS", "BATTLE_INFO_PLAYERS_DESC", Color("ff8a5b")],
@@ -79,7 +82,7 @@ func _draw() -> void:
 	var s := _scale()
 	draw_set_transform(r.position, 0.0, Vector2(s, s))
 	draw_texture_rect(UiKit.tex("battle_hero.png"), Rect2((W - HERO) / 2.0, 0.0, HERO, HERO), false)
-	UiKit.center_text_outlined(self, tr("BATTLE_TITLE"), HERO + 76.0, W - 80.0, 80, UiKit.WHITE, 40.0,
+	UiKit.center_text_outlined(self, tr("BATTLE_TITLE"), TITLE_Y, W - 80.0, 80, UiKit.WHITE, 40.0,
 			12, UiKit.font_black())
 	_draw_trophy()
 	_draw_info()

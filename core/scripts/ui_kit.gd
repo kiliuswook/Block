@@ -806,6 +806,19 @@ static func skin_card(radius: int = 24) -> StyleBox:
 	return jelly_box("glass_panel", false, clampf(radius * 1.5, 30.0, 60.0))
 
 
+## 블록 스킨 흰 카드(skin_card)가 rect 바깥으로 내미는 노란 테·귀·입술 두께 [왼, 위, 오, 아래] 화면 px.
+## 블록 스킨이 아니거나 그림 UI 가 꺼져 있으면 전부 0 — 카드를 나란히·화면 끝에 둘 때 이만큼 더 띄운다
+## (2026-12-05 겹침 정리). 아주 작은 카드는 그림이 줄어 실제 테가 조금 더 얇다.
+static func card_rim() -> PackedFloat32Array:
+	if skin() != "block" or not jelly_on():
+		return PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	var k := SKIN_CARD_CORNER / float(BLOCK_MARGINS["glass_panel"][0])
+	var out := PackedFloat32Array()
+	for v in BLOCK_FACE["glass_panel"]:
+		out.append(float(v) * k)
+	return out
+
+
 ## 둥근 상자 하나 (색만).
 static func round_rect(ci: CanvasItem, r: Rect2, col: Color, radius: int) -> void:
 	if _jelly_card(ci, r, col, radius):
