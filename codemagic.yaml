@@ -1,0 +1,63 @@
+# Codemagic: 캣트리스 iOS 빌드 → App Store Connect(TestFlight). 설명은 docs/systems/store_release.md 6절
+# Godot 4.6.3 으로 Xcode 프로젝트를 내보낸 뒤(프리셋 "iOS", export_project_only) Xcode 로 서명·IPA 를 만든다.
+# 비밀값은 이 파일에 없다(Integrations 의 API 키 'Codemagic' 로 서명·업로드).
+# 저장소 푸시로 자동 시작하지 않는다. Codemagic 화면의 Start new build 로 직접 시작한다.
+
+workflows:
+  ios-testflight:
+    name: 캣트리스 iOS -> TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Codemagic
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.wonderwheel.cattris
+      xcode: latest
+      vars:
+        GODOT_VERSION: 4.6.3
+    scripts:
+      - name: Godot 받기 (에디터 + 내보내기 템플릿)
+        script: |
+          set -e
+          cd $HOME
+          BASE=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o godot.zip $BASE/Godot_v${GODOT_VERSION}-stable_macos.universal.zip
+          unzip -q godot.zip
+          curl -fsSL -o templates.tpz $BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          T="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$T"
+          unzip -q -j templates.tpz "templates/ios.zip" "templates/version.txt" -d "$T"
+          ls "$T"
+          echo "GODOT=$HOME/Godot.app/Contents/MacOS/Godot" >> $CM_ENV
+      - name: Xcode 프로젝트 내보내기
+        script: |
+          set -e
+          mkdir -p build/ios
+          $GODOT --headless --path . --import || true
+          $GODOT --headless --path . --export-release "iOS" build/ios/cattris.xcodeproj
+          test -d build/ios/cattris.xcodeproj
+          # 빌드 번호는 Codemagic 의 단조 증가 값. 표시 버전은 프리셋 application/short_version
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/g" build/ios/cattris.xcodeproj/project.pbxproj
+      - name: 서명 설정
+        script: |
+          xcode-project use-profiles --project build/ios/cattris.xcodeproj
+      - name: IPA 빌드
+        script: |
+          xcode-project build-ipa --project build/ios/cattris.xcodeproj --scheme cattris
+    artifacts:
+      - build/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        # TestFlight 에 올리기까지만 한다. 외부 테스터 배포와 심사 제출은 따로.
+        submit_to_testflight: false
+        submit_to_app_store: false
+      email:
+        recipients:
+          - contact@wonderwheel.co.kr
+        notify:
+          success: true
+          failure: true

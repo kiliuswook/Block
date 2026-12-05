@@ -4,7 +4,7 @@
 |---|---|
 | 최종 수정일 | 2026-12-05 |
 | 게임 버전 | 0.1.0 (빌드 1) |
-| 상태 | 플레이: 앱 생성, 공개 테스트 트랙에 AAB 초안 업로드, 결제 상품 8개 활성화. 스토어 등록정보·앱 콘텐츠·아이콘·제출은 진행 중. iOS: 미착수 |
+| 상태 | 플레이: 앱 생성, 공개 테스트 트랙에 AAB 초안 업로드, 결제 상품 8개 활성화, 스토어 글·스크린샷·그래픽·카테고리·앱 콘텐츠 선언 6개 입력. 데이터 보안·콘텐츠 등급·아이콘·제출 남음. iOS: 번들 ID·배포 프로파일 만듦, Xcode 내보내기 프리셋·Codemagic 워크플로 준비, ASC 앱·빌드 남음 |
 
 원더 요청(2026-12-05): 구글 플레이·앱스토어 업로드, 결제까지 넣어 **공개 테스트**로. 이름은 `캣트리스`.
 
@@ -49,7 +49,30 @@
 - 가격 글자는 스토어가 준 `formatted_price`, 연결 전에는 가격표 값.
 - 지역: 이번에는 한국만 판매한다. 다른 나라에 내려면 상품마다 지역 가격을 더한다.
 
-## 5. 남은 일
+## 5. 스토어 등록정보 (구글 플레이)
+
+- 글: `store/play/ko-KR.json`(앱 이름·간단한 설명·자세한 설명) → `python tools/play_listing.py` 가 올린다(연락처 이메일 contact@wonderwheel.co.kr, 웹사이트 https://wonderwheel.co.kr 도 같이).
+- 그림: `python tools/store_shots.py <캡처 폴더> ../release/play-store` 가 휴대전화 스크린샷 6장(1080x1920, 위에 두 줄 문구)과 그래픽 이미지(1024x500, 스플래시 로고 + 게임 화면 두 장)를 만들고, `python tools/play_images.py ../release/play-store [icon]` 이 올린다. 캡처는 `tests/mobile_shots.tscn -- --sizes=1080x1920`(창 크기 때문에 731x1300 으로 찍힌다). 디버그 캡처의 '다음 LEVEL (테스트)' 버튼은 store_shots.py 가 덮는다.
+- 카테고리: 게임 > 퍼즐.
+- 앱 콘텐츠(2026-12-05 입력): 광고 있음 · 로그인 제한 없음 · 타겟층 16~17세·18세 이상(방침이 만 14세 미만을 대상으로 하지 않아서) · 광고 ID 사용(광고·분석) · 정부 앱 아님 · 금융 기능 없음 · 건강 기능 없음.
+- 데이터 보안: 수집함, 전송 암호화, 계정 만들기 OAuth, 삭제 주소 `privacy.html#delete` 까지 임시 저장. 방침 주소가 404 라 다음 단계로 못 간다(게시 뒤 이어서).
+
+## 6. iOS (App Store)
+
+| 항목 | 값 |
+|---|---|
+| 번들 ID | `com.wonderwheel.cattris` (2026-12-05 API 로 등록, 이름 CatTris) |
+| 배포 프로파일 | `CatTris App Store` (팀 배포 인증서 wonderwheel_distribution) |
+| ASC 앱 | 아직 없음 — 크롬 ASC 로그인이 필요하다 |
+| 빌드 | `codemagic.yaml` 의 `ios-testflight`: Mac 에서 Godot 4.6.3 과 iOS 템플릿을 받아 프리셋 `iOS`(export_project_only)로 Xcode 프로젝트를 내보내고 `xcode-project build-ipa` 로 IPA → TestFlight. 빌드 번호는 Codemagic 값 |
+| 최소 iOS | 14.0 |
+| 표시 이름 | 지금 `Cat-Tris`(프로젝트 이름). 한국어 이름을 쓰려면 `config/name_localized` 를 넣어야 하는데 PC 창 제목도 바뀌어 보류 |
+
+- iOS 에는 광고(AdMob iOS 꺼짐, `admob/general/ios/enabled=false`)와 결제(StoreKit 없음)가 없다. 릴리스 빌드에서는 플러그인이 없으면 광고·결제 버튼이 숨는다.
+- 계정 화면의 구글·애플 버튼은 네이티브 로그인 플러그인(`CatTrisAuth`)이 없어 누르면 "준비 중"이다(안드로이드도 같다).
+- PC(윈도우)에서도 iOS 템플릿으로 Xcode 프로젝트 내보내기가 된다(`--export-release "iOS" build/ios/cattris.xcodeproj`, 2026-12-05 확인). IPA 는 Mac 에서만.
+
+## 7. 남은 일
 
 - 앱 아이콘(시안 4장 `art_src/app_icon_20261205/`, 원더 선택 대기) → 안드로이드 런처 아이콘·512 아이콘
 - 스토어 등록정보(설명·스크린샷·그래픽 이미지), 앱 콘텐츠(데이터 보안·콘텐츠 등급·광고·타겟층·개인정보처리방침), 공개 테스트 국가·제출
