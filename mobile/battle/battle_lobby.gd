@@ -1,0 +1,163 @@
+extends Control
+## 로비 `대전` 탭 — 내 트로피 점수·등급 + [대전 시작] + 안내 세 줄 + 등급 줄 (docs/systems/lobby.md 10절,
+## docs/systems/battle.md 2절). [대전 시작] → title_mobile 이 매칭 대기 화면을 띄운다.
+## class_name 없음 — preload.
+
+const UiKit := preload("res://core/scripts/ui_kit.gd")
+const Rules := preload("res://mobile/battle/battle_rules.gd")
+const Store := preload("res://mobile/battle/trophy_store.gd")
+
+signal start_pressed()
+
+const W := 960.0  # 카드 폭 (1080 기준 양옆 60)
+const H := 1500.0  # 내용 전체 높이 — 화면이 낮으면 통째로 줄인다
+const HERO := 300.0
+const TROPHY_Y := 400.0
+const TROPHY_H := 240.0
+const START_Y := 672.0
+const START_H := 150.0
+const INFO_Y := 860.0
+const INFO_H := 400.0
+const TIER_Y := 1290.0
+const TIER_H := 210.0
+const ROWS: Array = [
+	["BATTLE_INFO_PLAYERS", "BATTLE_INFO_PLAYERS_DESC", Color("ff8a5b")],
+	["BATTLE_INFO_ATTACK", "BATTLE_INFO_ATTACK_DESC", Color("ff5355")],
+	["BATTLE_INFO_TROPHY", "BATTLE_INFO_TROPHY_DESC", Color("f5b400")],
+]
+
+var view := Vector2(1080.0, 1920.0)
+var top := 0.0  # 위 고정 바 아랫변
+var bottom := 0.0  # 아래 탭 바 윗변
+var start_btn: Button
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	start_btn = Button.new()
+	start_btn.name = "StartBattle"
+	start_btn.text = tr("BATTLE_START")
+	UiKit.btn_play(start_btn, 64)
+	start_btn.pressed.connect(func() -> void:
+		Sfx.play("click")
+		start_pressed.emit())
+	add_child(start_btn)
+	resized.connect(_place)
+	_place()
+
+
+## 내용이 차지하는 자리 (테스트가 두 바 사이인지 본다).
+func content_rect() -> Rect2:
+	var s := _scale()
+	var h := H * s
+	return Rect2((view.x - W * s) / 2.0, top + (bottom - top - h) / 2.0, W * s, h)
+
+
+func _scale() -> float:
+	return minf(1.0, minf((bottom - top - 40.0) / H, (view.x - 60.0) / W))
+
+
+func _place() -> void:
+	if start_btn == null:
+		return
+	var r := content_rect()
+	var s := _scale()
+	start_btn.position = r.position + Vector2(120.0, START_Y) * s
+	start_btn.size = Vector2(W - 240.0, START_H) * s
+	start_btn.add_theme_font_size_override("font_size", int(64 * s))
+
+
+func refresh() -> void:
+	_place()
+	queue_redraw()
+
+
+func _draw() -> void:
+	UiKit.paint_backdrop(self, view, 0, true)
+	var r := content_rect()
+	var s := _scale()
+	draw_set_transform(r.position, 0.0, Vector2(s, s))
+	draw_texture_rect(UiKit.tex("battle_hero.png"), Rect2((W - HERO) / 2.0, 0.0, HERO, HERO), false)
+	UiKit.center_text_outlined(self, tr("BATTLE_TITLE"), HERO + 76.0, W - 80.0, 80, UiKit.WHITE, 40.0,
+			12, UiKit.font_black())
+	_draw_trophy()
+	_draw_info()
+	_draw_tiers()
+	draw_set_transform(Vector2.ZERO)
+
+
+## 내 트로피 카드: 메달 · 등급 · 점수 · 다음 등급까지 막대 · 전적.
+func _draw_trophy() -> void:
+	var t := Store.trophy()
+	var card := Rect2(0.0, TROPHY_Y, W, TROPHY_H)
+	UiKit.round_rect(self, Rect2(card.position + Vector2(0.0, 10.0), card.size), UiKit.BLUE_DEEP, 40)
+	UiKit.round_rect_outline(self, card, UiKit.WHITE, 40, 5)
+	var c := Vector2(140.0, card.get_center().y)
+	_medal(c, 82.0, Rules.tier_color(t))
+	var x := 260.0
+	UiKit.text(self, tr(Rules.tier_key(t)), Vector2(x, card.position.y + 66.0), 40,
+			Rules.tier_color(t).darkened(0.4), true, 0, 400.0)
+	UiKit.text(self, tr("BATTLE_TROPHY_N").format({"n": UiKit.commas(t)}),
+			Vector2(x, card.position.y + 138.0), 64, UiKit.TEXT, true, 0, W - x - 40.0)
+	var span := Rules.tier_span(t)
+	var bar := Rect2(x, card.position.y + 164.0, W - x - 50.0, 26.0)
+	UiKit.round_rect(self, bar, UiKit.PANEL_LINE, 13)
+	var k := 1.0
+	var note := tr("BATTLE_TIER_TOP")
+	if int(span[1]) > 0:
+		k = clampf(float(t - int(span[0])) / float(int(span[1]) - int(span[0])), 0.0, 1.0)
+		note = tr("BATTLE_TIER_NEXT").format({"n": int(span[1]) - t})
+	if k > 0.0:
+		UiKit.round_rect(self, Rect2(bar.position, Vector2(maxf(bar.size.x * k, 26.0), bar.size.y)),
+				Rules.tier_color(t), 13)
+	UiKit.text(self, note, Vector2(x, card.position.y + 222.0), 26, UiKit.MUTED, true, 0, 330.0)
+	var rec := tr("BATTLE_RECORD").format({"games": Store.games(), "wins": Store.wins()})
+	UiKit.text(self, rec, Vector2(W - 50.0, card.position.y + 222.0), 26, UiKit.MUTED, true, 2, 300.0)
+
+
+func _medal(c: Vector2, r: float, col: Color) -> void:
+	draw_circle(c, r, UiKit.INK)
+	draw_circle(c, r - 6.0, col)
+	draw_circle(c, r - 22.0, Color(1, 1, 1, 0.35))
+	UiKit.paw(self, c + Vector2(0.0, 7.0), r * 0.38, UiKit.INK)
+
+
+func _draw_info() -> void:
+	var card := Rect2(0.0, INFO_Y, W, INFO_H)
+	UiKit.round_rect(self, Rect2(card.position + Vector2(0.0, 10.0), card.size), UiKit.BLUE_DEEP, 40)
+	UiKit.round_rect_outline(self, card, UiKit.WHITE, 40, 5)
+	var rh := (card.size.y - 30.0) / ROWS.size()
+	for i in ROWS.size():
+		var y := card.position.y + 15.0 + rh * i
+		if i > 0:
+			draw_rect(Rect2(48.0, y - 1.5, W - 96.0, 3.0), UiKit.PANEL_LINE)
+		var c := Vector2(110.0, y + rh / 2.0)
+		draw_circle(c, 48.0, UiKit.INK)
+		draw_circle(c, 43.0, ROWS[i][2])
+		UiKit.paw(self, c + Vector2(0.0, 5.0), 20.0, UiKit.WHITE)
+		UiKit.text(self, tr(ROWS[i][0]), Vector2(186.0, y + rh / 2.0 - 8.0), 40, UiKit.TEXT, true, 0,
+				W - 230.0)
+		UiKit.text(self, tr(ROWS[i][1]), Vector2(186.0, y + rh / 2.0 + 38.0), 28, UiKit.MUTED, false, 0,
+				W - 230.0)
+
+
+## 등급 줄 — 메달 다섯, 지금 등급은 크게 + 노란 테, 아래에 시작 점수.
+func _draw_tiers() -> void:
+	var tier := Rect2(0.0, TIER_Y, W, TIER_H)
+	UiKit.round_rect(self, Rect2(tier.position + Vector2(0.0, 10.0), tier.size), UiKit.BLUE_DEEP, 40)
+	UiKit.round_rect_outline(self, tier, UiKit.CARD_SKY, 40, 5)
+	var cur := Rules.tier_index(Store.trophy())
+	var cw := (W - 60.0) / Rules.TIERS.size()
+	for i in Rules.TIERS.size():
+		var c := Vector2(30.0 + cw * (i + 0.5), tier.position.y + 78.0)
+		if i > 0:
+			UiKit.text(self, "›", c - Vector2(cw / 2.0, -16.0), 48, UiKit.SOFT, true, 1)
+		var rr := 54.0 if i == cur else 44.0
+		if i == cur:
+			draw_circle(c, rr + 8.0, UiKit.YELLOW)
+		_medal(c, rr, Rules.TIERS[i][2])
+		UiKit.text(self, tr(Rules.TIERS[i][0]), Vector2(c.x, tier.position.y + 160.0), 28,
+				UiKit.TEXT, true, 1, cw - 12.0)
+		UiKit.text(self, UiKit.commas(int(Rules.TIERS[i][1])) + "+", Vector2(c.x, tier.position.y + 194.0),
+				22, UiKit.MUTED, true, 1, cw - 12.0)

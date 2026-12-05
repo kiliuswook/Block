@@ -161,6 +161,9 @@ const LOCK_FLASH_TIME := 0.16
 const BANNER_TIME := 1.0
 const FX_MAX := 200  # 먼지·파편 총량 상한 (웹 빌드 프레임 보호)
 
+## 대전의 방해 줄 칸 종류 (mobile/battle/battle_board.gd). Board.COLORS 에 없어서 회색으로 그린다.
+const GARBAGE := "G"
+const GARBAGE_COLOR := Color("8a8f9c")
 var grid := {}  # Vector2i -> piece type
 var cracked := {}  # Vector2i -> true; first break hit cracks, second destroys
 var ore := {}  # Vector2i -> true; 금이 박힌 칸 (grid와 나란히 간다)
@@ -1841,7 +1844,7 @@ func _classic_shutter_landed() -> void:
 	# 통째로 파편이 되어 흩어지고, 부딪힌 자리를 따라 먼지와 충격 링이 퍼진다.
 	for c: Vector2i in grid:
 		break_fx.append([c, 0.0])
-		_spawn_shards(_cell_rect(c).get_center(), Board.COLORS[grid[c]], 4, 1.2)
+		_spawn_shards(_cell_rect(c).get_center(), _cell_color(grid[c]), 4, 1.2)
 		# 셔터가 쓸어 간 금은 절반값이다 — 직접 깨서 먹는 쪽이 늘 이득이도록.
 		_bank_ore(c, ORE_SWEEP_VALUE)
 	if not grid.is_empty():
@@ -1965,7 +1968,7 @@ func _clear_lines() -> int:
 	for c in grid:
 		if c.y in full_rows:
 			break_fx.append([c, 0.0])
-			_spawn_shards(_cell_rect(c).get_center(), Board.COLORS[grid[c]], 3)
+			_spawn_shards(_cell_rect(c).get_center(), _cell_color(grid[c]), 3)
 			_bank_ore(c, ORE_VALUE)  # 줄로 지운 금도 제값 — 지우면 손해가 되면 안 된다
 			continue
 		var dest: Vector2i = c
@@ -2096,7 +2099,7 @@ func _settle_grid() -> int:
 		return 0
 	var cells := sunk.keys()
 	if not cells.is_empty():
-		_impact(cells, Board.COLORS[grid[cells[0]]], clampf(drop * 0.18, 0.15, 0.9))
+		_impact(cells, _cell_color(grid[cells[0]]), clampf(drop * 0.18, 0.15, 0.9))
 	if playing:
 		_free_player_from_grid()  # 내려앉은 스택에 깔렸으면 밀어내거나 깔림 판정
 	queue_redraw()
@@ -2153,7 +2156,7 @@ func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
 		return false
 	if ore.has(best):
 		# 골드 블록은 한 방에 터진다 — 두 번 쳐야 하면 리듬이 죽는다.
-		_break_fx_at(best, Board.COLORS[grid[best]])
+		_break_fx_at(best, _cell_color(grid[best]))
 		cracked.erase(best)
 		grid.erase(best)
 		break_fx.append([best, 0.0])
@@ -2166,7 +2169,7 @@ func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
 		queue_redraw()
 		return true
 	if cracked.has(best) or one_hit:
-		_break_fx_at(best, Board.COLORS[grid[best]])
+		_break_fx_at(best, _cell_color(grid[best]))
 		cracked.erase(best)
 		grid.erase(best)
 		anchor.erase(best)
@@ -2450,7 +2453,7 @@ func _draw() -> void:
 			if anchor.has(c):
 				_draw_bedrock(c)
 				continue
-			_draw_cell(c, Board.COLORS[grid[c]])
+			_draw_cell(c, _cell_color(grid[c]))
 			if ore.has(c):
 				_draw_ore(_cell_rect(c).get_center())
 			if cracked.has(c):
@@ -3147,6 +3150,11 @@ func piece_center() -> Vector2:
 	for c: Vector2i in cells:
 		mid += _cell_rect(c).get_center()
 	return mid / float(maxi(cells.size(), 1))
+
+
+## 격자 칸 종류의 색. 일곱 블록 말고도 대전의 방해 줄(`GARBAGE`)이 격자에 들어간다.
+func _cell_color(t: String) -> Color:
+	return Board.COLORS.get(t, GARBAGE_COLOR)
 
 
 func _draw_cell(c: Vector2i, color: Color) -> void:

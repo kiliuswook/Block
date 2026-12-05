@@ -247,3 +247,155 @@ select cron.unschedule('cattris-weekly-prune')
 select cron.schedule('cattris-weekly-prune', '20 15 * * 0',
 	$$ delete from public.scores
 	   where week_id >= 0 and week_id < public.week_id() - 8 $$);
+
+
+-- ---------------------------------------------------------------------------
+-- 4인 대전 트로피 (2026-12-05 초안 — docs/systems/battle.md 7절)
+-- 트로피 점수는 클라이언트가 직접 쓸 수 없다: 표에는 읽기 정책만 있고, 값은
+-- submit_match_result() (security definer) 만 바꾼다 — scores_guard 와 같은 생각.
+-- 증감 계산은 mobile/battle/battle_rules.gd 의 trophy_delta() 와 같은 식이어야 한다:
+--   기본 [+30, +10, -10, -25] + 보정 clamp((상대 평균 - 내 점수) / 25, ±10)
+--   × (사람 1 + AI 0.5 의 합 / 상대 수), 브론즈(1200 미만)는 잃을 때만 절반, 0 아래로 안 내려감.
+-- 지금 앱(1단계 = AI 3명 오프라인)은 아직 이 함수를 부르지 않는다. 실매칭(3단계)에서
+-- battle_matches 행을 매칭 함수가 만들고, 그 판의 참가자만 결과를 한 번 낼 수 있게 했다.
+-- 남은 구멍: 순위는 아직 본인 신고다(같은 판 네 명의 신고를 맞춰 보는 검증은 3단계).
+-- ---------------------------------------------------------------------------
+create table if not exists public.battle_trophies (
+	user_id    uuid primary key references auth.users(id) on delete cascade,
+	trophy     int not null default 1000 check (trophy >= 0),
+	best       int not null default 1000,
+	games      int not null default 0,
+	wins       int not null default 0,
+	name       text not null default '',
+	cat        text not null default '',
+	updated_at timestamptz not null default now()
+);
+
+create index if not exists battle_trophies_rank_idx
+	on public.battle_trophies (trophy desc, updated_at);
+
+alter table public.battle_trophies enable row level security;
+
+drop policy if exists battle_trophies_read on public.battle_trophies;
+create policy battle_trophies_read on public.battle_trophies
+	for select to authenticated using (true);
+-- insert / update / delete 정책 없음 = 클라이언트는 못 쓴다 (함수만 쓴다).
+
+-- 한 판. players = 사람 참가자 user_id (AI 자리는 빼고), ai_trophies = AI 자리 트로피.
+create table if not exists public.battle_matches (
+	id          uuid primary key default gen_random_uuid(),
+	seed        int  not null,
+	players     uuid[] not null,
+	ai_trophies int[] not null default '{}',
+	created_at  timestamptz not null default now()
+);
+
+alter table public.battle_matches enable row level security;
+
+drop policy if exists battle_matches_read on public.battle_matches;
+create policy battle_matches_read on public.battle_matches
+	for select to authenticated using (auth.uid() = any(players));
+
+create table if not exists public.battle_results (
+	match_id   uuid not null references public.battle_matches(id) on delete cascade,
+	user_id    uuid not null references auth.users(id) on delete cascade,
+	rank       int  not null check (rank between 1 and 4),
+	floors     int  not null check (floors between 0 and 5000),
+	delta      int  not null,
+	created_at timestamptz not null default now(),
+	primary key (match_id, user_id)
+);
+
+alter table public.battle_results enable row level security;
+
+drop policy if exists battle_results_read on public.battle_results;
+create policy battle_results_read on public.battle_results
+	for select to authenticated using (user_id = auth.uid());
+
+-- 트로피 증감 — battle_rules.gd trophy_delta() 와 같은 식.
+create or replace function public.battle_delta(mine int, p_rank int, opp int[], opp_ai boolean[])
+returns int language plpgsql immutable as $$
+declare
+	base  int := (array[30, 10, -10, -25])[greatest(1, least(4, p_rank))];
+	n     int := coalesce(array_length(opp, 1), 0);
+	total numeric := 0;
+	share numeric := 0;
+	adj   numeric;
+	d     numeric;
+begin
+	if n = 0 then
+		return 0;
+	end if;
+	for i in 1 .. n loop
+		total := total + opp[i];
+		share := share + case when opp_ai[i] then 0.5 else 1.0 end;
+	end loop;
+	adj := greatest(-10, least(10, (total / n - mine) / 25.0));
+	d := (base + adj) * share / n;
+	if d < 0 and mine < 1200 then
+		d := d / 2.0;
+	end if;
+	-- round half away from zero (GDScript round() 과 같다)
+	return greatest(round(d)::int, -mine);
+end $$;
+
+-- 결과 내기: 그 판의 참가자만, 한 번만. 새 트로피 점수와 증감을 돌려준다.
+create or replace function public.submit_match_result(p_match uuid, p_rank int, p_floors int)
+returns table (trophy int, delta int)
+language plpgsql security definer set search_path = public as $$
+declare
+	me   uuid := auth.uid();
+	m    public.battle_matches;
+	mine int;
+	opp  int[] := '{}';
+	ai   boolean[] := '{}';
+	d    int;
+	p    uuid;
+	t    int;
+begin
+	if me is null then
+		raise exception 'not signed in';
+	end if;
+	select * into m from public.battle_matches where id = p_match;
+	if not found or not (me = any(m.players)) then
+		raise exception 'not in this match';
+	end if;
+	if now() - m.created_at > interval '30 minutes' then
+		raise exception 'match expired';
+	end if;
+	if exists (select 1 from public.battle_results r where r.match_id = p_match and r.user_id = me) then
+		raise exception 'already submitted';
+	end if;
+
+	insert into public.battle_trophies (user_id) values (me) on conflict (user_id) do nothing;
+	select bt.trophy into mine from public.battle_trophies bt where bt.user_id = me for update;
+
+	-- 상대 트로피는 서버 값으로 (사람) + 매칭 때 정한 AI 값
+	foreach p in array m.players loop
+		if p <> me then
+			select coalesce((select bt.trophy from public.battle_trophies bt where bt.user_id = p), 1000)
+				into t;
+			opp := opp || t;
+			ai := ai || false;
+		end if;
+	end loop;
+	foreach t in array m.ai_trophies loop
+		opp := opp || t;
+		ai := ai || true;
+	end loop;
+
+	d := public.battle_delta(mine, p_rank, opp, ai);
+	insert into public.battle_results (match_id, user_id, rank, floors, delta)
+		values (p_match, me, p_rank, greatest(0, least(5000, p_floors)), d);
+	update public.battle_trophies bt set
+		trophy = greatest(0, bt.trophy + d),
+		best = greatest(bt.best, bt.trophy + d),
+		games = bt.games + 1,
+		wins = bt.wins + case when p_rank = 1 then 1 else 0 end,
+		updated_at = now()
+	where bt.user_id = me;
+	return query select bt.trophy, d from public.battle_trophies bt where bt.user_id = me;
+end $$;
+
+revoke execute on function public.submit_match_result(uuid, int, int) from public, anon;
+grant execute on function public.submit_match_result(uuid, int, int) to authenticated;

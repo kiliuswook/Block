@@ -1,0 +1,349 @@
+extends "res://core/scripts/main.gd"
+## 냥이 대전(4인) 판 — 모바일 인게임(main.gd)을 그대로 쓰고 세로 배치만 대전용으로 바꾼다:
+## 위 바(남은 시간 · 층수 · 생존) · 왼쪽 내 우물(받을 방해 줄 막대) · 오른쪽 상대 셋의 미니 판.
+## 판 설정은 매칭이 Engine 메타 "battle_setup" 으로 넘긴다(없으면 오프라인 AI 판을 새로 짠다).
+## 결과창에서 [로비로] 는 로비 대전 탭으로 돌아간다. docs/systems/battle.md
+
+const Rules := preload("res://mobile/battle/battle_rules.gd")
+const Store := preload("res://mobile/battle/trophy_store.gd")
+const Feed := preload("res://mobile/battle/board_feed.gd")
+const MATCH := preload("res://mobile/battle/battle_match.gd")
+const MATCHMAKER := preload("res://mobile/battle/matchmaker.gd")
+const MINI := preload("res://mobile/battle/mini_board.gd")
+const HUD := preload("res://mobile/battle/battle_hud.gd")
+const RESULT := preload("res://mobile/battle/battle_result.gd")
+const TITLE_MOBILE := "res://mobile/ui/title_mobile.gd"
+const SCENE := "res://mobile/battle/battle_main.tscn"
+
+const BAR_H := 118.0
+const SIDE := 24.0  # 화면 양옆 여백
+const MINI_W := 250.0  # 오른쪽 상대 미니 판 폭
+const MINI_GAP := 14.0
+const METER_W := 24.0  # 받을 방해 줄 막대
+
+var battle: Node  # battle_match.gd
+var bhud: Control
+var minis: Array = []
+var spectate: Control  # 내가 탈락하면 내 우물 자리에 크게 뜨는 상대 판
+var watch_btn: Button  # 관전 중 [결과 보기]
+var result: Control
+var _setup := {}
+var _count := 0.0
+var _recorded := false
+var _well := Rect2()  # 내 우물이 보이는 화면 자리
+var _watch := 1
+var _layer: CanvasLayer
+
+
+func _ready() -> void:
+	GameState.mode = GameState.MODE_ENDLESS
+	_setup = Engine.get_meta("battle_setup", {}) if Engine.has_meta("battle_setup") else {}
+	if Engine.has_meta("battle_setup"):
+		Engine.remove_meta("battle_setup")
+	if _setup.is_empty():
+		_setup = MATCHMAKER.offline_setup(Store.trophy())
+	battle = MATCH.new()
+	battle.name = "BattleMatch"
+	add_child(battle)
+	battle.setup(_setup)
+	var b := $Board
+	b.seed_value = int(_setup.get("seed", 1))
+	b.take_garbage = func(mx: int) -> Array: return battle.take(0, mx)
+	b.on_clear = func(n: int) -> void: battle.report_clear(0, n)
+	b.stream.connect(_on_my_stream)
+	super()
+	_build_battle_ui()
+	_layout_battle()
+	battle.garbage_sent.connect(_on_garbage_sent)
+	battle.player_out.connect(_on_player_out)
+	battle.finished.connect(_on_finished)
+	# 3·2·1 — 그동안 판은 멈춰 있다.
+	_count = Rules.COUNTDOWN
+	board.is_paused = true
+
+
+## 판을 열기 전 main.gd 가 부른다: 대전은 늘 턴 규칙 + 대전 배치.
+func _layout_portrait() -> void:
+	board.turn = true
+	board.simple = true
+	board.no_float = true
+	super()
+	if is_node_ready() or bhud != null:
+		_layout_battle()
+	else:
+		_battle_well()
+
+
+## 내 우물 자리 · 카메라 배율을 정한다 (판을 열기 전에도 불린다).
+func _battle_well() -> void:
+	var vp := get_viewport_rect().size
+	var top := _safe.x + 12.0 + BAR_H + 14.0
+	var deck_top := vp.y - _deck_h
+	var left := SIDE + METER_W + 10.0
+	var right := vp.x - SIDE - MINI_W - 18.0
+	var z := (right - left) / (EscapeBoard.COLS * EscapeBoard.CELL)
+	board.portrait_zoom = z
+	board.portrait_top = top
+	board.cam_x = (vp.x / 2.0 - left) / z
+	_well = Rect2(left, top, right - left, deck_top - top)
+
+
+func _layout_battle() -> void:
+	_battle_well()
+	board.refit()
+	if board.cam:
+		board.cam.position.x = board.cam_x
+	var vp := get_viewport_rect().size
+	var bar := Rect2(SIDE, _safe.x + 12.0, vp.x - SIDE * 2.0, BAR_H)
+	var menu := $TouchControls.get_node_or_null("MenuButton") as Control
+	if menu != null:
+		menu.position = Vector2(bar.position.x + 14.0, bar.get_center().y - menu.size.y / 2.0)
+	var next := $UI/NextPreview as Control
+	var nr := Rect2(bar.position.x + 130.0, bar.position.y + 14.0, 150.0, bar.size.y - 28.0)
+	next.position = nr.position
+	next.size = nr.size
+	next.visible = true
+	next.queue_redraw()
+	for n: String in ["NextTitle", "ScoreTitle", "ScoreLabel", "LevelTitle", "LevelLabel", "LinesTitle",
+			"LinesLabel", "HeightTitle", "HeightLabel", "BestTitle", "BestLabel", "RecordLabel", "GoalLabel",
+			"HelpLabel"]:
+		var c := get_node_or_null("UI/" + n) as Control
+		if c != null:
+			c.visible = false
+	if hud_cards != null:
+		hud_cards.visible = false
+	if bhud == null:
+		return
+	bhud.size = vp
+	bhud.bar = bar
+	bhud.next_rect = nr
+	bhud.row_px = EscapeBoard.CELL * board.portrait_zoom
+	bhud.meter = Rect2(SIDE, _well.position.y, METER_W, _well.size.y - 8.0)
+	var col_x := vp.x - SIDE - MINI_W
+	var col_top := bar.end.y + 14.0
+	var mh := (vp.y - _deck_h - 14.0 - col_top - MINI_GAP * 2.0) / 3.0
+	for i in minis.size():
+		var m: Control = minis[i]
+		m.position = Vector2(col_x, col_top + i * (mh + MINI_GAP))
+		m.size = Vector2(MINI_W, mh)
+	if spectate != null:
+		spectate.position = _well.position
+		spectate.size = _well.size - Vector2(0.0, 8.0)
+	if watch_btn != null:
+		watch_btn.size = Vector2(300.0, 100.0)
+		watch_btn.position = Vector2(_well.get_center().x - 150.0, _well.end.y - 130.0)
+	if result != null:
+		result.size = vp
+
+
+func _build_battle_ui() -> void:
+	_layer = CanvasLayer.new()
+	_layer.name = "BattleLayer"
+	_layer.layer = 1  # 판 위 · 터치 덱(2)·팝업 아래
+	add_child(_layer)
+	move_child(_layer, $UI.get_index())  # 같은 층의 UI(NEXT 판)가 위 바 위에 그려지게
+	bhud = HUD.new()
+	bhud.name = "BattleHud"
+	bhud.match_node = battle
+	bhud.board = board
+	_layer.add_child(bhud)
+	# 미니 판 셋 (1~3번 자리)
+	for i in range(1, battle.feeds.size()):
+		var m: Control = MINI.new()
+		m.name = "Mini%d" % i
+		m.feed = battle.feeds[i]
+		var idx := i
+		m.pressed.connect(func() -> void: _watch_pick(idx))
+		_layer.add_child(m)
+		minis.append(m)
+	# 결과창은 팝업 층(설정·결과 위)
+	result = RESULT.new()
+	result.name = "BattleResult"
+	result.lobby_pressed.connect(_to_lobby)
+	result.again_pressed.connect(_again)
+	$PopupLayer.add_child(result)
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if battle == null:
+		return
+	if _count > 0.0:
+		if settings_panel != null and settings_panel.visible:
+			return
+		var before := int(ceil(_count))
+		_count -= delta
+		bhud.countdown = maxf(_count, 0.0)
+		if int(ceil(_count)) != before and _count > 0.0:
+			Sfx.play("click", 1.2)
+		if _count <= 0.0:
+			bhud.countdown = 0.0
+			board.is_paused = false
+			battle.start()
+			Sfx.play("record", 1.2)
+		return
+	if board.is_paused and board.playing:
+		return  # 일시정지 (오프라인 판만 멈춘다 — 네트워크 판은 멈추지 않게 바꿀 자리)
+	battle.tick(delta)
+
+
+func _on_settings_closed() -> void:
+	if _count > 0.0:
+		return  # 3·2·1 중에는 판을 그대로 멈춰 둔다
+	super()
+
+
+func _on_height_changed(v: int) -> void:
+	height = v  # 층 팝업·마일스톤은 띄우지 않는다 (위 바가 층수를 보여 준다)
+
+
+func _on_fever(_gauge: float, _time_left: float) -> void:
+	pass
+
+
+func _build_fever_meter() -> void:
+	pass
+
+
+func _on_viewport_resized() -> void:
+	super()
+	_layout_battle()
+
+
+func _on_my_stream(e: Dictionary) -> void:
+	if battle == null or battle.feeds.is_empty():
+		return
+	battle.feeds[0].push(e)
+	if battle.net != null:
+		battle.net.send(e)
+
+
+## 내가 탈락했다 — 부활 없이 순위가 정해지고, 판이 이어지면 살아 있는 상대를 크게 본다.
+func _on_game_over() -> void:
+	if battle == null:
+		return
+	battle.report_death(0)
+	if battle.ended:
+		return
+	for n: String in ["MovePad", "RotateButton", "DropButton", "JumpButton"]:
+		var c := $TouchControls.get_node_or_null(n) as CanvasItem
+		if c != null:
+			c.modulate.a = 0.3  # 관전 중 — 눌러도 아무 일 없다
+	_watch = _leader()
+	spectate = MINI.new()
+	spectate.name = "Spectate"
+	spectate.big = true
+	spectate.feed = battle.feeds[_watch]
+	_layer.add_child(spectate)
+	watch_btn = Button.new()
+	watch_btn.text = tr("BATTLE_SEE_RESULT")
+	UiKit.btn_cta(watch_btn, 34)
+	watch_btn.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_show_result())
+	_layer.add_child(watch_btn)
+	_layout_battle()
+	_mark_watch()
+
+
+func _leader() -> int:
+	var best := -1
+	for i in range(1, battle.feeds.size()):
+		var f: Feed = battle.feeds[i]
+		if f.alive and (best < 0 or f.floors > battle.feeds[best].floors):
+			best = i
+	return maxi(best, 1)
+
+
+func _watch_pick(i: int) -> void:
+	if spectate == null:
+		return
+	_watch = i
+	spectate.feed = battle.feeds[i]
+	_mark_watch()
+
+
+func _mark_watch() -> void:
+	for k in minis.size():
+		minis[k].picked = spectate != null and k + 1 == _watch
+
+
+func _on_player_out(i: int, _rank: int) -> void:
+	if i != 0 and spectate != null and i == _watch:
+		_watch_pick(_leader())
+
+
+func _on_garbage_sent(from: int, to: int, n: int) -> void:
+	var a := _seat_center(from)
+	var b := _seat_center(to)
+	bhud.shoot(a, b, n)
+
+
+func _seat_center(i: int) -> Vector2:
+	if i == 0:
+		return _well.get_center()
+	return (minis[i - 1] as Control).get_rect().get_center()
+
+
+func _on_finished() -> void:
+	if board.playing:
+		board.playing = false  # 4분 · 마지막 생존 — 판을 멈춘다
+	_record()
+	var tw := create_tween()
+	tw.tween_interval(0.8)
+	tw.tween_callback(_show_result)
+
+
+## 트로피를 한 번만 적는다. 판 도중 나가면 4위.
+func _record(forfeit := false) -> void:
+	if _recorded:
+		return
+	_recorded = true
+	var rank: int = 4 if forfeit else battle.me().rank
+	if rank <= 0:
+		rank = battle.alive_count()
+	var d: int = battle.my_delta(rank)
+	_setup["result"] = {"rank": rank, "delta": d, "before": battle.me().trophy}
+	Store.record(rank, d)
+
+
+func _show_result() -> void:
+	if result.visible:
+		return
+	_record()
+	var r: Dictionary = _setup.get("result", {})
+	if spectate != null:
+		spectate.visible = false
+	if watch_btn != null:
+		watch_btn.visible = false
+	result.open(battle.standings(), int(r.get("rank", 4)), int(r.get("before", Store.trophy())),
+			int(r.get("delta", 0)))
+
+
+func _to_title() -> void:
+	_leave(true)
+
+
+func _restart() -> void:
+	_again()
+
+
+func _to_lobby() -> void:
+	_leave(true)
+
+
+## 판을 떠난다 — 끝나기 전이면 4위로 적고, 로비는 대전 탭으로 연다.
+func _leave(lobby: bool) -> void:
+	if battle != null and not battle.ended and not _recorded:
+		_record(battle.me().alive)
+	var tm: GDScript = load(TITLE_MOBILE)
+	tm.call("set_return_tab", 3)  # 로비를 대전 탭으로 연다
+	if lobby:
+		get_tree().change_scene_to_file("res://core/scenes/boot.tscn")
+
+
+func _again() -> void:
+	if battle != null and not battle.ended and not _recorded:
+		_record(battle.me().alive)
+	Engine.set_meta("battle_setup", MATCHMAKER.offline_setup(Store.trophy()))
+	get_tree().change_scene_to_file(SCENE)

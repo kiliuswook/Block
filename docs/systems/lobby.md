@@ -2,10 +2,10 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-04 |
+| 최종 수정일 | 2026-12-05 |
 | 게임 버전 | 0.1.0 |
 | 적용 | 모바일 세로 타이틀만 (`mobile/ui/title_mobile.gd`). PC·가로(태블릿 웹)는 예전 메뉴 그대로 |
-| 코드 | `mobile/ui/title_mobile.gd`(조립·흐름) · `mobile/ui/lobby_pager.gd`(넘기기) · `mobile/ui/lobby_tabs.gd`(탭 바) · `mobile/ui/battle_soon.gd`(대전 준비중) · `core/scripts/drag_scroll.gd`(`yield_horizontal`) · `mobile/ui/shop_page.gd`(`lobby_top`/`lobby_bottom`) |
+| 코드 | `mobile/ui/title_mobile.gd`(조립·흐름) · `mobile/ui/lobby_pager.gd`(넘기기) · `mobile/ui/lobby_tabs.gd`(탭 바) · `mobile/battle/battle_lobby.gd`(대전 탭, [battle.md](battle.md)) · `core/scripts/drag_scroll.gd`(`yield_horizontal`) · `mobile/ui/shop_page.gd`(`lobby_top`/`lobby_bottom`) |
 
 2026-12-03 원더 지시: 모바일 대전 게임에서 흔한 로비 구조(위 프로필·재화 고정, 아래 페이지 탭, 좌우로 밀어서 페이지 이동)를 그대로 쓴다. 구조와 조작만 따르고 그림·아이콘은 캣트리스 UI 키트와 기존 에셋을 쓴다.
 
@@ -153,22 +153,19 @@
 - 공통 프롬프트 꼬리: `Flat cartoon game icon style, thick dark brown outline (#2c1b17), bright saturated colors, simple soft cel shading with a small white highlight, chunky readable silhouette, centered, fills most of the frame, plain pure white background, no text.` 앞부분: 상점 `a cute red shopping bag with cream handles and a small cream cat paw print on the front, one gold coin peeking out` · 캐릭터 `a cute round orange tabby cat face, front view, big friendly eyes, pink nose, small smile, triangular ears with pink insides` (+ `no body`) · 플레이 `a chunky round bright green play button with a big cream-white play triangle in the middle, two small orange cat ears on top of the circle, a tiny yellow sparkle. Entire object fully inside the frame with margin.` · 뽑기 `a cute small capsule toy vending machine (gacha machine), red base with a round coin knob, clear glass dome filled with colorful round capsules (yellow, blue, pink, green)`.
 - 그리기: `title_mobile.gd` `_draw_tab_icon()`이 `UiKit.tex("tab_<kind>.png")`를 아이콘 칸보다 6% 크게 그린다(86 → 지금 탭 112). 그림이 없으면 예전 조합 그림. **캐릭터 탭은 이제 데리고 나갈 냥이 얼굴이 아니라 고정 그림**이다.
 
-## 10. 대전 탭 — 준비중 (2026-12-04)
+## 10. 대전 탭 (2026-12-04 준비중 → 2026-12-05 대전 시작)
 
-원더 지시: "하단에 멀티모드 탭만 추가. 일부 정보만 보여주고 준비중으로 표시. 대전 모드는 2명에서 최대 6명이 동시에 플레이, 개인마다 트로피 점수와 등급, 멀티플레이로 점수를 올리고 보상을 받는 모드. 이름은 꼭 멀티모드가 아니어도 된다."
-
-**지금 있는 것은 탭과 안내 화면뿐이다. 대전 자체(매칭·규칙·트로피 계산·보상)는 만들지 않았다.**
+원더 지시(12-04): "하단에 멀티모드 탭만 추가. 일부 정보만 보여주고 준비중으로 표시." → 12-05 "구현 진행해줘": 4인 대전 1단계(AI 3명 오프라인)를 붙였다. 대전 규칙·트로피·AI 는 [battle.md](battle.md).
 
 | 항목 | 값 |
 |---|---|
 | 탭 이름 | `대전` / Battle (`LOBBY_TAB_BATTLE`). 화면 제목 `냥이 대전` / Cat Battle (`BATTLE_TITLE`). 이름은 Claude 가 정했다(원더 확인 전) |
-| 자리 | 플레이와 뽑기 사이 (`TAB_BATTLE` = 3, 뽑기는 4 로 밀림). 처음 탭은 그대로 플레이 |
-| 화면 (`mobile/ui/battle_soon.gd`) | 위에서 아래로: 그림(`battle_hero.png`, 430) · 제목 · 노란 `준비중` 알약(`BATTLE_SOON`) · 흰 안내 카드 세 줄 · 등급 줄(메달 다섯). 전체 960×1512, 화면이 낮으면 통째로 줄여 두 바 사이 가운데에 둔다 |
-| 안내 세 줄 | `2~6명이 동시에 대전` — 최대 6명이 한 판에서 함께 겨뤄요 / `트로피 점수와 등급` — 저마다 트로피 점수와 등급이 있어요 / `점수를 올리고 보상 받기` — 대전으로 점수를 올리면 보상을 받아요 (`BATTLE_INFO_*`) |
-| 등급 줄 | 브론즈 › 실버 › 골드 › 다이아 › 챔피언 (`BATTLE_TIER_1`~`5`). **자리값이다** — 등급 수·이름·점수 구간·보상은 대전을 만들 때 정한다 |
-| 조작 | 버튼 없음. 좌우 넘기기와 탭만. 알림 점 없음 |
-| 확정된 기획 (원더) | 2~6명 동시 플레이 · 개인 트로피 점수 · 등급 · 대전으로 점수를 올리고 보상 |
-| 미정 | 대전 규칙(같은 판인지, 방해가 있는지), 매칭, 트로피 증감, 등급 구간, 보상 내용, 서버 |
+| 자리 | 플레이와 뽑기 사이 (`TAB_BATTLE` = 3, 뽑기는 4 로 밀림). 처음 탭은 그대로 플레이. **대전을 마치고 `로비로` 오면 대전 탭**(`title_mobile.return_tab`) |
+| 화면 (`mobile/battle/battle_lobby.gd`, 예전 `battle_soon.gd` 는 지웠다) | 위에서 아래로: 그림(`battle_hero.png`, 300) · 제목 · 내 트로피 카드(메달 · 등급 · `트로피 n` · 다음 등급까지 막대 · `n판 · 1등 n번`) · 초록 `대전 시작` · 안내 카드 세 줄 · 등급 줄(지금 등급 크게 + 노란 테 + 시작 점수). 전체 960×1500, 화면이 낮으면 통째로 줄여 두 바 사이 가운데에 둔다 |
+| 안내 세 줄 | `4명이 동시에 대전` — 같은 블록으로 4분 동안 올라요. 끝까지 남으면 1등! / `줄을 지우면 공격` — 2줄 이상 지우면 상대 발밑에 회색 줄이 올라와요 / `트로피 점수와 등급` — 순위에 따라 트로피가 오르내리고 등급이 바뀌어요 (`BATTLE_INFO_*`) |
+| 등급 줄 | 브론즈 0 › 실버 1,200 › 골드 1,600 › 다이아 2,000 › 챔피언 2,400 (`BATTLE_TIER_1`~`5`, [battle.md](battle.md) 4절) |
+| 조작 | `대전 시작` → 매칭 대기 화면(`matching_overlay.gd`, 뒤로가기 = 취소) → 대전 판. 좌우 넘기기와 탭은 그대로 |
+| 미정 | 트로피 보상, 실매칭(사람 상대) |
 
 그림: 힉스필드 `gpt_image_2_5` · 1:1 · medium · 참고 그림은 9.1 과 같은 냥이 4장(media id c1b617a3-a09b-495a-81b1-30c0a25c0ee1). 2장 뽑아(장당 0.5크레딧 = **1크레딧**, 남은 크레딧 2381.7) 첫 장을 썼다.
 
@@ -179,4 +176,4 @@
 
 프롬프트 앞부분(첫 장): `A single mobile game tab icon meaning 'versus battle': a golden trophy cup with two handles and a small cat paw print on its front, and on each side of the trophy one square cat from the reference facing each other with determined happy faces (the orange striped square cat on the left, the black-and-white square cat on the right), each resting one round white paw with pink toe pads on the trophy.` + 9.1 의 공통 꼬리. 원본은 `art_src/tab_icons_hf/v2/battle_a_raw.png`·`battle_b_raw.png`(저장소 밖), 자르기는 같은 폴더 `cut.py` 의 `cut()`.
 
-캡처: `tests/mobile_shots.tscn -- --only=battle`.
+캡처: `tests/battle_shots.tscn -- --only=lobby_battle,matching,matched` → `.tmp_shots/battle/`.

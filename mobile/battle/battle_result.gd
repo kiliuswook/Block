@@ -1,0 +1,161 @@
+extends Control
+## 대전 결과창 — 딤 + 흰 카드: 내 순위(큰 글자) · 네 명의 순위 줄(얼굴 · 닉네임 · AI · 층수) ·
+## 트로피 증감(전 → 후, 등급) · [로비로] [다시 대전]. class_name 없음 — preload.
+
+const UiKit := preload("res://core/scripts/ui_kit.gd")
+const Rules := preload("res://mobile/battle/battle_rules.gd")
+
+signal lobby_pressed()
+signal again_pressed()
+
+const CARD_W := 900.0
+const CARD_H := 1240.0
+
+var rows: Array = []  # Feed 순위 순
+var my_rank := 4
+var before := 1000
+var delta := 0
+var _t := 0.0
+var _lobby: Button
+var _again: Button
+var _skins := {}
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+	_lobby = Button.new()
+	_lobby.text = tr("BATTLE_TO_LOBBY")
+	UiKit.btn_normal(_lobby, 40)
+	_lobby.pressed.connect(func() -> void:
+		Sfx.play("click")
+		lobby_pressed.emit())
+	add_child(_lobby)
+	_again = Button.new()
+	_again.text = tr("BATTLE_AGAIN")
+	UiKit.btn_primary(_again, 40)
+	_again.pressed.connect(func() -> void:
+		Sfx.play("click")
+		again_pressed.emit())
+	add_child(_again)
+
+
+func open(standings: Array, rank: int, trophy_before: int, trophy_delta: int) -> void:
+	rows = standings
+	my_rank = rank
+	before = trophy_before
+	delta = trophy_delta
+	_t = 0.0
+	visible = true
+	_layout()
+	Sfx.play("record" if rank == 1 else "click")
+
+
+func card() -> Rect2:
+	var s := minf(1.0, minf((size.x - 60.0) / CARD_W, (size.y - 120.0) / CARD_H))
+	var w := CARD_W * s
+	var h := CARD_H * s
+	return Rect2((size.x - w) / 2.0, (size.y - h) / 2.0, w, h)
+
+
+func _scale() -> float:
+	return card().size.x / CARD_W
+
+
+func _layout() -> void:
+	var c := card()
+	var s := _scale()
+	var bw := (CARD_W - 120.0) / 2.0 * s
+	var bh := 130.0 * s
+	var y := c.end.y - 60.0 * s - bh
+	_lobby.position = Vector2(c.position.x + 40.0 * s, y)
+	_lobby.size = Vector2(bw, bh)
+	_again.position = Vector2(c.end.x - 40.0 * s - bw, y)
+	_again.size = Vector2(bw, bh)
+
+
+func _process(delta_t: float) -> void:
+	if visible:
+		_t += delta_t
+		queue_redraw()
+
+
+func _draw() -> void:
+	if not visible:
+		return
+	if size != Vector2.ZERO:
+		_layout()
+	draw_rect(Rect2(Vector2.ZERO, size), UiKit.DIM)
+	var c := card()
+	var s := _scale()
+	draw_set_transform(c.position, 0.0, Vector2(s, s))
+	UiKit.round_rect(self, Rect2(0.0, 0.0, CARD_W, CARD_H), UiKit.WHITE, 44)
+	# 내 순위
+	var title := tr("BATTLE_RANK").format({"n": my_rank})
+	var col: Color = [UiKit.GOLD, UiKit.GOLD, Color("9aa7b8"), Color("c98a55"), UiKit.MUTED][clampi(my_rank, 0, 4)]
+	UiKit.center_text_outlined(self, title, 170.0, CARD_W - 80.0, 130, col, 40.0, 14, UiKit.font_black())
+	UiKit.center_text(self, tr("BATTLE_RESULT_SUB_%d" % clampi(my_rank, 1, 4)), 236.0, CARD_W - 80.0, 34,
+			UiKit.MUTED, 40.0, true)
+	# 순위 줄
+	var top := 280.0
+	var rh := 118.0
+	for i in rows.size():
+		var f: RefCounted = rows[i]
+		var r := Rect2(40.0, top + i * (rh + 12.0), CARD_W - 80.0, rh)
+		var mine: bool = f.is_me
+		UiKit.round_rect(self, r, UiKit.TRAY if mine else UiKit.PANEL, 24)
+		if mine:
+			UiKit.round_rect_outline(self, r, Color(0, 0, 0, 0), 24, 4, UiKit.YELLOW_DEEP)
+		var rk: int = f.rank if f.rank > 0 else i + 1
+		UiKit.text(self, str(rk), Vector2(r.position.x + 52.0, r.get_center().y + 22.0), 60, UiKit.TEXT, true, 1)
+		var fc := Vector2(r.position.x + 150.0, r.get_center().y)
+		draw_circle(fc, 44.0, UiKit.INK)
+		draw_circle(fc, 40.0, Color("959595"))
+		Player.paint_cat(self, fc + Vector2(0.0, 6.0), 40.0, 0.0, f.alive or rk == 1, false, _skin(f))
+		var nx := fc.x + 64.0
+		var tag := 0.0
+		if f.is_ai:
+			tag = UiKit.pill(self, "AI", Vector2(r.end.x - 230.0, r.position.y + 18.0), 34.0, 22,
+					UiKit.WHITE, UiKit.PURPLE, true, 10.0) + 12.0
+		UiKit.text(self, f.nick, Vector2(nx, r.position.y + 50.0), 36, UiKit.TEXT, true, 0,
+				r.end.x - 250.0 - nx)
+		UiKit.text(self, tr("HUD_FLOOR").format({"n": f.floors}), Vector2(nx, r.position.y + 96.0), 30,
+				UiKit.ORANGE_DEEP, true)
+		var why := tr("BATTLE_OUT") if not f.alive and rk > 1 else ""
+		UiKit.text(self, why, Vector2(r.end.x - 24.0, r.position.y + 96.0), 26, UiKit.MUTED, true, 2)
+		if mine:
+			UiKit.text(self, tr("BATTLE_ME"), Vector2(r.end.x - 24.0, r.position.y + 54.0), 28,
+					UiKit.YELLOW_DEEP, true, 2)
+	# 트로피
+	var ty := top + 4 * (rh + 12.0) + 20.0
+	var box := Rect2(40.0, ty, CARD_W - 80.0, 200.0)
+	UiKit.round_rect_outline(self, box, UiKit.CARD_SKY, 28, 4, UiKit.BLUE_DEEP)
+	var k := clampf(_t / 0.9, 0.0, 1.0)
+	var now := before + int(round(delta * (k * k * (3.0 - 2.0 * k))))
+	var after := maxi(before + delta, 0)
+	_trophy_icon(Vector2(box.position.x + 90.0, box.get_center().y), 52.0, Rules.tier_color(after))
+	UiKit.text(self, UiKit.commas(now), Vector2(box.position.x + 170.0, box.position.y + 102.0), 66,
+			UiKit.TEXT, true)
+	var dtxt := ("+%d" % delta) if delta >= 0 else str(delta)
+	UiKit.text(self, dtxt, Vector2(box.end.x - 36.0, box.position.y + 100.0), 60,
+			UiKit.GREEN_DEEP if delta >= 0 else UiKit.RED, true, 2)
+	var tier := tr(Rules.tier_key(after))
+	if Rules.tier_index(after) != Rules.tier_index(before):
+		tier = tr("BATTLE_TIER_CHANGED").format({"tier": tier})
+	UiKit.text(self, tier, Vector2(box.position.x + 170.0, box.position.y + 160.0), 32,
+			Rules.tier_color(after).darkened(0.35), true, 0, box.size.x - 220.0)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _trophy_icon(c: Vector2, r: float, col: Color) -> void:
+	draw_circle(c, r, UiKit.INK)
+	draw_circle(c, r - 5.0, col)
+	draw_circle(c, r - 16.0, Color(1, 1, 1, 0.35))
+	UiKit.paw(self, c + Vector2(0.0, 4.0), r * 0.4, UiKit.INK)
+
+
+func _skin(f: RefCounted) -> Dictionary:
+	if not _skins.has(f.id):
+		_skins[f.id] = GameState.cat_skin(f.cat) if f.is_me else GameState.cat_skin(f.cat, 0)
+	return _skins[f.id]

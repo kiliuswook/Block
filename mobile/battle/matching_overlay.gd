@@ -1,0 +1,141 @@
+extends Control
+## 매칭 대기 화면 — 딤 + 흰 카드: "상대를 찾는 중" · 네 자리(들어온 냥이 얼굴 · 닉네임 · 트로피 · AI 표시)
+## · 기다린 시간 · [취소]. matchmaker.gd 의 신호만 본다(오프라인이든 실매칭이든 같다).
+## 네 자리가 차면 "대전 시작!" 을 잠깐 띄우고 대전 판(battle_main.tscn)으로 넘어간다.
+## class_name 없음 — preload.
+
+const UiKit := preload("res://core/scripts/ui_kit.gd")
+const Rules := preload("res://mobile/battle/battle_rules.gd")
+const MATCHMAKER := preload("res://mobile/battle/matchmaker.gd")
+const SCENE := "res://mobile/battle/battle_main.tscn"
+
+signal closed()
+
+const CARD_W := 900.0
+const CARD_H := 1000.0
+
+var go_scene := true  # 테스트·캡처는 끈다
+var mm: Node
+var slots: Array = [{}, {}, {}, {}]
+var _t := 0.0
+var _done := -1.0  # 다 찬 뒤 흐른 시간 (< 0 = 아직)
+var _cancel: Button
+var _skins := {}
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+	mm = MATCHMAKER.new()
+	mm.name = "Matchmaker"
+	add_child(mm)
+	mm.slot_filled.connect(func(i: int, p: Dictionary) -> void:
+		slots[i] = p
+		if i > 0:
+			Sfx.play("click", 1.1 + 0.1 * i))
+	mm.matched.connect(_on_matched)
+	_cancel = Button.new()
+	_cancel.text = tr("BATTLE_CANCEL")
+	UiKit.btn_normal(_cancel, 36)
+	_cancel.pressed.connect(func() -> void:
+		Sfx.play("click")
+		close())
+	add_child(_cancel)
+
+
+func open(fake_time := Rules.MATCH_FAKE_TIME) -> void:
+	slots = [{}, {}, {}, {}]
+	_t = 0.0
+	_done = -1.0
+	visible = true
+	_cancel.visible = true
+	mm.start(fake_time)
+
+
+func close() -> void:
+	mm.cancel()
+	visible = false
+	closed.emit()
+
+
+func _on_matched(setup: Dictionary) -> void:
+	_done = 0.0
+	_cancel.visible = false
+	Sfx.play("record", 1.1)
+	if not go_scene:
+		return
+	var tw := create_tween()
+	tw.tween_interval(0.7)
+	tw.tween_callback(func() -> void:
+		Engine.set_meta("battle_setup", setup)
+		get_tree().change_scene_to_file(SCENE))
+
+
+func card() -> Rect2:
+	var s := minf(1.0, minf((size.x - 60.0) / CARD_W, (size.y - 120.0) / CARD_H))
+	return Rect2((size.x - CARD_W * s) / 2.0, (size.y - CARD_H * s) / 2.0, CARD_W * s, CARD_H * s)
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_t += delta
+	if _done >= 0.0:
+		_done += delta
+	var c := card()
+	var s := c.size.x / CARD_W
+	_cancel.size = Vector2(360.0, 120.0) * s
+	_cancel.position = Vector2(c.get_center().x - _cancel.size.x / 2.0, c.end.y - 160.0 * s)
+	queue_redraw()
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), UiKit.DIM)
+	var c := card()
+	var s := c.size.x / CARD_W
+	draw_set_transform(c.position, 0.0, Vector2(s, s))
+	UiKit.round_rect(self, Rect2(0.0, 0.0, CARD_W, CARD_H), UiKit.WHITE, 44)
+	var title := tr("BATTLE_MATCHED") if _done >= 0.0 else tr("BATTLE_SEARCHING")
+	UiKit.center_text(self, title, 110.0, CARD_W - 80.0, 60, UiKit.BROWN, 40.0, true)
+	var sub := tr("BATTLE_SEARCH_SUB").format({"t": Rules.clock(_t)})
+	UiKit.center_text(self, sub, 168.0, CARD_W - 80.0, 30, UiKit.MUTED, 40.0, true)
+	# 네 자리 — 2 × 2
+	var sw := (CARD_W - 120.0) / 2.0
+	var sh := 300.0
+	for i in 4:
+		var r := Rect2(40.0 + (i % 2) * (sw + 40.0), 220.0 + (i / 2) * (sh + 30.0), sw, sh)
+		var p: Dictionary = slots[i]
+		var mine := bool(p.get("me", false))
+		UiKit.round_rect(self, r, UiKit.TRAY if mine else UiKit.PANEL, 30)
+		var fc := Vector2(r.get_center().x, r.position.y + 110.0)
+		draw_circle(fc, 76.0, UiKit.INK)
+		draw_circle(fc, 70.0, Color("959595") if not p.is_empty() else Color("d8d8d8"))
+		if p.is_empty():
+			# 찾는 중: 점 세 개가 돈다
+			for k in 3:
+				var a := _t * 4.0 + k * TAU / 3.0
+				draw_circle(fc + Vector2(cos(a), sin(a)) * 34.0, 10.0, UiKit.WHITE)
+			UiKit.center_text(self, tr("BATTLE_SLOT_WAIT"), r.position.y + 238.0, sw - 20.0, 30, UiKit.MUTED,
+					r.position.x + 10.0, true)
+			continue
+		Player.paint_cat(self, fc + Vector2(0.0, 10.0), 70.0, 0.0, true, false, _skin(p))
+		var nick := str(p.get("nick", ""))
+		UiKit.center_text(self, nick, r.position.y + 230.0, sw - 30.0, 32, UiKit.TEXT, r.position.x + 15.0, true)
+		var tl := tr("BATTLE_TROPHY_N").format({"n": UiKit.commas(int(p.get("trophy", 0)))})
+		UiKit.center_text(self, tl, r.position.y + 274.0, sw - 30.0, 26, UiKit.MUTED, r.position.x + 15.0, true)
+		if bool(p.get("ai", false)):
+			UiKit.pill(self, "AI", r.position + Vector2(sw - 78.0, 16.0), 38.0, 24, UiKit.WHITE, UiKit.PURPLE,
+					true, 12.0)
+		if mine:
+			UiKit.pill(self, tr("BATTLE_ME"), r.position + Vector2(16.0, 16.0), 38.0, 24, UiKit.TEXT,
+					UiKit.YELLOW, true, 12.0)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _skin(p: Dictionary) -> Dictionary:
+	var id := str(p.get("id", ""))
+	if not _skins.has(id):
+		var cat := str(p.get("cat", "cream"))
+		_skins[id] = GameState.cat_skin(cat) if bool(p.get("me", false)) else GameState.cat_skin(cat, 0)
+	return _skins[id]

@@ -21,10 +21,11 @@ var _shop: Control  # 상점 (로비 첫 탭 · 재화 [+])
 const TAB_SHOP := 0
 const TAB_CHARS := 1
 const TAB_PLAY := 2  # 처음 · 판을 마치고 돌아올 때 늘 여기
-const TAB_BATTLE := 3  # 대전 — 아직 준비중 안내만 (battle_soon.gd)
+const TAB_BATTLE := 3  # 대전 — 트로피·등급 + [대전 시작] (mobile/battle/battle_lobby.gd)
 const TAB_GACHA := 4
 const TAB_KINDS: Array[String] = ["shop", "chars", "play", "battle", "gacha"]
-const BATTLE_SOON := preload("res://mobile/ui/battle_soon.gd")
+const BATTLE_LOBBY := preload("res://mobile/battle/battle_lobby.gd")
+const MATCHING := preload("res://mobile/battle/matching_overlay.gd")
 const TOP_H := 176.0  # 위 고정 바 높이 (안전 여백 아래) — Lv 카드(40~158) + 18
 const LOBBY_DROP := 2.0  # 페이지 본문이 위 바 바로 아래(PAGE_HEAD_H + 이 값)에서 시작
 const BAR_BLUE := Color("2f86bd")
@@ -45,7 +46,8 @@ const HUD_MARGIN_R := 24.0  # user_hud 와 같은 오른쪽 여백
 var _lobby := false  # 세로 화면 = 로비
 var _pager: Control  # LobbyPager
 var _tabs: Control  # LobbyTabs
-var _battle: Control  # 대전 탭 준비중 안내
+var _battle: Control  # 대전 탭 (battle_lobby.gd)
+var _matching: Control  # 매칭 대기 화면 — [대전 시작]을 처음 누를 때 짓는다
 var _topbar: Control
 var _endless_btn: Button  # 무한의 계단 바로 시작 (_play_btn = 스테이지 모드)
 var _mode_faces: Array[Control] = []
@@ -114,6 +116,8 @@ var _resize_wait := 0.0
 ## 스플래시(로고 · Press to play)는 앱을 켜고 처음 타이틀에서만 — 판을 마치고 돌아오면
 ## 곧바로 로비 플레이 탭 (2026-12-03 원더 "게임이 종료되면 메인 화면으로"). docs/systems/lobby.md
 static var _splash_seen := false
+## 판을 마치고 돌아올 때 열 로비 탭 (-1 = 플레이 탭). 대전 판의 [로비로]가 정한다.
+static var return_tab := -1
 
 
 func _process(delta: float) -> void:
@@ -164,6 +168,10 @@ func _busy() -> bool:
 			or get_viewport().gui_get_focus_owner() is LineEdit
 
 
+static func set_return_tab(i: int) -> void:
+	return_tab = i
+
+
 func _restore() -> void:
 	var r := _resume
 	_resume = {}
@@ -172,6 +180,9 @@ func _restore() -> void:
 	if r.is_empty():
 		if seen and _lobby:
 			_set_splash(false)  # 판 뒤 복귀 — 스플래시 없이 플레이 탭 (클릭 소리 없음)
+			if return_tab >= 0:
+				_lobby_goto(return_tab, false)  # 대전을 마치고 오면 대전 탭
+		return_tab = -1
 		return
 	if str(r.page) == "splash":
 		return
@@ -615,12 +626,13 @@ func _build_lobby() -> void:
 				_reparent(n, play)
 				n.position = Vector2(vw - 24.0 - n.size.x, _lobby_top() + PILL_GAP + 14.0)
 	# 3 대전 — 준비중 안내 (누를 것 없음)
-	_battle = BATTLE_SOON.new()
-	_battle.name = "BattleSoon"
+	_battle = BATTLE_LOBBY.new()
+	_battle.name = "BattleLobby"
 	_battle.view = Vector2(vw, vh)
 	_battle.top = _lobby_top()
 	_battle.bottom = _lobby_bottom()
 	_pager.slots[TAB_BATTLE].add_child(_battle)
+	_battle.start_pressed.connect(_open_matching)
 	_flow_bgs.append(_battle)
 	# 4 뽑기
 	_reparent(_gacha, _pager.slots[TAB_GACHA])
@@ -696,7 +708,7 @@ func _on_lobby_page(i: int) -> void:
 			for f in _mode_faces:
 				f.queue_redraw()
 		TAB_BATTLE:
-			_battle.queue_redraw()
+			_battle.refresh()
 		TAB_GACHA:
 			_refresh_gacha()
 	_tabs.queue_redraw()
@@ -705,6 +717,7 @@ func _on_lobby_page(i: int) -> void:
 ## 로비 위를 다른 화면이 덮고 있나 — 그동안 넘기기·탭 바를 멈춘다.
 func _covering_page() -> bool:
 	if _splash or _settings_open() or (_achv != null and _achv.visible) \
+			or (_matching != null and _matching.visible) \
 			or (_modes != null and _modes.visible) or (_dev != null and _dev.visible) \
 			or (_replay_viewer != null and _replay_viewer.visible):
 		return true
@@ -740,6 +753,9 @@ func _tick_flow() -> void:
 
 func _sync_hud() -> void:
 	super()
+	if _user_hud != null and _matching != null and _matching.visible:
+		_user_hud.visible = false  # 매칭 대기 카드와 겹친다 (다른 팝업과 같다)
+		return
 	if not _lobby or _user_hud == null or not _user_hud.visible:
 		return
 	if _user_hud.header != "lv_only":
@@ -803,8 +819,20 @@ func _on_back() -> void:
 
 
 ## 플레이 탭이 아니면 플레이 탭으로, 플레이 탭이면 종료 확인 (웹은 끌 앱이 없어 그대로).
+## [대전 시작] — 매칭 대기 화면 (지금은 오프라인: 빈자리를 AI 로 채우는 연출 뒤 대전 판).
+func _open_matching() -> void:
+	if _matching == null:
+		_matching = MATCHING.new()
+		_matching.name = "Matching"
+		$UI.add_child(_matching)
+	$UI.move_child(_matching, -1)
+	_matching.open()
+
+
 func _lobby_back() -> void:
-	if _pager.page != TAB_PLAY:
+	if _matching != null and _matching.visible:
+		_matching.close()
+	elif _pager.page != TAB_PLAY:
 		_lobby_goto(TAB_PLAY)
 	elif not OS.has_feature("web"):
 		_raise(_quit_pop)
