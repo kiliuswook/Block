@@ -6,6 +6,7 @@ extends "res://tests/mobile_shots.gd"
 
 const B := "res://mobile/battle/battle_main.tscn"
 const MATCHMAKER := preload("res://mobile/battle/matchmaker.gd")
+const Store := preload("res://mobile/battle/trophy_store.gd")
 
 
 func _ready() -> void:
@@ -37,8 +38,10 @@ func _skip_ahead(i: Node, sec: float) -> void:
 
 func _run_all() -> void:
 	await _shot(T, "lobby_battle", func(i: Node) -> void:
+		_week_cat(4, 7)
 		i._dismiss_splash()
-		i._lobby_goto(3, false))
+		i._lobby_goto(3, false)
+		i._battle.refresh())
 	await _shot(T, "matching", func(i: Node) -> void:
 		i._dismiss_splash()
 		i._lobby_goto(3, false)
@@ -67,7 +70,9 @@ func _run_all() -> void:
 		await get_tree().process_frame
 		_skip_ahead(i, 90.0)
 		i._recorded = true  # 캡처는 트로피를 저장하지 않는다
-		i._setup["result"] = {"rank": 2, "delta": 9, "before": 1180}
+		var bc := GameState.battle_cat()
+		i._setup["result"] = {"rank": 2, "delta": 9, "before": 1180, "cards": {"cat": bc, "n": 1,
+				"want": 1, "grade_up": false, "grade": GameState.cat_grade(bc), "week_cards": 8}}
 		var m: Node = i.battle
 		m.feeds[0].floors = 31
 		i.board.best_height = 31  # 결과 띠의 "내 층수"는 내 판 최고 높이에서 읽는다
@@ -80,3 +85,30 @@ func _run_all() -> void:
 		m.running = false
 		i.board.playing = false
 		i._show_result(), 90)
+	# 1등 + 첫 카드로 합류
+	_battle_meta()
+	await _shot(B, "battle_result_join", func(i: Node) -> void:
+		await get_tree().process_frame
+		_skip_ahead(i, 90.0)
+		i._recorded = true
+		var bc := GameState.battle_cat()
+		GameState.copies[bc] = 2
+		i._setup["result"] = {"rank": 1, "delta": 15, "before": 1180, "cards": {"cat": bc, "n": 2,
+				"want": 2, "grade_up": true, "grade": 1, "week_cards": 2}}
+		var m: Node = i.battle
+		var order := [0, 2, 3, 1]
+		for k in 4:
+			m.feeds[order[k]].rank = k + 1
+			if k > 0:
+				m.feeds[order[k]].alive = false
+		m.ended = true
+		m.running = false
+		i.board.playing = false
+		i._show_result(), 90)
+
+
+## 캡처용: 이번 주 대전 냥이를 have 마리 모았고 이번 주 카드 cards 장을 받은 상태 (파일에 쓰지 않는다).
+func _week_cat(have: int, cards: int) -> void:
+	var bc := GameState.battle_cat()
+	GameState.copies[bc] = have
+	Store.week_set({"id": Ranks.week_id(), "games": 5, "cards": cards}, false)

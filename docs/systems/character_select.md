@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-04 |
+| 최종 수정일 | 2026-12-05 |
 | 게임 버전 | 0.1.0 |
 | 코드 | `core/scripts/title.gd` (`_build_character_page()` · `_char_detail_layout()` · `_draw_char_prog()`) |
 
@@ -70,6 +70,15 @@
 - 잠긴 냥이: `0 / 1` + `캡슐에서 한 번 뽑으면 합류`. 만렙: `최고 단계 — 파츠 전부 해금` 한 줄.
 - 단계별 필요 수는 GDD 4.3 (1 · 5 · 20 · 50).
 
+## 대전 보상 냥이 (모바일, 2026-12-05)
+
+락스타 · 붕대 · 드라큘 · 온천(`GameState.BATTLE_CATS`)은 뽑기에 나오지 않고 4인 대전 카드로만 모은다([battle.md](battle.md) 10절). 캐릭터 화면은 얻는 곳을 이렇게 보인다(`GameState.is_battle_cat()` — PC 는 거짓이라 예전 그대로):
+
+- 이름 옆 알약: `대전 보상 냥이`(대표 캐릭터면 `대표 캐릭터`가 먼저, `잠김`보다는 이것이 먼저) — `title.gd` `_draw_char_detail` 쪽.
+- 모은 냥이 게이지: 잠긴 대전 냥이는 `캡슐에서 한 번 뽑으면 합류` 대신 `대전 1·2등 카드로 합류`(`CHAR_COPIES_BATTLE`). 합류한 뒤는 다른 냥이와 같다(`n마리 더 모으면 k단계`).
+- 격자 카드(세로): 냥이 판 왼쪽 위에 주황 `대전` 알약(`CHAR_BATTLE_PILL`, `title_mobile.gd._draw_tile()`·`_draw_tile_jelly()`).
+- 이미 가진 마리 수는 그대로다.
+
 ## 점검
 
-`res://tests/char_select_shots.tscn` (저장 격리) → `.tmp_shots/char_select/char_<상태>@<크기>.png`. 장착·잠김·팝업 동작도 함께 확인한다. 회귀는 `test_flow` · `test_mobile_layout`.
+`res://tests/char_select_shots.tscn` (저장 격리) → `.tmp_shots/char_select/char_<상태>@<크기>.png` (`char_battle_cat@*` = 잠긴 대전 냥이 드라큘, 세로는 모바일 규칙으로 찍는다). 장착·잠김·팝업 동작도 함께 확인한다. 회귀는 `test_flow` · `test_mobile_layout`.

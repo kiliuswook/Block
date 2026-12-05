@@ -27,6 +27,8 @@ const TAB_KINDS: Array[String] = ["shop", "chars", "play", "battle", "gacha"]
 const BATTLE_LOBBY := preload("res://mobile/battle/battle_lobby.gd")
 const MATCHING := preload("res://mobile/battle/matching_overlay.gd")
 const BATTLE_SERVER := preload("res://mobile/battle/battle_server.gd")
+const BATTLE_REWARD := preload("res://mobile/battle/battle_reward.gd")
+const BATTLE_RULES := preload("res://mobile/battle/battle_rules.gd")
 const TOP_H := 176.0  # 위 고정 바 높이 (안전 여백 아래) — Lv 카드(40~158) + 18
 const LOBBY_DROP := 2.0  # 페이지 본문이 위 바 바로 아래(PAGE_HEAD_H + 이 값)에서 시작
 const BAR_BLUE := Color("2f86bd")
@@ -184,6 +186,7 @@ func _restore() -> void:
 			_set_splash(false)  # 판 뒤 복귀 — 스플래시 없이 플레이 탭 (클릭 소리 없음)
 			if return_tab >= 0:
 				_lobby_goto(return_tab, false)  # 대전을 마치고 오면 대전 탭
+				_battle_rewards.call_deferred()
 				if Engine.has_meta("battle_rematch"):  # 네트워크 대전 [다시 대전] — 곧바로 다시 찾는다
 					Engine.remove_meta("battle_rematch")
 					_open_matching.call_deferred()
@@ -713,6 +716,7 @@ func _on_lobby_page(i: int) -> void:
 			for f in _mode_faces:
 				f.queue_redraw()
 		TAB_BATTLE:
+			_battle_rewards()
 			_battle.refresh()
 			_pull_battle_trophy()
 		TAB_GACHA:
@@ -825,6 +829,32 @@ func _on_back() -> void:
 
 
 ## 플레이 탭이 아니면 플레이 탭으로, 플레이 탭이면 종료 확인 (웹은 끌 앱이 없어 그대로).
+## 대전 냥이 카드 — 주가 바뀌었으면 지난주를 정산하고(battle_reward.roll_week), 주 끝 등급 보상과
+## 판 결과창에서 단계가 오른 냥이를 뽑기와 같은 해금 팝업(_unlock_queue)·한 줄 알림으로 보인다.
+func _battle_rewards() -> void:
+	BATTLE_REWARD.roll_week()
+	var q: Array = Engine.get_meta("battle_unlocks", []) if Engine.has_meta("battle_unlocks") else []
+	if Engine.has_meta("battle_unlocks"):
+		Engine.remove_meta("battle_unlocks")
+	var p := BATTLE_REWARD.take_pending()
+	if not p.is_empty():
+		var tier := tr(str(BATTLE_RULES.TIERS[int(p.get("tier", 0))][0]))
+		var nm := tr(str(GameState.get_cat(str(p.cat)).name))
+		if int(p.n) > 0:
+			_show_toast(tr("BATTLE_WEEK_PRIZE").format({"tier": tier, "name": nm, "n": int(p.n)}), GOLD_COL)
+		else:
+			_show_toast(tr("BATTLE_WEEK_PRIZE_MAXED").format({"tier": tier, "name": nm}), GOLD_COL)
+		if bool(p.get("grade_up", false)):
+			q.append({"cat": str(p.cat), "grade": int(p.grade)})
+	if q.is_empty():
+		return
+	for item: Dictionary in q:
+		_unlock_queue.append(item)
+	_flush_unlocks()
+	if is_instance_valid(_battle):
+		_battle.refresh()
+
+
 ## 서버 트로피를 받아 대전 탭 카드를 맞춘다 (서버 대전을 할 수 있을 때만 — 아니면 기기 값 그대로).
 func _pull_battle_trophy() -> void:
 	await BATTLE_SERVER.pull_trophy()
@@ -1108,6 +1138,9 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false,
 			GameState.cat_skin(id) if unlocked else GameState.cat_shadow_skin(id))
 	var corner := Vector2(plate.end.x - 22.0 * k, plate.position.y + 22.0 * k)
+	if GameState.is_battle_cat(id):  # 대전 보상 냥이 — 판 왼쪽 위 알약 (battle.md 10절)
+		UiKit.pill(ci, tr("CHAR_BATTLE_PILL"), plate.position + Vector2(8.0, 8.0) * k, 30.0 * k,
+				int(18.0 * k), UiKit.WHITE, UiKit.ORANGE_DEEP, true, 9.0 * k)
 	if chosen:
 		UiKit.check_badge(ci, corner, 15.0 * k, Color("272727"))
 	elif not unlocked:
@@ -1164,6 +1197,9 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 	Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false,
 			GameState.cat_skin(id) if unlocked else GameState.cat_shadow_skin(id))
 	var corner := Vector2(plate.end.x - 16.0 * k, plate.position.y + 16.0 * k)
+	if GameState.is_battle_cat(id):  # 대전 보상 냥이 — 판 왼쪽 위 알약 (battle.md 10절)
+		UiKit.pill(ci, tr("CHAR_BATTLE_PILL"), plate.position + Vector2(8.0, 8.0) * k, 30.0 * k,
+				int(18.0 * k), UiKit.WHITE, UiKit.ORANGE_DEEP, true, 9.0 * k)
 	if chosen:
 		UiKit.check_badge(ci, corner, 15.0 * k, Color("272727"))
 	elif not unlocked:

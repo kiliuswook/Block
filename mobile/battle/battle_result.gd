@@ -1,20 +1,26 @@
 extends Control
 ## 대전 결과창 — 딤 + 흰 카드: 내 순위(큰 글자) · 네 명의 순위 줄(얼굴 · 닉네임 · AI · 층수) ·
-## 트로피 증감(전 → 후, 등급) · [로비로] [다시 대전]. class_name 없음 — preload.
+## 트로피 증감(전 → 후, 등급) · 대전 냥이 카드(얼굴 + `+n` · 이번 주 n/30) · [로비로] [다시 대전].
+## class_name 없음 — preload.
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const Rules := preload("res://mobile/battle/battle_rules.gd")
+const Reward := preload("res://mobile/battle/battle_reward.gd")
 
 signal lobby_pressed()
 signal again_pressed()
 
 const CARD_W := 900.0
-const CARD_H := 1300.0  # 2026-12-05: 트로피 칸 ↔ 버튼 돌기 사이 70 px (예전엔 돌기가 칸에 닿았다)
+## 2026-12-05: 트로피 칸 ↔ 버튼 돌기 사이 70 px (예전엔 돌기가 칸에 닿았다).
+## 같은 날 대전 냥이 카드 칸(CARDS_H)을 트로피 칸 아래에 더해 140 px 늘렸다.
+const CARD_H := 1440.0
+const CARDS_H := 120.0
 
 var rows: Array = []  # Feed 순위 순
 var my_rank := 4
 var before := 1000
 var delta := 0
+var cards := {}  # battle_reward.award_match() 결과 (빈 사전 = 카드 칸 숨김 아님, 0장으로 보인다)
 var _t := 0.0
 var _lobby: Button
 var _again: Button
@@ -41,7 +47,9 @@ func _ready() -> void:
 	add_child(_again)
 
 
-func open(standings: Array, rank: int, trophy_before: int, trophy_delta: int) -> void:
+func open(standings: Array, rank: int, trophy_before: int, trophy_delta: int,
+		card_info: Dictionary = {}) -> void:
+	cards = card_info
 	rows = standings
 	my_rank = rank
 	before = trophy_before
@@ -145,7 +153,51 @@ func _draw() -> void:
 		tier = tr("BATTLE_TIER_CHANGED").format({"tier": tier})
 	UiKit.text(self, tier, Vector2(box.position.x + 170.0, box.position.y + 160.0), 32,
 			Rules.tier_color(after).darkened(0.35), true, 0, box.size.x - 220.0)
+	_draw_cards(Rect2(40.0, box.end.y + 20.0, CARD_W - 80.0, CARDS_H))
 	draw_set_transform(Vector2.ZERO)
+
+
+## 대전 냥이 카드 칸: 냥이 얼굴 · 이름 · 한 줄 안내 | `+n` · `이번 주 카드 n/30`.
+func _draw_cards(box: Rect2) -> void:
+	var cat := str(cards.get("cat", GameState.battle_cat()))
+	if cat == "":
+		return
+	UiKit.round_rect(self, box, Color("fff6d6"), 28)
+	UiKit.round_rect_outline(self, box, Color(0, 0, 0, 0), 28, 4, UiKit.YELLOW_DEEP)
+	var fc := Vector2(box.position.x + 70.0, box.get_center().y)
+	draw_circle(fc, 46.0, UiKit.INK)
+	draw_circle(fc, 42.0, UiKit.WHITE)
+	if not _skins.has("_card"):
+		_skins["_card"] = GameState.cat_skin(cat)
+	Player.paint_cat(self, fc + Vector2(0.0, 6.0), 42.0, 0.0, true, false, _skins["_card"])
+	var n := int(cards.get("n", 0))
+	var x := fc.x + 66.0
+	var name_w := box.end.x - 250.0 - x
+	UiKit.text(self, tr("BATTLE_CAT_WEEK") + " · " + tr(str(GameState.get_cat(cat).name)),
+			Vector2(x, box.position.y + 48.0), 28, UiKit.TEXT, true, 0, name_w)
+	var note := ""
+	var note_col := UiKit.MUTED
+	if bool(cards.get("grade_up", false)):
+		var g := int(cards.get("grade", 1))
+		note = tr("BATTLE_CARDS_JOIN") if g <= 1 else tr("BATTLE_CARDS_STAGE").format({"grade": g})
+		note_col = UiKit.GREEN_DEEP
+	elif n == 0 and bool(cards.get("maxed", false)):
+		note = tr("BATTLE_CARDS_MAXED")
+	elif n == 0 and bool(cards.get("capped", false)):
+		note = tr("BATTLE_CARDS_CAP")
+	elif n == 0:
+		note = tr("BATTLE_CARDS_NONE")
+	elif GameState.cat_grade(cat) >= GameState.GRADE_MAX:
+		note = tr("BATTLE_CAT_MAX")
+	else:
+		note = tr("BATTLE_CAT_PROG").format({"have": GameState.copies_have(cat),
+				"need": GameState.copies_need(cat)})
+	UiKit.text(self, note, Vector2(x, box.position.y + 92.0), 26, note_col, true, 0, name_w)
+	UiKit.text(self, "+%d" % n, Vector2(box.end.x - 28.0, box.position.y + 58.0), 54,
+			UiKit.ORANGE_DEEP if n > 0 else UiKit.MUTED, true, 2)
+	var wk := int(cards.get("week_cards", Reward.week_cards()))
+	UiKit.text(self, tr("BATTLE_CARDS_WEEK").format({"n": wk, "max": Reward.WEEK_CAP}),
+			Vector2(box.end.x - 28.0, box.position.y + 96.0), 22, UiKit.MUTED, true, 2, 230.0)
 
 
 func _trophy_icon(c: Vector2, r: float, col: Color) -> void:

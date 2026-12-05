@@ -7,6 +7,8 @@ const Rules := preload("res://mobile/battle/battle_rules.gd")
 const PATH := "user://battle.cfg"
 
 static var _cache: ConfigFile = null
+## 테스트용: 참이면 값은 바꾸되 파일에 쓰지 않는다.
+static var dry := false
 
 
 static func _cfg() -> ConfigFile:
@@ -14,6 +16,11 @@ static func _cfg() -> ConfigFile:
 		_cache = ConfigFile.new()
 		_cache.load(PATH)  # 없으면 빈 파일
 	return _cache
+
+
+static func _save(c: ConfigFile) -> void:
+	if not dry:
+		c.save(PATH)
 
 
 static func trophy() -> int:
@@ -42,7 +49,7 @@ static func record(rank: int, delta: int) -> int:
 	if rank == 1:
 		c.set_value("battle", "wins", wins() + 1)
 	c.set_value("battle", "last", {"rank": rank, "delta": delta, "at": int(Time.get_unix_time_from_system())})
-	c.save(PATH)
+	_save(c)
 	return t
 
 
@@ -55,7 +62,24 @@ static func sync_server(t: int, best_v := -1, games_v := -1, wins_v := -1) -> vo
 		c.set_value("battle", "games", games_v)
 	if wins_v >= 0:
 		c.set_value("battle", "wins", wins_v)
-	c.save(PATH)
+	_save(c)
+
+
+# --- 주간 대전 냥이 카드 (battle_reward.gd 가 쓴다, docs/systems/battle.md 10절) ----------------
+## [week] 절: id = 지금 세는 주, games = 그 주에 끝까지 친 판 수, cards = 그 주 판 보상으로 받은 카드 수,
+## settled = 마지막으로 주 끝 등급 보상을 정산한 주, pending = 아직 화면에 안 보인 주 끝 보상.
+
+
+static func week_get(key: String, def: Variant) -> Variant:
+	return _cfg().get_value("week", key, def)
+
+
+static func week_set(values: Dictionary, save := true) -> void:
+	var c := _cfg()
+	for k: String in values:
+		c.set_value("week", k, values[k])
+	if save:
+		_save(c)
 
 
 ## 테스트·캡처용: 저장 파일을 건드리지 않고 값만 바꿔 본다.

@@ -8,6 +8,7 @@ extends "res://core/scripts/main.gd"
 
 const Rules := preload("res://mobile/battle/battle_rules.gd")
 const Store := preload("res://mobile/battle/trophy_store.gd")
+const Reward := preload("res://mobile/battle/battle_reward.gd")
 const Feed := preload("res://mobile/battle/board_feed.gd")
 const MATCH := preload("res://mobile/battle/battle_match.gd")
 const MATCHMAKER := preload("res://mobile/battle/matchmaker.gd")
@@ -336,8 +337,15 @@ func _record(forfeit := false) -> void:
 	if rank <= 0:
 		rank = battle.alive_count()
 	var d: int = battle.my_delta(rank)
-	_setup["result"] = {"rank": rank, "delta": d, "before": battle.me().trophy}
+	# 대전 냥이 카드 — 트로피를 적기 전에(주가 바뀌었으면 지난주 끝 트로피로 주 끝 보상을 먼저 정산한다).
+	var cards := Reward.award_match(rank, forfeit)
+	_setup["result"] = {"rank": rank, "delta": d, "before": battle.me().trophy, "cards": cards}
 	Store.record(rank, d)
+	if bool(cards.get("grade_up", false)):
+		# 로비로 돌아가면 뽑기와 같은 해금 팝업을 띄운다 (title.gd _unlock_queue).
+		var q: Array = Engine.get_meta("battle_unlocks", []) if Engine.has_meta("battle_unlocks") else []
+		q.append({"cat": str(cards.cat), "grade": int(cards.grade)})
+		Engine.set_meta("battle_unlocks", q)
 
 
 func _show_result() -> void:
@@ -350,7 +358,7 @@ func _show_result() -> void:
 	if watch_btn != null:
 		watch_btn.visible = false
 	result.open(battle.standings(), int(r.get("rank", 4)), int(r.get("before", Store.trophy())),
-			int(r.get("delta", 0)))
+			int(r.get("delta", 0)), r.get("cards", {}))
 
 
 ## 네트워크 대전은 멈추지 않는다 — ⏸ 는 메뉴(이어하기 · 타이틀로)만 연다.

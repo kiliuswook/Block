@@ -3175,6 +3175,8 @@ func _draw_char_prog(ci: Control) -> void:
 	var need := GameState.copies_need(id)
 	var hint := tr("CHAR_COPIES_LOCKED") if grade == 0 else tr("CHAR_COPIES_NEXT").format(
 			{"left": need - have, "grade": grade + 1})
+	if grade == 0 and GameState.is_battle_cat(id):
+		hint = tr("CHAR_COPIES_BATTLE")  # 대전 보상 냥이 — 뽑기 안내 대신 (모바일만)
 	if blk and r.size.y < big * 3.2:
 		# 블록 스킨: 안쪽 면이 세 줄엔 낮다 — 윗줄 "모은 냥이 3/10" + 오른쪽 안내, 아랫줄 막대 (2026-12-04)
 		var by := r.position.y + 6.0 + big * 0.8
@@ -3308,6 +3310,8 @@ func _draw_char_detail(ci: Control) -> void:
 	var tag := ""
 	if _is_chosen(id):
 		tag = tr("CHAR_FEATURE_TAG")
+	elif GameState.is_battle_cat(id):
+		tag = tr("CHAR_BATTLE_TAG")  # 얻는 곳 = 대전 (모바일만, 잠김보다 먼저)
 	elif not unlocked:
 		tag = tr("CHAR_REWARD_LOCKED")
 	var nfs := 44 if up else 38

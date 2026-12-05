@@ -49,11 +49,15 @@ func _fill(id: String, grade: int, more: int) -> void:
 
 
 func _run(tag: String, scene: String) -> void:
+	# 세로(모바일)는 모바일 규칙 — 대전 보상 냥이 표시(battle.md 10절). 가로(PC)는 예전 그대로.
+	GameState.mobile_override = 1 if scene.begins_with("res://mobile/") else 0
 	var t: Node = (load(scene) as PackedScene).instantiate()
 	get_tree().root.add_child(t)
 	await _wait()
 	t._open_chars(true)
 	await _snap("grid", tag)
+	(t._tiles["vampire"] as Button).pressed.emit()
+	await _snap("battle_cat", tag)
 	(t._char_stage_btns[3] as Button).pressed.emit()
 	await _snap("stage4", tag)
 	(t._tiles["baker"] as Button).pressed.emit()
@@ -70,6 +74,7 @@ func _run(tag: String, scene: String) -> void:
 	t._set_char_tab(0)
 	await _snap("back", tag)
 	GameState.selected_cat = "cheese"
+	GameState.mobile_override = -1
 	t.queue_free()
 	await _wait()
 

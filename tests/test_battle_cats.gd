@@ -1,0 +1,204 @@
+extends Node
+## 냥이 능력치 통일 · 대전 보상 냥이 회귀 테스트 (2026-12-05) — docs/systems/battle.md 10절, GDD 4.4.
+##  · 모바일 규칙이면 모든 냥이 능력치가 같고, PC 는 냥이별 값 그대로
+##  · 모바일: 대전 냥이 4종이 일반 뽑기 풀·확률표에서 빠지고, 다음 주부터 픽업 순서에서도 빠진다
+##  · 이번 주(대전 냥이를 나눈 주) 픽업 냥이는 예전 순서 그대로
+##  · PC: 풀·픽업 순서 모두 예전 그대로 (대전이 없어 빼면 못 얻는다)
+##  · 주간 대전 냥이 로테이션 · 판 순위 카드 · 주 30장 상한 · 중간에 나간 판 0장 · 주 끝 등급 카드 · 만렙
+## 세이브·battle.cfg 는 건드리지 않는다 (save_enabled = false, trophy_store.dry).
+## 실행: godot --headless --path . res://tests/test_battle_cats.tscn → ALL TESTS PASSED
+
+const Store := preload("res://mobile/battle/trophy_store.gd")
+const Reward := preload("res://mobile/battle/battle_reward.gd")
+const Rules := preload("res://mobile/battle/battle_rules.gd")
+
+var failures := 0
+
+
+func _ready() -> void:
+	GameState.save_enabled = false
+	Store.dry = true
+	var keep_copies: Dictionary = GameState.copies.duplicate(true)
+	_test_stats()
+	_test_pool()
+	_test_pickup()
+	_test_rotation()
+	_test_rewards()
+	GameState.copies = keep_copies
+	GameState.mobile_override = -1
+	print("ALL TESTS PASSED" if failures == 0 else "FAILED: %d" % failures)
+	get_tree().quit()
+
+
+func _test_stats() -> void:
+	GameState.mobile_override = 1
+	var base := GameState.BASE_STATS
+	var same := true
+	for cat in GameState.design_cats():
+		if GameState.cat_stats(str(cat.id)) != base:
+			same = false
+	_check(same, "stats: 모바일은 모든 냥이가 같은 능력치")
+	GameState.mobile_override = 0
+	var differ := false
+	for cat in GameState.design_cats():
+		if cat.has("stats") and GameState.cat_stats(str(cat.id)) != base:
+			differ = true
+	_check(differ, "stats: PC 는 냥이별 능력치 그대로")
+
+
+func _test_pool() -> void:
+	GameState.copies = {}
+	GameState.mobile_override = 1
+	var pool := GameState.gacha_pool(GameState.GACHA_RANDOM)
+	for id: String in GameState.BATTLE_CATS:
+		_check(not id in pool, "pool: 모바일 일반 뽑기에 %s 없음" % id)
+		_check(GameState.gacha_odds(id, GameState.GACHA_RANDOM) == 0.0, "odds: 모바일 확률표에 %s 0" % id)
+		_check(not GameState.can_pick_gacha(id), "pool: %s 는 뽑기 대상 아님" % id)
+	_check(pool.size() == GameState.design_cats().size() - GameState.BATTLE_CATS.size(),
+			"pool: 모바일 풀 = 출시 냥이 - 대전 냥이 (%d)" % pool.size())
+	var sum := 0.0
+	for id: String in pool:
+		sum += GameState.gacha_odds(id, GameState.GACHA_RANDOM)
+	_check(absf(sum - 1.0) < 0.0001, "odds: 모바일 일반 뽑기 확률 합 100%")
+	GameState.mobile_override = 0
+	var pc := GameState.gacha_pool(GameState.GACHA_RANDOM)
+	_check(pc.size() == GameState.design_cats().size(), "pool: PC 풀은 출시 냥이 전부")
+	for id: String in GameState.BATTLE_CATS:
+		_check(id in pc, "pool: PC 풀에 %s 그대로" % id)
+
+
+## 예전(대전 냥이를 나누기 전) 픽업 순서 — game_state.gd 의 옛 pickup_rotation() 그대로.
+func _old_rotation() -> Array[String]:
+	var ids: Array[String] = []
+	for cat in GameState.design_cats():
+		ids.append(str(cat.id))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = GameState.PICKUP_SEED
+	for i in range(ids.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp := ids[i]
+		ids[i] = ids[j]
+		ids[j] = tmp
+	return ids
+
+
+func _test_pickup() -> void:
+	var old := _old_rotation()
+	var split := GameState.BATTLE_SPLIT_WEEK
+	for rules in [1, 0]:
+		GameState.mobile_override = rules
+		var tag := "모바일" if rules == 1 else "PC"
+		for w in [split - 3, split - 2, split - 1]:
+			_check(GameState.pickup_cat_at(w) == old[posmod(w, old.size())],
+					"pickup: %s %d 주(나누기 전)는 예전 픽업 그대로 (%s)" % [tag, w, GameState.pickup_cat_at(w)])
+	GameState.mobile_override = 1
+	var seen := {}
+	for w in range(split, split + 60):
+		var id := GameState.pickup_cat_at(w)
+		seen[id] = true
+		if id in GameState.BATTLE_CATS:
+			_check(false, "pickup: 모바일 %d 주 픽업이 대전 냥이 %s" % [w, id])
+	_check(seen.size() == GameState.design_cats().size() - GameState.BATTLE_CATS.size(),
+			"pickup: 모바일 새 순서는 뽑기 냥이 %d종을 다 돈다" % seen.size())
+	print("  info: 이번 주(%d) 픽업 %s → 다음 주 %s" % [split - 1,
+			GameState.pickup_cat_at(split - 1), GameState.pickup_cat_at(split)])
+	_check(GameState.pickup_cat_at(split) != GameState.pickup_cat_at(split - 1),
+			"pickup: 나눈 다음 주 픽업은 이번 주와 다르다")
+	for w in range(split, split + 40):
+		if GameState.pickup_cat_at(w) == GameState.pickup_cat_at(w + 1):
+			_check(false, "pickup: %d 주와 다음 주 픽업이 같다" % w)
+	GameState.mobile_override = 0
+	var pc_ok := true
+	for w in range(split, split + 40):
+		if GameState.pickup_cat_at(w) != old[posmod(w, old.size())]:
+			pc_ok = false
+	_check(pc_ok, "pickup: PC 는 나눈 뒤에도 예전 순서 그대로")
+	# 선택 뽑기 풀: 이번 주 픽업 + 일반 풀
+	GameState.mobile_override = 1
+	GameState.copies = {}
+	var pp := GameState.gacha_pool(GameState.GACHA_PICK)
+	_check(not pp.is_empty() and pp[0] == GameState.pickup_cat(), "pickup: 선택 뽑기 풀 맨 앞 = 이번 주 픽업")
+	for id: String in GameState.BATTLE_CATS:
+		if id != GameState.pickup_cat():
+			_check(not id in pp, "pickup: 선택 뽑기 나머지 풀에 %s 없음" % id)
+
+
+func _test_rotation() -> void:
+	var a := GameState.BATTLE_ANCHOR_WEEK
+	for i in 8:
+		_check(GameState.battle_cat_at(a + i) == GameState.BATTLE_CATS[i % 4],
+				"rotation: %d 주 대전 냥이 %s" % [a + i, GameState.BATTLE_CATS[i % 4]])
+	_check(GameState.battle_cat(1) == GameState.battle_cat_at(Ranks.week_id() + 1), "rotation: 다음 주")
+	_check(GameState.battle_cat() in GameState.BATTLE_CATS, "rotation: 이번 주 대전 냥이 " + GameState.battle_cat())
+
+
+func _test_rewards() -> void:
+	GameState.mobile_override = 1
+	GameState.copies = {}
+	var w := 3000  # 아무 주
+	var cat := GameState.battle_cat_at(w)
+	Store.week_set({"id": w, "games": 0, "cards": 0, "settled": -1, "pending": {}})
+	_check(Reward.place_cards(1) == 2 and Reward.place_cards(2) == 1 and Reward.place_cards(3) == 0
+			and Reward.place_cards(4) == 0, "reward: 1등 2 · 2등 1 · 3·4등 0")
+	var r := Reward.award_match(1, false, w)
+	_check(int(r.n) == 2 and GameState.cat_copies(cat) == 2, "reward: 1등 = 그 주 대전 냥이 2장")
+	_check(bool(r.grade_up) and int(r.grade) == 1, "reward: 첫 카드로 합류 (grade_up)")
+	r = Reward.award_match(2, false, w)
+	_check(int(r.n) == 1 and int(r.week_cards) == 3, "reward: 2등 1장, 이번 주 3장")
+	r = Reward.award_match(3, false, w)
+	_check(int(r.n) == 0, "reward: 3등 0장")
+	r = Reward.award_match(1, true, w)
+	_check(int(r.n) == 0 and Reward.week_games(w) == 3, "reward: 중간에 나간 판 0장 · 판 수에 안 셈")
+	for i in 20:
+		Reward.award_match(1, false, w)
+	_check(Reward.week_cards(w) == Reward.WEEK_CAP, "reward: 한 주 판 카드 30장에서 멈춤 (%d)" % Reward.week_cards(w))
+	r = Reward.award_match(1, false, w)
+	_check(int(r.n) == 0 and bool(r.capped), "reward: 상한 뒤 1등도 0장 (capped)")
+	_check(GameState.cat_copies(cat) == Reward.WEEK_CAP, "reward: 냥이 마릿수 = 받은 카드 수")
+	# 주 끝 등급 보상: 이 주 판 수 24 (≥10) → 다음 주 첫 roll 에 지난주 냥이로
+	var games := Reward.week_games(w)
+	_check(games >= Reward.TIER_MIN_GAMES, "settle: 이 주 판 수 %d" % games)
+	Store.debug_set(1650)  # 골드 등급
+	var before := GameState.cat_copies(cat)
+	var p := Reward.roll_week(w + 1)
+	_check(not p.is_empty() and str(p.cat) == cat and int(p.n) == 10 and int(p.tier) == 2,
+			"settle: 골드 등급 = 지난주 냥이 10장")
+	_check(GameState.cat_copies(cat) == before + 10, "settle: 마릿수에 더해짐")
+	_check(Reward.roll_week(w + 1).is_empty(), "settle: 같은 주는 한 번만")
+	var shown := Reward.take_pending()
+	_check(int(shown.get("n", 0)) == 10 and Reward.take_pending().is_empty(), "settle: 보일 몫은 한 번만 꺼낸다")
+	_check(Reward.week_cards(w + 1) == 0 and Reward.week_games(w + 1) == 0, "settle: 새 주는 0부터")
+	# 10판 미만이면 없음
+	for i in 9:
+		Reward.award_match(3, false, w + 1)
+	_check(Reward.roll_week(w + 2).is_empty(), "settle: 9판이면 주 끝 보상 없음")
+	# 등급별 장수
+	var expect := [3, 6, 10, 15, 20]
+	for t in Rules.TIERS.size():
+		GameState.copies = {}
+		var wk := 4000 + t * 2
+		Store.week_set({"id": wk, "games": 12, "cards": 0})
+		Store.debug_set(int(Rules.TIERS[t][1]))
+		var q := Reward.roll_week(wk + 1)
+		_check(int(q.get("n", -1)) == expect[t], "settle: %s %d장" % [str(Rules.TIERS[t][0]), expect[t]])
+	# 만렙이면 지급 없음
+	GameState.copies = {}
+	var w2 := 5000
+	var c2 := GameState.battle_cat_at(w2)
+	GameState.copies[c2] = GameState.copies_for(c2, GameState.GRADE_MAX)
+	Store.week_set({"id": w2, "games": 0, "cards": 0})
+	r = Reward.award_match(1, false, w2)
+	_check(int(r.n) == 0 and bool(r.maxed) and Reward.week_cards(w2) == 0, "reward: 만렙 냥이는 0장 (maxed)")
+	# 거의 만렙이면 남은 만큼만
+	GameState.copies[c2] = GameState.copies_for(c2, GameState.GRADE_MAX) - 1
+	r = Reward.award_match(1, false, w2)
+	_check(int(r.n) == 1 and bool(r.maxed), "reward: 만렙까지 1마리 남으면 1장만")
+	Store.debug_set(Rules.TROPHY_START)
+
+
+func _check(cond: bool, label: String) -> void:
+	if cond:
+		print("  PASS: %s" % label)
+	else:
+		failures += 1
+		print("  FAIL: %s" % label)

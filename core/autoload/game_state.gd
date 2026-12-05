@@ -238,6 +238,17 @@ const PICKUP_SEED := 20261203
 ## [보류] 예전 선택 뽑기(5마리 고르기)의 자리 수 — 세이브 호환용으로만 남았다.
 const GACHA_PICK_SIZE := 5
 
+## 대전 보상 냥이 (2026-12-05 원더: "현재 20마리 중 뽑기, 보상 캐릭터를 구분") — 모바일에서는 뽑기
+## (일반 풀·주간 픽업 순서)에 나오지 않고 4인 대전 카드 보상으로만 모은다. 한 주에 한 마리씩 이 순서로
+## 돌린다(주 = Ranks.week_id(), 월요일 00:00 KST). 업데이트로 대전 냥이가 늘면 이 목록 끝에 더한다.
+## PC(가로·스팀)에는 대전이 없어 뽑기에서 빼지 않는다(빼면 영영 못 얻는다). docs/systems/battle.md 10절.
+const BATTLE_CATS: Array[String] = ["rockstar", "mummy", "vampire", "onsen"]
+## BATTLE_CATS[0] 이 대전 냥이인 주 (= 2026-11-30 월요일 주, 대전 보상을 넣은 주).
+const BATTLE_ANCHOR_WEEK := 2969
+## 이 주(2026-12-07 월요일)부터 주간 픽업 순서에서 대전 냥이를 뺀다. 그 전 주는 예전 순서 그대로라
+## 넣은 주의 픽업 냥이가 바뀌지 않는다.
+const BATTLE_SPLIT_WEEK := 2970
+
 ## 뽑기 종류 — 상점의 열이 이 값 하나로 갈린다 (풀·값·재화가 전부 다르다).
 ##   RANDOM — 골드. 냥이 전체에서 균등.
 ##   PICK   — 캔(장당 1). 이번 주 픽업 냥이가 높은 확률, 나머지는 RANDOM 풀.
@@ -743,11 +754,18 @@ func gacha_uses_cans(mode: int) -> bool:
 	return mode == GACHA_CAN or mode == GACHA_PICK
 
 
-## 주간 픽업 차례 — 출시한 디자인 냥이 전부를 고정 씨앗으로 섞은 순서.
+## 주간 픽업 차례 — 뽑기 냥이 전부를 고정 씨앗으로 섞은 순서.
 ## 출시 냥이가 늘면(LATER_CHARS에서 빠지면) 차례도 다시 섞인다.
-func pickup_rotation() -> Array[String]:
+## week(-1 = 이번 주)가 BATTLE_SPLIT_WEEK 전이면 대전 냥이까지 넣은 예전 순서 — 대전 냥이를 나눈 주의
+## 픽업을 바꾸지 않으려고. 그 뒤 주(모바일)는 대전 냥이를 뺀 냥이들만 섞는다.
+func pickup_rotation(week := -1) -> Array[String]:
+	if week < 0:
+		week = Ranks.week_id()
+	var split := battle_cats_on() and week >= BATTLE_SPLIT_WEEK
 	var ids: Array[String] = []
 	for cat in design_cats():
+		if split and str(cat.id) in BATTLE_CATS:
+			continue
 		ids.append(str(cat.id))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = PICKUP_SEED
@@ -767,10 +785,48 @@ func pickup_left_sec() -> int:
 
 
 func pickup_cat(week_offset := 0) -> String:
-	var ids := pickup_rotation()
+	return pickup_cat_at(Ranks.week_id() + week_offset)
+
+
+## week 주의 픽업 냥이 (테스트가 주를 골라 본다).
+func pickup_cat_at(week: int) -> String:
+	var ids := pickup_rotation(week)
 	if ids.is_empty():
 		return ""
-	return ids[posmod(Ranks.week_id() + week_offset, ids.size())]
+	return ids[posmod(week, ids.size())]
+
+
+# --- 대전 보상 냥이 ----------------------------------------------------------------
+
+
+## 대전 냥이를 뽑기와 나누는가 — 대전이 있는 모바일만.
+func battle_cats_on() -> bool:
+	return mobile_rules()
+
+
+## 뽑기에서 빠지고 대전으로만 모으는 냥이인가 (PC 에서는 늘 거짓).
+func is_battle_cat(id: String) -> bool:
+	return battle_cats_on() and id in BATTLE_CATS
+
+
+## 이번 주(week_offset 0) · 다음 주(1) 대전 냥이.
+func battle_cat(week_offset := 0) -> String:
+	return battle_cat_at(Ranks.week_id() + week_offset)
+
+
+func battle_cat_at(week: int) -> String:
+	if BATTLE_CATS.is_empty():
+		return ""
+	return BATTLE_CATS[posmod(week - BATTLE_ANCHOR_WEEK, BATTLE_CATS.size())]
+
+
+## 뽑기에 들어가는 냥이 (만렙 여부와 상관없이) — 출시 디자인 냥이에서 대전 냥이를 뺀 것.
+func gacha_cats() -> Array:
+	var out: Array = []
+	for cat in design_cats():
+		if not is_battle_cat(str(cat.id)):
+			out.append(cat)
+	return out
 
 
 ## 캡슐을 n장 뽑는다. mode가 풀과 재화를 정한다:
@@ -860,7 +916,7 @@ func gacha_pool(mode: int = GACHA_RANDOM) -> Array[String]:
 			if id != pick:
 				pool.append(id)
 		return pool
-	for cat in design_cats():
+	for cat in gacha_cats():
 		if cat_grade(str(cat.id)) < GRADE_MAX:
 			pool.append(str(cat.id))
 	return pool
@@ -876,14 +932,14 @@ func gacha_capacity(mode: int = GACHA_RANDOM) -> int:
 
 ## 뽑기에 나올 수 있는 냥이인가 — 만렙(4단계)이면 빠진다.
 func can_pick_gacha(id: String) -> bool:
-	return cat_grade(id) < GRADE_MAX and not is_later_cat(id)
+	return cat_grade(id) < GRADE_MAX and not is_later_cat(id) and not is_battle_cat(id)
 
 
 ## 골드 선택 뽑기를 돌리려면 걸어 둬야 하는 냥이 수. 고를 수 있는 냥이가
 ## GACHA_PICK_SIZE보다 적게 남으면 그만큼만 요구한다.
 func gacha_pick_need() -> int:
 	var pickable := 0
-	for cat in design_cats():
+	for cat in gacha_cats():
 		if can_pick_gacha(str(cat.id)):
 			pickable += 1
 	return mini(GACHA_PICK_SIZE, pickable)
@@ -1243,10 +1299,41 @@ func part_unlock_hint(key: String, idx: int) -> Dictionary:
 	return best
 
 
+## 모든 냥이가 같은 능력치 (크림 기준값).
+const BASE_STATS := {"speed": 1.0, "jump": 1.0, "dash": 1.0, "weight": 1.0, "push": 2}
+
+
 ## Stat multiplier dictionary for a cat (speed / jump / dash / weight).
+## 2026-12-05 원더: "냥이 능력치는 모두 동일하게, 일반 모드에서도" — 모바일(세로)에서는
+## 어떤 냥이든 BASE_STATS 를 쓴다. PC(가로·스팀)는 보류 중이라 예전 냥이별 값을 그대로 쓴다.
+## CATS[].stats 는 PC 와 기록용으로 남겨 둔다.
 func cat_stats(id: String) -> Dictionary:
-	return get_cat(id).get("stats",
-			{"speed": 1.0, "jump": 1.0, "dash": 1.0, "weight": 1.0, "push": 2}).duplicate()
+	if equal_stats():
+		return BASE_STATS.duplicate()
+	return get_cat(id).get("stats", BASE_STATS).duplicate()
+
+
+## 모든 냥이가 같은 능력치인가 — 모바일 규칙이면 참(mobile_rules()).
+func equal_stats() -> bool:
+	return mobile_rules()
+
+
+## 테스트용: -1 = 실행 환경대로, 0 = PC 규칙, 1 = 모바일 규칙.
+var mobile_override := -1
+
+
+## 모바일 규칙(대전·같은 능력치·대전 냥이)으로 도는가.
+## 모바일 빌드(피처 태그 mobile — 안드로이드·iOS·모바일 웹)이거나 데스크톱에서 모바일을
+## 흉내낼 때(--mobile, 런처의 dev_platform) 참. boot.gd 는 class_name 이 없어 경로로 읽는다.
+func mobile_rules() -> bool:
+	if mobile_override >= 0:
+		return mobile_override == 1
+	if OS.has_feature("mobile"):
+		return true
+	if OS.has_feature("steam"):
+		return false
+	var boot: Script = load("res://core/scripts/boot.gd")
+	return str(boot.title_path()).begins_with("res://mobile/")
 
 
 ## Skin dictionary consumed by Player.paint_cat. The selected cat also
