@@ -6,8 +6,9 @@ const PLAYERS := 4
 const TIME_LIMIT := 240.0  # 4분 — 끝나면 층수 순
 const COUNTDOWN := 3.0  # 판을 열고 3·2·1
 
-## 지운 줄 수 → 보내는 방해 줄 (1줄은 0 — 대신 내 대기 줄 1을 지운다)
-const SEND := [0, 0, 1, 2, 4]
+## 지운 줄 수 → 보내는 방해 줄 — 지운 만큼 그대로 ("1줄부터 공격", 원더 결정 2026-12-05).
+## 받을 줄이 있으면 먼저 그만큼 지우고 남는 만큼 보낸다(offset).
+const SEND := [0, 1, 2, 3, 4]
 const RISE_MAX := 8  # 한 번에 올라오는 최대 줄 수 (나머지는 다음 블록 차례)
 ## 방해 줄이 냥이 발밑에서 이보다 멀리 아래에는 올라오지 않는다 — 높이 오른 냥이도
 ## 받은 줄이 화면 아래에서 차오르는 게 보이게 (무한의 계단 용암의 LAVA_MAX_GAP 자리).
@@ -45,8 +46,6 @@ static func offset(pending: int, cleared: int) -> Array:
 	if cleared <= 0:
 		return [pending, 0]
 	var send := lines_to_send(cleared)
-	if cleared == 1:
-		return [maxi(pending - 1, 0), 0]
 	var cut := mini(pending, send)
 	return [pending - cut, send - cut]
 

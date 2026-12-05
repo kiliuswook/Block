@@ -19,6 +19,7 @@ func _ready() -> void:
 	_test_rules()
 	_test_trophy()
 	_test_ai_match()
+	_test_garbage_flow()
 	_test_offline_setup()
 	await _test_board_garbage()
 	_test_store()
@@ -33,11 +34,13 @@ func _check(name: String, ok: bool) -> void:
 
 
 func _test_rules() -> void:
-	_check("rules: send 1/2/3/4 -> 0/1/2/4", Rules.lines_to_send(1) == 0 and Rules.lines_to_send(2) == 1
-			and Rules.lines_to_send(3) == 2 and Rules.lines_to_send(4) == 4)
+	_check("rules: send 1/2/3/4 -> 1/2/3/4", Rules.lines_to_send(1) == 1 and Rules.lines_to_send(2) == 2
+			and Rules.lines_to_send(3) == 3 and Rules.lines_to_send(4) == 4)
 	_check("rules: offset 1 line cancels 1 pending", Rules.offset(3, 1) == [2, 0])
 	_check("rules: offset 4 lines vs 3 pending -> send 1", Rules.offset(3, 4) == [0, 1])
-	_check("rules: offset 2 lines, nothing pending -> send 1", Rules.offset(0, 2) == [0, 1])
+	_check("rules: offset 2 lines, nothing pending -> send 2", Rules.offset(0, 2) == [0, 2])
+	_check("rules: offset 1 line, nothing pending -> send 1", Rules.offset(0, 1) == [0, 1])
+	_check("rules: offset 2 lines vs 5 pending -> keep 3", Rules.offset(5, 2) == [3, 0])
 	_check("rules: tiers", Rules.tier_index(0) == 0 and Rules.tier_index(1199) == 0
 			and Rules.tier_index(1200) == 1 and Rules.tier_index(1600) == 2 and Rules.tier_index(2000) == 3
 			and Rules.tier_index(2400) == 4 and Rules.tier_index(9999) == 4)
@@ -120,6 +123,46 @@ func _test_ai_match() -> void:
 	var st: Array = m.standings()
 	_check("ai match: standings sorted", st[0].rank == 1)
 	m.queue_free()
+
+
+## AI 4명 판에서 방해 줄이 저절로 얼마나 오가는지 (주입 없이). 수치는 기획문서 battle.md 3절.
+func _test_garbage_flow() -> void:
+	var tot_lines := 0
+	var tot_sent := 0
+	var tot_got := 0
+	var tot_t := 0.0
+	var by_size := [0, 0, 0, 0, 0]
+	var games := 6
+	for g in games:
+		var m := _match_of_ais(9100 + g * 37)
+		var sent := [0]
+		m.garbage_sent.connect(func(_f: int, _t: int, n: int) -> void: sent[0] += n)
+		for i in 4:
+			var ai: RefCounted = m.ais[i]
+			var old: Callable = ai.on_clear
+			ai.on_clear = func(n: int) -> void:
+				by_size[clampi(n, 0, 4)] += 1
+				old.call(n)
+		m.start()
+		var t := 0.0
+		while not m.ended and t < Rules.TIME_LIMIT + 5.0:
+			m.tick(1.0 / 30.0)
+			t += 1.0 / 30.0
+		var lines := 0
+		var got := 0
+		for f: Feed in m.feeds:
+			lines += f.lines
+			got += f.got
+		print("    flow seed %d: %.0fs lines=%d sent=%d risen=%d" % [9100 + g * 37, t, lines, sent[0], got])
+		tot_lines += lines
+		tot_sent += sent[0]
+		tot_got += got
+		tot_t += t
+		m.queue_free()
+	print("    flow avg/game: %.0fs lines=%.1f sent=%.1f risen=%.1f clears 1/2/3/4=%s per-min sent=%.1f"
+			% [tot_t / games, tot_lines / float(games), tot_sent / float(games), tot_got / float(games),
+			str(by_size.slice(1)), tot_sent / (tot_t / 60.0)])
+	_check("garbage flow: lines sent without injection (%d)" % tot_sent, tot_sent > 0)
 
 
 func _test_offline_setup() -> void:

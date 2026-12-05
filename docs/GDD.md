@@ -213,7 +213,7 @@
 | 레벨업 | §4.2 |
 | 주간 랭킹 | §4.6 |
 | 모바일 광고·결제·VIP | [systems/bm.md](systems/bm.md) (`core/autoload/bm.gd`) |
-| 4인 대전 (모바일, 로비 `대전` 탭) | [systems/battle.md](systems/battle.md) (`mobile/battle/`) — 4명 · 같은 블록 · 4분 · 줄 지우기 = 방해 줄 · 트로피·등급. 지금은 나 + AI 3명 오프라인 |
+| 4인 대전 (모바일, 로비 `대전` 탭) | [systems/battle.md](systems/battle.md) (`mobile/battle/`) — 4명 · 같은 블록 · 4분 · 줄 지우기 = 방해 줄(지운 만큼, 1줄부터) · 트로피·등급. 지금은 나 + AI 3명 오프라인 |
 
 보석·부활·부스트·액세서리 상점은 제거됐다. 과거 설계 기록은 [economy.md](economy.md) (대부분 폐기, §10 참고).
 
