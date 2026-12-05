@@ -112,10 +112,7 @@ func _build_cans(y: float) -> void:
 	var rows := [[0, 1, 2], [3, 4]] if _up else [[0, 1, 2, 3, 4]]
 	var ph := 262.0
 	for row: Array in rows:
-		var pw := (w - GAP * (row.size() - 1)) / row.size()
-		for i in row.size():
-			_build_pack(Rect2(i * (pw + GAP), y, pw, ph), Bm.PACKS[row[i]])
-		y += ph + GAP
+		y = _build_pack_row(y, w, row, ph)
 	_text_label(Rect2(0.0, y, w, _body.size.y - 46.0 - y), tr("BM_REFUND"), 17, UiKit.MUTED)
 
 
@@ -199,10 +196,20 @@ func _vip_left_text() -> String:
 	return tr("BM_VIP_LAST") if n <= 0 else tr("BM_DAYS_LEFT").format({"n": n})
 
 
+## 캔 팩 한 줄 — 블록 판의 테·귀까지 칸 안에 넣어 서로·절 제목·스크롤 끝에 닿지 않게 (UiKit.card_cells).
+## 다음 줄이 시작하는 y.
+func _build_pack_row(y: float, w: float, row: Array, ph: float) -> float:
+	var rh := UiKit.card_row_h(ph)
+	var cells := UiKit.card_cells(Rect2(0.0, y, w, rh), row.size(), maxf(GAP, UiKit.CARD_GAP))
+	for i in row.size():
+		_build_pack(cells[i], Bm.PACKS[row[i]])
+	return y + rh + GAP
+
+
 ## 캔 팩 한 장.
 func _build_pack(r: Rect2, sku: String) -> void:
 	var p: Dictionary = Bm.PRODUCTS[sku]
-	_plate(r, func(ci: Control) -> void:
+	UiKit.mark_card(_plate(r, func(ci: Control) -> void:
 		var w := ci.size.x
 		UiKit.round_rect_outline(ci, Rect2(Vector2.ZERO, ci.size), UiKit.WHITE, 16, 3,
 				UiKit.PANEL_LINE)
@@ -222,7 +229,7 @@ func _build_pack(r: Rect2, sku: String) -> void:
 			var s := tr("BM_FIRST_2X")
 			var fs := UiKit.fit_size(UiKit.font_bold(), s, w - 60.0, 17)
 			var pw := UiKit.text_width(s, fs, true) + 28.0
-			UiKit.pill(ci, s, Vector2((w - pw) / 2.0, 148.0), 30.0, fs, UiKit.WHITE, UiKit.RED))
+			UiKit.pill(ci, s, Vector2((w - pw) / 2.0, 148.0), 30.0, fs, UiKit.WHITE, UiKit.RED)))
 	_buy_button(Rect2(r.position.x + 18.0, r.end.y - 72.0, r.size.x - 36.0, 54.0), sku)
 
 
@@ -260,18 +267,22 @@ func _on_buy(sku: String) -> void:
 # --- 골드 탭 ---------------------------------------------------------------------
 
 
-func _build_gold(y: float) -> void:
+## 골드 교환 카드 두 장 + 안내 한 줄. 끝나는 y 를 돌려준다.
+func _build_gold(y: float) -> float:
 	var w := _body.size.x
-	var cw := (w - GAP) / 2.0
+	var rh := UiKit.card_row_h(360.0)
+	var cells := UiKit.card_cells(Rect2(0.0, y, w, rh), Bm.EXCHANGES.size(),
+			maxf(GAP, UiKit.CARD_GAP))
 	for i in Bm.EXCHANGES.size():
 		var pair: Array = Bm.EXCHANGES[i]
-		var r := Rect2(i * (cw + GAP), y, cw, 360.0)
-		_plate(r, func(ci: Control) -> void:
+		var r: Rect2 = cells[i]
+		var cw := r.size.x
+		UiKit.mark_card(_plate(r, func(ci: Control) -> void:
 			UiKit.round_rect_outline(ci, Rect2(Vector2.ZERO, ci.size), UiKit.WHITE, 16, 3,
 					UiKit.PANEL_LINE)
 			UiKit.coin_icon(ci, Vector2(cw / 2.0, 110.0), 120.0)
 			UiKit.text(ci, UiKit.commas(int(pair[1])), Vector2(cw / 2.0, 236.0), 46, UiKit.TEXT,
-					true, 1, cw - 30.0))
+					true, 1, cw - 30.0)))
 		var b := Button.new()
 		b.position = Vector2(r.position.x + (cw - 260.0) / 2.0, r.end.y - 92.0)
 		b.size = Vector2(260.0, 64.0)
@@ -296,4 +307,5 @@ func _build_gold(y: float) -> void:
 			else:
 				_say(tr("SHOP_NO_CANS"), true))
 		_body.add_child(b)
-	_text_label(Rect2(0.0, y + 380.0, w, 70.0), tr("BM_EXCHANGE_HINT"), 20, UiKit.MUTED, false, true)
+	_text_label(Rect2(0.0, y + rh + 12.0, w, 70.0), tr("BM_EXCHANGE_HINT"), 20, UiKit.MUTED, false, true)
+	return y + rh + 12.0 + 70.0 + 10.0

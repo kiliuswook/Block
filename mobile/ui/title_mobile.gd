@@ -263,6 +263,11 @@ func _lobby_bottom() -> float:
 	return vh - sa.y - LOBBY_TABS.BAR_H
 
 
+## 탭 페이지 본문이 끝나는 y — 솟은 지금 탭(판 + 돌기)에 덮이지 않게 탭 바보다 RISE 만큼 위.
+func _page_bottom() -> float:
+	return _lobby_bottom() - LOBBY_TABS.RISE
+
+
 func _page_drop() -> float:
 	if _lobby and not _core_drop:
 		return sa.x + LOBBY_DROP
@@ -279,7 +284,15 @@ func _build_mode_select() -> void:
 func _char_body_rect() -> Rect2:
 	var r := super()
 	if _lobby:
-		r.size.y -= LOBBY_TABS.BAR_H
+		r.size.y -= LOBBY_TABS.BAR_H + LOBBY_TABS.RISE
+		# 본문 판은 skin_card(테가 rect 바깥, title.gd) — 테가 화면 옆 끝·위 바·탭에 닿지 않게 그만큼 안으로
+		var rim := UiKit.card_rim()
+		var side := 12.0 + rim[0]
+		if r.position.x < side:
+			r.size.x -= (side - r.position.x) * 2.0
+			r.position.x = side
+		r.position.y += rim[1]
+		r.size.y -= rim[1] + rim[3]
 	return r
 
 
@@ -288,9 +301,9 @@ func _build_gacha() -> void:
 	if not _lobby:
 		super()
 		return
-	sa.y += LOBBY_TABS.BAR_H
+	sa.y += LOBBY_TABS.BAR_H + LOBBY_TABS.RISE
 	super()
-	sa.y -= LOBBY_TABS.BAR_H
+	sa.y -= LOBBY_TABS.BAR_H + LOBBY_TABS.RISE
 	for c in _gacha.get_children():
 		if c is Label and (c as Label).text == tr("GACHA_TITLE"):
 			(c as Label).visible = false
@@ -603,7 +616,7 @@ func _build_lobby() -> void:
 	_pager.page_changed.connect(_on_lobby_page)
 	# 0 상점
 	_shop.lobby_top = _lobby_top() + 14.0
-	_shop.lobby_bottom = _lobby_bottom()
+	_shop.lobby_bottom = _page_bottom()
 	_pager.slots[TAB_SHOP].add_child(_shop)
 	_shop.open()
 	# 1 캐릭터 — 늘 펼쳐 둔 채로, 타일을 누르면 바로 데리고 나갈 냥이가 된다.
@@ -638,7 +651,7 @@ func _build_lobby() -> void:
 	_battle.name = "BattleLobby"
 	_battle.view = Vector2(vw, vh)
 	_battle.top = _lobby_top()
-	_battle.bottom = _lobby_bottom()
+	_battle.bottom = _page_bottom()
 	_pager.slots[TAB_BATTLE].add_child(_battle)
 	_battle.start_pressed.connect(_open_matching)
 	_flow_bgs.append(_battle)
@@ -1097,7 +1110,7 @@ func _draw_char_grid_card(ci: Control) -> void:
 	var owned := 0
 	for cat: Dictionary in cats:
 		owned += 1 if GameState.is_unlocked(str(cat.id)) else 0
-	var x := CHAR_RIGHT_PAD + 4.0
+	var x := CHAR_RIGHT_PAD + 16.0  # 격자 왼쪽 끝과 맞춘다 (title.gd 세로 스크롤 자리)
 	var y := CHAR_RIGHT_PAD + 32.0
 	var w := UiKit.text(ci, tr("CHAR_ALL"), Vector2(x, y), 30, UiKit.BROWN, true)
 	UiKit.pill(ci, tr("CHAR_ALL_OWNED").format({"n": owned, "m": cats.size()}),
@@ -1118,7 +1131,11 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	var chosen := _is_chosen(id)
 	var card := Rect2(0.0, 0.0, ts.x, ts.y - 5.0)
 	if UiKit.jelly_on():
+		if viewing:  # 보고 있는 냥이 — 칸 둘레 두꺼운 블록 테 (UiKit.select_rim_begin)
+			UiKit.select_rim_begin(ci, ts, 34.0 * k)
 		_draw_tile_jelly(ci, cat, card, k, unlocked, viewing, chosen)
+		if viewing:
+			UiKit.select_rim_end(ci)
 		return
 	UiKit.round_rect(ci, Rect2(0.0, 5.0, ts.x, ts.y - 5.0), Color(UiKit.INK, 0.1), 24)
 	if chosen:
@@ -1190,8 +1207,6 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 	elif unlocked:
 		tile = "tile_pink" if GameState.design_cats().find(cat) % 2 == 0 else "tile_blue"
 	UiKit.draw_jelly(ci, tile, card, false, 34.0 * k)
-	if viewing and not chosen:
-		UiKit.round_rect_outline(ci, card.grow(-3.0), Color(0, 0, 0, 0), 30, 4, BAR_BLUE)
 	var plate := Rect2(14.0 * k, 12.0 * k, ts.x - 28.0 * k, ts.x * 0.72)
 	var fit := _fit_cat(plate.grow(-6.0 * k))
 	Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false,

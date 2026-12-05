@@ -4,7 +4,8 @@ extends Node
 ## 실행(창 필요): godot --path . res://tests/test_mobile_layout.tscn → ALL TESTS PASSED
 
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
-const SIZES := [Vector2i(1080, 1920), Vector2i(1080, 2160), Vector2i(1080, 2400),
+const UiKit := preload("res://core/scripts/ui_kit.gd")
+const SIZES := [Vector2i(1080, 1620), Vector2i(1080, 1920), Vector2i(1080, 2160), Vector2i(1080, 2400),
 		Vector2i(1080, 2640), Vector2i(1200, 1920), Vector2i(1440, 1920), Vector2i(1640, 1920)]
 const M := "res://mobile/ui/main_mobile.tscn"
 const T := "res://mobile/ui/title_mobile.tscn"
@@ -263,6 +264,7 @@ func _test_title_menu() -> void:
 			await _frames(3)
 			_check(tag + ": shop card between the bars",
 					body.grow(1.0).encloses(t._shop._card.get_global_rect()))
+			_check_cards(t._shop, tag + ": shop")
 			t._lobby_goto(t.TAB_CHARS, false)
 			await _frames(3)
 			var ch: Rect2 = t._char_body.get_global_rect()
@@ -398,6 +400,38 @@ func _mouse(at: Vector2, down: bool) -> void:
 	e.global_position = at
 	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
 	get_viewport().push_input(e, true)
+
+
+## 블록 테를 두르는 카드(UiKit.mark_card)끼리 — 같은 부모 안에서 테까지 겹치지 않고, 부모 폭 안에 선다.
+## 어느 화면이든 카드를 mark_card 로 표시하면 이 검사에 걸린다 (2026-12-05).
+func _check_cards(root: Node, tag: String) -> void:
+	var rim := UiKit.card_rim()
+	var by_parent := {}
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+			if c is Control and c.has_meta(UiKit.CARD_META) and (c as Control).visible:
+				var lst: Array = by_parent.get(n, [])
+				lst.append(c)
+				by_parent[n] = lst
+	var count := 0
+	for par: Node in by_parent:
+		var cards: Array = by_parent[par]
+		var pw: float = (par as Control).size.x if par is Control else INF
+		var outer: Array[Rect2] = []
+		for c: Control in cards:
+			var r := Rect2(c.position, c.size).grow_individual(rim[0], rim[1], rim[2], rim[3])
+			outer.append(r)
+			count += 1
+			_check("%s card inside parent width (%s / %.0f)" % [tag, r, pw],
+					r.position.x >= -0.5 and r.end.x <= pw + 0.5)
+		for i in outer.size():
+			for j in range(i + 1, outer.size()):
+				_check("%s cards apart (%s %s)" % [tag, outer[i], outer[j]],
+						not outer[i].grow(-0.5).intersects(outer[j].grow(-0.5)))
+	_check(tag + " has marked cards", count > 0)
 
 
 func _fit(sz: Vector2i) -> void:

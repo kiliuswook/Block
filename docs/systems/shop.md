@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-04 |
+| 최종 수정일 | 2026-12-05 |
 | 게임 버전 | 0.1.0 |
 | 코드 | `mobile/ui/shop_page.gd` (카드·구매는 `core/scripts/charge_popup.gd` 를 이어받는다), 여는 곳 `title_mobile.gd` `_on_plus()` |
 
@@ -21,6 +21,8 @@
 4. **통조림 캔** — 캔 팩 5종
 5. **골드 교환** — 10캔 → 800, 50캔 → 4,500
 6. 청약철회 안내 (`BM_REFUND`)
+
+**카드 칸 (2026-12-05 2차, 겹침 고침)**: 캔 팩 줄(`_build_pack_row`)과 골드 교환(`_build_gold`)은 `UiKit.card_cells()`로 칸을 나눠 칸마다 블록 테(29·49·29·30)만큼 안으로 들이고, 칸 사이 14(`CARD_GAP`), 한 줄 높이는 `card_row_h(면 높이)`(캔 팩 면 높이 그대로, 골드 360). 상점 바깥 흰 카드도 테만큼 화면 안으로, 아래 끝은 고른 탭이 솟는 높이 위([lobby.md](lobby.md) 1절). 이 카드들은 `UiKit.mark_card()`로 표시돼 `test_mobile_layout`이 겹침·넘침을 검사한다.
 
 ### VIP 대표 카드 (`shop_page.gd` `_build_vip_hero()`)
 

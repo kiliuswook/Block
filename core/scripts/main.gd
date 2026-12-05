@@ -45,7 +45,10 @@ const PORTRAIT_DECK_H := 520.0
 # 세로 side 배치: 우물 틀 윗변(큰 숫자 카드 아래) · strip 배치: 위 한 줄의 자리와 높이.
 const HUD_P_SIDE_TOP := 186.0
 const HUD_P_STRIP_Y := 14.0
-const HUD_P_STRIP_H := 232.0  # 2026-12-05: 블록 테(위 귀 34 · 아래 25)를 카드 안에 그리며 196 → 232
+const HUD_P_STRIP_H := 248.0  # 2026-12-05: 블록 테(위 귀 34 · 아래 25)를 카드 안에 그리며 196 → 232, 테 아래 틈으로 248
+## 세로 계기판 카드는 테를 안에 그린다 — 글자가 위 테(귀 34)에 붙지 않게 카드 안 위쪽을 이만큼 더 비운다
+## (2026-12-05 2차, "NEXT" 가 테에 닿아 보였다). 카드 자리는 그대로 두고 내용을 내렸다.
+const HUD_P_AIR := 22.0
 const HUD_P_MAX_SCALE := 1.4  # 세로 우물 배율 상한 (칸 64px 기준)
 const HUD_P_CAPTION_H := 26.0  # 세로 소제목은 20px (14px은 폰에서 5pt쯤이다)
 
@@ -664,7 +667,7 @@ func _layout_stat_column() -> void:
 ## 위에서부터 쌓는다. 순서: BEST/TOP → 기록 갱신 슬롯 → SCORE → (LEVEL) → LINES(+타일 랙).
 ## 예전엔 씬 좌표가 BEST와 SCORE 사이를 200px 넘게 비워 둬 카드가 길쭉하게 늘어졌다.
 func _layout_stat_column_portrait() -> void:
-	var y := HUD_P_COL_TOP + _safe.x
+	var y := HUD_P_COL_TOP + HUD_P_AIR + _safe.x
 	for row: Array in [[best_title, best_label, 44],
 			[score_title, score_label, 40],
 			[level_title, level_label, 40],
@@ -885,6 +888,10 @@ func _group_rect(g: Dictionary) -> Rect2:
 	if w > 0.0:
 		right = left + w
 	var pad: Vector2 = HUD_CARD_PAD
+	var pad_top := pad.y
+	var vp := get_viewport_rect().size
+	if vp.y > vp.x:
+		pad_top += HUD_P_AIR
 	if g.get("pill", false):
 		# 한 줄 안내는 글자 폭만큼만 감싼다 — 라벨 상자(화면 폭)를 다 덮지 않게.
 		var l: Label = g["nodes"][0]
@@ -895,8 +902,9 @@ func _group_rect(g: Dictionary) -> Rect2:
 		left = cx - tw / 2.0
 		right = cx + tw / 2.0
 		pad = Vector2(26.0, 8.0)
-	return Rect2(left - pad.x, top - pad.y,
-			right - left + pad.x * 2.0, bottom - top + pad.y * 2.0)
+		pad_top = pad.y
+	return Rect2(left - pad.x, top - pad_top,
+			right - left + pad.x * 2.0, bottom - top + pad.y + pad_top)
 
 
 ## Pays out gold for the whole run so far (minus what this run already paid).
@@ -1177,17 +1185,17 @@ func _layout_side() -> void:
 	var top := _safe.x
 	var next_title: Label = $UI/NextTitle
 	var next_prev: Control = $UI/NextPreview
-	next_title.position = Vector2(HUD_P_LEFT_X, top + 144.0)
+	next_title.position = Vector2(HUD_P_LEFT_X, top + 144.0 + HUD_P_AIR)
 	next_title.size = Vector2(HUD_P_LEFT_W, 28.0)
-	next_prev.position = Vector2(HUD_P_LEFT_X, top + 178.0)
+	next_prev.position = Vector2(HUD_P_LEFT_X, top + 178.0 + HUD_P_AIR)
 	next_prev.size = Vector2(HUD_P_LEFT_W, 108.0)
 	if fever_meter != null:
-		fever_meter.position = Vector2(HUD_P_LEFT_X, top + 298.0)
+		fever_meter.position = Vector2(HUD_P_LEFT_X, top + 298.0 + HUD_P_AIR)
 		fever_meter.size = Vector2(HUD_P_LEFT_W, 50.0)
-	height_title.position = Vector2(vp.x / 2.0 - 180.0, top + 34.0)
+	height_title.position = Vector2(vp.x / 2.0 - 180.0, top + 52.0)
 	height_title.size = Vector2(360.0, 26.0)
 	height_label.add_theme_font_size_override("font_size", 72)
-	_set_height_label(Rect2(vp.x / 2.0 - 180.0, top + 62.0, 360.0, 100.0))
+	_set_height_label(Rect2(vp.x / 2.0 - 180.0, top + 76.0, 360.0, 90.0))
 	if goal_meter != null:
 		goal_meter.per_row = 5
 		goal_meter.centered = true
@@ -1200,23 +1208,24 @@ func _layout_strip() -> void:
 	var next_title: Label = $UI/NextTitle
 	var next_prev: Control = $UI/NextPreview
 	var nx: Rect2 = r[0]
-	next_title.position = nx.position + Vector2(26.0, 30.0)
+	var air := 16.0  # 위 테 아래 틈 (HUD_P_STRIP_H 가 그만큼 커졌다)
+	next_title.position = nx.position + Vector2(26.0, 30.0 + air)
 	next_title.size = Vector2(nx.size.x - 52.0, 28.0)
-	next_prev.position = nx.position + Vector2(26.0, 62.0)
-	next_prev.size = Vector2(nx.size.x - 52.0, nx.size.y - 92.0)
+	next_prev.position = nx.position + Vector2(26.0, 62.0 + air)
+	next_prev.size = Vector2(nx.size.x - 52.0, nx.size.y - 92.0 - air)
 	var big: Rect2 = r[1]
 	var fever := fever_meter != null
-	height_title.position = big.position + Vector2(0.0, 34.0)
+	height_title.position = big.position + Vector2(0.0, 34.0 + air)
 	height_title.size = Vector2(big.size.x, 26.0)
 	height_label.add_theme_font_size_override("font_size", 68 if fever else 92)
-	_set_height_label(Rect2(big.position + Vector2(0.0, 58.0),
-			Vector2(big.size.x, 84.0 if fever else big.size.y - 92.0)))
+	_set_height_label(Rect2(big.position + Vector2(0.0, 58.0 + air),
+			Vector2(big.size.x, 84.0 if fever else big.size.y - 92.0 - air)))
 	if fever:
 		fever_meter.position = big.position + Vector2(30.0, big.size.y - 80.0)
 		fever_meter.size = Vector2(big.size.x - 60.0, 50.0)
 	var st: Rect2 = r[2]
 	var pad := 28.0
-	var y := st.position.y + 32.0
+	var y := st.position.y + 32.0 + air
 	var row_h := 44.0
 	for row: Array in [[best_title, best_label], [score_title, score_label],
 			[level_title, level_label], [lines_title, lines_label]]:

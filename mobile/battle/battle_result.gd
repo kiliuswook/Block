@@ -118,10 +118,10 @@ func _draw() -> void:
 		var rk: int = f.rank if f.rank > 0 else i + 1
 		UiKit.text(self, str(rk), Vector2(r.position.x + 52.0, r.get_center().y + 22.0), 60, UiKit.TEXT, true, 1)
 		var fc := Vector2(r.position.x + 150.0, r.get_center().y)
-		draw_circle(fc, 44.0, UiKit.INK)
-		draw_circle(fc, 40.0, Color("959595"))
-		Player.paint_cat(self, fc + Vector2(0.0, 6.0), 40.0, 0.0, f.alive or rk == 1, false, _skin(f))
-		var nx := fc.x + 64.0
+		draw_circle(fc, 54.0, UiKit.INK)
+		draw_circle(fc, 50.0, Color("959595"))
+		Player.paint_cat(self, fc + Vector2(0.0, 8.0), 62.0, 0.0, f.alive or rk == 1, false, _skin(f))
+		var nx := fc.x + 72.0
 		var tag := 0.0
 		if f.is_ai:
 			tag = UiKit.pill(self, "AI", Vector2(r.end.x - 230.0, r.position.y + 18.0), 34.0, 22,
@@ -165,13 +165,13 @@ func _draw_cards(box: Rect2) -> void:
 	UiKit.round_rect(self, box, Color("fff6d6"), 28)
 	UiKit.round_rect_outline(self, box, Color(0, 0, 0, 0), 28, 4, UiKit.YELLOW_DEEP)
 	var fc := Vector2(box.position.x + 70.0, box.get_center().y)
-	draw_circle(fc, 46.0, UiKit.INK)
-	draw_circle(fc, 42.0, UiKit.WHITE)
+	draw_circle(fc, 54.0, UiKit.INK)
+	draw_circle(fc, 50.0, UiKit.WHITE)
 	if not _skins.has("_card"):
 		_skins["_card"] = GameState.cat_skin(cat)
-	Player.paint_cat(self, fc + Vector2(0.0, 6.0), 42.0, 0.0, true, false, _skins["_card"])
+	Player.paint_cat(self, fc + Vector2(0.0, 8.0), 62.0, 0.0, true, false, _skins["_card"])
 	var n := int(cards.get("n", 0))
-	var x := fc.x + 66.0
+	var x := fc.x + 72.0
 	var name_w := box.end.x - 250.0 - x
 	UiKit.text(self, tr("BATTLE_CAT_WEEK") + " · " + tr(str(GameState.get_cat(cat).name)),
 			Vector2(x, box.position.y + 48.0), 28, UiKit.TEXT, true, 0, name_w)

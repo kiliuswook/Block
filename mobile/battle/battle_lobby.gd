@@ -14,18 +14,20 @@ const W := 960.0  # 카드 폭 (1080 기준 양옆 60)
 ## 2026-12-05 겹침 정리: 블록 스킨 판은 테가 rect 바깥으로 위 34 · 아래 25 px 나가고 버튼 돌기는 위로 약 30 px
 ## 솟는다. 묶음 사이를 그만큼 + 30 px 쯤 더 벌렸다(제목 ↔ 트로피 카드 · 카드 ↔ 돌기 · 안내 ↔ 등급 줄).
 ## 2026-12-05 대전 냥이 카드(CAT_*)를 제목 아래에 넣으며 그림을 280 → 170 으로 줄이고 안내 카드를 390 → 320 으로 낮췄다.
-const H := 1770.0  # 내용 전체 높이 — 화면이 낮으면 통째로 줄인다
+## 2026-12-05 2차: 블록 판 테에 숨 쉴 틈(UiKit.CARD_AIR)이 붙어 테가 위 49 · 아래 30 px 나간다 — 묶음 사이를
+## 테 + 14 px 로 다시 잡고, 대전 냥이 카드는 냥이가 카드 높이를 채우게 키웠다(동그라미 r86 → 판 230×242).
+const H := 1800.0  # 내용 전체 높이 — 화면이 낮으면 통째로 줄인다
 const HERO := 170.0
 const TITLE_Y := 236.0  # 제목 글자 기준선
-const CAT_Y := 290.0  # 이번 주 대전 냥이 카드
-const CAT_H := 260.0
-const TROPHY_Y := 620.0
+const CAT_Y := 312.0  # 이번 주 대전 냥이 카드
+const CAT_H := 270.0
+const TROPHY_Y := 676.0
 const TROPHY_H := 240.0
-const START_Y := 952.0
+const START_Y := 994.0
 const START_H := 150.0
-const INFO_Y := 1184.0
+const INFO_Y := 1216.0
 const INFO_H := 320.0
-const TIER_Y := 1560.0
+const TIER_Y := 1582.0
 const TIER_H := 210.0
 const ROWS: Array = [
 	["BATTLE_INFO_PLAYERS", "BATTLE_INFO_PLAYERS_DESC", Color("ff8a5b")],
@@ -104,17 +106,18 @@ func _draw_battle_cat() -> void:
 	var card := Rect2(0.0, CAT_Y, W, CAT_H)
 	UiKit.round_rect(self, Rect2(card.position + Vector2(0.0, 10.0), card.size), UiKit.BLUE_DEEP, 40)
 	UiKit.round_rect_outline(self, card, UiKit.WHITE, 40, 5)
-	var c := Vector2(130.0, card.get_center().y)
-	draw_circle(c, 92.0, UiKit.INK)
-	draw_circle(c, 86.0, UiKit.WHITE)
-	Player.paint_cat(self, c + Vector2(0.0, 12.0), 86.0, 0.0, true, false, GameState.cat_skin(cat))
-	var x := 250.0
-	var right := 690.0  # 다음 주 칸이 시작하는 곳
-	UiKit.text(self, tr("BATTLE_CAT_WEEK"), Vector2(x, card.position.y + 52.0), 28,
+	# 이번 주 냥이 — 그 냥이 색을 옅게 푼 판 위에 카드 높이를 다 채워 세운다 (캐릭터 타일과 같은 꼴)
+	var plate := Rect2(14.0, card.position.y + 14.0, 232.0, CAT_H - 28.0)
+	var tint := (GameState.get_cat(cat).get("body", UiKit.WHITE) as Color).lerp(UiKit.WHITE, 0.7)
+	UiKit.round_rect(self, plate, tint, 28)
+	_paint_fit(plate.grow(-6.0), cat)
+	var x := 272.0
+	var right := 664.0  # 다음 주 칸이 시작하는 곳
+	UiKit.text(self, tr("BATTLE_CAT_WEEK"), Vector2(x, card.position.y + 48.0), 28,
 			UiKit.ORANGE_DEEP, true, 0, right - x - 20.0)
-	UiKit.text(self, tr(str(GameState.get_cat(cat).name)), Vector2(x, card.position.y + 110.0), 50,
+	UiKit.text(self, tr(str(GameState.get_cat(cat).name)), Vector2(x, card.position.y + 108.0), 52,
 			UiKit.TEXT, true, 0, right - x - 20.0)
-	var bar := Rect2(x, card.position.y + 136.0, right - x - 30.0, 24.0)
+	var bar := Rect2(x, card.position.y + 134.0, right - x - 30.0, 24.0)
 	UiKit.round_rect(self, bar, UiKit.PANEL_LINE, 12)
 	var prog := ""
 	if GameState.cat_grade(cat) >= GameState.GRADE_MAX:
@@ -127,24 +130,29 @@ func _draw_battle_cat() -> void:
 			UiKit.round_rect(self, Rect2(bar.position, Vector2(maxf(bar.size.x * have / need, 24.0),
 					bar.size.y)), UiKit.GREEN, 12)
 		prog = tr("BATTLE_CAT_PROG").format({"have": have, "need": need})
-	UiKit.text(self, prog, Vector2(x, card.position.y + 196.0), 26, UiKit.TEXT, true, 0, right - x - 20.0)
+	UiKit.text(self, prog, Vector2(x, card.position.y + 194.0), 26, UiKit.TEXT, true, 0, right - x - 20.0)
 	UiKit.text(self, tr("BATTLE_CARDS_WEEK").format({"n": Reward.week_cards(), "max": Reward.WEEK_CAP})
-			+ " · " + tr("BATTLE_CARDS_HOW"), Vector2(x, card.position.y + 236.0), 22, UiKit.MUTED, false,
-			0, W - x - 30.0)
-	# 다음 주
+			+ " · " + tr("BATTLE_CARDS_HOW"), Vector2(x, card.position.y + 238.0), 22, UiKit.MUTED, false,
+			0, right - x - 20.0)
+	# 다음 주 — 알아볼 수 있게 냥이를 칸 높이 절반 넘게
 	var nxt := GameState.battle_cat(1)
-	var box := Rect2(right, card.position.y + 20.0, W - right - 24.0, 186.0)
+	var box := Rect2(right, card.position.y + 14.0, W - right - 14.0, CAT_H - 28.0)
 	UiKit.round_rect(self, box, Color("eef3f8"), 26)
-	UiKit.text(self, tr("BATTLE_CAT_NEXT"), Vector2(box.get_center().x, box.position.y + 34.0), 22,
+	UiKit.text(self, tr("BATTLE_CAT_NEXT"), Vector2(box.get_center().x, box.position.y + 32.0), 22,
 			UiKit.MUTED, true, 1, box.size.x - 16.0)
-	var nc := Vector2(box.get_center().x, box.position.y + 86.0)
-	draw_circle(nc, 40.0, UiKit.INK)
-	draw_circle(nc, 36.0, UiKit.WHITE)
-	Player.paint_cat(self, nc + Vector2(0.0, 5.0), 36.0, 0.0, true, false, GameState.cat_skin(nxt))
-	UiKit.text(self, tr(str(GameState.get_cat(nxt).name)), Vector2(nc.x, box.position.y + 152.0), 24,
-			UiKit.TEXT, true, 1, box.size.x - 16.0)
+	_paint_fit(Rect2(box.position.x + 20.0, box.position.y + 42.0, box.size.x - 40.0, 120.0), nxt)
+	UiKit.text(self, tr(str(GameState.get_cat(nxt).name)), Vector2(box.get_center().x,
+			box.position.y + 192.0), 26, UiKit.TEXT, true, 1, box.size.x - 16.0)
 	UiKit.text(self, tr("BATTLE_CAT_LEFT").format({"t": Ranks.week_remaining_text()}),
-			Vector2(nc.x, box.position.y + 180.0), 18, UiKit.MUTED, false, 1, box.size.x - 12.0)
+			Vector2(box.get_center().x, box.position.y + 224.0), 18, UiKit.MUTED, false, 1,
+			box.size.x - 12.0)
+
+
+## 냥이를 rect 안에 가득 (title.gd _fit_cat 과 같은 비율: 위 0.95 · 아래 0.57 · 옆 0.8).
+func _paint_fit(rect: Rect2, cat: String) -> void:
+	var k := minf(rect.size.y / 1.52, rect.size.x / 1.6)
+	var at := Vector2(rect.get_center().x, rect.position.y + (rect.size.y - k * 1.52) / 2.0 + k * 0.95)
+	Player.paint_cat(self, at, k, 0.0, true, false, GameState.cat_skin(cat))
 
 
 ## 내 트로피 카드: 메달 · 등급 · 점수 · 다음 등급까지 막대 · 전적.

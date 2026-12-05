@@ -798,15 +798,27 @@ static func _jelly_card(ci: CanvasItem, r: Rect2, col: Color, radius: int) -> bo
 ## 그래서 카드 안에 글자를 앉히던 화면들을 하나하나 고치지 않아도 테를 밟지 않는다.
 ## 테가 바깥으로 21·위 34·아래 25 px 쯤 나가니 카드 둘레에 그만한 틈을 둘 것.
 const SKIN_CARD_CORNER := 30.0
+## 테 안쪽 숨 쉴 틈 [왼, 위, 오, 아래] 텍스처 px — 크림 면 끝에 글자가 바로 붙어 "NEXT"·제목이 테를
+## 밟아 보였다(2026-12-05 2차). 배율 0.49 에서 화면 8 · 15 · 8 · 6 px. 테와 함께 rect 바깥으로 나가므로
+## card_rim() 에도 들어 있다 — 카드 사이·화면 끝 간격은 card_rim() 만 보면 된다.
+const CARD_AIR := [16, 30, 16, 12]
+static func _card_outset() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for i in 4:
+		out.append(float(BLOCK_FACE["glass_panel"][i]) + float(CARD_AIR[i]))
+	return out
+
+
 static func skin_card(radius: int = 24) -> StyleBox:
 	if skin() == "block":
 		var jb = jelly_box("glass_panel", false, SKIN_CARD_CORNER)
-		jb.outset = PackedFloat32Array(BLOCK_FACE["glass_panel"])
+		jb.outset = _card_outset()
 		return jb
 	return jelly_box("glass_panel", false, clampf(radius * 1.5, 30.0, 60.0))
 
 
-## 블록 스킨 흰 카드(skin_card)가 rect 바깥으로 내미는 노란 테·귀·입술 두께 [왼, 위, 오, 아래] 화면 px.
+## 블록 스킨 흰 카드(skin_card)가 rect 바깥으로 내미는 노란 테·귀·입술 두께 + 숨 쉴 틈(CARD_AIR)
+## [왼, 위, 오, 아래] 화면 px — 지금 약 29 · 49 · 29 · 30 (2026-12-05 2차, 테만이면 21 · 34 · 21 · 25).
 ## 블록 스킨이 아니거나 그림 UI 가 꺼져 있으면 전부 0 — 카드를 나란히·화면 끝에 둘 때 이만큼 더 띄운다
 ## (2026-12-05 겹침 정리). 아주 작은 카드는 그림이 줄어 실제 테가 조금 더 얇다.
 static func card_rim() -> PackedFloat32Array:
@@ -814,9 +826,64 @@ static func card_rim() -> PackedFloat32Array:
 		return PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 	var k := SKIN_CARD_CORNER / float(BLOCK_MARGINS["glass_panel"][0])
 	var out := PackedFloat32Array()
-	for v in BLOCK_FACE["glass_panel"]:
-		out.append(float(v) * k)
+	for v in _card_outset():
+		out.append(v * k)
 	return out
+
+
+## 고른(보고 있는) 카드 표시 — 칸 둘레를 블록처럼 두꺼운 테로 감싼다: 잉크 외곽선 · 색 띠 · 아래 두께
+## (2026-12-05 2차 원더: 가는 파란 선이 어색했다). 테는 칸(size) 안에 그리고, 카드 그림은 그 안쪽으로
+## 줄여 그리도록 변환을 걸어 둔다 — 카드를 다 그린 뒤 select_rim_end() 로 푼다. 캐릭터 카드 · 단계 카드 공용.
+const SELECT_COL := Color("2f9bff")
+const SELECT_DEEP := Color("1f6fc4")
+static func select_rim_begin(ci: CanvasItem, size: Vector2, radius := 30.0, col := SELECT_COL,
+		deep := SELECT_DEEP) -> void:
+	var t := clampf(size.x * 0.045, 6.0, 11.0)  # 띠 굵기
+	var b := t * 0.8  # 아래 두께
+	var outer := Rect2(Vector2.ZERO, size)
+	round_rect(ci, outer, INK, int(radius + t))
+	round_rect(ci, Rect2(outer.position + Vector2(3.0, 3.0), outer.size - Vector2(6.0, 6.0)), deep,
+			int(radius + t - 3.0))
+	round_rect(ci, Rect2(outer.position + Vector2(3.0, 3.0), outer.size - Vector2(6.0, 6.0 + b)), col,
+			int(radius + t - 3.0))
+	var inner := Rect2(Vector2(t, t), size - Vector2(t * 2.0, t * 2.0 + b))
+	var k := minf(inner.size.x / size.x, inner.size.y / size.y)
+	ci.draw_set_transform(inner.get_center() - size * k / 2.0, 0.0, Vector2(k, k))
+
+
+static func select_rim_end(ci: CanvasItem) -> void:
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+## 블록 판 카드끼리 테 바깥 사이 최소 틈 (2026-12-05 2차 — 상점 카드 귀가 옆 카드·절 제목을 덮었다).
+const CARD_GAP := 14.0
+
+
+## 블록 판 카드(흰 카드)를 한 줄에 n 장 놓을 자리 — 돌려주는 rect 는 크림 면(그릴 rect)이고, 테·귀·틈은
+## area 안에 들어간다. area = 테까지 포함한 줄 자리(높이는 card_row_h(면 높이)). 블록 스킨이 아니면
+## 테가 0 이라 예전처럼 area 를 gap 으로 나눈 칸이다. 상점·골드 교환처럼 카드를 나란히 둘 때 쓴다.
+static func card_cells(area: Rect2, n: int, gap := CARD_GAP) -> Array[Rect2]:
+	var rim := card_rim()
+	var cw := (area.size.x - gap * (n - 1)) / n
+	var out: Array[Rect2] = []
+	for i in n:
+		var cell := Rect2(area.position.x + i * (cw + gap), area.position.y, cw, area.size.y)
+		out.append(cell.grow_individual(-rim[0], -rim[1], -rim[2], -rim[3]))
+	return out
+
+
+## 이 Control 이 블록 테(skin_card)를 두르는 카드라고 표시한다 — test_mobile_layout 이 같은 부모 안의
+## 카드끼리 테까지 겹치지 않는지, 부모 폭 안에 있는지 본다(2026-12-05). 받은 Control 을 그대로 돌려준다.
+const CARD_META := "ui_card"
+static func mark_card(c: Control) -> Control:
+	c.set_meta(CARD_META, true)
+	return c
+
+
+## 크림 면 높이가 face_h 인 카드 한 줄이 차지하는 높이 (테·귀 포함, 틈 제외).
+static func card_row_h(face_h: float) -> float:
+	var rim := card_rim()
+	return face_h + rim[1] + rim[3]
 
 
 ## 둥근 상자 하나 (색만).

@@ -81,8 +81,11 @@ func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부
 	back.visible = not in_lobby
 	var card_bottom := vp.y - sa.y - 40.0
 	if in_lobby:
-		card_bottom = lobby_bottom - 24.0
-	var card := Rect2(20.0, card_top, vp.x - 40.0, card_bottom - card_top)
+		card_bottom = lobby_bottom - 10.0
+	# 바깥 판(블록 테·귀)이 화면 끝·위 바·탭에 잘리지 않게 테 두께만큼 안으로 (2026-12-05 2차).
+	var rim := UiKit.card_rim()
+	var card := Rect2(20.0 + rim[0], card_top + rim[1], vp.x - 40.0 - rim[0] - rim[2],
+			card_bottom - card_top - rim[1] - rim[3])
 	_card = Panel.new()
 	_card.position = card.position
 	_card.size = card.size
@@ -179,16 +182,12 @@ func _rebuild() -> void:
 			y += 150.0 + GAP
 		y = _section(y + 6.0, "SHOP_SEC_CANS")
 		for row: Array in [[0, 1, 2], [3, 4]]:
-			var pw := (w - GAP * (row.size() - 1)) / row.size()
-			for i in row.size():
-				_build_pack(Rect2(i * (pw + GAP), y, pw, 262.0), Bm.PACKS[row[i]])
-			y += 262.0 + GAP
+			y = _build_pack_row(y, w, row, 262.0)
 	else:
 		y = _build_soon(_section(y, "SHOP_SEC_CANS"))
 	_gold_y = y + 6.0
 	y = _section(_gold_y, "SHOP_SEC_GOLD")
-	_build_gold(y)
-	y += 460.0
+	y = _build_gold(y)
 	if Bm.iap_on():
 		_text_label(Rect2(0.0, y, w, 76.0), tr("BM_REFUND"), 17, UiKit.MUTED)
 		y += 90.0

@@ -11,6 +11,9 @@ const UiKit := preload("res://core/scripts/ui_kit.gd")
 
 const BAR_H := 176.0  # 안전 여백을 뺀 높이
 const LIFT := 16.0  # 지금 탭이 솟는 높이
+## 지금 탭 판(LIFT) + 그 위 돌기가 바 윗선 위로 솟는 높이(약 27 px) + 틈 — 페이지 본문은 바 윗선이 아니라
+## 이만큼 위에서 끝낸다 (2026-12-05 2차: 대전 탭 등급 줄·상점 카드가 솟은 탭에 덮였다). title_mobile._page_bottom().
+const RISE := 34.0
 const WIDE := 1.45  # 지금 탭의 폭 (다른 탭 = 1)
 const BAR := Color("2f86bd")
 const BAR_TOP := Color("4aa6dc")

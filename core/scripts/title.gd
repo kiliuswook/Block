@@ -643,9 +643,11 @@ func _make_overlay(title_text: String, on_close: Callable,
 	card.add_theme_stylebox_override("panel", UiKit.card_box(UiKit.WHITE, 20))
 	if vh > vw:
 		# 팝업은 PC 크기로 짓고 통째로 키운다 — 폰에서 글자·버튼이 너무 작아지지 않게.
+		# 블록 판 테(card_rim — 카드 바깥으로 나간다)까지 넣어 화면 옆 끝에 20 px 남게 (2026-12-05 2차)
+		var rim := UiKit.card_rim()
 		card.pivot_offset = card.size / 2.0
-		card.scale = Vector2.ONE * clampf(minf((vw - 56.0) / pw,
-				(vh - sa.x - sa.y - 120.0) / ph), 1.0, POPUP_SCALE_V)
+		card.scale = Vector2.ONE * clampf(minf((vw - 40.0) / (pw + rim[0] + rim[2]),
+				(vh - sa.x - sa.y - 120.0) / (ph + rim[1] + rim[3])), 0.5, POPUP_SCALE_V)
 	root.add_child(card)
 	var head := Label.new()  # 피그마 팝업 제목: 50 · #2e1d00
 	head.text = title_text
@@ -2701,7 +2703,11 @@ func _build_character_page() -> void:
 	_char_body.position = body_r.position
 	_char_body.size = body_r.size
 	_char_body.draw.connect(func() -> void:
-		if UiKit.jelly_on():
+		if UiKit.jelly_on() and vh > vw and UiKit.skin() == "block":
+			# 세로 블록 스킨: 다른 판과 같은 skin_card — 테를 본문 바깥에 둬 본문 rect 가 곧 크림 면이다
+			# (2026-12-05 2차: 테를 안에 그려 큰 그림·격자가 위·왼쪽 테에 붙고 좌우 여백이 달랐다)
+			_char_body.draw_style_box(UiKit.skin_card(), Rect2(Vector2.ZERO, _char_body.size))
+		elif UiKit.jelly_on():
 			UiKit.draw_jelly(_char_body, "glass_panel", Rect2(Vector2.ZERO, _char_body.size), false, 44.0)
 		else:
 			UiKit.round_rect(_char_body, Rect2(Vector2.ZERO, _char_body.size), UiKit.WHITE, 20)
@@ -2779,6 +2785,10 @@ func _build_character_page() -> void:
 	_char_scroll = ScrollContainer.new()
 	_char_scroll.position = Vector2(CHAR_RIGHT_PAD, CHAR_RIGHT_PAD + CHAR_HEAD_H)
 	_char_scroll.size = grid_rect.size - Vector2(CHAR_RIGHT_PAD, CHAR_RIGHT_PAD) * 2.0 			- Vector2(0.0, CHAR_HEAD_H)
+	if vh > vw:  # 세로: 격자 좌우 여백을 같게 — 스크롤 바(32 자리)를 오른쪽 여백 안에 둔다 (2026-12-05 2차)
+		var side := CHAR_RIGHT_PAD + 16.0
+		_char_scroll.position.x = side
+		_char_scroll.size.x = grid_rect.size.x - side * 2.0 + 26.0
 	_char_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_style_scroll(_char_scroll)
 	_char_grid_card.add_child(_char_scroll)
@@ -3337,6 +3347,11 @@ func _draw_stage_btn(ci: Control, lvl: int) -> void:
 	var on := lvl == _char_stage
 	var r := Rect2(Vector2.ZERO, ci.size)
 	var tile := "tile_yellow" if on else ("tile_peach" if done else "tile_gray")
+	# 세로 블록 스킨: 고른 단계는 캐릭터 카드와 같은 두꺼운 블록 테 (2026-12-05 2차, UiKit.select_rim_begin)
+	var rim_sel := on and vh > vw and UiKit.jelly_on() and UiKit.skin() == "block"
+	if rim_sel:
+		tile = "tile_peach" if done else "tile_gray"
+		UiKit.select_rim_begin(ci, r.size, 30.0)
 	if UiKit.jelly_on():
 		UiKit.draw_jelly(ci, tile, r.grow(-2.0), false, 30.0)
 	else:
@@ -3359,6 +3374,8 @@ func _draw_stage_btn(ci: Control, lvl: int) -> void:
 	if not done:
 		UiKit.lock_icon(ci, Vector2(f.end.x - 20.0, f.position.y + 20.0) if block
 				else Vector2(r.end.x - 24.0, 24.0), 18.0 if block else 20.0)
+	if rim_sel:
+		UiKit.select_rim_end(ci)
 
 
 ## 탭 1 왼쪽 (피그마 119:3229, 안쪽 20): 연살구 판(#fff7ed, 모서리 10, 위 20 아래 50)

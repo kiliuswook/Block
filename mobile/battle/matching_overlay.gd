@@ -12,7 +12,7 @@ const SCENE := "res://mobile/battle/battle_main.tscn"
 signal closed()
 
 const CARD_W := 900.0
-const CARD_H := 1000.0
+const CARD_H := 1080.0  # 2026-12-05: 취소 버튼이 아래 자리 줄과 겹쳐 80 늘림
 
 var go_scene := true  # 테스트·캡처는 끈다
 var mm: Node
@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 	var c := card()
 	var s := c.size.x / CARD_W
 	_cancel.size = Vector2(360.0, 120.0) * s
-	_cancel.position = Vector2(c.get_center().x - _cancel.size.x / 2.0, c.end.y - 160.0 * s)
+	_cancel.position = Vector2(c.get_center().x - _cancel.size.x / 2.0, c.end.y - 150.0 * s)
 	queue_redraw()
 
 
@@ -108,9 +108,9 @@ func _draw() -> void:
 		var p: Dictionary = slots[i]
 		var mine := bool(p.get("me", false))
 		UiKit.round_rect(self, r, UiKit.TRAY if mine else UiKit.PANEL, 30)
-		var fc := Vector2(r.get_center().x, r.position.y + 110.0)
-		draw_circle(fc, 76.0, UiKit.INK)
-		draw_circle(fc, 70.0, Color("959595") if not p.is_empty() else Color("d8d8d8"))
+		var fc := Vector2(r.get_center().x, r.position.y + 106.0)
+		draw_circle(fc, 88.0, UiKit.INK)
+		draw_circle(fc, 82.0, Color("959595") if not p.is_empty() else Color("d8d8d8"))
 		if p.is_empty():
 			# 찾는 중: 점 세 개가 돈다
 			for k in 3:
@@ -119,7 +119,7 @@ func _draw() -> void:
 			UiKit.center_text(self, tr("BATTLE_SLOT_WAIT"), r.position.y + 238.0, sw - 20.0, 30, UiKit.MUTED,
 					r.position.x + 10.0, true)
 			continue
-		Player.paint_cat(self, fc + Vector2(0.0, 10.0), 70.0, 0.0, true, false, _skin(p))
+		Player.paint_cat(self, fc + Vector2(0.0, 10.0), 100.0, 0.0, true, false, _skin(p))
 		var nick := str(p.get("nick", ""))
 		UiKit.center_text(self, nick, r.position.y + 230.0, sw - 30.0, 32, UiKit.TEXT, r.position.x + 15.0, true)
 		var tl := tr("BATTLE_TROPHY_N").format({"n": UiKit.commas(int(p.get("trophy", 0)))})
