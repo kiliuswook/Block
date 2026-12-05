@@ -115,7 +115,12 @@ func _draw() -> void:
 
 func _block(w: Rect2, cell: float, at: Vector2, col: Color) -> void:
 	var p := w.position + at * cell
-	var br := Rect2(p, Vector2(cell, cell)).intersection(w)
+	var full := Rect2(p, Vector2(cell, cell))
+	if w.encloses(full.grow(-0.01)):
+		EscapeBoard.paint_block(self, p, cell, col)  # 내 우물과 같은 블록 모양 (2026-12-05)
+		return
+	# 우물 위·아래 끝에 걸린 칸만 잘린 납작한 칸으로 그린다.
+	var br := full.intersection(w)
 	if br.size.x <= 0.0 or br.size.y <= 0.0:
 		return
 	draw_rect(br.grow(-0.5), col)

@@ -619,7 +619,10 @@ func _spawn_shards(at: Vector2, col: Color, n: int, power := 1.0) -> void:
 func _impact(cells: Array, col: Color, power: float) -> void:
 	land_squash = clampf(power, 0.2, 1.0)
 	shake(4.0 + 15.0 * power)
-	_freeze(0.015 + 0.05 * power)
+	# 턴 규칙은 착지 = 냥이→블록 차례가 넘어가는 순간이라, 판이 멎으면 매번 끊겨 보인다
+	# (2026-12-05 원더 "턴이 넘어갈 때 짧은 순간 렉") — 눌림·흔들림만 남기고 멈춤은 뺀다.
+	if not turn:
+		_freeze(0.015 + 0.05 * power)
 	GameState.haptic(0.22 + 0.55 * power, 0.05 + 0.09 * power)
 	Sfx.play("impact", 1.15 - 0.3 * power, -9.0 + 8.0 * power)
 	# 블록의 아랫변마다 먼지가 일고, 그 가운데에 납작한 충격 링이 퍼진다.
@@ -3179,18 +3182,35 @@ func _draw_bedrock(c: Vector2i) -> void:
 
 ## 블록 한 칸 (피그마 block 컴포넌트): 둥근 모서리 + 진한 외곽선 + 윗면 하이라이트.
 func _draw_block(p: Vector2, color: Color) -> void:
-	var a := color.a
-	var r := Rect2(p + Vector2(2.0, 2.0), Vector2(CELL - 4.0, CELL - 4.0))
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.set_corner_radius_all(int(CELL * 0.2))
-	sb.set_border_width_all(3)
-	var edge := color.darkened(0.45)
-	edge.a = a
-	sb.border_color = edge
-	draw_style_box(sb, r)
-	# Light always comes from above: bright top face.
-	var hi := StyleBoxFlat.new()
-	hi.bg_color = Color(1.0, 1.0, 1.0, 0.4 * a)
-	hi.set_corner_radius_all(int(CELL * 0.12))
-	draw_style_box(hi, Rect2(p + Vector2(9.0, 7.0), Vector2(CELL - 18.0, CELL * 0.18)))
+	paint_block(self, p, CELL, color)
+
+
+## 블록 한 칸을 아무 캔버스에나 크기 cell 로 그린다 — 내 우물과 대전 상대 미니 판이 같은 모양을 쓴다
+## (2026-12-05 원더 "다른 유저 블록은 디자인이 달라 같게"). 모양 값은 CELL 기준이고 cell 에 비례해 준다.
+## 스타일박스는 색·크기마다 한 번만 만든다(미니 판은 매 프레임 수백 칸을 그린다).
+static var _block_boxes := {}
+
+static func paint_block(ci: CanvasItem, p: Vector2, cell: float, color: Color) -> void:
+	var k := cell / CELL
+	color.a = snappedf(color.a, 0.04)
+	var key := "%s|%.3f" % [color.to_html(true), k]
+	var pair: Array = _block_boxes.get(key, [])
+	if pair.is_empty():
+		if _block_boxes.size() > 512:
+			_block_boxes.clear()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = color
+		sb.set_corner_radius_all(maxi(1, int(cell * 0.2)))
+		sb.set_border_width_all(maxi(1, roundi(3.0 * k)))
+		var edge := color.darkened(0.45)
+		edge.a = color.a
+		sb.border_color = edge
+		sb.anti_aliasing = true
+		# Light always comes from above: bright top face.
+		var hi := StyleBoxFlat.new()
+		hi.bg_color = Color(1.0, 1.0, 1.0, 0.4 * color.a)
+		hi.set_corner_radius_all(maxi(1, int(cell * 0.12)))
+		pair = [sb, hi]
+		_block_boxes[key] = pair
+	ci.draw_style_box(pair[0], Rect2(p + Vector2(2.0, 2.0) * k, Vector2(cell - 4.0 * k, cell - 4.0 * k)))
+	ci.draw_style_box(pair[1], Rect2(p + Vector2(9.0, 7.0) * k, Vector2(cell - 18.0 * k, cell * 0.18)))
