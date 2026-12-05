@@ -27,6 +27,8 @@ const LOST_AFTER := 15.0  # 이만큼 아무 메시지도 없으면 탈락
 const CLOCK_STEP := 1.0  # 방장의 판 시계 알림 간격
 const CLOCK_SNAP := 0.3  # 내 시계가 이보다 어긋나면 방장 시계로 맞춘다
 const END_WAIT := 4.0  # 판이 끝날 때가 됐는데 방장의 "end" 가 없으면 이만큼 뒤 스스로 끝낸다
+const HI_STEP := 1.0  # 판 규칙 버전 인사("hi")를 시작 전까지 이 간격으로 보낸다
+const HI_WAIT := 3.0  # 이어진 뒤 이만큼 "hi" 가 없으면 옛 버전으로 보고 끊는다
 
 ## 3·2·1 을 시작해도 된다
 signal go()
@@ -53,6 +55,10 @@ var _applying := false
 var _clk_t := 0.0
 var _end_t := -1.0
 var _sent_ranks := {}  # Feed id -> 보낸 순위 (방장)
+var _ver := {}  # 자리 -> 받은 판 규칙 버전
+var _first := {}  # 자리 -> "hi" 없이 처음 무언가 받은 때
+var _hi_t := 0.0
+var bad := {}  # 자리 -> true (판 규칙 버전이 달라 끊은 사람)
 
 
 ## info = {"match", "seat", "humans", "ids"} (매칭 판 정보). sig = battle_signal.gd (없으면 서버 통로).
@@ -108,6 +114,10 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	if not started:
+		_hi_t += delta
+		if _hi_t >= HI_STEP:
+			_hi_t = 0.0
+			_send({"k": "hi", "v": Rules.PROTO})
 		if net != null and not net._done and _t >= CONNECT_WAIT:
 			net.give_up_waiting()  # 다 못 이었어도 시작한다 (못 이은 사람은 시작과 함께 탈락)
 		if _t >= GO_WAIT and not _go_sent:
@@ -148,6 +158,7 @@ func _process(delta: float) -> void:
 
 
 func _on_all_connected() -> void:
+	_send({"k": "hi", "v": Rules.PROTO})
 	if started:
 		return
 	_pick_host()
@@ -159,6 +170,7 @@ func _start_go() -> void:
 	if _go_sent:
 		return
 	_go_sent = true
+	_send({"k": "hi", "v": Rules.PROTO})  # 같은 확실한 길이라 "go" 보다 먼저 닿는다
 	_send({"k": "go"})
 	_begin_play()
 
@@ -229,6 +241,18 @@ func _drop_seat(s: int) -> void:
 		if is_host():
 			_send({"k": "out", "p": battle.feeds[i].id})
 		battle.report_death(i)
+
+
+## 판 규칙 버전이 다른 사람 — 연결을 끊고 탈락으로 친다(시작 전이면 시작할 때 탈락).
+func _mismatch(s: int) -> void:
+	if bad.has(s):
+		return
+	bad[s] = true
+	if net != null:
+		net.kick(s)
+	push_warning("battle: seat %d rule version %s != %d — dropped" % [s, str(_ver.get(s, "?")), Rules.PROTO])
+	if started:
+		_drop_seat(s)
 
 
 func _index_of(id: String) -> int:
@@ -320,8 +344,20 @@ func votes(my_rank := 0) -> Dictionary:
 
 
 func _on_received(from_seat: int, e: Dictionary) -> void:
-	_heard[from_seat] = _now()
 	var k := str(e.get("k", ""))
+	# 판 규칙 버전이 같은 사람하고만 판을 한다 — 옛 버전은 "hi" 를 보내지 않는다.
+	if k == "hi":
+		_ver[from_seat] = int(e.get("v", 0))
+		if int(_ver[from_seat]) != Rules.PROTO:
+			_mismatch(from_seat)
+		return
+	if not _ver.has(from_seat):
+		if not _first.has(from_seat):
+			_first[from_seat] = _now()
+		if _now() - float(_first[from_seat]) > HI_WAIT:
+			_mismatch(from_seat)
+		return  # 인사 전 메시지는 버린다
+	_heard[from_seat] = _now()
 	var host_msg := from_seat == host_seat
 	match k:
 		"go":
@@ -385,6 +421,11 @@ func _on_feed_msg(from_seat: int, e: Dictionary) -> void:
 		return
 	if k == "atk" and not verify.check_attack(id, e):
 		return
+	if k == "s" or k == "die":
+		var f_ok: int = verify.check_floor(id, e)
+		if f_ok != int(e.get("f", 0)):
+			e = e.duplicate()
+			e["f"] = f_ok
 	_applying = true
 	f.push(e)
 	_applying = false

@@ -234,6 +234,7 @@ CC_PRESET_LOCKED,({n} parts still locked),({n}개는 아직 잠긴 파츠),[({n}
 FX_LINE_2,DOUBLE,더블,[ÐÔÜƁŁÉ ————]
 FX_LINE_3,TRIPLE,트리플,[ŢŘÏÞŁÉ ————]
 FX_LINE_4,TETRIS!,테트리스!,[ŢÉŢŘÏŞ! —————]
+FX_FLOOR_UP,+{n} F,+{n}층,[+{n} Ƒ ————]
 FX_COMBO,COMBO {n},콤보 {n},[ÇÔṀƁÔ {n} ———————]
 FX_SPEED_UP,SPEED UP!,속도 UP!,[ŞÞÉÉÐ ÜÞ! ———————]
 FX_FEVER,FEVER TIME!,피버타임!,[ƑÉṼÉŘ ŢÏṀÉ! ————————]

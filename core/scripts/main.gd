@@ -177,6 +177,7 @@ func _ready() -> void:
 	board.simple = GameState.simple_rules and vp0.y > vp0.x
 	board.turn = GameState.rules == GameState.RULES_TURN and vp0.y > vp0.x
 	board.no_float = vp0.y > vp0.x  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
+	board.clear_floors = vp0.y > vp0.x  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
 	_layout_portrait()  # 세로는 우물 배율까지 여기서 정한다 — 판을 열기 전에
 	_laid_vp = get_viewport_rect().size
 	get_viewport().size_changed.connect(_on_viewport_resized)

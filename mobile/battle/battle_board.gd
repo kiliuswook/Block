@@ -36,6 +36,7 @@ func start_game() -> void:
 	piece_no = 0
 	_shadow = {}
 	_stream_t = 0.0
+	clear_floors = true  # 줄을 지우면 지운 만큼 층이 오른다 (battle.md 1절)
 	fever_gauge = 0.0
 	fever_time = 0.0
 	super()
@@ -120,13 +121,15 @@ func _update_endless(_delta: float) -> void:
 	_track_height(player.position.y + Player.SIZE / 2.0)
 
 
-## 층수 = 바닥에서 발까지 − 방해 줄에 밀려 올라간 만큼 (받은 줄이 층수를 주지 않게).
+## 층수 = 바닥에서 발까지 − 방해 줄에 밀려 올라간 만큼 (받은 줄이 층수를 주지 않게)
+## + 지운 줄 수 (floor_bonus, escape_board._clear_floor_gain).
 func _track_height(feet: float) -> void:
 	var h := int(round((rows * CELL - feet - lift_px) / CELL))
-	if h <= best_height:
+	if h <= climb_height:
 		return
-	_add_score((h - best_height) * HEIGHT_SCORE)
-	best_height = h
+	_add_score((h - climb_height) * HEIGHT_SCORE)
+	climb_height = h
+	best_height = climb_height + floor_bonus
 	EventBus.height_changed.emit(best_height)
 
 

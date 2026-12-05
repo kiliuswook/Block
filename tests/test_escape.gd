@@ -896,6 +896,15 @@ func _ready() -> void:
 	_check(still == EscapeBoard.COLS, "fever: the anchored floor does not settle away")
 	b8.queue_free()
 
+	# --- 줄 지우기 = 층 오르기 (모바일 무한, clear_floors) ---
+	var lf_on := _line_floor_run(true)
+	_check(lf_on[0] == 1, "line floors: one line cleared (%d)" % lf_on[0])
+	_check(lf_on[2] == lf_on[1] + 1, "line floors: floors +1 per cleared line (%d -> %d)" % [lf_on[1], lf_on[2]])
+	_check(lf_on[3] == lf_on[1], "line floors: real climb unchanged (difficulty stays)")
+	_check(lf_on[4] == 1 and lf_on[5], "line floors: bonus 1 and '+N' pop shown")
+	var lf_off := _line_floor_run(false)
+	_check(lf_off[0] == 1 and lf_off[2] == lf_off[1], "line floors: off (PC) - clearing leaves floors as before")
+
 	GameState.save_game()
 
 	if failures == 0:
@@ -903,6 +912,34 @@ func _ready() -> void:
 	else:
 		print("%d TEST(S) FAILED" % failures)
 	get_tree().quit(failures)
+
+
+## 무한 판 하나에서 17줄에 9칸 + 세로 I 블록으로 한 줄을 지운다.
+## [지운 줄, 지우기 전 층수, 지운 뒤 층수, 지운 뒤 실제 높이, floor_bonus, "+N" 연출]
+func _line_floor_run(on: bool) -> Array:
+	GameState.mode = GameState.MODE_ENDLESS
+	var b: Node2D = load("res://core/scripts/escape_board.gd").new()
+	var p: Node2D = load("res://core/scripts/player.gd").new()
+	p.name = "Player"
+	b.add_child(p)
+	var cam := Camera2D.new()
+	cam.name = "Cam"
+	b.add_child(cam)
+	add_child(b)
+	b.start_game()
+	b.clear_floors = on
+	b.best_height = 3
+	b.climb_height = 3
+	var before: int = b.best_height
+	for x in 9:
+		b.grid[Vector2i(x, 17)] = "O"
+	var off: Vector2i = Board.SHAPES["I"][1][0]
+	var lines0: int = b.total_lines
+	b._merge_piece("I", 1, Vector2i(9 - off.x, 14 - off.y))
+	var out := [b.total_lines - lines0, before, b.best_height, b.climb_height, b.floor_bonus,
+			b.floor_pop_n > 0 and b.floor_pop_age < b.BANNER_TIME]
+	b.queue_free()
+	return out
 
 
 func _check(cond: bool, label: String) -> void:

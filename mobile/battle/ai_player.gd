@@ -57,7 +57,8 @@ var _target := 5.0
 var _dir := 1
 var _garb_top := ROWS  # 방해 줄 맨 윗줄
 var _lift := 0  # 방해 줄에 밀려 올라간 줄 수 — 층수에서 뺀다
-var _best := 0
+var _best := 0  # 실제로 오른 최고 높이
+var _bonus := 0  # 지운 줄 수 = 줄로 얻은 층 (층수 = _best + _bonus)
 var _placed := 0
 var _state_t := 0.0
 
@@ -78,7 +79,7 @@ func alive() -> bool:
 
 
 func floors() -> int:
-	return _best
+	return _best + _bonus
 
 
 # --- 시간 ---------------------------------------------------------------------
@@ -260,7 +261,7 @@ func _choose(top: int) -> void:
 				packed += n * n
 			for c: Vector2i in cells:
 				_grid.erase(c)
-			var score := mini(gain, 3) * 3.0 - eaves * 2.5 + full * (4.0 + 3.0 * full) + packed * 0.08 * (0.5 + skill) - high * 1.2 \
+			var score := mini(gain, 3) * 3.0 - eaves * 2.5 + full * (7.0 + 3.0 * full) + packed * 0.08 * (0.5 + skill) - high * 1.2 \
 					+ (depth / cells.size() - feet) * 0.35 - absf(mid - (_cx + _dir * 2.2)) * 0.3 \
 					+ _rng.randf() * 0.5
 			cands.append([score, x, rot])
@@ -286,6 +287,7 @@ func _lock() -> void:
 	var full := _full_rows()
 	if not full.is_empty():
 		_clear_rows(full)
+		_bonus += full.size()
 	feed.push({"k": "place", "n": _placed, "i": _placed, "t": _pt, "r": _prot, "x": _px, "y": int(_py),
 			"c": full.size()})
 	_send_grid()
@@ -384,7 +386,7 @@ func _apply_garbage() -> void:
 func _die(why: String) -> void:
 	_state = DEAD
 	_send_state()
-	feed.push({"k": "die", "f": _best, "why": why})
+	feed.push({"k": "die", "f": floors(), "why": why})
 	if on_die.is_valid():
 		on_die.call(why)
 
@@ -487,7 +489,7 @@ func _tick_cat(delta: float) -> void:
 func _send_state() -> void:
 	if feed == null:
 		return
-	feed.push({"k": "s", "x": _cx, "y": _cy + HALF, "f": _best,
+	feed.push({"k": "s", "x": _cx, "y": _cy + HALF, "f": floors(),
 			"ph": 1 if _state == THINK else 0, "pt": _pt if _state in [THINK, FALL] else -1,
 			"pr": _prot, "px": _px, "py": int(floorf(_py))})
 
@@ -518,7 +520,8 @@ func adopt(f: Feed) -> void:
 	_vx = 0.0
 	_vy = 0.0
 	_ground = false
-	_best = f.floors
+	_bonus = f.lines
+	_best = maxi(0, f.floors - f.lines)
 	_garb_top = ROWS
 	for c: Vector2i in _grid:
 		if int(_grid[c]) == Feed.GARBAGE_T:

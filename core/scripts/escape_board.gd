@@ -233,6 +233,14 @@ var rows := PIT_ROWS  # pit height in cells
 var view_zoom := 1.0
 var view_below := VIEW_BELOW
 var best_height := 0
+## 줄 지우기 = 층 오르기 (모바일 무한의 계단·대전, 2026-12-05 원더). 켜면 지운 줄 수만큼
+## 층수(best_height)가 오른다: best_height = climb_height(실제로 오른 최고 높이) + floor_bonus.
+## 난이도(용암 속도·낙하 속도)는 실제 높이 climb_height 로만 오른다. main.gd 가 세로 화면에서 켠다.
+var clear_floors := false
+var climb_height := 0
+var floor_bonus := 0
+var floor_pop_n := 0  # "+N층" 연출 (지운 줄 자리)
+var floor_pop_age := BANNER_TIME
 ## 이 보드가 이번 판에 번 점수. 분할 화면은 보드마다 따로 세고(지갑 하나 원칙에
 ## 걸리는 GameState.score와 달리 좌석별 기록이 필요하다), 1인 플레이에서는
 ## GameState.score와 같은 값을 따라간다.
@@ -365,6 +373,10 @@ func start_game() -> void:
 	shutter_bonus = 0
 	shutter_pop = 0.0
 	best_height = 0
+	climb_height = 0
+	floor_bonus = 0
+	floor_pop_n = 0
+	floor_pop_age = BANNER_TIME
 	run_score = 0
 	lava_y = rows * CELL + LAVA_START_OFFSET
 	lava_phase = 0.0
@@ -554,6 +566,7 @@ func _age_fx(delta: float) -> void:
 	banner_age = minf(banner_age + delta, BANNER_TIME)
 	if banner_age >= BANNER_TIME:
 		banner_key = ""
+	floor_pop_age = minf(floor_pop_age + delta, BANNER_TIME)
 
 
 ## 화면 흔들림 한 곳. 고정 우물은 보드 노드를 base_pos 기준으로 흔들고, 무한의
@@ -786,12 +799,23 @@ func _update_endless(delta: float) -> void:
 ## 파밍도, 시간 충전도 되지 않는다.
 func _track_height(feet: float) -> void:
 	var h := int(round((rows * CELL - feet) / CELL))
-	if h <= best_height:
+	if h <= climb_height:
 		return
-	var gained := h - best_height
+	var gained := h - climb_height
 	_add_score(gained * HEIGHT_SCORE)
 	_fever_gain(FEVER_CLIMB_GAIN * float(gained))
-	best_height = h
+	climb_height = h
+	best_height = climb_height + floor_bonus
+	EventBus.height_changed.emit(best_height)
+
+
+## 줄을 지웠다 — 지운 줄 수만큼 층이 오른다 (clear_floors). 층당 점수도 같이 준다.
+func _clear_floor_gain(cleared: int) -> void:
+	floor_bonus += cleared
+	best_height = climb_height + floor_bonus
+	_add_score(cleared * HEIGHT_SCORE)
+	floor_pop_n = cleared
+	floor_pop_age = 0.0
 	EventBus.height_changed.emit(best_height)
 
 
@@ -1446,6 +1470,8 @@ func _merge_piece(t: String, r: int, pos: Vector2i, ore_idx := -1) -> bool:
 		_add_score(table[cleared] * level)
 		Sfx.play("clear", 1.0 + 0.07 * (cleared - 1))
 		if mode == Mode.ENDLESS:
+			if clear_floors:
+				_clear_floor_gain(cleared)
 			_endless_line_reward(cleared)
 		elif mode == Mode.CLASSIC:
 			_classic_line_progress(cleared)
@@ -2367,7 +2393,7 @@ func _kill_player() -> void:
 
 ## Difficulty driver: endless scales with the height climbed.
 func _difficulty() -> int:
-	return 1 + best_height / 8
+	return 1 + climb_height / 8  # 줄로 얻은 층(floor_bonus)은 난이도를 올리지 않는다
 
 
 ## Extra gravity steps earned purely by staying alive. Classic and endless are
@@ -2522,7 +2548,8 @@ func _draw_record_line(w: float) -> void:
 	var best := GameState.best_height
 	if mode != Mode.ENDLESS or best <= 0 or best_height >= best:
 		return
-	var y := rows * CELL - best * CELL
+	# 줄로 얻은 층만큼 기록선이 실제 높이로는 가까워진다.
+	var y := rows * CELL - (best - floor_bonus) * CELL
 	var col := Color(1.0, 0.86, 0.38, 0.5)
 	var x := 0.0
 	while x < w:
@@ -3097,6 +3124,7 @@ func _draw_rings() -> void:
 
 ## 멀티 라인/콤보 배너 — 지운 줄 자리에서 크게 튀어 올라 사라진다.
 func _draw_banner(w: float, top: float) -> void:
+	_draw_floor_pop(w, top)
 	if banner_age >= BANNER_TIME or (banner_key == "" and combo < 2):
 		return
 	var t := banner_age / BANNER_TIME
@@ -3121,6 +3149,24 @@ func _draw_banner(w: float, top: float) -> void:
 				Color(0.17, 0.16, 0.20, fade))
 		draw_string(font, cat, ctext, HORIZONTAL_ALIGNMENT_LEFT, -1, 40,
 				Color(0.62, 0.92, 1.0, fade))
+
+
+## "+N층" — 줄을 지워 오른 층수가 지운 줄 자리 위로 떠오른다 (clear_floors).
+func _draw_floor_pop(w: float, top: float) -> void:
+	if floor_pop_n <= 0 or floor_pop_age >= BANNER_TIME:
+		return
+	var t := floor_pop_age / BANNER_TIME
+	var pop := 1.0 + 0.5 * (1.0 - ease(minf(t * 4.5, 1.0), 0.25))
+	var fade := 1.0 - ease(t, 3.0)
+	var font := UiKit.font_extra()
+	var y := clampf(banner_y - 70.0 - 60.0 * t, top + CELL * 1.2, rows * CELL - CELL)
+	var text := tr("FX_FLOOR_UP").format({"n": floor_pop_n})
+	var fs := int(60 * pop)
+	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var at := Vector2((w - tw) * 0.5, y)
+	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 12,
+			Color(0.17, 0.11, 0.09, fade))
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.62, 1.0, 0.55, fade))
 
 
 ## 블록 한 칸이 부서졌다: 파편 + 먼지 + 짧은 흔들림.

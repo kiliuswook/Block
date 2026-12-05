@@ -16,6 +16,8 @@ const FLOOR := 20  # 출발 바닥 줄 (escape_board PIT_ROWS) — 이 줄과 �
 var seq: Array = []  # 블록 순서 (종류 번호), 1번째 = seq[0]
 var credit := {}  # 자리(Feed id) -> 아직 보낼 수 있는 줄
 var last_i := {}  # 자리 -> 마지막으로 맞은 블록 번호
+var climb := {}  # 자리 -> 상태(s)에서 본 냥이 발의 최고 높이 (줄)
+var bonus := {}  # 자리 -> 맞은 블록 놓음이 지운 줄의 합 = 줄로 얻을 수 있는 층
 var rejected := 0  # 버린 메시지 수 (블록 놓음 + 방해 줄)
 var log: Array = []  # 버린 까닭 (시험·로그용, 최근 20개)
 
@@ -88,8 +90,23 @@ func check_place(id: String, grid: Dictionary, e: Dictionary) -> bool:
 		_reject(id, "piece %d claims %d lines" % [i, c])
 		return false
 	last_i[id] = i
+	bonus[id] = int(bonus.get(id, 0)) + c
 	credit[id] = int(credit.get(id, 0)) + Rules.lines_to_send(c)
 	return true
+
+
+## 층수 f 검사 — 거울에서 본 높이 + 맞은 놓음이 지운 줄(+1 반올림 여유)을 넘으면 거기까지로 깎는다.
+## "s"(냥이 상태)면 그 발 높이를 먼저 적는다. 깎은 층수를 돌려준다 (battle.md 8.4절).
+func check_floor(id: String, e: Dictionary) -> int:
+	if e.has("y"):
+		var h := int(round(float(FLOOR) - float(e.get("y", FLOOR))))
+		climb[id] = maxi(int(climb.get(id, 0)), h)
+	var f := int(e.get("f", 0))
+	var cap := int(climb.get(id, 0)) + int(bonus.get(id, 0)) + 1
+	if f > cap:
+		_reject(id, "floors %d > %d" % [f, cap])
+		return cap
+	return f
 
 
 ## 방해 줄 보냄 — 맞은 블록 놓음이 쌓은 줄 안에서만.

@@ -125,7 +125,7 @@ func _process(delta: float) -> void:
 		var from := mp.get_packet_peer() - 1
 		var pkt := mp.get_packet()
 		var v: Variant = bytes_to_var(pkt)
-		if v is Dictionary:
+		if v is Dictionary and not kicked.has(from):
 			received.emit(from, v)
 	if _since_all >= 0.0:
 		_since_all += delta
@@ -210,6 +210,19 @@ func _lose(s: int) -> void:
 	lost[s] = true
 	peer_lost.emit(s)
 	_check_all()
+
+
+## 이 사람과는 판을 하지 않는다 (판 규칙 버전이 다름 — battle_online) — 연결을 끊고 놓는다.
+var kicked := {}
+
+
+func kick(s: int) -> void:
+	if s == seat or kicked.has(s):
+		return
+	kicked[s] = true
+	if mp != null and mp.has_peer(s + 1):
+		mp.remove_peer(s + 1)
+	_lose(s)
 
 
 func is_up(s: int) -> bool:

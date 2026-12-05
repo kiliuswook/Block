@@ -320,6 +320,13 @@ func _test_lava_waits() -> void:
 	await _frames(10)
 	var board: Node2D = inst.get_node("Board")
 	_check("lava: endless board runs turns", board.turn)
+	_check("lava: mobile endless counts cleared lines as floors", board.clear_floors)
+	var ls0: float = board._lava_speed()
+	board.floor_bonus = 40
+	board.best_height = board.climb_height + 40
+	_check("lava: floors from lines do not speed up the lava", is_equal_approx(ls0, board._lava_speed()))
+	board.floor_bonus = 0
+	board.best_height = board.climb_height
 	if board.block_turn():
 		var lava0: float = board.lava_y
 		var creep0: float = board.creep_time

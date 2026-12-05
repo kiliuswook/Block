@@ -3,6 +3,9 @@ extends RefCounted
 ## 화면·네트워크와 무관한 순수 계산만 둔다(테스트가 바로 부른다). class_name 없음 — preload.
 
 const PLAYERS := 4
+## 판 규칙 버전 — 판 규칙(층수 셈 등)이 바뀌면 올린다. 연결되면 서로 "hi" 로 확인하고,
+## 다른 버전과는 판을 하지 않는다(battle_online). 1 = 2026-12-05 첫 운영, 2 = 줄 지우기 = 층 오르기.
+const PROTO := 2
 const TIME_LIMIT := 240.0  # 4분 — 끝나면 층수 순
 const COUNTDOWN := 3.0  # 판을 열고 3·2·1
 

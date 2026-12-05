@@ -32,6 +32,9 @@ func _ready() -> void:
 	_test_verify_ai()
 	_test_verify_cheats()
 	await _test_verify_board()
+	_test_verify_floors()
+	await _test_board_line_floors()
+	_test_proto()
 	_test_online_setup()
 	_test_ai_adopt()
 	await _test_net_mesh()
@@ -132,6 +135,11 @@ func _test_ai_match() -> void:
 	for f: Feed in m.feeds:
 		got += f.got
 	_check("ai match: garbage rose on a rival (got %d)" % got, got >= 4)
+	var bonus_ok := true
+	for f: Feed in m.feeds:
+		if f.floors < f.lines:
+			bonus_ok = false
+	_check("ai match: floors include cleared lines (floors >= lines)", bonus_ok)
 	_check("ai match: feed mirrors ai grid", mismatch <= 3)
 	var st: Array = m.standings()
 	_check("ai match: standings sorted", st[0].rank == 1)
@@ -146,6 +154,9 @@ func _test_garbage_flow() -> void:
 	var tot_t := 0.0
 	var by_size := [0, 0, 0, 0, 0]
 	var games := 6
+	var tot_win := 0
+	var tot_floor := 0
+	var tot_bonus := 0
 	for g in games:
 		var m := _match_of_ais(9100 + g * 37)
 		var sent := [0]
@@ -166,7 +177,15 @@ func _test_garbage_flow() -> void:
 		for f: Feed in m.feeds:
 			lines += f.lines
 			got += f.got
-		print("    flow seed %d: %.0fs lines=%d sent=%d risen=%d" % [9100 + g * 37, t, lines, sent[0], got])
+		var st: Array = m.standings()
+		var fl: Array = []
+		for f: Feed in st:
+			fl.append("%d(+%d)" % [f.floors, f.lines])
+			tot_floor += f.floors
+			tot_bonus += f.lines
+		tot_win += int(st[0].floors)
+		print("    flow seed %d: %.0fs lines=%d sent=%d risen=%d floors(+lines) by rank=%s"
+				% [9100 + g * 37, t, lines, sent[0], got, ", ".join(fl)])
 		tot_lines += lines
 		tot_sent += sent[0]
 		tot_got += got
@@ -175,6 +194,9 @@ func _test_garbage_flow() -> void:
 	print("    flow avg/game: %.0fs lines=%.1f sent=%.1f risen=%.1f clears 1/2/3/4=%s per-min sent=%.1f"
 			% [tot_t / games, tot_lines / float(games), tot_sent / float(games), tot_got / float(games),
 			str(by_size.slice(1)), tot_sent / (tot_t / 60.0)])
+	print("    flow floors: winner avg %.1f, all avg %.1f, of which from lines %.1f (%.0f%%)"
+			% [tot_win / float(games), tot_floor / float(games * 4), tot_bonus / float(games * 4),
+			100.0 * tot_bonus / maxf(1.0, float(tot_floor))])
 	_check("garbage flow: lines sent without injection (%d)" % tot_sent, tot_sent > 0)
 
 
@@ -260,6 +282,8 @@ func _test_verify_ai() -> void:
 			elif k == "atk":
 				n.atks += 1
 				v.check_attack(id, e)
+			elif k == "s" or k == "die":
+				v.check_floor(id, e)
 			mirror.push(e))
 	m.start()
 	var t := 0.0
@@ -269,6 +293,61 @@ func _test_verify_ai() -> void:
 	_check("verify: honest AI match - %d places, %d attacks, rejected %d %s" % [n.places, n.atks, v.rejected,
 			str(v.log)], n.places > 40 and n.atks > 0 and v.rejected == 0)
 	m.queue_free()
+
+
+## 층수 검사: 본 높이 + 맞은 놓음이 지운 줄 (+1) 을 넘으면 깎는다.
+func _test_verify_floors() -> void:
+	var v: RefCounted = Verify.new(1)
+	_check("verify floors: honest 3 floors kept", v.check_floor("a", {"k": "s", "y": 17.0, "f": 3}) == 3)
+	_check("verify floors: claiming 12 cut to seen+1", v.check_floor("a", {"k": "s", "y": 17.0, "f": 12}) == 4)
+	v.bonus["a"] = 2
+	_check("verify floors: cleared lines count (3 + 2)", v.check_floor("a", {"k": "die", "f": 5}) == 5)
+	_check("verify floors: die over cap cut", v.check_floor("a", {"k": "die", "f": 30}) == 6)
+
+
+## 대전 판: 줄을 지우면 층수가 지운 줄만큼 오르고, 스트림 "s" 에 실린다.
+func _test_board_line_floors() -> void:
+	GameState.mode = GameState.MODE_ENDLESS
+	var board: Node2D = load("res://mobile/battle/battle_board.gd").new()
+	var player: Node2D = load("res://core/scripts/player.gd").new()
+	player.name = "Player"
+	board.add_child(player)
+	add_child(board)
+	board.simple = true
+	board.turn = true
+	board.seed_value = 5
+	var events: Array = []
+	board.stream.connect(func(e: Dictionary) -> void: events.append(e))
+	board.start_game()
+	await get_tree().physics_frame
+	var before: int = board.best_height
+	for x in 9:
+		board.grid[Vector2i(x, 17)] = "O"
+	var off: Vector2i = Board.SHAPES["I"][1][0]
+	board._merge_piece("I", 1, Vector2i(9 - off.x, 14 - off.y))
+	_check("board: clear_floors on in battle", board.clear_floors)
+	_check("board: 1 line -> floors %d -> %d" % [before, board.best_height], board.best_height == before + 1)
+	board._send_state()
+	var last_s: Dictionary = {}
+	for e: Dictionary in events:
+		if e.get("k") == "s":
+			last_s = e
+	_check("board: stream 's' carries line floors", int(last_s.get("f", -1)) == board.best_height)
+	board.queue_free()
+	await get_tree().process_frame
+
+
+## 판 규칙 버전: 다른 버전의 "hi" · 인사 없는 옛 버전은 끊는다.
+func _test_proto() -> void:
+	var o: Node = ONLINE.new()
+	o._on_received(1, {"k": "hi", "v": Rules.PROTO})
+	_check("proto: same version kept", not o.bad.has(1))
+	o._on_received(2, {"k": "hi", "v": Rules.PROTO - 1})
+	_check("proto: older version dropped", o.bad.has(2))
+	o._first[3] = o._now() - o.HI_WAIT - 1.0
+	o._on_received(3, {"k": "s", "p": "x", "f": 3})
+	_check("proto: no hello (old client) dropped", o.bad.has(3))
+	o.free()
 
 
 func _test_verify_cheats() -> void:
@@ -483,7 +562,7 @@ func _test_online_pair() -> void:
 	for m: Node in matches:
 		m.start()
 	# 내 판 대신 스트림을 손으로: 0번이 상태를 보낸다 → 1번 화면의 0번 자리(feeds[1])가 움직인다
-	matches[0].feeds[0].push({"k": "s", "x": 2.5, "y": 18.0, "f": 7, "ph": 0, "pt": -1, "pr": 0, "px": 0,
+	matches[0].feeds[0].push({"k": "s", "x": 2.5, "y": 13.0, "f": 7, "ph": 0, "pt": -1, "pr": 0, "px": 0,
 			"py": 0})
 	# AI 를 방장 쪽에서 굴린다 (1번 쪽 AI 는 방장 메시지로만 움직인다)
 	var frames := 0
@@ -492,7 +571,7 @@ func _test_online_pair() -> void:
 			m.tick(1.0 / 30.0)
 		if frames % 15 == 0:  # 사람 둘 다 살아 있다는 상태 (안 그러면 15초 뒤 끊김으로 탈락)
 			for m: Node in matches:
-				m.feeds[0].push({"k": "s", "x": 2.5, "y": 18.0, "f": 7, "ph": 0, "pt": -1, "pr": 0, "px": 0,
+				m.feeds[0].push({"k": "s", "x": 2.5, "y": 13.0, "f": 7, "ph": 0, "pt": -1, "pr": 0, "px": 0,
 						"py": 0})
 		await get_tree().process_frame
 		frames += 1
