@@ -355,6 +355,16 @@ static func jelly_box(name: String, fit_height := true, corner := 40.0, bevel :=
 	sb.shift = bevel * 0.5 if sunk else 0.0
 	sb.modulate = mod.darkened(0.08) if sunk else mod
 	sb.content_margin_top = bevel * 0.6 if sunk else 0.0
+	sb.name = name
+	var key := name  # 안쪽 면 (UI 겹침 점검 tests/ui_audit.gd 가 읽는다)
+	if name.begins_with("btn_") or name == "field_cream":
+		key = "btn"
+	elif name.begins_with("circle_"):
+		key = "circle"
+	elif name.begins_with("tile_") and name != "tile_yellow":
+		key = "tile"
+	if BLOCK_FACE.has(key) and skin() == "block":
+		sb.face_px = PackedFloat32Array(BLOCK_FACE[key])
 	return sb
 
 
@@ -449,7 +459,17 @@ static func text(ci: CanvasItem, s: String, at: Vector2, size: int, col: Color,
 	elif align == 2:
 		x -= w
 	ci.draw_string(f, Vector2(x, at.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	_audit_text(ci, s, f, Vector2(x, at.y), w, size)
 	return w
+
+
+## UI 겹침 점검용: 그린 글자 자리를 JellyBox.audit 에 남긴다 (점검을 켰을 때만).
+static func _audit_text(ci: CanvasItem, s: String, f: Font, base: Vector2, w: float, size: int) -> void:
+	if not JellyBox.audit_on or s.strip_edges() == "":
+		return
+	var asc := f.get_ascent(size) * 0.78  # 글자 윗선 (대문자·한글 높이쯤)
+	JellyBox.audit.append({"ci": ci.get_canvas_item(), "outer": Rect2(base.x, base.y - asc, w, asc),
+			"face": Rect2(), "kind": "text", "s": s})
 
 
 static func text_width(s: String, size: int, bold := false) -> float:
@@ -998,6 +1018,7 @@ static func center_text(ci: CanvasItem, s: String, at_y: float, width: float,
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	ci.draw_string(f, Vector2(x0 + (width - w) / 2.0, at_y), s,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	_audit_text(ci, s, f, Vector2(x0 + (width - w) / 2.0, at_y), w, size)
 	return w
 
 
@@ -1012,6 +1033,7 @@ static func center_text_outlined(ci: CanvasItem, s: String, at_y: float,
 	ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
 			outline, INK)
 	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	_audit_text(ci, s, f, at, w, size)
 
 
 ## 주어진 폭에 들어가는 가장 큰 글자 크기 (최소 min_size까지 줄인다).

@@ -1,0 +1,311 @@
+extends RefCounted
+## UI 겹침·잘림 점검 (2026-12-05 원더: "UI 사이즈 — 비슷한 문제가 너무 많다, 전체 확인").
+## 화면을 그릴 때 JellyBox 가 남긴 기록(판 = 테·귀·돌기까지 그림 자리 + 내용이 앉을 안쪽 면, 글자 = 그린 자리)과
+## 화면의 Label 노드를 화면 좌표로 모아 세 가지를 찾는다:
+##   1. 판끼리 겹침 — 두 판의 그림 자리가 겹치는데 한쪽이 다른 쪽 안쪽 면에 쏙 들어가 있지도 않다
+##      (카드 테끼리, 버튼 돌기가 카드 입술·귀에 닿음 등)
+##   2. 글자가 테를 밟음 — 글자가 판의 그림 자리에 걸치는데 안쪽 면 안에 다 들어가 있지 않다
+##   3. 화면 밖 — 판이 화면 끝에서 잘린다 (스크롤 영역 안에서 잘린 것은 빼고, 화면 폭을 다 덮는 바도 뺀다)
+## 딤(어두운 막)이 깔린 팝업이 떠 있으면 그 뒤 것은 보지 않는다.
+## 쓰는 곳: tests/mobile_shots.gd 의 `--audit` (화면마다 audit.txt 한 줄 + 걸린 화면은 빨간 표시 그림).
+## class_name 없음 — preload.
+
+const JellyBox := preload("res://core/scripts/jelly_box.gd")
+const TOL := 3.0  # 이만큼은 맞닿아도 겹침으로 치지 않는다 (붙여 그린 버튼 묶음 등)
+## draw_set_transform 으로 통째로 옮기거나 줄여 그리는 스크립트 — 기록 좌표를 화면 좌표로 바꿀 수 없어
+## 같은 아이템 안에서만 비교한다.
+const LOCAL_ONLY := ["death_popup.gd", "battle_result.gd", "matching_overlay.gd", "gacha_show.gd",
+		"intro_show.gd", "mode_demo.gd", "battle_hud.gd", "mini_board.gd", "battle_lobby.gd",
+		"next_preview.gd", "player.gd", "cat_sprite.gd", "achievements_panel.gd"]
+const DIM_SCRIPTS := ["battle_result.gd", "matching_overlay.gd"]
+## 일부러 겹쳐 짠 부품(위 바 지갑 알약 + [+], 탭 바 위로 솟는 탭) — 통째로 뺀다. 눈으로 확인한 것.
+const SKIP_SCRIPTS := ["user_hud.gd", "lobby_tabs.gd", "lobby_head.gd"]
+const BIG := Vector2(200.0, 150.0)  # 이보다 큰 판(카드·패널)만 "테"로 본다 — 작은 알약·칩 속 겹침은 디자인
+
+
+static func begin() -> void:
+	JellyBox.audit.clear()
+	JellyBox.audit_on = true
+
+
+static func end() -> void:
+	JellyBox.audit_on = false
+	JellyBox.audit.clear()
+
+
+## 모든 캔버스 아이템을 다시 그리게 한다 — 기록은 그리는 순간에만 남는다.
+static func redraw_all(root: Node) -> void:
+	JellyBox.audit.clear()
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is CanvasItem:
+			(n as CanvasItem).queue_redraw()
+		for c in n.get_children():
+			stack.append(c)
+
+
+static func _script_name(n: Node) -> String:
+	var s: Script = n.get_script()
+	return s.resource_path.get_file() if s != null else ""
+
+
+static func _is_dim(n: CanvasItem, vp: Vector2) -> bool:
+	if not (n is Control):
+		return false
+	var c := n as Control
+	var r := c.get_global_rect()
+	if r.size.x < vp.x * 0.95 or r.size.y < vp.y * 0.95:
+		return false
+	if c.has_meta("ui_dim"):
+		return true
+	if c is ColorRect:
+		return (c as ColorRect).color.a >= 0.3
+	if _script_name(c) in DIM_SCRIPTS:
+		return true
+	if c is Button or c is Panel:
+		var sb := c.get_theme_stylebox("normal" if c is Button else "panel")
+		if sb is StyleBoxFlat and (sb as StyleBoxFlat).bg_color.a >= 0.3:
+			return true
+	return false
+
+
+## 화면을 점검해 찾은 것들을 돌려준다: [{kind, msg, rects: [Rect2...]}].
+static func analyze(root: Node, vp: Vector2) -> Array:
+	# 그리는 순서대로 아이템 목록 (캔버스 레이어 → 트리 순서)
+	var items: Array = []  # [layer, order, node]
+	var order := 0
+	var stack: Array = [[root, 0]]
+	while not stack.is_empty():
+		var top: Array = stack.pop_back()
+		var n: Node = top[0]
+		var layer: int = top[1]
+		if n is CanvasLayer:
+			if not (n as CanvasLayer).visible:
+				continue
+			layer = (n as CanvasLayer).layer
+		if n is CanvasItem:
+			if not (n as CanvasItem).visible:
+				continue
+			items.append([layer, order, n])
+			order += 1
+		var kids := n.get_children()
+		for i in range(kids.size() - 1, -1, -1):
+			stack.append([kids[i], layer])
+	items.sort_custom(func(a: Array, b: Array) -> bool:
+		return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var rank := {}  # rid -> 그리는 순번
+	var node_of := {}
+	var dim_at := -1
+	for i in items.size():
+		var ci: CanvasItem = items[i][2]
+		rank[ci.get_canvas_item()] = i
+		node_of[ci.get_canvas_item()] = ci
+		if _is_dim(ci, vp):
+			dim_at = i
+	# 기록 → 화면 좌표
+	var recs: Array = []
+	for e: Dictionary in JellyBox.audit:
+		var ci: CanvasItem = node_of.get(e.ci)
+		if ci == null or not ci.is_visible_in_tree():
+			continue
+		var at: int = rank[e.ci]
+		if at < dim_at:
+			continue  # 딤 뒤
+		var xf := ci.get_global_transform_with_canvas()
+		if _script_name(ci) in SKIP_SCRIPTS or _under_skip(ci):
+			continue
+		var local_only := _script_name(ci) in LOCAL_ONLY
+		var clip := _clip_of(ci, vp)
+		var outer: Rect2 = xf * (e.outer as Rect2)
+		var face: Rect2 = xf * (e.face as Rect2) if e.kind != "text" else Rect2()
+		var vis := outer.intersection(clip)
+		if vis.size.x <= 1.0 or vis.size.y <= 1.0:
+			continue
+		recs.append({"kind": e.kind, "outer": outer, "face": face, "vis": vis, "clip": clip,
+				"ci": e.ci, "local": local_only, "node": ci, "s": e.get("s", ""),
+				"lo": e.outer, "lf": e.face})
+	# Label 노드 글자
+	for it: Array in items:
+		var l = it[2]
+		if not (l is Label) or (it[1] as int) < 0:
+			continue
+		if rank[(l as Label).get_canvas_item()] < dim_at or _under_skip(l):
+			continue
+		var tr := _label_rect(l)
+		if tr.size.x <= 0.0:
+			continue
+		var clip := _clip_of(l, vp)
+		var vis := tr.intersection(clip)
+		if vis.size.x <= 1.0 or vis.size.y <= 1.0:
+			continue
+		recs.append({"kind": "text", "outer": tr, "face": Rect2(), "vis": vis, "clip": clip,
+				"ci": (l as Label).get_canvas_item(), "local": false, "node": l, "s": (l as Label).text})
+	var found: Array = []
+	var seen := {}
+	for i in recs.size():
+		var a: Dictionary = recs[i]
+		# 3. 화면 밖
+		if a.kind != "text" and not a.local and a.clip.size.x >= vp.x - 1.0 \
+				and a.outer.size.x < vp.x * 0.97:
+			var screen := Rect2(Vector2.ZERO, vp).grow(1.0)
+			if not screen.encloses(a.outer):
+				_add(found, seen, "화면 밖", "%s %s 가 화면 끝에서 잘림 %s" % [_who(a), a.kind, _r(a.outer)],
+						[a.outer])
+		for j in range(i + 1, recs.size()):
+			var b: Dictionary = recs[j]
+			if a.kind == "text" and b.kind == "text":
+				continue
+			var same: bool = a.ci == b.ci
+			if (a.local or b.local) and not same:
+				continue
+			var ao: Rect2 = a.lo if same and a.local else a.vis
+			var bo: Rect2 = b.lo if same and b.local else b.vis
+			var af: Rect2 = a.lf if same and a.local else a.face
+			var bf: Rect2 = b.lf if same and b.local else b.face
+			if a.kind == "text" or b.kind == "text":
+				var t: Rect2 = ao if a.kind == "text" else bo
+				var box: Dictionary = b if a.kind == "text" else a
+				var bx_o: Rect2 = bo if a.kind == "text" else ao
+				var bx_f: Rect2 = bf if a.kind == "text" else af
+				if not t.grow(-TOL).intersects(bx_o):
+					continue
+				if bx_f.grow(TOL).encloses(t):
+					continue
+				# 판보다 큰 글자 줄(판 위에 올린 큰 제목 등)은 판 안에 있다고 볼 수 없다 — 그래도 걸친 것은 표시
+				_add(found, seen, "글자↔테",
+						"'%s' 글자가 %s %s 테를 밟음" % [_short(str((a if a.kind == "text" else b).s)),
+						_who(box), box.kind], [t, bx_o])
+				continue
+			if not ao.grow(-TOL).intersects(bo.grow(-TOL)):
+				continue
+			if not (_big(a) or _big(b)):
+				continue
+			if af.grow(TOL).encloses(bo) or bf.grow(TOL).encloses(ao):
+				continue
+			if ao.grow(TOL).encloses(bo) and bo.grow(TOL).encloses(ao):
+				continue  # 같은 판을 두 번 (그림자·겹쳐 그리기)
+			if ao.encloses(bo) or bo.encloses(ao):
+				var outer_box: Dictionary = a if ao.encloses(bo) else b
+				if not _big(outer_box):
+					continue
+				# 한쪽이 다른 쪽 그림 자리 안에 있지만 안쪽 면을 넘어 테에 걸침
+				_add(found, seen, "판↔테", "%s %s 가 %s %s 의 테에 걸침" % [_who(b), b.kind, _who(a), a.kind],
+						[ao, bo])
+			else:
+				_add(found, seen, "판↔판", "%s %s 와 %s %s 겹침" % [_who(a), a.kind, _who(b), b.kind],
+						[ao, bo])
+	return found
+
+
+static func _big(r: Dictionary) -> bool:
+	if r.kind == "card":
+		return true
+	var o: Rect2 = r.outer
+	return r.kind == "panel" and o.size.x >= BIG.x and o.size.y >= BIG.y
+
+
+static func _under_skip(n: Node) -> bool:
+	var p := n.get_parent()
+	while p != null:
+		if _script_name(p) in SKIP_SCRIPTS:
+			return true
+		p = p.get_parent()
+	return false
+
+
+static func _add(found: Array, seen: Dictionary, kind: String, msg: String, rects: Array) -> void:
+	if seen.has(msg):
+		return
+	seen[msg] = true
+	found.append({"kind": kind, "msg": msg, "rects": rects})
+
+
+static func _who(r: Dictionary) -> String:
+	var n: Node = r.node
+	var sn := _script_name(n)
+	return "%s(%s)" % [n.name, sn] if sn != "" else str(n.name)
+
+
+static func _short(s: String) -> String:
+	s = s.replace("\n", " ")
+	return s.substr(0, 14) + ("…" if s.length() > 14 else "")
+
+
+static func _r(r: Rect2) -> String:
+	return "[%d,%d %dx%d]" % [r.position.x, r.position.y, r.size.x, r.size.y]
+
+
+## 스크롤·잘라 그리기 조상이 있으면 그 화면 자리, 없으면 화면 전체.
+static func _clip_of(n: Node, vp: Vector2) -> Rect2:
+	var clip := Rect2(Vector2(-100000, -100000), Vector2(200000, 200000))
+	var p := n.get_parent()
+	while p != null:
+		if p is Control and (p as Control).clip_contents:
+			clip = clip.intersection((p as Control).get_global_rect())
+		p = p.get_parent()
+	if clip.size.x > 100000.0:
+		return Rect2(Vector2(-100000, -100000), Vector2(200000, 200000))
+	return clip
+
+
+## Label 이 실제로 글자를 그리는 자리 (화면 좌표, 대략).
+static func _label_rect(l: Label) -> Rect2:
+	if l.text.strip_edges() == "" or l.visible_ratio <= 0.0:
+		return Rect2()
+	var f := l.get_theme_font("font")
+	var fs := l.get_theme_font_size("font_size")
+	var lines := maxi(1, l.get_line_count())
+	var vis_lines := lines if l.max_lines_visible < 0 else mini(lines, l.max_lines_visible)
+	var lh := f.get_height(fs) + l.get_theme_constant("line_spacing")
+	var w := f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if lines > 1 or w > l.size.x:
+		w = minf(w, l.size.x)
+	var h := lh * vis_lines
+	var x := 0.0
+	match l.horizontal_alignment:
+		HORIZONTAL_ALIGNMENT_CENTER:
+			x = (l.size.x - w) / 2.0
+		HORIZONTAL_ALIGNMENT_RIGHT:
+			x = l.size.x - w
+	var y := 0.0
+	match l.vertical_alignment:
+		VERTICAL_ALIGNMENT_CENTER:
+			y = (l.size.y - h) / 2.0
+		VERTICAL_ALIGNMENT_BOTTOM:
+			y = l.size.y - h
+	# 글자 윗선·아랫선만 (줄 높이의 위아래 여백은 뺀다)
+	var asc := f.get_ascent(fs)
+	var top := y + (lh - f.get_height(fs)) * 0.5 + asc * 0.22
+	var bottom := y + h - f.get_descent(fs) * 0.6
+	var local := Rect2(x, top, w, maxf(bottom - top, 1.0))
+	return l.get_global_transform_with_canvas() * local
+
+
+## 찾은 곳을 빨간 테로 표시한 그림.
+static func mark(img: Image, found: Array, vp: Vector2) -> Image:
+	var out := img.duplicate() as Image
+	var k := out.get_width() / vp.x
+	var cols := {"판↔판": Color(1, 0, 0), "판↔테": Color(1, 0.4, 0), "글자↔테": Color(0.9, 0, 0.9),
+			"화면 밖": Color(0, 0.4, 1)}
+	for f: Dictionary in found:
+		for r: Rect2 in f.rects:
+			var rr := Rect2(r.position * k, r.size * k)
+			_box(out, rr, cols.get(f.kind, Color.RED))
+	return out
+
+
+static func _box(img: Image, r: Rect2, c: Color) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	for t in 3:
+		var x0 := clampi(int(r.position.x) + t, 0, w - 1)
+		var x1 := clampi(int(r.end.x) - t, 0, w - 1)
+		var y0 := clampi(int(r.position.y) + t, 0, h - 1)
+		var y1 := clampi(int(r.end.y) - t, 0, h - 1)
+		for x in range(x0, x1 + 1):
+			img.set_pixel(x, y0, c)
+			img.set_pixel(x, y1, c)
+		for y in range(y0, y1 + 1):
+			img.set_pixel(x0, y, c)
+			img.set_pixel(x1, y, c)

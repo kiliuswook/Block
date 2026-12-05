@@ -436,10 +436,15 @@ func _build_mode_select() -> void:
 	var k := vh / 1080.0
 	var card := Vector2(620.0, 940.0) * k
 	var gap := 30.0 * k
+	# 세로: 고른 카드는 블록 판(테가 카드 바깥으로 나간다, UiKit.card_rim) — 테가 뒤로가기·옆 카드·화면 끝에
+	# 닿지 않게 그만큼 띄운다 (2026-12-05 UI 전체 점검).
+	var rim := UiKit.card_rim()
+	var top0 := PAGE_HEAD_H + _page_drop() + rim[1]
 	if portrait:
+		gap = 30.0 + rim[1] + rim[3]
 		# 카드 높이를 화면에 맞추고 폭도 같이 키운다 (긴 폰·태블릿에서 좁은 기둥이 되지 않게).
-		card.y = (vh - sa.y - PAGE_HEAD_H - _page_drop() - 80.0) / 2.0
-		card.x = minf(vw - 100.0, maxf(680.0, card.y * 0.95))
+		card.y = (vh - sa.y - top0 - 50.0 - rim[3] - gap) / 2.0
+		card.x = minf(vw - 100.0 - rim[0] - rim[2], maxf(680.0, card.y * 0.95))
 		k = minf(card.x / 620.0, 1.3)
 	var entries := [
 		[classic_btn, classic_desc, "MODE_CLASSIC", GameState.MODE_CLASSIC],
@@ -451,9 +456,7 @@ func _build_mode_select() -> void:
 		var at := Vector2((vw - card.x * 2.0 - gap) / 2.0 + i * (card.x + gap),
 				8.0 * k + (vh - 8.0 * k - card.y) / 2.0)
 		if portrait:
-			at = Vector2((vw - card.x) / 2.0,
-					PAGE_HEAD_H + _page_drop() + i * (card.y + gap))
-			gap = 30.0
+			at = Vector2((vw - card.x) / 2.0, top0 + i * (card.y + gap))
 		var c := Control.new()
 		c.position = at
 		c.size = card
@@ -850,7 +853,11 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	col.size = SHOP_COL
 	col.scale = Vector2(s, s)
 	col.draw.connect(func() -> void:
-		if UiKit.jelly_on():
+		if UiKit.jelly_on() and vh > vw and UiKit.skin() == "block":
+			# 세로 블록 스킨: 테를 열 바깥에 그린다 — 배치(_build_gacha)가 card_rim 만큼 자리를 비워 두고,
+			# 안에 그리면 뽑기 버튼 아래 두께가 테를 덮었다 (2026-12-05 UI 전체 점검)
+			col.draw_style_box(UiKit.skin_card(), Rect2(Vector2.ZERO, col.size))
+		elif UiKit.jelly_on():
 			UiKit.draw_jelly(col, "glass_panel", Rect2(Vector2.ZERO, col.size), false, 44.0)
 		else:
 			UiKit.round_rect(col, Rect2(Vector2.ZERO, col.size), UiKit.WHITE, 24))

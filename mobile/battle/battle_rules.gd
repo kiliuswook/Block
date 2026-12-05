@@ -69,6 +69,11 @@ static func tier_color(trophy: int) -> Color:
 	return TIERS[tier_index(trophy)][2]
 
 
+## 등급 그림 파일 이름 (A안 트로피 컵, 원더 확정 2026-12-05 — shared/assets/ui/tier_1~5.png, UiKit.tex 로 읽는다).
+static func tier_image(index: int) -> String:
+	return "tier_%d.png" % (clampi(index, 0, TIERS.size() - 1) + 1)
+
+
 ## 다음 등급까지 [이번 등급 시작, 다음 등급 시작] (마지막 등급은 다음이 -1).
 static func tier_span(trophy: int) -> Array:
 	var i := tier_index(trophy)

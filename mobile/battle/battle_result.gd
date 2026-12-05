@@ -142,7 +142,7 @@ func _draw() -> void:
 	var k := clampf(_t / 0.9, 0.0, 1.0)
 	var now := before + int(round(delta * (k * k * (3.0 - 2.0 * k))))
 	var after := maxi(before + delta, 0)
-	_trophy_icon(Vector2(box.position.x + 90.0, box.get_center().y), 52.0, Rules.tier_color(after))
+	_trophy_icon(Vector2(box.position.x + 90.0, box.get_center().y), 52.0, Rules.tier_index(after))
 	UiKit.text(self, UiKit.commas(now), Vector2(box.position.x + 170.0, box.position.y + 102.0), 66,
 			UiKit.TEXT, true)
 	var dtxt := ("+%d" % delta) if delta >= 0 else str(delta)
@@ -200,9 +200,15 @@ func _draw_cards(box: Rect2) -> void:
 			Vector2(box.end.x - 28.0, box.position.y + 96.0), 22, UiKit.MUTED, true, 2, 230.0)
 
 
-func _trophy_icon(c: Vector2, r: float, col: Color) -> void:
+## 등급 그림(A안 트로피 컵, 2026-12-05). 그림이 없으면 예전 코드 메달.
+func _trophy_icon(c: Vector2, r: float, index: int) -> void:
+	var tex := UiKit.tex(Rules.tier_image(index))
+	if tex != null:
+		var d := r * 2.3
+		draw_texture_rect(tex, Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)), false)
+		return
 	draw_circle(c, r, UiKit.INK)
-	draw_circle(c, r - 5.0, col)
+	draw_circle(c, r - 5.0, Rules.TIERS[index][2])
 	draw_circle(c, r - 16.0, Color(1, 1, 1, 0.35))
 	UiKit.paw(self, c + Vector2(0.0, 4.0), r * 0.4, UiKit.INK)
 

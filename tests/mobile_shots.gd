@@ -6,9 +6,11 @@ extends "res://tests/visual_capture.gd"
 ##   -- --safe=90,48                 (위·아래 안전 여백을 뷰포트 px로 흉내)
 ##   -- --loc=en_XA                  (로케일 강제)
 ##   -- --out=E:/.../dir
+##   -- --audit                      (화면마다 UI 겹침 점검 → <out>/audit_<크기>.txt, 걸린 화면은 <화면>@<크기>_audit.png)
 ## → <out>/<화면>@<크기>.png
 
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
+const UiAudit := preload("res://tests/ui_audit.gd")
 const SIZES := ["1080x1920", "1080x2400", "1080x2640", "1440x1920", "1640x1920"]
 const T := "res://mobile/ui/title_mobile.tscn"
 const M := "res://mobile/ui/main_mobile.tscn"
@@ -16,6 +18,8 @@ const M := "res://mobile/ui/main_mobile.tscn"
 var _out := OUT + "/mobile"
 var _only: PackedStringArray = []
 var _tag := ""
+var _audit := false
+var _audit_log: PackedStringArray = []
 
 
 func _ready() -> void:
@@ -25,6 +29,8 @@ func _ready() -> void:
 			sizes = Array(a.get_slice("=", 1).split(","))
 		elif a.begins_with("--only="):
 			_only = a.get_slice("=", 1).split(",")
+		elif a == "--audit":
+			_audit = true
 		elif a.begins_with("--out="):
 			_out = a.get_slice("=", 1)
 		elif a.begins_with("--loc="):
@@ -37,7 +43,14 @@ func _ready() -> void:
 	for s: String in sizes:
 		_tag = s
 		await _fit(Vector2i(s.get_slice("x", 0).to_int(), s.get_slice("x", 1).to_int()))
+		_audit_log = []
 		await _run_all()
+		if _audit:
+			var fa := FileAccess.open("%s/audit_%s.txt" % [_out, s], FileAccess.WRITE)
+			fa.store_string("
+".join(_audit_log) + "
+")
+			fa.close()
 	print("mobile_shots done")
 	get_tree().quit()
 
@@ -68,7 +81,21 @@ func _shot(path: String, name: String, setup: Callable = Callable(), frames := 4
 		setup.call(inst)
 	for i in range(frames):
 		await get_tree().process_frame
-	get_viewport().get_texture().get_image().save_png("%s/%s@%s.png" % [_out, name, _tag])
+	var img := get_viewport().get_texture().get_image()
+	img.save_png("%s/%s@%s.png" % [_out, name, _tag])
+	if _audit:
+		UiAudit.begin()
+		UiAudit.redraw_all(get_tree().root)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var vp := get_viewport().get_visible_rect().size
+		var found := UiAudit.analyze(get_tree().root, vp)
+		UiAudit.end()
+		_audit_log.append("## %s@%s — %d" % [name, _tag, found.size()])
+		for f: Dictionary in found:
+			_audit_log.append("- [%s] %s" % [f.kind, f.msg])
+		if not found.is_empty():
+			UiAudit.mark(img, found, vp).save_png("%s/%s@%s_audit.png" % [_out, name, _tag])
 	inst.queue_free()
 	await get_tree().process_frame
 
@@ -101,6 +128,16 @@ func _run_all() -> void:
 	await _shot(T, "battle", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_BATTLE, false))
+	# 상점 탭 — 위 · 가운데 · 끝까지 내린 자리 (2026-12-05 카드 겹침 점검)
+	for k in 3:
+		await _shot(T, "shop%d" % k, func(i: Node) -> void:
+				i._dismiss_splash()
+				i._lobby_goto(i.TAB_SHOP, false)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				var sc: ScrollContainer = i._shop._scroll
+				var vmax := sc.get_v_scroll_bar().max_value - sc.size.y
+				sc.scroll_vertical = int(vmax * k / 2.0))
 	await _shot(T, "gacha", func(i: Node) -> void: i._open_gacha())
 	await _shot(T, "gacha_sel", func(i: Node) -> void:
 			i._open_gacha()

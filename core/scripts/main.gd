@@ -49,6 +49,9 @@ const HUD_P_STRIP_H := 248.0  # 2026-12-05: 블록 테(위 귀 34 · 아래 25)�
 ## 세로 계기판 카드는 테를 안에 그린다 — 글자가 위 테(귀 34)에 붙지 않게 카드 안 위쪽을 이만큼 더 비운다
 ## (2026-12-05 2차, "NEXT" 가 테에 닿아 보였다). 카드 자리는 그대로 두고 내용을 내렸다.
 const HUD_P_AIR := 22.0
+## 아래 테(glass_panel 아래 입술 ≈ 25)도 카드 안에 그려서 카드 여백 24 로는 글자 아랫선이 테에 닿았다
+## (2026-12-05 UI 전체 점검: "30층"·LEVEL "5"). 세로 카드 아래 여백에 더한다.
+const HUD_P_AIR_B := 10.0
 const HUD_P_MAX_SCALE := 1.4  # 세로 우물 배율 상한 (칸 64px 기준)
 const HUD_P_CAPTION_H := 26.0  # 세로 소제목은 20px (14px은 폰에서 5pt쯤이다)
 
@@ -271,6 +274,29 @@ func _spawn_floor_popup(delta_floors: int) -> void:
 		x0 = (height_label.size.x - num_w) / 2.0
 	pop.position = height_label.position + Vector2(x0 + num_w + 12.0,
 			(height_label.size.y - 38.0) / 2.0 + 10.0)
+	# 숫자가 길면(130층) "+n" 이 카드 오른쪽 테 밖으로 나갔다 (2026-12-05) — 라벨 상자 안으로 당기고,
+	# 그러면 숫자와 겹치니 숫자 오른쪽 위로 올린다.
+	# 라벨 상자는 카드 테 안쪽 면보다 넓을 수 있어(세로 위 띠 배치) 테 두께만큼 더 띄운다.
+	var pw := pop.get_theme_font("font").get_string_size(pop.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+	var right := height_label.position.x + height_label.size.x - 30.0
+	if pop.position.x + pw > right:
+		pop.position.x = right - pw
+		pop.position.y = height_label.position.y + (height_label.size.y - 38.0) / 2.0 - 26.0
+		# 위로 올린 자리가 `HEIGHT` 제목 글자와 겹치면 제목 줄 오른쪽 빈 자리로 옮긴다
+		if height_title.visible:
+			var tf := height_title.get_theme_font("font")
+			var tfs := height_title.get_theme_font_size("font_size")
+			var tw := tf.get_string_size(height_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x
+			var tx := height_title.position.x
+			if height_title.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+				tx += (height_title.size.x - tw) / 2.0
+			var t_rect := Rect2(tx, height_title.position.y, tw, height_title.size.y)
+			if t_rect.intersects(Rect2(pop.position, Vector2(pw, 38.0))):
+				# 제목 줄 오른쪽 빈 자리에 조금 작게 (세로 위 띠 배치 — 숫자 위·아래 모두 차 있다)
+				pop.add_theme_font_size_override("font_size", 24)
+				pw = pop.get_theme_font("font").get_string_size(pop.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+				pop.position = Vector2(maxf(right - pw, t_rect.end.x + 6.0),
+						t_rect.get_center().y - 16.0)
 	height_label.get_parent().add_child(pop)
 	var tw := create_tween()
 	tw.set_parallel(true)
@@ -889,9 +915,11 @@ func _group_rect(g: Dictionary) -> Rect2:
 		right = left + w
 	var pad: Vector2 = HUD_CARD_PAD
 	var pad_top := pad.y
+	var pad_bottom := pad.y
 	var vp := get_viewport_rect().size
 	if vp.y > vp.x:
 		pad_top += HUD_P_AIR
+		pad_bottom += HUD_P_AIR_B
 	if g.get("pill", false):
 		# 한 줄 안내는 글자 폭만큼만 감싼다 — 라벨 상자(화면 폭)를 다 덮지 않게.
 		var l: Label = g["nodes"][0]
@@ -903,8 +931,9 @@ func _group_rect(g: Dictionary) -> Rect2:
 		right = cx + tw / 2.0
 		pad = Vector2(26.0, 8.0)
 		pad_top = pad.y
+		pad_bottom = pad.y
 	return Rect2(left - pad.x, top - pad_top,
-			right - left + pad.x * 2.0, bottom - top + pad.y + pad_top)
+			right - left + pad.x * 2.0, bottom - top + pad_bottom + pad_top)
 
 
 ## Pays out gold for the whole run so far (minus what this run already paid).
@@ -1195,7 +1224,7 @@ func _layout_side() -> void:
 	height_title.position = Vector2(vp.x / 2.0 - 180.0, top + 52.0)
 	height_title.size = Vector2(360.0, 26.0)
 	height_label.add_theme_font_size_override("font_size", 72)
-	_set_height_label(Rect2(vp.x / 2.0 - 180.0, top + 76.0, 360.0, 90.0))
+	_set_height_label(Rect2(vp.x / 2.0 - 180.0, top + 70.0, 360.0, 86.0))  # 아래 여백 +10 만큼 올림
 	if goal_meter != null:
 		goal_meter.per_row = 5
 		goal_meter.centered = true

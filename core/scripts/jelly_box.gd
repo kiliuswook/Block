@@ -29,6 +29,13 @@ const OUTLINE_PX := 5.0  # 버튼 그림(높이 128)의 외곽선 굵기
 var stud_k := 0.30  # 돌기 지름 = 그린 높이 × 이 값
 const STUD_MIN_H := 72.0  # 이보다 낮은 버튼은 돌기를 달지 않는다
 
+## UI 겹침 점검(tests/ui_audit.gd)용 기록 — 켜 두면 그린 판마다 {ci, outer, face, kind} 를 남긴다(그린 캔버스
+## 아이템 좌표). outer = 테·귀·돌기까지 그림이 차지한 자리, face = 내용이 앉아도 되는 안쪽 면. 게임에서는 꺼져 있다.
+static var audit_on := false
+var face_px := PackedFloat32Array()  # 그림의 안쪽 면 [왼·위·오·아래] 텍스처 px (UiKit.BLOCK_FACE, 점검용)
+var name := ""
+static var audit: Array = []
+
 
 func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 	if tex == null:
@@ -51,6 +58,17 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 	var dx := [r.position.x, r.position.x + ml * s, r.end.x - mr * s, r.end.x]
 	var dy := [r.position.y, r.position.y + mt * s, r.end.y - mb * s, r.end.y]
 	var rid := tex.get_rid()
+	if audit_on:
+		var outer := r
+		var face := rect
+		if outset.size() != 4:
+			var fp := face_px if face_px.size() == 4 else PackedFloat32Array([ml * 0.6, mt * 0.6, mr * 0.6, mb * 0.6])
+			face = r.grow_individual(-fp[0] * s, -fp[1] * s, -fp[2] * s, -fp[3] * s)
+		var kind := "card" if outset.size() == 4 else ("btn" if fit_height else "panel")
+		if studs and r.size.y >= STUD_MIN_H:
+			var d := minf(maxf(maxf(r.size.y * stud_k, r.size.x / 11.0), 26.0), minf(r.size.y * 0.5, 60.0))
+			outer = outer.grow_side(SIDE_TOP, d * 0.5)
+		audit.append({"ci": to_canvas_item, "outer": outer, "face": face, "kind": kind, "name": name})
 	if studs:  # 몸 뒤에 먼저 — 아랫부분이 몸 윗선에 가려져 위에 꽂힌 것처럼 보인다
 		_draw_studs(to_canvas_item, r, ml * s, mr * s, s * ts.y / 128.0)
 	for j in 3:

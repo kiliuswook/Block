@@ -122,8 +122,17 @@ func _draw() -> void:
 		Player.paint_cat(self, fc + Vector2(0.0, 10.0), 100.0, 0.0, true, false, _skin(p))
 		var nick := str(p.get("nick", ""))
 		UiKit.center_text(self, nick, r.position.y + 230.0, sw - 30.0, 32, UiKit.TEXT, r.position.x + 15.0, true)
-		var tl := tr("BATTLE_TROPHY_N").format({"n": UiKit.commas(int(p.get("trophy", 0)))})
-		UiKit.center_text(self, tl, r.position.y + 274.0, sw - 30.0, 26, UiKit.MUTED, r.position.x + 15.0, true)
+		var tr_n := int(p.get("trophy", 0))
+		var tl := tr("BATTLE_TROPHY_N").format({"n": UiKit.commas(tr_n)})
+		# 등급 그림(A안 트로피 컵, 2026-12-05) 40 px 을 점수 글자 왼쪽에 붙여 한 줄로 가운데 둔다
+		var tex := UiKit.tex(Rules.tier_image(Rules.tier_index(tr_n)))
+		var ic := 40.0 if tex != null else 0.0
+		var tw := minf(UiKit.font_bold().get_string_size(tl, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x,
+				sw - 40.0 - ic)
+		var lx := r.get_center().x - (tw + ic + 6.0) / 2.0
+		if tex != null:
+			draw_texture_rect(tex, Rect2(lx, r.position.y + 242.0, ic, ic), false)
+		UiKit.text(self, tl, Vector2(lx + ic + 6.0, r.position.y + 274.0), 26, UiKit.MUTED, true, 0, tw + 2.0)
 		if bool(p.get("ai", false)):
 			UiKit.pill(self, "AI", r.position + Vector2(sw - 78.0, 16.0), 38.0, 24, UiKit.WHITE, UiKit.PURPLE,
 					true, 12.0)

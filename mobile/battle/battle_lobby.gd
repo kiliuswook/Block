@@ -162,7 +162,7 @@ func _draw_trophy() -> void:
 	UiKit.round_rect(self, Rect2(card.position + Vector2(0.0, 10.0), card.size), UiKit.BLUE_DEEP, 40)
 	UiKit.round_rect_outline(self, card, UiKit.WHITE, 40, 5)
 	var c := Vector2(140.0, card.get_center().y)
-	_medal(c, 82.0, Rules.tier_color(t))
+	_medal(c, 82.0, Rules.tier_index(t))
 	var x := 260.0
 	UiKit.text(self, tr(Rules.tier_key(t)), Vector2(x, card.position.y + 66.0), 40,
 			Rules.tier_color(t).darkened(0.4), true, 0, 400.0)
@@ -184,9 +184,15 @@ func _draw_trophy() -> void:
 	UiKit.text(self, rec, Vector2(W - 50.0, card.position.y + 222.0), 26, UiKit.MUTED, true, 2, 300.0)
 
 
-func _medal(c: Vector2, r: float, col: Color) -> void:
+## 등급 그림(A안 트로피 컵, 2026-12-05) — 반지름 r 원 자리를 채운다. 그림이 없으면 예전 코드 메달.
+func _medal(c: Vector2, r: float, index: int) -> void:
+	var tex := UiKit.tex(Rules.tier_image(index))
+	if tex != null:
+		var d := r * 2.1
+		draw_texture_rect(tex, Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)), false)
+		return
 	draw_circle(c, r, UiKit.INK)
-	draw_circle(c, r - 6.0, col)
+	draw_circle(c, r - 6.0, Rules.TIERS[index][2])
 	draw_circle(c, r - 22.0, Color(1, 1, 1, 0.35))
 	UiKit.paw(self, c + Vector2(0.0, 7.0), r * 0.38, UiKit.INK)
 
@@ -225,7 +231,8 @@ func _draw_tiers() -> void:
 		var rr := 54.0 if i == cur else 44.0
 		if i == cur:
 			draw_circle(c, rr + 8.0, UiKit.YELLOW)
-		_medal(c, rr, Rules.TIERS[i][2])
+			draw_circle(c, rr + 2.0, UiKit.WHITE)
+		_medal(c, rr, i)
 		UiKit.text(self, tr(Rules.TIERS[i][0]), Vector2(c.x, tier.position.y + 160.0), 28,
 				UiKit.TEXT, true, 1, cw - 12.0)
 		UiKit.text(self, UiKit.commas(int(Rules.TIERS[i][1])) + "+", Vector2(c.x, tier.position.y + 194.0),

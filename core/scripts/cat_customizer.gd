@@ -551,6 +551,7 @@ func _build_ask() -> void:
 	_ask_layer.visible = false
 	add_child(_ask_layer)
 	_ask = Control.new()
+	_ask.set_meta("ui_dim", true)  # UI 겹침 점검(tests/ui_audit.gd): 뒤는 딤 아래
 	_ask_layer.add_child(_ask)
 	_ask.draw.connect(func() -> void:
 		_ask.draw_rect(Rect2(Vector2.ZERO, _ask.size), UiKit.DIM)
