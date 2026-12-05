@@ -17,7 +17,7 @@
 | 플레이 콘솔 앱 id | 4975087861294753026 (원더휠 개발자 계정) |
 | 개인정보처리방침 | https://wonderwheel.co.kr/cattris/privacy.html (원본 `store/privacy.html`을 회사 사이트 저장소 `Homepage/company`(kiliuswook/wonderwheel-site)의 `cattris/privacy.html`로 복사. 예전 주소 kiliuswook.github.io/Block/privacy.html 도 남아 있다) |
 | 업로드 키 | PC `%USERPROFILE%\keystores\cattris\upload-keystore.jks` (alias `upload`, 비밀번호는 같은 폴더 `key.properties`) · SHA-1 `60:18:7C:C9:BC:29:36:2C:65:A9:A4:65:A0:5A:F6:3D:30:BD:66:7F` · SHA-256 `95:58:25:F7:E7:88:71:78:23:1C:CE:A3:13:C5:45:AE:EE:C4:CD:B3:8D:96:FF:B3:7D:25:21:96:45:56:2F:28` |
-| SDK | min 24 · target 36 · compile 36 (Godot 4.6.3 안드로이드 빌드 템플릿 `android/build`, git 제외) |
+| SDK | min **28**(안드로이드 9 이상) · target 36 · compile 36 (Godot 4.6.3 안드로이드 빌드 템플릿 `android/build`, git 제외). 최소 SDK 는 프리셋 Mobile·PlayStore 의 `gradle_build/min_sdk="28"` 로 정한다(템플릿 기본은 24). 2026-12-05 24→28: 대전 온라인용 webrtc-native 1.2.2 안드로이드 .so 가 NDK r28b·API 28 로 빌드됨(`.note.android.ident` = 28). 0.1.0 (2) 까지는 min 24 로 올라갔고, 다음 업로드(코드 3)부터 28 |
 
 ## 2. 빌드
 
