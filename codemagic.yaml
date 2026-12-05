@@ -45,7 +45,14 @@ workflows:
           xcode-project use-profiles --project build/ios/cattris.xcodeproj
       - name: IPA 빌드
         script: |
-          xcode-project build-ipa --project build/ios/cattris.xcodeproj --scheme cattris
+          set -o pipefail
+          xcode-project build-ipa --project build/ios/cattris.xcodeproj --scheme cattris || {
+            echo "==== xcodebuild error lines ===="
+            grep -h -n -E "error:|fatal|Undefined symbol|ld:" /tmp/xcodebuild_logs/*.log | head -80
+            echo "==== log tail ===="
+            tail -n 120 /tmp/xcodebuild_logs/*.log
+            exit 1
+          }
     artifacts:
       - build/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
