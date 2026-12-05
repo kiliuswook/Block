@@ -98,7 +98,7 @@
 
 - iOS 에는 광고(AdMob iOS 꺼짐, `admob/general/ios/enabled=false`)와 결제(StoreKit 없음)가 없다. 릴리스 빌드에서는 플러그인이 없으면 광고·결제 버튼이 숨는다.
 - 계정 화면의 구글·애플 버튼은 네이티브 로그인 플러그인(`CatTrisAuth`)이 없어 누르면 "준비 중"이다(안드로이드도 같다).
-- 첫 TestFlight 업로드: 2026-12-05 Codemagic 빌드 4번(커밋 aeaaac7) → 0.1.0 (4) 처리 완료(VALID), 내부 테스트 그룹 `내부 테스트`(모든 빌드 자동, 팀 사용자 원더 계정) 만듦. IPA 는 `build/ios/ipa/cattris.ipa`(yaml artifacts 경로). 빌드 1~3 실패 원인: Xcode 27 최소 iOS 15, artifacts 경로 오타.
+- 첫 TestFlight 업로드: 2026-12-05 Codemagic 빌드 4번(커밋 aeaaac7) → 0.1.0 (4) 처리 완료(VALID), 내부 테스트 그룹 `내부 테스트`(모든 빌드 자동, 팀 사용자 원더 계정) 만듦. 외부 테스트 그룹 `외부 테스트`에 kilius@naver.com 넣고 빌드 4 베타 심사 제출(2026-12-06, 통과 뒤 초대 메일). IPA 는 `build/ios/ipa/cattris.ipa`(yaml artifacts 경로). 빌드 1~3 실패 원인: Xcode 27 최소 iOS 15, artifacts 경로 오타.
 - iOS 프리셋은 AdMob iOS 라이브러리(`addons/admob/ios/*`)를 빼고 내보낸다(광고 꺼짐). Godot 가 Info.plist 에 `ITSAppUsesNonExemptEncryption=false` 를 스스로 넣으므로 따로 넣지 않는다(넣으면 키가 겹친다).
 - PC(윈도우)에서도 iOS 템플릿으로 Xcode 프로젝트 내보내기가 된다(`--export-release "iOS" build/ios/cattris.xcodeproj`, 2026-12-05 확인). IPA 는 Mac 에서만.
 
