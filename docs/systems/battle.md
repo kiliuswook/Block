@@ -203,6 +203,7 @@ Godot 를 사람 수만큼 띄워(headless, APPDATA 격리) 서버 대신 빈 �
 - 기본: 사람 3 + AI 1, 1번이 10초에 가짜 방해 줄(놓음 없이 4줄) · 2번이 18초에 그냥 꺼짐 · 0번(방장)이 28초에 꺼짐(시험 손이 단순해 40초쯤이면 다 떨어지므로 일찍).
 - `--humans 2 --ai 2 --plain`: 끊김·가짜 공격 없이.
 - 운영 서버로: `godot --headless --path . res://tests/battle_net_peer.tscn -- --online [--relay] --out=<파일>` 을 APPDATA 를 따로 줘서 둘 띄운다. 익명 계정이 새로 생기니 끝나면 그 계정·판을 지운다.
+- TURN 확인(2026-12-05): 시크릿 넣은 뒤 `turn-credentials` 가 로그인 계정에 STUN 2 + TURN/TURNS 6 주소(ttl 600)를 돌려주고 anon 키만이면 401. `--online --relay` 두 개가 relay 후보만으로 이어져 판을 끝까지 주고받았다. PC·폰 확장(libjuice)은 TURN 의 TCP·TLS 주소를 못 써 UDP 주소만 쓴다(경고만 나고 동작은 함) — UDP 가 막힌 망에서는 웹(브라우저)만 TCP/TLS TURN 을 쓸 수 있다.
 
 ## 9. 파일
 
