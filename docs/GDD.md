@@ -213,7 +213,7 @@
 | 레벨업 | §4.2 |
 | 주간 랭킹 | §4.6 |
 | 모바일 광고·결제·VIP | [systems/bm.md](systems/bm.md) (`core/autoload/bm.gd`) |
-| 4인 대전 (모바일, 로비 `대전` 탭) | [systems/battle.md](systems/battle.md) (`mobile/battle/`) — 4명 · 같은 블록 · 4분 · 줄 지우기 = 방해 줄(지운 만큼, 1줄부터) · 트로피·등급. 지금은 나 + AI 3명 오프라인 |
+| 4인 대전 (모바일, 로비 `대전` 탭) | [systems/battle.md](systems/battle.md) (`mobile/battle/`) — 4명 · 같은 블록 · 4분 · 줄 지우기 = 방해 줄(지운 만큼, 1줄부터) · 트로피·등급. 실매칭(트로피 가까운 사람, 20초 뒤 AI)·WebRTC 4인 메시·방장 이어받기·받는 쪽 검사·과반 결과 코드 구현(3단계, 2026-12-05) — 서버 SQL 대시보드 실행 전이라 지금 앱은 나 + AI 3명 오프라인 |
 
 보석·부활·부스트·액세서리 상점은 제거됐다. 과거 설계 기록은 [economy.md](economy.md) (대부분 폐기, §10 참고).
 
@@ -671,7 +671,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 계정 로그인 (구글·애플)·기록 동기화 | [`systems/account.md`](systems/account.md) | 작성 |
 | 캐릭터 변경 화면 | [`systems/character_select.md`](systems/character_select.md) | 작성 |
 | 모바일 로비 (위 고정 바 · 아래 탭 · 좌우 넘기기 · 뒤로가기) | [`systems/lobby.md`](systems/lobby.md) | 작성 |
-| 4인 대전 (규칙·방해 줄·트로피·AI·상대 판 스트림·서버 초안) | [`systems/battle.md`](systems/battle.md) | 작성 (1단계 오프라인 AI, 2026-12-05) |
+| 4인 대전 (규칙·방해 줄·트로피·AI·상대 판 스트림·서버 초안) | [`systems/battle.md`](systems/battle.md) | 작성 (3단계 실매칭·WebRTC 코드, 서버 SQL 실행 전, 2026-12-05) |
 | 모바일 타이틀 메인 메뉴 (냥이 누르기·톱니·업적 알약 — 그림 카드는 로비 탭으로 바뀜) | [`systems/title_menu.md`](systems/title_menu.md) | 작성 |
 | 꾸미기(나만의 캐릭터) | `systems/customizer.md` | 미작성 |
 | 설정·조작 바인딩 | `systems/settings.md` | 미작성 |

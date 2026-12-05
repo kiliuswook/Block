@@ -1,0 +1,20 @@
+[configuration]
+
+entry_symbol = "webrtc_extension_init"
+compatibility_minimum = 4.3
+
+exclude_tags = ["web", "no-webrtc"]
+
+; godotengine/webrtc-native 1.2.2-stable (libdatachannel 0.24.6, mbedTLS 3.6.7) — MIT, LICENSE.* 참고.
+; 캣트리스는 쓰는 플랫폼 몫만 남겼다: 윈도 x86_64(개발·스팀), 안드로이드 arm64, iOS arm64.
+; 웹은 브라우저 WebRTC 를 그대로 쓰므로 이 확장이 필요 없다(exclude_tags "web").
+
+[libraries]
+
+windows.debug.x86_64 = "lib/libwebrtc_native.windows.template_debug.x86_64.dll"
+android.debug.arm64 = "lib/libwebrtc_native.android.template_debug.arm64.so"
+ios.debug.arm64 = "lib/libwebrtc_native.ios.template_debug.arm64.dylib"
+
+windows.release.x86_64 = "lib/libwebrtc_native.windows.template_release.x86_64.dll"
+android.release.arm64 = "lib/libwebrtc_native.android.template_release.arm64.so"
+ios.release.arm64 = "lib/libwebrtc_native.ios.template_release.arm64.dylib"

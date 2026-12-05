@@ -2,6 +2,8 @@ extends "res://core/scripts/main.gd"
 ## 냥이 대전(4인) 판 — 모바일 인게임(main.gd)을 그대로 쓰고 세로 배치만 대전용으로 바꾼다:
 ## 위 바(남은 시간 · 층수 · 생존) · 왼쪽 내 우물(받을 방해 줄 막대) · 오른쪽 상대 셋의 미니 판.
 ## 판 설정은 매칭이 Engine 메타 "battle_setup" 으로 넘긴다(없으면 오프라인 AI 판을 새로 짠다).
+## 설정에 "net" 이 있으면 네트워크 대전 — battle_online.gd 가 상대와 잇고, 다 이어지면 3·2·1 을 시작한다.
+## 네트워크 대전은 멈추지 않는다(⏸ 는 메뉴만 연다).
 ## 결과창에서 [로비로] 는 로비 대전 탭으로 돌아간다. docs/systems/battle.md
 
 const Rules := preload("res://mobile/battle/battle_rules.gd")
@@ -12,6 +14,8 @@ const MATCHMAKER := preload("res://mobile/battle/matchmaker.gd")
 const MINI := preload("res://mobile/battle/mini_board.gd")
 const HUD := preload("res://mobile/battle/battle_hud.gd")
 const RESULT := preload("res://mobile/battle/battle_result.gd")
+const ONLINE := preload("res://mobile/battle/battle_online.gd")
+const SIGNAL := preload("res://mobile/battle/battle_signal.gd")
 const TITLE_MOBILE := "res://mobile/ui/title_mobile.gd"
 const SCENE := "res://mobile/battle/battle_main.tscn"
 
@@ -33,6 +37,8 @@ var _recorded := false
 var _well := Rect2()  # 내 우물이 보이는 화면 자리
 var _watch := 1
 var _layer: CanvasLayer
+var online: Node  # battle_online.gd — 네트워크 대전일 때만
+var _net_wait := false  # 상대와 연결하는 중 (3·2·1 전)
 
 
 func _ready() -> void:
@@ -60,6 +66,28 @@ func _ready() -> void:
 	# 3·2·1 — 그동안 판은 멈춰 있다.
 	_count = Rules.COUNTDOWN
 	board.is_paused = true
+	if _setup.has("net"):
+		_start_online(_setup.net)
+
+
+## 네트워크 대전: 상대와 잇는다. 다 이어지면(또는 기다림이 끝나면) 3·2·1.
+func _start_online(info: Dictionary) -> void:
+	_net_wait = true
+	bhud.waiting = tr("BATTLE_CONNECTING")
+	online = ONLINE.new()
+	online.name = "Online"
+	add_child(online)
+	online.go.connect(func() -> void:
+		_net_wait = false
+		bhud.waiting = "")
+	online.kicked.connect(func() -> void:
+		if board.playing:
+			board._kill_player())
+	var sig: RefCounted = null
+	if Engine.has_meta("battle_signal_dir"):  # 시험: 폴더로 연결 정보를 건넨다 (tests/battle_net_peer)
+		sig = SIGNAL.new()
+		sig.dir = str(Engine.get_meta("battle_signal_dir"))
+	online.begin(battle, info, sig)
 
 
 ## 판을 열기 전 main.gd 가 부른다: 대전은 늘 턴 규칙 + 대전 배치.
@@ -179,8 +207,10 @@ func _process(delta: float) -> void:
 	super(delta)
 	if battle == null:
 		return
+	if _net_wait:
+		return
 	if _count > 0.0:
-		if settings_panel != null and settings_panel.visible:
+		if settings_panel != null and settings_panel.visible and online == null:
 			return
 		var before := int(ceil(_count))
 		_count -= delta
@@ -196,12 +226,6 @@ func _process(delta: float) -> void:
 	if board.is_paused and board.playing:
 		return  # 일시정지 (오프라인 판만 멈춘다 — 네트워크 판은 멈추지 않게 바꿀 자리)
 	battle.tick(delta)
-
-
-func _on_settings_closed() -> void:
-	if _count > 0.0:
-		return  # 3·2·1 중에는 판을 그대로 멈춰 둔다
-	super()
 
 
 func _on_height_changed(v: int) -> void:
@@ -224,9 +248,7 @@ func _on_viewport_resized() -> void:
 func _on_my_stream(e: Dictionary) -> void:
 	if battle == null or battle.feeds.is_empty():
 		return
-	battle.feeds[0].push(e)
-	if battle.net != null:
-		battle.net.send(e)
+	battle.feeds[0].push(e)  # 네트워크 대전이면 battle_online 이 이 스트림을 상대에게 보낸다
 
 
 ## 내가 탈락했다 — 부활 없이 순위가 정해지고, 판이 이어지면 살아 있는 상대를 크게 본다.
@@ -331,6 +353,29 @@ func _show_result() -> void:
 			int(r.get("delta", 0)))
 
 
+## 네트워크 대전은 멈추지 않는다 — ⏸ 는 메뉴(이어하기 · 타이틀로)만 연다.
+func _unhandled_input(event: InputEvent) -> void:
+	if online != null and event.is_action_pressed("pause") and board.playing:
+		if settings_panel.visible:
+			settings_panel.close()
+		else:
+			Sfx.play("pause")
+			settings_panel.open(false)
+		get_viewport().set_input_as_handled()
+		return
+	super(event)
+
+
+func _on_settings_closed() -> void:
+	if online != null:
+		if _count <= 0.0 and not _net_wait:
+			board.is_paused = false
+		return
+	if _count > 0.0:
+		return  # 3·2·1 중에는 판을 그대로 멈춰 둔다
+	super()
+
+
 func _to_title() -> void:
 	_leave(true)
 
@@ -347,6 +392,8 @@ func _to_lobby() -> void:
 func _leave(lobby: bool) -> void:
 	if battle != null and not battle.ended and not _recorded:
 		_record(battle.me().alive)
+	if online != null:
+		online.leave()
 	var tm: GDScript = load(TITLE_MOBILE)
 	tm.call("set_return_tab", 3)  # 로비를 대전 탭으로 연다
 	if lobby:
@@ -354,6 +401,11 @@ func _leave(lobby: bool) -> void:
 
 
 func _again() -> void:
+	if online != null:
+		# 네트워크 대전은 새로 찾아야 한다 — 로비 대전 탭에서 곧바로 매칭을 연다.
+		Engine.set_meta("battle_rematch", true)
+		_leave(true)
+		return
 	if battle != null and not battle.ended and not _recorded:
 		_record(battle.me().alive)
 	Engine.set_meta("battle_setup", MATCHMAKER.offline_setup(Store.trophy()))

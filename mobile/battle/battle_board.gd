@@ -21,6 +21,7 @@ var lift_px := 0.0  # 방해 줄에 밀려 올라간 거리 — 층수에서 뺀
 var garb_top := PIT_ROWS  # 방해 줄 맨 윗줄
 var garbage_got := 0
 var placed := 0
+var piece_no := 0  # 지금 블록이 판 블록 순서의 몇 번째인가 (1부터) — 상대가 순서를 맞춰 본다
 var _bag_rng := RandomNumberGenerator.new()
 var _shadow := {}
 var _stream_t := 0.0
@@ -32,6 +33,7 @@ func start_game() -> void:
 	garb_top = PIT_ROWS
 	garbage_got = 0
 	placed = 0
+	piece_no = 0
 	_shadow = {}
 	_stream_t = 0.0
 	fever_gauge = 0.0
@@ -72,6 +74,7 @@ func _spawn_piece() -> void:
 		if not playing:
 			return
 	super()
+	piece_no += 1  # 블록을 낼 때마다 다음 블록을 하나 뽑는다 — k 번째로 나온 블록 = 순서의 k 번째
 	piece_ore = -1
 
 
@@ -79,7 +82,7 @@ func _merge_piece(t: String, r: int, pos: Vector2i, ore_idx := -1) -> bool:
 	var before := total_lines
 	var ok := super(t, r, pos, -1)
 	placed += 1
-	stream.emit({"k": "place", "n": placed, "t": Feed.type_index(t), "r": r, "x": pos.x, "y": pos.y,
+	stream.emit({"k": "place", "n": placed, "i": piece_no, "t": Feed.type_index(t), "r": r, "x": pos.x, "y": pos.y,
 			"c": total_lines - before})
 	_send_grid()
 	return ok

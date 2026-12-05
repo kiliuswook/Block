@@ -26,6 +26,7 @@ const TAB_GACHA := 4
 const TAB_KINDS: Array[String] = ["shop", "chars", "play", "battle", "gacha"]
 const BATTLE_LOBBY := preload("res://mobile/battle/battle_lobby.gd")
 const MATCHING := preload("res://mobile/battle/matching_overlay.gd")
+const BATTLE_SERVER := preload("res://mobile/battle/battle_server.gd")
 const TOP_H := 176.0  # 위 고정 바 높이 (안전 여백 아래) — Lv 카드(40~158) + 18
 const LOBBY_DROP := 2.0  # 페이지 본문이 위 바 바로 아래(PAGE_HEAD_H + 이 값)에서 시작
 const BAR_BLUE := Color("2f86bd")
@@ -183,6 +184,9 @@ func _restore() -> void:
 			_set_splash(false)  # 판 뒤 복귀 — 스플래시 없이 플레이 탭 (클릭 소리 없음)
 			if return_tab >= 0:
 				_lobby_goto(return_tab, false)  # 대전을 마치고 오면 대전 탭
+				if Engine.has_meta("battle_rematch"):  # 네트워크 대전 [다시 대전] — 곧바로 다시 찾는다
+					Engine.remove_meta("battle_rematch")
+					_open_matching.call_deferred()
 		return_tab = -1
 		return
 	if str(r.page) == "splash":
@@ -710,6 +714,7 @@ func _on_lobby_page(i: int) -> void:
 				f.queue_redraw()
 		TAB_BATTLE:
 			_battle.refresh()
+			_pull_battle_trophy()
 		TAB_GACHA:
 			_refresh_gacha()
 	_tabs.queue_redraw()
@@ -820,7 +825,14 @@ func _on_back() -> void:
 
 
 ## 플레이 탭이 아니면 플레이 탭으로, 플레이 탭이면 종료 확인 (웹은 끌 앱이 없어 그대로).
-## [대전 시작] — 매칭 대기 화면 (지금은 오프라인: 빈자리를 AI 로 채우는 연출 뒤 대전 판).
+## 서버 트로피를 받아 대전 탭 카드를 맞춘다 (서버 대전을 할 수 있을 때만 — 아니면 기기 값 그대로).
+func _pull_battle_trophy() -> void:
+	await BATTLE_SERVER.pull_trophy()
+	if is_instance_valid(_battle):
+		_battle.refresh()
+
+
+## [대전 시작] — 매칭 대기 화면 (실매칭, 못 하면 빈자리를 AI 로 채우는 연출 뒤 대전 판).
 func _open_matching() -> void:
 	if _matching == null:
 		_matching = MATCHING.new()

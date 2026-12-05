@@ -1,6 +1,6 @@
 extends RefCounted
-## 대전 트로피 점수 — 지금은 이 기기에만 저장한다(user://battle.cfg). 서버 저장(Supabase
-## `submit_match_result`)이 붙으면 서버 값이 주인이 되고 이 파일은 마지막으로 받은 값을 들고 있는다.
+## 대전 트로피 점수 — 이 기기의 user://battle.cfg. AI 대전(오프라인)은 여기에만 적고, 네트워크 대전은
+## 서버(Supabase `submit_match_result`)가 주인이라 서버가 정한 값을 받아 맞춘다(sync_server).
 ## docs/systems/battle.md 6절. class_name 없음 — preload.
 
 const Rules := preload("res://mobile/battle/battle_rules.gd")
@@ -44,6 +44,18 @@ static func record(rank: int, delta: int) -> int:
 	c.set_value("battle", "last", {"rank": rank, "delta": delta, "at": int(Time.get_unix_time_from_system())})
 	c.save(PATH)
 	return t
+
+
+## 서버가 정한 값으로 맞춘다 (네트워크 대전 — 서버 트로피가 주인). 음수 인자는 그대로 둔다.
+static func sync_server(t: int, best_v := -1, games_v := -1, wins_v := -1) -> void:
+	var c := _cfg()
+	c.set_value("battle", "trophy", maxi(t, 0))
+	c.set_value("battle", "best", maxi(best_v if best_v >= 0 else best(), maxi(t, 0)))
+	if games_v >= 0:
+		c.set_value("battle", "games", games_v)
+	if wins_v >= 0:
+		c.set_value("battle", "wins", wins_v)
+	c.save(PATH)
 
 
 ## 테스트·캡처용: 저장 파일을 건드리지 않고 값만 바꿔 본다.

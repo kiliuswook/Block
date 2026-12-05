@@ -62,7 +62,11 @@ var _placed := 0
 var _state_t := 0.0
 
 
+var _seed := 1
+
+
 func setup(seed_value: int, ai_seed: int, s: float) -> void:
+	_seed = seed_value
 	_bag_rng.seed = seed_value
 	_rng.seed = ai_seed
 	skill = s
@@ -282,7 +286,7 @@ func _lock() -> void:
 	var full := _full_rows()
 	if not full.is_empty():
 		_clear_rows(full)
-	feed.push({"k": "place", "n": _placed, "t": _pt, "r": _prot, "x": _px, "y": int(_py),
+	feed.push({"k": "place", "n": _placed, "i": _placed, "t": _pt, "r": _prot, "x": _px, "y": int(_py),
 			"c": full.size()})
 	_send_grid()
 	_pt = -1
@@ -493,6 +497,37 @@ func _send_grid() -> void:
 	if not e.is_empty():
 		feed.push(e)
 		_shadow = _grid.duplicate()
+
+
+# --- 방장 이어받기 -----------------------------------------------------------------
+
+
+## 판 방장이 나가 내가 AI 자리를 이어받는다 — 지금까지 받아 본 그 AI 의 판(feed)에서 이어 간다.
+## 블록 순서는 이미 놓은 수만큼 건너뛰고, 냥이는 마지막 자리에서 다시 선다.
+func adopt(f: Feed) -> void:
+	feed = f
+	_grid = f.grid.duplicate()
+	_shadow = _grid.duplicate()
+	_placed = f.placed
+	_bag.clear()
+	_bag_rng.seed = _seed
+	for k in _placed:
+		_next_type()
+	_cx = f.cat_goal.x
+	_cy = f.cat_goal.y - HALF
+	_vx = 0.0
+	_vy = 0.0
+	_ground = false
+	_best = f.floors
+	_garb_top = ROWS
+	for c: Vector2i in _grid:
+		if int(_grid[c]) == Feed.GARBAGE_T:
+			_garb_top = mini(_garb_top, c.y)
+	_lift = maxi(0, int(round(float(ROWS) - f.cat_goal.y)) - _best)
+	_pt = -1
+	_t = 0.0
+	_state = SPAWN if f.alive else DEAD
+	_target = _cx
 
 
 # --- 테스트용 --------------------------------------------------------------------

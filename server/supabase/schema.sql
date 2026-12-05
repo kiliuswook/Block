@@ -256,9 +256,9 @@ select cron.schedule('cattris-weekly-prune', '20 15 * * 0',
 -- 증감 계산은 mobile/battle/battle_rules.gd 의 trophy_delta() 와 같은 식이어야 한다:
 --   기본 [+30, +10, -10, -25] + 보정 clamp((상대 평균 - 내 점수) / 25, ±10)
 --   × (사람 1 + AI 0.5 의 합 / 상대 수), 브론즈(1200 미만)는 잃을 때만 절반, 0 아래로 안 내려감.
--- 지금 앱(1단계 = AI 3명 오프라인)은 아직 이 함수를 부르지 않는다. 실매칭(3단계)에서
--- battle_matches 행을 매칭 함수가 만들고, 그 판의 참가자만 결과를 한 번 낼 수 있게 했다.
--- 남은 구멍: 순위는 아직 본인 신고다(같은 판 네 명의 신고를 맞춰 보는 검증은 3단계).
+-- battle_matches 행은 매칭 함수(아래 battle_queue_poll)가 만들고, 그 판의 참가자만 결과를 한 번 낸다.
+-- 결과에는 내 순위와 함께 "내가 본 사람들의 순위 표"(votes)를 싣는다. 트로피는 한 사람의 순위를
+-- 그 판 사람의 과반이 같게 적었을 때만 바뀐다(battle_settle). 혼자 거짓 순위를 내도 반영되지 않는다.
 -- ---------------------------------------------------------------------------
 create table if not exists public.battle_trophies (
 	user_id    uuid primary key references auth.users(id) on delete cascade,
@@ -296,12 +296,13 @@ drop policy if exists battle_matches_read on public.battle_matches;
 create policy battle_matches_read on public.battle_matches
 	for select to authenticated using (auth.uid() = any(players));
 
+-- 결과 신고: 사람마다 한 줄. votes = {user_id: 순위} — 그 사람이 본 같은 판 사람들의 순위.
 create table if not exists public.battle_results (
 	match_id   uuid not null references public.battle_matches(id) on delete cascade,
 	user_id    uuid not null references auth.users(id) on delete cascade,
 	rank       int  not null check (rank between 1 and 4),
 	floors     int  not null check (floors between 0 and 5000),
-	delta      int  not null,
+	votes      jsonb not null default '{}',
 	created_at timestamptz not null default now(),
 	primary key (match_id, user_id)
 );
@@ -310,6 +311,23 @@ alter table public.battle_results enable row level security;
 
 drop policy if exists battle_results_read on public.battle_results;
 create policy battle_results_read on public.battle_results
+	for select to authenticated using (user_id = auth.uid());
+
+-- 정해진 결과: 과반이 같은 순위를 적어 트로피를 바꾼 사람. 한 판 한 사람 한 번.
+create table if not exists public.battle_settled (
+	match_id   uuid not null references public.battle_matches(id) on delete cascade,
+	user_id    uuid not null references auth.users(id) on delete cascade,
+	rank       int  not null,
+	delta      int  not null,
+	trophy     int  not null,
+	created_at timestamptz not null default now(),
+	primary key (match_id, user_id)
+);
+
+alter table public.battle_settled enable row level security;
+
+drop policy if exists battle_settled_read on public.battle_settled;
+create policy battle_settled_read on public.battle_settled
 	for select to authenticated using (user_id = auth.uid());
 
 -- 트로피 증감 — battle_rules.gd trophy_delta() 와 같은 식.
@@ -339,63 +357,352 @@ begin
 	return greatest(round(d)::int, -mine);
 end $$;
 
--- 결과 내기: 그 판의 참가자만, 한 번만. 새 트로피 점수와 증감을 돌려준다.
-create or replace function public.submit_match_result(p_match uuid, p_rank int, p_floors int)
-returns table (trophy int, delta int)
+-- 판 결과 정하기 (내부용 — 클라이언트가 직접 못 부른다). 아직 안 정해진 사람마다 신고(votes)를 센다:
+--   ① 한 순위를 그 판 사람 수의 과반이 적었다 → 정한다
+--   ② 사람이 다 냈거나 첫 신고 뒤 3분이 지났다 → 낸 사람 중 과반이 적은 순위로 정한다
+--   (끊겨 못 낸 사람이 있어도 남은 사람들끼리 정해진다. 과반이 없으면 그 사람은 트로피가 그대로다.)
+-- 증감은 판을 만들 때의 트로피로 battle_delta 를 계산해 지금 트로피에 더한다. 같은 판을 동시에 정하지 않게 잠근다.
+create or replace function public.battle_settle(p_match uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+	m      public.battle_matches;
+	n      int;
+	subs   int;
+	first  timestamptz;
+	late   boolean;
+	u      uuid;
+	p      uuid;
+	best_r int;
+	best_c int;
+	mine   int;
+	cur    int;
+	opp    int[];
+	ai     boolean[];
+	d      int;
+	t      int;
+begin
+	perform pg_advisory_xact_lock(hashtext('cattris_battle_settle_' || p_match::text));
+	select * into m from public.battle_matches where id = p_match;
+	if not found then
+		return;
+	end if;
+	n := coalesce(array_length(m.players, 1), 0);
+	select count(*), min(r.created_at) into subs, first from public.battle_results r where r.match_id = p_match;
+	if subs = 0 then
+		return;
+	end if;
+	late := subs >= n or now() - first > interval '3 minutes';
+	foreach u in array m.players loop
+		continue when exists (select 1 from public.battle_settled s where s.match_id = p_match and s.user_id = u);
+		select v.rk, v.cnt into best_r, best_c from (
+			select (r.votes ->> u::text)::int as rk, count(*) as cnt
+			from public.battle_results r
+			where r.match_id = p_match and (r.votes ->> u::text) ~ '^[1-4]$'
+			group by 1 order by 2 desc, 1 desc limit 1) v;
+		continue when best_r is null;
+		continue when not (best_c * 2 > n or (late and best_c * 2 > subs));
+		insert into public.battle_trophies (user_id) values (u) on conflict (user_id) do nothing;
+		select bt.trophy into cur from public.battle_trophies bt where bt.user_id = u for update;
+		-- 증감은 판을 만들 때의 트로피(m.trophies)로 계산한다 — 앱이 판 정보로 계산한 값과 같게.
+		mine := coalesce(m.trophies[array_position(m.players, u)], cur);
+		opp := '{}';
+		ai := '{}';
+		foreach p in array m.players loop
+			if p <> u then
+				t := coalesce(m.trophies[array_position(m.players, p)],
+					(select bt.trophy from public.battle_trophies bt where bt.user_id = p), 1000);
+				opp := opp || t;
+				ai := ai || false;
+			end if;
+		end loop;
+		foreach t in array m.ai_trophies loop
+			opp := opp || t;
+			ai := ai || true;
+		end loop;
+		d := public.battle_delta(mine, best_r, opp, ai);
+		update public.battle_trophies bt set
+			trophy = greatest(0, bt.trophy + d),
+			best = greatest(bt.best, bt.trophy + d),
+			games = bt.games + 1,
+			wins = bt.wins + case when best_r = 1 then 1 else 0 end,
+			updated_at = now()
+		where bt.user_id = u;
+		insert into public.battle_settled (match_id, user_id, rank, delta, trophy)
+			values (p_match, u, best_r, d, greatest(0, cur + d));
+	end loop;
+end $$;
+
+-- 내 결과 (정해졌으면 settled = true 와 그때의 트로피·증감, 아니면 지금 트로피·증감 0)
+create or replace function public.battle_my_result(p_match uuid)
+returns table (trophy int, delta int, settled boolean, rank int)
+language plpgsql security definer set search_path = public as $$
+begin
+	if exists (select 1 from public.battle_settled s where s.match_id = p_match and s.user_id = auth.uid()) then
+		return query select s.trophy, s.delta, true, s.rank from public.battle_settled s
+			where s.match_id = p_match and s.user_id = auth.uid();
+	else
+		return query select coalesce((select bt.trophy from public.battle_trophies bt
+			where bt.user_id = auth.uid()), 1000), 0, false, 0;
+	end if;
+end $$;
+
+-- 결과 내기: 그 판의 참가자만, 한 번만, 30분 안에. p_votes = {user_id: 순위} (내가 본 사람들의 순위,
+-- 그 판 사람만 · 1~4 만 남기고 내 칸은 p_rank 로 덮는다). 내고 나서 판 결과를 정해 본다.
+drop function if exists public.submit_match_result(uuid, int, int);
+create or replace function public.submit_match_result(p_match uuid, p_rank int, p_floors int,
+	p_votes jsonb default '{}')
+returns table (trophy int, delta int, settled boolean, rank int)
 language plpgsql security definer set search_path = public as $$
 declare
-	me   uuid := auth.uid();
-	m    public.battle_matches;
-	mine int;
-	opp  int[] := '{}';
-	ai   boolean[] := '{}';
-	d    int;
-	p    uuid;
-	t    int;
+	me    uuid := auth.uid();
+	m     public.battle_matches;
+	v     jsonb := '{}';
+	p     uuid;
 begin
 	if me is null then
 		raise exception 'not signed in';
 	end if;
-	select * into m from public.battle_matches where id = p_match;
+	select * into m from public.battle_matches bm where bm.id = p_match;
 	if not found or not (me = any(m.players)) then
 		raise exception 'not in this match';
 	end if;
 	if now() - m.created_at > interval '30 minutes' then
 		raise exception 'match expired';
 	end if;
+	if p_rank not between 1 and 4 then
+		raise exception 'bad rank';
+	end if;
 	if exists (select 1 from public.battle_results r where r.match_id = p_match and r.user_id = me) then
 		raise exception 'already submitted';
 	end if;
-
-	insert into public.battle_trophies (user_id) values (me) on conflict (user_id) do nothing;
-	select bt.trophy into mine from public.battle_trophies bt where bt.user_id = me for update;
-
-	-- 상대 트로피는 서버 값으로 (사람) + 매칭 때 정한 AI 값
 	foreach p in array m.players loop
-		if p <> me then
-			select coalesce((select bt.trophy from public.battle_trophies bt where bt.user_id = p), 1000)
-				into t;
-			opp := opp || t;
-			ai := ai || false;
+		if p = me then
+			v := v || jsonb_build_object(p::text, p_rank);
+		elsif coalesce(p_votes ->> p::text, '') ~ '^[1-4]$' then
+			v := v || jsonb_build_object(p::text, (p_votes ->> p::text)::int);
 		end if;
 	end loop;
-	foreach t in array m.ai_trophies loop
-		opp := opp || t;
-		ai := ai || true;
-	end loop;
-
-	d := public.battle_delta(mine, p_rank, opp, ai);
-	insert into public.battle_results (match_id, user_id, rank, floors, delta)
-		values (p_match, me, p_rank, greatest(0, least(5000, p_floors)), d);
-	update public.battle_trophies bt set
-		trophy = greatest(0, bt.trophy + d),
-		best = greatest(bt.best, bt.trophy + d),
-		games = bt.games + 1,
-		wins = bt.wins + case when p_rank = 1 then 1 else 0 end,
-		updated_at = now()
-	where bt.user_id = me;
-	return query select bt.trophy, d from public.battle_trophies bt where bt.user_id = me;
+	insert into public.battle_results (match_id, user_id, rank, floors, votes)
+		values (p_match, me, p_rank, greatest(0, least(5000, p_floors)), v);
+	perform public.battle_settle(p_match);
+	return query select * from public.battle_my_result(p_match);
 end $$;
 
-revoke execute on function public.submit_match_result(uuid, int, int) from public, anon;
-grant execute on function public.submit_match_result(uuid, int, int) to authenticated;
+-- 결과가 정해졌는지 다시 보기 (기다린 시간이 지나 정할 것이 있으면 정한다). 그 판 사람만.
+create or replace function public.battle_result_poll(p_match uuid)
+returns table (trophy int, delta int, settled boolean, rank int)
+language plpgsql security definer set search_path = public as $$
+begin
+	if not exists (select 1 from public.battle_matches bm where bm.id = p_match and auth.uid() = any(bm.players)) then
+		raise exception 'not in this match';
+	end if;
+	perform public.battle_settle(p_match);
+	return query select * from public.battle_my_result(p_match);
+end $$;
+
+revoke execute on function public.battle_settle(uuid) from public, anon, authenticated;
+revoke execute on function public.battle_my_result(uuid) from public, anon;
+grant execute on function public.battle_my_result(uuid) to authenticated;
+revoke execute on function public.submit_match_result(uuid, int, int, jsonb) from public, anon;
+grant execute on function public.submit_match_result(uuid, int, int, jsonb) to authenticated;
+revoke execute on function public.battle_result_poll(uuid) from public, anon;
+grant execute on function public.battle_result_poll(uuid) to authenticated;
+
+
+-- ---------------------------------------------------------------------------
+-- 4인 대전 실매칭 + WebRTC 연결 중개 (2026-12-05 초안 — docs/systems/battle.md 8절)
+-- 게임 데이터는 P2P(WebRTC)로 오가고, 서버는 ① 매칭 대기열 ② 연결 정보(SDP·ICE) 전달
+-- ③ 트로피(위 절)만 맡는다. 클라이언트: mobile/battle/battle_server.gd.
+-- 표는 전부 정책이 없어 클라이언트가 직접 읽고 쓰지 못한다 — 아래 함수(security definer)로만.
+-- 매칭은 cron 없이 대기 중인 클라이언트의 battle_queue_poll() 호출이 돌린다(1초마다).
+-- 범위: 기다린 시간 0~5초 ±100, 5~10초 ±200, 그 뒤 ±400. 20초가 지나도 네 명이 안 차면
+-- 잡힌 사람(혼자여도)만으로 판을 만들고 빈자리는 AI(트로피는 사람 평균 ±120).
+-- battle_rules.gd 의 MATCH_RANGE / MATCH_STEP / MATCH_AI_AFTER 와 같은 값이어야 한다.
+-- ---------------------------------------------------------------------------
+create table if not exists public.battle_queue (
+	user_id   uuid primary key references auth.users(id) on delete cascade,
+	trophy    int  not null,
+	name      text not null default '',
+	cat       text not null default '',
+	joined_at timestamptz not null default now(),
+	match_id  uuid references public.battle_matches(id) on delete set null,
+	seat      int
+);
+
+alter table public.battle_queue enable row level security;
+
+alter table public.battle_matches add column if not exists names text[] not null default '{}';
+alter table public.battle_matches add column if not exists cats text[] not null default '{}';
+alter table public.battle_matches add column if not exists trophies int[] not null default '{}';
+
+create table if not exists public.battle_signals (
+	id        bigserial primary key,
+	match_id  uuid not null references public.battle_matches(id) on delete cascade,
+	from_seat int  not null,
+	to_seat   int  not null,
+	kind      text not null,
+	payload   text not null,
+	created_at timestamptz not null default now()
+);
+
+create index if not exists battle_signals_to_idx on public.battle_signals (match_id, to_seat, id);
+alter table public.battle_signals enable row level security;
+
+-- 내 트로피 (없으면 1000 으로 만든다)
+create or replace function public.battle_my_trophy()
+returns table (trophy int, best int, games int, wins int)
+language plpgsql security definer set search_path = public as $$
+begin
+	if auth.uid() is null then
+		raise exception 'not signed in';
+	end if;
+	insert into public.battle_trophies (user_id) values (auth.uid()) on conflict (user_id) do nothing;
+	return query select bt.trophy, bt.best, bt.games, bt.wins
+		from public.battle_trophies bt where bt.user_id = auth.uid();
+end $$;
+
+-- 판 정보 (JSON): 내 자리 · 씨앗 · 사람들 · AI 트로피
+create or replace function public.battle_match_info(m public.battle_matches, me uuid)
+returns jsonb language sql stable as $$
+	select jsonb_build_object(
+		'match', m.id, 'seed', m.seed,
+		'seat', array_position(m.players, me) - 1,
+		'ids', to_jsonb(m.players), 'names', to_jsonb(m.names), 'cats', to_jsonb(m.cats),
+		'trophies', to_jsonb(m.trophies), 'ai', to_jsonb(m.ai_trophies));
+$$;
+
+-- 대기열에 들어간다 (이미 있으면 새로 줄 선다)
+create or replace function public.battle_queue_join(p_name text, p_cat text)
+returns void language plpgsql security definer set search_path = public as $$
+declare t int;
+begin
+	if auth.uid() is null then
+		raise exception 'not signed in';
+	end if;
+	insert into public.battle_trophies (user_id) values (auth.uid()) on conflict (user_id) do nothing;
+	select bt.trophy into t from public.battle_trophies bt where bt.user_id = auth.uid();
+	insert into public.battle_queue (user_id, trophy, name, cat)
+		values (auth.uid(), t, left(coalesce(p_name, ''), 24), left(coalesce(p_cat, ''), 32))
+	on conflict (user_id) do update set trophy = excluded.trophy, name = excluded.name,
+		cat = excluded.cat, joined_at = now(), match_id = null, seat = null;
+end $$;
+
+create or replace function public.battle_queue_leave()
+returns void language sql security definer set search_path = public as $$
+	delete from public.battle_queue where user_id = auth.uid() and match_id is null;
+$$;
+
+-- 판이 잡혔으면 판 정보, 아직이면 {"waiting": 기다린 초, "near": 범위 안 사람 수}
+create or replace function public.battle_queue_poll()
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+	me    public.battle_queue;
+	m     public.battle_matches;
+	wait  numeric;
+	rng   int;
+	grp   uuid[];
+	ids   uuid[];
+	nms   text[];
+	cts   text[];
+	trs   int[];
+	ai    int[] := '{}';
+	avg_t int;
+	r     record;
+	u     uuid;
+	i     int := 0;
+begin
+	if auth.uid() is null then
+		raise exception 'not signed in';
+	end if;
+	perform pg_advisory_xact_lock(hashtext('cattris_battle_queue'));
+	-- 오래 멈춘 줄은 치운다 (앱을 꺼 버린 사람)
+	delete from public.battle_queue q
+		where (q.match_id is null and q.joined_at < now() - interval '90 seconds')
+		   or q.joined_at < now() - interval '15 minutes';
+	select * into me from public.battle_queue q where q.user_id = auth.uid();
+	if not found then
+		return jsonb_build_object('gone', true);
+	end if;
+	if me.match_id is not null then
+		select * into m from public.battle_matches bm where bm.id = me.match_id;
+		return public.battle_match_info(m, auth.uid());
+	end if;
+	wait := extract(epoch from now() - me.joined_at);
+	rng := case when wait < 5 then 100 when wait < 10 then 200 else 400 end;
+	select array_agg(q.user_id order by q.joined_at) into grp from (
+		select q.user_id, q.joined_at from public.battle_queue q
+		where q.match_id is null and abs(q.trophy - me.trophy) <= rng
+		order by (q.user_id = auth.uid()) desc, q.joined_at
+		limit 4) q;
+	if coalesce(array_length(grp, 1), 0) < 4 and wait < 20 then
+		return jsonb_build_object('waiting', round(wait), 'near', coalesce(array_length(grp, 1), 0));
+	end if;
+	-- 판 만들기: 사람은 줄 선 순서대로 자리 0, 1, … , 빈자리는 AI
+	ids := '{}'; nms := '{}'; cts := '{}'; trs := '{}';
+	for r in select q.* from public.battle_queue q where q.user_id = any(grp) order by q.joined_at loop
+		ids := ids || r.user_id;
+		nms := nms || r.name;
+		cts := cts || r.cat;
+		trs := trs || r.trophy;
+	end loop;
+	select round(avg(x))::int into avg_t from unnest(trs) x;
+	for k in 1 .. 4 - array_length(ids, 1) loop
+		ai := ai || greatest(0, avg_t + (floor(random() * 241) - 120)::int);
+	end loop;
+	insert into public.battle_matches (seed, players, ai_trophies, names, cats, trophies)
+		values ((floor(random() * 1073741823) + 1)::int, ids, ai, nms, cts, trs)
+		returning * into m;
+	foreach u in array ids loop
+		update public.battle_queue q set match_id = m.id, seat = i where q.user_id = u;
+		i := i + 1;
+	end loop;
+	return public.battle_match_info(m, auth.uid());
+end $$;
+
+-- 연결 정보 보내기·받기 (SDP 제안·답, ICE 후보). 그 판 사람만.
+create or replace function public.battle_signal_send(p_match uuid, p_to int, p_kind text, p_payload text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+	m    public.battle_matches;
+	seat int;
+begin
+	select * into m from public.battle_matches bm where bm.id = p_match;
+	seat := array_position(m.players, auth.uid()) - 1;
+	if seat is null then
+		raise exception 'not in this match';
+	end if;
+	if length(p_payload) > 20000 or p_kind not in ('offer', 'answer', 'ice', 'bye') then
+		raise exception 'bad signal';
+	end if;
+	insert into public.battle_signals (match_id, from_seat, to_seat, kind, payload)
+		values (p_match, seat, p_to, p_kind, p_payload);
+	delete from public.battle_signals s where s.created_at < now() - interval '10 minutes';
+end $$;
+
+create or replace function public.battle_signal_poll(p_match uuid, p_after bigint)
+returns table (id bigint, from_seat int, kind text, payload text)
+language plpgsql security definer set search_path = public as $$
+declare
+	m    public.battle_matches;
+	seat int;
+begin
+	select * into m from public.battle_matches bm where bm.id = p_match;
+	seat := array_position(m.players, auth.uid()) - 1;
+	if seat is null then
+		raise exception 'not in this match';
+	end if;
+	return query select s.id, s.from_seat, s.kind, s.payload from public.battle_signals s
+		where s.match_id = p_match and s.to_seat = seat and s.id > p_after order by s.id;
+end $$;
+
+do $$
+declare f text;
+begin
+	foreach f in array array[
+		'battle_my_trophy()', 'battle_queue_join(text, text)', 'battle_queue_leave()',
+		'battle_queue_poll()', 'battle_signal_send(uuid, int, text, text)',
+		'battle_signal_poll(uuid, bigint)', 'battle_match_info(public.battle_matches, uuid)'] loop
+		execute format('revoke execute on function public.%s from public, anon', f);
+		execute format('grant execute on function public.%s to authenticated', f);
+	end loop;
+end $$;

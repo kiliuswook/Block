@@ -427,6 +427,7 @@ BATTLE_SEARCHING,Finding rivals...,상대를 찾는 중...,[Ƒïńðïńğ řï�
 BATTLE_MATCHED,Battle start!,대전 시작!,[Ɓàţţłé şţàřţ! ——————————]
 BATTLE_SEARCH_SUB,Waiting {t},기다린 시간 {t},[Ŵàïţïńğ {t} ————————]
 BATTLE_SLOT_WAIT,Searching,찾는 중,[Şéàřçĥïńğ ———————]
+BATTLE_CONNECTING,Connecting...,연결하는 중...,[Çôńńéçţïńğ... ——————————]
 LOBBY_QUIT_ASK,Quit the game?,게임을 종료할까요?,[Ɋüïţ ţĥé ğàɱé? ———————————]
 CHAR_STAGE_UP,{name} reached Stage {grade}!,{name} {grade}단계 달성!,[{name} řéàçĥéð Şţàğé {grade}! ———————————————————————]
 SHOP_GACHA_GOT,{name} +1  ({prog}),{name} +1마리  ({prog}),[{name} +1  ({prog}) ———————————————]

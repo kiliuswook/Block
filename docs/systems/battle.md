@@ -4,10 +4,11 @@
 |---|---|
 | 최종 수정일 | 2026-12-05 |
 | 게임 버전 | 0.1.0 |
-| 상태 | **1단계(오프라인, AI 3명) 구현**. 서버 표·함수는 SQL 초안만(대시보드 실행 전). 실매칭·WebRTC(3단계)는 아직 |
+| 상태 | **3단계(실매칭 + WebRTC 4인) 코드 구현 · PC 다중 실행으로 연결 확인**. 서버 SQL(`schema.sql` 대전 두 절)은 **대시보드 실행 전** — 실행 전에는 늘 오프라인(나 + AI 3명). TURN 없음(STUN 만), 실기기 확인 전 |
 | 플랫폼 | 모바일 세로만. PC(가로)는 대전이 없다 |
 | 코드 | `mobile/battle/` (전부 class_name 없음 — preload) |
-| 회귀 테스트 | `res://tests/test_battle.tscn` → `ALL TESTS PASSED` |
+| 회귀 테스트 | `res://tests/test_battle.tscn` → `ALL TESTS PASSED` (검사기·온라인 판·WebRTC 메시 포함) |
+| 실연결 시험 | `python tools/battle_net_test.py` (8.6절) |
 | 캡처 | `res://tests/battle_shots.tscn -- --sizes=1080x1920,1080x2400` → `.tmp_shots/battle/` |
 
 원더 확정(2026-12-05): 4명 · 무한의 계단 우물 · 같은 블록 순서 · 턴 규칙 · 부활 없음 · 4분 · 마지막 생존자 · 같은 능력치 · 줄 지우기 = 방해 줄 · 트로피와 등급. 아래 숫자 중 "자리값"이라 적은 것은 Claude 가 잡은 값이다.
@@ -56,6 +57,8 @@
 ### 3.2 매칭 대기 (`matching_overlay.gd`, `matchmaker.gd`)
 
 `대전 시작` → 딤 + 흰 카드: `상대를 찾는 중...` · 기다린 시간 · 2×2 자리(들어온 냥이 얼굴 · 닉네임 · 트로피 · `AI`/`나` 알약, 빈자리는 도는 점 + `찾는 중`) · `취소`. 오프라인은 2.4초(`MATCH_FAKE_TIME`)에 걸쳐 AI 세 명이 한 자리씩 들어오고, 다 차면 `대전 시작!` 0.7초 뒤 대전 판(`battle_main.tscn`)으로 간다. 뒤로가기 = 취소. 떠 있는 동안 유저 HUD 는 숨긴다.
+
+온라인(8절)이면 같은 카드에 서버 대기열에서 잡힌 사람이 들어오고, 20초 뒤 빈자리는 AI 로 찬다. 대전 판에 들어가면 연결될 때까지 위 바에 `연결하는 중...`(`BATTLE_CONNECTING`)이 뜬다.
 
 AI 자리: 닉네임 `AI 냥이 NN`, 냥이는 출시된 디자인 냥이 중 내 냥이를 뺀 무작위, 트로피는 내 점수 ±120.
 
@@ -133,25 +136,70 @@ AI 자리: 닉네임 `AI 냥이 NN`, 냥이는 출시된 디자인 냥이 중 �
 | `gin` | `n` | 방해 줄이 올라왔을 때 |
 | `die` | `f` 층수 · `why` | 탈락 |
 
-블록 종류 번호 0~6 = `Board.PIECES` 순서, 7 = 방해 줄. `battle_match.gd` 의 `net`(지금 null)이 3단계의 송수신 자리다(`net.send(e)`, 받은 메시지는 그 자리의 Feed 에 `push`).
+블록 종류 번호 0~6 = `Board.PIECES` 순서, 7 = 방해 줄. `place` 에는 `i`(그 사람이 놓은 블록의 번호, 1부터 늘기만 한다)도 붙는다 — 받는 쪽 검사(8.4절)에 쓴다.
 
-## 7. 서버 (2단계 — SQL 초안, 실행 전)
+온라인 판에서는 이 흐름이 그대로 WebRTC 로 간다(`battle_online.gd`). `s` 는 순서만 지키는 비신뢰 채널(UNRELIABLE_ORDERED, 10Hz), 나머지는 신뢰 채널. 방장이 대신 돌리는 AI 의 흐름은 `p`(그 자리 Feed id)를 붙여 다시 보낸다. 판 진행용 메시지가 더 있다:
 
-`server/supabase/schema.sql` 끝 "4인 대전 트로피" 절. **대시보드에서 아직 실행하지 않았다.**
+| 메시지 `k` | 보내는 사람 | 내용 |
+|---|---|---|
+| `go` | 방장 | 다 모였다 — 3·2·1 시작 |
+| `clk` | 방장 | `t` 판 시계(1초마다). 내 시계가 0.3초(`CLOCK_SNAP`) 넘게 어긋나면 맞춘다 |
+| `rank` | 방장 | `id` · `r` — 누가 몇 등으로 탈락했는지 (순위는 방장이 정한다) |
+| `out` | 방장 | `id` — 끊겨서 탈락 처리 |
+| `end` | 방장 | `r: {id: 순위}` — 판 끝, 마지막 순위 |
+| `quit` | 누구나 | 스스로 나감(⏸ → `타이틀로`, 앱 끄기) |
+
+## 7. 서버 (SQL — 대시보드 실행 전)
+
+`server/supabase/schema.sql` 의 두 절: "4인 대전 트로피"(253줄~) · "4인 대전 실매칭 + WebRTC 연결 중개"(513줄~끝). **둘 다 대시보드에서 아직 실행하지 않았다.** 로컬 Postgres 16 에서 실행·호출 확인함(2026-12-05). 표는 모두 쓰기 정책이 없어 클라이언트는 아래 함수(security definer)로만 쓴다.
 
 | 표·함수 | 내용 |
 |---|---|
-| `battle_trophies` | user_id · trophy(≥0) · best · games · wins · name · cat. 읽기만 열려 있고 쓰기 정책 없음 = 클라이언트가 직접 못 바꾼다 |
-| `battle_matches` | 한 판: id · seed · players(사람 user_id 배열) · ai_trophies. 실매칭(3단계)의 매칭 함수가 만든다 |
-| `battle_results` | 판마다 사람마다 한 줄(rank · floors · delta) |
-| `battle_delta()` | 4절 계산을 SQL 로 (클라 `trophy_delta()` 와 같은 식이어야 한다) |
-| `submit_match_result(match, rank, floors)` | security definer. 그 판 참가자만 · 한 번만 · 30분 안에. 상대 트로피는 서버 값으로 계산해 트로피를 바꾸고 `(trophy, delta)` 를 돌려준다 |
+| `battle_trophies` | user_id · trophy(≥0) · best · games · wins · name · cat. 읽기만 열림 |
+| `battle_matches` | 한 판: id · seed · players(사람 user_id 배열, 자리 순) · trophies(판 만들 때 트로피) · ai_trophies |
+| `battle_results` | 신고: 판마다 사람마다 한 줄 — rank · floors · **votes**(`{user_id: 순위}` 내가 본 그 판 사람들의 순위) |
+| `battle_settled` | 정해진 결과: 사람마다 한 번 — rank · delta · trophy |
+| `battle_delta()` | 4절 계산(클라 `trophy_delta()` 와 같은 식) |
+| `submit_match_result(match, rank, floors, votes)` | 그 판 사람만 · 한 번만 · 30분 안에. 내고 나서 `battle_settle` 을 부른다. 돌려줌: `settled`, `trophy`, `delta` |
+| `battle_settle(match)` (내부) | 사람마다 신고를 센다: ① 한 순위를 판 사람 수의 **과반**이 적었으면 정한다 ② 다 냈거나 첫 신고 뒤 3분이 지났으면 낸 사람 중 과반으로 정한다. 과반이 없으면 그 사람은 트로피 그대로. 증감은 판 만들 때 트로피로 계산 |
+| `battle_result_poll(match)` · `battle_my_result(match)` | 정해졌는지 다시 보기 (앱은 5초마다 12번 = 1분, `battle_server.gd` `SETTLE_*`) |
+| `battle_queue` · `battle_queue_join/leave/poll` | 매칭 대기열 (8절) |
+| `battle_signals` · `battle_signal_send/poll` | WebRTC 연결 정보(SDP·ICE) 전달 — 그 판 사람만 |
+| `battle_my_trophy()` | 내 서버 트로피(없으면 1000). 로비 대전 탭을 열 때 받아 기기 값을 맞춘다 |
 
-남은 구멍: 순위는 아직 본인 신고다(같은 판 네 명의 신고를 맞춰 보는 검증은 3단계). 1단계 앱은 이 함수를 부르지 않는다.
+## 8. 실매칭 · 연결 (3단계)
 
-## 8. 매칭 (실매칭 — 3단계에서, 값만 정해 둠)
+### 8.1 누가 온라인으로 가나
 
-트로피가 가까운 사람부터: 0~5초 ±100, 5~10초 ±200, 10~20초 ±400(`MATCH_RANGE`, 5초마다 `MATCH_STEP`), 20초가 지나면 빈자리를 AI 로 채운다(`MATCH_AI_AFTER`). AI 자리는 `AI` 알약을 단다. 연결은 Supabase(매칭 대기열·시그널링·트로피) + WebRTC P2P(판 데이터), STUN 만(TURN 자리만).
+`matchmaker.can_go_online()`: Supabase 설정이 있고 클라우드 로그인(익명 포함)이 돼 있으면 온라인. 아니면(오프라인·로그인 없음) 1단계 그대로 AI 셋과 하고 트로피는 기기에만 적는다. 온라인 매칭이 서버 오류 3번(`POLL_FAILS`)이나 35초(`ONLINE_GIVE_UP`) 안에 판을 못 받으면 오프라인 판으로 바꾼다.
+
+### 8.2 매칭 (서버 `battle_queue_poll`, 1초마다)
+
+트로피가 가까운 사람부터: 0~5초 ±100, 5~10초 ±200, 그 뒤 ±400(`MATCH_RANGE`, 5초마다 `MATCH_STEP`). 네 명이 차면 바로, 20초(`MATCH_AI_AFTER`)가 지나면 잡힌 사람(혼자여도)만으로 판을 만들고 빈자리는 AI(트로피 = 사람 평균 ±120). 매칭 함수가 자리(seat)·씨앗을 정한다. cron 없이 기다리는 사람의 poll 호출이 매칭을 돌린다.
+
+### 8.3 연결과 판 진행 (`battle_net.gd`, `battle_signal.gd`, `battle_online.gd`)
+
+- **메시:** 사람끼리 모두 WebRTC 로 직접 잇는다(`WebRTCMultiplayerPeer` mesh, peer id = 자리 + 1, 낮은 자리가 제안). 확장 `addons/webrtc_native`(webrtc-native 1.2.2). STUN = 구글 공개 두 개, **TURN 은 빈 자리**(`battle_net.gd` `TURN`).
+- **연결 정보 전달:** Supabase Realtime 채널 대신 RPC 폴링(`battle_signal_send/poll`, 0.3초마다, 다 이어진 뒤 4초 더 받고 멈춤). 판 데이터는 서버를 거치지 않는다.
+- **방장:** 남아 있는 사람 중 자리 번호가 가장 낮은 사람. 방장이 판 시계(`clk`)·AI 자리(직접 돌려서 흐름을 `p` 붙여 보냄)·탈락 순위(`rank`)·판 끝(`end`)을 맡는다. 나머지는 방장 값을 따른다(`battle_match.follower`).
+- **시작:** 10초(`CONNECT_WAIT`) 안에 못 이어진 사람은 빼고 시작(그 사람은 탈락 처리). 방장의 `go` 를 16초(`GO_WAIT`) 못 받으면 방장을 다시 고른다.
+- **끊김:** 15초(`LOST_AFTER`) 아무 메시지도 없거나 연결이 끊기면 그 사람은 탈락(그때 순위). 방장이 끊기면 다음 자리가 방장을 이어받는다 — AI 는 그동안 받은 흐름으로 판을 이어받아(`ai_player.adopt`) 계속 둔다. 방장 `end` 가 4초(`END_WAIT`) 늦으면 스스로 판을 끝낸다.
+- **순위 규칙은 1단계 그대로**(살아남은 순서). 바꾸지 않았다.
+
+### 8.4 받는 쪽 검사 (`battle_verify.gd`)
+
+상대가 보낸 `place` 를 다시 맞춰 본다: ① 판 씨앗으로 만든 같은 블록 순서의 `i` 번째 종류인가(번호는 늘기만) ② 우물 안·거울 격자의 빈칸인가 ③ 지운 줄 `c` 가 그 블록을 놓았을 때 꽉 찬 줄 수 이하인가. 맞은 놓음만 보낼 수 있는 줄(credit)을 쌓고, `atk` 는 그 안에서만 받는다 — 넘는 방해 줄은 **버린다**(그 메시지만, 사람은 그대로). 한계: 격자 바뀜(`g`)·냥이 위치(`s`)는 검사하지 않는다.
+
+### 8.5 결과
+
+판이 끝나면 각자 `submit_match_result` 에 내 순위·층수·**내가 본 모두의 순위(votes)**를 낸다. 서버가 과반으로 정한 결과만 트로피를 바꾼다(7절). 앱은 정해질 때까지 1분 다시 보고, 정해지면 서버 트로피로 기기 값을 맞춘다(`trophy_store.sync_server`). 결과창의 증감은 내 판에서 계산한 값을 먼저 보여 준다. 판 id 가 `test-` 로 시작하면(실연결 시험) 서버에 내지 않는다.
+
+### 8.6 PC 실연결 시험 (`tools/battle_net_test.py`)
+
+Godot 를 사람 수만큼 띄워(headless, APPDATA 격리) 서버 대신 빈 폴더로 연결 정보를 건네고(`battle_signal.gd` 의 dir 통로) 진짜 대전 판(`battle_main.tscn`)을 끝까지 치른다(`tests/battle_net_peer.gd`, 입력 없이 턴 시간이 지나 블록이 떨어짐).
+
+- 기본: 사람 3 + AI 1, 1번이 10초에 가짜 방해 줄(놓음 없이 4줄) · 2번이 18초에 그냥 꺼짐 · 0번(방장)이 28초에 꺼짐(시험 손이 단순해 40초쯤이면 다 떨어지므로 일찍).
+- `--humans 2 --ai 2 --plain`: 끊김·가짜 공격 없이.
 
 ## 9. 파일
 
@@ -167,7 +215,14 @@ AI 자리: 닉네임 `AI 냥이 NN`, 냥이는 출시된 디자인 냥이 중 �
 | `mobile/battle/battle_result.gd` | 결과창 |
 | `mobile/battle/battle_main.gd` / `.tscn` | 대전 판 조립 |
 | `mobile/battle/battle_lobby.gd` | 로비 대전 탭 |
-| `mobile/battle/matching_overlay.gd` / `matchmaker.gd` | 매칭 대기 화면 / 자리 채우기(오프라인은 AI) |
+| `mobile/battle/matching_overlay.gd` / `matchmaker.gd` | 매칭 대기 화면 / 자리 채우기(온라인은 서버 대기열, 오프라인은 AI) |
+| `mobile/battle/battle_online.gd` | 온라인 판 진행: 방장·시계·순위·끊김·방장 이어받기·결과 내기 |
+| `mobile/battle/battle_net.gd` | WebRTC 4인 메시 (STUN·TURN 설정) |
+| `mobile/battle/battle_signal.gd` | 연결 정보 전달 (서버 RPC, 시험용 폴더 통로) |
+| `mobile/battle/battle_verify.gd` | 받는 쪽 검사 (8.4절) |
+| `mobile/battle/battle_server.gd` | 서버 함수 부르기 (매칭·연결 정보·결과·트로피) |
+| `addons/webrtc_native/` | WebRTC GDExtension (webrtc-native 1.2.2) |
+| `tests/battle_net_peer.gd` · `tools/battle_net_test.py` | PC 실연결 시험 (8.6절) |
 | `mobile/battle/trophy_store.gd` | 기기 트로피 저장 |
 | `core/scripts/escape_board.gd` | (공용) 방해 줄 칸 `GARBAGE` 색 — `_cell_color()` |
 

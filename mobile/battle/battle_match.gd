@@ -19,8 +19,12 @@ var clock := 0.0
 var running := false
 var ended := false
 var seed_value := 1
-## 네트워크 연결 (battle_net.gd 모양). null = 오프라인(AI 판)
-var net: RefCounted = null
+## 네트워크 판에서 내가 판 방장이 아니다 — 시간 끝·마지막 생존 판정과 순위는 방장이 정해 보낸다
+## (battle_online.gd 가 finish_with() 로 넣는다). 방장이 사라져 늦어지면 FOLLOW_GRACE 뒤 스스로 끝낸다.
+var follower := false
+## AI 를 이 기기에서 굴린다 (오프라인 · 네트워크 판의 방장). 아니면 AI 판은 방장이 보낸 메시지로만 움직인다.
+var run_ais := true
+const FOLLOW_GRACE := 6.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -91,10 +95,10 @@ func tick(delta: float) -> void:
 	clock += delta
 	for i in ais.size():
 		var ai: RefCounted = ais[i]
-		if ai != null and ai.alive():
+		if run_ais and ai != null and ai.alive():
 			ai.clock = clock
 			ai.tick(delta)
-	if clock >= Rules.TIME_LIMIT:
+	if clock >= Rules.TIME_LIMIT + (FOLLOW_GRACE if follower else 0.0):
 		_time_up()
 
 
@@ -147,13 +151,8 @@ func report_clear(i: int, cleared: int) -> void:
 	var to: int = targets[_rng.randi_range(0, targets.size() - 1)]
 	var hole := _rng.randi_range(0, 9)
 	pending[to].append([send, hole])
-	var e := {"k": "atk", "to": feeds[to].id, "n": send, "h": hole}
-	if i == 0:
-		feeds[0].push(e)  # 내 판의 보냄 (AI 는 스스로 feed 에 넣지 않으니 여기서)
-		if net != null:
-			net.send(e)
-	else:
-		feeds[i].push(e)
+	# 보낸 사람의 스트림에 싣는다 — 네트워크 판이면 battle_online 이 이 스트림을 그대로 보낸다.
+	feeds[i].push({"k": "atk", "to": feeds[to].id, "n": send, "h": hole})
 	garbage_sent.emit(i, to, send)
 
 
@@ -165,7 +164,7 @@ func report_death(i: int) -> void:
 	feeds[i].alive = false
 	feeds[i].rank = rank
 	player_out.emit(i, rank)
-	if alive_count() <= 1:
+	if alive_count() <= 1 and not follower:
 		for f: Feed in feeds:
 			if f.alive and f.rank == 0:
 				f.rank = 1
@@ -185,6 +184,31 @@ func _time_up() -> void:
 	for k in alive.size():
 		alive[k].rank = k + 1
 	_end()
+
+
+## 방장이 정한 순위로 판을 끝낸다 {Feed id: 순위}.
+func finish_with(ranks: Dictionary) -> void:
+	if ended:
+		return
+	for f: Feed in feeds:
+		if ranks.has(f.id):
+			f.rank = int(ranks[f.id])
+			if f.rank > 1:
+				f.alive = false
+	_end()
+
+
+## 방장 없이 끝내야 할 때 (이어받을 사람이 나 하나 · 방장 신호가 끊김) — 지금 상태로 순위를 매긴다.
+func finish_local() -> void:
+	if ended:
+		return
+	if alive_count() <= 1:
+		for f: Feed in feeds:
+			if f.alive and f.rank == 0:
+				f.rank = 1
+		_end()
+	else:
+		_time_up()
 
 
 func _end() -> void:

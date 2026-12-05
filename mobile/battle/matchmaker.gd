@@ -1,12 +1,19 @@
 extends Node
 ## 매칭 — 대기 화면(matching_overlay.gd)이 이 노드의 신호만 본다.
-## 지금(1단계)은 오프라인: MATCH_FAKE_TIME 동안 빈자리를 하나씩 AI 로 채우는 연출만 한다.
-## 실매칭(3단계)은 같은 신호를 내는 구현으로 바꾼다: Supabase `match_queue` 에 들어가 트로피
-## ±100 → ±200(5초) → ±400(10초) 으로 넓혀 찾고, 20초가 지나면 빈자리를 AI 로 채운다
-## (battle_rules.gd MATCH_*, docs/systems/battle.md 5절). class_name 없음 — preload.
+##   - 실매칭(서버 · WebRTC 를 쓸 수 있을 때): Supabase 대기열(battle_queue)에 들어가 1초마다 물어본다.
+##     서버가 트로피 ±100 → ±200(5초) → ±400(10초) 으로 넓혀 찾고, 20초가 지나면 빈자리를 AI 로 채워
+##     판을 만든다(battle_queue_poll). 판 정보가 오면 자리를 채우고 matched 를 낸다(setup 에 "net").
+##   - 오프라인(서버가 꺼짐 · 표가 없음 · WebRTC 없음 · 요청이 거듭 실패): MATCH_FAKE_TIME 동안 빈자리를
+##     하나씩 AI 로 채우는 연출만 한다.
+## battle_rules.gd MATCH_*, docs/systems/battle.md 3.2·8절. class_name 없음 — preload.
 
 const Rules := preload("res://mobile/battle/battle_rules.gd")
 const Store := preload("res://mobile/battle/trophy_store.gd")
+const Server := preload("res://mobile/battle/battle_server.gd")
+
+const POLL_STEP := 1.0  # 대기열 물어보기 간격
+const POLL_FAILS := 3  # 이만큼 거듭 실패하면 오프라인으로
+const ONLINE_GIVE_UP := 35.0  # 서버가 20초에 AI 로 채워 주므로, 이만큼 지나도 판이 없으면 오프라인으로
 
 ## 자리 i 가 찼다 (0 = 나). p = {"id", "nick", "cat", "trophy", "ai", "me"}
 signal slot_filled(i: int, p: Dictionary)
@@ -18,25 +25,99 @@ var searching := false
 var _setup := {}
 var _next := 1
 var _step := 0.0
+var online := false  # 실매칭 중
+var _run := 0  # 찾기 회차 — 취소 뒤 늦게 온 답을 버린다
+var _fake_time := Rules.MATCH_FAKE_TIME
+## 시험용: 참이면 서버를 보지 않는다
+var force_offline := false
 
 
 func start(fake_time := Rules.MATCH_FAKE_TIME) -> void:
-	_setup = offline_setup(Store.trophy())
+	_run += 1
+	_fake_time = fake_time
 	waited = 0.0
-	_next = 1
-	_step = fake_time / float(Rules.PLAYERS - 1)
 	searching = true
+	online = not force_offline and can_go_online()
+	if online:
+		var me := _me(Store.trophy())
+		slot_filled.emit(0, me)
+		_online(_run)
+	else:
+		_start_offline()
+
+
+func _start_offline() -> void:
+	online = false
+	_setup = offline_setup(Store.trophy())
+	_next = 1
+	_step = _fake_time / float(Rules.PLAYERS - 1)
+	waited = 0.0
 	slot_filled.emit(0, _setup.players[0])
 
 
 func cancel() -> void:
 	searching = false
+	_run += 1
+	if online:
+		online = false
+		Server.leave()
+
+
+## 서버 대전을 할 수 있는가: 서버 설정이 있고, 이 기기에서 WebRTC 를 쓸 수 있다.
+## (로그인은 익명 계정이어도 된다 — 서버 트로피는 그 계정에 붙는다.)
+static func can_go_online() -> bool:
+	if not Server.available():
+		return false
+	var c := WebRTCPeerConnection.new()
+	var ok := c.initialize({"iceServers": []}) == OK
+	c.close()
+	return ok
+
+
+func _online(run: int) -> void:
+	await Server.pull_trophy()
+	if run != _run:
+		return
+	if not await Server.join(GameState.nickname, GameState.selected_cat):
+		if run == _run:
+			_start_offline()
+		return
+	var fails := 0
+	while run == _run and searching:
+		await get_tree().create_timer(POLL_STEP).timeout
+		if run != _run or not searching:
+			return
+		var r := await Server.poll()
+		if run != _run or not searching:
+			return
+		if r.has("match"):
+			_on_online_match(r)
+			return
+		if r.is_empty() or r.has("gone"):
+			fails += 1
+		else:
+			fails = 0
+		if fails >= POLL_FAILS or waited >= ONLINE_GIVE_UP:
+			Server.leave()
+			_start_offline()
+			return
+
+
+func _on_online_match(info: Dictionary) -> void:
+	_setup = online_setup(info, GameState.nickname, GameState.selected_cat)
+	_next = 1
+	_step = 0.25  # 이미 다 모였다 — 자리를 차례로 보여 준다
+	waited = 0.0
+	online = false  # 대기열에서는 이미 빠졌다
+	slot_filled.emit(0, _setup.players[0])
 
 
 func _process(delta: float) -> void:
 	if not searching:
 		return
 	waited += delta
+	if online:
+		return
 	while searching and _next < Rules.PLAYERS and waited >= _step * _next:
 		slot_filled.emit(_next, _setup.players[_next])
 		_next += 1
@@ -67,3 +148,49 @@ static func offline_setup(my_trophy: int, seed_value := -1) -> Dictionary:
 				"me": false, "skill_jitter": rng.randf_range(-0.08, 0.08)})
 	var sd := seed_value if seed_value >= 0 else rng.randi_range(1, 1 << 30)
 	return {"seed": sd, "players": players}
+
+
+static func _me(trophy: int) -> Dictionary:
+	return {"id": GameState.player_id if GameState.player_id != "" else "me",
+			"nick": GameState.nickname, "cat": GameState.selected_cat, "trophy": trophy,
+			"ai": false, "me": true}
+
+
+## 서버 판 정보 → 판 설정. 나를 0번에, 다른 사람은 자리 순서로, 빈자리는 AI.
+## AI 의 이름·냥이·실력 흔들림은 판 씨앗으로 정해 같은 판 모두가 같게 만든다(방장이 바뀌어도 이어 굴린다).
+## info = {"match", "seed", "seat", "ids", "names", "cats", "trophies", "ai"}
+static func online_setup(info: Dictionary, nick: String, cat: String) -> Dictionary:
+	var seat := int(info.get("seat", 0))
+	var ids: Array = Array(info.get("ids", []))
+	var names: Array = Array(info.get("names", []))
+	var cats: Array = Array(info.get("cats", []))
+	var trs: Array = Array(info.get("trophies", []))
+	var ai_t: Array = Array(info.get("ai", []))
+	var sd := int(info.get("seed", 1))
+	var at := func(a: Array, k: int, d: Variant) -> Variant: return a[k] if k < a.size() else d
+	var players: Array = [{"id": str(at.call(ids, seat, "me")), "nick": nick, "cat": cat,
+			"trophy": int(at.call(trs, seat, Rules.TROPHY_START)), "ai": false, "me": true}]
+	var taken := [cat]
+	for s in ids.size():
+		if s == seat:
+			continue
+		var c := str(at.call(cats, s, "cream"))
+		if not GameState.has_cat(c):
+			c = "cream"
+		taken.append(c)
+		players.append({"id": str(ids[s]), "nick": str(at.call(names, s, "")), "cat": c,
+				"trophy": int(at.call(trs, s, Rules.TROPHY_START)), "ai": false, "me": false})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = sd * 7919 + 17
+	var pool: Array = []
+	for c: Dictionary in GameState.design_cats():
+		if not (str(c.id) in taken):
+			pool.append(str(c.id))
+	for k in ai_t.size():
+		var c := "cream" if pool.is_empty() else str(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+		players.append({"id": "ai%d" % (k + 1),
+				"nick": TranslationServer.translate("BATTLE_AI_NICK").format({"n": rng.randi_range(10, 99)}),
+				"cat": c, "trophy": int(ai_t[k]), "ai": true, "me": false,
+				"skill_jitter": rng.randf_range(-0.08, 0.08)})
+	return {"seed": sd, "players": players,
+			"net": {"match": str(info.get("match", "")), "seat": seat, "ids": ids}}

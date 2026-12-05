@@ -70,6 +70,7 @@ func _run_all() -> void:
 		i._setup["result"] = {"rank": 2, "delta": 9, "before": 1180}
 		var m: Node = i.battle
 		m.feeds[0].floors = 31
+		i.board.best_height = 31  # 결과 띠의 "내 층수"는 내 판 최고 높이에서 읽는다
 		var order := [2, 0, 3, 1]
 		for k in 4:
 			m.feeds[order[k]].rank = k + 1

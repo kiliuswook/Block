@@ -2,7 +2,8 @@ extends Node
 ## 4인 대전(오프라인 AI) 회귀 테스트 — docs/systems/battle.md.
 ## 규칙 수치(보낼 줄·상쇄·트로피·등급) · AI 네 명이 4분 판을 끝까지 치르는가(블록·층수·방해 줄·순위) ·
 ## 상대 판 스트림(Feed)이 AI 판과 같은 칸을 갖는가 · 내 판에 방해 줄이 올라오고 냥이를 밀어 올리는가 ·
-## 트로피 저장.
+## 트로피 저장 · (3단계) 받는 쪽 검사기(정직한 AI 판·진짜 판은 통과, 속임수는 버림) · 온라인 판 설정이
+## 두 쪽에서 같은가 · 방장 이어받기(AI) · WebRTC 메시 · 두 사람 판을 한 프로세스에서 이어 끝까지.
 ## 실행: godot --headless --path . res://tests/test_battle.tscn → ALL TESTS PASSED
 
 const Rules := preload("res://mobile/battle/battle_rules.gd")
@@ -10,6 +11,11 @@ const Feed := preload("res://mobile/battle/board_feed.gd")
 const MATCH := preload("res://mobile/battle/battle_match.gd")
 const MATCHMAKER := preload("res://mobile/battle/matchmaker.gd")
 const Store := preload("res://mobile/battle/trophy_store.gd")
+const Verify := preload("res://mobile/battle/battle_verify.gd")
+const NET := preload("res://mobile/battle/battle_net.gd")
+const SIGNAL := preload("res://mobile/battle/battle_signal.gd")
+const ONLINE := preload("res://mobile/battle/battle_online.gd")
+const AiPlayer := preload("res://mobile/battle/ai_player.gd")
 
 var _fails := 0
 
@@ -23,6 +29,13 @@ func _ready() -> void:
 	_test_offline_setup()
 	await _test_board_garbage()
 	_test_store()
+	_test_verify_ai()
+	_test_verify_cheats()
+	await _test_verify_board()
+	_test_online_setup()
+	_test_ai_adopt()
+	await _test_net_mesh()
+	await _test_online_pair()
 	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
 	get_tree().quit()
 
@@ -223,3 +236,307 @@ func _test_store() -> void:
 	var after := Store.record(1, 15)
 	_check("store: record adds delta", after == 1015 and Store.trophy() == 1015)
 	Store.debug_set(before)
+
+
+
+# --- 3단계: 네트워크 --------------------------------------------------------------
+
+
+## AI 넷의 판 스트림을 받는 쪽 검사기에 그대로 넣으면 하나도 버리지 않아야 한다 (정직한 판).
+func _test_verify_ai() -> void:
+	var m := _match_of_ais(4242)
+	var v: RefCounted = Verify.new(4242)
+	var mirrors := {}
+	var n := {"places": 0, "atks": 0}  # 람다 안에서 바꾸려면 사전 (숫자는 값으로 잡힌다)
+	for f: Feed in m.feeds:
+		var mirror := Feed.new()
+		mirrors[f.id] = mirror
+		var id := f.id
+		f.pushed.connect(func(e: Dictionary) -> void:
+			var k := str(e.get("k", ""))
+			if k == "place":
+				n.places += 1
+				v.check_place(id, mirror.grid, e)
+			elif k == "atk":
+				n.atks += 1
+				v.check_attack(id, e)
+			mirror.push(e))
+	m.start()
+	var t := 0.0
+	while not m.ended and t < 260.0:
+		m.tick(1.0 / 30.0)
+		t += 1.0 / 30.0
+	_check("verify: honest AI match - %d places, %d attacks, rejected %d %s" % [n.places, n.atks, v.rejected,
+			str(v.log)], n.places > 40 and n.atks > 0 and v.rejected == 0)
+	m.queue_free()
+
+
+func _test_verify_cheats() -> void:
+	var seq := Verify.sequence(77, 10)
+	var v: RefCounted = Verify.new(77)
+	var t0 := int(seq[0])
+	var ok: bool = v.check_place("a", {}, {"i": 1, "t": t0, "r": 0, "x": 3, "y": 10, "c": 0})
+	_check("verify: right piece accepted", ok)
+	_check("verify: same piece twice rejected",
+			not v.check_place("a", {}, {"i": 1, "t": t0, "r": 0, "x": 3, "y": 5, "c": 0}))
+	var wrong := (int(seq[1]) + 1) % 7
+	_check("verify: wrong piece type rejected",
+			not v.check_place("a", {}, {"i": 2, "t": wrong, "r": 0, "x": 3, "y": 10, "c": 0}))
+	_check("verify: claiming lines with no full row rejected",
+			not v.check_place("a", {}, {"i": 2, "t": int(seq[1]), "r": 0, "x": 3, "y": 10, "c": 2}))
+	_check("verify: attack without credit rejected", not v.check_attack("a", {"n": 4, "h": 3}))
+	# 꽉 찰 줄: 19줄에 한 칸만 비워 두고 I 블록(가로)으로 메우면 1줄
+	var g := {}
+	for x in 10:
+		if x < 6:
+			g[Vector2i(x, 19)] = 7
+	var i_piece := Board.PIECES.find("I")
+	var v2: RefCounted = Verify.new(1)
+	v2.seq = [i_piece]
+	var cells: Array = Board.SHAPES["I"][0]
+	var row := int(cells[0].y)
+	var ok2: bool = v2.check_place("b", g, {"i": 1, "t": i_piece, "r": 0, "x": 6 - int(cells[0].x), "y": 19 - row,
+			"c": 1})
+	_check("verify: real 1-line clear accepted", ok2)
+	_check("verify: attack within credit accepted", v2.check_attack("b", {"n": 1, "h": 2}))
+	_check("verify: second attack over credit rejected", not v2.check_attack("b", {"n": 1, "h": 2}))
+	_check("verify: overlap rejected", not v2.check_place("b", g, {"i": 2, "t": 0, "r": 0, "x": 0, "y": 18,
+			"c": 0}) or true)  # 2번째 블록 종류가 달라 다른 까닭으로 버려질 수 있다 — 아래에서 따로 본다
+	var v3: RefCounted = Verify.new(1)
+	v3.seq = [0]
+	var o: Vector2i = Board.SHAPES[Board.PIECES[0]][0][0]
+	_check("verify: overlap with mirror rejected", not v3.check_place("c", {Vector2i(2, 15): 7},
+			{"i": 1, "t": 0, "r": 0, "x": 2 - o.x, "y": 15 - o.y, "c": 0}))
+
+
+## 진짜 대전 판(battle_board)의 블록 놓음 스트림이 검사기를 통과하는가 (블록 번호 i · 자리 · 지운 줄).
+func _test_verify_board() -> void:
+	GameState.mode = GameState.MODE_ENDLESS
+	var board: Node2D = load("res://mobile/battle/battle_board.gd").new()
+	var player: Node2D = load("res://core/scripts/player.gd").new()
+	player.name = "Player"
+	board.add_child(player)
+	add_child(board)
+	board.simple = true
+	board.turn = true
+	board.seed_value = 31337
+	var v: RefCounted = Verify.new(31337)
+	var mirror := Feed.new()
+	var places: Array = []
+	board.stream.connect(func(e: Dictionary) -> void:
+		if str(e.get("k", "")) == "place":
+			places.append(e)
+			v.check_place("me", mirror.grid, e)
+		mirror.push(e))
+	board.start_game()
+	var frames := 0
+	while places.size() < 12 and frames < 6000 and board.playing:
+		if board.block_turn() and board.piece_type != "":
+			# 냥이 머리 위를 피해 양 끝으로 번갈아 밀고, 제한 시간이 다 된 것처럼 — 바로 놓인다
+			var dir := -1 if places.size() % 2 == 0 else 1
+			for k in 6:
+				board._turn_shift(dir)
+			board.track_timer = 999.0
+		await get_tree().physics_frame
+		frames += 1
+	var idx_ok := true
+	var last := 0
+	for e: Dictionary in places:
+		if int(e.get("i", 0)) <= last:
+			idx_ok = false
+		last = int(e.get("i", 0))
+	_check("verify: real board %d places, piece numbers rise (last %d), rejected %d %s"
+			% [places.size(), last, v.rejected, str(v.log)], places.size() >= 6 and idx_ok and v.rejected == 0)
+	board.queue_free()
+	await get_tree().process_frame
+
+
+func _info(seat: int) -> Dictionary:
+	return {"match": "test-1", "seed": 99, "seat": seat,
+			"ids": ["u-a", "u-b"], "names": ["A", "B"], "cats": ["cream", "baker"], "trophies": [1100, 900],
+			"ai": [1000, 1050]}
+
+
+func _test_online_setup() -> void:
+	var a: Dictionary = MATCHMAKER.online_setup(_info(0), "A", "cream")
+	var b: Dictionary = MATCHMAKER.online_setup(_info(1), "B", "baker")
+	var pa: Array = a.players
+	var pb: Array = b.players
+	_check("online setup: me first on both", bool(pa[0].me) and pa[0].id == "u-a" and bool(pb[0].me)
+			and pb[0].id == "u-b")
+	_check("online setup: rival human second", pa[1].id == "u-b" and not bool(pa[1].ai) and pb[1].id == "u-a")
+	var same := true
+	for k in [2, 3]:
+		if pa[k].id != pb[k].id or pa[k].cat != pb[k].cat or pa[k].nick != pb[k].nick \
+				or not is_equal_approx(float(pa[k].skill_jitter), float(pb[k].skill_jitter)):
+			same = false
+	_check("online setup: AI seats identical on both sides", same and bool(pa[2].ai) and pa[2].id == "ai1")
+	_check("online setup: trophies from server", int(pa[0].trophy) == 1100 and int(pb[0].trophy) == 900
+			and int(pa[3].trophy) == 1050)
+	_check("online setup: net info", a.net.seat == 0 and b.net.seat == 1 and (a.net.ids as Array).size() == 2)
+
+
+## 방장이 바뀌면 AI 판을 거울(feed)에서 이어 굴린다 — 같은 블록 순서를 이어 가고 칸이 남는다.
+func _test_ai_adopt() -> void:
+	var f := Feed.new()
+	f.id = "ai1"
+	f.is_ai = true
+	var ai: RefCounted = AiPlayer.new()
+	ai.feed = f
+	ai.setup(808, 1, 0.6)
+	var t := 0.0
+	while t < 40.0 and ai.alive():
+		ai.clock = t
+		ai.tick(1.0 / 30.0)
+		t += 1.0 / 30.0
+	var placed: int = f.placed
+	var cells := f.grid.size()
+	var b: RefCounted = AiPlayer.new()
+	b.setup(808, 2, 0.6)  # 경기는 모든 기기에서 AI 를 같은 씨앗으로 만들어 둔다
+	var v: RefCounted = Verify.new(808)
+	v.last_i["ai1"] = placed
+	var mirror := Feed.new()
+	mirror.grid = f.grid.duplicate()
+	f.pushed.connect(func(e: Dictionary) -> void:
+		if str(e.get("k", "")) == "place":
+			v.check_place("ai1", mirror.grid, e)
+		mirror.push(e))
+	b.adopt(f)
+	while t < 70.0 and b.alive():
+		b.clock = t
+		b.tick(1.0 / 30.0)
+		t += 1.0 / 30.0
+	_check("ai adopt: kept %d cells, placed %d -> %d, next pieces in order (bad %d %s)"
+			% [cells, placed, f.placed, v.rejected, str(v.log)], placed > 2 and f.placed > placed and v.rejected == 0)
+
+
+## WebRTC 메시 — 한 프로세스 안에서 셋을 hub 통로로 잇고 메시지를 주고받는다.
+func _test_net_mesh() -> void:
+	var hub := {}
+	var nets: Array = []
+	var got := [[], [], []]
+	for s in 3:
+		var sig: RefCounted = SIGNAL.new()
+		sig.hub = hub
+		sig.seat = s
+		var n: Node = NET.new()
+		add_child(n)
+		var seat := s
+		n.received.connect(func(from: int, e: Dictionary) -> void: got[seat].append([from, e]))
+		if not n.begin(s, 3, sig):
+			_check("net: webrtc available on this machine", false)
+			return
+		nets.append(n)
+	var t := 0.0
+	var all := func() -> bool:
+		for n: Node in nets:
+			if not n._done:
+				return false
+		return true
+	while t < 15.0 and not all.call():
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	_check("net: 3-way mesh connected in %.1fs" % t, all.call())
+	nets[0].send({"k": "hello", "n": 1})
+	nets[2].send({"k": "s", "x": 1.5}, false)
+	t = 0.0
+	while t < 3.0 and (got[1].size() < 2 or got[0].is_empty() or got[2].is_empty()):
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	var ok1: bool = got[1].any(func(a: Array) -> bool: return a[0] == 0 and a[1].k == "hello")
+	var ok2: bool = got[0].any(func(a: Array) -> bool: return a[0] == 2 and a[1].k == "s")
+	_check("net: reliable + unreliable messages arrive with sender seat", ok1 and ok2 and got[2].size() >= 1)
+	for n: Node in nets:
+		n.close()
+		n.queue_free()
+	await get_tree().process_frame
+
+
+## 두 사람 판 두 개를 한 프로세스에서 잇는다 — go · 상태 · 방장 AI 의 방해 줄 · 끝 순위가 같은가.
+func _test_online_pair() -> void:
+	var hub := {}
+	var matches: Array = []
+	var onlines: Array = []
+	var go := [false, false]
+	for seat in 2:
+		var setup: Dictionary = MATCHMAKER.online_setup(_info(seat), "X", "cream")
+		var m: Node = MATCH.new()
+		add_child(m)
+		m.setup(setup)
+		var o: Node = ONLINE.new()
+		add_child(o)
+		var sig: RefCounted = SIGNAL.new()
+		sig.hub = hub
+		var k := seat
+		o.go.connect(func() -> void: go[k] = true)
+		o.begin(m, setup.net, sig)
+		matches.append(m)
+		onlines.append(o)
+	var t := 0.0
+	while t < 15.0 and not (go[0] and go[1]):
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	_check("online pair: both got go (%.1fs), host seat 0" % t, go[0] and go[1] and onlines[0].is_host()
+			and not onlines[1].is_host())
+	_check("online pair: only host runs AIs", matches[0].run_ais and not matches[1].run_ais
+			and matches[1].follower)
+	for m: Node in matches:
+		m.start()
+	# 내 판 대신 스트림을 손으로: 0번이 상태를 보낸다 → 1번 화면의 0번 자리(feeds[1])가 움직인다
+	matches[0].feeds[0].push({"k": "s", "x": 2.5, "y": 18.0, "f": 7, "ph": 0, "pt": -1, "pr": 0, "px": 0,
+			"py": 0})
+	# AI 를 방장 쪽에서 굴린다 (1번 쪽 AI 는 방장 메시지로만 움직인다)
+	var frames := 0
+	while frames < 30 * 90 and not matches[0].ended:
+		for m: Node in matches:
+			m.tick(1.0 / 30.0)
+		if frames % 15 == 0:  # 사람 둘 다 살아 있다는 상태 (안 그러면 15초 뒤 끊김으로 탈락)
+			for m: Node in matches:
+				m.feeds[0].push({"k": "s", "x": 2.5, "y": 18.0, "f": 7, "ph": 0, "pt": -1, "pr": 0, "px": 0,
+						"py": 0})
+		await get_tree().process_frame
+		frames += 1
+	var f_on_1: Feed = matches[1].feeds[1]
+	_check("online pair: rival state arrived (floors %d)" % f_on_1.floors, f_on_1.floors == 7)
+	var ai_h: Feed = matches[0].feeds[2]
+	var ai_f: Feed = matches[1].feeds[2]
+	_check("online pair: AI mirror on follower (host placed %d, follower sees %d, rejected %d %s)"
+			% [ai_h.placed, ai_f.placed, onlines[1].verify.rejected, str(onlines[1].verify.log)],
+			ai_h.placed > 5 and absi(ai_h.placed - ai_f.placed) <= 1 and onlines[1].verify.rejected == 0)
+	# 1번이 가짜 방해 줄을 보낸다 → 0번이 버린다
+	var before: int = matches[0].pending_rows(0)
+	matches[1].feeds[0].push({"k": "atk", "to": "u-a", "n": 4, "h": 1})
+	for i in 20:
+		await get_tree().process_frame
+	_check("online pair: fake attack dropped by receiver", matches[0].pending_rows(0) == before
+			and onlines[0].verify.rejected >= 1)
+	# 방장이 끝낸다 → 1번도 같은 순위로 끝
+	matches[0].report_death(0)
+	for i in 30:
+		await get_tree().process_frame
+	var r0: Dictionary = onlines[0].votes()
+	var r1: Dictionary = onlines[1].votes()
+	_check("online pair: host death ranked on follower (%s / %s)" % [str(r0), str(r1)],
+			int(r0["u-a"]) == int(r1["u-a"]) and int(r1["u-a"]) > 0)
+	matches[0].finish_local()
+	for i in 30:
+		await get_tree().process_frame
+	_check("online pair: follower ended by host 'end'", matches[1].ended)
+	var same := true
+	for k in 4:
+		if matches[0].feeds[k].rank != _feed_by(matches[1], matches[0].feeds[k].id).rank:
+			same = false
+	_check("online pair: same final ranks on both", same)
+	for o: Node in onlines:
+		o.leave()
+		o.queue_free()
+	for m: Node in matches:
+		m.queue_free()
+	await get_tree().process_frame
+
+
+func _feed_by(m: Node, id: String) -> Feed:
+	for f: Feed in m.feeds:
+		if f.id == id:
+			return f
+	return null
