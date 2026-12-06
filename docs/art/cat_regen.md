@@ -1,0 +1,45 @@
+# 냥이 그림 검토 · 재생성 방법
+
+| 항목 | 값 |
+|---|---|
+| 최종 수정일 | 2026-12-06 |
+| 게임 버전 | 0.1.0 |
+| 검토 페이지 | 클로드 아티팩트 "캣트리스 냥이 그림 검토" https://claude.ai/artifact/7dh6atDbFF4GhdUqpjR3Hp (원더 전용, slug `35b65161-3be9-4bd1-91b4-35e0011ade57`) |
+| 페이지 만들기 | `python tools/cat_review.py build` → `.tmp_shots/cat_review/` (index.html · data.json · img/*.webp 200장), 페이지 원본 `tools/cat_review_page.html` |
+| 재생성 목록 | `python tools/cat_review.py regen docs/art/cat_review/marks.json` → `docs/art/cat_review/regen_plan.md` · `regen_jobs.json` |
+
+## 1. 검토 페이지
+
+게임이 쓰는 냥이 그림 **50종 × 4단계 = 200장**(`shared/assets/cats/charNN_t0~t3.png`)을 그대로 보여 준다. 잠금·사망용 회색 그림(`gray/`)은 이 그림에서 자동으로 만들어지므로 따로 검토하지 않는다. 냥이는 프레임 애니메이션이 없고(움직임은 코드 변형) 단계 그림 4장이 전부다.
+
+- 거르기: 출시 순위(1순위 20 · 2순위 26 · 3순위 4 · 전체), 상태(안 본 것 · 잘못 · 괜찮음).
+- 그림을 누르면 크게 열린다. 잘못된 자리를 누르면 번호 핀이 찍히고(그림 안 비율 좌표 x·y 0~1) 번호마다 메모를 적는다. 그림 전체 메모, `괜찮음`/`잘못됨`, `이전 단계 겹쳐 보기`(앞 단계를 색을 돌려 반투명하게 겹친다 — 단계 사이에 몸이 달라진 곳을 찾기 쉽다)가 있다.
+- 저장: 아티팩트 데이터베이스 `marks/<charNN>-t<단계 0~3>` 문서 하나가 그림 하나다. `{char, stage(0~3), status: ok|bad, pins: [{x, y, note}], note, at}`. 저장소에 닿지 않으면 그 기기 브라우저에만 남고, 아래 `표시한 내용 전부 복사` 버튼으로 같은 JSON 을 얻는다.
+- 체크 결과 읽기: 클로드가 아티팩트 db 의 `marks` 모음을 내려받아 `docs/art/cat_review/marks.json` 에 저장하고 `regen` 을 돌린다.
+
+## 2. 냥이별로 그림이 만들어진 길
+
+고치는 자리가 냥이마다 다르다. `regen_jobs.json` 의 `pipe`·`fix_target`·`rebuild` 가 이 표를 따른다.
+
+| pipe | 냥이 | 그림의 원본 | 게임 그림 만들기 | 잘못을 고치는 곳 |
+|---|---|---|---|---|
+| `base` | 01~06 (크림·까망·치즈·잠꾸러기·마법사·회색) | 컨셉 시트 `리소스/CATTRIS_Char_Sheet.png` (원화가 손그림) | t0 = 시트 완성본, t1~t3 = t0 + 소품 레이어 `shared/assets/cats/parts/charNN/` → `python tools/base_stages.py` | 1단계면 t0 그림, 2~4단계면 그 단계 소품 레이어(`layout.json` 의 단계) |
+| `parts` | 1순위 드라이브 14종 (08·10·11·13·17·22·24·26·27·28·33·34·38·44) | 드라이브 확정 그림 (07~16 은 `리소스/drive_chars/alt/`, 17~ 은 `리소스/drive_chars/`) | t0 = 원본 1단계, t1~t3 = t0 + `리소스/drive_chars/stage_parts/charNN_part1~3.png` → `python tools/stage_parts.py NN` | 1단계면 원본 1단계(→ `import_drive_cats.py NN` 뒤 `stage_parts.py NN`), 2~4단계면 그 단계 파츠 png |
+| `drive` | 그 밖의 드라이브 30종 (2·3순위, 07~50 중) | 같은 드라이브 확정 그림, 한 장에 4단계 | `python tools/import_drive_cats.py NN` (배경 지우고 캔버스 맞춤) | 그 단계 그림 자체 (원본 시트의 그 칸) |
+
+파츠를 오려 낸 방법·알려진 차이(앞발 덮기, 24 붕대, 34 기사 등)는 [../content/drive_cats.md](../content/drive_cats.md) "단계 파츠" 절.
+
+## 3. 재생성 순서 (원더가 체크를 마치고 진행을 말한 뒤)
+
+1. `marks.json` 저장 → `python tools/cat_review.py regen docs/art/cat_review/marks.json`. `regen_plan.md` 를 원더에게 보여 주고 장수·크레딧을 알린다.
+2. 그림마다 힉스필드 편집(기본 `gpt_image_2_5`, quality medium, 1:1 — 단계 파츠를 만들 때와 같은 설정, 장당 0.5크레딧 기록)에 **참조 그림 두 장**을 넣는다: 잘못된 게임 그림(`game_image`)과 그 냥이 1단계 몸(`body_ref`, 몸·얼굴을 1단계와 맞추기 위해). 프롬프트는 `regen_jobs.json` 의 `prompt`(잘못된 곳 메모를 영어로 다듬어 넣는다). 생성 전에 `balance` 와 `get_cost` 로 총비용을 확인한다.
+3. 결과를 내려받아 직접 열어 보고, pipe 에 맞게 넣는다:
+   - `drive`: 고친 단계 그림을 원본 크기·자리에 맞춰 원본 시트의 그 칸에 넣거나(원본은 바꾸기 전 사본을 `리소스/drive_chars/_before_regen/` 에 둔다) 캔버스 422×437 그림으로 바로 `charNN_tT.png` 에 넣고 `gray/` 를 `import_gen_cats.grayscale` 로 다시 만든다.
+   - `parts`: 2~4단계는 파츠만 남긴 그림(마젠타 지우기 프롬프트, drive_cats.md 의 틀)을 다시 뽑아 `stage_parts/charNN_partK.png` 를 바꾸고 `stage_parts.py NN`. 1단계를 고치면 2~4단계가 모두 그 몸을 쓰므로 4장 모두 다시 확인한다.
+   - `base`: 소품 레이어 png 를 고치고 `base_stages.py`. 레이어 자리(`layout.json`·`cat_layouts.gd`)를 건드렸으면 두 곳 모두.
+4. `--import` → `.import` 의 `mipmaps/generate=true` 확인, `python tools/cat_review.py build` 로 검토 페이지를 다시 올려 원더가 같은 자리를 다시 본다(고친 그림의 체크는 지우지 않고 `status` 를 다시 보게 둔다).
+5. 이 문서와 drive_cats.md 에 생성 기록(모델·설정·프롬프트·쓴 크레딧·job id)을 남긴다.
+
+## 4. 기록
+
+- 2026-12-06: 검토 페이지 처음 만듦(200장). 체크 대기.

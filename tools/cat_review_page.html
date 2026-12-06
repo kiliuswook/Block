@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>냥이 그림 검토</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 작업 책상 위 검수지 — 짧고 친절하게, 존댓말
+   IDEA: 장난감 블록 게임의 캐릭터 카드 도감에 빨간 펜으로 표시하는 교정지
+   PICTURE: 냥이 4단계 카드 그 자체, 누르면 크게 펼쳐 손가락으로 핀을 꽂는다
+   COLOUR and TYPE: 게임 하늘색 #95dfff 바탕, 잉크 #2c1b17, 교정 빨강 #e5483b, 확인 초록 #2f9e5b / Jua 제목 + Gowun Dodum 본문
+   LAYOUT: 위 고정 줄(진행·거르기) → 냥이 카드 목록(폰 2열 그림, 넓으면 4열) → 전체 화면 검토판 */
+:root{color-scheme:light dark;--bg:light-dark(#95dfff,#0f2a3a);--card:light-dark(#fffdf7,#1a1f26);--ink:light-dark(#2c1b17,#f3ece4);--sub:light-dark(#6b5a54,#b5a9a0);--line:light-dark(#2c1b17,#55606b);--plate:light-dark(#fff3dc,#2a2620);--red:#e5483b;--ok:#2f9e5b;--chip:light-dark(#ffffff,#26303a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.jua{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px max(4vw,12px) 10px;border-bottom:3px solid var(--line)}
+.top h1{margin:0;font-size:30px;line-height:1.05}
+.prog{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 8px;font-size:15px}
+.prog b{font-size:18px}.prog .bad b{color:var(--red)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.chip{flex:none;min-height:40px;padding:6px 14px;border-radius:999px;border:2.5px solid var(--line);background:var(--chip)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.intro{padding:14px max(4vw,12px) 0;max-width:900px;font-size:15px}
+.intro p{margin:4px 0}
+.list{display:grid;gap:14px;padding:14px max(4vw,12px) 40px;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
+.cat{background:var(--card);border:3px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 5px 0 var(--line)}
+.cat h2{margin:0;font-size:22px;line-height:1.1;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.cat h2 small{font-family:"Gowun Dodum";font-size:13px;color:var(--sub)}
+.rank{font-size:12px;padding:1px 8px;border-radius:99px;border:2px solid var(--line);font-family:"Gowun Dodum"}
+.rank.r1{background:#ffd84a;color:#2c1b17}
+.steps{font-size:13px;color:var(--sub);margin:2px 0 8px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media(max-width:520px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.th{position:relative;aspect-ratio:422/437;border-radius:12px;border:2.5px solid #d9cbb8;background:var(--plate);padding:0;overflow:hidden}
+.th img{width:100%;height:100%;object-fit:contain;display:block}
+.th .lb{position:absolute;left:5px;top:4px;font-size:12px;background:var(--card);border-radius:8px;padding:0 6px}
+.th.bad{border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
+.th.ok{border-color:var(--ok)}
+.th .st{position:absolute;right:5px;top:4px;font-size:12px;color:#fff;border-radius:8px;padding:0 6px}
+.th.bad .st{background:var(--red)}.th.ok .st{background:var(--ok)}
+.allok{margin-top:8px;min-height:40px;width:100%;border-radius:12px;border:2px dashed var(--ok);background:transparent;color:var(--ok)}
+.empty{padding:30px;text-align:center}
+/* 검토판 */
+.rv{position:fixed;inset:0;z-index:20;background:var(--card);display:none;flex-direction:column;overflow:auto}
+.rv.on{display:flex}
+.rvh{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:3px solid var(--line);position:sticky;top:0;background:var(--card);z-index:2}
+.rvh .t{flex:1;font-family:Jua;font-size:20px;line-height:1.1}
+.rvh .t small{display:block;font:13px "Gowun Dodum";color:var(--sub)}
+.ib{min-width:44px;min-height:44px;border-radius:12px;border:2.5px solid var(--line);background:var(--chip);font-size:18px}
+.stage{position:relative;width:min(100%,560px);margin:10px auto 0;aspect-ratio:422/437;background:var(--plate);border-radius:16px;border:2.5px solid #d9cbb8;touch-action:manipulation;overflow:hidden}
+.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.stage .ghost{opacity:.45;filter:hue-rotate(160deg)}
+.pin{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:var(--red);color:#fff;border:3px solid #fff;box-shadow:0 0 0 2px var(--red);display:grid;place-items:center;font-size:14px;font-weight:700;pointer-events:none}
+.hint{text-align:center;font-size:14px;color:var(--sub);margin:6px 12px}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:6px 12px}
+.big{min-height:48px;padding:8px 18px;border-radius:14px;border:3px solid var(--line);background:var(--chip);font-family:Jua;font-size:18px}
+.big.okb[aria-pressed=true]{background:var(--ok);color:#fff}
+.big.badb[aria-pressed=true]{background:var(--red);color:#fff}
+.tog{font-size:15px;min-height:44px;padding:6px 12px;border-radius:12px;border:2px solid var(--line);background:transparent}
+.tog[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.notes{width:min(100%,560px);margin:4px auto 30px;padding:0 12px}
+.note{display:flex;gap:8px;align-items:flex-start;margin:8px 0}
+.note .n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:700;margin-top:6px}
+textarea{flex:1;font:16px "Gowun Dodum",sans-serif;min-height:46px;border-radius:10px;border:2px solid #cdbfae;padding:8px;background:var(--plate);color:var(--ink);resize:vertical}
+.x{flex:none;min-width:44px;min-height:44px;border-radius:10px;border:2px solid #cdbfae;background:transparent}
+.saved{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:6px 14px;border-radius:99px;font-size:14px;opacity:0;transition:opacity .3s;z-index:30}
+.saved.on{opacity:1}
+.foot{padding:0 max(4vw,12px) 30px;font-size:14px;color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.saved{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>냥이 그림 검토</h1>
+  <div class="prog"><span>검토 <b id="nDone">0</b> / <b id="nAll">0</b>장</span><span class="bad">잘못 <b id="nBad">0</b>장</span><span id="conn">불러오는 중…</span></div>
+  <div class="chips" id="fRank"></div>
+  <div class="chips" id="fState" style="margin-top:6px"></div>
+</header>
+<section class="intro">
+  <p>게임에 들어가는 냥이 그림을 1단계부터 4단계까지 전부 모았습니다. 그림을 누르면 크게 열립니다.</p>
+  <p>잘못된 곳을 손가락으로 누르면 빨간 번호가 찍히고, 번호마다 무엇이 잘못됐는지 적을 수 있습니다. 괜찮은 그림은 <b>괜찮음</b>만 눌러 주세요. 적은 내용은 바로 저장되고, 저는 이 표시를 읽어 고칠 그림 목록을 만듭니다.</p>
+</section>
+<main class="list" id="list"><p class="empty">그림을 불러오는 중입니다…</p></main>
+<div class="foot"><button class="tog" id="copyAll">표시한 내용 전부 복사</button> <span id="copyMsg"></span></div>
+
+<div class="rv" id="rv" role="dialog" aria-modal="true" aria-labelledby="rvT">
+  <div class="rvh">
+    <button class="ib" id="rvClose" aria-label="닫기">✕</button>
+    <div class="t" id="rvT"></div>
+    <button class="ib" id="rvPrev" aria-label="이전 그림">◀</button>
+    <button class="ib" id="rvNext" aria-label="다음 그림">▶</button>
+  </div>
+  <div class="stage" id="stage"><img id="rvImg" alt=""><img id="rvGhost" class="ghost" alt="" hidden></div>
+  <p class="hint">잘못된 자리를 누르면 번호가 찍힙니다</p>
+  <div class="row">
+    <button class="big okb" id="bOk" aria-pressed="false">괜찮음</button>
+    <button class="big badb" id="bBad" aria-pressed="false">잘못됨</button>
+    <button class="tog" id="bGhost" aria-pressed="false">이전 단계 겹쳐 보기</button>
+  </div>
+  <div class="notes">
+    <div class="note"><span class="n" style="background:var(--ink);color:var(--card)">전</span><textarea id="rvNote" placeholder="그림 전체에 대한 메모 (예: 얼굴이 1단계와 달라요)"></textarea></div>
+    <div id="pinList"></div>
+  </div>
+</div>
+<div class="saved" id="saved">저장했습니다</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STAGE=['1단계','2단계','3단계','4단계'];
+const RANKS=[['1','출시 1순위 (20)'],['2','2순위 (26)'],['3','3순위 (4)'],['all','전체 50종']];
+const STATES=[['all','모두'],['todo','아직 안 본 것'],['bad','잘못'],['ok','괜찮음']];
+let cats=[],marks={},fRank='1',fState='all',db=null,cur=null,order=[];
+const LS='cattris-cat-review-v1';
+const key=(c,t)=>c+'-t'+t;
+function loadLocal(){try{const m=JSON.parse(localStorage.getItem(LS)||'{}');if(m&&typeof m==='object')marks=m}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(marks))}catch(e){}}
+const chains={};
+function persist(k){
+  saveLocal();
+  if(!db)return;
+  const m=marks[k];
+  chains[k]=(chains[k]||Promise.resolve()).then(()=>m?db.doc('marks/'+k).set(m):db.doc('marks/'+k).delete())
+    .then(flash).catch(e=>{$('conn').textContent='저장 실패: 이 기기에만 남아 있습니다'});
+}
+let ft;function flash(){const s=$('saved');s.classList.add('on');clearTimeout(ft);ft=setTimeout(()=>s.classList.remove('on'),900)}
+function mark(c,t){return marks[key(c,t)]||null}
+function setMark(c,t,fn){
+  const k=key(c,t);const m=Object.assign({char:c,stage:t,status:'',pins:[],note:''},marks[k]||{});
+  m.pins=(m.pins||[]).map(p=>Object.assign({},p));fn(m);m.at=new Date().toISOString();
+  if(!m.status&&!m.pins.length&&!m.note)delete marks[k];else marks[k]=m;
+  persist(k);
+}
+function chips(el,list,val,on){
+  el.innerHTML=list.map(([v,l])=>`<button class="chip" data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('');
+  el.onclick=e=>{const b=e.target.closest('.chip');if(b){on(b.dataset.v);chips(el,list,b.dataset.v,on)}};
+}
+function stateOf(c,t){const m=mark(c,t);return m?m.status:''}
+function visible(){
+  const out=[];
+  for(const c of cats){
+    if(fRank!=='all'&&String(c.rank)!==fRank)continue;
+    const ts=[0,1,2,3].filter(t=>{const s=stateOf(c.char,t);return fState==='all'||(fState==='todo'?!s:s===fState)});
+    if(ts.length)out.push([c,ts]);
+  }
+  return out;
+}
+function counts(){
+  const pool=cats.filter(c=>fRank==='all'||String(c.rank)===fRank);
+  let d=0,b=0;for(const c of pool)for(let t=0;t<4;t++){const s=stateOf(c.char,t);if(s)d++;if(s==='bad')b++}
+  $('nAll').textContent=pool.length*4;$('nDone').textContent=d;$('nBad').textContent=b;
+}
+function render(){
+  counts();
+  const v=visible();order=[];
+  if(!v.length){$('list').innerHTML='<p class="empty">이 조건에 맞는 그림이 없습니다.</p>';return}
+  $('list').innerHTML=v.map(([c,ts])=>{
+    const th=ts.map(t=>{order.push([c.char,t]);const m=mark(c.char,t),s=m?m.status:'';
+      const lab=s==='bad'?('잘못'+(m.pins.length?' '+m.pins.length:'')):s==='ok'?'괜찮음':'';
+      return `<button class="th ${s}" data-c="${c.char}" data-t="${t}" aria-label="${esc(c.ko)} ${STAGE[t]}"><img loading="lazy" src="img/${c.char}_t${t}.webp" alt=""><span class="lb">${STAGE[t]}</span>${lab?`<span class="st">${lab}</span>`:''}</button>`}).join('');
+    const allDone=[0,1,2,3].every(t=>stateOf(c.char,t));
+    return `<article class="cat"><h2>${String(c.n).padStart(2,'0')} ${esc(c.ko)} <small>${esc(c.en)}</small><span class="rank r${c.rank}">${c.rank}순위</span></h2>
+      <div class="steps">${esc(c.stages)}</div><div class="grid4">${th}</div>
+      ${allDone?'':`<button class="allok" data-all="${c.char}">아직 안 본 단계 모두 괜찮음</button>`}</article>`}).join('');
+}
+$('list').onclick=e=>{
+  const a=e.target.closest('[data-all]');
+  if(a){for(let t=0;t<4;t++)if(!stateOf(a.dataset.all,t))setMark(a.dataset.all,t,m=>m.status='ok');render();return}
+  const b=e.target.closest('.th');if(b)openRv(b.dataset.c,+b.dataset.t);
+};
+function catOf(ch){return cats.find(c=>c.char===ch)}
+function openRv(ch,t){cur=[ch,t];$('rv').classList.add('on');document.body.style.overflow='hidden';drawRv()}
+function closeRv(){$('rv').classList.remove('on');document.body.style.overflow='';const c=cur;cur=null;render();
+  const el=c&&document.querySelector(`.th[data-c="${c[0]}"][data-t="${c[1]}"]`);if(el)el.focus()}
+function drawRv(){
+  const [ch,t]=cur,c=catOf(ch),m=mark(ch,t)||{status:'',pins:[],note:''};
+  $('rvT').innerHTML=`${String(c.n).padStart(2,'0')} ${esc(c.ko)} · ${STAGE[t]}<small>${esc(c.stages)}</small>`;
+  $('rvImg').src=`img/${ch}_t${t}.webp`;
+  const g=$('bGhost'),on=g.getAttribute('aria-pressed')==='true'&&t>0;g.disabled=t===0;
+  $('rvGhost').hidden=!on;if(on)$('rvGhost').src=`img/${ch}_t${t-1}.webp`;
+  $('bOk').setAttribute('aria-pressed',m.status==='ok');$('bBad').setAttribute('aria-pressed',m.status==='bad');
+  if(document.activeElement!==$('rvNote'))$('rvNote').value=m.note||'';
+  const st=$('stage');st.querySelectorAll('.pin').forEach(p=>p.remove());
+  m.pins.forEach((p,i)=>{const d=document.createElement('div');d.className='pin';d.style.left=(p.x*100)+'%';d.style.top=(p.y*100)+'%';d.textContent=i+1;st.appendChild(d)});
+  $('pinList').innerHTML=m.pins.map((p,i)=>`<div class="note"><span class="n">${i+1}</span><textarea data-i="${i}" placeholder="${i+1}번 자리에 무엇이 잘못됐나요?">${esc(p.note)}</textarea><button class="x" data-del="${i}" aria-label="${i+1}번 지우기">✕</button></div>`).join('');
+  const k=order.findIndex(([a,b])=>a===ch&&b===t);$('rvPrev').disabled=k<=0;$('rvNext').disabled=k<0||k>=order.length-1;
+}
+$('stage').onclick=e=>{
+  const r=$('stage').getBoundingClientRect();const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  if(x<0||x>1||y<0||y>1)return;
+  setMark(cur[0],cur[1],m=>{m.pins.push({x:+x.toFixed(3),y:+y.toFixed(3),note:''});m.status='bad'});drawRv();
+  const ta=$('pinList').querySelectorAll('textarea');if(ta.length)ta[ta.length-1].focus();
+};
+$('pinList').addEventListener('change',e=>{const i=e.target.dataset.i;if(i==null)return;setMark(cur[0],cur[1],m=>{if(m.pins[i])m.pins[i].note=e.target.value.trim()})});
+$('pinList').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;
+  setMark(cur[0],cur[1],m=>{m.pins.splice(+d.dataset.del,1)});drawRv()});
+$('rvNote').addEventListener('change',e=>setMark(cur[0],cur[1],m=>{m.note=e.target.value.trim();if(m.note&&!m.status)m.status='bad'}));
+$('bOk').onclick=()=>{setMark(cur[0],cur[1],m=>m.status=m.status==='ok'?'':'ok');drawRv()};
+$('bBad').onclick=()=>{setMark(cur[0],cur[1],m=>m.status=m.status==='bad'?'':'bad');drawRv()};
+$('bGhost').onclick=e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');drawRv()};
+function step(d){document.activeElement?.blur?.();const k=order.findIndex(([a,b])=>a===cur[0]&&b===cur[1]);const n=order[k+d];if(n){cur=n;drawRv();$('rv').scrollTop=0}}
+$('rvPrev').onclick=()=>step(-1);$('rvNext').onclick=()=>step(1);$('rvClose').onclick=closeRv;
+document.addEventListener('keydown',e=>{if(!cur||e.target.tagName==='TEXTAREA')return;
+  if(e.key==='Escape')closeRv();if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
+$('copyAll').onclick=async()=>{const all=Object.values(marks).filter(m=>m.status);
+  try{await navigator.clipboard.writeText(JSON.stringify(all));$('copyMsg').textContent=all.length+'장 복사했습니다. 대화창에 붙여 주셔도 됩니다.'}
+  catch(e){$('copyMsg').textContent='복사가 막혔습니다'}};
+chips($('fRank'),RANKS,fRank,v=>{fRank=v;render()});
+chips($('fState'),STATES,fState,v=>{fState=v;render()});
+loadLocal();
+fetch('data.json').then(r=>r.json()).then(d=>{cats=d;render()}).catch(()=>{$('list').innerHTML='<p class="empty">그림 목록을 불러오지 못했습니다.</p>'});
+(async()=>{
+  const timer=setTimeout(()=>{$('conn').textContent='저장소에 닿지 않아 이 기기에만 저장합니다'},10000);
+  try{
+    const c=window.claude;db=c&&c.use?await c.use('db'):null;
+    if(!db){clearTimeout(timer);$('conn').textContent='이 기기에만 저장합니다';return}
+    db.collection('marks').onSnapshot(s=>{
+      if(!s.metadata.fromCache){clearTimeout(timer);$('conn').textContent='자동 저장 중'}
+      const fresh={};s.docs.forEach(d=>{const v=d.data();if(v&&v.char!=null)fresh[d.id]=v});
+      for(const k in marks)if(!(k in fresh)&&marks[k].status){persist(k)}
+      Object.assign(marks,fresh);saveLocal();
+      if(cur){if(!document.activeElement||document.activeElement.tagName!=='TEXTAREA')drawRv()}else if(cats.length)render();
+    },()=>{clearTimeout(timer);$('conn').textContent='이 기기에만 저장합니다';db=null});
+  }catch(e){clearTimeout(timer);$('conn').textContent='이 기기에만 저장합니다'}
+})();
+}
+</script>
+</body>
+</html>
