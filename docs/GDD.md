@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-05 |
+| 최종 수정일 | 2026-12-06 |
 | 게임 버전 | 0.1.0 (`project.godot` `config/version`) |
 | 기준 브랜치 / 커밋 | `main` / `e59c1c8` |
 | 엔진 | Godot 4.6 (2D, `config/features` = 4.6 / Forward Plus, 모바일은 `gl_compatibility`) |
@@ -672,6 +672,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 캡슐 뽑기 | [`systems/gacha.md`](systems/gacha.md) | 기계·연출 작성 (규칙은 GDD 4.3~4.5) |
 | 모바일 BM (광고·결제·VIP) | [`systems/bm.md`](systems/bm.md) | 작성 |
 | 스토어 출시 (구글 플레이·App Store) | [`systems/store_release.md`](systems/store_release.md) | 작성 |
+| PC용 Google Play Games (같은 안드로이드 앱을 윈도우 PC 에서) | [`systems/play_pc.md`](systems/play_pc.md) | 작성 |
 | 계정 레벨 | `systems/account_level.md` | 미작성 |
 | 랭킹·주간 보상 화면 | [`systems/ranking.md`](systems/ranking.md) | 작성 (2026-12-04, 리플레이는 미작성) |
 | 업적 (연계·보상) | [`systems/achievements.md`](systems/achievements.md) | 작성 |

@@ -60,7 +60,7 @@ window/size/viewport_height.mobile=1920
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/admob/plugin.cfg", "res://addons/GodotGooglePlayBilling/plugin.cfg")
+enabled=PackedStringArray("res://addons/admob/plugin.cfg", "res://addons/GodotGooglePlayBilling/plugin.cfg", "res://addons/cattris_android/plugin.cfg")
 
 [gui]
 

@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-05 |
+| 최종 수정일 | 2026-12-06 |
 | 게임 버전 | 0.1.0 (빌드 2) |
 | 상태 | 플레이: 앱 생성, 결제 상품 8개 활성화, 스토어 글·스크린샷·그래픽·카테고리·앱 콘텐츠 선언·콘텐츠 등급 입력, 공개 테스트 0.1.0 (2)(한국) **2026-12-05 Google 검토 제출**(보통 7일 안). iOS: ASC 앱 캣트리스(6843327708), TestFlight 0.1.0 (4) 내부 테스트 배포(2026-12-05) |
 
@@ -27,6 +27,7 @@
 - 명령: `godot --headless --path dev --export-release "PlayStore" build/play/cattris.aab`
 - 버전: `export_presets.cfg` 의 `version/code`·`version/name` (두 안드로이드 프리셋 모두). 올릴 때마다 `version/code` 를 1 올린다.
 - 안드로이드 프리셋은 `addons/admob/ios/*` 를 뺀다(12MB, iOS 전용).
+- CPU: `arm64-v8a` + `x86_64`(2026-12-06, PC용 Google Play Games 대응 — [play_pc.md](play_pc.md)). AAB 약 164MB, 휴대전화 다운로드 크기는 그대로. 매니페스트 보강(터치스크린 선택)은 편집기 플러그인 `addons/cattris_android/`.
 - 출시(릴리스) 안드로이드·iOS 빌드에는 DEV 치트 패널이 없다(`title.gd._build_dev_panel()`). 웹 릴리스 빌드는 그대로다.
 - 0.1.0 (2): 아이콘을 넣어 다시 빌드, 공개 테스트 초안을 코드 2 로 바꿈(결과 `../release/cattris-0.1.0+2.aab`).
 - 첫 빌드(0.1.0, 코드 1): 134MB AAB. 실제 AdMob 앱 ID가 매니페스트에 들어가고, 디버그 빌드에서 구글 테스트 보상형 광고가 불러와지는 것을 에뮬레이터(`nyam_voice`)에서 확인했다.
@@ -82,7 +83,7 @@
 - 공개 테스트 국가: 대한민국 1개. 공개 테스트 국가는 프로덕션 트랙의 국가 설정과 같이 간다(프로덕션에 국가만 넣고 출시는 없다).
 - 출시 노트(ko-KR): "캣트리스 첫 공개 테스트 버전이에요. 블록을 밟고 구덩이를 탈출하는 큐브 냥이를 만나 보세요!"
 - 2026-12-05 게시 개요에서 변경사항 11개를 검토 제출했고 같은 날 게시됐다. 그런데 공개 테스트 트랙이 '일시중지' 상태라 테스터가 받을 수 없었다 → 같은 날 트랙 재개 + 의견 채널 contact@wonderwheel.co.kr 로 두 번째 검토 제출. 통과하면 참여 링크 https://play.google.com/apps/testing/com.wonderwheel.cattris (테스터 수 무제한).
-- 첫 제출(11개)도 고급 설정의 PC용 Google Play Games 폼 팩터는 기본값(선택) 그대로.
+- 첫 제출(11개)도 고급 설정의 PC용 Google Play Games 폼 팩터는 기본값(선택) 그대로. PC 대응 빌드는 코드 3 부터 — [play_pc.md](play_pc.md).
 
 ## 6. iOS (App Store)
 

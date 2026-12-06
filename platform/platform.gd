@@ -23,7 +23,7 @@ func _ready() -> void:
 	impl = load(path).new() if path != "" and ResourceLoader.exists(path) \
 			else PlatformBase.new()
 	impl.setup()
-	print("[Platform] ", impl.platform_name())
+	print("[Platform] ", impl.platform_name(), " (Play PC)" if is_play_pc() else "")
 	# 스팀 페르소나 같은 계정 이름이 있으면 그걸 내 이름으로 삼는다
 	# (autoload 순서상 GameState._ready 때는 아직 스팀이 안 떠 있다).
 	GameState.adopt_platform_name()
@@ -65,6 +65,21 @@ func _forced(flag: String) -> bool:
 
 func platform_name() -> String:
 	return impl.platform_name()
+
+
+var _play_pc := -1
+
+## PC용 Google Play Games(윈도우에서 돌아가는 안드로이드 앱)인가 — docs/systems/play_pc.md.
+## 안드로이드 PackageManager 의 HPE_EXPERIENCE 기능으로 판단한다(구글 공식 방법).
+func is_play_pc() -> bool:
+	if _play_pc < 0:
+		_play_pc = 0
+		if OS.get_name() == "Android" and Engine.has_singleton("AndroidRuntime"):
+			var act: Object = Engine.get_singleton("AndroidRuntime").getActivity()
+			if act != null and act.getPackageManager().hasSystemFeature(
+					"com.google.android.play.feature.HPE_EXPERIENCE"):
+				_play_pc = 1
+	return _play_pc == 1
 
 
 func unlock_achievement(id: String) -> void:
