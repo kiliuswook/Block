@@ -1,0 +1,198 @@
+{
+ "date": "2026-12-06",
+ "note": "투명 배경 묶음(채택). fit.py 정합 → comp.py 로 stage_parts 에 넣음",
+ "job_ids": [
+  "2794880a-a4b9-4e66-b45a-87c606e44720",
+  "77faa74c-9590-47e3-8030-e55678a952fd",
+  "ee81b363-cb76-41ee-b8e5-02bb1346b8e4",
+  "fd1c9652-1185-4d98-9a6f-8cc30322f9a3",
+  "bc5874e3-1dfb-4fab-b4f4-a19f89d5bf97",
+  "f5584384-00fd-47f4-9b50-cbd40b961d9c",
+  "a599c8a2-0fe2-4cb4-b90c-4e51bb4e188f",
+  "9e6c737c-54b6-483d-9761-dd88b02564a3",
+  "ab4bfafb-93c6-49d5-bc7e-f0f47d3df850",
+  "e28eb4cb-94f8-46c3-82a9-57be32d61708"
+ ],
+ "requests": [
+  {
+   "index": 0,
+   "params": {
+    "model": "gpt_image_2_5",
+    "background": "transparent",
+    "prompt": "Edit this image: keep ONLY the teal electric guitar with its black neck, headstock and strap, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's round white front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, the same style and colors as now. Remove everything else - the cat's body, head, face, ears, front paws, tail, other accessories and the white background - leaving a fully transparent background. No shadow, no glow, no halo, no blur around it. Do not move, resize or redesign it.",
+    "medias": [
+     {
+      "role": "image_references",
+      "value": "(게임 t3 그림 흰 바탕 1024)"
+     }
+    ],
+    "aspect_ratio": "1:1",
+    "quality": "medium",
+    "resolution": "1k",
+    "use_unlim": false
+   }
+  },
+  {
+   "index": 1,
+   "params": {
+    "model": "gpt_image_2_5",
+    "background": "transparent",
+    "prompt": "Edit this image: keep ONLY the white bandage strips wrapped across the cat's chest and belly (not the bandage on the head, not the tail), at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's round white front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, the same style and colors as now. Remove everything else - the cat's body, head, face, ears, front paws, tail, other accessories and the white background - leaving a fully transparent background. No shadow, no glow, no halo, no blur around it. Do not move, resize or redesign it.",
+    "medias": [
+     {
+      "role": "image_references",
+      "value": "(게임 t3 그림 흰 바탕 1024)"
+     }
+    ],
+    "aspect_ratio": "1:1",
+    "quality": "medium",
+    "resolution": "1k",
+    "use_unlim": false
+   }
+  },
+  {
+   "index": 2,
+   "params": {
+    "model": "gpt_image_2_5",
+    "background": "transparent",
+    "prompt": "Edit this image: keep ONLY the terracotta flower pot with the white daisy and green leaves, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's round white front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, the same style and colors as now. Remove everything else - the cat's body, head, face, ears, front paws, tail, other accessories and the white background - leaving a fully transparent background. No shadow, no glow, no halo, no blur around it. Do not move, resize or redesign it.",
+    "medias": [
+     {
+      "role": "image_references",
+      "value": "(게임 t3 그림 흰 바탕 1024)"
+     }
+    ],
+    "aspect_ratio": "1:1",
+    "quality": "medium",
+    "resolution": "1k",
+    "use_unlim": false
+   }
+  },
+  {
+   "index": 3,
+   "params": {
+    "model": "gpt_image_2_5",
+    "background": "transparent",
+    "prompt": "Edit this image: keep ONLY the dark navy screen device with the cyan heart and two yellow buttons, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's round white front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, the same style and colors as now. Remove everything else - the cat's body, head, face, ears, front paws, tail, other accessories and the white background - leaving a fully transparent background. No shadow, no glow, no halo, no blur around it. Do not move, resize or redesign it.",
+    "medias": [
+     {
+      "role": "image_references",
+      "value": "(게임 t3 그림 흰 바탕 1024)"
+     }
+    ],
+    "aspect_ratio": "1:1",
+    "quality": "medium",
+    "resolution": "1k",
+    "use_unlim": false
+   }
+  },
+  {
+   "index": 4,
+   "params": {
+    "model": "gpt_image_2_5",
+    "background": "transparent",
+    "prompt": "Edit this image: keep ONLY the black and crimson vampire cape with its high collar and the round red brooch at the neck (not the bat headband), at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's round white front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, the same style and colors as now. Remove everything else - the cat's body, head, face, ears, front paws, tail, other accessories and the white background - leaving a fully transparent background. No shadow, no glow, no halo, no blur around it. Do not move, resize or redesign it.",
+    "medias": [
+     {
+      "role": "image_references",
+      "value": "(게임 t3 그림 흰 바탕 1024)"
+     }
+    ],
+    "aspect_ratio": "1:1",
+    "quality": "medium",
+    "resolution": "1k",
+    "use_unlim": false
+   }
+  },
+  {
+   "index": 5,
+   "params": {
+    "model": "gpt_image_2_5",
+    "background": "transparent",
+    "prompt": "Edit this image: keep ONLY the wooden bath bucket with light blue water and the wooden ladle, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's round white front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, the same style and colors as now. Remove everything else - the cat's body, head, face, ears, front paws, tail, other accessories and the white background - leaving a fully transparent background. No shadow, no glow, no halo, no blur around it. Do not move, resize or redesign it.",
+    "medias": [
+     {
+      "role": "image_references",
+      "value": "(게임 t3 그림 흰 바탕 1024)"
+     }
+    ],
+    "aspect_ratio": "1:1",
+    "quality": "medium",
+    "resolution": "1k",
+    "use_unlim": false
+   }
+  },
+  {
+   "index": 6,
+   "params": {
+    "model": "gpt_image_2_5",
+    "background": "transparent",
+    "prompt": "Edit this image: keep ONLY the silver knight shield with the blue paw print and grey rivets, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's round white front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, the same style and colors as now. Remove everything else - the cat's body, head, face, ears, front paws, tail, other accessories and the white background - leaving a fully transparent background. No shadow, no glow, no halo, no blur around it. Do not move, resize or redesign it.",
+    "medias": [
+     {
+      "role": "image_references",
+      "value": "(게임 t3 그림 흰 바탕 1024)"
+     }
+    ],
+    "aspect_ratio": "1:1",
+    "quality": "medium",
+    "resolution": "1k",
+    "use_unlim": false
+   }
+  },
+  {
+   "index": 7,
+   "params": {
+    "model": "gpt_image_2_5",
+    "background": "transparent",
+    "prompt": "Edit this image: keep ONLY the red and white striped popcorn bucket full of popcorn, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's round white front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, the same style and colors as now. Remove everything else - the cat's body, head, face, ears, front paws, tail, other accessories and the white background - leaving a fully transparent background. No shadow, no glow, no halo, no blur around it. Do not move, resize or redesign it.",
+    "medias": [
+     {
+      "role": "image_references",
+      "value": "(게임 t3 그림 흰 바탕 1024)"
+     }
+    ],
+    "aspect_ratio": "1:1",
+    "quality": "medium",
+    "resolution": "1k",
+    "use_unlim": false
+   }
+  },
+  {
+   "index": 8,
+   "params": {
+    "model": "gpt_image_2_5",
+    "background": "transparent",
+    "prompt": "Edit this image: keep ONLY the green leaf bag holding the acorn, in front of the cat's belly (not the acorn hat on the head), at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's round white front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, the same style and colors as now. Remove everything else - the cat's body, head, face, ears, front paws, tail, other accessories and the white background - leaving a fully transparent background. No shadow, no glow, no halo, no blur around it. Do not move, resize or redesign it.",
+    "medias": [
+     {
+      "role": "image_references",
+      "value": "(게임 t3 그림 흰 바탕 1024)"
+     }
+    ],
+    "aspect_ratio": "1:1",
+    "quality": "medium",
+    "resolution": "1k",
+    "use_unlim": false
+   }
+  },
+  {
+   "index": 9,
+   "params": {
+    "model": "gpt_image_2_5",
+    "background": "transparent",
+    "prompt": "Edit this image: keep ONLY the brown acorn cap hat with its stem on top of the cat's head (not the leaf bag), at exactly the same position and size. Draw it COMPLETE and solid, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, the same style and colors as now. Remove everything else - the cat's body, head, face, ears, front paws, tail, other accessories and the white background - leaving a fully transparent background. No shadow, no glow, no halo, no blur around it. Do not move, resize or redesign it.",
+    "medias": [
+     {
+      "role": "image_references",
+      "value": "(게임 t3 그림 흰 바탕 1024)"
+     }
+    ],
+    "aspect_ratio": "1:1",
+    "quality": "medium",
+    "resolution": "1k",
+    "use_unlim": false
+   }
+  }
+ ]
+}
