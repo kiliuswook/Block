@@ -103,10 +103,26 @@ func _layout_portrait() -> void:
 		_battle_well()
 
 
+## PC용 Google Play Games 가로 화면인가 — 왼쪽 내 우물 · 오른쪽 위 바 + 상대 셋 나란히 (docs/systems/play_pc.md).
+func _wide() -> bool:
+	var vp := get_viewport_rect().size
+	return vp.x > vp.y
+
+
+const WIDE_WELL_X := 110.0  # 가로: 내 우물 왼쪽 끝 (받을 방해 줄 막대가 그 왼쪽)
+const WIDE_HINT_H := 152.0  # 가로: 오른쪽 아래 조작 안내 카드 높이 (main.gd _build_key_hint)
+
+
 ## 내 우물 자리 · 카메라 배율을 정한다 (판을 열기 전에도 불린다).
 func _battle_well() -> void:
 	var vp := get_viewport_rect().size
 	var rim := UiKit.card_rim()
+	if _wide():
+		# 가로는 우물 배율·세로 자리를 보드의 가로 규칙(_fit_zoom)에 맡기고 왼쪽으로만 붙인다.
+		var zw: float = board._fit_zoom()
+		board.cam_x = (vp.x / 2.0 - WIDE_WELL_X) / zw
+		_well = Rect2(WIDE_WELL_X, 40.0, EscapeBoard.COLS * EscapeBoard.CELL * zw, vp.y - 96.0)
+		return
 	var top := _bar_rect().end.y + rim[3] + 16.0
 	var deck_top := vp.y - _deck_h
 	var left := SIDE + METER_W + 10.0
@@ -122,6 +138,9 @@ func _battle_well() -> void:
 func _bar_rect() -> Rect2:
 	var vp := get_viewport_rect().size
 	var rim := UiKit.card_rim()
+	if _wide():
+		var x := _well.end.x + EscapeBoard.FRAME_OUT + 50.0 + rim[0]
+		return Rect2(x, 12.0 + rim[1], vp.x - SIDE - rim[2] - x, BAR_H)
 	return Rect2(SIDE + rim[0], _safe.x + 12.0 + rim[1], vp.x - SIDE * 2.0 - rim[0] - rim[2], BAR_H)
 
 
@@ -137,6 +156,8 @@ func _layout_battle() -> void:
 		menu.position = Vector2(bar.position.x + 14.0, bar.get_center().y - menu.size.y / 2.0)
 	var next := $UI/NextPreview as Control
 	var nr := Rect2(bar.position.x + 130.0, bar.position.y + 14.0, 150.0, bar.size.y - 28.0)
+	if _wide() and user_hud != null:
+		user_hud.visible = false  # 가로 인게임은 Lv 카드를 늘 띄우지만 대전은 위 바가 그 몫이다
 	next.position = nr.position
 	next.size = nr.size
 	next.visible = true
@@ -154,15 +175,29 @@ func _layout_battle() -> void:
 	bhud.size = vp
 	bhud.bar = bar
 	bhud.next_rect = nr
-	bhud.row_px = EscapeBoard.CELL * board.portrait_zoom
+	bhud.row_px = EscapeBoard.CELL * (board.view_zoom if _wide() else board.portrait_zoom)
+	bhud.focus = _well.get_center() if _wide() else Vector2(-1.0, -1.0)
 	bhud.meter = Rect2(SIDE, _well.position.y, METER_W, _well.size.y - 8.0)
 	# 미니 판 셋: 블록 테(위 귀·아래 입술·옆 테)까지 넣어 서로·화면 끝·덱에 닿지 않게 쌓는다.
 	var rim := UiKit.card_rim()
 	var col_x := vp.x - SIDE - rim[2] - MINI_W
 	var col_top := bar.end.y + rim[3] + 16.0 + rim[1]
 	var pitch_pad := rim[3] + MINI_GAP + rim[1]
+	if _wide():
+		# 가로: 위 바 아래에 상대 셋을 나란히, 그 아래 조작 안내 카드.
+		var side_pad := rim[0] + MINI_GAP + rim[2]
+		var mw := (bar.size.x - side_pad * 2.0) / 3.0
+		var foot := vp.y - 24.0 - WIDE_HINT_H - 20.0 - rim[3]
+		for i in minis.size():
+			var m: Control = minis[i]
+			m.position = Vector2(bar.position.x + i * (mw + side_pad), col_top)
+			m.size = Vector2(mw, foot - col_top)
+		if key_hint != null:
+			key_hint.position = Vector2(bar.position.x, vp.y - 24.0 - WIDE_HINT_H)
 	var mh := (vp.y - _deck_h - 14.0 - rim[3] - col_top - pitch_pad * 2.0) / 3.0
 	for i in minis.size():
+		if _wide():
+			break
 		var m: Control = minis[i]
 		m.position = Vector2(col_x, col_top + i * (mh + pitch_pad))
 		m.size = Vector2(MINI_W, mh)

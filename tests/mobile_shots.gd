@@ -59,7 +59,8 @@ func _fit(sz: Vector2i) -> void:
 	var w := get_window()
 	w.borderless = true
 	w.position = Vector2i.ZERO
-	w.content_scale_size = Vector2i(1080, 1920)
+	# PC 가로(-- --mobile --play-pc, docs/systems/play_pc.md)는 1920×1080 판
+	w.content_scale_size = ScreenFit.LAND_BASE if ScreenFit.landscape else Vector2i(1080, 1920)
 	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	w.size = Vector2i(Vector2(sz) * minf(1.0, 1300.0 / maxi(sz.x, sz.y)))
 	for i in 3:

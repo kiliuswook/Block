@@ -38,6 +38,11 @@ static func _has_arg(flag: String) -> bool:
 ## stretch aspect를 expand로 둔다 — `--mobile-size=1200x1920`(태블릿)·`1080x2340`(긴 폰)
 ## 처럼 화면 비율을 주면 뷰포트가 그만큼 늘어난 모습을 데스크톱에서 볼 수 있다.
 static func apply_mobile_dev_window(win: Window) -> void:
+	if _has_arg("--play-pc"):  # PC용 Google Play Games 가로 화면 흉내 (docs/systems/play_pc.md)
+		win.content_scale_size = Vector2i(1920, 1080)
+		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		win.size = Vector2i(1280, 720)
+		return
 	win.content_scale_size = Vector2i(1080, 1920)
 	win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	var screen := Vector2(1080.0, 1920.0)

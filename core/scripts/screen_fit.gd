@@ -17,6 +17,11 @@ const MAX_INSET := 0.08
 ## 테스트용 — 0 이상이면 기기 값 대신 쓴다 (뷰포트 px, 위·아래).
 static var debug_safe := Vector2(-1.0, -1.0)
 
+## PC용 Google Play Games 가로 화면 (docs/systems/play_pc.md). 참이면 모바일 빌드도
+## 1920×1080 가로 판으로 그린다 — `Platform` 이 PC 를 알아채거나 `--play-pc` 인자로 켠다.
+const LAND_BASE := Vector2i(1920, 1080)
+static var landscape := false
+
 
 static func portrait(vp: Vector2) -> bool:
 	return vp.y > vp.x
@@ -45,6 +50,12 @@ static func safe(node: Node) -> Vector2:
 static func fit_window(win: Window) -> void:
 	var sz := Vector2(win.size)
 	if sz.x <= 0.0 or sz.y <= 0.0:
+		return
+	if landscape:  # PC 가로: 1920×1080 판, 창 비율이 달라도 빈 띠 없이 늘린다
+		if win.content_scale_size != LAND_BASE:
+			win.content_scale_size = LAND_BASE
+		if win.content_scale_aspect != Window.CONTENT_SCALE_ASPECT_EXPAND:
+			win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 		return
 	var wide := sz.x / sz.y > MAX_RATIO
 	var base := WIDE_BASE if wide else BASE

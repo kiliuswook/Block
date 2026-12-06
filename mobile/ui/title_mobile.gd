@@ -246,8 +246,14 @@ func _open_achv() -> void:
 	_achv.open()
 
 
+## PC용 Google Play Games 가로 로비인가 (docs/systems/play_pc.md).
+func _wide() -> bool:
+	return _lobby and vw > vh
+
+
+## 로비 배치인가 — 세로 화면, 또는 PC용 Google Play Games 가로 화면(docs/systems/play_pc.md).
 func _portrait() -> bool:
-	return vh > vw
+	return vh > vw or ScreenFit.landscape
 
 
 # --- 로비 자리 ----------------------------------------------------------------------
@@ -293,6 +299,10 @@ func _char_body_rect() -> Rect2:
 			r.position.x = side
 		r.position.y += rim[1]
 		r.size.y -= rim[1] + rim[3]
+		if _wide():  # 가로: 위 바 바로 아래부터 (탭 줄 자리가 없다) — 판이 낮아 미리보기가 눌리지 않게
+			var up := r.position.y - (_lobby_top() + rim[1] + 10.0)
+			r.position.y -= up
+			r.size.y += up
 	return r
 
 
@@ -317,6 +327,9 @@ func _build_toast() -> void:
 
 ## 모드 카드 얼굴 높이 — 화면이 낮으면 냥이 자리(최소 300)를 남기고 줄인다.
 func _mode_h() -> float:
+	if _wide():  # 가로: 냥이는 왼쪽에 서므로 위아래를 카드 둘이 다 쓴다
+		var r2 := _lobby_bottom() - PLAY_BOTTOM - _lobby_top() - 60.0
+		return clampf((r2 - MODE_GAP) / 2.0 - UiKit.BEVEL, MODE_H_MIN, MODE_H)
 	var room := _lobby_bottom() - PLAY_BOTTOM - _hud_bottom() - 300.0
 	return clampf((room - MODE_GAP) / 2.0 - UiKit.BEVEL, MODE_H_MIN, MODE_H)
 
@@ -328,6 +341,11 @@ func _play_rect() -> Rect2:
 		return super()
 	var w := minf(vw - 80.0, 920.0)
 	var h := _mode_h() * 2.0 + UiKit.BEVEL + MODE_GAP
+	if _wide():  # 가로: 화면 오른쪽 절반 가운데 (왼쪽 절반은 무대 냥이)
+		w = minf(vw * 0.5 - 60.0, 920.0)
+		var top := _lobby_top() + 30.0
+		var y2 := top + maxf(0.0, (_lobby_bottom() - PLAY_BOTTOM - UiKit.BEVEL - top - h) / 2.0)
+		return Rect2(vw * 0.5 + (vw * 0.5 - w) / 2.0 - 20.0, y2, w, h)
 	var y := _lobby_bottom() - PLAY_BOTTOM - UiKit.BEVEL - h
 	return Rect2((vw - w) / 2.0, y, w, h)
 
@@ -341,9 +359,16 @@ func _mode_rect(i: int) -> Rect2:
 
 ## 무대 냥이 — 업적 알약과 모드 버튼 사이, 가운데보다 조금 아래에 선다 (2026-12-03 작게).
 func _compute_layout() -> void:
-	_lobby = vh > vw
+	_lobby = vh > vw or ScreenFit.landscape
 	super()
 	if not _lobby:
+		return
+	if _wide():  # 가로: 왼쪽 절반이 무대, 냥이를 크게
+		var ltop := _hud_bottom()
+		var lbot := _lobby_bottom() - PLAY_BOTTOM
+		_cat_size = minf(420.0, (lbot - ltop) * 0.72)
+		_cat_anchor = Vector2(vw * 0.25, lbot - 40.0 - _cat_size * 0.52)
+		_stage = Rect2(0.0, ltop, vw * 0.5, lbot - ltop)
 		return
 	var top := _hud_bottom()
 	var bottom := _play_rect().position.y
@@ -359,6 +384,8 @@ func _cat_hit_rect() -> Rect2:
 	var half := _cat_size * 0.62
 	var top := maxf(_cat_anchor.y - _cat_size * 0.8, _hud_bottom())
 	var bottom := minf(_cat_anchor.y + _cat_size * 0.62, _play_rect().position.y - 6.0)
+	if _wide():
+		bottom = _cat_anchor.y + _cat_size * 0.62
 	return Rect2(_cat_anchor.x - half, top, half * 2.0, bottom - top)
 
 

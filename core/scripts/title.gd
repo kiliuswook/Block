@@ -821,7 +821,9 @@ func _build_gacha() -> void:
 		_set_gacha_tab(_gacha_tab)
 	else:
 		var row_w := SHOP_COL.x * cols + SHOP_COL_GAP * (cols - 1)
-		var s := minf(1.0, minf((vw - 72.0) / row_w, (vh - top - 40.0) / SHOP_COL.y))
+		# sa.y: PC용 Google Play Games 가로 로비는 아래 탭 바만큼 비운다(스팀·웹 가로는 0)
+		var rim_b := UiKit.card_rim()[3] if sa.y > 0.0 else 0.0
+		var s := minf(1.0, minf((vw - 72.0) / row_w, (vh - sa.y - top - 40.0 - rim_b) / SHOP_COL.y))
 		var x0 := (vw - row_w * s) / 2.0
 		for i in cols:
 			_build_gacha_col(_gacha, i,
@@ -2880,6 +2882,24 @@ func _char_detail_layout() -> Dictionary:
 	var n: int = GameState.GRADE_MAX
 	var gap := 10.0
 	var stages: Array[Rect2] = []
+	# PC용 Google Play Games 가로 로비는 탭 바 때문에 판이 낮다 — 세로처럼 미리보기 옆에 이름을 두되
+	# 단계 칸·버튼을 낮춘다 (docs/systems/play_pc.md)
+	if ScreenFit.landscape and vw > vh:
+		var inner2 := size.x - CHAR_PAD * 2.0
+		var st_h := 118.0
+		var bh := 62.0
+		var ph2 := size.y - CHAR_PAD - 14.0 - st_h - 24.0
+		var plate2 := Rect2(CHAR_PAD, CHAR_PAD, minf(ph2, inner2 * 0.48), ph2)
+		var ix2 := plate2.end.x + 26.0
+		var iw2 := size.x - CHAR_PAD - ix2
+		var keys2 := Rect2(ix2, plate2.end.y - bh, iw2, bh)
+		var star2 := Rect2(ix2, keys2.position.y - 12.0 - bh, iw2, bh)
+		var sw2 := (inner2 - gap * (n - 1)) / n
+		for i in n:
+			stages.append(Rect2(CHAR_PAD + i * (sw2 + gap), plate2.end.y + 14.0, sw2, st_h))
+		return {"plate": plate2, "stages": stages,
+				"info": Rect2(ix2, CHAR_PAD, iw2, star2.position.y - 10.0 - CHAR_PAD),
+				"star": star2, "keys": keys2}
 	if vh > vw:
 		var inner := size.x - CHAR_PAD * 2.0
 		var ph := size.y - CHAR_PAD - 16.0 - CHAR_STAGE_H_V - CHAR_STAGE_FOOT_V

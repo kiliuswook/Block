@@ -98,6 +98,8 @@ func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부
 	_card.add_child(_scroll)
 	var room := card.size.x - PAD * 2.0
 	_k = minf(room / DESIGN_W, SCALE_LIMIT)
+	if vp.x > vp.y:  # PC 가로(docs/systems/play_pc.md): 폭대로 키우면 카드 한 장이 화면을 덮는다 — 가운데 한 줄
+		_k = minf(_k, 1.0)
 	_hold = Control.new()
 	_hold.mouse_filter = Control.MOUSE_FILTER_PASS
 	_scroll.add_child(_hold)

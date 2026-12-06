@@ -176,12 +176,14 @@ func _layout() -> void:
 	if not is_instance_valid(_card):
 		return
 	var vp := get_viewport().get_visible_rect().size
+	# 세로 배치 규칙 — PC용 Google Play Games 가로 로비(ScreenFit.landscape)도 같은 규칙을 쓴다
+	var port := vp.y > vp.x or ScreenFit.landscape
 	var top := MARGIN.y + ScreenFit.safe(self).x
 	var w := minf(CARD.x, vp.x - MARGIN.x * 2.0)
 	_card.size = Vector2(w, CARD.y)
 	_card.position = Vector2(
 			vp.x - w - MARGIN.x if align_right else MARGIN.x, top)
-	_card_hit.visible = vp.y > vp.x and _placed == Vector2.INF
+	_card_hit.visible = port and _placed == Vector2.INF
 	_card_hit.size = _card.size
 	if _placed != Vector2.INF:
 		_card.position = _placed
@@ -194,7 +196,7 @@ func _layout() -> void:
 	if header == "page":
 		right -= BACK_W + HEADER_GAP
 	_wallet.position = Vector2(right - pw, top + (CARD.y - PILL_H) / 2.0)
-	if vp.y > vp.x:
+	if port:
 		# 세로 화면도 들어가면 Lv 카드와 같은 줄 오른쪽에 둔다(메뉴·페이지에서 자리가 안 바뀐다).
 		# 금액이 길어 카드와 부딪치면 아랫줄로 내려간다.
 		_wallet.position.x = vp.x - 24.0 - pw

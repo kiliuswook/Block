@@ -179,11 +179,14 @@ func _ready() -> void:
 	$PopupLayer.add_child(settings_panel)
 	Sfx.play_bgm("game")
 	# 턴·간편 규칙은 모바일 세로에서만 (PC 가로 규칙은 그대로) — 판 도중에는 바꾸지 않는다.
+	# PC용 Google Play Games 가로(ScreenFit.landscape)는 휴대폰과 대전·랭킹을 같이 쓰므로
+	# 규칙도 휴대폰과 같다 — 화면만 가로다 (docs/systems/play_pc.md).
 	var vp0 := get_viewport_rect().size
-	board.simple = GameState.simple_rules and vp0.y > vp0.x
-	board.turn = GameState.rules == GameState.RULES_TURN and vp0.y > vp0.x
-	board.no_float = vp0.y > vp0.x  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
-	board.clear_floors = vp0.y > vp0.x  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
+	var phone := vp0.y > vp0.x or ScreenFit.landscape
+	board.simple = GameState.simple_rules and phone
+	board.turn = GameState.rules == GameState.RULES_TURN and phone
+	board.no_float = phone  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
+	board.clear_floors = phone  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
 	_layout_portrait()  # 세로는 우물 배율까지 여기서 정한다 — 판을 열기 전에
 	_laid_vp = get_viewport_rect().size
 	get_viewport().size_changed.connect(_on_viewport_resized)
@@ -195,6 +198,8 @@ func _ready() -> void:
 	_layout_stat_column()
 	_tone_hud()
 	_layout_portrait()  # 폰트가 정해진 뒤 숫자 폭을 다시 잰다
+	if ScreenFit.landscape:
+		_layout_touch_land()
 	_build_hud_cards()
 
 
@@ -808,6 +813,12 @@ func _draw_key_hint() -> void:
 	var rows := [
 		[[_key("move_left", 0), _key("move_right", 0)], tr("HUD_KEYS_MOVE")],
 		[[_key("rotate_ccw", 0), _key("rotate_cw", 0)], tr("HUD_KEYS_ROTATE")],
+		[[_key("jump", 0), _key("jump", 1)], tr("TOUCH_JUMP")],
+		[[_key("soft_drop", 0)], tr("TOUCH_PLACE")],
+		[[_key("pause", 0)], tr("SET_ACT_PAUSE")],
+	] if board.simple or board.turn else [
+		[[_key("move_left", 0), _key("move_right", 0)], tr("HUD_KEYS_MOVE")],
+		[[_key("rotate_ccw", 0), _key("rotate_cw", 0)], tr("HUD_KEYS_ROTATE")],
 		[[_key("jump", 0), _key("jump", 1)], tr("SET_ACT_JUMP")],
 		[[_key("soft_drop", 0)], tr("SET_ACT_SOFT_DROP")],
 		[[_key("dash", 0)], tr("SET_ACT_DASH")],
@@ -1102,6 +1113,9 @@ func _process(_delta: float) -> void:
 ## 받으므로 반드시 같이 끈다 — 안 보이는 ◀▶ 패드가 반대 방향을 눌러 이동이 상쇄된 적이 있다.
 func _layout_touch(dy: float) -> void:
 	_touch_dy = dy
+	if ScreenFit.landscape:
+		_layout_touch_land()
+		return
 	var touch := $TouchControls
 	var deck := touch.get_node_or_null("Deck") as Control
 	if deck == null:
@@ -1192,6 +1206,25 @@ func _layout_touch(dy: float) -> void:
 		over.append(_skip_btn)
 	_gesture.blockers = over
 	_gesture.queue_redraw()
+
+
+## PC용 Google Play Games 가로: 키보드·마우스로 하므로 터치 덱·패드·버튼을 모두 끄고 ⏸ 하나만
+## 오른쪽 위에 남긴다 (docs/systems/play_pc.md). ⏸ 자리는 처음 한 번만 — 대전은 제 자리로 옮긴다.
+var _land_touch_done := false
+func _layout_touch_land() -> void:
+	var touch := $TouchControls
+	touch.visible = true
+	for c: Node in touch.get_children():
+		if c is Control and c.name != "MenuButton":
+			(c as Control).visible = false
+			c.set_process_input(false)
+	var menu := touch.get_node_or_null("MenuButton") as Control
+	if menu == null or _land_touch_done:
+		return
+	_land_touch_done = true
+	menu.visible = true
+	menu.size = Vector2(96.0, 96.0)
+	menu.position = Vector2(get_viewport_rect().size.x - 24.0 - menu.size.x, 24.0)
 
 
 ## 일시정지 메뉴에서 조작 방식을 바꿨다 — 판은 그대로 두고 덱만 갈아 끼운다.

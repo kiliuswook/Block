@@ -12,6 +12,7 @@ var bar := Rect2()  # 위 바
 var next_rect := Rect2()  # NEXT 판 자리 (NextPreview 노드가 그 위에 선다)
 var meter := Rect2()  # 받을 방해 줄 막대 자리 (아래 끝 = 우물 보이는 아래 끝)
 var row_px := 64.0  # 화면에서 한 줄 높이
+var focus := Vector2(-1.0, -1.0)  # 3·2·1 · 연결 중 글의 가운데 (음수 = 화면 가운데, 가로 PC 는 내 우물 가운데)
 var countdown := 0.0  # > 0 이면 큰 숫자
 var waiting := ""  # 비어 있지 않으면 3·2·1 자리에 띄우는 글 (네트워크 대전: 상대와 연결하는 중)
 var shots: Array = []  # [from 화면 좌표, to 화면 좌표, 나이, 줄 수]
@@ -48,19 +49,23 @@ func _draw() -> void:
 		draw_circle(p, 18.0, Color(UiKit.RED, a))
 		UiKit.text(self, str(s[3]), p + Vector2(0.0, 8.0), 22, Color(1, 1, 1, a), true, 1)
 	if waiting != "":
-		var wc := size / 2.0 - Vector2(0.0, 120.0)
+		var wc := _focus() - Vector2(0.0, 120.0)
 		var dots := ".".repeat(int(_blink * 2.0) % 4)
 		UiKit.center_text_outlined(self, waiting.trim_suffix("...") + dots, wc.y, size.x - 80.0, 64,
-				UiKit.WHITE, 40.0, 10, UiKit.font_black())
+				UiKit.WHITE, wc.x - (size.x - 80.0) / 2.0, 10, UiKit.font_black())
 	elif countdown > 0.0:
 		var n := int(ceil(countdown))
 		var f: float = countdown - floorf(countdown)
 		var k: float = 1.0 + 0.4 * f
-		var c := size / 2.0 - Vector2(0.0, 120.0)
+		var c := _focus() - Vector2(0.0, 120.0)
 		draw_set_transform(c, 0.0, Vector2(k, k))
 		UiKit.center_text_outlined(self, str(n), 60.0, 400.0, 220, UiKit.WHITE, -200.0, 18,
 				UiKit.font_black())
 		draw_set_transform(Vector2.ZERO)
+
+
+func _focus() -> Vector2:
+	return focus if focus.x >= 0.0 else size / 2.0
 
 
 func _draw_bar() -> void:

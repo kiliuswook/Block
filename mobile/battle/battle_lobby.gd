@@ -59,11 +59,29 @@ func _ready() -> void:
 ## 내용이 차지하는 자리 (테스트가 두 바 사이인지 본다).
 func content_rect() -> Rect2:
 	var s := _scale()
+	if _wide():
+		var ww := (W * 2.0 + WIDE_GAP) * s
+		var hh := WIDE_H * s
+		return Rect2((view.x - ww) / 2.0, top + (bottom - top - hh) / 2.0, ww, hh)
 	var h := H * s
 	return Rect2((view.x - W * s) / 2.0, top + (bottom - top - h) / 2.0, W * s, h)
 
 
+## PC용 Google Play Games 가로 로비 (docs/systems/play_pc.md): 두 열 — 왼쪽 제목·대전 냥이·트로피·
+## [대전 시작], 오른쪽 안내·등급 줄. 세로 한 열을 그대로 줄이면 글자가 너무 작아진다.
+const WIDE_GAP := 80.0
+const WIDE_H := START_Y + START_H  # 왼쪽 열 높이 (오른쪽 열은 그 가운데)
+const WIDE_RIGHT_DY := (WIDE_H - (TIER_Y + TIER_H - INFO_Y)) / 2.0 - INFO_Y
+
+
+func _wide() -> bool:
+	return view.x > view.y
+
+
 func _scale() -> float:
+	if _wide():
+		return minf(1.0, minf((bottom - top - 40.0) / WIDE_H,
+				(view.x - 120.0) / (W * 2.0 + WIDE_GAP)))
 	return minf(1.0, minf((bottom - top - 40.0) / H, (view.x - 60.0) / W))
 
 
@@ -92,6 +110,8 @@ func _draw() -> void:
 			12, UiKit.font_black())
 	_draw_battle_cat()
 	_draw_trophy()
+	if _wide():  # 오른쪽 열: 안내·등급 줄을 왼쪽 열 높이 가운데로
+		draw_set_transform(r.position + Vector2(W + WIDE_GAP, WIDE_RIGHT_DY) * s, 0.0, Vector2(s, s))
 	_draw_info()
 	_draw_tiers()
 	draw_set_transform(Vector2.ZERO)

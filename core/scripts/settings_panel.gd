@@ -200,7 +200,7 @@ func _build_main_page() -> Control:
 	links.size = Vector2(inner, 70.0)
 	page.add_child(links)
 	_links_row = links
-	_main_rows.append({"node": links, "h": 100.0})
+	_main_rows.append({"node": links, "h": 100.0, "col2": true})
 	var lw := (inner - 30.0) / 2.0
 	for i in 2:
 		var b := Button.new()
@@ -244,16 +244,29 @@ func _layout_main() -> void:
 	var y := CARD_PAD
 	# 블록 스킨: 버튼 윗변 돌기가 윗줄 글자·점선에 박히지 않게 버튼 줄 앞에 틈을 더 둔다 (2026-12-04)
 	var stud_gap := 16.0 if UiKit.jelly_on() and UiKit.skin_opt("studs") else 0.0
+	# 플레이 PC 가로: 한 열이면 화면 아래로 넘쳐서 두 열로 편다 — 왼쪽 = 언어·음량·규칙,
+	# 오른쪽 = 컨트롤러·키보드·계정·초기화 (docs/systems/play_pc.md)
+	var two := ScreenFit.landscape and vw > vh
+	var col_x := 0.0
+	var y_max := 0.0
 	for r: Dictionary in _main_rows:
 		var node: Control = r.node
+		if two and r.get("col2", false) and col_x == 0.0:
+			y_max = y
+			col_x = CARD_W
+			y = CARD_PAD
+		if two:
+			node.position.x = fmod(node.position.x, CARD_W) + col_x
 		if not node.visible:
 			continue
 		if r.get("studs", false):
 			y += stud_gap
 		node.position.y = y
 		y += float(r.h)
-	_main_card_h = y + CARD_PAD - 20.0
+	_main_card_h = maxf(y, y_max) + CARD_PAD - 20.0
 	var cw := minf(CARD_W, vw - 80.0)
+	if two:
+		cw = CARD_W * 2.0
 	var top := maxf(PAGE_TOP + _page_drop(), (vh - _main_card_h) / 2.0)
 	_card_rect = Rect2((vw - cw) / 2.0, top, cw, _main_card_h)
 	if page != null:
@@ -562,7 +575,7 @@ func _on_back() -> void:
 
 ## 창 해상도를 고를 수 있는 환경인가 (= 해상도 줄을 띄울 것인가).
 func _desktop() -> bool:
-	return not OS.has_feature("web") and not OS.has_feature("mobile") and vw >= vh
+	return not OS.has_feature("web") and not OS.has_feature("mobile") and vw >= vh 			and not ScreenFit.landscape
 
 
 func _res_options() -> Array[Vector2i]:
@@ -987,7 +1000,9 @@ func open(on_title := true) -> void:
 	_res_row.visible = on_title and _desktop()
 	_lang_row.visible = on_title
 	_touch_row.visible = on_title and vh > vw
-	_rules_row.visible = on_title and vh > vw
+	# 플레이 PC 가로도 휴대폰과 같은 규칙을 쓴다 (규칙 · 계정 줄을 띄운다)
+	var phone_rules := vh > vw or ScreenFit.landscape
+	_rules_row.visible = on_title and phone_rules
 	# 세로(모바일)에는 컨트롤러·키보드가 없다 — 줄째로 숨는다. (구매 복원 버튼은 2026-12-03 제거)
 	for b: Button in _links:
 		b.visible = vh <= vw
@@ -996,7 +1011,7 @@ func open(on_title := true) -> void:
 	_reset_btn.text = tr("SET_RESET")
 	_reset_btn.disabled = false
 	_reset_armed = false
-	var acct := on_title and vh > vw and not Platform.sign_in_providers().is_empty()
+	var acct := on_title and phone_rules and not Platform.sign_in_providers().is_empty()
 	_acct_row.visible = acct
 	_acct_btns.visible = acct
 	_acct_hint.visible = acct
