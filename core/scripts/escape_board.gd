@@ -90,6 +90,11 @@ const LAVA_START_OFFSET := CELL * 3.0
 const LAVA_SPEED_BASE := 8.0
 const LAVA_SPEED_STEP := 2.0
 const LAVA_SPEED_MAX := 45.0
+# 모바일(세로·Play PC 가로 — clear_floors 가 켜진 판) 용암은 조금 더 빠르다 (2026-12-06 원더
+# "난이도 조금 더 어렵게"): 시작 8→10, 단계 2→2.4, 상한 45→48 px/s. 스팀·웹 PC 는 위 값 그대로.
+const LAVA_SPEED_BASE_M := 10.0
+const LAVA_SPEED_STEP_M := 2.4
+const LAVA_SPEED_MAX_M := 48.0
 const REVIVE_CLEAR_ABOVE := 3  # 부활: 냥이 머리 위 이 줄부터 위쪽 블록을 모두 지운다
 const REVIVE_CLASSIC_ROWS := 8  # 부활(스테이지): 우물 위쪽 이만큼은 늘 비운다
 const REVIVE_LAVA_GAP := 0.8  # 부활(무한): 용암을 발밑 LAVA_MAX_GAP 의 이 비율만큼 밀어낸다
@@ -2435,6 +2440,8 @@ func _classic_frames() -> float:
 
 
 func _lava_speed() -> float:
+	if clear_floors:  # 모바일 규칙 (세로·Play PC)
+		return minf(LAVA_SPEED_BASE_M + (_difficulty() - 1) * LAVA_SPEED_STEP_M, LAVA_SPEED_MAX_M)
 	return minf(LAVA_SPEED_BASE + (_difficulty() - 1) * LAVA_SPEED_STEP, LAVA_SPEED_MAX)
 
 
@@ -2695,7 +2702,11 @@ func _draw_pit_background(w: float, h: float, top: float) -> void:
 		Vector2(0, top), Vector2(w, top), Vector2(w, floor_y), Vector2(0, floor_y),
 	]), PackedColorArray([top_col, top_col, bot_col, bot_col]))
 ## Rising lava: hot glowing surface with a slow wave, cooling to dark below.
+## 모바일 규칙 판(세로·Play PC)은 장난감 블록 톤의 새 용암(_draw_lava_toy)을 쓰고, 스팀·웹 PC 는 예전 그대로.
 func _draw_lava(w: float) -> void:
+	if clear_floors:
+		_draw_lava_toy(w)
+		return
 	var bottom := maxf(rows * CELL, lava_y) + CELL * 6.0
 	var hot := Color("ff8c38")
 	var dark := Color("6d1a0c")
@@ -2714,6 +2725,148 @@ func _draw_lava(w: float) -> void:
 		var x := w * i / 20.0
 		points.append(Vector2(x, lava_y + sin(x * 0.045 + lava_phase * 2.6) * 4.0))
 	draw_polyline(points, Color("ffd27a"), 5.0)
+
+
+## 용암 수면 높이 (x 자리, 두 물결을 겹친다).
+func _lava_surface(x: float) -> float:
+	var t := lava_phase
+	return lava_y + sin(x * 0.031 + t * 2.2) * 5.0 + sin(x * 0.073 - t * 1.6) * 3.0
+
+
+## 0~1 의사 난수 (연출 자리를 프레임마다 같은 값으로 — 상태 없이 lava_phase 만으로 그린다).
+static func _lava_rand(i: float) -> float:
+	return fposmod(sin(i * 12.9898 + 78.233) * 43758.5453, 1.0)
+
+
+## 장난감 블록 톤 용암 (2026-12-06 "용암 비주얼 퀄리티"): 잉크 외곽선을 두른 두 겹 물결 수면 +
+## 위에서 비치는 노란 테 + 속에서 일렁이는 마그마 빛 + 떠다니는 식은 바위 조각 + 올라와 터지는
+## 거품 + 수면 위로 튀는 불티 + 위로 번지는 열기. 모든 움직임은 lava_phase 하나로 정해진다
+## (턴 규칙의 블록 차례에 용암이 멈춰도 출렁임은 계속된다).
+func _draw_lava_toy(w: float) -> void:
+	var t := lava_phase
+	var bottom := maxf(rows * CELL, lava_y) + CELL * 8.0
+	var ink := Color("2c1b17")
+	var hot := Color("ffa23a")
+	var mid := Color("ec5a24")
+	var deep := Color("8a2410")
+	var dark := Color("3d0f08")
+	const SEG := 32
+	# 0) 수면 위 열기 — 1.6칸에 걸쳐 옅어진다.
+	var glow := Color(1.0, 0.5, 0.18, 0.30 + 0.06 * sin(t * 3.1))
+	var clear := Color(1.0, 0.5, 0.18, 0.0)
+	draw_polygon(PackedVector2Array([
+		Vector2(0, lava_y - CELL * 1.6), Vector2(w, lava_y - CELL * 1.6),
+		Vector2(w, lava_y), Vector2(0, lava_y),
+	]), PackedColorArray([clear, clear, glow, glow]))
+	# 1) 뒤 물결 — 수면보다 조금 높고 어두운 주황, 앞 물결과 엇갈려 출렁인다.
+	var back := PackedVector2Array()
+	for i in SEG + 1:
+		var x := w * i / SEG
+		back.append(Vector2(x, lava_y - 12.0 + sin(x * 0.045 - t * 2.7) * 7.0))
+	var back_poly := back.duplicate()
+	back_poly.append(Vector2(w, lava_y + 20.0))
+	back_poly.append(Vector2(0, lava_y + 20.0))
+	draw_colored_polygon(back_poly, Color("f07030"))
+	draw_polyline(back, ink, 3.0, true)
+	# 2) 앞 물결 몸통 — 수면 hot → 1.2칸 mid → 4칸 deep → 바닥 dark.
+	var surf := PackedVector2Array()
+	for i in SEG + 1:
+		var x := w * i / SEG
+		surf.append(Vector2(x, _lava_surface(x)))
+	var band := PackedVector2Array(surf)
+	var band_cols := PackedColorArray()
+	for i in SEG + 1:
+		band_cols.append(hot)
+	band.append(Vector2(w, lava_y + CELL * 1.2))
+	band.append(Vector2(0, lava_y + CELL * 1.2))
+	band_cols.append(mid)
+	band_cols.append(mid)
+	draw_polygon(band, band_cols)
+	draw_polygon(PackedVector2Array([
+		Vector2(0, lava_y + CELL * 1.2), Vector2(w, lava_y + CELL * 1.2),
+		Vector2(w, lava_y + CELL * 4.0), Vector2(0, lava_y + CELL * 4.0),
+	]), PackedColorArray([mid, mid, deep, deep]))
+	draw_polygon(PackedVector2Array([
+		Vector2(0, lava_y + CELL * 4.0), Vector2(w, lava_y + CELL * 4.0),
+		Vector2(w, bottom), Vector2(0, bottom),
+	]), PackedColorArray([deep, deep, dark, dark]))
+	# 3) 속에서 일렁이는 마그마 빛 (노란 타원이 천천히 숨 쉰다).
+	for i in 5:
+		var r := _lava_rand(i + 1.0)
+		var rx := 46.0 + 30.0 * r
+		# 벽 밖으로 번지지 않게 우물 안에서 오가기만 한다.
+		var cx := rx + (w - rx * 2.0) * (0.5 + 0.5 * sin(t * (0.25 + 0.2 * r) + r * TAU))
+		var cy := lava_y + CELL * (0.9 + 1.6 * _lava_rand(i + 7.0))
+		var a := 0.18 + 0.14 * sin(t * (1.3 + r) + i * 2.0)
+		_lava_blob(Vector2(cx, cy), Vector2(rx, 16.0 + 8.0 * r), Color(1.0, 0.85, 0.35, a))
+	# 4) 수면 선: 위에서 비치는 노란 테 + 두꺼운 잉크 외곽선 (장난감 블록 톤).
+	var rim := PackedVector2Array()
+	for p in surf:
+		rim.append(p + Vector2(0, 6.0))
+	draw_polyline(rim, Color("ffe08a"), 6.0, true)
+	draw_polyline(surf, ink, 5.0, true)
+	# 5) 식은 바위 조각 — 수면에 떠서 옆으로 떠간다 (블록 톤: 둥근 판 + 잉크 테 + 윗면 빛).
+	for i in 3:
+		var r := _lava_rand(i + 21.0)
+		var cw := 54.0 + 30.0 * r
+		var cx := cw * 0.5 + 6.0 + (w - cw - 12.0) * (0.5 + 0.5 * sin(t * (0.18 + 0.1 * r) + i * TAU / 3.0))
+		var cy := _lava_surface(cx) + 2.0 + sin(t * 2.0 + i) * 2.0
+		var rect := Rect2(cx - cw * 0.5, cy - 9.0, cw, 19.0)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("6b2a1c")
+		sb.set_corner_radius_all(9)
+		sb.set_border_width_all(3)
+		sb.border_color = ink
+		sb.anti_aliasing = true
+		draw_style_box(sb, rect)
+		draw_line(rect.position + Vector2(7.0, 4.0), rect.position + Vector2(cw - 7.0, 4.0),
+				Color("a9543a"), 3.0)
+		# 갈라진 틈으로 비치는 불빛
+		draw_line(Vector2(cx - 6.0, cy - 5.0), Vector2(cx + 3.0, cy + 7.0),
+				Color(1.0, 0.8, 0.3, 0.7 + 0.3 * sin(t * 4.0 + i)), 2.0)
+	# 6) 거품 — 속에서 커지며 떠올라 수면에서 터진다 (고리 + 튀는 방울).
+	for i in 6:
+		var r := _lava_rand(i + 41.0)
+		var period := 1.6 + 1.4 * r
+		var u := fposmod(t / period + r, 1.0)
+		var bx := 30.0 + (w - 60.0) * _lava_rand(i + 51.0 + floorf(t / period + r))
+		var sy := _lava_surface(bx)
+		if u < 0.72:
+			var k := u / 0.72
+			var rad := 4.0 + 7.0 * k
+			var by := sy + 54.0 * (1.0 - k) + rad * 0.2
+			# 금 블록·코인과 헷갈리지 않게 용암보다 한 톤 밝은 주황 + 붉은 테.
+			draw_circle(Vector2(bx, by), rad, Color(1.0, 0.62, 0.25, 0.85))
+			draw_circle(Vector2(bx, by), rad, Color("b8361a"), false, 2.5, true)
+			draw_circle(Vector2(bx - rad * 0.35, by - rad * 0.35), rad * 0.26, Color(1.0, 0.95, 0.8, 0.9))
+		else:
+			var k := (u - 0.72) / 0.28
+			var ring := 8.0 + 16.0 * k
+			draw_arc(Vector2(bx, sy), ring, PI, TAU, 16, Color(1.0, 0.88, 0.5, 1.0 - k), 3.0, true)
+			for j in 3:
+				var ang := -PI * (0.25 + 0.25 * j)
+				var d := 10.0 + 26.0 * k
+				var dp := Vector2(bx, sy) + Vector2(cos(ang), sin(ang)) * d + Vector2(0, 40.0 * k * k)
+				draw_circle(dp, 3.5 * (1.0 - k * 0.6), Color(1.0, 0.7, 0.25, 1.0 - k))
+	# 7) 불티 — 수면에서 2칸 남짓 흔들리며 올라가다 꺼진다.
+	for i in 12:
+		var r := _lava_rand(i + 61.0)
+		var period := 1.8 + 1.6 * r
+		var u := fposmod(t / period + r, 1.0)
+		var ex := fposmod(r * w + sin(t * 1.7 + i) * 14.0, w)
+		var ey := _lava_surface(ex) - 6.0 - u * CELL * 2.2
+		var sz := 7.0 * (1.0 - u) + 2.0
+		var col := Color("ffe08a").lerp(Color("ff6a2a"), u)
+		col.a = 1.0 - u * u
+		draw_rect(Rect2(ex - sz * 0.5, ey - sz * 0.5, sz, sz), col)
+
+
+func _lava_blob(c: Vector2, r: Vector2, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 16:
+		var a := TAU * i / 16.0
+		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
+	draw_colored_polygon(pts, col)
 
 
 ## 용암이 화면 아래로 벗어났을 때: 보이는 아래 끝에 열기 띠를 깔고, 가운데에
