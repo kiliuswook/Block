@@ -126,10 +126,8 @@ func _draw() -> void:
 		if f.is_ai:
 			tag = UiKit.pill(self, "AI", Vector2(r.end.x - 230.0, r.position.y + 18.0), 34.0, 22,
 					UiKit.WHITE, UiKit.PURPLE, true, 10.0) + 12.0
-		UiKit.text(self, f.nick, Vector2(nx, r.position.y + 50.0), 36, UiKit.TEXT, true, 0,
+		UiKit.text(self, f.nick, Vector2(nx, r.get_center().y + 13.0), 36, UiKit.TEXT, true, 0,
 				r.end.x - 250.0 - nx)
-		UiKit.text(self, tr("BATTLE_LINES_N").format({"n": f.floors}), Vector2(nx, r.position.y + 96.0), 30,
-				UiKit.ORANGE_DEEP, true)
 		var why := tr("BATTLE_OUT") if not f.alive and rk > 1 else ""
 		UiKit.text(self, why, Vector2(r.end.x - 24.0, r.position.y + 96.0), 26, UiKit.MUTED, true, 2)
 		if mine:

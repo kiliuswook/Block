@@ -74,25 +74,11 @@ func _draw_bar() -> void:
 	var m: Node = match_node
 	var x0 := next_rect.end.x + 20.0
 	var w := bar.end.x - x0 - 16.0
-	var cw := w / 3.0
 	var cy := bar.position.y
-	# 남은 시간
-	var left: float = m.time_left()
-	var tc := UiKit.RED if left <= 30.0 and fmod(_blink, 1.0) < 0.5 else UiKit.TEXT
-	UiKit.text(self, tr("BATTLE_HUD_TIME"), Vector2(x0 + cw * 0.5, cy + 36.0), 22, UiKit.LABEL, true, 1, cw - 8.0)
-	UiKit.text(self, Rules.clock(left), Vector2(x0 + cw * 0.5, cy + 90.0), 50, tc, true, 1, cw - 8.0)
-	# 지운 줄 (스테이지 우물 — 4분이 지나면 이 수로 순위를 매긴다)
-	var fl: int = board.total_lines if board != null else 0
-	UiKit.text(self, tr("BATTLE_HUD_LINES"), Vector2(x0 + cw * 1.5, cy + 36.0), 22, UiKit.LABEL, true, 1, cw - 8.0)
-	UiKit.text(self, tr("BATTLE_LINES_N").format({"n": fl}), Vector2(x0 + cw * 1.5, cy + 90.0), 46,
-			UiKit.ORANGE_DEEP, true, 1, cw - 8.0)
-	# 생존
-	UiKit.text(self, tr("BATTLE_HUD_ALIVE"), Vector2(x0 + cw * 2.5, cy + 36.0), 22, UiKit.LABEL, true, 1, cw - 8.0)
-	UiKit.text(self, "%d/%d" % [m.alive_count(), m.feeds.size()], Vector2(x0 + cw * 2.5, cy + 90.0),
-			46, UiKit.TEXT, true, 1, cw - 8.0)
-	for k in 2:
-		var dx := x0 + cw * (k + 1)
-		draw_rect(Rect2(dx - 1.5, cy + 22.0, 3.0, bar.size.y - 44.0), UiKit.PANEL_LINE)
+	# 생존만 (2026-12-06 원더: 남은 시간·지운 줄 정보는 뺀다 — 시간 제한 없이 한 명이 남을 때까지)
+	UiKit.text(self, tr("BATTLE_HUD_ALIVE"), Vector2(x0 + w * 0.5, cy + 36.0), 22, UiKit.LABEL, true, 1, w - 8.0)
+	UiKit.text(self, "%d/%d" % [m.alive_count(), m.feeds.size()], Vector2(x0 + w * 0.5, cy + 90.0),
+			50, UiKit.TEXT, true, 1, w - 8.0)
 
 
 ## 받을 방해 줄 — 우물 왼쪽 세로 막대. 아래에서부터 1줄 = 한 칸, 블록 차례 직전엔 깜빡인다.

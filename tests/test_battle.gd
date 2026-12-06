@@ -106,7 +106,7 @@ func _test_ai_match() -> void:
 	_check("ai match: tetris queues 4 rows", queued == 4 and sent[0] == 4)
 	var t := 0.0
 	var mismatch := 0
-	while not m.ended and t < Rules.TIME_LIMIT + 5.0:
+	while not m.ended and t < 1200.0:
 		m.tick(1.0 / 30.0)
 		t += 1.0 / 30.0
 		# 스트림 거울: AI 판의 칸과 Feed 의 칸이 같다 (보내기 주기 0.1초마다)
@@ -117,7 +117,8 @@ func _test_ai_match() -> void:
 				if f.alive and ai.debug_grid().size() != f.grid.size():
 					mismatch += 1
 	_check("ai match: ended (t=%.0f s)" % t, m.ended)
-	_check("ai match: within time limit", t <= Rules.TIME_LIMIT + 0.5)
+	_check("rules: no time limit", Rules.TIME_LIMIT == INF)
+	_check("ai match: one survivor at the end", m.alive_count() == 1)
 	var ranks := []
 	var placed := 0
 	var best := 0
@@ -129,7 +130,7 @@ func _test_ai_match() -> void:
 		lines += f.lines
 	ranks.sort()
 	print("    ranks=%s placed=%d best=%d lines=%d sent=%d mismatch=%d" % [str(ranks), placed, best, lines, sent[0], mismatch])
-	_check("ai match: ranks are 1..4 or time-up order", ranks[0] == 1 and ranks[3] > 0)
+	_check("ai match: ranks are 1..4", ranks == [1, 2, 3, 4])
 	_check("ai match: blocks placed", placed >= 40)
 	_check("ai match: someone cleared 5+ lines", best >= 5)
 	var got := 0
@@ -172,7 +173,7 @@ func _test_garbage_flow() -> void:
 				old.call(n)
 		m.start()
 		var t := 0.0
-		while not m.ended and t < Rules.TIME_LIMIT + 5.0:
+		while not m.ended and t < 1200.0:
 			m.tick(1.0 / 30.0)
 			t += 1.0 / 30.0
 		var lines := 0

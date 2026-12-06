@@ -134,10 +134,8 @@ func _draw_head() -> void:
 	if feed.is_ai:
 		tag_w = UiKit.pill(self, "AI", Vector2(size.x - PAD - 46.0 * s, 8.0 * s), 24.0 * s,
 				int(16 * s), UiKit.WHITE, UiKit.PURPLE, true, 8.0 * s)
-	UiKit.text(self, feed.nick, Vector2(x, 28.0 * s), int(20 * s), UiKit.TEXT, true, 0,
+	UiKit.text(self, feed.nick, Vector2(x, 42.0 * s), int(22 * s), UiKit.TEXT, true, 0,
 			name_w - tag_w - 6.0)
-	var fl := tr("BATTLE_LINES_N").format({"n": feed.floors})
-	UiKit.text(self, fl, Vector2(x, 54.0 * s), int(22 * s), UiKit.ORANGE_DEEP, true, 0, name_w)
 
 
 func _draw_stamp() -> void:
