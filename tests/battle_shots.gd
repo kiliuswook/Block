@@ -61,6 +61,12 @@ func _run_all() -> void:
 		i.battle.pending[0].append([3, 6])
 		i.battle.feeds[2].flash = 1.0, 30)
 	_battle_meta()
+	# 블록 차례 남은 시간 = 우물 테두리 게이지 + 마지막 3초 큰 숫자 (2026-12-06)
+	await _shot(B, "battle_timer", func(i: Node) -> void:
+		await get_tree().process_frame
+		_skip_ahead(i, 70.0)
+		i.board.track_timer = i.board.turn_time() - 2.3, 30)
+	_battle_meta()
 	await _shot(B, "battle_spectate", func(i: Node) -> void:
 		await get_tree().process_frame
 		_skip_ahead(i, 70.0)

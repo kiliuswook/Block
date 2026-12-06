@@ -2532,6 +2532,8 @@ func _draw() -> void:
 		rim.border_color = Color("121a2e")
 		rim.set_corner_radius_all(int(20.0 * k))
 		draw_style_box(rim, Rect2(Vector2.ZERO, Vector2(w, h)).grow(FRAME_OUT * k))
+		if turn and playing and not fever_on() and block_turn():
+			_draw_turn_rim(w, h, k)
 	else:
 		# 벽은 바닥 아래 어둠까지 이어진다 (배경을 그만큼 더 깔았다).
 		var wall_bottom := h + view_below * 2.0
@@ -3208,7 +3210,7 @@ func _draw_turn() -> void:
 		# 제한 시간 고리: 블록 차례에 남은 시간 — 비면 그 자리에 놓인다 (제한 없음이면 안 그린다).
 		var rc := Vector2(clampf(mid.x, CELL * 0.6, COLS * CELL - CELL * 0.6), box.end.y + CELL * 0.55)
 		var rad := CELL * 0.3
-		if lim > 0.0:
+		if lim > 0.0 and mode == Mode.ENDLESS:  # 닫힌 우물은 테두리 게이지가 맡는다 (_draw_turn_rim)
 			draw_circle(rc, rad + 5.0, Color(UiKit.INK, 0.85))
 			draw_circle(rc, rad, Color(1, 1, 1, 0.95))
 			draw_arc(rc, rad * 0.62, -PI / 2.0, -PI / 2.0 + TAU * left, 32,
@@ -3227,6 +3229,54 @@ func _draw_turn() -> void:
 		draw_polyline(PackedVector2Array([arrow[0], arrow[1], arrow[2], arrow[0]]), UiKit.INK, 3.0, true)
 		if tag_a > 0.0:
 			_turn_tag_pill(tr("TURN_CAT"), head + Vector2(0.0, -CELL * 0.55), tag_a)
+
+
+## 닫힌 우물(스테이지·대전)의 블록 차례 남은 시간 = 우물 테두리 게이지 (2026-12-06 원더:
+## "타이머가 눈에 안 들어온다"). 위 가운데에서 양쪽으로 테를 따라 돌아 아래 가운데에서 만나고,
+## 시간이 줄면 아래에서부터 위 가운데로 줄어든다. 노랑 → 절반 아래 빨강 → 1/4 아래 깜빡임.
+## 마지막 TURN_COUNT_SHOW초는 우물 가운데에 큰 숫자를 옅게 띄운다.
+const TURN_COUNT_SHOW := 3.0
+func _draw_turn_rim(w: float, h: float, k: float) -> void:
+	var lim := turn_time()
+	if lim <= 0.0:
+		return
+	var left := clampf(1.0 - track_timer / lim, 0.0, 1.0)
+	var g := Rect2(Vector2.ZERO, Vector2(w, h)).grow(FRAME_PAD * k * 0.5)
+	var top_mid := Vector2(g.get_center().x, g.position.y)
+	var bot_mid := Vector2(top_mid.x, g.end.y)
+	var half := g.size.x * 0.5 + g.size.y + g.size.x * 0.5  # 위 가운데 → 아래 가운데 (한쪽)
+	var run := half * left
+	var tt := Time.get_ticks_msec() / 1000.0
+	var col := Color("ffb81f")
+	if left < 0.5:
+		col = col.lerp(Color(1.0, 0.33, 0.3), clampf((0.5 - left) * 4.0, 0.0, 1.0))
+	if left < 0.25:
+		col = col.lerp(Color.WHITE, 0.45 * (0.5 + 0.5 * sin(tt * 18.0)))
+	var width := FRAME_PAD * k + 2.0 * k
+	for d: int in [-1, 1]:
+		var sx := g.position.x if d < 0 else g.end.x
+		var pts := PackedVector2Array([top_mid, Vector2(sx, g.position.y), Vector2(sx, g.end.y), bot_mid])
+		var out := PackedVector2Array([pts[0]])
+		var rest := run
+		for i in range(1, pts.size()):
+			var seg := pts[i - 1].distance_to(pts[i])
+			if rest >= seg:
+				out.append(pts[i])
+				rest -= seg
+			else:
+				out.append(pts[i - 1].move_toward(pts[i], rest))
+				break
+		if out.size() >= 2 and run > 0.5:
+			draw_polyline(out, col, width, true)
+	var sec := lim - track_timer
+	if sec > 0.0 and sec <= TURN_COUNT_SHOW:
+		var n := int(ceilf(sec))
+		var f := sec - floorf(sec)  # 1 → 0: 숫자마다 크게 떴다 줄어든다
+		var fs := int(CELL * 3.2)
+		var c := Vector2(w * 0.5, h * 0.5)
+		draw_set_transform(c, 0.0, Vector2.ONE * (0.85 + 0.3 * f))
+		UiKit.text(self, str(n), Vector2(0.0, fs * 0.36), fs, Color(1.0, 0.36, 0.33, 0.28 + 0.25 * f), true, 1)
+		draw_set_transform(Vector2.ZERO)
 
 
 func _turn_tag_pill(text: String, at: Vector2, a: float) -> void:
