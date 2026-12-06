@@ -40,6 +40,10 @@ const FX_SKIP_AFTER := 0.45  # 이 뒤부터 화면을 누르면 바로 닫힌�
 const FX_COLS := 4
 const FX_CELL := Vector2(210.0, 236.0)
 const FX_ICON := 136.0
+const FX_PAD := 44.0  # 보상 카드 크림 면 안쪽 여백 (상하좌우 같게)
+const FX_LINE_SIZE := 38  # 안내 줄 글자 크기
+const FX_LINE_GAP := 170.0  # 마지막 줄 냥이 가운데 → 안내 줄 바닥선
+const FX_CORNER := 60.0
 
 signal closed
 
@@ -367,11 +371,12 @@ func _draw_fx() -> void:
 	# 보상이 앉는 흰 카드 — 줄 수만큼 길어지고, 툭 튀어나오며 뜬다.
 	var cu := clampf(_fx_t / 0.26, 0.0, 1.0)
 	var cs := lerpf(0.7, 1.0, GachaShow._back(cu)) * (1.0 - 0.12 * out)
-	var cw := minf(_vw - 96.0, maxf(mini(n, FX_COLS) * FX_CELL.x + 90.0, 620.0))
-	var card := Rect2(-cw / 2.0, -rows * FX_CELL.y / 2.0 - 36.0, cw, rows * FX_CELL.y + 160.0)
+	var lay := _fx_layout(n, rows)
+	var card: Rect2 = lay.card
+	var line_w: float = lay.line_w
 	_fx.draw_set_transform(mid, 0.0, Vector2(cs, cs))
 	if UiKit.jelly_on():  # 그림 스킨: 판 그림이 테두리·두께를 다 갖고 있다 — 잉크 판·그림자를 깔면 뒤로 검게 비친다
-		UiKit.draw_jelly(_fx, "glass_panel", card, false, 60.0, 0.0, Color(1, 1, 1, a * cu))
+		UiKit.draw_jelly(_fx, "glass_panel", card, false, FX_CORNER, 0.0, Color(1, 1, 1, a * cu))
 	else:
 		UiKit.round_rect(_fx, Rect2(card.position + Vector2(0.0, 10.0), card.size).grow(6.0),
 				Color(UiKit.INK, a * cu), 46)
@@ -414,9 +419,37 @@ func _draw_fx() -> void:
 	_fx.draw_set_transform(Vector2.ZERO)
 	var la := clampf((_fx_t - gather) / 0.2, 0.0, 1.0) * a
 	if la > 0.0:
-		var y := mid.y + rows * FX_CELL.y / 2.0 + 84.0
-		UiKit.text(_fx, _fx_line, Vector2(_vw / 2.0, y), 38, Color(UiKit.BROWN, la), true, 1,
-				cw - 60.0)
+		UiKit.text(_fx, _fx_line, Vector2(_vw / 2.0, mid.y + float(lay.line_y)), FX_LINE_SIZE,
+				Color(UiKit.BROWN, la), true, 1, line_w)
+
+
+## 보상 카드 자리 (가운데 기준, 크기 1일 때). 크림 안쪽 면 = 내용(맨 위 냥이 칸 ~ 맨 아래 안내 줄)을
+## 상하좌우 같은 FX_PAD 만큼 감싼 것, 판 그림은 그 바깥에 노란 테·귀·아래 두께를 더한다
+## (2026-12-06 원더: 위는 좁고 아래 글자가 테에 붙고 좌우만 넓었다).
+func _fx_layout(n: int, rows: int) -> Dictionary:
+	var half := (rows - 1) * FX_CELL.y / 2.0
+	var top := -half - 24.0 - FX_ICON / 2.0 - 7.0  # 첫 줄 냥이 칸 윗선 (잉크 테 7 포함)
+	var line_y := half + FX_LINE_GAP  # 안내 줄 글자 바닥선
+	var f := UiKit.font_bold()
+	var bottom := line_y + f.get_descent(FX_LINE_SIZE)
+	var ins := _fx_insets()
+	var room := _vw - 96.0 - ins[0] - ins[2] - FX_PAD * 2.0  # 화면에 들어가는 내용 폭
+	var row_w := (mini(n, FX_COLS) - 1) * FX_CELL.x + FX_ICON + 14.0
+	var line_w := minf(UiKit.text_width(_fx_line, FX_LINE_SIZE, true), room)
+	var w := minf(maxf(row_w, line_w), room)
+	var face := Rect2(-w / 2.0 - FX_PAD, top - FX_PAD, w + FX_PAD * 2.0, bottom - top + FX_PAD * 2.0)
+	var card := Rect2(face.position - Vector2(ins[0], ins[1]),
+			face.size + Vector2(ins[0] + ins[2], ins[1] + ins[3]))
+	return {"card": card, "face": face, "line_y": line_y, "line_w": line_w}
+
+
+## 판 그림(glass_panel, 모서리 FX_CORNER)의 테 두께 [왼, 위, 오, 아래] — 그림 스킨이 아니면 0.
+func _fx_insets() -> Array[float]:
+	if not UiKit.jelly_on():
+		return [0.0, 0.0, 0.0, 0.0]
+	var probe := Rect2(0.0, 0.0, 1000.0, 1000.0)
+	var face := UiKit.skin_face("glass_panel", probe, false, FX_CORNER)
+	return [face.position.x, face.position.y, probe.end.x - face.end.x, probe.end.y - face.end.y]
 
 
 func open() -> void:

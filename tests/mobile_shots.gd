@@ -221,6 +221,10 @@ func _run_all() -> void:
 		i._open_achv()
 		i._achv._play_fx([{"cat": "ninja", "n": 3, "cans": 0}], Vector2(900.0, 600.0))
 		i._achv._fx_t = 0.75)
+	await _shot(T, "achv_claim_cans", func(i: Node) -> void:
+		i._open_achv()
+		i._achv._play_fx([{"cans": 2}], Vector2(900.0, 600.0))
+		i._achv._fx_t = 0.75)
 	await _shot(T, "achv_claim_all", func(i: Node) -> void:
 		i._open_achv()
 		i._achv._play_fx([{"cat": "black", "n": 1, "cans": 0}, {"cans": 2},

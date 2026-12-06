@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-04 |
+| 최종 수정일 | 2026-12-06 |
 | 게임 버전 | 0.1.0 |
 | 정의·판정·보상 | `core/autoload/achievements.gd` (autoload `Achv`) |
 | 화면 (모바일) | `mobile/ui/achievements_panel.gd` |
@@ -86,6 +86,7 @@
   - `모두 받기`는 받은 보상을 냥이별 · 캔으로 묶어 한 번에 보여 준다(한 줄에 4개, 넘으면 줄을 늘린다). 문구는 "보상을 모두 받았어요!".
   - 시간: 날아오기 0.38초(보상마다 0.07초 간격) → 머무름 1.7초 → 사라짐 0.28초. 0.45초 뒤부터 화면을 누르면 바로 닫힌다. 연출 중에는 아래 버튼이 눌리지 않는다.
   - 소리: 캔 하나면 `gold`, 냥이 카드나 여러 보상이면 `milestone`. 진동 한 번.
+  - 카드 크기 (2026-12-06, `_fx_layout()`): 카드는 내용에 맞춰 커진다. 크림 안쪽 면이 맨 위 보상 칸 윗선부터 안내 문구 아랫선까지를 **상하좌우 똑같이 44px**(`FX_PAD`) 감싸고, 노란 테·귀·아래 두께는 그 바깥에 붙는다. 안내 문구 바닥선은 마지막 줄 보상 가운데에서 170px 아래(`FX_LINE_GAP`), 글자 38px. 예전엔 폭 최소 620px·높이 고정이라 위는 좁고 아래 문구가 테에 붙고 좌우만 넓었다(원더 2026-12-06). 확인 캡처: `tests/mobile_shots.gd` 의 `achv_claim` · `achv_claim_cans` · `achv_claim_all`.
   - 캡처: `mobile_shots.tscn -- --only=achv_claim,achv_claim_all`.
 - 문구 키: `ACHV_<줄기>_NAME` / `ACHV_<줄기>_DESC`(`{n}` = 목표), `ACHV_TIER`, `ACHV_CLAIM`, `ACHV_CLAIM_ALL`, `ACHV_COMPLETE`, `ACHV_GOT_CANS`, `ACHV_GOT_CAT`, `ACHV_GOT_ALL`.
 - 스팀 빌드에는 게임 안 업적 화면이 없다(PC판은 보류 중). 스팀에서 보상을 받을 방법은 PC판을 다시 열 때 정한다.
