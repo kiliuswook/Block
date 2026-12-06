@@ -11,6 +11,10 @@ const BEVEL := 10.0
 const HIT_MARGIN := 16.0
 const ACTIONS := {-1: "move_left", 1: "move_right"}
 
+const TouchFx := preload("res://core/scripts/touch_fx.gd")
+const ARROW_KICK := 0.16  # 누른 쪽 화살표가 그 방향으로 튀는 거리 (패드 높이 배)
+const PAD_SQUASH := 0.07  # 누를 때 알약이 납작해지는 몫
+
 const MOUSE := -100  # 마우스 왼쪽 버튼 (세로 화면만 — PC에서 모바일판을 해 보기)
 
 ## 남이 대신 정한 눌린 쪽 (조작 2안 — 입력은 touch_gesture.gd가 받고 여기는 그리기만).
@@ -18,16 +22,22 @@ var forced_dir := 0:
 	set(v):
 		if v != forced_dir:
 			forced_dir = v
+			if v != 0:
+				_kick(v)
 			queue_redraw()
 ## 터치 index → 방향(-1/1). 손가락 둘이 양쪽을 따로 누를 수도 있다.
 var _touches: Dictionary = {}
 ## 턴 규칙: 지금 무엇을 움직이나 — "block"(블록 색 + 블록 그림) / "cat"(발바닥) / ""(예전 그대로).
 var look := ""
 var look_color := Color("f7861d")
+## 누름 연출 (2026-12-06): 방향마다 누른 뒤 지난 시간 + 튀는 블록 조각.
+var _t_kick := {-1: 9.0, 1: 9.0}
+var _fx := TouchFx.new()
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_process(false)
 
 
 func _input(event: InputEvent) -> void:
@@ -84,6 +94,28 @@ func _set_dir(index: int, dir: int) -> void:
 		_send(ACTIONS[prev], false)
 	if dir != 0 and _count(dir) == 1:
 		_send(ACTIONS[dir], true)
+		if forced_dir != dir:
+			_kick(dir)
+	queue_redraw()
+
+
+## 한쪽이 새로 눌렸다: 그쪽 화살표가 튀고 알약 끝에서 블록 조각이 그 방향으로 튄다.
+func _kick(dir: int) -> void:
+	_t_kick[dir] = 0.0
+	var h := size.y - BEVEL
+	var at := Vector2(size.x / 2.0 + dir * size.x * 0.3, 4.0)
+	var col := look_color if look == "block" else UiKit.ORANGE
+	_fx.burst(at, 4, -PI / 2.0 + dir * 0.75, 1.3, 620.0, [col, col.lightened(0.35), UiKit.WHITE],
+			maxf(h * 0.13, 11.0))
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	for d: int in [-1, 1]:
+		_t_kick[d] = float(_t_kick[d]) + delta
+	var busy := _fx.step(delta)
+	if not busy and float(_t_kick[-1]) > TouchFx.SPRING_TIME 			and float(_t_kick[1]) > TouchFx.SPRING_TIME:
+		set_process(false)
 	queue_redraw()
 
 
@@ -123,6 +155,8 @@ func _draw() -> void:
 	var h := size.y - BEVEL
 	var r := h / 2.0
 	var w := size.x
+	var p := maxf(TouchFx.spring(_t_kick[-1]), TouchFx.spring(_t_kick[1]))
+	TouchFx.squash(self, Vector2(w / 2.0, size.y), 1.0 + PAD_SQUASH * 0.6 * p, 1.0 - PAD_SQUASH * p)
 	# 아래 두께 → 흰 알약 → 눌린 반쪽 → 잉크 외곽선.
 	var jelly := UiKit.jelly_on()
 	if jelly:  # 젤리 스킨: 흰 젤리 알약 (블록 차례는 블록 색으로 물든다), 눌린 쪽은 반투명 색
@@ -130,7 +164,7 @@ func _draw() -> void:
 				Color.WHITE.lerp(look_color, 0.3) if look == "block" else Color.WHITE)
 		for dir: int in [-1, 1]:
 			if _lit(dir):
-				_half(dir, w, h, Color(look_color if look == "block" else UiKit.ORANGE, 0.45))
+				_half(dir, w, h, _flash(dir, Color(look_color if look == "block" else UiKit.ORANGE, 0.45)))
 	else:
 		_pill(Vector2(0.0, BEVEL), w, h, UiKit.INK.lerp(UiKit.WHITE, 0.72))
 		_pill(Vector2.ZERO, w, h, UiKit.WHITE)
@@ -138,7 +172,7 @@ func _draw() -> void:
 			_pill(Vector2.ZERO, w, h, UiKit.WHITE.lerp(look_color, 0.28))
 		for dir: int in [-1, 1]:
 			if _lit(dir):
-				_half(dir, w, h, look_color if look == "block" else UiKit.ORANGE)
+				_half(dir, w, h, _flash(dir, look_color if look == "block" else UiKit.ORANGE))
 		_pill_outline(Vector2.ZERO, w, h, UiKit.INK)
 	if look == "":
 		# 가운데 구분선
@@ -149,11 +183,21 @@ func _draw() -> void:
 	# ◀ ▶ 화살표
 	var s := h * 0.24
 	for dir: int in [-1, 1]:
-		var c := Vector2(w / 2.0 + dir * w * 0.25, h / 2.0)
+		var k := TouchFx.spring(_t_kick[dir])
+		var c := Vector2(w / 2.0 + dir * (w * 0.25 + h * ARROW_KICK * k), h / 2.0)
 		var col := UiKit.INK
-		var tri := PackedVector2Array([c + Vector2(dir * s, 0.0), c + Vector2(-dir * s * 0.7, -s * 0.9),
-				c + Vector2(-dir * s * 0.7, s * 0.9)])
+		var sz := s * (1.0 + 0.18 * k)
+		var tri := PackedVector2Array([c + Vector2(dir * sz, 0.0), c + Vector2(-dir * sz * 0.7, -sz * 0.9),
+				c + Vector2(-dir * sz * 0.7, sz * 0.9)])
 		draw_colored_polygon(tri, col)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_fx.draw_bits(self)
+
+
+## 막 눌린 쪽은 잠깐 하얗게 번쩍였다가 제 색으로 돌아온다.
+func _flash(dir: int, col: Color) -> Color:
+	var k := TouchFx.fade(_t_kick[dir], 0.18)
+	return col.lerp(Color(UiKit.WHITE, col.a), k * 0.7)
 
 
 ## 가운데 배지: 블록 차례 = 작은 블록(2×2 칸), 냥이 차례 = 발바닥.

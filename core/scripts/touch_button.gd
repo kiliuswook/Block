@@ -9,7 +9,11 @@ const UiKit := preload("res://core/scripts/ui_kit.gd")
 
 const BEVEL := 10.0  # 아래 두께감 — 눌리면 그만큼 내려앉는다
 const HIT_MARGIN := 12.0  # 손가락이 조금 빗나가도 잡아 주는 여유
-const RING_TIME := 0.28  # 누를 때 퍼지는 링
+const TouchFx := preload("res://core/scripts/touch_fx.gd")
+## 누름 연출 (2026-12-06, 장난감 블록 톤 — docs/systems/touch_gesture.md "버튼 누름 연출")
+const PRESS_SQUASH := Vector2(0.10, 0.14)  # 누르는 순간 옆으로 퍼지고(x) 납작해지는(y) 몫
+const RELEASE_POP := Vector2(0.05, 0.09)  # 떼는 순간 위로 튀어 오르는 몫
+const BITS := 6  # 누를 때 튀는 블록 조각 수
 
 const MOUSE := -100  # 마우스 왼쪽 버튼 (세로 화면만 — PC에서 모바일판을 해 보기)
 
@@ -25,7 +29,10 @@ const MOUSE := -100  # 마우스 왼쪽 버튼 (세로 화면만 — PC에서 �
 @export var slide_in := false
 
 var touch_index := -1
-var _ring := 0.0  # 1 → 0으로 줄며 링이 퍼진다
+var _t_press := 9.0  # 누른 뒤 지난 시간 (초)
+var _t_release := 9.0  # 뗀 뒤 지난 시간 (초)
+var _fx := TouchFx.new()
+var _xf := Transform2D.IDENTITY  # 지금 몸통에 걸린 늘고 줄기 변환 (아이콘 회전이 그 위에 얹힌다)
 
 
 func _ready() -> void:
@@ -78,7 +85,14 @@ func _hit(p: Vector2) -> bool:
 func _press(index: int) -> void:
 	touch_index = index
 	_send(true)
-	_ring = 1.0
+	_t_press = 0.0
+	_t_release = 9.0
+	var body_c := Vector2(size.x / 2.0, (size.y - BEVEL) / 2.0)
+	var r := minf(size.x, size.y - BEVEL) / 2.0
+	# 버튼 윗가장자리에서 위쪽 부채꼴로 블록 조각이 튄다 (낙하는 아래로 쏟아지듯 옆으로 넓게).
+	var spread := 2.4 if icon != "drop" else 3.0
+	_fx.burst(body_c + Vector2(0.0, -r * 0.95), BITS, -PI / 2.0, spread, 760.0,
+			[accent, accent.lightened(0.35), UiKit.WHITE], maxf(r * 0.24, 14.0))
 	set_process(true)
 	queue_redraw()
 
@@ -86,6 +100,8 @@ func _press(index: int) -> void:
 func _release() -> void:
 	touch_index = -1
 	_send(false)
+	_t_release = 0.0
+	set_process(true)
 	queue_redraw()
 
 
@@ -99,10 +115,21 @@ func _send(pressed: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	_ring = maxf(_ring - delta / RING_TIME, 0.0)
-	if _ring <= 0.0:
+	_t_press += delta
+	_t_release += delta
+	var busy := _fx.step(delta)
+	if not busy and _t_press > TouchFx.SPRING_TIME and _t_release > TouchFx.SPRING_TIME:
 		set_process(false)
 	queue_redraw()
+
+
+## 지금 몸통의 늘고 줄기 (바닥 가운데 기준). 누르면 납작·옆으로 퍼졌다 통 하고 돌아오고,
+## 떼면 위로 쭉 늘었다 돌아온다.
+func _squash() -> Vector2:
+	var p := TouchFx.spring(_t_press)
+	var q := TouchFx.spring(_t_release)
+	return Vector2(1.0 + PRESS_SQUASH.x * p - RELEASE_POP.x * q,
+			1.0 - PRESS_SQUASH.y * p + RELEASE_POP.y * q)
 
 
 func _notification(what: int) -> void:
@@ -121,6 +148,7 @@ func _draw() -> void:
 	var lift := BEVEL if down else 0.0
 	if UiKit.jelly_on():  # 젤리 스킨: 얼굴색으로 물든 진주 젤리 (흰 버튼은 그대로 흰 젤리)
 		var jr := Rect2(body.position + Vector2(0.0, lift), body.size + Vector2(0.0, BEVEL - lift))
+		_begin_squash()
 		var mod := Color.WHITE if accent.s < 0.1 else accent.lightened(0.15)
 		if down:
 			mod = mod.darkened(0.1)
@@ -129,22 +157,31 @@ func _draw() -> void:
 					minf(jr.size.x, jr.size.y) / 2.0, mod)
 		else:
 			UiKit.draw_jelly(self, "btn_white", jr, false, minf(jr.size.x, jr.size.y) * 0.4, 0.0, mod)
-		if _ring > 0.0:
-			var rr := minf(body.size.x, body.size.y) / 2.0 * (1.0 + (1.0 - _ring) * 0.45)
-			draw_arc(jr.get_center(), rr, 0.0, TAU, 48, Color(UiKit.WHITE, _ring * 0.7), 6.0, true)
 		_draw_icon(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y))
+		_end_fx(jr.get_center(), minf(body.size.x, body.size.y) / 2.0)
 		return
 	# 아래 두께 → 얼굴 → 잉크 외곽선. 눌리면 두께가 접히며 얼굴이 내려앉는다.
+	_begin_squash()
 	if not down:
 		_shape(body.position + Vector2(0.0, BEVEL), body.size, deep, true)
 	_shape(body.position + Vector2(0.0, lift), body.size, face, true)
 	_shape(body.position + Vector2(0.0, lift), body.size, UiKit.INK, false)
-	# 누를 때 퍼지는 링 — 손가락이 먹었다는 확인.
-	if _ring > 0.0:
-		var c := body.get_center() + Vector2(0.0, lift)
-		var rr := minf(body.size.x, body.size.y) / 2.0 * (1.0 + (1.0 - _ring) * 0.45)
-		draw_arc(c, rr, 0.0, TAU, 48, Color(UiKit.WHITE, _ring * 0.7), 6.0, true)
 	_draw_icon(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y))
+	_end_fx(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y) / 2.0)
+
+
+func _begin_squash() -> void:
+	var k := _squash()
+	TouchFx.squash(self, Vector2(size.x / 2.0, size.y), k.x, k.y)
+	var pv := Vector2(size.x / 2.0, size.y)
+	_xf = Transform2D(0.0, k, 0.0, pv) * Transform2D(0.0, -pv)
+
+
+## 몸통 변환을 풀고, 링(손가락이 먹었다는 확인)과 블록 조각을 그 위에 그린다.
+func _end_fx(c: Vector2, r: float) -> void:
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	TouchFx.draw_ring(self, c, r, _t_press, accent.lightened(0.25))
+	_fx.draw_bits(self)
 
 
 func _shape(at: Vector2, sz: Vector2, col: Color, filled: bool) -> void:
@@ -178,6 +215,17 @@ func _draw_icon(c: Vector2, d: float) -> void:
 	var s := d * (0.26 if has_label else 0.36)  # 아이콘 반지름
 	var ic := c + Vector2(0.0, -d * 0.13 if has_label else 0.0)  # 글자 자리를 비워 위로
 	var w := maxf(d * 0.075, 6.0)
+	# 아이콘이 자기 동작을 한 번 흉내 낸다: 점프 ↑ 솟기 · 낙하 ↓ 내리꽂기 · 회전 한 바퀴.
+	var kick := TouchFx.spring(_t_press)
+	match icon:
+		"jump":
+			ic.y -= d * 0.12 * kick
+		"drop":
+			ic.y += d * 0.10 * kick
+		"rotate":
+			var e := clampf(_t_press / 0.32, 0.0, 1.0)
+			var ang := TAU * (1.0 - pow(1.0 - e, 3.0)) if _t_press < 0.32 else 0.0
+			draw_set_transform_matrix(_xf * Transform2D(ang, ic) * Transform2D(0.0, -ic))
 	match icon:
 		"jump":
 			# 위로 솟는 화살표 + 아래 작은 착지선 두 줄
@@ -217,6 +265,7 @@ func _draw_icon(c: Vector2, d: float) -> void:
 					ic + Vector2(s, s * 0.05)])
 			draw_colored_polygon(roof, ink)
 			draw_rect(Rect2(ic + Vector2(-s * 0.62, 0.0), Vector2(s * 1.24, s * 0.9)), ink)
+	draw_set_transform_matrix(_xf)
 	if has_label:
 		var font := ThemeDB.fallback_font
 		var text := tr(label)
