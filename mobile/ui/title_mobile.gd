@@ -54,6 +54,7 @@ const MODE_ORANGE_DEEP := Color("d1740a")
 const TILE_RATIO := 1.3  # 캐릭터 카드 세로 / 가로
 const PILL_GAP := 24.0  # 위 바 ↔ 업적 알약
 const GEAR_SIZE := 96.0
+const GEAR_PAD := 12.0  # 블록 스킨 톱니 둘레 여백 (면 안쪽)
 const HUD_MARGIN_R := 24.0  # user_hud 와 같은 오른쪽 여백
 
 var _lobby := false  # 세로 화면 = 로비
@@ -688,7 +689,13 @@ func _build_corner_buttons() -> void:
 	gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gear.draw.connect(func() -> void:
 		var dy := 4.0 if _gear_btn.is_pressed() else 0.0
-		UiKit.draw_tex(gear, "gear.svg", Rect2(18.0, 18.0 + dy, GEAR_SIZE - 36.0, GEAR_SIZE - 36.0),
+		var ir := Rect2(18.0, 18.0 + dy, GEAR_SIZE - 36.0, GEAR_SIZE - 36.0)
+		if UiKit.jelly_on() and UiKit.skin() == "block":
+			# 블록: 톱니를 면(아래 두께 제외) 가운데에 여백을 두고 앉힌다 (2026-12-06 원더: 상하좌우 여백 넉넉히)
+			var f := UiKit.skin_face(UiKit.skin_opt("gear"), Rect2(Vector2.ZERO, _gear_btn.size))
+			var d := minf(f.size.x, f.size.y) - GEAR_PAD * 2.0
+			ir = Rect2(f.get_center() - Vector2(d, d) / 2.0 + Vector2(0.0, dy), Vector2(d, d))
+		UiKit.draw_tex(gear, "gear.svg", ir,
 				Color(2.4, 2.4, 2.4) if UiKit.jelly_on() else Color.WHITE))
 	_gear_btn.add_child(gear)
 	_gear_btn.button_down.connect(gear.queue_redraw)

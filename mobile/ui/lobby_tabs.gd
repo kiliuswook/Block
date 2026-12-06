@@ -14,7 +14,9 @@ const LIFT := 16.0  # 지금 탭이 솟는 높이
 ## 지금 탭 판(LIFT) + 그 위 돌기가 바 윗선 위로 솟는 높이(약 27 px) + 틈 — 페이지 본문은 바 윗선이 아니라
 ## 이만큼 위에서 끝낸다 (2026-12-05 2차: 대전 탭 등급 줄·상점 카드가 솟은 탭에 덮였다). title_mobile._page_bottom().
 const RISE := 34.0
-const WIDE := 1.45  # 지금 탭의 폭 (다른 탭 = 1)
+const WIDE := 1.45
+## 블록 스킨 탭 면 안쪽 여백 [가로, 위, 아래] — 그림이 윗테에, 이름이 아래 두께에 붙어 보였다 (2026-12-06 원더).
+const FACE_PAD := Vector3(8.0, 7.0, 7.0)  # 지금 탭의 폭 (다른 탭 = 1)
 const BAR := Color("2f86bd")
 const BAR_TOP := Color("4aa6dc")
 ## 젤리 스킨에서 탭마다 깔리는 타일 색 (상점·캐릭터·플레이·대전·뽑기 — 시안 B)
@@ -113,7 +115,7 @@ func _draw() -> void:
 		var fs := int(lerpf(26.0, 32.0, on))
 		var y := lerpf(BAR_H - 22.0, BAR_H - 26.0 - lift, on)
 		if studs:  # 블록: 아이콘·이름을 블록의 안쪽 면(테·아래 두께 제외)에만 앉힌다 (2026-12-04)
-			var face := _tab_face(r, on)
+			var face := _tab_face(r, on).grow_individual(-FACE_PAD.x, -FACE_PAD.y, -FACE_PAD.x, -FACE_PAD.z)
 			fs = int(lerpf(24.0, 28.0, on))
 			y = face.end.y - fs * 0.24
 			var itop := face.position.y + 2.0

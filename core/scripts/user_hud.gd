@@ -24,7 +24,9 @@ const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 
 const CARD := Vector2(390.0, 118.0)  # Lv 카드
 const MARGIN := Vector2(52.0, 40.0)  # 화면 가장자리에서
-const PILL_H := 78.0
+const PILL_H := 84.0  # 블록 스킨 알약 — 안쪽 여백(PILL_PAD)을 두고도 아이콘·[+]가 작아지지 않게 78 → 84 (2026-12-06)
+## 블록 스킨 알약 면 안쪽 여백 [가로, 세로] — 아이콘·[+]·흰 숫자 칸이 테·아래 두께에 붙어 보였다 (2026-12-06 원더).
+const PILL_PAD := Vector2(10.0, 5.0)
 const PILL_GAP := 8.0
 const LAYER := 5  # UI(1)·터치(2)·팝업(3)보다 위
 
@@ -241,23 +243,24 @@ func _pill_face(r: Rect2, icon := "coin.png") -> Rect2:
 func _plus_rect(r: Rect2) -> Rect2:
 	if not _block():
 		return Rect2(r.end.x - 7.0 - 56.0, (r.size.y - 56.0) / 2.0, 56.0, 56.0)
-	var f := _pill_face(r)
-	var d := f.size.y - 4.0
-	return Rect2(f.end.x - 4.0 - d, f.position.y + 1.0, d, d * 1.055)
+	var f := _pill_face(r).grow_individual(-PILL_PAD.x, -PILL_PAD.y, -PILL_PAD.x, -PILL_PAD.y)
+	var d := f.size.y
+	return Rect2(f.end.x - d, f.position.y, d, d * 1.055)
 
 
 ## 알약 안 아이콘 자리.
 func _icon_rect(r: Rect2, icon: String) -> Rect2:
 	if not _block():
 		return Rect2(r.position + Vector2(7.0, (r.size.y - 60.0) / 2.0), Vector2(60.0, 60.0))
-	var f := _pill_face(r, icon)
-	var d := f.size.y - 6.0
-	return Rect2(f.position.x + 7.0, f.get_center().y - d / 2.0, d, d)
+	var f := _pill_face(r, icon).grow_individual(-PILL_PAD.x, -PILL_PAD.y, -PILL_PAD.x, -PILL_PAD.y)
+	var d := f.size.y
+	return Rect2(f.position.x, f.get_center().y - d / 2.0, d, d)
 
 
-## 알약 하나의 폭: 7 + 아이콘 60 + 8 + 숫자 + 8 + [+] 56 + 7.
+## 알약 하나의 폭: 7 + 아이콘 60 + 8 + 숫자 + 8 + [+] 56 + 7 (블록 스킨은 양옆 여백만큼 더).
 func _pill_w(num: String) -> float:
-	return 7.0 + 60.0 + 8.0 + UiKit.text_width(num, 28, true) + 8.0 + 56.0 + 7.0
+	var w := 7.0 + 60.0 + 8.0 + UiKit.text_width(num, 28, true) + 8.0 + 56.0 + 7.0
+	return w + (PILL_PAD.x * 2.0 + 8.0 if _block() else 0.0)
 
 
 func _gold_text() -> String:
@@ -494,7 +497,8 @@ func _draw_pill(ci: CanvasItem, r: Rect2, icon: String, num: String) -> void:
 		if pill != "btn_white":  # 블록: 색 블록 면 안에 흰 숫자 칸 (시안 D) — 테·아래 두께는 밟지 않는다
 			var f := _pill_face(r, icon)
 			var ix := _icon_rect(r, icon).end.x - 6.0
-			var inner := Rect2(ix, f.position.y + 5.0, f.end.x - 3.0 - ix, f.size.y - 10.0)
+			var inner := Rect2(ix, f.position.y + PILL_PAD.y - 2.0, f.end.x - PILL_PAD.x + 3.0 - ix,
+					f.size.y - (PILL_PAD.y - 2.0) * 2.0)
 			UiKit.round_rect(ci, inner, Color(1, 1, 1, 0.92), 14)
 	else:
 		UiKit.round_rect_outline(ci, r, UiKit.CARD_SKY, 20, 3, UiKit.WHITE)
