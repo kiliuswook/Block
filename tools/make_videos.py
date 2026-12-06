@@ -31,7 +31,7 @@ FEATHER = 90
 
 JOBS = {
     # 이름: (원본, 띠 높이, 띠 가운데 x(원본 px)). 화질은 아래 QUALITY
-    "intro": ("intro_h_draft_cut_v3.mp4", 405, 427),
+    "intro": ("intro_h_draft_cut_v4.mp4", 405, 427),
     "gacha_random": ("gacha_blue_h_draft_cut_v2.mp4", 648, 418),
 }
 
