@@ -12,6 +12,7 @@ const RANK_BOARD := preload("res://mobile/ui/rank_board.gd")
 const SHOP_PAGE := preload("res://mobile/ui/shop_page.gd")
 const LOBBY_PAGER := preload("res://mobile/ui/lobby_pager.gd")
 const LOBBY_TABS := preload("res://mobile/ui/lobby_tabs.gd")
+const LOBBY_RAIL := preload("res://mobile/ui/lobby_rail.gd")
 
 var _achv: Control
 var _rank_board: Control  # 세로 랭킹 팝업 본문 (rank_board.gd)
@@ -71,6 +72,8 @@ func _ready() -> void:
 		BootScript.apply_mobile_dev_window(get_window())
 	max_tiles_per_row = 5  # 캐릭터 타일을 5+4 두 줄로
 	main_scene = "res://mobile/ui/main_mobile.tscn"
+	# PC 가로 로비: 아래 탭 바 대신 왼쪽 레일 — UI 층을 레일 폭만큼 민다 (docs/systems/play_pc.md 10절)
+	ScreenFit.ui_left = LOBBY_RAIL.W if ScreenFit.landscape else 0.0
 	super()
 	BootScript.dev_platform = "mobile"  # 타이틀 복귀 시에도 모바일 유지
 	get_viewport().size_changed.connect(func() -> void: _resize_wait = RESIZE_HOLD)
@@ -106,6 +109,7 @@ func _open_account_return() -> void:
 
 
 func _exit_tree() -> void:
+	ScreenFit.ui_left = 0.0  # 인게임·다른 화면은 레일 없이 화면 전체
 	if _lobby:
 		get_tree().set_quit_on_go_back(true)
 
@@ -133,7 +137,7 @@ func _process(delta: float) -> void:
 	_resize_wait -= delta
 	if _resize_wait > 0.0:
 		return
-	var vp := get_viewport_rect().size
+	var vp := ScreenFit.ui_size(self)
 	if absf(vp.x - vw) < 8.0 and absf(vp.y - vh) < 8.0:
 		return
 	if _busy() or get_tree().current_scene != self:
@@ -251,6 +255,11 @@ func _wide() -> bool:
 	return _lobby and vw > vh
 
 
+## 탭이 아래 바가 아니라 왼쪽 레일에 있나 (PC 가로 로비, docs/systems/play_pc.md 10절).
+func _rail() -> bool:
+	return ScreenFit.ui_left > 0.0
+
+
 ## 로비 배치인가 — 세로 화면, 또는 PC용 Google Play Games 가로 화면(docs/systems/play_pc.md).
 func _portrait() -> bool:
 	return vh > vw or ScreenFit.landscape
@@ -266,12 +275,25 @@ func _lobby_top() -> float:
 
 ## 아래 탭 바가 시작하는 y.
 func _lobby_bottom() -> float:
+	if _rail():
+		return vh - RAIL_FOOT
 	return vh - sa.y - LOBBY_TABS.BAR_H
 
 
 ## 탭 페이지 본문이 끝나는 y — 솟은 지금 탭(판 + 돌기)에 덮이지 않게 탭 바보다 RISE 만큼 위.
 func _page_bottom() -> float:
+	if _rail():
+		return _lobby_bottom()
 	return _lobby_bottom() - LOBBY_TABS.RISE
+
+
+## 레일 로비에서 본문 아래 여백 (아래 탭 바가 없다).
+const RAIL_FOOT := 36.0
+
+
+## 아래 탭 바가 차지하는 높이 (레일 로비는 0).
+func _bar_cut() -> float:
+	return 0.0 if _rail() else LOBBY_TABS.BAR_H + LOBBY_TABS.RISE
 
 
 func _page_drop() -> float:
@@ -290,7 +312,7 @@ func _build_mode_select() -> void:
 func _char_body_rect() -> Rect2:
 	var r := super()
 	if _lobby:
-		r.size.y -= LOBBY_TABS.BAR_H + LOBBY_TABS.RISE
+		r.size.y -= _bar_cut()
 		# 본문 판은 skin_card(테가 rect 바깥, title.gd) — 테가 화면 옆 끝·위 바·탭에 닿지 않게 그만큼 안으로
 		var rim := UiKit.card_rim()
 		var side := 12.0 + rim[0]
@@ -311,9 +333,9 @@ func _build_gacha() -> void:
 	if not _lobby:
 		super()
 		return
-	sa.y += LOBBY_TABS.BAR_H + LOBBY_TABS.RISE
+	sa.y += _bar_cut()
 	super()
-	sa.y -= LOBBY_TABS.BAR_H + LOBBY_TABS.RISE
+	sa.y -= _bar_cut()
 	for c in _gacha.get_children():
 		if c is Label and (c as Label).text == tr("GACHA_TITLE"):
 			(c as Label).visible = false
@@ -321,7 +343,7 @@ func _build_gacha() -> void:
 
 func _build_toast() -> void:
 	super()
-	if _lobby:
+	if _lobby and not _rail():
 		_toast.position.y -= LOBBY_TABS.BAR_H
 
 
@@ -697,7 +719,7 @@ func _build_lobby() -> void:
 	$UI.move_child(_topbar, _pager.get_index() + 1)
 	_reparent(_gear_btn, _topbar)
 	# 아래 탭 바
-	_tabs = LOBBY_TABS.new()
+	_tabs = LOBBY_RAIL.new() if _rail() else LOBBY_TABS.new()
 	_tabs.name = "TabBar"
 	_tabs.kinds = TAB_KINDS
 	_tabs.labels.assign([tr("MENU_BTN_STORE"), tr("LOBBY_TAB_CHARS"), tr("MENU_PLAY"),
@@ -708,8 +730,12 @@ func _build_lobby() -> void:
 	_tabs.at = TAB_PLAY
 	$UI.add_child(_tabs)
 	$UI.move_child(_tabs, _topbar.get_index() + 1)
-	_tabs.position = Vector2(0.0, _lobby_bottom())
-	_tabs.size = Vector2(vw, LOBBY_TABS.BAR_H + sa.y)
+	if _rail():  # 왼쪽 세로 레일 — UI 층이 레일 폭만큼 밀려 있어 x 는 음수
+		_tabs.position = Vector2(-LOBBY_RAIL.W, 0.0)
+		_tabs.size = Vector2(LOBBY_RAIL.W, vh)
+	else:
+		_tabs.position = Vector2(0.0, _lobby_bottom())
+		_tabs.size = Vector2(vw, LOBBY_TABS.BAR_H + sa.y)
 	_tabs.tab_pressed.connect(func(i: int) -> void: _lobby_goto(i))
 	Bm.changed.connect(_tabs.queue_redraw)
 	for n: Control in [_pager, _topbar, _tabs]:
@@ -739,6 +765,13 @@ func _lobby_goto(i: int, animate := true) -> void:
 		return
 	if _splash:
 		_set_splash(false)
+	if _rail():  # 레일은 설정·업적·모드 선택 위에서도 보인다 — 누르면 그 페이지를 닫고 간다
+		if _settings_open():
+			_settings.close()
+		if _achv != null and _achv.visible:
+			_achv.close()
+		if _modes != null and _modes.visible:
+			_modes.visible = false
 	_pager.goto(i, animate)
 
 
@@ -786,6 +819,8 @@ func _tick_lobby() -> void:
 	_pager.visible = not full or (_modes.visible and not _splash)
 	_topbar.visible = not full
 	_tabs.visible = not full
+	if _rail():  # 레일은 설정·업적·모드 선택 위에서도 남긴다 (스플래시만 숨김)
+		_tabs.visible = not _splash
 	var at: float = _pager.position_pages()
 	if absf(at - _tab_at) > 0.001:
 		_tab_at = at

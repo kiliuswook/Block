@@ -12,6 +12,7 @@ extends Control
 ##
 ## 임시 UI라 문구는 개발자용 한국어 그대로 둔다 (번역 CSV에 넣지 않는다).
 
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 
 ## 이 하나로 패널 전체(타이틀 DEV 버튼 · 오버레이)가 켜지고 꺼진다.
@@ -38,8 +39,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	var vw := get_viewport_rect().size.x
-	var vh := get_viewport_rect().size.y
+	var vw := ScreenFit.ui_size(self).x
+	var vh := ScreenFit.ui_size(self).y
 	var dim := Button.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var dim_sb := StyleBoxFlat.new()

@@ -4,7 +4,7 @@
 |---|---|
 | 최종 수정일 | 2026-12-06 |
 | 게임 버전 | 0.1.0 (다음 업로드 코드 3부터 적용) |
-| 상태 | 빌드 대응 끝(x86-64·터치스크린 선택·PC 감지) + **PC 에서는 가로 1920×1080 화면**(2026-12-06, 9절). 플레이 콘솔에서 PC 폼 팩터 켜기·PC 스크린샷은 남음 |
+| 상태 | 빌드 대응 끝(x86-64·터치스크린 선택·PC 감지) + **PC 에서는 가로 1920×1080 화면**(2026-12-06, 9절) + 시안대로 왼쪽 세로 탭 레일(10절). 플레이 콘솔에서 PC 폼 팩터 켜기·PC 스크린샷은 남음 |
 
 원더 요청(2026-12-06): "구글플레이 pc버전 준비", "Pc작업 진행해줘". 스팀·웹 PC 판이 아니라 **구글 플레이에 올린 안드로이드 앱(`com.wonderwheel.cattris`)을 윈도우 PC 의 Google Play Games 에서 받게 하는 작업**이다. 같은 AAB 하나로 휴대전화와 PC 에 함께 나간다. 원더 요청(같은 날): "Pc 가로화면 작업해줘" — PC 에서는 같은 앱이 **가로 화면**으로 뜬다(9절). 대전·랭킹·세이브를 휴대전화와 같이 쓰므로 규칙(턴 규칙 등)은 휴대전화와 같고 배치만 가로다. 스팀·웹의 가로 화면과는 다른 것이다(그쪽은 그대로).
 
@@ -87,3 +87,18 @@ PC 에서만 켜지는 갈래이고, 휴대전화 세로와 스팀·웹 가로�
 - **대전 판** (`mobile/battle/battle_main.gd`, `_wide()`): 내 우물은 왼쪽(`WIDE_WELL_X` 110, 배율은 보드의 가로 규칙 `_fit_zoom()`), 받을 방해 줄 막대는 그 왼쪽. 오른쪽 위에 위 바(⏸·NEXT·남은 시간·층수·생존), 그 아래 상대 셋을 **나란히**, 오른쪽 아래 조작 안내 카드(`WIDE_HINT_H` 152). 3·2·1 과 연결 중 글은 내 우물 가운데에 뜬다(`battle_hud.gd` 의 `focus`). Lv 카드는 대전에서 숨긴다.
 - **보류**: 나만의 냥이 탭은 출시에서 숨겨져 있어(`GameState.MYCAT_HIDDEN`) 가로 배치를 손대지 않았다. DEV 버튼(디버그 빌드 전용)은 가로 카드와 겹칠 수 있다.
 - **확인**: `res://tests/mobile_shots.tscn -- --mobile --play-pc --sizes=1920x1080`(로비·설정·판), `res://tests/battle_shots.tscn` 같은 인자(대전). 세로(`--sizes=1080x1920`, `--play-pc` 없이)가 그대로인지도 같이 본다. 회귀 `test_battle`·`test_turn`·`test_flow`·`test_touch` 통과(`test_simple` 의 세로 블록 대기 자리 2건은 이 작업 전부터 실패).
+
+## 10. 가로 시안 적용 — 왼쪽 탭 레일 (2026-12-06)
+
+시안: "캣트리스 PC 가로화면 시안" 캔버스(12장, https://claude.ai/artifact/C2mYeJ1nvqCD5EEiaHpXGD). 원칙은 ① 아래 탭 바 → 왼쪽 세로 레일 ② 본문 2~4열 ③ 글자 크게 ④ 팝업 960~1200 폭.
+
+- **레일** (`mobile/ui/lobby_rail.gd`, 새 파일): 폭 `W` 168, 탭 블록 높이 148, 간격 34. 아래 탭 바(`lobby_tabs.gd`)와 쓰는 법이 같다(kinds·labels·at·badge·draw_icon·tab_pressed). 지금 탭은 노란 판이 덮고 오른쪽으로 10px 나오며, 넘기기 위치를 따라 미끄러진다. 스플래시 동안은 숨는다.
+- **UI 층 밀기**: `ScreenFit.ui_left`(= 168, 가로 PC 로비일 때만 `title_mobile.gd._ready()` 가 넣고 나갈 때 0 으로) 만큼 타이틀 `$UI` CanvasLayer 의 `offset.x` 를 밀고 `vw` 에서 뺀다. 레일은 그 층 안의 x = −168 에 선다. 화면 크기를 재는 페이지는 `ScreenFit.ui_size(node)`(뷰포트 폭 − `ui_left`)를 쓴다 — bm_popup·settings_panel·cat_customizer·dev_panel·replay_viewer·achievements_panel·user_hud.
+- **입력**: 층이 밀려 있어 `get_global_rect()` 로는 판정이 어긋난다. `drag_scroll.gd` 는 `_hit()`(`get_global_transform_with_canvas()`), `lobby_pager.gd` 는 `get_canvas_transform().affine_inverse()` 로 바꿨다.
+- **페이지 아래 끝**: 레일이 있으면 아래 탭 바 자리가 없어 `_lobby_bottom()` = 화면 높이 − 36(`RAIL_FOOT`), `_bar_cut()` = 0.
+- **팝업**: `_make_overlay()` 의 딤은 레일까지 덮고(`offset_left = −ui_left`), 카드는 `POPUP_SCALE_L` 1.2 까지 키운다(화면에 맞춰 0.5~1.2).
+- **상점** (`shop_page.gd`): 두 열 — 왼쪽 VIP 카드(`_side`), 오른쪽 상품 목록, 사이 `SIDE_GAP` 56, 배율 `_k` 최대 1.1.
+- **업적** (`achievements_panel.gd`): 가로에서는 두 열 격자(`GridContainer`, 줄 폭 절반). 세로는 예전 한 줄 목록.
+- **레일에서 탭 이동**: 설정·업적·모드 선택이 열려 있으면 먼저 닫고 옮긴다.
+- **시안과 아직 다른 곳**: 위 바의 페이지 제목, 플레이 탭 이름표, 뽑기 탭의 주간 픽업 판, 인게임 화면(9절 배치 그대로).
+- **확인**: 가로 캡처(로비 5탭·상점·업적·랭킹·설정·모드·대전) + 세로 1080×1920 캡처가 예전과 같음. 회귀 `test_flow`·`test_touch`·`test_board`·`test_mycat`·`test_turn`·`test_mobile_layout` 통과.

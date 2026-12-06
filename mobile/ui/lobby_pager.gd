@@ -97,7 +97,8 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			_unblock()
 			var zone := swipe_rect if swipe_rect.has_area() else get_global_rect()
-			_press = zone.has_point(event.position) and not blocked.call()
+			# 레일 로비는 UI 층이 밀려 있다 — 화면 좌표를 층 좌표로 바꿔 잰다
+			_press = zone.has_point(get_canvas_transform().affine_inverse() * event.position) 					and not blocked.call()
 			_yield = _press and _starts_on_range()
 			_dragging = false
 			_start = event.position
@@ -161,7 +162,7 @@ func _starts_on_range() -> bool:
 func _block_buttons_at(pos: Vector2) -> void:
 	for c in find_children("*", "BaseButton", true, false):
 		var b := c as BaseButton
-		if b.is_visible_in_tree() and b.get_global_rect().has_point(pos):
+		if b.is_visible_in_tree() 				and (b.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, b.size)).has_point(pos):
 			b.set_block_signals(true)
 			_blocked.append(b)
 

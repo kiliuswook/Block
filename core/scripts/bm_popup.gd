@@ -17,7 +17,7 @@ func _ready() -> void:
 	visible = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var vp := get_viewport_rect().size
+	var vp := ScreenFit.ui_size(self)
 	_up = vp.y > vp.x
 	var sz := _card_size()
 	var dim := Button.new()

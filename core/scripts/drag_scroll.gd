@@ -87,7 +87,7 @@ func _block_button_at(pos: Vector2) -> void:
 		return
 	for c in area.find_children("*", "BaseButton", true, false):
 		var b := c as BaseButton
-		if b.is_visible_in_tree() and b.get_global_rect().has_point(pos):
+		if b.is_visible_in_tree() and _hit(b, pos):
 			b.set_block_signals(true)
 			_blocked.append(b)
 
@@ -103,11 +103,11 @@ func _find_bar(pos: Vector2) -> ScrollBar:
 	var best: ScrollBar = null
 	for c in get_parent().find_children("*", "ScrollContainer", true, false):
 		var sc := c as ScrollContainer
-		if not sc.is_visible_in_tree() or not sc.get_global_rect().has_point(pos):
+		if not sc.is_visible_in_tree() or not _hit(sc, pos):
 			continue
 		var bar := sc.get_v_scroll_bar()
 		# 스크롤바를 직접 잡은 것은 엔진에 맡긴다.
-		if bar.is_visible_in_tree() and bar.get_global_rect().has_point(pos):
+		if bar.is_visible_in_tree() and _hit(bar, pos):
 			continue
 		if bar.max_value <= bar.page or _covered(sc, pos):
 			continue
@@ -136,7 +136,7 @@ func _blocks(n: Node, pos: Vector2) -> bool:
 		var c := n as Control
 		if not c.is_visible_in_tree():
 			return false
-		if c.mouse_filter == Control.MOUSE_FILTER_STOP and c.get_global_rect().has_point(pos):
+		if c.mouse_filter == Control.MOUSE_FILTER_STOP and _hit(c, pos):
 			return true
 	else:
 		return false
@@ -144,3 +144,8 @@ func _blocks(n: Node, pos: Vector2) -> bool:
 		if _blocks(ch, pos):
 			return true
 	return false
+
+
+## 화면 좌표 pos 가 컨트롤 위에 있나 — UI 층이 밀려 있어도(PC 가로 로비의 왼쪽 레일) 맞게 잰다.
+static func _hit(c: Control, pos: Vector2) -> bool:
+	return (c.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, c.size)).has_point(pos)

@@ -4,6 +4,7 @@ extends Control
 ## events. Endless replays scroll with the cat; fixed pits show whole wells.
 ## Built in code, viewport-relative — serves landscape and portrait alike.
 
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const CREAM := Color("f4e3c8")
 const STRIDE := 8
 const STEP := 0.1  # seconds per recorded frame
@@ -28,7 +29,7 @@ func _ready() -> void:
 	# Plain position+size (no anchors): sized to the viewport on open() —
 	# full-rect anchors under a CanvasLayer resolved to a zero rect here.
 	position = Vector2.ZERO
-	size = get_viewport_rect().size
+	size = ScreenFit.ui_size(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
 	dim.color = Color(0.02, 0.02, 0.04, 0.94)
@@ -97,7 +98,7 @@ func open(replay: Dictionary, header: String) -> void:
 	# Anchors under a CanvasLayer can resolve to a zero rect before the first
 	# layout pass — pin the overlay to the viewport explicitly.
 	position = Vector2.ZERO
-	size = get_viewport_rect().size
+	size = ScreenFit.ui_size(self)
 	data = replay
 	title_text = header
 	speed = 1.0

@@ -175,7 +175,8 @@ func _style_round(b: Button) -> void:
 func _layout() -> void:
 	if not is_instance_valid(_card):
 		return
-	var vp := get_viewport().get_visible_rect().size
+	var vp := ScreenFit.ui_size(self)
+	offset.x = ScreenFit.ui_left  # PC 가로 로비: 왼쪽 레일만큼 (타이틀 UI 층과 같이)
 	# 세로 배치 규칙 — PC용 Google Play Games 가로 로비(ScreenFit.landscape)도 같은 규칙을 쓴다
 	var port := vp.y > vp.x or ScreenFit.landscape
 	var top := MARGIN.y + ScreenFit.safe(self).x

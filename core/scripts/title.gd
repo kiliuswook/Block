@@ -39,6 +39,7 @@ const PAGE_HUD_DROP := 118.0  # 세로 화면은 헤더를 HUD 아래로 (예전
 const BACK_BTN := Vector2(241.0, 71.0)  # 피그마 btn_normal 241×78 (얼굴 71 + 두께 7)
 const BACK_BTN_V := Vector2(241.0, 84.0)  # 세로 화면 — 손가락으로 누르기 좋게
 const POPUP_SCALE_V := 1.45  # 세로 화면 팝업을 통째로 키우는 상한
+const POPUP_SCALE_L := 1.2  # PC 가로 로비 팝업을 키우는 상한
 ## 캐릭터 페이지: 탭 두 장 + 흰 본문 카드, 본문은 왼쪽(상세)·오른쪽(격자/꾸미기).
 const CHAR_TAB_H := 60.0
 const CHAR_TAB_GAP := 8.0
@@ -217,6 +218,9 @@ func _ready() -> void:
 	preload("res://core/scripts/boot.gd").dev_platform = ""
 	vw = get_viewport_rect().size.x
 	vh = get_viewport_rect().size.y
+	# PC 가로 로비: 왼쪽 탭 레일 자리만큼 UI 층을 밀고 화면을 그만큼 좁게 본다 (docs/systems/play_pc.md 10절)
+	vw -= ScreenFit.ui_left
+	$UI.offset.x = ScreenFit.ui_left
 	sa = ScreenFit.safe(self)
 	var drag := DRAG_SCROLL.new()
 	drag.name = "DragScroll"
@@ -638,6 +642,7 @@ func _make_overlay(title_text: String, on_close: Callable,
 		dim_btn.add_theme_stylebox_override(st, dim_sb)
 	dim_btn.pressed.connect(on_close)
 	root.add_child(dim_btn)
+	dim_btn.offset_left = -ScreenFit.ui_left  # PC 가로 로비: 왼쪽 레일까지 딤으로 덮는다
 	var pw: float = size.x if size.x > 0.0 else minf(vw - 80.0, 900.0)
 	var ph: float = size.y if size.y > 0.0 else minf(vh - 140.0, 760.0)
 	var card := Panel.new()
@@ -651,6 +656,12 @@ func _make_overlay(title_text: String, on_close: Callable,
 		card.pivot_offset = card.size / 2.0
 		card.scale = Vector2.ONE * clampf(minf((vw - 40.0) / (pw + rim[0] + rim[2]),
 				(vh - sa.x - sa.y - 120.0) / (ph + rim[1] + rim[3])), 0.5, POPUP_SCALE_V)
+	elif ScreenFit.ui_left > 0.0:
+		# PC 가로 로비(docs/systems/play_pc.md 10절): 팝업이 화면에 비해 작다 — 높이에 맞춰 조금 키운다
+		var rim2 := UiKit.card_rim()
+		card.pivot_offset = card.size / 2.0
+		card.scale = Vector2.ONE * clampf(minf((vw - 80.0) / (pw + rim2[0] + rim2[2]),
+				(vh - 100.0) / (ph + rim2[1] + rim2[3])), 0.5, POPUP_SCALE_L)
 	root.add_child(card)
 	var head := Label.new()  # 피그마 팝업 제목: 50 · #2e1d00
 	head.text = title_text
@@ -3624,7 +3635,9 @@ func _draw() -> void:
 	var vp := get_viewport_rect().size
 	UiKit.paint_backdrop(self, vp, 0, true)
 	if _splash:
+		draw_set_transform(Vector2(ScreenFit.ui_left / 2.0, 0.0))  # 레일 자리가 있으면 화면 가운데로
 		_draw_logo()
+		draw_set_transform(Vector2.ZERO)
 
 
 ## 스플래시 — 조각 로고(피그마 main 프로토타입, TitleLogo) 가운데 + "Press to play".

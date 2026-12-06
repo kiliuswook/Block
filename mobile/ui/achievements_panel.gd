@@ -43,7 +43,7 @@ const FX_ICON := 136.0
 
 signal closed
 
-var _list: VBoxContainer
+var _list: Container  # 세로 화면 = 한 줄씩(VBox), PC 가로 = 두 열(Grid)
 var _count: Label
 var _all: Button  # 모두 받기
 var _fx: Control  # 보상 획득 연출 층
@@ -59,7 +59,7 @@ var _vh := 0.0
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var vp := get_viewport_rect().size
+	var vp := ScreenFit.ui_size(self)
 	var safe := ScreenFit.safe(self)
 	var drop := HEAD_DROP + safe.x
 	_vw = vp.x
@@ -100,11 +100,19 @@ func _ready() -> void:
 	scroll.size = Vector2(_vw - MARGIN * 2.0, _vh - top - MARGIN - safe.y)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
-	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", int(ROW_GAP))
+	_row_w = scroll.size.x - 20.0
+	if _vw > _vh:  # PC 가로(docs/systems/play_pc.md 10절): 화면 폭 한 줄은 너무 길다 — 두 열
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", int(ROW_GAP))
+		grid.add_theme_constant_override("v_separation", int(ROW_GAP))
+		_list = grid
+		_row_w = (_row_w - ROW_GAP) / 2.0
+	else:
+		_list = VBoxContainer.new()
+		_list.add_theme_constant_override("separation", int(ROW_GAP))
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
-	_row_w = scroll.size.x - 20.0
 	_all = Button.new()
 	_all.text = tr("ACHV_CLAIM_ALL")
 	_all.clip_text = true

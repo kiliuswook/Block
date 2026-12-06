@@ -25,6 +25,10 @@ var _gold_y := 0.0  # 골드 교환 절이 시작하는 자리 (본문 좌표)
 var _toast: Label
 var _toast_tw: Tween
 var _vip_plate: Control  # VIP 대표 카드 (반짝이를 매 프레임 다시 그린다)
+## PC 가로(docs/systems/play_pc.md 10절): VIP 대표 카드가 왼쪽 열에 따로 서고 나머지 상품이 오른쪽 열에
+## 쌓인다 — 한 줄을 가운데 두면 양옆이 텅 빈다. null = 한 열(세로 화면).
+var _side: Control
+const SIDE_GAP := 56.0
 ## 로비 탭 안에 담길 때(docs/systems/lobby.md): 본문 카드의 위·아래 y. 제목·뒤로가기는 없다
 ## (탭 이름이 제목이고, 페이지는 닫히지 않는다). 음수 = 예전처럼 전체 화면 페이지.
 var lobby_top := -1.0
@@ -36,7 +40,7 @@ func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부
 	_up = true
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var vp := get_viewport_rect().size
+	var vp := ScreenFit.ui_size(self)
 	var sa := ScreenFit.safe(self)
 	var drop := HEAD_DROP + sa.x
 	_bg = Control.new()
@@ -98,13 +102,22 @@ func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부
 	_card.add_child(_scroll)
 	var room := card.size.x - PAD * 2.0
 	_k = minf(room / DESIGN_W, SCALE_LIMIT)
-	if vp.x > vp.y:  # PC 가로(docs/systems/play_pc.md): 폭대로 키우면 카드 한 장이 화면을 덮는다 — 가운데 한 줄
-		_k = minf(_k, 1.0)
+	var two := vp.x > vp.y and Bm.iap_on()  # PC 가로: 두 열 (왼쪽 VIP · 오른쪽 나머지)
+	var total := DESIGN_W * 2.0 + SIDE_GAP if two else DESIGN_W
+	if vp.x > vp.y:
+		_k = minf(room / total, 1.1)
 	_hold = Control.new()
 	_hold.mouse_filter = Control.MOUSE_FILTER_PASS
 	_scroll.add_child(_hold)
+	if two:
+		_side = Control.new()
+		_side.position = Vector2((room - total * _k) / 2.0, 0.0)
+		_side.size = Vector2(DESIGN_W, VIP_H + 8.0)
+		_side.scale = Vector2(_k, _k)
+		_side.mouse_filter = Control.MOUSE_FILTER_PASS
+		_hold.add_child(_side)
 	_body = Control.new()
-	_body.position = Vector2((room - DESIGN_W * _k) / 2.0, 0.0)
+	_body.position = Vector2((room - total * _k) / 2.0 + (total - DESIGN_W) * _k, 0.0)
 	_body.size = Vector2(DESIGN_W, 100.0)
 	_body.scale = Vector2(_k, _k)
 	_body.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -172,7 +185,15 @@ func _rebuild() -> void:
 	_clear_body()
 	var y := 0.0
 	var w := _body.size.x
-	if Bm.iap_on():  # VIP 가 맨 위 대표 상품 — 절 제목 없이 큰 카드 한 장
+	if _side != null:  # PC 가로: VIP 는 왼쪽 열 (같은 짓기 함수를 왼쪽 판에 대고 부른다)
+		for c in _side.get_children():
+			_side.remove_child(c)
+			c.queue_free()
+		var main := _body
+		_body = _side
+		_build_vip_hero(Rect2(0.0, 4.0, w, VIP_H))
+		_body = main
+	elif Bm.iap_on():  # VIP 가 맨 위 대표 상품 — 절 제목 없이 큰 카드 한 장
 		_build_vip_hero(Rect2(0.0, y + 4.0, w, VIP_H))
 		y += 4.0 + VIP_H + GAP + 4.0
 	if Bm.ads_on() or Bm.vip_on():
@@ -193,6 +214,8 @@ func _rebuild() -> void:
 	if Bm.iap_on():
 		_text_label(Rect2(0.0, y, w, 76.0), tr("BM_REFUND"), 17, UiKit.MUTED)
 		y += 90.0
+	if _side != null:
+		y = maxf(y, VIP_H + 8.0)
 	_hold.custom_minimum_size = Vector2(0.0, y * _k)
 
 

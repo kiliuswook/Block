@@ -96,7 +96,7 @@ var _cap_btn: Button = null
 func _ready() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var vp := get_viewport_rect().size
+	var vp := ScreenFit.ui_size(self)
 	vw = vp.x
 	vh = vp.y
 	_safe = ScreenFit.safe(self)
@@ -535,7 +535,7 @@ func _layout_pause() -> void:
 
 ## 판 도중 화면 크기가 바뀌었다 — 인게임에서는 일시정지 줄만 쓴다.
 func relayout() -> void:
-	var vp := get_viewport_rect().size
+	var vp := ScreenFit.ui_size(self)
 	vw = vp.x
 	vh = vp.y
 	size = vp

@@ -21,6 +21,15 @@ static var debug_safe := Vector2(-1.0, -1.0)
 ## 1920×1080 가로 판으로 그린다 — `Platform` 이 PC 를 알아채거나 `--play-pc` 인자로 켠다.
 const LAND_BASE := Vector2i(1920, 1080)
 static var landscape := false
+## PC 가로 로비의 왼쪽 탭 레일 폭 (docs/systems/play_pc.md 10절). 타이틀(로비)만 켠다 — 그동안
+## 타이틀 UI 층은 이만큼 오른쪽으로 밀려 있고, 화면 크기를 재는 페이지는 `ui_size()` 로 그만큼 좁게 본다.
+static var ui_left := 0.0
+
+
+## 화면(UI 층) 크기 — 왼쪽 레일 자리를 뺀다. 레일이 없으면 뷰포트 크기 그대로.
+static func ui_size(node: Node) -> Vector2:
+	var vp := node.get_viewport().get_visible_rect().size
+	return Vector2(vp.x - ui_left, vp.y)
 
 
 static func portrait(vp: Vector2) -> bool:

@@ -8,6 +8,7 @@ extends Control
 signal changed  # 선택이 바뀔 때마다 — 페이지가 프리뷰·타일을 다시 그린다
 signal saved  # 저장 버튼 — 페이지가 토스트를 띄운다
 
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const CustomCat := preload("res://core/scripts/custom_cat.gd")
 const CatSprite := preload("res://core/scripts/cat_sprite.gd")
@@ -81,7 +82,7 @@ var _ask_rect := Rect2()  # 확인창 카드 자리 (_layout_ask가 재서 넣�
 func _ready() -> void:
 	# 카드 배경·제목은 페이지가 그린다 — 여기서는 내용물만 얹는다.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vp := get_viewport_rect().size
+	var vp := ScreenFit.ui_size(self)
 	_up = vp.y > vp.x
 	if _up:
 		_list_w = LIST_W_V
