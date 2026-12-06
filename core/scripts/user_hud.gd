@@ -24,9 +24,10 @@ const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 
 const CARD := Vector2(390.0, 118.0)  # Lv 카드
 const MARGIN := Vector2(52.0, 40.0)  # 화면 가장자리에서
-const PILL_H := 84.0  # 블록 스킨 알약 — 안쪽 여백(PILL_PAD)을 두고도 아이콘·[+]가 작아지지 않게 78 → 84 (2026-12-06)
+const PILL_H := 88.0  # 블록 스킨 알약 — 안쪽 여백(PILL_PAD)을 두고도 아이콘·[+]가 작아지지 않게 78 → 88 (2026-12-06)
 ## 블록 스킨 알약 면 안쪽 여백 [가로, 세로] — 아이콘·[+]·흰 숫자 칸이 테·아래 두께에 붙어 보였다 (2026-12-06 원더).
 const PILL_PAD := Vector2(10.0, 5.0)
+const PILL_PAD_TOP := 10.0  # 위만 더 (2026-12-06 원더 "위쪽 여백 더") — 아이콘·[+]·숫자 칸이 면 아래쪽으로 내려앉는다
 const PILL_GAP := 8.0
 const LAYER := 5  # UI(1)·터치(2)·팝업(3)보다 위
 
@@ -243,7 +244,7 @@ func _pill_face(r: Rect2, icon := "coin.png") -> Rect2:
 func _plus_rect(r: Rect2) -> Rect2:
 	if not _block():
 		return Rect2(r.end.x - 7.0 - 56.0, (r.size.y - 56.0) / 2.0, 56.0, 56.0)
-	var f := _pill_face(r).grow_individual(-PILL_PAD.x, -PILL_PAD.y, -PILL_PAD.x, -PILL_PAD.y)
+	var f := _pill_face(r).grow_individual(-PILL_PAD.x, -PILL_PAD_TOP, -PILL_PAD.x, -PILL_PAD.y)
 	var d := f.size.y
 	return Rect2(f.end.x - d, f.position.y, d, d * 1.055)
 
@@ -252,7 +253,7 @@ func _plus_rect(r: Rect2) -> Rect2:
 func _icon_rect(r: Rect2, icon: String) -> Rect2:
 	if not _block():
 		return Rect2(r.position + Vector2(7.0, (r.size.y - 60.0) / 2.0), Vector2(60.0, 60.0))
-	var f := _pill_face(r, icon).grow_individual(-PILL_PAD.x, -PILL_PAD.y, -PILL_PAD.x, -PILL_PAD.y)
+	var f := _pill_face(r, icon).grow_individual(-PILL_PAD.x, -PILL_PAD_TOP, -PILL_PAD.x, -PILL_PAD.y)
 	var d := f.size.y
 	return Rect2(f.position.x, f.get_center().y - d / 2.0, d, d)
 
@@ -497,14 +498,14 @@ func _draw_pill(ci: CanvasItem, r: Rect2, icon: String, num: String) -> void:
 		if pill != "btn_white":  # 블록: 색 블록 면 안에 흰 숫자 칸 (시안 D) — 테·아래 두께는 밟지 않는다
 			var f := _pill_face(r, icon)
 			var ix := _icon_rect(r, icon).end.x - 6.0
-			var inner := Rect2(ix, f.position.y + PILL_PAD.y - 2.0, f.end.x - PILL_PAD.x + 3.0 - ix,
-					f.size.y - (PILL_PAD.y - 2.0) * 2.0)
+			var inner := Rect2(ix, f.position.y + PILL_PAD_TOP - 2.0, f.end.x - PILL_PAD.x + 3.0 - ix,
+					f.size.y - PILL_PAD_TOP - PILL_PAD.y + 4.0)
 			UiKit.round_rect(ci, inner, Color(1, 1, 1, 0.92), 14)
 	else:
 		UiKit.round_rect_outline(ci, r, UiKit.CARD_SKY, 20, 3, UiKit.WHITE)
 	var ir := _icon_rect(r, icon)
 	UiKit.draw_tex(ci, icon, ir)
-	var ty := _pill_face(r, icon).get_center().y + 10.0
+	var ty := _pill_face(r, icon).get_center().y + 10.0 + (PILL_PAD_TOP - PILL_PAD.y) / 2.0
 	UiKit.text(ci, num, Vector2(ir.end.x + 8.0, ty), 28, Color.BLACK, true)
 
 
