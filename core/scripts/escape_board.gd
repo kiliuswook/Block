@@ -50,7 +50,7 @@ const PACE_STEP_TIME := 20.0
 const PACE_MAX := 10
 const TURN_TIME_BASE := 6.0
 const TURN_TIME_RATE := 0.88
-const TURN_TIME_MIN := 1.8
+const TURN_TIME_MIN := 3.0  # 2026-12-06 원더: 블록 옮길 시간은 최소 3초 (예전 1.8)
 const TURN_FALL_RATE := 0.86
 const TURN_FALL_MIN := 0.12  # 2026-12-04 원더: 0.07 → 0.12 (고속 단계에도 냥이가 움직일 시간)
 ## 턴 규칙: 놓은 블록이 박히고(줄 지우기까지) 다음 블록이 나오기 전 냥이가 더 움직이는 시간 (초).

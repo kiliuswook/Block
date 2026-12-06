@@ -89,7 +89,7 @@ func pace() -> int:
 
 
 func turn_time() -> float:
-	return maxf(6.0 * pow(0.88, pace()), 1.8)
+	return maxf(6.0 * pow(0.88, pace()), 3.0)  # 사람 판과 같은 바닥 (escape_board TURN_TIME_MIN)
 
 
 func fall_interval() -> float:
