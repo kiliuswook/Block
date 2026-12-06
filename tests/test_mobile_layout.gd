@@ -246,15 +246,21 @@ func _test_title_menu() -> void:
 					_check("%s: %s / %s apart" % [tag, keys[i], keys[j]],
 							not r.intersects(play[keys[j]]))
 			_check(tag + ": seat button wraps the cat", play.seat.has_point(t._cat_anchor))
-			# 모드 카드: 위아래로 서고(폭을 다 쓴다), 카드마다 `랭킹 보기`가 카드 안에 있다.
+			# 모드 카드: 위아래로 서고(폭을 다 쓴다), 카드마다 랭킹 바가 카드 아래 따로 선다
+			# (2026-12-06 — 카드 안 버튼은 누르기 힘들었다. 판 시작과 랭킹이 서로 잘못 눌리지 않게).
 			_check(tag + ": mode cards stacked", play.endless.position.y >= play.play.end.y
 					and is_equal_approx(play.play.size.x, play.endless.size.x))
 			_check(tag + ": cat smaller than a mode card", t._cat_size < play.play.size.y * 1.4)
 			for bi in 2:
 				var rb: Button = t._rank_btns[bi]
 				var card: Rect2 = [play.play, play.endless][bi]
-				_check("%s: rank button %d inside its card" % [tag, bi],
-						card.encloses(rb.get_global_rect()))
+				var rr := rb.get_global_rect()
+				_check("%s: rank bar %d below its card, apart from both cards" % [tag, bi],
+						rr.position.y >= card.end.y and not rr.intersects(play.play)
+						and not rr.intersects(play.endless) and rr.size.y >= 88.0
+						and body.grow(1.0).encloses(rr))
+				_check("%s: rank bar %d is not a child of the card" % [tag, bi],
+						rb.get_parent() != [t._play_btn, t._endless_btn][bi])
 			t._rank_btns[1].pressed.emit()
 			_check(tag + ": rank button opens the weekly board of its mode",
 					t._ranks.visible and t._rank_mode == "endless" and t._rank_weekly)
