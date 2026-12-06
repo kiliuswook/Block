@@ -613,7 +613,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 
 | 항목 | 현재 값 | 위치 |
 |---|---|---|
-| DEV 패널 (업적·리더보드·골드/캔 치트) | `ENABLED` = true | `core/scripts/dev_panel.gd`, `title.gd` |
+| DEV 패널 (업적·리더보드·골드/캔 치트) | `ENABLED` = true · 모바일 앱·m/ 웹에서는 숨김(2026-12-06, 실행 인자 `-- --dev` 로만) | `core/scripts/dev_panel.gd`, `title.gd` |
 | 스테이지 "다음 LEVEL (테스트)" 버튼, N 키 | 모든 빌드에서 동작 | `main.gd` `_build_skip_level_button()`, `escape_board.gd` `_unhandled_key_input()` |
 | 스팀 앱 id | 480 (Valve 테스트 앱) | `project.godot` `cattris/steam/app_id` |
 | 웹 랭킹 | jsonblob 공유 blob (프로토타입용, 누구나 쓰기 가능) | `ranks.gd` `BOARD_URL` |

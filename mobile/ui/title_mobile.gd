@@ -572,6 +572,13 @@ func _draw_rank_bar(ci: Control, b: Button, i: int) -> void:
 			w * 0.42)
 
 
+## [개발용] DEV 버튼·패널 — 모바일에서는 짓지 않는다 (2026-12-06 원더 "Dev 개발용 버튼 제거").
+## 개발 중에 필요하면 실행 인자 `-- --dev` 로만 켠다. PC·가로 타이틀은 그대로.
+func _build_dev_panel() -> void:
+	if "--dev" in OS.get_cmdline_user_args():
+		super()
+
+
 ## 세로 랭킹 팝업 — 연 모드의 순위만 보여 준다 (모드 전환 없음). 본문은 rank_board.gd.
 func _build_ranks() -> void:
 	if not _portrait():
