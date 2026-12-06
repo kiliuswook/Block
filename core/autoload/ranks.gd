@@ -12,7 +12,7 @@ extends Node
 ##           `Cloud.claim_rewards()`로 받기만 한다** — 순위를 스스로 읽지 않는다.
 ##   HTTP  — 그 외에 BOARD_URL이 채워져 있을 때. 공유 JSON blob 하나를 통째로
 ##           읽고 쓰는 프로토타입용 백엔드 (임시 웹 테스트 빌드가 이걸 쓴다).
-##   OFFLINE — 셋 다 아닐 때. 봇 크루 + 내 로컬 기록만 보여 준다.
+##   OFFLINE — 셋 다 아닐 때, 또는 BM 확인 모드·tests/ 시험 실행(DevRun). 봇 크루 + 내 로컬 기록만 보여 준다.
 ## 어느 쪽이든 UI는 `entries()` / `my_rank()`만 보면 된다.
 
 signal board_loaded(ok: bool)
@@ -23,6 +23,7 @@ enum Backend { OFFLINE, HTTP, STEAM, SERVER }
 ## The shared board: a jsonblob.com blob (anonymous, CORS-enabled, extended
 ## on every access). Point this at any GET/PUT JSON endpoint to migrate.
 const BmTest := preload("res://platform/bm_test.gd")
+const DevRun := preload("res://platform/dev_run.gd")
 const BOARD_URL := "https://jsonblob.com/api/jsonBlob/019f9dbf-29d9-7346-bf9d-32c674bfed1c"
 const MODES := ["endless", "classic"]
 ## 지금 실제로 플레이할 수 있는 모드 — 스팀 리더보드는 여기 있는 것만 만든다.
@@ -72,8 +73,8 @@ func _ready() -> void:
 ## 지금 어느 백엔드로 도는가. 스팀 초기화가 실패하면(스팀 클라이언트가 꺼져
 ## 있거나 확장이 없거나) 자동으로 HTTP → 오프라인 순으로 내려간다.
 func backend() -> int:
-	if BmTest.on():
-		return Backend.OFFLINE  # 확인 모드의 기록은 보드에 올리지 않는다
+	if BmTest.on() or DevRun.offline():
+		return Backend.OFFLINE  # 확인 모드·tests/ 시험 실행의 기록은 보드에 올리지 않는다
 	if Platform.has_leaderboards():
 		return Backend.STEAM
 	if Cloud.enabled():

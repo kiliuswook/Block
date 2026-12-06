@@ -1,4 +1,6 @@
 extends Node
+
+const DevRun := preload("res://platform/dev_run.gd")
 ## 모바일 백엔드(Supabase) 회귀 테스트 — 네트워크를 타지 않는 부분만 본다:
 ## 백엔드 선택, 보드 행/엔트리 변환, 세이브 rev 판정, 주차 기준이 서버 SQL과
 ## 맞는지. 실제 통신은 `docs/cloud_setup.md` ④ 이후 DEV 패널로 확인한다.
@@ -10,16 +12,33 @@ func _ready() -> void:
 
 	# --- 서버 설정이 있으면 SERVER, 비어 있으면 통째로 꺼진다 (2026-12-04 서버 켬) -----
 	var configured := str(ProjectSettings.get_setting(Cloud.URL_SETTING, "")) != ""
-	fails += _chk(Cloud.enabled() == configured, "Cloud 켜짐이 설정과 다름")
-	if configured:
-		fails += _chk(Ranks.backend() == Ranks.Backend.SERVER,
-				"서버가 설정됐는데 백엔드가 SERVER 가 아님: %d" % Ranks.backend())
-	else:
-		fails += _chk(Ranks.backend() == Ranks.Backend.HTTP,
-				"기본 백엔드가 HTTP(jsonblob) 가 아님: %d" % Ranks.backend())
-		# 꺼진 상태에서 부르는 것들이 조용히 넘어가야 한다 (요청이 나가면 안 된다).
-		Cloud.mark_dirty()
-		fails += _chk(not await Cloud.ensure_auth(), "꺼진 Cloud가 로그인을 시도함")
+	fails += _chk(Cloud.configured() == configured, "Cloud 설정 판정이 설정과 다름")
+	# 이 테스트도 tests/ 시험 실행이라 운영 서버·jsonblob 보드를 쓰지 않아야 한다 (2026-12-06:
+	# 캡처가 넣은 가짜 기록이 새 익명 계정으로 실제 주간 랭킹에 올라갔다).
+	fails += _chk(DevRun.offline(), "tests/ 실행인데 시험 실행으로 안 잡힘")
+	fails += _chk(not Cloud.enabled(), "시험 실행에서 Cloud 가 켜짐")
+	fails += _chk(Ranks.backend() == Ranks.Backend.OFFLINE,
+			"시험 실행인데 랭킹 백엔드가 OFFLINE 이 아님: %d" % Ranks.backend())
+	# 꺼진 상태에서 부르는 것들이 조용히 넘어가야 한다 (요청이 나가면 안 된다).
+	Cloud.mark_dirty()
+	fails += _chk(not await Cloud.ensure_auth(), "꺼진 Cloud가 로그인을 시도함")
+	# 시험 실행 판정: tests/ 씬 = 끔, 개발 플레이 런처·일반 실행·내보낸 빌드·--online = 켬
+	var no := PackedStringArray()
+	fails += _chk(DevRun.is_test_run(PackedStringArray(["res://tests/mobile_shots.tscn"]), no, false),
+			"캡처 씬 실행을 시험으로 못 봄")
+	fails += _chk(not DevRun.is_test_run(PackedStringArray(["res://tests/run_mobile.tscn"]), no, false),
+			"개발 플레이 런처를 시험으로 봄")
+	fails += _chk(not DevRun.is_test_run(PackedStringArray(["--path", "."]), no, false),
+			"일반 실행을 시험으로 봄")
+	fails += _chk(not DevRun.is_test_run(PackedStringArray(["res://tests/x.tscn"]), no, true),
+			"내보낸 빌드를 시험으로 봄")
+	fails += _chk(not DevRun.is_test_run(PackedStringArray(["res://tests/battle_net_peer.tscn"]),
+			PackedStringArray(["--online"]), false), "--online 시험을 끔")
+	# refresh 실패: 4xx 만 토큰을 버린다 — 연결 실패(0)·서버 오류(5xx)에 새 계정을 만들면 안 된다.
+	fails += _chk(Cloud.refresh_rejected(400) and Cloud.refresh_rejected(401), "거절된 토큰을 못 알아봄")
+	fails += _chk(not Cloud.refresh_rejected(0), "연결 실패를 토큰 거절로 봄")
+	fails += _chk(not Cloud.refresh_rejected(503), "서버 오류를 토큰 거절로 봄")
+	fails += _chk(not Cloud.refresh_rejected(200), "성공 응답을 토큰 거절로 봄")
 
 	# --- 주차 기준이 서버 week_id() SQL 과 같은가 -----------------------------
 	# WEEK_ANCHOR 는 "월요일 00:00 KST" 여야 한다 — schema.sql 의 313200 과 같은 값.
@@ -90,9 +109,8 @@ func _ready() -> void:
 			and q.get("expires_in") == "3600", "리디렉트 해시를 못 읽음: %s" % [q])
 	var e := Cloud.parse_params("?error=server_error&error_code=identity_already_exists&error_description=Identity+is+already+linked")
 	fails += _chk(Cloud.identity_taken(e), "리디렉트 오류 쿼리를 못 알아봄: %s" % [e])
-	# 서버 설정이 없으면 연결은 요청 없이 "off".
-	if not configured:
-		fails += _chk(await Cloud.link_account("google") == "off", "꺼진 Cloud가 연결을 시도함")
+	# 꺼진 Cloud(시험 실행)면 연결은 요청 없이 "off".
+	fails += _chk(await Cloud.link_account("google") == "off", "꺼진 Cloud가 연결을 시도함")
 	fails += _chk(Cloud.account_of({"id": "x", "is_anonymous": true}).provider == "",
 			"게스트가 연결된 것으로 읽힘")
 

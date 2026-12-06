@@ -20,6 +20,7 @@ signal save_pulled  ## 서버 세이브가 더 최신이라 로컬을 갈아 끼
 signal account_changed  ## 로그인 계정(구글·애플)이 붙거나 떨어지거나 바뀌었다
 
 const BmTest := preload("res://platform/bm_test.gd")
+const DevRun := preload("res://platform/dev_run.gd")
 const URL_SETTING := "cattris/cloud/url"
 const KEY_SETTING := "cattris/cloud/anon_key"
 ## 로그인 토큰은 세이브와 따로 둔다 — 게임 초기화가 계정까지 날리면 안 된다.
@@ -77,9 +78,15 @@ func _ready() -> void:
 
 
 ## 이 빌드가 서버 백엔드를 쓰는가. 스팀 빌드는 Steamworks가 랭킹·클라우드를
-## 맡으므로 설정이 있어도 끈다.
+## 맡으므로 설정이 있어도 끈다. BM 확인 모드와 tests/ 시험·캡처 실행(DevRun)도 끈다 —
+## 시험이 만든 가짜 기록이 운영 랭킹에 올라가면 안 된다.
 func enabled() -> bool:
-	return _url != "" and _key != "" and not OS.has_feature("steam") and not BmTest.on()
+	return configured() and not BmTest.on() and not DevRun.offline()
+
+
+## 서버 설정이 들어 있는 빌드인가 (시험 실행으로 꺼졌는지와 상관없이).
+func configured() -> bool:
+	return _url != "" and _key != "" and not OS.has_feature("steam")
 
 
 func authed() -> bool:
@@ -131,7 +138,10 @@ func ensure_auth() -> bool:
 	var ok := false
 	if _refresh != "":
 		ok = await _refresh_session()
-	if not ok:
+	# 새 익명 계정은 로그인 토큰이 아예 없거나 서버가 토큰을 거절했을 때만 만든다.
+	# 네트워크가 잠깐 끊겨 갱신이 실패했는데 새 계정을 만들면, 기기의 최고 기록이
+	# 새 이름으로 랭킹에 한 줄 더 올라간다(같은 사람이 여러 줄, 2026-12-06).
+	if not ok and _refresh == "":
 		ok = await _sign_in_anon()
 	_authing = false
 	auth_changed.emit(ok)
@@ -149,8 +159,15 @@ func _refresh_session() -> bool:
 			"/auth/v1/token?grant_type=refresh_token", body)
 	if _adopt_session(res.get("data")):
 		return true
-	_refresh = ""  # 만료된 refresh 토큰은 버리고 새 익명 계정으로 간다
+	if refresh_rejected(int(res.get("code", 0))):
+		_refresh = ""  # 서버가 거절한 refresh 토큰만 버린다 — 그때 새 익명 계정으로 간다
 	return false
+
+
+## refresh 응답 코드가 "이 토큰은 끝났다"인가. 4xx 만 그렇다 — 0(연결 실패·시간 초과)과
+## 5xx(서버 문제)는 잠깐의 실패라 토큰을 지키고 다음에 다시 갱신한다.
+static func refresh_rejected(code: int) -> bool:
+	return code >= 400 and code < 500
 
 
 func _adopt_session(data: Variant) -> bool:

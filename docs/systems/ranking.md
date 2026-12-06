@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-04 |
+| 최종 수정일 | 2026-12-06 |
 | 게임 버전 | 0.1.0 |
 | 코드 | `core/autoload/ranks.gd`(보드·시상), `mobile/ui/rank_board.gd`(세로 팝업 본문), `mobile/ui/title_mobile.gd` `_build_ranks()`, `core/scripts/title.gd` `_build_ranks()`(가로) |
 
@@ -32,6 +32,13 @@
 - 크기: 716 × (화면 높이에 맞춤, 760~1200)으로 짓고 세로 팝업 규칙대로 통째로 키운다.
 - 캡처: `mobile_shots.tscn -- --only=ranks_weekly,ranks_all,ranks_none`.
 
-## 3. 가로(PC) 랭킹 팝업
+## 3. 보드에 올라가지 않는 실행 · 한 사람 한 줄 (2026-12-06)
+
+- **tests/ 시험·캡처 실행은 운영 서버에 아무것도 쓰지 않는다.** `godot --path . res://tests/<씬>.tscn` 으로 띄우면 `platform/dev_run.gd`(`DevRun.offline()`)가 참이 되어 `Cloud.enabled()`가 꺼지고 `Ranks.backend()`가 OFFLINE 이 된다(익명 계정도 만들지 않는다). 예외는 개발 플레이 런처 `tests/run_mobile.tscn`·`run_steam.tscn`과 `-- --online` 을 붙인 실행(대전 실연결 시험), 그리고 내보낸 빌드.
+  - 배경: `mobile_shots.tscn` 이 화면을 채우려고 넣는 가짜 기록(스테이지 128450점 · 무한 87층)이 캡처를 돌릴 때마다 새 익명 계정(`냥이-XXXX`)으로 실제 주간 랭킹에 올라갔다(12-04~12-06, 계정 6개).
+- **로그인 갱신 실패로 새 계정을 만들지 않는다.** access token 갱신(`Cloud._refresh_session()`)이 연결 실패·시간 초과·5xx 로 실패하면 refresh token 을 지키고 다음에 다시 시도한다. 서버가 4xx 로 토큰을 거절했을 때만(`Cloud.refresh_rejected()`) 토큰을 버리고 새 익명 계정으로 간다. 예전에는 잠깐 끊겨도 새 계정을 만들어, 기기의 최고 기록이 새 이름으로 한 줄 더 올라갈 수 있었다.
+- 회귀: `res://tests/test_cloud.tscn` → `ALL TESTS PASSED`.
+
+## 4. 가로(PC) 랭킹 팝업
 
 예전 그대로다(피그마 "랭킹"): 주간·누적 탭 + 색 프레임 안 모드 버튼 둘 + 목록 + "내 랭킹" 말풍선/별. [GDD](../GDD.md) UI 표 참고.
