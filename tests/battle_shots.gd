@@ -74,8 +74,8 @@ func _run_all() -> void:
 		i._setup["result"] = {"rank": 2, "delta": 9, "before": 1180, "cards": {"cat": bc, "n": 1,
 				"want": 1, "grade_up": false, "grade": GameState.cat_grade(bc), "week_cards": 8}}
 		var m: Node = i.battle
-		m.feeds[0].floors = 31
-		i.board.best_height = 31  # 결과 띠의 "내 층수"는 내 판 최고 높이에서 읽는다
+		m.feeds[0].floors = 12  # 지운 줄 수 (스트림 "f")
+		i.board.total_lines = 12  # 위 바의 "지운 줄"은 내 판에서 읽는다
 		var order := [2, 0, 3, 1]
 		for k in 4:
 			m.feeds[order[k]].rank = k + 1

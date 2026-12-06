@@ -1,5 +1,5 @@
 extends Control
-## 대전 결과창 — 딤 + 흰 카드: 내 순위(큰 글자) · 네 명의 순위 줄(얼굴 · 닉네임 · AI · 층수) ·
+## 대전 결과창 — 딤 + 흰 카드: 내 순위(큰 글자) · 네 명의 순위 줄(얼굴 · 닉네임 · AI · 지운 줄) ·
 ## 트로피 증감(전 → 후, 등급) · 대전 냥이 카드(얼굴 + `+n` · 이번 주 n/30) · [로비로] [다시 대전].
 ## class_name 없음 — preload.
 
@@ -128,7 +128,7 @@ func _draw() -> void:
 					UiKit.WHITE, UiKit.PURPLE, true, 10.0) + 12.0
 		UiKit.text(self, f.nick, Vector2(nx, r.position.y + 50.0), 36, UiKit.TEXT, true, 0,
 				r.end.x - 250.0 - nx)
-		UiKit.text(self, tr("HUD_FLOOR").format({"n": f.floors}), Vector2(nx, r.position.y + 96.0), 30,
+		UiKit.text(self, tr("BATTLE_LINES_N").format({"n": f.floors}), Vector2(nx, r.position.y + 96.0), 30,
 				UiKit.ORANGE_DEEP, true)
 		var why := tr("BATTLE_OUT") if not f.alive and rk > 1 else ""
 		UiKit.text(self, why, Vector2(r.end.x - 24.0, r.position.y + 96.0), 26, UiKit.MUTED, true, 2)

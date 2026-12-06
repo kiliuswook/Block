@@ -153,7 +153,7 @@ func _write(m: Node, state: String) -> void:
 	var d := {"state": state, "seat": o.my_seat, "host": o.host_seat, "started": o.started,
 			"clock": snappedf(b.clock, 0.1), "ended": b.ended, "rejected": o.verify.rejected,
 			"why": o.verify.log, "up": up, "gone": o._gone.keys(), "pending": b.pending_rows(0),
-			"garbage_got": m.board.garbage_got, "my_floors": m.board.best_height, "feeds": feeds,
+			"garbage_got": m.board.garbage_got, "my_floors": m.board.total_lines, "feeds": feeds,
 			"votes": o.votes()}
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f != null:

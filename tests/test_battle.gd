@@ -1,7 +1,8 @@
 extends Node
 ## 4인 대전(오프라인 AI) 회귀 테스트 — docs/systems/battle.md.
-## 규칙 수치(보낼 줄·상쇄·트로피·등급) · AI 네 명이 4분 판을 끝까지 치르는가(블록·층수·방해 줄·순위) ·
-## 상대 판 스트림(Feed)이 AI 판과 같은 칸을 갖는가 · 내 판에 방해 줄이 올라오고 냥이를 밀어 올리는가 ·
+## 규칙 수치(보낼 줄·상쇄·트로피·등급) · AI 네 명이 4분 판을 끝까지 치르는가(블록·지운 줄·방해 줄·순위) ·
+## 상대 판 스트림(Feed)이 AI 판과 같은 칸을 갖는가 · 내 판(스테이지 우물)에 방해 줄이 바닥에서 올라와
+## 쌓인 블록·냥이를 밀어 올리고 넘치면 지는가 ·
 ## 트로피 저장 · (3단계) 받는 쪽 검사기(정직한 AI 판·진짜 판은 통과, 속임수는 버림) · 온라인 판 설정이
 ## 두 쪽에서 같은가 · 방장 이어받기(AI) · WebRTC 메시 · 두 사람 판을 한 프로세스에서 이어 끝까지.
 ## 실행: godot --headless --path . res://tests/test_battle.tscn → ALL TESTS PASSED
@@ -33,7 +34,7 @@ func _ready() -> void:
 	_test_verify_cheats()
 	await _test_verify_board()
 	_test_verify_floors()
-	await _test_board_line_floors()
+	await _test_board_lines()
 	_test_proto()
 	_test_online_setup()
 	_test_ai_adopt()
@@ -130,16 +131,16 @@ func _test_ai_match() -> void:
 	print("    ranks=%s placed=%d best=%d lines=%d sent=%d mismatch=%d" % [str(ranks), placed, best, lines, sent[0], mismatch])
 	_check("ai match: ranks are 1..4 or time-up order", ranks[0] == 1 and ranks[3] > 0)
 	_check("ai match: blocks placed", placed >= 40)
-	_check("ai match: someone climbed 8+ floors", best >= 8)
+	_check("ai match: someone cleared 5+ lines", best >= 5)
 	var got := 0
 	for f: Feed in m.feeds:
 		got += f.got
 	_check("ai match: garbage rose on a rival (got %d)" % got, got >= 4)
 	var bonus_ok := true
 	for f: Feed in m.feeds:
-		if f.floors < f.lines:
+		if f.floors != f.lines:
 			bonus_ok = false
-	_check("ai match: floors include cleared lines (floors >= lines)", bonus_ok)
+	_check("ai match: stream 'f' = cleared lines", bonus_ok)
 	_check("ai match: feed mirrors ai grid", mismatch <= 3)
 	var st: Array = m.standings()
 	_check("ai match: standings sorted", st[0].rank == 1)
@@ -157,6 +158,8 @@ func _test_garbage_flow() -> void:
 	var tot_win := 0
 	var tot_floor := 0
 	var tot_bonus := 0
+	var tot_dead := 0
+	var tot_last := 0.0  # 마지막 생존자가 정해진(또는 시간 끝) 시각 합
 	for g in games:
 		var m := _match_of_ais(9100 + g * 37)
 		var sent := [0]
@@ -174,18 +177,23 @@ func _test_garbage_flow() -> void:
 			t += 1.0 / 30.0
 		var lines := 0
 		var got := 0
+		var dead := 0
 		for f: Feed in m.feeds:
 			lines += f.lines
 			got += f.got
+			if not f.alive:
+				dead += 1
+		tot_dead += dead
+		tot_last += t
 		var st: Array = m.standings()
 		var fl: Array = []
 		for f: Feed in st:
-			fl.append("%d(+%d)" % [f.floors, f.lines])
+			fl.append(str(f.lines))
 			tot_floor += f.floors
 			tot_bonus += f.lines
 		tot_win += int(st[0].floors)
-		print("    flow seed %d: %.0fs lines=%d sent=%d risen=%d floors(+lines) by rank=%s"
-				% [9100 + g * 37, t, lines, sent[0], got, ", ".join(fl)])
+		print("    flow seed %d: %.0fs lines=%d sent=%d risen=%d out=%d lines by rank=%s"
+				% [9100 + g * 37, t, lines, sent[0], got, dead, ", ".join(fl)])
 		tot_lines += lines
 		tot_sent += sent[0]
 		tot_got += got
@@ -194,9 +202,9 @@ func _test_garbage_flow() -> void:
 	print("    flow avg/game: %.0fs lines=%.1f sent=%.1f risen=%.1f clears 1/2/3/4=%s per-min sent=%.1f"
 			% [tot_t / games, tot_lines / float(games), tot_sent / float(games), tot_got / float(games),
 			str(by_size.slice(1)), tot_sent / (tot_t / 60.0)])
-	print("    flow floors: winner avg %.1f, all avg %.1f, of which from lines %.1f (%.0f%%)"
-			% [tot_win / float(games), tot_floor / float(games * 4), tot_bonus / float(games * 4),
-			100.0 * tot_bonus / maxf(1.0, float(tot_floor))])
+	print("    flow lines: winner avg %.1f, all avg %.1f · knocked out %.1f of 4 per game · game length avg %.0fs"
+			% [tot_win / float(games), tot_floor / float(games * 4), tot_dead / float(games),
+			tot_last / float(games)])
 	_check("garbage flow: lines sent without injection (%d)" % tot_sent, tot_sent > 0)
 
 
@@ -208,8 +216,8 @@ func _test_offline_setup() -> void:
 	_check("setup: seed kept", int(s.seed) == 77)
 
 
-func _test_board_garbage() -> void:
-	GameState.mode = GameState.MODE_ENDLESS
+func _new_board(seed_value: int) -> Node2D:
+	GameState.mode = GameState.MODE_CLASSIC  # 대전 = 스테이지 우물
 	var board: Node2D = load("res://mobile/battle/battle_board.gd").new()
 	var player: Node2D = load("res://core/scripts/player.gd").new()
 	player.name = "Player"
@@ -217,6 +225,14 @@ func _test_board_garbage() -> void:
 	add_child(board)
 	board.simple = true
 	board.turn = true
+	board.seed_value = seed_value
+	return board
+
+
+## 방해 줄: 우물 바닥에 끼고 쌓인 블록 · 냥이가 통째로 올라간다. 넘치면 진다.
+func _test_board_garbage() -> void:
+	var board := _new_board(99)
+	var player: Node2D = board.get_node("Player")
 	var q := [[3, 4]]
 	board.take_garbage = func(mx: int) -> Array:
 		var out := q.duplicate(true)
@@ -224,30 +240,41 @@ func _test_board_garbage() -> void:
 		return out
 	var events: Array = []
 	board.stream.connect(func(e: Dictionary) -> void: events.append(e))
-	board.seed_value = 99
 	board.start_game()
+	_check("board: stage well (closed 20 rows)", board.mode == EscapeBoard.Mode.CLASSIC and board.rows == 20)
 	for i in 30:
 		await get_tree().physics_frame
+	board.grid[Vector2i(0, 19)] = "O"  # 바닥에 놓인 칸 하나 — 3줄 위로 올라가야 한다
+	board.grid[Vector2i(1, 19)] = "O"
 	var feet0: float = player.position.y
 	board._rise_garbage()
 	var g := 0
 	var hole_ok := true
+	var rows_ok := true
 	for c: Vector2i in board.grid:
 		if board.grid[c] == board.GARBAGE:
 			g += 1
 			if c.x == 4:
 				hole_ok = false
-	_check("board: 3 garbage rows (27 cells, got %d)" % g, g == 27)
+			if c.y < 17:
+				rows_ok = false
+	_check("board: 3 garbage rows at the bottom (27 cells, got %d)" % g, g == 27 and rows_ok)
 	_check("board: hole column 4 empty", hole_ok)
-	_check("board: cat pushed up", player.position.y < feet0 - 1.0 and board.lift_px > 0.0)
+	_check("board: stack pushed up 3 rows", board.grid.get(Vector2i(0, 16), "") == "O"
+			and board.grid.get(Vector2i(1, 16), "") == "O")
+	_check("board: cat pushed up with the floor", player.position.y < feet0 - 1.0)
 	_check("board: cat not crushed", board.playing)
 	var gin := events.filter(func(e: Dictionary) -> bool: return e.get("k") == "gin")
 	_check("board: 'gin' streamed", gin.size() == 1 and int(gin[0].n) == 3)
 	var has_g := events.any(func(e: Dictionary) -> bool: return e.get("k") == "g")
 	_check("board: grid diff streamed", has_g)
-	# 같은 씨앗 = 같은 블록 순서
-	var b2 := RandomNumberGenerator.new()
 	_check("board: seeded bag", board._bag_rng.seed != 0)
+	# 넘침: 맨 윗줄 근처까지 쌓인 판에 방해 줄이 오면 우물 위로 넘쳐 진다
+	for x in [0, 1, 2]:
+		board.grid[Vector2i(x, 1)] = "I"
+	q.append([2, 5])
+	board._rise_garbage()
+	_check("board: garbage pushing the stack over the top ends the game", not board.playing)
 	board.queue_free()
 	await get_tree().process_frame
 
@@ -295,44 +322,45 @@ func _test_verify_ai() -> void:
 	m.queue_free()
 
 
-## 층수 검사: 본 높이 + 맞은 놓음이 지운 줄 (+1) 을 넘으면 깎는다.
+## 지운 줄 검사("f"): 맞은 블록 놓음이 지운 줄의 합을 넘으면 깎는다.
 func _test_verify_floors() -> void:
 	var v: RefCounted = Verify.new(1)
-	_check("verify floors: honest 3 floors kept", v.check_floor("a", {"k": "s", "y": 17.0, "f": 3}) == 3)
-	_check("verify floors: claiming 12 cut to seen+1", v.check_floor("a", {"k": "s", "y": 17.0, "f": 12}) == 4)
-	v.bonus["a"] = 2
-	_check("verify floors: cleared lines count (3 + 2)", v.check_floor("a", {"k": "die", "f": 5}) == 5)
-	_check("verify floors: die over cap cut", v.check_floor("a", {"k": "die", "f": 30}) == 6)
+	_check("verify lines: nothing cleared yet, 0 kept", v.check_floor("a", {"k": "s", "y": 17.0, "f": 0}) == 0)
+	_check("verify lines: claiming 12 with no clears cut to 0", v.check_floor("a", {"k": "s", "y": 17.0, "f": 12}) == 0)
+	v.bonus["a"] = 5
+	_check("verify lines: honest 5 kept", v.check_floor("a", {"k": "die", "f": 5}) == 5)
+	_check("verify lines: die over cap cut", v.check_floor("a", {"k": "die", "f": 30}) == 5)
 
 
-## 대전 판: 줄을 지우면 층수가 지운 줄만큼 오르고, 스트림 "s" 에 실린다.
-func _test_board_line_floors() -> void:
-	GameState.mode = GameState.MODE_ENDLESS
-	var board: Node2D = load("res://mobile/battle/battle_board.gd").new()
-	var player: Node2D = load("res://core/scripts/player.gd").new()
-	player.name = "Player"
-	board.add_child(player)
-	add_child(board)
-	board.simple = true
-	board.turn = true
-	board.seed_value = 5
+## 대전 판: 줄을 지우면 우물이 통째로 내려오고, 지운 줄 수가 스트림 "s" 의 "f" 에 실린다.
+## 공격(on_clear → atk)은 블록 놓음(place) 뒤에 나간다 — 받는 쪽 검사기가 놓음을 먼저 봐야 공격을 받는다.
+func _test_board_lines() -> void:
+	var board := _new_board(5)
 	var events: Array = []
 	board.stream.connect(func(e: Dictionary) -> void: events.append(e))
+	var order: Array = []
+	board.on_clear = func(n: int) -> void:
+		order.append("atk")
+	board.stream.connect(func(e: Dictionary) -> void:
+		if e.get("k") == "place":
+			order.append("place"))
 	board.start_game()
 	await get_tree().physics_frame
-	var before: int = board.best_height
 	for x in 9:
-		board.grid[Vector2i(x, 17)] = "O"
+		board.grid[Vector2i(x, 19)] = "O"
+	board.grid[Vector2i(3, 18)] = "T"  # 지운 줄 위의 칸 — 한 줄 내려와야 한다
 	var off: Vector2i = Board.SHAPES["I"][1][0]
-	board._merge_piece("I", 1, Vector2i(9 - off.x, 14 - off.y))
-	_check("board: clear_floors on in battle", board.clear_floors)
-	_check("board: 1 line -> floors %d -> %d" % [before, board.best_height], board.best_height == before + 1)
+	board._merge_piece("I", 1, Vector2i(9 - off.x, 16 - off.y))
+	_check("board: 1 line cleared (total %d)" % board.total_lines, board.total_lines == 1)
+	_check("board: rows above fall down whole (stage)", board.grid.get(Vector2i(3, 19), "") == "T")
+	_check("board: no LEVEL shutter in battle", not board._shutter_on())
+	_check("board: place streamed before attack (%s)" % str(order), order == ["place", "atk"])
 	board._send_state()
 	var last_s: Dictionary = {}
 	for e: Dictionary in events:
 		if e.get("k") == "s":
 			last_s = e
-	_check("board: stream 's' carries line floors", int(last_s.get("f", -1)) == board.best_height)
+	_check("board: stream 's' carries cleared lines", int(last_s.get("f", -1)) == 1)
 	board.queue_free()
 	await get_tree().process_frame
 
@@ -390,15 +418,7 @@ func _test_verify_cheats() -> void:
 
 ## 진짜 대전 판(battle_board)의 블록 놓음 스트림이 검사기를 통과하는가 (블록 번호 i · 자리 · 지운 줄).
 func _test_verify_board() -> void:
-	GameState.mode = GameState.MODE_ENDLESS
-	var board: Node2D = load("res://mobile/battle/battle_board.gd").new()
-	var player: Node2D = load("res://core/scripts/player.gd").new()
-	player.name = "Player"
-	board.add_child(player)
-	add_child(board)
-	board.simple = true
-	board.turn = true
-	board.seed_value = 31337
+	var board := _new_board(31337)
 	var v: RefCounted = Verify.new(31337)
 	var mirror := Feed.new()
 	var places: Array = []
@@ -563,7 +583,7 @@ func _test_online_pair() -> void:
 		m.start()
 	# 내 판 대신 스트림을 손으로: 0번이 상태를 보낸다 → 1번 화면의 0번 자리(feeds[1])가 움직인다
 	matches[0].feeds[0].push({"k": "s", "x": 2.5, "y": 13.0, "f": 7, "ph": 0, "pt": -1, "pr": 0, "px": 0,
-			"py": 0})
+			"py": 0})  # 지운 줄 7 은 맞은 놓음이 없어 0 으로 깎인다
 	# AI 를 방장 쪽에서 굴린다 (1번 쪽 AI 는 방장 메시지로만 움직인다)
 	var frames := 0
 	while frames < 30 * 90 and not matches[0].ended:
@@ -571,17 +591,19 @@ func _test_online_pair() -> void:
 			m.tick(1.0 / 30.0)
 		if frames % 15 == 0:  # 사람 둘 다 살아 있다는 상태 (안 그러면 15초 뒤 끊김으로 탈락)
 			for m: Node in matches:
-				m.feeds[0].push({"k": "s", "x": 2.5, "y": 13.0, "f": 7, "ph": 0, "pt": -1, "pr": 0, "px": 0,
+				m.feeds[0].push({"k": "s", "x": 2.5, "y": 13.0, "f": 0, "ph": 0, "pt": -1, "pr": 0, "px": 0,
 						"py": 0})
 		await get_tree().process_frame
 		frames += 1
 	var f_on_1: Feed = matches[1].feeds[1]
-	_check("online pair: rival state arrived (floors %d)" % f_on_1.floors, f_on_1.floors == 7)
+	_check("online pair: rival state arrived, unearned 7 lines cut to %d" % f_on_1.floors,
+			absf(f_on_1.cat_goal.x - 2.5) < 0.01 and f_on_1.floors == 0)
 	var ai_h: Feed = matches[0].feeds[2]
 	var ai_f: Feed = matches[1].feeds[2]
+	var cut_claims := 1  # 위에서 일부러 보낸 "f": 7 (맞은 놓음 없이 내세운 지운 줄) 한 번은 버려지는 게 맞다
 	_check("online pair: AI mirror on follower (host placed %d, follower sees %d, rejected %d %s)"
 			% [ai_h.placed, ai_f.placed, onlines[1].verify.rejected, str(onlines[1].verify.log)],
-			ai_h.placed > 5 and absi(ai_h.placed - ai_f.placed) <= 1 and onlines[1].verify.rejected == 0)
+			ai_h.placed > 5 and absi(ai_h.placed - ai_f.placed) <= 1 and onlines[1].verify.rejected == cut_claims)
 	# 1번이 가짜 방해 줄을 보낸다 → 0번이 버린다
 	var before: int = matches[0].pending_rows(0)
 	matches[1].feeds[0].push({"k": "atk", "to": "u-a", "n": 4, "h": 1})

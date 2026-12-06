@@ -1,5 +1,5 @@
 extends Control
-## 대전 판 위의 계기판 — 위 바(⏸ 자리 · NEXT 자리 · 남은 시간 · 내 층수 · 생존 n/4),
+## 대전 판 위의 계기판 — 위 바(⏸ 자리 · NEXT 자리 · 남은 시간 · 지운 줄 · 생존 n/4),
 ## 내 우물 왼쪽의 받을 방해 줄 막대(빨강, 1줄 = 한 칸), 판을 여는 3·2·1, 방해 줄이 날아가는 화살.
 ## 자리는 battle_main.gd 의 _layout_battle() 이 정해 준다. class_name 없음 — preload.
 
@@ -81,10 +81,10 @@ func _draw_bar() -> void:
 	var tc := UiKit.RED if left <= 30.0 and fmod(_blink, 1.0) < 0.5 else UiKit.TEXT
 	UiKit.text(self, tr("BATTLE_HUD_TIME"), Vector2(x0 + cw * 0.5, cy + 36.0), 22, UiKit.LABEL, true, 1, cw - 8.0)
 	UiKit.text(self, Rules.clock(left), Vector2(x0 + cw * 0.5, cy + 90.0), 50, tc, true, 1, cw - 8.0)
-	# 내 층수
-	var fl: int = board.best_height if board != null else 0
-	UiKit.text(self, tr("BATTLE_HUD_FLOOR"), Vector2(x0 + cw * 1.5, cy + 36.0), 22, UiKit.LABEL, true, 1, cw - 8.0)
-	UiKit.text(self, tr("HUD_FLOOR").format({"n": fl}), Vector2(x0 + cw * 1.5, cy + 90.0), 46,
+	# 지운 줄 (스테이지 우물 — 4분이 지나면 이 수로 순위를 매긴다)
+	var fl: int = board.total_lines if board != null else 0
+	UiKit.text(self, tr("BATTLE_HUD_LINES"), Vector2(x0 + cw * 1.5, cy + 36.0), 22, UiKit.LABEL, true, 1, cw - 8.0)
+	UiKit.text(self, tr("BATTLE_LINES_N").format({"n": fl}), Vector2(x0 + cw * 1.5, cy + 90.0), 46,
 			UiKit.ORANGE_DEEP, true, 1, cw - 8.0)
 	# 생존
 	UiKit.text(self, tr("BATTLE_HUD_ALIVE"), Vector2(x0 + cw * 2.5, cy + 36.0), 22, UiKit.LABEL, true, 1, cw - 8.0)

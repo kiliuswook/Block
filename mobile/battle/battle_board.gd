@@ -1,7 +1,8 @@
 extends EscapeBoard
-## 대전 판 — 무한의 계단 우물(턴 규칙)에서 용암·피버타임·골드 블록·부활을 끄고,
+## 대전 판 — 스테이지 모드 우물(10×20 닫힌 우물, 턴 규칙)에서 LEVEL·목표 줄·셔터·골드 블록·부활을 끄고,
 ## 4명이 같은 시드의 7-bag 블록 순서를 받으며, 줄을 지우면 상대에게 방해 줄을 보내고
-## 받은 방해 줄은 다음 블록 차례가 시작될 때 바닥 쪽에서 올라온다. docs/systems/battle.md.
+## 받은 방해 줄은 다음 블록 차례가 시작될 때 우물 바닥에서 올라와 쌓인 블록을 통째로 밀어 올린다
+## (2026-12-06 원더 결정: 무한의 계단 → 스테이지 기준). docs/systems/battle.md.
 ## 내 판의 진행을 상대 판 스트림(board_feed.gd 모양)으로도 내보낸다 — 네트워크가 붙으면 그대로 보낸다.
 
 const Rules := preload("res://mobile/battle/battle_rules.gd")
@@ -17,9 +18,8 @@ var cam_x := -1.0
 var take_garbage: Callable
 ## 줄을 지웠다: func(지운 줄 수)
 var on_clear: Callable
-var lift_px := 0.0  # 방해 줄에 밀려 올라간 거리 — 층수에서 뺀다
-var garb_top := PIT_ROWS  # 방해 줄 맨 윗줄
 var garbage_got := 0
+var _cleared_now := 0  # 이번 블록이 지운 줄 — "place" 를 보낸 뒤에 공격으로 넘긴다
 var placed := 0
 var piece_no := 0  # 지금 블록이 판 블록 순서의 몇 번째인가 (1부터) — 상대가 순서를 맞춰 본다
 var _bag_rng := RandomNumberGenerator.new()
@@ -29,18 +29,16 @@ var _stream_t := 0.0
 
 func start_game() -> void:
 	_bag_rng.seed = seed_value
-	lift_px = 0.0
-	garb_top = PIT_ROWS
 	garbage_got = 0
 	placed = 0
 	piece_no = 0
 	_shadow = {}
 	_stream_t = 0.0
-	clear_floors = true  # 줄을 지우면 지운 만큼 층이 오른다 (battle.md 1절)
+	clear_floors = false
 	fever_gauge = 0.0
 	fever_time = 0.0
-	super()
-	lava_y = 1e12  # 용암 없음 — 방해 줄이 그 자리를 맡는다
+	super()  # GameState.mode = 스테이지 (battle_main) — 고정 우물, 줄은 통째로 내린다
+	lava_y = 1e12
 	piece_ore = -1
 	# 대전에서는 냥이 능력치가 모두 같다 (모양·꾸미기만 다름).
 	player.stat_speed = 1.0
@@ -48,9 +46,6 @@ func start_game() -> void:
 	player.stat_dash = 1.0
 	player.stat_weight = 1.0
 	player.stat_push = 2
-	if cam and cam_x >= 0.0:
-		cam.position.x = cam_x
-		cam.reset_smoothing()
 	_send_state()
 
 
@@ -81,18 +76,42 @@ func _spawn_piece() -> void:
 
 func _merge_piece(t: String, r: int, pos: Vector2i, ore_idx := -1) -> bool:
 	var before := total_lines
+	_cleared_now = 0
 	var ok := super(t, r, pos, -1)
 	placed += 1
 	stream.emit({"k": "place", "n": placed, "i": piece_no, "t": Feed.type_index(t), "r": r, "x": pos.x, "y": pos.y,
 			"c": total_lines - before})
 	_send_grid()
+	# 공격(atk)은 블록 놓음(place) 뒤에 — 받는 쪽 검사기는 맞은 놓음이 쌓은 줄 안에서만 공격을 받는다.
+	if _cleared_now > 0 and on_clear.is_valid():
+		on_clear.call(_cleared_now)
+	_cleared_now = 0
 	return ok
 
 
-## 줄을 지웠다 — 용암 밀기·피버 대신 상대에게 방해 줄.
-func _endless_line_reward(cleared: int) -> void:
-	if on_clear.is_valid():
-		on_clear.call(cleared)
+## 줄을 지웠다 — LEVEL 목표 줄·셔터 대신 상대에게 방해 줄.
+func _classic_line_progress(cleared: int) -> void:
+	_cleared_now += cleared
+
+
+## 대전은 LEVEL 판이 하나뿐이다 — 깔린 방해 블록 없이 빈 우물에서 시작한다.
+func _classic_setup_level(_n: int) -> void:
+	level = 1
+	level_lines = 0
+	level_garbage = 0
+	grid.clear()
+	cracked.clear()
+	ore.clear()
+	loose.clear()
+	piece_type = ""
+
+
+func _classic_announce_level() -> void:
+	EventBus.level_changed.emit(level)
+
+
+func classic_skip_level() -> bool:
+	return false
 
 
 func _fever_gain(_amount: float) -> void:
@@ -104,38 +123,13 @@ func _kill_player() -> void:
 	super()
 	if was:
 		_send_state()
-		stream.emit({"k": "die", "f": best_height, "why": "crush"})
+		stream.emit({"k": "die", "f": total_lines, "why": "crush"})
 
 
-## 무한 카메라만 남긴다 (용암·피버 없음).
-func _update_endless(_delta: float) -> void:
-	if not playing or cam == null:
-		return
-	var vp := get_viewport_rect().size
-	var usable := vp.y - portrait_deck + 30.0 if vp.y > vp.x else vp.y
-	var cam_offset := (usable / 1.5 - vp.y / 2.0) / view_zoom
-	var cam_floor := rows * CELL + CELL * 1.6 - (_view_bottom_sy() - vp.y / 2.0) / view_zoom
-	cam.position.y = minf(player.position.y - cam_offset, cam_floor)
-	if cam_x >= 0.0:
-		cam.position.x = cam_x
-	_track_height(player.position.y + Player.SIZE / 2.0)
-
-
-## 층수 = 바닥에서 발까지 − 방해 줄에 밀려 올라간 만큼 (받은 줄이 층수를 주지 않게)
-## + 지운 줄 수 (floor_bonus, escape_board._clear_floor_gain).
-func _track_height(feet: float) -> void:
-	var h := int(round((rows * CELL - feet - lift_px) / CELL))
-	if h <= climb_height:
-		return
-	_add_score((h - climb_height) * HEIGHT_SCORE)
-	climb_height = h
-	best_height = climb_height + floor_bonus
-	EventBus.height_changed.emit(best_height)
-
-
-## 방해 줄 올리기 — 블록 차례가 시작될 때 한꺼번에(최대 RISE_MAX 줄). 냥이 발밑에서
-## RISE_GAP 줄보다 먼 아래에는 올라오지 않는다. 냥이가 그 줄 안이면 같이 밀려 올라가고,
-## 머리 위가 막혀 밀 곳이 없을 때만 깔린다.
+## 방해 줄 올리기 — 블록 차례가 시작될 때 한꺼번에(최대 RISE_MAX 줄). 우물 바닥에 회색 줄이
+## 끼어들고 쌓인 블록(떨어지는 중인 블록 포함)이 그만큼 통째로 밀려 올라간다. 냥이가 블록에
+## 걸리면 한 칸씩 같이 밀려 올라가고, 천장·블록에 막혀 밀 곳이 없으면 깔린다. 쌓인 블록이
+## 우물 위로 넘치면 진다 (스테이지 모드의 패배와 같다).
 func _rise_garbage() -> void:
 	if not take_garbage.is_valid():
 		return
@@ -144,41 +138,58 @@ func _rise_garbage() -> void:
 	for b: Array in batches:
 		var n := int(b[0])
 		var hole := clampi(int(b[1]), 0, COLS - 1)
-		var feet := player.position.y + Player.SIZE / 2.0
-		var feet_row := int(floor(feet / CELL + 0.01))
-		var base := mini(garb_top, feet_row + Rules.RISE_GAP)
+		_shift_up(n)
 		for i in n:
-			var y := base - 1 - i
+			var y := rows - 1 - i
 			for x in COLS:
-				var c := Vector2i(x, y)
-				cracked.erase(c)
-				ore.erase(c)
-				anchor.erase(c)
-				if x == hole:
-					grid.erase(c)
-				else:
-					grid[c] = GARBAGE
-		garb_top = base - n
+				if x != hole:
+					grid[Vector2i(x, y)] = GARBAGE
 		total += n
-		var top := float(garb_top) * CELL
-		if feet > top + 0.5:
-			var push := feet - top
-			player.position.y -= push
-			lift_px += push
-			player.velocity.y = 0.0
-			if rect_hits_solid(player.rect()):
-				_send_grid()
-				_kill_player()
-				return
 	if total <= 0:
 		return
 	garbage_got += total
-	row_flash.append([garb_top, 0.0])
+	var spill := false
+	for c: Vector2i in grid:
+		if c.y < 0:
+			spill = true
+			break
+	# 냥이: 블록에 걸리면 한 칸씩 밀어 올린다 (올라온 줄 수까지).
+	var pushed := 0
+	while rect_hits_solid(player.rect()) and pushed < total and player.rect().position.y >= CELL:
+		player.position.y -= CELL
+		pushed += 1
+	if pushed > 0:
+		player.velocity.y = minf(player.velocity.y, 0.0)
+	if spill or rect_hits_solid(player.rect()):
+		row_flash.append([rows - total, 0.0])
+		stream.emit({"k": "gin", "n": total})
+		_send_grid()
+		_kill_player()
+		return
+	row_flash.append([rows - total, 0.0])
 	shake(6.0 + total * 1.5)
 	GameState.haptic(0.5, 0.15)
 	Sfx.play("impact", 0.8)
 	stream.emit({"k": "gin", "n": total})
 	_send_grid()
+
+
+## 우물 안의 모든 것을 n 줄 위로 (격자 · 금 간 칸 · 떨어지는 중인 블록).
+func _shift_up(n: int) -> void:
+	var up := Vector2i(0, -n)
+	var ng := {}
+	var nc := {}
+	for c: Vector2i in grid:
+		ng[c + up] = grid[c]
+		if cracked.has(c):
+			nc[c + up] = cracked[c]
+	grid = ng
+	cracked = nc
+	ore.clear()
+	anchor.clear()
+	for e: Dictionary in loose:
+		e.p = Vector2i(e.p) + up
+		e.f0 = int(e.f0) - n
 
 
 func _process(delta: float) -> void:
@@ -196,7 +207,7 @@ func _send_state() -> void:
 	if player == null:
 		return
 	var feet := player.position.y + Player.SIZE / 2.0
-	stream.emit({"k": "s", "x": player.position.x / CELL, "y": feet / CELL, "f": best_height,
+	stream.emit({"k": "s", "x": player.position.x / CELL, "y": feet / CELL, "f": total_lines,
 			"ph": 1 if block_turn() else 0,
 			"pt": Board.PIECES.find(piece_type) if piece_type != "" else -1,
 			"pr": piece_rot, "px": piece_pos.x, "py": piece_pos.y})
@@ -212,7 +223,7 @@ func _send_grid() -> void:
 		stream.emit(e)
 
 
-# 용암·기록선은 그리지 않는다.
+# 용암·기록선은 그리지 않는다 (스테이지 우물이라 원래 안 그리지만 혹시 몰라 막아 둔다).
 func _draw_lava(_w: float) -> void:
 	pass
 

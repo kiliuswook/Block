@@ -171,7 +171,8 @@ func report_death(i: int) -> void:
 		_end()
 
 
-## 4분이 지났다 — 살아 있는 사람을 층수 순으로 (같으면 지운 줄이 많은 쪽).
+## 4분이 지났다 — 살아 있는 사람을 지운 줄 수 순으로 (같으면 보낸 방해 줄이 많은 쪽,
+## 그것도 같으면 쌓인 블록이 낮은 쪽). 스테이지 우물 규칙(battle.md 1절).
 func _time_up() -> void:
 	var alive: Array = []
 	for f: Feed in feeds:
@@ -180,7 +181,9 @@ func _time_up() -> void:
 	alive.sort_custom(func(a: Feed, b: Feed) -> bool:
 		if a.floors != b.floors:
 			return a.floors > b.floors
-		return a.lines > b.lines)
+		if a.sent != b.sent:
+			return a.sent > b.sent
+		return a.top_row() > b.top_row())
 	for k in alive.size():
 		alive[k].rank = k + 1
 	_end()
