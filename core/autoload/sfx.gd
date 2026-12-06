@@ -1,8 +1,24 @@
 extends Node
-## Procedural audio engine: every SFX and BGM track is synthesized in code at
-## startup — the project ships no audio asset files, matching the draw-in-code
-## rendering style. Creates BGM/SFX buses at runtime; volume settings live in
+## Audio engine. SFX and BGM come from files under shared/assets/audio/
+## (2026-12-06 사운드 개선, docs/systems/sound.md):
+## - sfx/<name>.ogg — 44.1kHz 장난감 블록 톤 효과음 (tools/make_sfx.py 가 굽는다)
+## - bgm/<track>.ogg — 힉스필드(ElevenLabs Music) 생성곡을 마디 맞춰 루프로 다듬은 것
+##   (tools/make_bgm_loop.py)
+## 파일이 없는 이름은 예전처럼 코드에서 합성한 소리로 떨어진다(_build_sounds /
+## _render_*). Creates BGM/SFX buses at runtime; volume settings live in
 ## GameState (save.json) and are applied here.
+
+const SFX_DIR := "res://shared/assets/audio/sfx/"
+const BGM_DIR := "res://shared/assets/audio/bgm/"
+## 효과음 파일 이름. 코드 합성에 없는 "coin"(피버 코인 비)도 여기서 생긴다.
+const SFX_FILES := [
+	"break", "buy", "capsule", "clear", "click", "coin", "combo", "crack", "crank",
+	"dash", "death", "error", "escape", "fever", "gold", "harddrop", "impact",
+	"jump", "land", "lock", "milestone", "pause", "puff", "record", "reveal",
+	"rotate", "shove", "shutter", "walljump",
+]
+## 생성곡은 마스터링이 커서(평균 -16 dBFS) 효과음 아래로 내려 깐다.
+const BGM_FILE_DB := -9.0
 
 const RATE := 22050
 const POOL_SIZE := 12
@@ -11,8 +27,8 @@ const LOOP_TAIL := 256  # samples copied past loop_end (see _wav)
 
 enum { SINE, SQUARE, TRIANGLE, SAW, NOISE }
 
-var _sounds := {}  # name -> AudioStreamWAV
-var _bgm_tracks := {}  # name -> AudioStreamWAV, rendered lazily and cached
+var _sounds := {}  # name -> AudioStream (OGG file, else synthesized WAV)
+var _bgm_tracks := {}  # name -> AudioStream (OGG file or rendered WAV), cached
 var _pool: Array[AudioStreamPlayer] = []
 var _pool_i := 0
 var _bgm_player: AudioStreamPlayer
@@ -36,6 +52,7 @@ func _ready() -> void:
 	_bgm_player.bus = "BGM"
 	add_child(_bgm_player)
 	_build_sounds()
+	_load_sound_files()
 	apply_volumes()
 
 
@@ -59,20 +76,52 @@ func play_bgm(track: String) -> void:
 		return
 	_bgm_name = track
 	if not _bgm_tracks.has(track):
-		_bgm_tracks[track] = _render_title_bgm() if track == "title" \
-				else _render_game_bgm()
+		_bgm_tracks[track] = _load_bgm_file(track)
+		if _bgm_tracks[track] == null:
+			_bgm_tracks[track] = _render_title_bgm() if track == "title" \
+					else _render_game_bgm()
 	if _bgm_tween:
 		_bgm_tween.kill()
-	_bgm_player.stream = _bgm_tracks[track]
-	_bgm_player.volume_db = -18.0
+	var stream: AudioStream = _bgm_tracks[track]
+	var level := BGM_FILE_DB if stream is AudioStreamOggVorbis else 0.0
+	_bgm_player.stream = stream
+	_bgm_player.volume_db = level - 18.0
 	_bgm_player.play()
 	_bgm_tween = create_tween()
-	_bgm_tween.tween_property(_bgm_player, "volume_db", 0.0, BGM_FADE)
+	_bgm_tween.tween_property(_bgm_player, "volume_db", level, BGM_FADE)
 
 
 func stop_bgm() -> void:
 	_bgm_name = ""
 	_bgm_player.stop()
+
+
+# --- Sound files ---------------------------------------------------------------
+
+
+## 파일로 구운 효과음이 있으면 합성음을 갈아 끼운다.
+func _load_sound_files() -> void:
+	for sound_name in SFX_FILES:
+		var path: String = SFX_DIR + sound_name + ".ogg"
+		if ResourceLoader.exists(path):
+			var s := load(path) as AudioStream
+			if s:
+				_sounds[sound_name] = s
+
+
+func _load_bgm_file(track: String) -> AudioStream:
+	var path := BGM_DIR + track + ".ogg"
+	if not ResourceLoader.exists(path):
+		return null
+	var s := load(path) as AudioStreamOggVorbis
+	if s:
+		s.loop = true
+	return s
+
+
+## 지금 쓰는 소리가 파일인지(테스트 확인용).
+func is_file_sound(sound: String) -> bool:
+	return _sounds.get(sound) is AudioStreamOggVorbis
 
 
 # --- Volume settings ----------------------------------------------------------

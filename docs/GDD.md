@@ -413,13 +413,15 @@ en·ko 외 11개 언어는 선택 목록에는 있으나 CSV에 번역 열이 �
 
 ### 4.13 사운드
 
-`core/autoload/sfx.gd`. 음원 파일 없이 전부 코드로 합성한다 (22,050Hz).
+`core/autoload/sfx.gd`. 2026-12-06부터 **음원 파일**을 쓴다 — 세부는 [systems/sound.md](systems/sound.md).
 
 | 종류 | 목록 |
 |---|---|
-| 효과음 25종 | jump, walljump, puff(풍선 점프), dash, land, lock, rotate, harddrop, impact, clear, combo, crack, break, shove, gold, shutter, fever, milestone, record, death, pause, click, buy, error, escape |
-| BGM 2종 | `title`, `game` (첫 재생 때 렌더) |
+| 효과음 29종 (`shared/assets/audio/sfx/*.ogg`, 44.1kHz, `tools/make_sfx.py` 로 합성한 장난감 블록 톤) | jump, walljump, puff(풍선 점프), dash, land, lock, rotate, harddrop, impact, clear, combo, crack, break, shove, gold, coin(피버 코인), shutter, fever, milestone, record, death, pause, click, buy, error, escape, crank, capsule, reveal |
+| BGM 2종 (`shared/assets/audio/bgm/*.ogg`) | `title`(로비), `game`(플레이) — 힉스필드 ElevenLabs Music 생성곡을 마디 맞춰 루프로 다듬은 것, -9 dB 로 깐다 |
 | 버스 | Master / BGM / SFX (런타임 생성) |
+
+파일이 없는 이름은 예전 코드 합성음(22,050Hz)으로 떨어진다.
 
 회사 로고 스플래시의 소리는 `addons/wonderwheel_splash/`가 따로 가진다.
 
@@ -647,6 +649,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 
 | 문서 | 내용 | 상태 |
 |---|---|---|
+| [systems/sound.md](systems/sound.md) | 배경음악·효과음 파일, 루프·합성 도구, 힉스필드 생성 기록 | 유효 (2026-12-06) |
 | [economy.md](economy.md) | 재화 경제 설계 (2026-07-24) | **대부분 폐기**. 골드 정산식만 유효 |
 | [new_cats_10.md](new_cats_10.md) | 신규 냥이 10종 컨셉·파츠 구성 | 게임 적용됨 |
 | [content/drive_cats.md](content/drive_cats.md) | 드라이브 확정 냥이 34종(char17~50) 목록·변환 방법 | 게임 적용됨 |
