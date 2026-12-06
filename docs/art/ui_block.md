@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-06 (재화 알약 · 톱니 · 아래 탭 안쪽 여백) |
+| 최종 수정일 | 2026-12-06 (재화 알약 · 톱니 · 아래 탭 안쪽 여백 · 코드 도형을 그림 아이콘으로) |
 | 게임 버전 | 0.1.0 |
 | 상태 | **지금 쓰는 스킨**(모바일 세로). 젤리 스킨([ui_jelly.md](ui_jelly.md))은 그대로 보관돼 있고 실행 인자로 바꿔 볼 수 있다. PC 가로는 예전 평면 도형 그대로 |
 | 고른 시안 | [ui_style_mockups.md](ui_style_mockups.md)의 D안 (원더 2026-12-04: "젤리는 킵해두고 4번 블록 시안으로 다시") |
@@ -168,6 +168,28 @@
 | 쓴 크레딧 | 25 크레딧 (장당 1.25, 잔량 2,277.95 → 2,252.95) |
 
 프롬프트 틀(버튼): "One single empty mobile game UI button asset, no text, no letters, no icons. Glossy toy plastic building-brick style matching the reference image: a chunky &lt;색&gt; plastic brick, rounded rectangle about 2.4:1, smooth flat top face with NO studs, soft white highlight along the top, darker lip along the bottom edge for thickness, uniform thick dark-brown outline (#2c1b17). Front view, centered, flat even middle area so it can be stretched as a nine-patch. Transparent background." 판은 "thick bright YELLOW plastic rim, cream inner plate, two small rounded cat ears on the top corners", 돌기는 "single round white plastic toy-brick stud … neutral white so it can be tinted", 배경은 "light sky-blue plastic toy baseplate seen from above, grid of square plates, a few small studs, no UI".
+
+## 4-1. 코드 도형 → 그림 아이콘 (2026-12-06)
+
+원더 2026-12-06: "코드에서 직접 그리고 있는 것들 정말 간단한 것을 제외하고 아트 리소스를 생성해서 사용해줘. 전반적으로 퀄리티가 떨어져 보이거든". 모바일(그림 UI, `UiKit.jelly_on()`)에서만 그림을 쓰고, 그림이 없거나 PC 면 예전 도형 그대로다.
+
+| 그림 (`shared/assets/ui/`) | 쓰는 곳 | 예전 도형 |
+|---|---|---|
+| `art_block.png`(128, 흰 블록 — 블록 색으로 물들임) + `art_block_hi.png`(흰 윗빛 층, 물들이지 않음) | 우물 블록 칸 전부·대전 상대 미니 판(`EscapeBoard.paint_block`), NEXT 칸·줄 게이지(`UiKit.block`) — 공통 `UiKit.art_block()`. 그림 면이 230 이라 색을 1.1배 밝혀 곱한다 | 둥근 네모 + 진한 테 + 흰 반투명 띠 |
+| `art_bedrock.png`(128) | 피버 암반 (`EscapeBoard._draw_bedrock`) | 회청 블록 + 줄눈 + 리벳 |
+| `art_jump` · `art_rotate` · `art_drop` (256) | 조작 버튼 아이콘 (`touch_button._draw_icon`, 누를 때 솟기·내리꽂기·한 바퀴 흉내는 그대로) | 다각형 화살표 |
+| `art_check` | 체크 뱃지 (`UiKit.check_badge`, 업적 완료·캐릭터 카드) | 검은 원 + 흰 선 |
+| `art_lock` | 자물쇠 (`UiKit.lock_icon`) | 둥근 네모 + 호 |
+| `art_pencil` | 닉네임 바꾸기 연필 (`user_hud._draw_pencil`) | 다각형 연필 |
+| `art_play` | 모드 카드 ▶ 단추 (`title_mobile._draw_mode_face`) | 흰 동그라미 + 삼각형 |
+| `art_crown` · `art_sparkle` | 상점 VIP 카드 왕관·반짝이 (`shop_page._crown/_spark`) | 다각형 |
+| `art_trophy` | 인게임 TOP SCORE 트로피 (`main._draw_trophy`) | 호·다각형 컵 |
+| (있던 그림) `star_big.png` | 캐릭터 카드 단계 별 중 채운 별 (`title_mobile._draw_star`) | 다각형 별 |
+| (있던 그림) `bar_track`·`bar_fill` | 업적 진행 막대, 대전 냥이·트로피 막대 — 새 `UiKit.progress_bar()` | 둥근 네모 두 겹 |
+
+남겨 둔 것(정말 간단한 것): 알림 빨간 점, 꺾쇠, [+] 십자, 종이 조각, 빛살·링 연출, 글자 테, 순위 줄 바탕 같은 판 도형.
+
+생성: 힉스필드 `gpt_image_2_5` · 1:1 · medium, 아이콘은 탭 아이콘과 같은 냥이 참고 그림(media c1b617a3-…) + 같은 꼬리 프롬프트(납작한 색 · 굵은 검은 테), 블록·암반은 참고 없이. 14장(블록 1차는 가운데가 투명·얼룩이라 다시 뽑음), **9.5 크레딧**(1659.41 → 1649.91). 원본·job id·프롬프트: `E:\WonderWheel\Games\CatTris\art_src\ui_icons_hf_20261206\prompts.md`, 다시 만들기 `python make.py <dev>/shared/assets/ui` 뒤 `--import`.
 
 ## 5. 확인
 

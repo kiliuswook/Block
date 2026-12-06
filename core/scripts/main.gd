@@ -850,6 +850,8 @@ func _draw_key_hint() -> void:
 
 ## 금 트로피 — 컵 + 손잡이 + 받침 (피그마 TOP SCORE 아이콘).
 func _draw_trophy(ci: CanvasItem, c: Vector2, r: float) -> void:
+	if UiKit.art_icon(ci, "art_trophy.png", c, r * 2.6):  # 그림 트로피 (힉스필드, 2026-12-06)
+		return
 	var gold := UiKit.GOLD
 	var deep := UiKit.GOLD_DEEP
 	# 손잡이 (컵 뒤).

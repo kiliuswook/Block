@@ -301,6 +301,17 @@ static func draw_jelly_bar(ci: CanvasItem, r: Rect2, ratio: float, mod := Color.
 	var f := r.grow(-maxf(2.0, r.size.y * 0.12))
 	f.size.x = maxf(f.size.y, f.size.x * clampf(ratio, 0.0, 1.0))
 	draw_jelly(ci, "bar_fill", f, true, 40.0, 0.0, mod)
+## 진행 막대 하나 — 그림 UI 면 젤리 게이지 그림(bar_track/bar_fill, 채움은 col 로 물들임), 아니면 둥근 도형
+## (2026-12-06 원더 "코드로 그린 것은 아트로"). ratio 0~1.
+static func progress_bar(ci: CanvasItem, r: Rect2, ratio: float, col: Color, track := PANEL_LINE) -> void:
+	if jelly_on():
+		draw_jelly_bar(ci, r, ratio, col.lightened(0.15))
+		return
+	var rad := int(r.size.y / 2.0)
+	round_rect(ci, r, track, rad)
+	if ratio > 0.0:
+		round_rect(ci, Rect2(r.position, Vector2(maxf(r.size.x * clampf(ratio, 0.0, 1.0), r.size.y), r.size.y)),
+				col, rad)
 ## 끄면(테스트·전후 비교 캡처) 모바일에서도 예전 도형으로 그린다.
 static var jelly_enabled := true
 static var _jelly_arg := -1
@@ -946,14 +957,30 @@ static func pill(ci: CanvasItem, s: String, at: Vector2, h: float, size: int,
 ## 체크 뱃지 (선택된 타일 우상단의 검은 동그라미 + 흰 체크).
 static func check_badge(ci: CanvasItem, at: Vector2, r := 13.0,
 		col: Color = TEXT) -> void:
+	if art_icon(ci, "art_check.png", at, r * 2.3):
+		return
 	ci.draw_circle(at, r, col)
 	ci.draw_polyline(PackedVector2Array([at + Vector2(-r * 0.45, 0.0),
 			at + Vector2(-r * 0.12, r * 0.38), at + Vector2(r * 0.5, -r * 0.42)]),
 			WHITE, maxf(2.0, r * 0.22))
 
 
+## 그림 아이콘(shared/assets/ui/art_*.png, 힉스필드 2026-12-06)을 at 가운데에 한 변 d 로 그린다.
+## 그림이 없거나 그림 UI 가 꺼져 있으면 거짓 — 부르는 쪽이 예전 도형을 그린다.
+static func art_icon(ci: CanvasItem, name: String, at: Vector2, d: float, mod := Color.WHITE) -> bool:
+	if not jelly_on():
+		return false
+	var t := tex(name)
+	if t == null:
+		return false
+	ci.draw_texture_rect(t, Rect2(at - Vector2(d, d) / 2.0, Vector2(d, d)), false, mod)
+	return true
+
+
 ## 자물쇠 (잠긴 타일).
 static func lock_icon(ci: CanvasItem, at: Vector2, s: float, col: Color = Color("8f8f8f")) -> void:
+	if art_icon(ci, "art_lock.png", at + Vector2(0.0, s * 0.1), s * 1.5):
+		return
 	round_rect(ci, Rect2(at + Vector2(-s * 0.5, -s * 0.05), Vector2(s, s * 0.8)), col,
 			int(s * 0.14))
 	ci.draw_arc(at + Vector2(0.0, -s * 0.12), s * 0.32, PI, TAU, 12, col, s * 0.16)
@@ -962,8 +989,26 @@ static func lock_icon(ci: CanvasItem, at: Vector2, s: float, col: Color = Color(
 # --- 블록 글자 ----------------------------------------------------------------
 
 
+## 그림 블록 한 칸 — 힉스필드로 만든 흰 장난감 블록(art_block.png)을 col 로 물들이고, 흰 윗빛 층
+## (art_block_hi.png)은 물들이지 않고 얹는다 (2026-12-06 원더 "코드로 그린 것은 아트로").
+## 그림 면이 흰색보다 조금 어두워(230) 그만큼 밝혀 물들인다. 그림 UI 가 아니면(PC) 거짓.
+static func art_block(ci: CanvasItem, r: Rect2, col: Color) -> bool:
+	if not jelly_on():
+		return false
+	var t := tex("art_block.png")
+	if t == null:
+		return false
+	ci.draw_texture_rect(t, r, false, Color(col.r * 1.1, col.g * 1.1, col.b * 1.1, col.a))
+	var hi := tex("art_block_hi.png")
+	if hi != null:
+		ci.draw_texture_rect(hi, r, false, Color(1, 1, 1, col.a))
+	return true
+
+
 ## 둥근 모서리 블록 한 칸 (윗면 하이라이트 + 잉크 외곽선). 아트 규칙: 빛은 위에서.
 static func block(ci: CanvasItem, rect: Rect2, col: Color, ink_w := 4.0) -> void:
+	if art_block(ci, rect, col):
+		return
 	var r := minf(rect.size.x, rect.size.y) * 0.22
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = col

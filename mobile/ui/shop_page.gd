@@ -354,6 +354,8 @@ func _add_old_price(b: Button, old: String) -> void:
 
 ## 왕관 — 금색 몸 + 잉크 테 + 보석 셋.
 func _crown(ci: CanvasItem, c: Vector2, s: float) -> void:
+	if UiKit.art_icon(ci, "art_crown.png", c, s * 1.15):  # 그림 왕관 (힉스필드, 2026-12-06)
+		return
 	var h := s * 0.5
 	var pts := PackedVector2Array([c + Vector2(-h, h * 0.62), c + Vector2(-h * 1.04, -h * 0.5),
 			c + Vector2(-h * 0.48, h * 0.02), c + Vector2(0.0, -h * 0.86),
@@ -376,6 +378,8 @@ func _crown(ci: CanvasItem, c: Vector2, s: float) -> void:
 
 ## 네 갈래 반짝이.
 func _spark(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	if UiKit.art_icon(ci, "art_sparkle.png", c, r * 2.4, Color(1, 1, 1, col.a)):
+		return
 	var pts := PackedVector2Array()
 	for i in 8:
 		pts.append(c + Vector2.from_angle(i * PI / 4.0) * (r if i % 2 == 0 else r * 0.28))

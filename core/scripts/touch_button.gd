@@ -226,6 +226,13 @@ func _draw_icon(c: Vector2, d: float) -> void:
 			var e := clampf(_t_press / 0.32, 0.0, 1.0)
 			var ang := TAU * (1.0 - pow(1.0 - e, 3.0)) if _t_press < 0.32 else 0.0
 			draw_set_transform_matrix(_xf * Transform2D(ang, ic) * Transform2D(0.0, -ic))
+	# 그림 아이콘 (힉스필드, 2026-12-06 원더 "코드로 그린 것은 아트로") — 없으면 아래 도형.
+	var art := UiKit.tex("art_%s.png" % icon) if icon in ["jump", "rotate", "drop"] else null
+	if art != null:
+		var aw := s * 2.1
+		draw_texture_rect(art, Rect2(ic - Vector2(aw, aw) / 2.0, Vector2(aw, aw)), false)
+		draw_set_transform_matrix(_xf)
+		return
 	match icon:
 		"jump":
 			# 위로 솟는 화살표 + 아래 작은 착지선 두 줄

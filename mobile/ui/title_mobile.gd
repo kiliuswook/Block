@@ -649,14 +649,17 @@ func _draw_mode_face(ci: Control, b: Button, i: int) -> void:
 	# ▶ 동그라미 (오른쪽)
 	var pr := minf(top_h * 0.36, 62.0)
 	var pc := Vector2(w - 40.0 - pr, top_h / 2.0 + 8.0 + dy)
-	if UiKit.jelly_on():
+	if UiKit.art_icon(ci, "art_play.png", pc, pr * 2.3):  # 그림 ▶ 단추 (힉스필드, 2026-12-06)
+		pass
+	elif UiKit.jelly_on():
 		UiKit.draw_jelly_circle(ci, "circle_white", pc + Vector2(0.0, 3.0), pr + 6.0)
 	else:
 		ci.draw_circle(pc + Vector2(0.0, 6.0), pr, edge)
 		ci.draw_circle(pc, pr, UiKit.WHITE)
 	var t := pr * 0.42
-	ci.draw_colored_polygon(PackedVector2Array([pc + Vector2(-t * 0.7, -t), pc + Vector2(t * 1.1, 0.0),
-			pc + Vector2(-t * 0.7, t)]), UiKit.GREEN_DEEP if i == 0 else MODE_ORANGE_DEEP)
+	if UiKit.tex("art_play.png") == null or not UiKit.jelly_on():
+		ci.draw_colored_polygon(PackedVector2Array([pc + Vector2(-t * 0.7, -t), pc + Vector2(t * 1.1, 0.0),
+				pc + Vector2(-t * 0.7, t)]), UiKit.GREEN_DEEP if i == 0 else MODE_ORANGE_DEEP)
 	# 모드 이름 (왼쪽, 크게)
 	var room := w - 40.0 - pr * 2.0 - 40.0 - 24.0
 	var fs := UiKit.fit_size(f, s, room, 68)
@@ -1399,6 +1402,8 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 
 
 func _draw_star(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	if col.s > 0.3 and UiKit.art_icon(ci, "star_big.png", c, r * 2.3):  # 채운 별은 별 그림, 빈 별(회색)은 도형
+		return
 	var pts := PackedVector2Array()
 	for i in 10:
 		pts.append(c + Vector2.from_angle(-PI / 2.0 + i * PI / 5.0) * (r if i % 2 == 0 else r * 0.5))

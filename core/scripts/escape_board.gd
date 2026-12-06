@@ -3417,6 +3417,10 @@ func _draw_cell(c: Vector2i, color: Color) -> void:
 ## 종류의 블록"임을 한눈에 말한다 — 부딪혀 보고 나서야 아는 건 늦다.
 func _draw_bedrock(c: Vector2i) -> void:
 	var p := Vector2(c) * CELL
+	var rock := UiKit.tex("art_bedrock.png") if UiKit.jelly_on() else null
+	if rock != null:  # 그림 암반 (힉스필드, 2026-12-06)
+		draw_texture_rect(rock, Rect2(p, Vector2(CELL, CELL)), false)
+		return
 	_draw_block(p, Color(0.33, 0.33, 0.40))
 	var ink := Color(0.17, 0.16, 0.20)
 	draw_rect(Rect2(p + Vector2.ONE, Vector2(CELL - 2.0, CELL - 2.0)), ink, false, 3.0)
@@ -3441,6 +3445,10 @@ static var _block_boxes := {}
 
 static func paint_block(ci: CanvasItem, p: Vector2, cell: float, color: Color) -> void:
 	var k := cell / CELL
+	# 모바일: 힉스필드로 만든 흰 장난감 블록 칸(art_block.png)을 블록 색으로 물들여 그린다
+	# (2026-12-06 원더 "코드로 그린 것은 아트로"). 그림이 없거나 PC 면 아래 도형 블록.
+	if UiKit.art_block(ci, Rect2(p + Vector2(1.0, 1.0) * k, Vector2(cell - 2.0 * k, cell - 2.0 * k)), color):
+		return
 	color.a = snappedf(color.a, 0.04)
 	var key := "%s|%.3f" % [color.to_html(true), k]
 	var pair: Array = _block_boxes.get(key, [])

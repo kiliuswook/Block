@@ -138,17 +138,14 @@ func _draw_battle_cat() -> void:
 	UiKit.text(self, tr(str(GameState.get_cat(cat).name)), Vector2(x, card.position.y + 108.0), 52,
 			UiKit.TEXT, true, 0, right - x - 20.0)
 	var bar := Rect2(x, card.position.y + 134.0, right - x - 30.0, 24.0)
-	UiKit.round_rect(self, bar, UiKit.PANEL_LINE, 12)
 	var prog := ""
 	if GameState.cat_grade(cat) >= GameState.GRADE_MAX:
-		UiKit.round_rect(self, bar, UiKit.GREEN, 12)
+		UiKit.progress_bar(self, bar, 1.0, UiKit.GREEN)
 		prog = tr("BATTLE_CAT_MAX")
 	else:
 		var have := GameState.copies_have(cat)
 		var need := GameState.copies_need(cat)
-		if have > 0:
-			UiKit.round_rect(self, Rect2(bar.position, Vector2(maxf(bar.size.x * have / need, 24.0),
-					bar.size.y)), UiKit.GREEN, 12)
+		UiKit.progress_bar(self, bar, float(have) / maxf(float(need), 1.0), UiKit.GREEN)
 		prog = tr("BATTLE_CAT_PROG").format({"have": have, "need": need})
 	UiKit.text(self, prog, Vector2(x, card.position.y + 194.0), 26, UiKit.TEXT, true, 0, right - x - 20.0)
 	UiKit.text(self, tr("BATTLE_CARDS_WEEK").format({"n": Reward.week_cards(), "max": Reward.WEEK_CAP})
@@ -190,15 +187,12 @@ func _draw_trophy() -> void:
 			Vector2(x, card.position.y + 138.0), 64, UiKit.TEXT, true, 0, W - x - 40.0)
 	var span := Rules.tier_span(t)
 	var bar := Rect2(x, card.position.y + 164.0, W - x - 50.0, 26.0)
-	UiKit.round_rect(self, bar, UiKit.PANEL_LINE, 13)
 	var k := 1.0
 	var note := tr("BATTLE_TIER_TOP")
 	if int(span[1]) > 0:
 		k = clampf(float(t - int(span[0])) / float(int(span[1]) - int(span[0])), 0.0, 1.0)
 		note = tr("BATTLE_TIER_NEXT").format({"n": int(span[1]) - t})
-	if k > 0.0:
-		UiKit.round_rect(self, Rect2(bar.position, Vector2(maxf(bar.size.x * k, 26.0), bar.size.y)),
-				Rules.tier_color(t), 13)
+	UiKit.progress_bar(self, bar, k, Rules.tier_color(t))
 	UiKit.text(self, note, Vector2(x, card.position.y + 222.0), 26, UiKit.MUTED, true, 0, 330.0)
 	var rec := tr("BATTLE_RECORD").format({"games": Store.games(), "wins": Store.wins()})
 	UiKit.text(self, rec, Vector2(W - 50.0, card.position.y + 222.0), 26, UiKit.MUTED, true, 2, 300.0)

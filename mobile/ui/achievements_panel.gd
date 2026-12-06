@@ -231,11 +231,9 @@ func _draw_row(ci: Control, c: Dictionary) -> void:
 	var num := "%s / %s" % [UiKit.commas(cur), UiKit.commas(goal)]
 	var nw := UiKit.text_width(num, 26, true)
 	var bar := Rect2(x, ROW_H - 58.0, maxf(60.0, tw - nw - 16.0), 22.0)
-	UiKit.round_rect(ci, bar, UiKit.PANEL_LINE, 11)
 	var frac := clampf(float(cur) / float(maxi(goal, 1)), 0.0, 1.0)
-	if frac > 0.03:
-		UiKit.round_rect(ci, Rect2(bar.position, Vector2(bar.size.x * frac, bar.size.y)),
-				UiKit.YELLOW_DEEP if (done or can_claim) else UiKit.GREEN, 11)
+	UiKit.progress_bar(ci, bar, frac if frac > 0.03 else 0.0,
+			UiKit.YELLOW_DEEP if (done or can_claim) else UiKit.GREEN)
 	UiKit.text(ci, num, Vector2(x + tw, bar.position.y + 20.0), 26, UiKit.TEXT, true, 2)
 	# 보상 칸
 	var sx := w - SIDE + 8.0

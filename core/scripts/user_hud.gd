@@ -122,6 +122,8 @@ func _ready() -> void:
 
 ## 연필 (닉네임 바꾸기) — 45° 기울어진 몸통 + 뾰족한 심.
 static func _draw_pencil(ci: CanvasItem, c: Vector2) -> void:
+	if UiKit.art_icon(ci, "art_pencil.png", c, 34.0):
+		return
 	var d := Vector2(1.0, -1.0).normalized()  # 심 → 꼭지 방향
 	var n := d.orthogonal()
 	var tip := c - d * 11.0
