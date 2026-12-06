@@ -52,8 +52,8 @@ const VIDEO_MODE := 0  # GameState.GACHA_RANDOM
 const VIDEO_MAX := 8.0
 const VIDEO_WHITE := 0.45  # 영상 끝 흰 화면이 걷히는 시간
 ## 무음 영상에 얹는 효과음 [시각(초), 이름, 높이] — 동전 · 손잡이 · 덜컹 · 캡슐 · 이음매 빛.
-const VIDEO_CUES := [[0.45, "gold", 1.0], [1.0, "crank", 1.0], [1.85, "impact", 1.0],
-		[2.9, "lock", 1.1], [3.7, "crank", 1.4]]
+const VIDEO_CUES := [[0.45, "gold", 1.0], [1.5, "crank", 1.0], [1.85, "impact", 1.0],
+		[3.0, "lock", 1.1], [4.3, "crank", 1.4]]
 
 ## 기계별 배경 [바탕, 빛살] — 랜덤 하늘 · 선택 산호 · 캔 보라, 등급이 오르면 금빛.
 const BG := [[Color("4fc3f7"), Color("8bdcff")], [Color("ff7b7d"), Color("ffa9a6")],
