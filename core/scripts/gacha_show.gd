@@ -3,15 +3,18 @@ extends Control
 ## 그날 첫 뽑기는 앞부분(등장~손잡이)이 대표 냥이가 나오는 5초 시작 연출(INTRO)로 바뀐다.
 ## 기계 등장 → 재화 투입 → 손잡이 세 번 → 캡슐 배출 → (한 장) 캡슐 개봉·냥이 획득
 ##                                              → (여러 장) 캡슐이 날아올라 결과 트레이로.
-## 영상 파일이 아니라 코드로 그린다 — 가로·세로 같은 코드, 웹·모바일에서도 가볍다.
+## 코드로 그린다 — 가로·세로 같은 코드, 웹·모바일에서도 가볍다. 단 모바일 세로 로비는
+## 일반 기계(하늘색) 뽑기의 앞부분(등장~캡슐 배출)을 영상으로 바꾼다(video_path, VIDEO 국면):
+## 영상 끝의 흰 화면에서 한 장은 OPEN, 여러 장은 결과 트레이로 잇는다.
 ## class_name 없음 — title.gd 가 preload 로 쓴다.
 
 signal finished
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const Machine := preload("res://core/scripts/gacha_machine.gd")
+const VideoCover := preload("res://core/scripts/video_cover.gd")
 
-enum { IN, COIN, CRANK, INTRO, DROP, LAUNCH, WAIT, SHAKE, OPEN }
+enum { IN, COIN, CRANK, INTRO, DROP, LAUNCH, WAIT, SHAKE, OPEN, VIDEO }
 
 ## 국면별 길이 (초). DROP 은 장수에 따라 늘고, WAIT 는 저절로 열리기까지의 시간.
 const T_IN := 0.42
@@ -43,6 +46,14 @@ const SWIRL_T := 0.55
 const ASIDE_AT := 4.12  # 냥이가 기계 옆으로 비켜나기 시작
 const INTRO_DROP_ZOOM := 0.085  # 시작 연출이 넘겨줄 때의 다가감 (멈춰 있어도 기계 꼭지가 안 잘린다)
 const SHAKE_LEN := 0.15  # 덜컹의 화면 흔들림
+
+## 영상 연출 (VIDEO): 이 기계 뽑기에서만, 영상이 안 끝나면 VIDEO_MAX 초에 끊는다.
+const VIDEO_MODE := 0  # GameState.GACHA_RANDOM
+const VIDEO_MAX := 8.0
+const VIDEO_WHITE := 0.45  # 영상 끝 흰 화면이 걷히는 시간
+## 무음 영상에 얹는 효과음 [시각(초), 이름, 높이] — 동전 · 손잡이 · 덜컹 · 캡슐 · 이음매 빛.
+const VIDEO_CUES := [[0.45, "gold", 1.0], [1.0, "crank", 1.0], [1.85, "impact", 1.0],
+		[2.9, "lock", 1.1], [3.7, "crank", 1.4]]
 
 ## 기계별 배경 [바탕, 빛살] — 랜덤 하늘 · 선택 산호 · 캔 보라, 등급이 오르면 금빛.
 const BG := [[Color("4fc3f7"), Color("8bdcff")], [Color("ff7b7d"), Color("ffa9a6")],
@@ -79,6 +90,9 @@ var _pick_rot := 0.0
 var _cue := 0  # 이번 국면에서 이미 낸 소리·사건 번호
 ## 점검용: 1 = 시작 연출 강제, 0 = 짧은 연출 강제, -1 = 그날 첫 뽑기에만 (기본).
 var force_intro := -1
+## 일반 기계 뽑기 영상 경로 (모바일 세로 타이틀이 넣는다, 비면 코드 연출만).
+var video_path := ""
+var _vid: Control
 
 
 func _ready() -> void:
@@ -125,6 +139,8 @@ func play(hits: Array, m: int, from: Rect2) -> void:
 	visible = true
 	_clunked = 0
 	_cue = 0
+	if video_path != "" and m == VIDEO_MODE and force_intro < 0 and _start_video():
+		return  # 영상이 시작 연출(INTRO)과 짧은 연출(IN~LAUNCH)을 대신한다 — 그날 첫 뽑기 기록도 건드리지 않는다
 	_intro = GameState.claim_gacha_intro() if force_intro < 0 else force_intro == 1
 	_skin = GameState.cat_skin(GameState.featured_cat()) if _intro else {}
 	_go(INTRO if _intro else IN)
@@ -150,6 +166,9 @@ func pickup() -> bool:
 func skip() -> void:
 	if not visible:
 		return
+	if phase == VIDEO:
+		_end_video()
+		return
 	if single() and phase < OPEN:
 		_go(OPEN)
 	else:
@@ -159,6 +178,9 @@ func skip() -> void:
 ## 화면을 누름 — 다음 장면으로.
 func tap() -> void:
 	if not visible:
+		return
+	if phase == VIDEO:
+		_end_video()  # 영상 건너뛰기 = 곧바로 결과 공개
 		return
 	if phase == INTRO:
 		if t < G5:
@@ -180,6 +202,10 @@ func tap() -> void:
 
 
 func finish() -> void:
+	if _vid != null and phase == VIDEO:
+		_vid.queue_free()
+		_vid = null
+		phase = OPEN
 	if not visible:
 		return
 	visible = false
@@ -250,6 +276,11 @@ func _process(delta: float) -> void:
 				else:
 					finish()
 					return
+		VIDEO:
+			while _cue < VIDEO_CUES.size() and t >= float(VIDEO_CUES[_cue][0]):
+				Sfx.play(str(VIDEO_CUES[_cue][1]), float(VIDEO_CUES[_cue][2]))
+				_cue += 1
+			return  # 그림은 영상이 맡는다
 		WAIT:
 			if t >= T_WAIT:
 				_go(SHAKE)
@@ -304,6 +335,62 @@ func _crank_t() -> float:
 
 func _crank_len() -> float:
 	return T_CRANK if phase == CRANK else G3 - G2
+
+
+# --- 영상 연출 (일반 기계, 모바일 세로) -------------------------------------------
+
+
+func _start_video() -> bool:
+	_vid = VideoCover.new()
+	add_child(_vid)
+	move_child(_vid, _skip.get_index())  # 건너뛰기 버튼은 영상 위
+	if not _vid.open(video_path):
+		_vid.queue_free()
+		_vid = null
+		return false
+	_vid.max_time = VIDEO_MAX
+	_vid.ended.connect(_end_video)
+	_intro = false
+	_skin = {}
+	phase = VIDEO
+	t = 0.0
+	Sfx.play("dash", 0.8)
+	queue_redraw()
+	_cat.queue_redraw()
+	_front.queue_redraw()
+	return true
+
+
+## 영상이 끝났거나 건너뛰었다 — 흰 화면이 걷히며 결과 공개로.
+func _end_video() -> void:
+	if phase != VIDEO:
+		return
+	if _vid != null:
+		_vid.queue_free()
+		_vid = null
+	if not visible:  # 연출이 바깥에서 닫혔다 (페이지를 떠남 등)
+		phase = OPEN
+		return
+	if single():
+		_go(OPEN)
+	else:
+		finish()  # 결과 트레이가 이 위로 올라온다 — 흰 막은 그다음에 얹는다
+	_white_out()
+
+
+## 화면 전체 흰 막이 VIDEO_WHITE 초에 걸쳐 걷힌다 (영상 마지막 흰 그림과 이어지게).
+func _white_out() -> void:
+	var host := get_parent()
+	if host == null:
+		return
+	var w := ColorRect.new()
+	w.color = Color.WHITE
+	w.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.add_child(w)
+	w.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var tw := w.create_tween()
+	tw.tween_property(w, "modulate:a", 0.0, VIDEO_WHITE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(w.queue_free)
 
 
 # --- 시작 연출 (그날 첫 뽑기 5초) -------------------------------------------------
@@ -513,6 +600,9 @@ func cap_color(i: int) -> String:
 
 func _draw() -> void:
 	if machine == null:
+		return
+	if phase == VIDEO:
+		draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE)
 		return
 	var a := _enter_k()
 	var bg: Array = BG[mode]

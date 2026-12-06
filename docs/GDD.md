@@ -565,7 +565,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 흐르는 배경 | 타이틀 메뉴·페이지(상점·캐릭터·설정)·팝업 뒤 하늘 배경의 발바닥/별 무늬가 옆으로 흐른다. 맨 왼쪽에서 시작하는 발바닥 줄은 왼쪽, 반 칸 밀린 발바닥 줄과 별 줄은 오른쪽. 시각으로 위치를 정해 화면을 바꿔도 이어진다 | 2초에 한 칸 190px (`ui_kit.gd` `BACKDROP_PITCH`·`BACKDROP_FLOW_SEC`, `paint_backdrop(..., flow=true)`), 다시 그리기는 `title.gd` `_tick_flow()`·`settings_panel.gd` `_process()`. 인게임 배경은 흐르지 않는다 |
 | 무대 냥이 앞발 | 메뉴 무대에 선 냥이가 앞발을 흔든다. 앞발 레이어(`Cat_Feet_*`)를 몸 가운데에서 왼발·오른발로 갈라, 발마다 발 아래쪽을 축으로 기울이며 옆으로 민다(발바닥은 바닥에 붙은 채 윗부분이 까딱인다). 두 발이 바깥으로 벌어졌다 모이고, 가운데에서 잠깐 멈췄다 간다(구간마다 ease-in-out) | 피그마 "선택"(116:4800) 프로토타입 값 그대로: 2초 주기, 보는 쪽 오른발 ±14°(-0.244rad)·+5px, 왼발 ±10°(+0.175rad)·-3px(피그마 px, 발 폭 76 → 캔버스 66 비율로 줄임). 값은 `cat_sprite.gd` `FEET_WAVE_L`/`FEET_WAVE_R`/`FEET_CENTER_*`, 세기 배율 `feet_wave_gain`=0.7(원더 선택 A안, 피그마 값의 0.7배 → 오른발 ±9.8°·3.5px, 왼발 ±7°·2.1px), 회전 축 높이 `feet_pivot`=1.0(원더 선택 A-2안: 발 아래 끝 캔버스 y 285. 피그마는 발 가운데 0.5, 0 위 · 1 아래). `skin["wave"]`=시각(초)이면 켜지고, 앞발을 따로 그려야 해서 완성 렌더 대신 레이어로 그린다. 시안 비교 `res://tests/paw_wave_sheet.tscn`(`VARIANTS` = [세기, 축 높이]) |
 | 상점 판 호버 | 마우스가 뽑기 열에 올라가면 기계 판이 열 색 바탕 + 빛살 16줄로 바뀐다(피그마 UI kit Component 24). 선택·결과 팝업이 떠 있으면 호버 없음. 세로(터치)는 펼친 열이 늘 이 모습이다 | 바탕색 일반 #d0f5ff · 선택 #ffd8d8 · 고급 #cbc4ff (`title.gd` `GACHA_HOVER_BG`/`GACHA_HOVER_RAYS`, `_update_gacha_hover()`) |
-| 뽑기 연출 | 기계 등장 → 재화 투입 → 손잡이 세 번 → 캡슐 배출 → 냥이 획득(한 장) / 결과 트레이(여러 장). 등급이 오르면 화면이 금빛으로 예고. 그날 첫 뽑기는 앞부분이 대표 냥이가 동전을 넣고 손잡이를 돌리는 5초 시작 연출(`gacha_intro_day`). 결과 트레이는 캡슐이 열리면 냥이가 크게 튀어나와 올라서고 완료 문구는 없다. 선택 뽑기에서 이번 주 픽업 냥이가 나오면 무지개 빛살·번쩍임·`픽업!` 알약으로 더 세게 (2026-12-03) | `gacha_show.gd`·`gacha_machine.gd`, 세부는 [systems/gacha.md](systems/gacha.md) |
+| 뽑기 연출 | 기계 등장 → 재화 투입 → 손잡이 세 번 → 캡슐 배출 → 냥이 획득(한 장) / 결과 트레이(여러 장). 등급이 오르면 화면이 금빛으로 예고. 그날 첫 뽑기는 앞부분이 대표 냥이가 동전을 넣고 손잡이를 돌리는 5초 시작 연출(`gacha_intro_day`). 결과 트레이는 캡슐이 열리면 냥이가 크게 튀어나와 올라서고 완료 문구는 없다. 선택 뽑기에서 이번 주 픽업 냥이가 나오면 무지개 빛살·번쩍임·`픽업!` 알약으로 더 세게 (2026-12-03). 모바일 세로의 일반 뽑기는 앞부분이 5초 영상(건너뛰기 가능, 2026-12-06) | `gacha_show.gd`·`gacha_machine.gd`, 세부는 [systems/gacha.md](systems/gacha.md) |
 | 랭킹 세부 | 켜진 모드 버튼 글자 왼쪽에 ➜ 화살표. 누적 랭킹 탭은 연하늘(`RANK_BLUE`) + 검정 글자. 누적 랭킹에서는 "내 랭킹" 말풍선 대신 내 줄 왼쪽 테에 노란 별 "나의 랭킹"이 붙는다(줄이 스크롤 밖이면 숨김) | `title.gd` `_draw_rank_star()`/`_place_rank_star()`, 번역 키 `RANK_MY_STAR` |
 
 문구 변경(같은 작업): 일시정지 `계속하기` → `이어하기`(`SET_RESUME`), 결과창 `타이틀로 나가기` → `타이틀로`(`POP_TO_TITLE`), 키 입력 대기 `입력할 키를 넣어주세요`(`SET_PRESS_KEY`), 파츠 해금 팝업 제목 `아이템 해금`(`CHAR_UNLOCK_PARTS_TITLE`), 커스텀 슬롯 이름 `커스텀 1`·`커스텀 {n}`(`CAT_MINE`/`CAT_MINE_N`) 등 — 전체는 `shared/locale/ui.csv`·`content.csv`.
@@ -675,6 +675,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 재화·경제 (현행: 골드 + 캔) | `systems/economy.md` | 미작성 (기존 economy.md는 폐기 설계) |
 | 상점 (모바일, 재화 [+]) | [`systems/shop.md`](systems/shop.md) | 작성 |
 | 캡슐 뽑기 | [`systems/gacha.md`](systems/gacha.md) | 기계·연출 작성 (규칙은 GDD 4.3~4.5) |
+| 인트로 영상 (앱 켤 때 한 번, 모바일 세로) | [`systems/intro.md`](systems/intro.md) | 작성 (2026-12-06) |
 | 모바일 BM (광고·결제·VIP) | [`systems/bm.md`](systems/bm.md) | 작성 |
 | 스토어 출시 (구글 플레이·App Store) | [`systems/store_release.md`](systems/store_release.md) | 작성 |
 | PC용 Google Play Games (같은 안드로이드 앱을 윈도우 PC 에서, PC 는 가로 화면 + 왼쪽 탭 레일 12-06) | [`systems/play_pc.md`](systems/play_pc.md) | 작성 |

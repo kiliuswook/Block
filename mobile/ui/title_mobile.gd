@@ -30,6 +30,10 @@ const MATCHING := preload("res://mobile/battle/matching_overlay.gd")
 const BATTLE_SERVER := preload("res://mobile/battle/battle_server.gd")
 const BATTLE_REWARD := preload("res://mobile/battle/battle_reward.gd")
 const BATTLE_RULES := preload("res://mobile/battle/battle_rules.gd")
+const INTRO_VIDEO := preload("res://mobile/ui/intro_video.gd")
+const DevRun := preload("res://platform/dev_run.gd")
+## 일반 기계(하늘색) 뽑기 영상 — 세로 로비에서 gacha_show 가 코드 연출 대신 튼다. docs/systems/gacha.md
+const GACHA_VIDEO := "res://mobile/assets/video/gacha_random_v.ogv"
 const TOP_H := 176.0  # 위 고정 바 높이 (안전 여백 아래) — Lv 카드(40~158) + 18
 const LOBBY_DROP := 2.0  # 페이지 본문이 위 바 바로 아래(PAGE_HEAD_H + 이 값)에서 시작
 const BAR_BLUE := Color("2f86bd")
@@ -76,6 +80,8 @@ func _ready() -> void:
 	ScreenFit.ui_left = LOBBY_RAIL.W if ScreenFit.landscape else 0.0
 	super()
 	BootScript.dev_platform = "mobile"  # 타이틀 복귀 시에도 모바일 유지
+	if _video_on("--gacha-video"):
+		_gacha_show.video_path = GACHA_VIDEO
 	get_viewport().size_changed.connect(func() -> void: _resize_wait = RESIZE_HOLD)
 	_achv = ACHV_PANEL.new()
 	$UI.add_child(_achv)
@@ -176,6 +182,26 @@ func _busy() -> bool:
 			or get_viewport().gui_get_focus_owner() is LineEdit
 
 
+## 앱을 켜고 처음 여는 타이틀이면 인트로 영상 (세로 화면만 — Play PC 가로 로비는 그대로).
+## tests/ 캡처·시험 실행은 끈다(`-- --intro` 로 켠다). docs/systems/intro.md
+func _intro_on() -> bool:
+	return _video_on("--intro")
+
+
+## 영상 연출을 켜나 — 세로 화면만. tests/ 실행은 `on_flag` 를 줘야 켜지고, `--no-video` 는 늘 끈다.
+func _video_on(on_flag: String) -> bool:
+	var args := OS.get_cmdline_user_args()
+	if "--no-video" in args or vw >= vh:
+		return false
+	return on_flag in args or not DevRun.offline()
+
+
+func _play_intro() -> void:
+	var iv: CanvasLayer = INTRO_VIDEO.new()
+	add_child(iv)
+	iv.start()  # 못 열면 스스로 사라진다 — 타이틀이 바로 보인다
+
+
 static func set_return_tab(i: int) -> void:
 	return_tab = i
 
@@ -185,6 +211,8 @@ func _restore() -> void:
 	_resume = {}
 	var seen := _splash_seen
 	_splash_seen = true
+	if r.is_empty() and not seen and _intro_on():
+		_play_intro()
 	if r.is_empty():
 		if seen and _lobby:
 			_set_splash(false)  # 판 뒤 복귀 — 스플래시 없이 플레이 탭 (클릭 소리 없음)
