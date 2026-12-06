@@ -243,12 +243,13 @@ func _handle_input(delta: float) -> void:
 	else:
 		gauge_wait = float_gauge_refill_delay
 	var now := Time.get_ticks_msec() / 1000.0
-	var simple := board.simple  # 간편 규칙: 대시 없음 (같은 쪽 두 번·대시 키 모두)
+	# 대시는 간편·턴 규칙에서도 쓴다 (2026-12-06 원더: 다시 열기 — docs/systems/simple_rules.md)
+	var simple := board.simple  # 간편 규칙: 풍선은 누르고 있기, 낙하 키 없음
 	head_cd = maxf(head_cd - delta, 0.0)
 	for dir in [-1, 1]:
 		var action := "move_left" if dir == -1 else "move_right"
 		if Input.is_action_just_pressed(action):
-			if not simple and now - last_tap[dir] <= DOUBLE_TAP and dash_cooldown <= 0.0:
+			if now - last_tap[dir] <= DOUBLE_TAP and dash_cooldown <= 0.0:
 				dash_timer = DASH_TIME
 				dash_dir = dir
 				dash_cooldown = DASH_COOLDOWN / stat_dash
@@ -258,7 +259,7 @@ func _handle_input(delta: float) -> void:
 	if axis != 0.0:
 		facing = int(signf(axis))
 	# Shift dash: dashes toward the held direction, or the way we last faced.
-	if not simple and Input.is_action_just_pressed("dash") and dash_cooldown <= 0.0:
+	if Input.is_action_just_pressed("dash") and dash_cooldown <= 0.0:
 		dash_timer = DASH_TIME
 		dash_dir = int(signf(axis)) if axis != 0.0 else facing
 		dash_cooldown = DASH_COOLDOWN / stat_dash
@@ -394,7 +395,7 @@ func _apply_motion(delta: float) -> void:
 			if not board.simple:
 				board.break_cell_in_rect(head.grow_individual(-6.0, 0.0, -6.0, 0.0))
 			elif head_cd <= 0.0:
-				# 간편 규칙: 대시가 없으니 머리로 받으면 한 번에 깨진다 (쿨다운 사이엔 그냥 막힌다).
+				# 간편 규칙: 머리로 받으면 한 번에 깨진다 (쿨다운 사이엔 그냥 막힌다).
 				if board.break_cell_in_rect(head.grow_individual(-6.0, 0.0, -6.0, 0.0), true):
 					head_cd = board.HEAD_BREAK_COOLDOWN
 		velocity.y = 0.0

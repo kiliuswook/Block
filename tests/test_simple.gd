@@ -127,11 +127,12 @@ func _test_no_dash_no_drop() -> void:
 		await _phys(3)
 		Input.action_release("move_right")
 		await _phys(3)
-	_check("dash: double tap does not dash", p.dash_timer <= 0.0)
+	_check("dash: double tap dashes (12-06 reopened)", p.dash_timer > 0.0 or p.dash_cooldown > 0.0)
+	await _phys(30)
 	Input.action_press("dash")
 	await _phys(2)
 	Input.action_release("dash")
-	_check("dash: dash key does nothing", p.dash_timer <= 0.0)
+	_check("dash: dash key dashes", p.dash_timer > 0.0 or p.dash_cooldown > 0.0)
 	board.track_timer = 1.5
 	board.hover_t = 0.0
 	Input.action_press("soft_drop")

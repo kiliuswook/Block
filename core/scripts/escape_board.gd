@@ -199,7 +199,7 @@ var no_float := false
 var await_spawn := false
 var land_grace_t := 0.0  # 턴 규칙: 블록이 박힌 뒤 흐른 냥이 여유 시간 (TURN_LAND_GRACE까지)
 ## 턴 규칙: 블록 차례 ↔ 냥이 차례 (main.gd가 세로 화면 + GameState.RULES_TURN일 때 켠다).
-## 턴 규칙은 간편 규칙(simple) 위에 선다 — 낙하 키·대시 없음, 머리 받기 한 번에 깨기는 같다.
+## 턴 규칙은 간편 규칙(simple) 위에 선다 — 낙하 키 없음, 머리 받기 한 번에 깨기는 같다 (대시는 12-06부터 있다).
 var turn := false
 var _turn_hold := {-1: -1.0, 1: -1.0}  # 블록 차례에 방향별로 누르고 있던 시간 (-1 = 안 셈)
 var turn_tag := 0.0  # 차례가 바뀐 뒤 흐른 시간 (TURN_TAG_TIME 동안 띠를 띄운다)

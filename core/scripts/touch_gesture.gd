@@ -356,7 +356,7 @@ func _lift(f: Finger) -> void:
 				_hop_t = halves_hop
 		elif mode != PAD:
 			_fire("rotate_cw", 0, f.start)
-	elif mode == COLUMN and column_dash and not simple:
+	elif mode == COLUMN and column_dash:
 		var v := f.pos - f.start
 		if absf(v.x) >= dash_distance and not _steep(v, dash_angle) \
 				and absf(v.x) / maxf(held, MIN_DT) >= dash_speed * 0.6:
@@ -467,7 +467,7 @@ func _drop_release() -> void:
 
 
 func _flick_dash(index: int, f: Finger, p: Vector2, t: float) -> void:
-	if not dash_flick or simple or mode != GESTURE or index != _main or f.h_lock != 0:
+	if not dash_flick or mode != GESTURE or index != _main or f.h_lock != 0:
 		return
 	for dir: int in [-1, 1]:
 		var base := f.samples[0]
@@ -564,7 +564,7 @@ func _steer_halves() -> void:
 	var dir := -1 if off < 0.0 else 1
 	if dir == _dir:
 		return
-	var again := not simple and _dir == 0 and dir == _last_side \
+	var again := _dir == 0 and dir == _last_side \
 			and best.start_t - _last_side_t <= halves_dash_gap
 	_set_dir(dir)
 	if again and halves_dash_gap > 0.0:
