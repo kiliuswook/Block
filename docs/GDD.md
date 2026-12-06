@@ -318,7 +318,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 | 주간 골드 | 1~3위 500 / 300 / 200 (`WEEKLY_REWARDS`) |
 | 주간 캔 | 1위 10, ~3위 8, ~5위 7, ~10위 6, ~20위 5, ~30위 4, ~50위 3, ~75위 2, ~100위 1 (`WEEKLY_CANS`) |
 | 표시 | 상위 50 (`STEAM_FETCH`), HTTP 보드는 모드당 100 엔트리 유지 |
-| 닉네임 | 최대 12자. 스팀은 페르소나 이름을 쓰고, 사용자가 직접 바꾸면 그 이름 유지 |
+| 닉네임 | 최대 12자. 스팀은 페르소나 이름을 쓰고, 사용자가 직접 바꾸면 그 이름 유지. 모바일 앱은 이름을 직접 정한 적이 없으면 스플래시 다음에 닉네임 입력 창(2~12자, 건너뛰기 없음)을 띄운다(2026-12-06) — [systems/first_nick.md](systems/first_nick.md) |
 
 **백엔드 선택 순서** (`Ranks.backend()`)
 
@@ -372,7 +372,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 | 항목 | 내용 |
 |---|---|
 | 로컬 세이브 | `user://save.json` 한 파일 (`GameState.save_dict()`): 기록, 지갑, 경험치, 모은 냥이(`copies`), 꾸미기, 설정, 키 바인딩, 업적 등 |
-| 식별 | 첫 실행 때 `player_id`(무작위 8자리 16진수)와 기본 닉네임 `냥이-XXXX` 생성 |
+| 식별 | 첫 실행 때 `player_id`(무작위 8자리 16진수)와 기본 닉네임 `냥이-XXXX` 생성(모바일 앱은 곧이어 닉네임 입력 창으로 바꾸게 한다, [systems/first_nick.md](systems/first_nick.md)) |
 | 게임 초기화 | 설정에서 진행도 전체 삭제. 음량·언어·닉네임·`player_id`·업적 기록은 유지 (`reset_all()`) |
 | 스팀 | 클라우드 세이브는 파트너 사이트 Auto-Cloud 설정에 맡기는 구조. `steam_platform.gd` `sync_cloud_save()`(업로드 전용)는 있으나 게임 코드에서 부르는 곳을 찾지 못했다 |
 | 모바일 서버 | `core/autoload/cloud.gd` (Supabase): 익명 로그인, 세이브 백업(저장 5초 뒤 업로드, `rev`가 큰 쪽이 최신), 리더보드, 주간 보상 청구. 토큰은 `user://cloud.json`. 2026-12-04 연결(프로젝트 `cattris`, [cloud_setup.md](cloud_setup.md)) |
@@ -677,6 +677,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 상점 (모바일, 재화 [+]) | [`systems/shop.md`](systems/shop.md) | 작성 |
 | 캡슐 뽑기 | [`systems/gacha.md`](systems/gacha.md) | 기계·연출 작성 (규칙은 GDD 4.3~4.5) |
 | 인트로 영상 (앱 켤 때 한 번, 모바일 세로) | [`systems/intro.md`](systems/intro.md) | 작성 (2026-12-06) |
+| 첫 닉네임 정하기 (스플래시 다음, 모바일 앱) | [`systems/first_nick.md`](systems/first_nick.md) | 작성 (2026-12-06) |
 | 모바일 BM (광고·결제·VIP) | [`systems/bm.md`](systems/bm.md) | 작성 |
 | 스토어 출시 (구글 플레이·App Store) | [`systems/store_release.md`](systems/store_release.md) | 작성 |
 | PC용 Google Play Games (같은 안드로이드 앱을 윈도우 PC 에서, PC 는 가로 화면 + 왼쪽 탭 레일 12-06) | [`systems/play_pc.md`](systems/play_pc.md) | 작성 |

@@ -1408,3 +1408,115 @@ func _draw_star(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 	for i in 10:
 		pts.append(c + Vector2.from_angle(-PI / 2.0 + i * PI / 5.0) * (r if i % 2 == 0 else r * 0.5))
 	ci.draw_colored_polygon(pts, col)
+
+
+# --- 첫 닉네임 (처음 시작한 유저) ------------------------------------------------------
+## 아직 이름을 직접 정한 적이 없으면(`GameState.nick_custom` 거짓 — 자동 이름 `냥이-1234` 그대로)
+## 스플래시를 넘기자마자 닉네임 입력 창을 띄운다. 닫기·건너뛰기 없이 이름을 정해야 로비로 간다.
+## 기존 유저도 자동 이름 그대로면 한 번 묻는다. 순서: 인트로 영상 → 스플래시 → 닉네임 → 로비.
+## tests/ 시험 실행은 끈다(`-- --nick-ask` 로 켠다). docs/systems/first_nick.md
+const FIRST_NICK_MIN := 2
+const FIRST_NICK_MAX := 12  # GameState.set_nickname 과 같은 상한
+var _first_nick: Control
+var _first_nick_edit: LineEdit
+var _first_nick_msg: Label
+
+
+func _set_splash(on: bool) -> void:
+	super(on)
+	if not on and _need_first_nick():
+		_open_first_nick.call_deferred()
+
+
+func _need_first_nick() -> bool:
+	if GameState.nick_custom or Platform.user_name().strip_edges() != "":
+		return false
+	if _first_nick != null and _first_nick.visible:
+		return false
+	var args := OS.get_cmdline_user_args()
+	if "--no-nick-ask" in args:
+		return false
+	return "--nick-ask" in args or not DevRun.offline()
+
+
+func _build_first_nick() -> void:
+	var pw := 800.0
+	var ph := 470.0
+	_first_nick = _make_overlay(tr("FIRST_NICK_TITLE"), func() -> void: pass, Vector2(pw, ph))
+	var body: Control = _first_nick.get_meta("body")
+	var card: Control = _first_nick.get_meta("card")
+	if vh > vw:
+		# 글 칸을 누르면 화상 키보드가 아래 절반을 덮는다 — 카드를 위쪽에 둔다.
+		var s := card.scale.y
+		card.position.y = sa.x + 200.0 - ph / 2.0 * (1.0 - s)
+	var rule := Label.new()
+	rule.text = tr("FIRST_NICK_RULE")
+	rule.position = Vector2(0.0, -10.0)
+	rule.size = Vector2(body.size.x, 34.0)
+	rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.label(rule, 22, UiKit.TEXT)
+	body.add_child(rule)
+	_first_nick_edit = LineEdit.new()
+	_first_nick_edit.position = Vector2(0.0, 44.0)
+	_first_nick_edit.size = Vector2(body.size.x, 76.0)
+	for st: String in ["normal", "focus", "read_only"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = UiKit.WHITE
+		sb.set_border_width_all(3)
+		sb.border_color = Color("d6d6d6") if st != "focus" else UiKit.GREEN_DEEP
+		sb.set_corner_radius_all(12)
+		sb.content_margin_left = 20.0
+		sb.content_margin_right = 20.0
+		_first_nick_edit.add_theme_stylebox_override(st, sb)
+	_first_nick_edit.add_theme_color_override("font_color", UiKit.BTN_TEXT)
+	_first_nick_edit.add_theme_color_override("font_placeholder_color", Color("b5b5b5"))
+	_first_nick_edit.add_theme_color_override("caret_color", UiKit.BTN_TEXT)
+	_first_nick_edit.add_theme_font_override("font", UiKit.font_bold())
+	_first_nick_edit.add_theme_font_size_override("font_size", 30)
+	_first_nick_edit.max_length = FIRST_NICK_MAX
+	_first_nick_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_first_nick_edit.placeholder_text = tr("FIRST_NICK_PLACEHOLDER")
+	_first_nick_edit.text_changed.connect(func(_t: String) -> void: _first_nick_msg.text = "")
+	_first_nick_edit.text_submitted.connect(func(_t: String) -> void: _confirm_first_nick())
+	body.add_child(_first_nick_edit)
+	_first_nick_msg = Label.new()
+	_first_nick_msg.position = Vector2(0.0, 130.0)
+	_first_nick_msg.size = Vector2(body.size.x, 30.0)
+	_first_nick_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.label(_first_nick_msg, 20, UiKit.RED_TAB)
+	body.add_child(_first_nick_msg)
+	var ok := Button.new()
+	ok.text = tr("FIRST_NICK_OK")
+	ok.size = Vector2(360.0, 80.0)
+	ok.position = Vector2((body.size.x - ok.size.x) / 2.0, 200.0)
+	UiKit.btn_primary(ok, 34)
+	ok.pressed.connect(_confirm_first_nick)
+	body.add_child(ok)
+
+
+func _open_first_nick() -> void:
+	if not _need_first_nick():
+		return
+	if _first_nick == null:
+		_build_first_nick()
+	_first_nick_edit.text = ""
+	_first_nick_msg.text = ""
+	_raise(_first_nick)
+	_first_nick.visible = true
+	_sync_hud()
+	_first_nick_edit.grab_focus()
+
+
+func _confirm_first_nick() -> void:
+	var n := _first_nick_edit.text.strip_edges()
+	if n.length() < FIRST_NICK_MIN:
+		Sfx.play("error")
+		_first_nick_msg.text = tr("FIRST_NICK_SHORT").format({"n": FIRST_NICK_MIN})
+		return
+	Sfx.play("click")
+	_first_nick_edit.release_focus()
+	GameState.set_nickname(n)
+	_first_nick.visible = false
+	_sync_hud()
+	_refresh_currency()
+	_show_toast(tr("FIRST_NICK_DONE").format({"name": GameState.display_name()}), CREAM)
