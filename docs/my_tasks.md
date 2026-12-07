@@ -8,11 +8,10 @@
 
 ---
 
-## 🟡 시즌 랭킹 서버 적용 (2026-12-07)
+## ⚪ 시즌 랭킹 초기화 (원할 때만, 2026-12-07)
 
-누적 랭킹 → 시즌 랭킹. 명세: [`docs/systems/ranking.md`](systems/ranking.md) 5절
+지금 실행할 SQL 은 없다. 초기화하고 싶을 때 [`docs/systems/ranking.md`](systems/ranking.md) 5.1절 순서대로 `server/supabase/ops/reset_season_ranking.sql` 을 SQL Editor 에서 실행한다.
 
-- [ ] Supabase SQL Editor 에서 `server/supabase/migrations/20261207_season_ranking.sql` 한 번 실행 (앱 배포 전에)
 - [x] 시즌 종료 보상 여부 — 없음(2026-12-07 원더: 시즌은 기록이 유지되는 기간일 뿐)
 
 ---

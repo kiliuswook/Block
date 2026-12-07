@@ -23,8 +23,8 @@ $$;
 
 
 -- ---------------------------------------------------------------------------
--- 리더보드 — 보드 하나 = (mode, week_id) 한 쌍. week_id 음수가 시즌 보드
--- (-(시즌 번호), 시즌 1 = -1 = 예전 누적 보드)고 주간 보드는 그 주차 번호를 쓴다. 지난 주 보드는 밀어 옮기지 않고 그대로
+-- 리더보드 — 보드 하나 = (mode, week_id) 한 쌍. week_id = -1 이 누적 보드고
+-- 주간 보드는 그 주차 번호를 쓴다. 지난 주 보드는 밀어 옮기지 않고 그대로
 -- 남으므로 롤오버 코드가 아예 없다.
 -- ---------------------------------------------------------------------------
 create table if not exists public.scores (
@@ -42,76 +42,8 @@ create table if not exists public.scores (
 create index if not exists scores_board_idx
 	on public.scores (mode, week_id, value desc, updated_at);
 
--- 시즌 보드 (2026-12-07, migrations/20261207_season_ranking.sql 과 같은 내용).
--- week_id 음수 = 시즌 보드 -(시즌 번호), 예전 누적(-1)이 곧 시즌 1.
-
--- ---------------------------------------------------------------------------
--- 시즌 표
--- ---------------------------------------------------------------------------
-create table if not exists public.seasons (
-	id        int primary key check (id >= 1),
-	starts_at timestamptz not null,
-	ends_at   timestamptz not null,
-	check (ends_at > starts_at)
-);
-
--- 시즌 1: 2026-12-01 00:00 KST ~ 2027-12-01 00:00 KST (12개월).
--- 클라이언트 오프라인 계산(core/autoload/ranks.gd SEASON_ANCHOR/SEASON_MONTHS)과 같은 값.
-insert into public.seasons (id, starts_at, ends_at)
-	values (1, '2026-12-01 00:00+09', '2027-12-01 00:00+09')
-	on conflict (id) do nothing;
-
-alter table public.seasons enable row level security;
-drop policy if exists seasons_read on public.seasons;
-create policy seasons_read on public.seasons
-	for select to anon, authenticated using (true);
-
--- 다음 시즌을 자동으로 만들 때 쓰는 기본 길이.
-create or replace function public.season_default_len()
-returns interval language sql immutable as $$ select interval '12 months' $$;
-
--- 마지막 시즌이 끝났으면 다음 시즌 행을 (기본 길이로) 이어 붙인다.
-create or replace function public.ensure_season()
-returns void language plpgsql security definer set search_path = public as $$
-declare last_row public.seasons%rowtype;
-begin
-	loop
-		select * into last_row from public.seasons order by id desc limit 1;
-		exit when not found or last_row.ends_at > now();
-		insert into public.seasons (id, starts_at, ends_at)
-			values (last_row.id + 1, last_row.ends_at,
-					last_row.ends_at + public.season_default_len())
-			on conflict (id) do nothing;
-	end loop;
-end $$;
-
--- ts 시각의 시즌 번호 (행이 없으면 1).
-create or replace function public.season_id(ts timestamptz default now())
-returns int language sql stable as $$
-	select coalesce((select id from public.seasons where starts_at <= ts
-			order by starts_at desc limit 1), 1);
-$$;
-
--- 클라이언트가 랭킹을 열 때 부른다: {"id", "starts_at", "ends_at", "now"} (unix 초).
-create or replace function public.current_season()
-returns json language plpgsql security definer set search_path = public as $$
-declare s public.seasons%rowtype;
-begin
-	perform public.ensure_season();
-	select * into s from public.seasons where id = public.season_id();
-	return json_build_object(
-		'id', coalesce(s.id, 1),
-		'starts_at', extract(epoch from s.starts_at)::bigint,
-		'ends_at', extract(epoch from s.ends_at)::bigint,
-		'now', extract(epoch from now())::bigint);
-end $$;
-grant execute on function public.current_season() to anon, authenticated;
-
--- ---------------------------------------------------------------------------
--- 제출 검증 — 음수(시즌) 표식은 늘 지금 시즌으로 고쳐 쓴다.
--- 이미 설치된 앱(누적 = -1 로 올리는 판)도 시즌이 바뀐 뒤에는 그 시즌 보드로
--- 들어간다. 지난 시즌 보드는 아무도 더 쓸 수 없다.
--- ---------------------------------------------------------------------------
+-- 제출 검증. A안이라 정밀한 치팅 판정은 하지 않고, 남의 행으로 위장하는 것과
+-- 눈에 띄게 말이 안 되는 값·오래된 주차만 막는다. keep-best 도 여기서 지킨다.
 create or replace function public.scores_guard() returns trigger
 language plpgsql as $$
 declare cur int := public.week_id();
@@ -121,11 +53,8 @@ begin
 	new.name := left(coalesce(new.name, ''), 24);
 	new.cat := left(coalesce(new.cat, ''), 32);
 
-	if new.week_id < 0 then
-		perform public.ensure_season();
-		new.week_id := -public.season_id();
-	-- 주간은 지금 주차만 받는다 (시계 오차 여유로 직전 주까지 허용).
-	elsif new.week_id not between cur - 1 and cur then
+	-- 누적(-1) 이거나 지금 주차만 받는다 (시계 오차 여유로 직전 주까지 허용).
+	if new.week_id <> -1 and new.week_id not between cur - 1 and cur then
 		raise exception 'bad week_id %', new.week_id;
 	end if;
 
@@ -135,8 +64,8 @@ begin
 		raise exception 'value out of range';
 	end if;
 
-	-- 리플레이는 시즌 보드 행에만, 그것도 작을 때만 붙인다.
-	if new.replay is not null and (new.week_id >= 0 or length(new.replay) > 90000) then
+	-- 리플레이는 누적 보드 행에만, 그것도 작을 때만 붙인다.
+	if new.replay is not null and (new.week_id <> -1 or length(new.replay) > 90000) then
 		new.replay := null;
 	end if;
 
@@ -150,12 +79,6 @@ end $$;
 drop trigger if exists scores_guard on public.scores;
 create trigger scores_guard before insert or update on public.scores
 	for each row execute function public.scores_guard();
-
--- 시즌이 바뀌는 날 다음 행이 미리 생기게 (하루 한 번, 00:10 KST).
-select cron.unschedule('cattris-season-roll')
-	where exists (select 1 from cron.job where jobname = 'cattris-season-roll');
-select cron.schedule('cattris-season-roll', '10 15 * * *',
-	$$ select public.ensure_season() $$);
 
 alter table public.scores enable row level security;
 
@@ -319,7 +242,7 @@ select cron.unschedule('cattris-weekly-settle')
 select cron.schedule('cattris-weekly-settle', '5 15 * * 0',
 	$$ select public.settle_week(public.week_id() - 1) $$);
 
--- 오래된 주간 행은 치운다 (시즌 보드 = 음수 week_id 는 건드리지 않는다 — 지난 시즌도 보관).
+-- 오래된 주간 행은 치운다 (누적 보드 week_id = -1 은 건드리지 않는다).
 select cron.unschedule('cattris-weekly-prune')
 	where exists (select 1 from cron.job where jobname = 'cattris-weekly-prune');
 select cron.schedule('cattris-weekly-prune', '20 15 * * 0',

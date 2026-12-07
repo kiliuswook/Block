@@ -4,13 +4,13 @@
 |---|---|
 | 최종 수정일 | 2026-12-07 (시즌 랭킹) |
 | 게임 버전 | 0.1.0 |
-| 코드 | `core/autoload/ranks.gd`(보드·시상·시즌), `core/autoload/cloud.gd` `fetch_season()`, `server/supabase/migrations/20261207_season_ranking.sql`(시즌 서버), `mobile/ui/rank_board.gd`(세로 팝업 본문), `mobile/ui/title_mobile.gd` `_build_ranks()`, `core/scripts/title.gd` `_build_ranks()`(가로) |
+| 코드 | `core/autoload/ranks.gd`(보드·시상·시즌), `core/autoload/cloud.gd` `fetch_season()`, `server/supabase/ops/reset_season_ranking.sql`(시즌 초기화), `mobile/ui/rank_board.gd`(세로 팝업 본문), `mobile/ui/title_mobile.gd` `_build_ranks()`, `core/scripts/title.gd` `_build_ranks()`(가로) |
 
 수치(초기화 시각 · 보상표 · 백엔드)는 [GDD 4.6](../GDD.md)에 있다. 이 문서는 화면을 적는다.
 
 ## 1. 보드
 
-- 보드는 모드 2종(스테이지 모드 `classic` · 무한의 계단 `endless`) × (주간 / **시즌**) 네 개다. **모바일(서버·오프라인 백엔드)은 2026-12-07부터 예전 누적 랭킹이 시즌 랭킹이다**(5절). 스팀(PC)·HTTP 보드는 보류 기간이라 예전 누적 그대로다(`Ranks.seasonal()`).
+- 보드는 모드 2종(스테이지 모드 `classic` · 무한의 계단 `endless`) × (주간 / **시즌**) 네 개다. **모바일(서버·오프라인 백엔드)은 2026-12-07부터 예전 누적 랭킹을 시즌 랭킹이라고 부르고, 원더가 원할 때 초기화한다**(5절). 스팀(PC)·HTTP 보드는 보류 기간이라 예전 누적 그대로다(`Ranks.seasonal()`).
 - 주간 보드는 월요일 00:00 KST에 비고, 지난주 순위로 보상(골드 1~3위, 캔 100위까지)을 준다. 시즌 보드는 보상이 없다 — 시즌은 기록이 유지되는 기간일 뿐이다(원더 결정 2026-12-07).
 
 ## 2. 세로(모바일) 랭킹 팝업 (2026-12-04)
@@ -21,7 +21,7 @@
 |---|---|
 | 제목 | `스테이지 모드 랭킹` / `무한의 계단 랭킹` (`RANK_TITLE_MODE`) |
 | 전환 | 알약 모양 `주간 랭킹 \| 시즌 랭킹`. 켜진 쪽은 주간 노랑, 시즌 하늘색 |
-| 안내 띠 | 주간: 왼쪽 `초기화까지 2일 10시간`, 오른쪽 `100위까지 보상`. 시즌: 왼쪽 `시즌 1 · 남은 기간 358일 2시간`(`RANK_SEASON_LEFT`), 오른쪽 `보상은 주간 랭킹에서`(`RANK_SEASON_NOTE`) |
+| 안내 띠 | 주간: 왼쪽 `초기화까지 2일 10시간`, 오른쪽 `100위까지 보상`. 시즌: `이번 시즌 최고 기록 순위예요. 보상은 주간 랭킹에서 받아요.`(`RANK_SEASON_NOTE`) |
 | 목록 | 상위 50줄. 한 줄 = 순위(1~3위 메달) · 냥이 얼굴 · 이름 · 기록. 주간은 기록 아래에 **그 순위의 보상**(코인 · 캔)을, 시즌 스테이지 모드는 `STAGE n`을 적는다. 1~3위 줄은 금·은·동 바탕, 내 줄은 노란 바탕 + 금색 테 + `나` 알약 |
 | 리플레이 | 시즌 랭킹에서 리플레이가 있는 줄에 `▶` 버튼 → 그 판을 인게임 화면 그대로 다시 튼다, 나오면 이 팝업으로 돌아온다 ([replay.md](replay.md)) |
 | 내 순위 줄 | 목록 아래에 늘 보인다. `내 랭킹` · 순위 · 얼굴 · 이름 · 기록(시즌 탭은 이번 시즌 최고 기록 `GameState.season_value()`). 주간은 `지금 순위 보상`(또는 `100위 안에 들면 보상`). 기록이 없으면 `아직 순위 없음 — 기록을 세우면 자동 등록!` |
@@ -45,32 +45,32 @@
 
 ## 5. 시즌 랭킹 (2026-12-07, 모바일)
 
-원더: "누적 랭킹은 시즌 랭킹으로 변경. 시즌은 1년 단위로 초기화(기간은 달라질 수도 있음)". 원더가 정하지 않은 부분은 아래 기본값으로 정했다.
+원더: "누적 랭킹은 시즌 랭킹으로" → 같은 날 고쳐 정함: **"그냥 시즌 랭킹이라고만 표시하고 누적 랭킹 관리하듯이 관리. 대신 내가 원하는 시점에 초기화할 수 있게."** 시즌 보상은 없다 — 시즌은 기록이 유지되는 기간일 뿐이다.
 
 | 항목 | 값 |
 |---|---|
-| 적용 | 모바일 서비스(SERVER 백엔드 — 안드로이드·iOS·웹 `m/`·Play PC)와 오프라인(봇 목업). 스팀(PC)·HTTP 보드는 누적 그대로 |
-| 시즌 길이 | 기본 12개월. **기간의 주인은 서버 `seasons` 표**(id · starts_at · ends_at) — 앱 업데이트 없이 행만 고쳐 바꾼다 |
-| 시즌 1 | 2026-12-01 00:00 KST ~ 2027-12-01 00:00 KST. **예전 누적 기록이 그대로 시즌 1 기록이다**(옮길 데이터 없음) |
-| 다음 시즌 | 마지막 시즌이 끝났는데 다음 행이 없으면 서버 `ensure_season()`이 기본 길이(`season_default_len()` = 12개월)로 다음 행을 만든다(매일 00:10 KST cron `cattris-season-roll` + 랭킹을 열 때·기록을 올릴 때) |
-| 지난 시즌 | 지우지 않고 보관한다(scores 행이 시즌 번호별로 남는다. 주간 행 정리 cron 은 시즌 행을 건드리지 않는다). 화면은 지금 시즌만 |
-| 시즌 보상 | **없음** — 시즌은 기록이 유지되는 기간일 뿐이다(원더 결정 2026-12-07). 시즌이 끝나도 정산·지급이 없다 |
-| 표시 | 탭 `시즌 랭킹`, 안내 띠 `시즌 n · 남은 기간 d일 h시간` |
-| 리플레이 | 시즌 보드 행에 붙는다(▶). 로컬 리플레이 파일은 모바일에서 **이번 시즌 최고 판**이 갱신될 때 저장된다(`main.gd`) |
+| 적용 | 모바일(SERVER 백엔드 — 안드로이드·iOS·웹 `m/`·Play PC)과 오프라인(봇 목업). 스팀(PC)·HTTP 보드는 이름도 `누적 랭킹` 그대로 (`Ranks.seasonal()`) |
+| 보드 | 예전 누적 보드 그대로 — 서버 `scores.week_id = -1`. 기간·자동 초기화 없음. 지금까지의 누적 기록이 곧 시즌 1 |
+| 표시 | 탭 `시즌 랭킹`(`RANK_SEASON`), 안내 띠 `이번 시즌 최고 기록 순위예요. 보상은 주간 랭킹에서 받아요.`(`RANK_SEASON_NOTE`). 남은 기간 표시는 없다 |
+| 보상 | 없음 |
+| 리플레이 | 시즌 랭킹 줄에 `▶` (예전 누적과 같다) |
+| 초기화 | 원더가 원할 때 `server/supabase/ops/reset_season_ranking.sql` 실행(5.1) |
 
-### 5.1 서버
+### 5.1 초기화하는 법 (원더가 원할 때만)
 
-- `scores.week_id`: 0 이상 = 그 주차 주간 보드, **음수 = 시즌 보드 `-(시즌 번호)`**. 시즌 1 = `-1` = 예전 누적 보드.
-- `scores_guard()`가 음수 표식을 **늘 지금 시즌으로 고쳐 쓴다** — 이미 설치된 옛 앱(누적 = `-1`로 올림)도 시즌이 바뀐 뒤엔 새 시즌 보드로 들어가고, 지난 시즌 보드는 아무도 더 쓸 수 없다. 리플레이는 시즌 행에만 붙는다.
-- `current_season()` RPC → `{"id", "starts_at", "ends_at", "now"}` (unix 초). anon·authenticated 실행 가능.
-- 기간 바꾸기(SQL Editor): `update public.seasons set ends_at = '2027-06-01 00:00+09' where id = 1;` · 다음 시즌을 다른 길이로 미리 넣기: `insert into public.seasons values (2, '2027-06-01 00:00+09', '2028-06-01 00:00+09');`
-- 운영 적용: `server/supabase/migrations/20261207_season_ranking.sql` 을 SQL Editor 에서 한 번 실행(`schema.sql`에도 같은 내용이 들어 있다).
-- 옛 앱의 한계: 옛 앱은 시즌 2부터도 `week_id = -1`(시즌 1 보드)을 **읽는다** — 올리는 기록은 새 시즌으로 가지만 보이는 목록은 시즌 1. 시즌 1 이 끝나기(2027-12) 전에 모두 업데이트되면 문제없다.
+1. (권장) 스토어에서 이 기능이 들어간 버전(2026-12-07 이후 빌드) 아래를 강제 업데이트로 막는다. 예전 앱은 시즌 번호를 몰라서, 초기화 뒤에 자기 최고 기록을 다시 올려 예전 점수가 되살아날 수 있다.
+2. Supabase 대시보드 → `cattris` 프로젝트 → SQL Editor 에 `server/supabase/ops/reset_season_ranking.sql` 을 통째로 붙여 Run. 한 트랜잭션이라 실패하면 아무것도 바뀌지 않는다.
+   - 지금 누적(시즌) 보드 행을 리플레이까지 `scores_archive`(season · archived_at · user_id · mode · value · name · cat · replay · updated_at)로 복사해 보관한다. 앱은 이 표를 읽지 못한다.
+   - `scores` 의 `week_id = -1` 행을 지운다. 주간 보드·주간 보상·세이브는 건드리지 않는다.
+   - 시즌 번호 표 `rank_seasons` 에 다음 번호를 넣는다. 첫 실행이면 표·`rank_season()` 함수를 만들고 지금까지를 시즌 1 로 적은 뒤 2 를 넣는다.
+3. 스크립트 끝의 확인 쿼리로 보관 수와 `week_id = -1` 이 0 인지 본다.
+4. 앱은 랭킹을 받거나 기록을 올리기 전에 `rank_season()` 을 읽는다. 번호가 오르면 기기의 이번 시즌 기록(`GameState.season`)을 0으로 비우므로 예전 기록이 다시 올라가지 않는다. 그 뒤 새 판에서 낸 기록부터 시즌 보드에 오른다. 기기의 역대 최고 기록(`best_height`·`classic_best` — 기록선·결과창 BEST·업적이 쓴다)은 그대로다.
+
+**지금 미리 실행할 SQL 은 없다.** 서버에 `rank_season()` 이 없으면 앱은 시즌 1 로 보고 예전처럼 누적 보드를 쓴다. 필요한 표·함수는 초기화 스크립트가 처음 실행될 때 만든다.
 
 ### 5.2 클라이언트
 
-- `Ranks.seasonal()` · `season_id()` · `season_end()` · `season_board()`(= `-season_id()`) · `season_remaining_text()` · `long_key()` · `board_value(mode, weekly)`.
-- 서버 기간은 `Cloud.fetch_season()`으로 받아 `Ranks.season_info`에 둔다(랭킹 새로고침·시즌 탭을 열 때). 받기 전·오프라인은 같은 규칙으로 계산한다: `SEASON_ANCHOR` = 2026년 12월(KST 1일 00:00), `SEASON_MONTHS` = 12. 서버 기간이 끝났으면 다음 번호로 본다.
-- 내 시즌 기록: `GameState.season = {"season", "endless", "classic"}`(save.json). 판이 끝나면 `record_season()`(`main.gd`, 기록 갱신·주간보다 먼저). 시즌 이전 세이브는 시즌 1 에서 지금까지의 최고 기록(`best_height`·`classic_best`)을 이어받고, 새 시즌이 되면 0부터.
-- 시즌 보드에 올리는 값은 이번 시즌 최고 기록이다(`_submit_server()`, 0이면 올리지 않는다).
-- 회귀: `res://tests/test_cloud.tscn`(시즌 경계·서버 기간 우선·시즌 1 이어받기) → `ALL TESTS PASSED`.
+- `Ranks.seasonal()` · `long_key()` · `board_value(mode, weekly)` · `season_id()`(= 서버가 알려 준 번호와 기기가 마지막으로 안 번호 중 큰 쪽, 최소 1 — 오프라인으로 켜도 뒤로 가지 않는다) · `_sync_season()`(`Cloud.fetch_season()` → `rank_season` RPC).
+- 내 시즌 기록: `GameState.season = {"season", "endless", "classic"}`(save.json, 클라우드 세이브에도 실린다). 판이 끝나면 `record_season()`(`main.gd`, 기록 갱신·주간보다 먼저). 이 저장이 없던 세이브는 시즌 1 에서 지금까지의 최고 기록을 이어받는다. 시즌 번호가 오르면 0부터.
+- 시즌 보드에 올리는 값은 이번 시즌 최고 기록이다(`_submit_server()` — 올리기 전에 시즌 번호를 먼저 받는다, 0이면 올리지 않는다). 모바일은 이번 시즌 최고 판이 오를 때 리플레이를 저장한다.
+- 회귀: `res://tests/test_cloud.tscn`(시즌 번호·오프라인에서 뒤로 안 감·초기화 뒤 기록 비움·시즌 1 이어받기) → `ALL TESTS PASSED`.

@@ -319,7 +319,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 
 | 항목 | 값 |
 |---|---|
-| 보드 | 모드 2종 × (시즌 / 주간). 모바일은 2026-12-07부터 누적 → **시즌**(1년 단위, 기간은 서버 `seasons` 표 — [systems/ranking.md](systems/ranking.md) 5절), 스팀(PC)은 누적 그대로 |
+| 보드 | 모드 2종 × (시즌 / 주간). 모바일은 2026-12-07부터 누적 랭킹을 **시즌 랭킹**이라 부르고 원더가 원할 때 초기화한다(기간·보상 없음 — [systems/ranking.md](systems/ranking.md) 5절), 스팀(PC)은 누적 그대로 |
 | 주간 초기화 | 월요일 00:00 KST (`WEEK_ANCHOR`=313200, `WEEK_LEN`=604800) |
 | 주간 골드 | 1~3위 500 / 300 / 200 (`WEEKLY_REWARDS`) |
 | 주간 캔 | 1위 10, ~3위 8, ~5위 7, ~10위 6, ~20위 5, ~30위 4, ~50위 3, ~75위 2, ~100위 1 (`WEEKLY_CANS`) |

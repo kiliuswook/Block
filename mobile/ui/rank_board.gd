@@ -3,7 +3,7 @@ extends Control
 ##
 ## 팝업은 **한 모드의 순위만** 보여 준다 — 어느 모드인지는 연 쪽(모드 카드의 `랭킹 보기`)이 정하고
 ## 제목에 적힌다. 위에서부터: [주간 | 시즌] 전환 → 안내 띠(주간: 초기화까지 남은 시간 · 보상 범위 /
-## 시즌: 시즌 번호 · 남은 기간) →
+## 시즌: 안내 한 줄) →
 ## 순위 목록(줄마다 그 순위의 주간 보상) → 늘 보이는 내 순위 줄 → 닫기.
 ## 값은 전부 `Ranks`에서 읽는다. 여기는 그리기만 한다.
 
@@ -156,16 +156,9 @@ func _draw_seg() -> void:
 func _draw_info() -> void:
 	var w := _info.size.x
 	UiKit.round_rect(_info, Rect2(0.0, 0.0, w, INFO_H), WEEK_BG if weekly else ALL_BG, 14)
-	if not weekly and not Ranks.seasonal():
-		UiKit.text(_info, tr("RANK_ALLTIME_NOTE"), Vector2(w / 2.0, INFO_H / 2.0 + 6.0), 16,
-				UiKit.MUTED, true, 1, w - 32.0)
-		return
-	if not weekly:  # 시즌: 왼쪽 `시즌 1 · 남은 기간 358일 4시간`, 오른쪽 `보상은 주간 랭킹에서`
-		var nw := UiKit.text(_info, tr("RANK_SEASON_NOTE"), Vector2(w - 16.0, INFO_H / 2.0 + 6.0),
-				15, UiKit.MUTED, true, 2, w * 0.36)
-		UiKit.text(_info, tr("RANK_SEASON_LEFT").format({"n": Ranks.season_id(),
-				"time": Ranks.season_remaining_text()}),
-				Vector2(16.0, INFO_H / 2.0 + 6.0), 17, UiKit.TEXT, true, 0, w - nw - 48.0)
+	if not weekly:  # 시즌(모바일) / 누적(스팀·HTTP) — 안내 한 줄
+		UiKit.text(_info, tr("RANK_SEASON_NOTE" if Ranks.seasonal() else "RANK_ALLTIME_NOTE"),
+				Vector2(w / 2.0, INFO_H / 2.0 + 6.0), 16, UiKit.MUTED, true, 1, w - 32.0)
 		return
 	var right := tr("RANK_REWARD_UPTO").format({"n": Ranks.CAN_RANKS})
 	var rw := UiKit.text(_info, right, Vector2(w - 16.0, INFO_H / 2.0 + 6.0), 16,
