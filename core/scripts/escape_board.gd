@@ -92,9 +92,20 @@ const LAVA_SPEED_STEP := 2.0
 const LAVA_SPEED_MAX := 45.0
 # 모바일(세로·Play PC 가로 — clear_floors 가 켜진 판) 용암은 조금 더 빠르다 (2026-12-06 원더
 # "난이도 조금 더 어렵게"): 시작 8→10, 단계 2→2.4, 상한 45→48 px/s. 스팀·웹 PC 는 위 값 그대로.
-const LAVA_SPEED_BASE_M := 10.0
+const LAVA_SPEED_BASE_M := 10.0  # (2026-12-07 전 값 — 지금 모바일은 아래 LAVA_CURVE_M)
 const LAVA_SPEED_STEP_M := 2.4
 const LAVA_SPEED_MAX_M := 48.0
+## 모바일 무한 난이도 곡선 (2026-12-07 원더 "200층도 무난 — 첫 허들 50층, 100층부터 고수 대결").
+## [층, 용암 px/s] 점 사이를 곧게 잇고 마지막 점 뒤로는 마지막 기울기로 계속 오른다(상한 없음).
+## 층 = 화면의 층수(best_height, 줄로 얻은 층 포함) — 예전처럼 실제로 오른 높이만 세면 바닥에서
+## 줄만 지워 층을 버는 판은 난이도가 영영 1단계였다. docs/systems/endless_difficulty.md
+## 시뮬레이션(tests/endless_sim) 기준: 보통 봇 51~60층(가운데 57), 고수 봇 94~103층(가운데 100)에서 끝난다.
+const LAVA_CURVE_M := [[0, 12.0], [20, 20.0], [40, 30.0], [50, 38.0], [100, 48.0], [150, 64.0], [200, 80.0]]
+## 블록 차례에도 용암이 냥이 차례의 이 비율로 오른다 (2026-12-07 — 예전엔 블록 차례에 용암이
+## 멈춰 생각할 시간이 공짜였다). 턴·냥이 조준 같은 값. 1.0 이면 보통 봇이 34층에서 끝나 너무 세다.
+const LAVA_BLOCK_RATE := 0.6
+var lava_curve_m: Array = LAVA_CURVE_M  # 시뮬레이션(tests/endless_sim)이 바꿔 끼운다
+var lava_block_rate := -1.0  # -1 = 규칙에서 정한다 (_lava_block_rate)
 const REVIVE_CLEAR_ABOVE := 3  # 부활: 냥이 머리 위 이 줄부터 위쪽 블록을 모두 지운다
 const REVIVE_CLASSIC_ROWS := 8  # 부활(스테이지): 우물 위쪽 이만큼은 늘 비운다
 const REVIVE_LAVA_GAP := 0.8  # 부활(무한): 용암을 발밑 LAVA_MAX_GAP 의 이 비율만큼 밀어낸다
@@ -897,9 +908,10 @@ func _update_endless(delta: float) -> void:
 	# 골드러시가 도는 동안 용암은 멎는다 — 10초짜리 숨통이자, 낮게 파고들어 금을
 	# 캘 수 있는 유일한 창이다. (낙하 속도는 건드리지 않는다: 느려지면 긴장이
 	# 죽고, 빨라지면 벌 수가 없다.)
-	if not fever_on() and not block_turn():
-		# 턴 규칙의 블록 차례에는 냥이가 못 움직이므로 용암도 기다린다.
-		lava_y -= _lava_speed() * delta
+	if not fever_on():
+		# 턴 규칙의 블록 차례: 모바일 규칙 판은 비율만큼 오르고, 그 밖(PC)은 기다린다.
+		var rate := _lava_block_rate() if block_turn() else 1.0
+		lava_y -= _lava_speed() * rate * delta
 	lava_y = minf(lava_y, player.position.y + LAVA_MAX_GAP)
 	var feet := player.position.y + Player.SIZE / 2.0
 	if feet > lava_y:
@@ -2814,9 +2826,31 @@ func _classic_frames() -> float:
 
 
 func _lava_speed() -> float:
-	if clear_floors:  # 모바일 규칙 (세로·Play PC)
-		return minf(LAVA_SPEED_BASE_M + (_difficulty() - 1) * LAVA_SPEED_STEP_M, LAVA_SPEED_MAX_M)
+	if clear_floors:  # 모바일 규칙 (세로·Play PC) — 화면 층수로 곡선을 읽는다
+		return lava_curve_speed(lava_curve_m, best_height)
 	return minf(LAVA_SPEED_BASE + (_difficulty() - 1) * LAVA_SPEED_STEP, LAVA_SPEED_MAX)
+
+
+## [층, 속도] 점들을 곧게 이은 곡선에서 층 f 의 용암 속도. 마지막 점 뒤로는 그 기울기로 계속.
+static func lava_curve_speed(curve: Array, f: int) -> float:
+	var n := curve.size()
+	for i in range(1, n):
+		if f <= int(curve[i][0]):
+			var a: Array = curve[i - 1]
+			var b: Array = curve[i]
+			var t := float(f - int(a[0])) / float(int(b[0]) - int(a[0]))
+			return lerpf(float(a[1]), float(b[1]), clampf(t, 0.0, 1.0))
+	var p: Array = curve[n - 2]
+	var q: Array = curve[n - 1]
+	var slope := (float(q[1]) - float(p[1])) / float(int(q[0]) - int(p[0]))
+	return float(q[1]) + slope * float(f - int(q[0]))
+
+
+## 블록 차례에 용암이 오르는 비율 — PC(clear_floors 꺼짐)는 예전처럼 멈춘다.
+func _lava_block_rate() -> float:
+	if not clear_floors:
+		return 0.0
+	return lava_block_rate if lava_block_rate >= 0.0 else LAVA_BLOCK_RATE
 
 
 ## Test hotkey: N clears the current classic level on the spot.

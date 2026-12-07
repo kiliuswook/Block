@@ -310,7 +310,8 @@ func _test_turn_time_curve() -> void:
 	await _drop(board)
 
 
-## 무한: 블록 차례에는 용암·난이도 시계가 멈추고, 냥이 차례에는 흐른다.
+## 무한: 블록 차례에는 용암이 LAVA_BLOCK_RATE(0.6)배로 오르고 난이도 시계는 멈춘다, 냥이 차례에는
+## 제 속도로 흐른다. 용암 속도는 화면 층수(줄로 얻은 층 포함)로 오른다 (2026-12-07 무한 난이도 재설계).
 func _test_lava_waits() -> void:
 	GameState.rules = GameState.RULES_TURN
 	GameState.mode = GameState.MODE_ENDLESS
@@ -324,15 +325,23 @@ func _test_lava_waits() -> void:
 	var ls0: float = board._lava_speed()
 	board.floor_bonus = 40
 	board.best_height = board.climb_height + 40
-	_check("lava: floors from lines do not speed up the lava", is_equal_approx(ls0, board._lava_speed()))
+	_check("lava: floors from lines speed up the lava too", board._lava_speed() > ls0 + 10.0)
+	var curve := [[0, 12.0], [50, 38.0], [100, 48.0], [200, 80.0]]
+	_check("lava: curve points", is_equal_approx(EscapeBoard.lava_curve_speed(curve, 0), 12.0)
+			and is_equal_approx(EscapeBoard.lava_curve_speed(curve, 25), 25.0)
+			and is_equal_approx(EscapeBoard.lava_curve_speed(curve, 100), 48.0))
+	_check("lava: curve keeps rising past the last point",
+			is_equal_approx(EscapeBoard.lava_curve_speed(curve, 300), 112.0))
 	board.floor_bonus = 0
 	board.best_height = board.climb_height
 	if board.block_turn():
 		var lava0: float = board.lava_y
 		var creep0: float = board.creep_time
+		var v: float = board._lava_speed()
 		await _secs(1.0)
-		_check("lava: holds on the block's turn (%.1f -> %.1f)" % [lava0, board.lava_y],
-				is_equal_approx(lava0, board.lava_y) or board.lava_y >= lava0)
+		var rise_b: float = lava0 - board.lava_y
+		_check("lava: rises slower on the block's turn (%.1f px, full %.1f)" % [rise_b, v],
+				rise_b > v * board.LAVA_BLOCK_RATE * 0.7 and rise_b < v * 0.9)
 		_check("lava: difficulty clock holds", is_equal_approx(creep0, board.creep_time))
 		await _tap("soft_drop")
 		var lava1: float = board.lava_y
