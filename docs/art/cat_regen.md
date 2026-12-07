@@ -37,7 +37,7 @@
    - `drive`: 고친 단계 그림을 원본 크기·자리에 맞춰 원본 시트의 그 칸에 넣거나(원본은 바꾸기 전 사본을 `리소스/drive_chars/_before_regen/` 에 둔다) 캔버스 422×437 그림으로 바로 `charNN_tT.png` 에 넣고 `gray/` 를 `import_gen_cats.grayscale` 로 다시 만든다.
    - `parts`: 2~4단계는 파츠만 남긴 그림(마젠타 지우기 프롬프트, drive_cats.md 의 틀)을 다시 뽑아 `stage_parts/charNN_partK.png` 를 바꾸고 `stage_parts.py NN`. 1단계를 고치면 2~4단계가 모두 그 몸을 쓰므로 4장 모두 다시 확인한다.
    - `base`: 소품 레이어 png 를 고치고 `base_stages.py`. 레이어 자리(`layout.json`·`cat_layouts.gd`)를 건드렸으면 두 곳 모두.
-4. `--import` → `.import` 의 `mipmaps/generate=true` 확인, `python tools/cat_review.py build` 로 검토 페이지를 다시 올려 원더가 같은 자리를 다시 본다(고친 그림의 체크는 지우지 않고 `status` 를 다시 보게 둔다).
+4. `--import` → `.import` 의 `mipmaps/generate=false` 확인(밉맵 끔 — `docs/systems/build_size.md`), `python tools/cat_review.py build` 로 검토 페이지를 다시 올려 원더가 같은 자리를 다시 본다(고친 그림의 체크는 지우지 않고 `status` 를 다시 보게 둔다).
 5. 이 문서와 drive_cats.md 에 생성 기록(모델·설정·프롬프트·쓴 크레딧·job id)을 남긴다.
 
 ## 4. 기록

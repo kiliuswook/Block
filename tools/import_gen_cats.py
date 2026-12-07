@@ -12,7 +12,7 @@
 모자·꼬리·등 소품이 기존 캔버스(278×293) 밖으로 나가므로 사방에 PAD만큼 여백을
 두고, `cat_sprite.gd`가 텍스처 크기와 CANVAS의 차이로 여백을 알아서 뺀다.
 
-사용: python tools/import_gen_cats.py   (끝나면 --import 후 .import의 mipmaps 확인)
+사용: python tools/import_gen_cats.py   (끝나면 --import 후 .import의 mipmaps/generate=false 확인)
 """
 import glob
 import os

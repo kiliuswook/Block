@@ -21,6 +21,7 @@ run/main_scene="res://core/scenes/wonderwheel_boot.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 boot_splash/bg_color=Color(0.0706, 0.0588, 0.1412, 1)
 boot_splash/show_image=false
+boot_splash/image="res://mobile/icons/launch_blank.png"
 config/icon="res://icon.svg"
 
 [autoload]
