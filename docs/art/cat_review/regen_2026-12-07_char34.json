@@ -1,0 +1,40 @@
+{
+ "date": "2026-12-07",
+ "model": "gpt_image_2_5",
+ "settings": {
+  "quality": "medium",
+  "resolution": "1k",
+  "aspect_ratio": "1:1",
+  "background": "transparent"
+ },
+ "input": "char34_t1 (게임 2단계 그림, 흰 바탕 1024 캔버스 844x874 @ (90,75))",
+ "credits": 2,
+ "jobs": {
+  "char34_part1_spare_long_guards": "e0b74b0b-8dbc-4191-b2f2-da1f0d49b147",
+  "char34_part1_used": "c17125a9-0d73-4fc5-a015-42f7f88444a3"
+ },
+ "prompt": "Edit this image: erase the cat and keep ONLY the silver knight helmet, exactly where it is now and at exactly the same size: the rounded silver dome with the small ridge on top, the five dark vertical visor slits, the round silver rivet discs at the left and right temples, and the two silver cheek guards that come down along the left and right sides of the face to about the whisker line. Draw it COMPLETE, SOLID and fully opaque silver metal with flat cartoon shading - the cheek guards must be solid metal, not see-through - with a clean continuous thick black outline all around, including clean rounded bottom ends of the cheek guards. The cat's ears stick out above the helmet: leave the ears out. Everything else (ears, face, eyes, body, paws, white background) becomes fully transparent. No shadow, no glow, no blur. Do not move, resize or redesign it.",
+ "fit": {
+  "34_p1": {
+   "gb": [
+    279,
+    301,
+    694,
+    641
+   ],
+   "s": 0.49275336640680384,
+   "x": 96,
+   "y": 113,
+   "w": 204,
+   "h": 168,
+   "err": 11740.3544921875,
+   "s0": 0.4596917080085046,
+   "ob": [
+    94,
+    105,
+    301,
+    248
+   ]
+  }
+ }
+}
