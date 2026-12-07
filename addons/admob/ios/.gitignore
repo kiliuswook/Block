@@ -1,2 +1,6 @@
-# Remove /bin folder line if you want to commit
-/bin
+# 캣트리스: iOS 빌드(Codemagic)에 광고 라이브러리 ads 와 package.gd 만 올린다.
+# 미디에이션 폴더는 쓰지 않아 git 에서 뺀다.
+/bin/*
+!/bin/ads/
+!/bin/package.gd
+!/bin/package.gd.uid

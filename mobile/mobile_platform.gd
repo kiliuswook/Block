@@ -12,6 +12,7 @@ const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const AdmobAds := preload("res://mobile/admob_ads.gd")
 const PlayBilling := preload("res://mobile/play_billing.gd")
+const IosBilling := preload("res://mobile/ios_billing.gd")
 const BmTest := preload("res://platform/bm_test.gd")
 
 
@@ -40,7 +41,7 @@ func sync_cloud_save() -> void:
 
 # --- 보상형 광고 · 인앱결제 -----------------------------------------------------------
 # 광고는 AdMob 애드온이 들어 있으면 admob_ads.gd가, 결제는 구글 플레이 결제 애드온이 있으면
-# play_billing.gd가 맡는다(iOS StoreKit 은 아직 없다).
+# play_billing.gd가, iOS 는 StoreKit 플러그인이 있으면 ios_billing.gd가 맡는다.
 # 플러그인이 없으면 **디버그 빌드에서만** 모의 광고·모의 결제로 성공 처리하고, 릴리스 빌드는
 # supports_*()가 거짓이라 버튼이 전부 숨는다(공짜 캔 방지).
 
@@ -54,7 +55,7 @@ var mock_result := true  # 모의 광고·결제의 결과 (테스트가 실패�
 var mock_ready := true  # 모의 광고가 준비됐는가
 var _mock_owned := PackedStringArray()
 var ads := AdmobAds.new()
-var billing := PlayBilling.new()
+var billing = IosBilling.new() if OS.get_name() == "iOS" else PlayBilling.new()
 
 
 func _ads_plugin_ready() -> bool:

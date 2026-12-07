@@ -8,10 +8,12 @@ extends RefCounted
 
 signal changed  # 준비 상태가 바뀌었다
 
-const SETTING := "cattris/ads/android/"
+const SETTING_ANDROID := "cattris/ads/android/"
+const SETTING_IOS := "cattris/ads/ios/"
 const PLACEMENTS: Array[String] = ["gold2x", "daily_can", "levelup2x", "revive"]  # 무료 뽑기는 2026-12-04 광고 없이
-## 구글 공개 테스트 단위(안드로이드 보상형) — 디버그 빌드는 늘 이것을 쓴다.
+## 구글 공개 테스트 단위(보상형) — 디버그 빌드는 늘 이것을 쓴다.
 const TEST_UNIT := "ca-app-pub-3940256099942544/5224354917"
+const TEST_UNIT_IOS := "ca-app-pub-3940256099942544/1712485313"
 
 const SINGLETON := "PoingGodotAdMobRewardedAd"
 const API := "res://addons/admob/gdscript/src/api/"
@@ -38,23 +40,33 @@ var _loading := {}  # 자리 id -> true (재시도 대기 중에도 남는다)
 var _retry := {}  # 자리 id -> 다음 재시도까지 초
 
 
+func _ios() -> bool:
+	return OS.get_name() == "iOS"
+
+
+func _setting() -> String:
+	return SETTING_IOS if _ios() else SETTING_ANDROID
+
+
 func app_id() -> String:
-	return str(ProjectSettings.get_setting(SETTING + "app_id", ""))
+	return str(ProjectSettings.get_setting(_setting() + "app_id", ""))
 
 
 ## 자리의 광고 단위 ID. 모르는 자리·빈 설정이면 빈 문자열.
 func unit_id(placement: String) -> String:
 	if not placement in PLACEMENTS:
 		return ""
-	var id := str(ProjectSettings.get_setting(SETTING + placement, ""))
-	return TEST_UNIT if test_ads and id != "" else id
+	var id := str(ProjectSettings.get_setting(_setting() + placement, ""))
+	if test_ads and id != "":
+		return TEST_UNIT_IOS if _ios() else TEST_UNIT
+	return id
 
 
 ## 애드온과 네이티브 라이브러리가 둘 다 들어 있는 빌드인가.
 func available() -> bool:
 	if not _mods.is_empty():
 		return true
-	if OS.get_name() != "Android" or not Engine.has_singleton(SINGLETON):
+	if not OS.get_name() in ["Android", "iOS"] or not Engine.has_singleton(SINGLETON):
 		return false
 	for path: String in SCRIPTS.values():
 		if not ResourceLoader.exists(path):

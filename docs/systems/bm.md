@@ -2,9 +2,9 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-05 |
+| 최종 수정일 | 2026-12-07 |
 | 게임 버전 | 0.1.0 |
-| 상태 | 안드로이드: AdMob 플러그인(v5.1.0)·구글 플레이 결제 플러그인(3.3.0) 설치, 실제 광고·실제 결제 연결(2026-12-05). 플레이 콘솔에 상품 8개 등록·활성화, 공개 테스트 준비 중 — 출시 과정은 [store_release.md](store_release.md). 서버 영수증 확인은 없음(앱 안 소모 확인만). iOS 결제(StoreKit)는 미구현이라 iOS 릴리스에서는 결제가 숨는다 |
+| 상태 | 안드로이드: AdMob 플러그인(v5.1.0)·구글 플레이 결제 플러그인(3.3.0) 설치, 실제 광고·실제 결제 연결(2026-12-05). 플레이 콘솔에 상품 8개 등록·활성화, 공개 테스트 준비 중 — 출시 과정은 [store_release.md](store_release.md). 서버 영수증 확인은 없음(앱 안 소모 확인만). iOS: AdMob iOS 와 StoreKit 2 결제 연결(2026-12-07), App Store Connect 에 같은 id 로 상품 8개 등록 |
 
 설계 원문: https://claude.ai/artifact/PtxBBQuGD4xyjHd4EUmXFN (2026-12-01 원더 확인).
 모바일 빌드 전용이다. 스팀·웹은 `Platform.supports_ads()`/`supports_iap()`가 거짓이라 관련 버튼이 전부 숨는다(웹 확인 모드 `?bm=test` 만 예외 — 4.1절).
@@ -68,7 +68,21 @@
 | `daily_can` | `rewarded_daily_can` | `ca-app-pub-8781487635021961/7758468762` |
 | `levelup2x` | `rewarded_levelup2x` | `ca-app-pub-8781487635021961/9680431230` |
 
-**디버그 빌드는 늘 구글 공개 테스트 단위** `ca-app-pub-3940256099942544/5224354917`을 쓴다(`admob_ads.gd`의 `TEST_UNIT` — 자기 광고를 누르면 계정이 정지될 수 있다). 릴리스 빌드만 실제 단위를 쓴다. iOS 광고 ID는 없다(iOS 빌드는 AdMob이 꺼져 있다).
+**디버그 빌드는 늘 구글 공개 테스트 단위** `ca-app-pub-3940256099942544/5224354917`을 쓴다(`admob_ads.gd`의 `TEST_UNIT` — 자기 광고를 누르면 계정이 정지될 수 있다). 릴리스 빌드만 실제 단위를 쓴다.
+
+### 광고 ID (AdMob, iOS — 2026-12-07)
+
+AdMob 에 iOS 앱 "캣트리스"(스토어 미등록)와 보상형 단위 4개를 만들었다. 값은 `project.godot`의 `cattris/ads/ios/*`, 앱 ID 는 `admob/general/ios/app_id` 에도 있다(내보내기 플러그인이 Info.plist `GADApplicationIdentifier` 로 넣는다). `admob_ads.gd`는 OS 로 안드로이드·iOS 키를 고른다.
+
+| 설정 키 (`cattris/ads/ios/`) | ID |
+|---|---|
+| `app_id` | `ca-app-pub-8781487635021961~3257531689` |
+| `gold2x` | `ca-app-pub-8781487635021961/8318286674` |
+| `revive` | `ca-app-pub-8781487635021961/6813633312` |
+| `daily_can` | `ca-app-pub-8781487635021961/6069903994` |
+| `levelup2x` | `ca-app-pub-8781487635021961/9439796657` |
+
+iOS 디버그 빌드는 구글 공개 테스트 단위 `ca-app-pub-3940256099942544/1712485313`(`TEST_UNIT_IOS`). 추적 권한 창(ATT)은 띄우지 않는다 — 광고는 맞춤 없이 나간다.
 
 구현 세부:
 
@@ -127,6 +141,7 @@
   - 불러오기 실패: 30초부터 두 배씩(최대 10분) 늘려 다시 시도. 불러온 지 55분 지난 광고는 버리고 다시 불러온다.
   - 준비 상태가 바뀌면 `store_state_changed` → `Bm.changed`로 버튼을 다시 그린다. 버튼은 자리별로 준비를 본다(`Bm.ad_ready(자리)`).
 - `mobile/play_billing.gd`: 구글 플레이 결제 어댑터(godot-google-play-billing 3.3.0, Billing Library 9.1). 애드온 스크립트를 경로로 `load()`한다. 안드로이드 + 싱글턴 `GodotGooglePlayBilling`이 있을 때만 켜진다. 시작하면 상품 정보(가격 글자)와 소모 안 된 구매를 조회하고, `buy(sku)`는 결제 → `consume` 성공까지 기다려 참을 돌려준다. 결제 중 앱이 꺼져 지급이 빠진 구매는 다음 연결 때 찾아 `Bm.grant_recovered(sku)`로 지급한다. 주문 기록은 세이브 `iap_orders`. 연결이 끊기면 5초부터 두 배씩(최대 5분) 다시 붙는다.
+- `mobile/ios_billing.gd`: App Store 결제 어댑터(StoreKit 2, `hrk4649/godot_ios_plugin_iap` 0.3.0 — `ios/plugins/ios-in-app-purchase/`, iOS 프리셋 `plugins/IOSInAppPurchase=true`). play_billing.gd 와 같은 꼴이라 `mobile_platform.gd`가 OS 로 고른다. 시작하면 상품(가격 `displayPrice`)을 받고 끝나지 않은 거래를 처리한다. 플러그인이 검증·finish 까지 한 뒤 `purchase` 성공을 알려 주므로 성공 = 지급. 결제 창 밖에서 끝난 거래(승인 대기였던 구매 등)는 `recovered` 로 지급한다. 같은 거래 알림은 JWS 로 한 번만 받는다. 주문 기록 `iap_orders` 에 `store: appstore`·거래 번호. App Store 가격은 가격 등급이라 `vip_first`가 ₩2,400(플레이 ₩2,450)이다. ASC 등록은 `tools/asc_iap.py`(이름·설명·가격·판매 국가 한국·심사용 그림 `release/appstore/iap_review_1290x2796.png`).
 - 출시(릴리스) 안드로이드·iOS 빌드에는 DEV 패널(골드·캔 치트)이 없다(`title.gd._build_dev_panel()`).
 - `core/`는 `Platform`만 부른다. `core/ → mobile/` 참조 금지 규칙 유지.
 - 상태는 `GameState`(save.json): `vip_until`(VIP 마지막 날)·`vip_buys`(산 횟수), `ad_counts`(`{"day", 자리 id: 횟수}`), `iap_first`, `starter_bought`, `install_day`.
@@ -158,7 +173,7 @@
 - 유럽 동의 창(UMP) — `admob_ads.gd`의 `start()`는 아직 동의 없이 초기화한다. 이번 공개 테스트는 한국만이라 미룸, 유럽에 내기 전에 넣는다
 - 스토어 등록 뒤 AdMob에 스토어 연결, 개발자 웹사이트에 `app-ads.txt`
 - Supabase 켜기 + 구매 토큰 서버 확인 뒤 캔 지급(지금은 앱 안 확인만)
-- iOS: AdMob iOS 켜기, StoreKit 결제
+- iOS: TestFlight 실기에서 샌드박스 결제·광고 확인. 유료 앱 계약(ASC 비즈니스)이 안 되어 있으면 상품이 조회되지 않는다
 
 ## 6. 2단계 이후 (미구현)
 
