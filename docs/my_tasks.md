@@ -13,7 +13,7 @@
 누적 랭킹 → 시즌 랭킹. 명세: [`docs/systems/ranking.md`](systems/ranking.md) 5절
 
 - [ ] Supabase SQL Editor 에서 `server/supabase/migrations/20261207_season_ranking.sql` 한 번 실행 (앱 배포 전에)
-- [ ] 시즌 종료 보상 여부·내용 정하기
+- [x] 시즌 종료 보상 여부 — 없음(2026-12-07 원더: 시즌은 기록이 유지되는 기간일 뿐)
 
 ---
 
