@@ -394,7 +394,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 | 진동 | 0~3 (기본 2). 패드 진동 + 모바일·웹 기기 진동 |
 | 조작 | 키보드 8행·패드 6행 재설정, 기본값 복구. 가로(PC)만 — 세로(모바일) 설정에는 `컨트롤러`·`키보드` 버튼이 없다 |
 | 조작 방식 | 세로(모바일)만: 기본 버튼(기본값) / 한 손가락 제스처 / 패드 밀어 점프 / 손가락 따라가기 / 좌우 반쪽 + 톡 점프. 일시정지에서 고르면 바로 적용, 저장 `touch_scheme` |
-| 규칙 | 세로(모바일)만: **턴**(기본값, 2026-12-03 — 블록 차례에 블록을 옮기고·돌리다 `바로 내리기`로 놓으면(자동 낙하 없음, 제한 시간 6초 → 3초(최소 3초 유지, 2026-12-06). **난이도는 플레이 20초마다 한 단계씩 10단계 — 제한 시간과 낙하 속도가 함께 조여지고 `속도 UP!`으로 알린다, 스테이지·무한 같은 규칙, 2026-12-04**) 그 블록이 닿을 때까지 냥이 차례 — 이때 `빨리 내리기`를 누르고 있으면 4배 빨리 떨어진다. 아래 버튼은 차례마다 ◀▶+바로 내리기+회전 / ◀▶+빨리 내리기+점프, 회전은 표준 SRS) / 간편(블록 자동 낙하·머리 받기, 대시는 12-06부터 다시 있음) / 기존. 다음 판부터 적용, 저장 `rules` — [systems/turn_rules.md](systems/turn_rules.md) · [systems/simple_rules.md](systems/simple_rules.md) |
+| 규칙 | 세로(모바일)만: **턴**(기본값, 2026-12-03 — 블록 차례에 블록을 옮기고·돌리다 `바로 내리기`로 놓으면(자동 낙하 없음, 제한 시간 6초 → 3초(최소 3초 유지, 2026-12-06). 블록 차례 남은 시간은 두 모드 모두 우물 테두리 게이지 + 마지막 3초 큰 숫자(2026-12-07 무한에도). **난이도는 플레이 20초마다 한 단계씩 10단계 — 제한 시간과 낙하 속도가 함께 조여지고 `속도 UP!`으로 알린다, 스테이지·무한 같은 규칙, 2026-12-04**) 그 블록이 닿을 때까지 냥이 차례 — 이때 `빨리 내리기`를 누르고 있으면 4배 빨리 떨어진다. 아래 버튼은 차례마다 ◀▶+바로 내리기+회전 / ◀▶+빨리 내리기+점프, 회전은 표준 SRS) / 간편(블록 자동 낙하·머리 받기, 대시는 12-06부터 다시 있음) / 기존. 다음 판부터 적용, 저장 `rules` — [systems/turn_rules.md](systems/turn_rules.md) · [systems/simple_rules.md](systems/simple_rules.md) |
 | 계정 | 세로(모바일)만, `규칙` 아래: 게스트면 `구글로 계속하기`(iOS 는 `Apple로 계속하기`도), 연결되면 `구글 · 메일` + `로그아웃`·`계정 삭제` — [systems/account.md](systems/account.md) |
 | 풍선 점프·블록 대기 자리 (모바일) | 세로 화면은 풍선 점프 없음(벽 점프만), 무한의 새 블록은 계기판 카드 바로 아래에서 기다린다 — [systems/simple_rules.md](systems/simple_rules.md) 8절 |
 | 게임 초기화 | 타이틀에서만 |
@@ -700,6 +700,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 모바일 화면 맞춤 (비율·안전 여백·끌기 스크롤) | [`systems/mobile_layout.md`](systems/mobile_layout.md) | 작성 |
 | 모바일 조작 방식 (기본 + 시제품 1~4안) | [`systems/touch_gesture.md`](systems/touch_gesture.md) | 작성 |
 | 턴 규칙 (모바일 기본: 블록 차례 → 냥이 차례) | [`systems/turn_rules.md`](systems/turn_rules.md) | 작성 |
+| 두 모드 공통 적용 지침 (스테이지 ↔ 무한, 시스템·연출은 기본 둘 다) | [`systems/mode_parity.md`](systems/mode_parity.md) | 작성 |
 | 간편 규칙 (모바일 A안: 자동 낙하·머리 받기) | [`systems/simple_rules.md`](systems/simple_rules.md) | 작성 |
 | UI·화면 흐름 | `systems/ui_flow.md` | 미작성 |
 | 캐릭터 50종 (현행 로스터·능력치) | `content/characters.md` | 미작성 (10종 new_cats_10.md, 34종 content/drive_cats.md, 전체 표는 §5.1) |

@@ -1574,6 +1574,16 @@ func _view_bottom_y() -> float:
 	return to_local(cam.get_screen_center_position()).y 			+ (_view_bottom_sy() - vp.y * 0.5) / maxf(cam.zoom.y, 0.05)
 
 
+## 화면에 우물이 실제로 보이는 위 끝(보드 y) — 세로는 계기판 카드 아래(portrait_top).
+## 카메라 스무딩을 따라 실제로 보이는 중심을 쓴다(화면에 붙어 있는 표시용).
+func _view_top_y() -> float:
+	if cam == null:
+		return 0.0
+	var vp := get_viewport_rect().size
+	var sy := portrait_top if (portrait_top > 0.0 and vp.y > vp.x) else 16.0
+	return to_local(cam.get_screen_center_position()).y + (sy - vp.y * 0.5) / maxf(cam.zoom.y, 0.05)
+
+
 ## 카메라가 보여 주는 위쪽 끝(월드 y). 무한의 계단에서 스택이 여기 닿으면 끝이다.
 ## 카메라가 없으면(테스트) 닿을 수 없는 높이를 돌려준다.
 func _screen_top_y() -> float:
@@ -2546,7 +2556,8 @@ func _draw() -> void:
 			hl.set_corner_radius_all(int(20.0 * k))
 			draw_style_box(hl, Rect2(Vector2.ZERO, Vector2(w, h)).grow(FRAME_OUT * k - 2.0 * k))
 		if turn and playing and not fever_on() and block_turn():
-			_draw_turn_rim(w, h, k)
+			_draw_turn_rim(Rect2(Vector2.ZERO, Vector2(w, h)).grow(FRAME_PAD * k * 0.5),
+					FRAME_PAD * k + 2.0 * k, Vector2(w * 0.5, h * 0.5))
 	else:
 		# 벽은 바닥 아래 어둠까지 이어진다 (배경을 그만큼 더 깔았다).
 		var wall_bottom := h + view_below * 2.0
@@ -2559,6 +2570,15 @@ func _draw() -> void:
 		_draw_lava(w)
 		_draw_near_heat(w)
 		_draw_lava_gauge(w)
+		# 블록 차례 남은 시간 = 스테이지와 같은 테두리 게이지 + 마지막 3초 큰 숫자 (2026-12-07 원더:
+		# "무한모드에도 스테이지와 같은 시스템과 연출"). 카메라가 움직이므로 지금 화면에 보이는
+		# 우물(계기판 카드 아래 ~ 터치 덱 위)을 테로 삼는다 — 화면에 붙어 있다.
+		if turn and playing and not fever_on() and block_turn() and cam:
+			var kz := 1.0 / maxf(view_zoom, 0.05)
+			var vt := _view_top_y()
+			var vb := minf(_view_bottom_y(), h + view_below * 2.0)
+			var g := Rect2(Vector2(-bw / 2.0 + 1.5, vt), Vector2(w + bw - 3.0, vb - vt))
+			_draw_turn_rim(g, FRAME_PAD * kz + 2.0 * kz, Vector2(w * 0.5, (vt + vb) * 0.5))
 	_draw_fever_glow(w, top, h)
 	if shutter_row > 0:
 		_draw_shutter(w)
@@ -3197,7 +3217,7 @@ func _draw_ghost() -> void:
 		draw_rect(r, Color(col.r, col.g, col.b, 0.5 + 0.4 * hk), false, 3.0 + 2.0 * hk)
 
 
-## 턴 규칙의 차례 표시. 블록 차례: 블록에 흰 테 + 양옆 ◀ ▶ + 남은 시간 고리.
+## 턴 규칙의 차례 표시. 블록 차례: 블록에 흰 테 + 양옆 ◀ ▶ (남은 시간은 _draw_turn_rim).
 ## 냥이 차례: 냥이 머리 위 통통 튀는 화살표 (빨간 낙하 띠는 2026-12-04에 뺐다).
 ## 차례가 바뀐 직후엔 차례인 쪽 옆에 작은 띠("블록 차례"/"냥이 차례")가 잠깐 뜬다.
 func _draw_turn() -> void:
@@ -3232,14 +3252,8 @@ func _draw_turn() -> void:
 			var tri := PackedVector2Array([a + Vector2(CELL * 0.22 * d, 0.0),
 					a + Vector2(-CELL * 0.14 * d, -CELL * 0.22), a + Vector2(-CELL * 0.14 * d, CELL * 0.22)])
 			draw_colored_polygon(tri, Color(1.0, 1.0, 1.0, 0.85))
-		# 제한 시간 고리: 블록 차례에 남은 시간 — 비면 그 자리에 놓인다 (제한 없음이면 안 그린다).
-		var rc := Vector2(clampf(mid.x, CELL * 0.6, COLS * CELL - CELL * 0.6), box.end.y + CELL * 0.55)
-		var rad := CELL * 0.3
-		if lim > 0.0 and mode == Mode.ENDLESS:  # 닫힌 우물은 테두리 게이지가 맡는다 (_draw_turn_rim)
-			draw_circle(rc, rad + 5.0, Color(UiKit.INK, 0.85))
-			draw_circle(rc, rad, Color(1, 1, 1, 0.95))
-			draw_arc(rc, rad * 0.62, -PI / 2.0, -PI / 2.0 + TAU * left, 32,
-					Color(1.0, 0.36, 0.33) if left < 0.5 else Color("ffb81f"), rad * 0.6, true)
+		# 남은 시간은 두 모드 모두 테두리 게이지(_draw_turn_rim)가 맡는다 — 블록 아래 작은 고리는
+		# 무한에만 남아 있던 옛 표시라 2026-12-07에 뺐다.
 		if tag_a > 0.0:
 			_turn_tag_pill(tr("TURN_BLOCK"), Vector2(mid.x, box.end.y + CELL * 1.5), tag_a)
 		return
@@ -3256,17 +3270,17 @@ func _draw_turn() -> void:
 			_turn_tag_pill(tr("TURN_CAT"), head + Vector2(0.0, -CELL * 0.55), tag_a)
 
 
-## 닫힌 우물(스테이지·대전)의 블록 차례 남은 시간 = 우물 테두리 게이지 (2026-12-06 원더:
-## "타이머가 눈에 안 들어온다"). 위 가운데에서 양쪽으로 테를 따라 돌아 아래 가운데에서 만나고,
+## 블록 차례 남은 시간 = 우물 테두리 게이지 (2026-12-06 원더: "타이머가 눈에 안 들어온다",
+## 2026-12-07 무한의 계단에도 같게). 위 가운데에서 양쪽으로 테를 따라 돌아 아래 가운데에서 만나고,
 ## 시간이 줄면 아래에서부터 위 가운데로 줄어든다. 노랑 → 절반 아래 빨강 → 1/4 아래 깜빡임.
-## 마지막 TURN_COUNT_SHOW초는 우물 가운데에 큰 숫자를 옅게 띄운다.
+## 마지막 TURN_COUNT_SHOW초는 우물 가운데(center)에 큰 숫자를 옅게 띄운다.
+## g = 게이지가 도는 테(보드 좌표), width = 선 굵기. 닫힌 우물은 우물 틀, 무한은 화면에 보이는 우물.
 const TURN_COUNT_SHOW := 3.0
-func _draw_turn_rim(w: float, h: float, k: float) -> void:
+func _draw_turn_rim(g: Rect2, width: float, center: Vector2) -> void:
 	var lim := turn_time()
 	if lim <= 0.0:
 		return
 	var left := clampf(1.0 - track_timer / lim, 0.0, 1.0)
-	var g := Rect2(Vector2.ZERO, Vector2(w, h)).grow(FRAME_PAD * k * 0.5)
 	var top_mid := Vector2(g.get_center().x, g.position.y)
 	var bot_mid := Vector2(top_mid.x, g.end.y)
 	var half := g.size.x * 0.5 + g.size.y + g.size.x * 0.5  # 위 가운데 → 아래 가운데 (한쪽)
@@ -3277,7 +3291,6 @@ func _draw_turn_rim(w: float, h: float, k: float) -> void:
 		col = col.lerp(Color(1.0, 0.33, 0.3), clampf((0.5 - left) * 4.0, 0.0, 1.0))
 	if left < 0.25:
 		col = col.lerp(Color.WHITE, 0.45 * (0.5 + 0.5 * sin(tt * 18.0)))
-	var width := FRAME_PAD * k + 2.0 * k
 	for d: int in [-1, 1]:
 		var sx := g.position.x if d < 0 else g.end.x
 		var pts := PackedVector2Array([top_mid, Vector2(sx, g.position.y), Vector2(sx, g.end.y), bot_mid])
@@ -3298,7 +3311,7 @@ func _draw_turn_rim(w: float, h: float, k: float) -> void:
 		var n := int(ceilf(sec))
 		var f := sec - floorf(sec)  # 1 → 0: 숫자마다 크게 떴다 줄어든다
 		var fs := int(CELL * 3.2)
-		var c := Vector2(w * 0.5, h * 0.5)
+		var c := center
 		draw_set_transform(c, 0.0, Vector2.ONE * (0.85 + 0.3 * f))
 		UiKit.text(self, str(n), Vector2(0.0, fs * 0.36), fs, Color(1.0, 0.36, 0.33, 0.28 + 0.25 * f), true, 1)
 		draw_set_transform(Vector2.ZERO)
