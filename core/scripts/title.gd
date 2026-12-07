@@ -79,10 +79,19 @@ const GACHA_MACHINE_RECT := [Rect2(136.5, 64.0, 270.0, 431.0), Rect2(136.0, 31.0
 const CAPSULE_STEP := 0.07
 const CAPSULE_FALL := 0.34
 const CAPSULE_HOLD := 0.3
-const CAPSULE_OPEN_STEP := 0.12
+const CAPSULE_OPEN_STEP := 0.15
 const CAPSULE_OPEN := 0.3
 const CAPSULE_LUCKY_HOLD := 0.7  # 등급이 오르는 캡슐은 맨 뒤에, 이만큼 뜸을 들이고 열린다
 const CAPSULE_TAIL := 1.1  # 다 열린 뒤 여운 (해금 팝업이 뜨기까지)
+const CAPSULE_WAVE := 0.28  # 다 앉으면 캡슐들이 차례로 한 번 들썩인다 (여는 신호)
+## 여러 장 뽑기의 마지막 캡슐 (2026-12-07): 나머지가 다 열리면 트레이가 어두워지고 마지막 한 알이
+## 가운데로 떠올라 커진 뒤, 한 장 뽑기처럼 세 번 덜컹 + 이음매 빛 → 열리고 → 제자리로 돌아간다.
+const FIN_BEAT := 0.35  # 앞 캡슐이 다 열린 뒤 쉬는 박자
+const FIN_LIFT := 0.4  # 떠올라 커지기
+const FIN_SHAKE := 0.9  # 세 번 덜컹
+const FIN_HOLD := 1.0  # 열린 냥이를 크게 보여 주기
+const FIN_BACK := 0.35  # 제자리로 돌아가기
+const FIN_SCALE := 1.6
 ## 선택뽑기 캐릭터 팝업 (피그마 93:5148) — 팝업 크기 · 격자 카드 높이 · 고른 냥이 카드 높이.
 const PICK_POP := Vector2(1000.0, 850.0)
 const PICK_CHIP_H := 188.0
@@ -131,6 +140,8 @@ var _gacha_show: Control  # 뽑기 진행 연출 (GachaShow)
 var _pick_seen := 0  # 결과 트레이에서 열린 픽업 캡슐 수 (소리 한 번씩)
 var _open_rank: Array[int] = []  # 결과 트레이에서 캡슐이 열리는 차례 (등급 상승이 맨 뒤)
 var _open_seen := 0  # 여는 소리를 낸 캡슐 수
+var _open_times: Array[float] = []  # 캡슐마다 열리기 시작하는 시각 (_plan_open_order 가 미리 셈)
+var _fin_seen := 0  # 마지막 캡슐 연출에서 낸 소리 (1 떠오름 · 2~4 덜컹)
 var _fall_seen := 0
 var _pull_toast: Array = []  # 연출이 끝난 뒤에 띄울 한 줄 [문구, 색]
 var _gacha_n: Array[int] = [1, 1, 1]  # 열마다 뽑을 개수 [랜덤, 선택, 캔]
@@ -1659,6 +1670,23 @@ func _plan_open_order() -> void:
 	_open_seen = 0
 	_fall_seen = 0
 	_pick_seen = 0
+	_fin_seen = 0
+	# 여는 시각 — 전부 앉은 뒤 HOLD, 그다음 차례로. 등급이 오르는 캡슐은 맨 뒤에서 하나씩 뜸을 들이고,
+	# 여러 장이면 마지막 한 알은 앞 캡슐이 다 열린 뒤 따로 크게 연다 (FIN_*).
+	var n := _last_pull.size()
+	var plain := _last_pull.filter(func(h: Dictionary) -> bool: return not _special(h)).size()
+	_open_times.resize(n)
+	# 등급이 오르는 캡슐이 많으면(첫 뽑기 등) 뜸을 줄인다 — 마지막 한 알은 어차피 크게 연다.
+	var lucky_hold := CAPSULE_LUCKY_HOLD if n - plain <= 2 else CAPSULE_LUCKY_HOLD * 0.5
+	var prev_end := 0.0
+	for i in n:
+		var rank: int = _open_rank[i]
+		var at := (n - 1) * CAPSULE_STEP + CAPSULE_FALL + CAPSULE_HOLD + rank * CAPSULE_OPEN_STEP
+		_open_times[i] = at + maxi(0, rank - plain + 1) * lucky_hold
+		if rank != n - 1:
+			prev_end = maxf(prev_end, _open_times[i] + CAPSULE_OPEN)
+	if n > 1:
+		_open_times[order[n - 1]] = prev_end + FIN_BEAT + FIN_LIFT + FIN_SHAKE
 
 
 # --- 뽑기 기계 그리기 ----------------------------------------------------------
@@ -1762,8 +1790,15 @@ func _open_gacha_result() -> void:
 ## 아직 열리는 중이면 한 번에 다 열고(건너뛰기), 다 열렸으면 닫는다.
 func _close_gacha_result() -> void:
 	if _pull_anim and _pull_t < _gacha_opened_at():
-		_pull_t = _gacha_opened_at()
-		_open_seen = _last_pull.size()
+		var fi := _finale_i()
+		if fi >= 0 and _pull_t < _finale_at():
+			# 앞 캡슐들은 한 번에 열고, 마지막 캡슐 연출은 보여 준다.
+			_pull_t = _finale_at()
+			_open_seen = _last_pull.size() - 1
+		else:
+			_pull_t = _gacha_opened_at()
+			_open_seen = _last_pull.size()
+			_fin_seen = 4
 		_fall_seen = _last_pull.size()
 		Sfx.play("capsule")
 		return
@@ -1776,22 +1811,47 @@ func _gacha_pull_len() -> float:
 	return _gacha_opened_at() + CAPSULE_TAIL
 
 
-## 마지막 캡슐까지 다 열린 시각.
+## 마지막 캡슐까지 다 열린 시각 (마지막 캡슐 연출이 제자리로 돌아간 때).
 func _gacha_opened_at() -> float:
 	var last := 0.0
 	for i in _last_pull.size():
 		last = maxf(last, _gacha_open_at(i))
+	if _finale_i() >= 0:
+		return last + FIN_HOLD + FIN_BACK
 	return last + CAPSULE_OPEN
 
 
-## i번째 캡슐이 열리기 시작하는 시각 — 전부 앉은 뒤 HOLD, 그다음 차례로.
-## 등급이 오르는 캡슐은 맨 뒤에서 하나씩 뜸을 들인다.
+## i번째 캡슐이 열리기 시작하는 시각 (_plan_open_order 가 셈).
 func _gacha_open_at(i: int) -> float:
+	return _open_times[i] if i < _open_times.size() else 0.0
+
+
+## 여러 장 뽑기에서 맨 마지막에 열리는 캡슐 (한 장이면 -1).
+func _finale_i() -> int:
 	var n := _last_pull.size()
-	var rank: int = _open_rank[i]
-	var at := (n - 1) * CAPSULE_STEP + CAPSULE_FALL + CAPSULE_HOLD + rank * CAPSULE_OPEN_STEP
-	var plain := _last_pull.filter(func(h: Dictionary) -> bool: return not _special(h)).size()
-	return at + maxi(0, rank - plain + 1) * CAPSULE_LUCKY_HOLD
+	if n < 2:
+		return -1
+	return _open_rank.find(n - 1)
+
+
+## 마지막 캡슐이 떠오르기 시작하는 시각.
+func _finale_at() -> float:
+	var fi := _finale_i()
+	return _gacha_open_at(fi) - FIN_SHAKE - FIN_LIFT if fi >= 0 else INF
+
+
+## 마지막 캡슐이 가운데로 떠올라 커진 정도 (0 제자리 ~ 1 가운데).
+func _finale_k() -> float:
+	var fi := _finale_i()
+	if fi < 0:
+		return 0.0
+	var up := (_pull_t - _finale_at()) / FIN_LIFT
+	if up <= 0.0:
+		return 0.0
+	var back := (_pull_t - _gacha_open_at(fi) - FIN_HOLD) / FIN_BACK
+	if back > 0.0:
+		return 1.0 - smoothstep(0.0, 1.0, minf(back, 1.0))
+	return _ease_out_back(minf(up, 1.0))
 
 
 ## 캡슐이 앉고 열리는 소리 (열릴수록 음이 오른다).
@@ -1808,9 +1868,30 @@ func _tick_pull_sound() -> void:
 	if down > _fall_seen:
 		_fall_seen = down
 		Sfx.play("lock", 0.95 + 0.03 * down, -4.0)
+	# 마지막 캡슐 — 떠오름 · 세 번 덜컹 (한 장 뽑기의 SHAKE 와 같은 소리).
+	var fi := _finale_i()
+	if fi >= 0:
+		var st := _pull_t - _finale_at()
+		var cue := 0
+		if st >= 0.0:
+			cue = 1
+		if st >= FIN_LIFT:
+			cue = 2 + mini(2, int((st - FIN_LIFT) / (FIN_SHAKE / 3.0)))
+		if st >= FIN_LIFT + FIN_SHAKE:
+			cue = 4
+		while _fin_seen < cue:
+			_fin_seen += 1
+			if _fin_seen == 1:
+				Sfx.play("puff", 1.2)
+			else:
+				Sfx.play("crank", 1.0 + 0.2 * (_fin_seen - 1))
+				GameState.haptic(0.1 * (_fin_seen - 1), 0.05)
 	if opened > _open_seen:
 		_open_seen = opened
 		Sfx.play("capsule", 0.9 + 0.06 * opened)
+		if fi >= 0 and opened == _last_pull.size():
+			Sfx.play("reveal")
+			GameState.haptic(0.5, 0.2)
 		if lucky:
 			Sfx.play("record")
 			GameState.haptic(0.5, 0.2)
@@ -1844,6 +1925,10 @@ func _draw_gacha_tray(ci: Control) -> void:
 	var rows_h := RESULT_CAP.y + (rows - 1) * RESULT_PITCH.y
 	var top := (RESULT_TRAY.y - rows_h) / 2.0 + RESULT_CAT_ROOM / 2.0
 	var opened: Array = []
+	var fi := _finale_i()
+	var fk := _finale_k()
+	var fin_base := Vector2.ZERO
+	var land_all := (n - 1) * CAPSULE_STEP + CAPSULE_FALL
 	for i in n:
 		var t := _pull_t - i * CAPSULE_STEP
 		if t <= 0.0:
@@ -1858,6 +1943,13 @@ func _draw_gacha_tray(ci: Control) -> void:
 		var fall := minf(t / CAPSULE_FALL, 1.0)
 		base.y -= (1.0 - (1.0 - pow(1.0 - fall, 3.0))) * (base.y + RESULT_CAP.y + 40.0)
 		var squash := 0.0 if fall < 1.0 else maxf(0.0, 1.0 - (t - CAPSULE_FALL) / 0.14)
+		# 다 앉으면 왼쪽부터 차례로 한 번 들썩인다 — 이제 열린다는 신호.
+		var wt := (_pull_t - land_all - 0.06 * i) / CAPSULE_WAVE
+		if wt > 0.0 and wt < 1.0:
+			base.y -= sin(wt * PI) * 16.0
+		if i == fi and fk > 0.0:
+			fin_base = base  # 마지막 캡슐은 어둠막 위에 따로 그린다
+			continue
 		var ot := clampf((_pull_t - _gacha_open_at(i)) / CAPSULE_OPEN, 0.0, 1.0)
 		var open_amt := _ease_out_back(ot)
 		_draw_result_capsule(ci, base, i, _last_pull[i], open_amt, squash, ot, xf)
@@ -1872,7 +1964,65 @@ func _draw_gacha_tray(ci: Control) -> void:
 			var ft := _pull_t - _gacha_open_at(i)
 			if ft > 0.0 and ft < 0.45:
 				ci.draw_rect(Rect2(Vector2.ZERO, RESULT_TRAY), Color(1.0, 0.98, 0.85, 0.75 * (1.0 - ft / 0.45)))
+	if fi >= 0 and fk > 0.0:
+		_draw_finale(ci, fin_base, fi, fk, xf)
 	ci.draw_set_transform(Vector2.ZERO)
+
+
+## 마지막 캡슐 — 트레이가 어두워지고 한 알이 가운데로 떠올라 커진 뒤 세 번 덜컹, 이음매로 빛이 새다
+## 열린다. 냥이를 크게 보여 준 뒤 제자리로 돌아가고 어둠막이 걷힌다.
+func _draw_finale(ci: CanvasItem, base: Vector2, i: int, fk: float, xf: Transform2D) -> void:
+	var hit: Dictionary = _last_pull[i]
+	var special := _special(hit)
+	var tt := _pull_t - _gacha_open_at(i)  # 열린 뒤 흐른 시간 (열기 전은 음수)
+	var st := _pull_t - _finale_at() - FIN_LIFT  # 덜컹이 시작된 뒤 흐른 시간
+	var g := clampf(st / FIN_SHAKE, 0.0, 1.0)  # 덜컹 진행 (빛이 점점 세진다)
+	var kc := clampf(fk, 0.0, 1.0)
+	# 어둠막·번쩍임은 트레이 전체(둥근 판)에 — 그림 좌표(RESULT_TRAY)보다 판이 크다.
+	var ks := xf.get_scale().x
+	var whole := Rect2(xf.affine_inverse() * Vector2.ZERO, (ci as Control).size / ks)
+	UiKit.round_rect(ci, whole, Color(UiKit.INK, 0.6 * kc), int(28.0 / ks))
+	var sc := base + Vector2(100.0, 105.0)
+	var center := sc.lerp(Vector2(RESULT_TRAY.x / 2.0, RESULT_TRAY.y * 0.55), fk)
+	var rot := 0.0
+	var s := lerpf(1.0, FIN_SCALE, fk)
+	if st > 0.0 and tt < 0.0:
+		var u := fmod(st, FIN_SHAKE / 3.0) / (FIN_SHAKE / 3.0)
+		var nth := mini(3, int(st / (FIN_SHAKE / 3.0)) + 1)
+		rot = sin(u * 18.0) * 0.16 * exp(-u * 3.0) * (0.6 + 0.4 * nth)
+		s *= 1.0 + 0.05 * g
+	# 뒤 빛살 — 덜컹일수록 넓고 밝게, 등급이 오르거나 픽업이면 금빛.
+	var ray_col := Color(1.0, 0.8, 0.2, 0.8) if special else Color(1.0, 0.98, 0.8, 0.55)
+	var lit := g if tt < 0.0 else 1.0
+	GachaShow.rays(ci, center, (260.0 + 260.0 * lit) * kc, -_pull_t * 1.4, 12,
+			Color(ray_col, ray_col.a * kc * (0.45 + 0.55 * lit)))
+	for k in 3:
+		GachaShow.oval(ci, center, Vector2.ONE * (230.0 - 50.0 * k) * kc * (0.8 + 0.4 * lit),
+				Color(1, 1, 1, 0.07 * kc * (0.5 + lit)))
+	var xf2 := xf * Transform2D(rot, Vector2(s, s), 0.0, center) * Transform2D(0.0, -sc)
+	ci.draw_set_transform_matrix(xf2)
+	var ot := clampf(tt / CAPSULE_OPEN, 0.0, 1.0)
+	var open_amt := _ease_out_back(ot)
+	_draw_result_capsule(ci, base, i, hit, open_amt, 0.0, ot, xf2)
+	if tt < 0.0 and st > 0.0:
+		# 이음매에서 새는 빛 (한 장 뽑기 SHAKE 와 같은 그림).
+		ci.draw_set_transform_matrix(xf2)
+		ci.draw_line(Vector2(base.x + 6.0, base.y + 110.0), Vector2(base.x + 194.0, base.y + 110.0),
+				Color(1.0, 0.98, 0.75, g), 4.0 + 12.0 * g, true)
+	if ot > 0.0:
+		# 열리는 순간 종이 조각이 트레이 가득 — 냥이 얼굴을 가리지 않게 냥이보다 먼저 그린다.
+		ci.draw_set_transform_matrix(xf)
+		GachaShow.ring(ci, center, tt / 0.55, 300.0)
+		GachaShow.burst(ci, center, tt / 1.3, 34 if special else 22, 420.0 if special else 330.0,
+				i + 71, false, xf)
+		if special:
+			GachaShow.burst(ci, center, (tt - 0.35) / 1.3, 24, 380.0, i + 91, false, xf)
+		ci.draw_set_transform_matrix(xf2)
+		_draw_result_cat(ci, base, i, hit, open_amt)
+		ci.draw_set_transform_matrix(xf)
+		if tt < 0.35:  # 크게 번쩍
+			UiKit.round_rect(ci, whole, Color(1, 1, 1, 0.85 * (1.0 - tt / 0.35)), int(28.0 / ks))
+	ci.draw_set_transform_matrix(xf)
 
 
 ## 캡슐 한 알 (피그마 Group 22~31): 통 안쪽 테(색 타원) → 냥이 → 투명 뚜껑 → 색 아래통.

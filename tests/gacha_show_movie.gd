@@ -56,8 +56,8 @@ func _ready() -> void:
 			await _wait(3.4)
 			get_tree().quit()
 			return
-		await _wait({"intro": 9.6, "introten": 11.0, "introlucky": 14.0, "introcan": 9.6,
-				"one": 6.6, "ten": 8.0, "lucky": 11.0, "luckyten": 12.5, "can": 6.6}[kind])
+		await _wait({"intro": 9.6, "introten": 13.5, "introlucky": 14.0, "introcan": 9.6,
+				"one": 6.6, "ten": 13.0, "lucky": 11.0, "luckyten": 16.0, "can": 6.6}[kind])
 	get_tree().quit()
 
 
