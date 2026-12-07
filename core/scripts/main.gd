@@ -186,7 +186,9 @@ func _ready() -> void:
 	var vp0 := get_viewport_rect().size
 	var phone := vp0.y > vp0.x or ScreenFit.landscape
 	board.simple = GameState.simple_rules and phone
-	board.turn = GameState.rules == GameState.RULES_TURN and phone
+	# 냥이 조준(RULES_AIM)은 턴 규칙 위에 선다 — 블록 차례에도 냥이를 움직인다 (docs/systems/aim_rules.md).
+	board.aim = GameState.rules == GameState.RULES_AIM and phone
+	board.turn = (GameState.rules == GameState.RULES_TURN or board.aim) and phone
 	board.no_float = phone  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
 	board.no_fever = phone  # 모바일 무한: 피버타임 없음 (2026-12-07)
 	board.clear_floors = phone  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
@@ -1102,7 +1104,9 @@ func _process(_delta: float) -> void:
 	# — 판의 첫 블록 차례, 피버·사망으로 멎는 때는 빼고.
 	if _turn_phase != -1 and board.playing and not board.fever_on() and turn_wipe:
 		var sc: float = board.get_global_transform_with_canvas().get_scale().x
-		if phase == 1:
+		if phase == 0 and board.aim:
+			pass  # 냥이 조준: 조작 대상(냥이)이 그대로라 냥이 차례로 넘어갈 때는 띄우지 않는다
+		elif phase == 1:
 			turn_wipe.play(func() -> Vector2:
 				return board.get_global_transform_with_canvas() * board.piece_center(),
 				board.CELL * 1.9 * sc)
@@ -1133,7 +1137,10 @@ func _layout_touch(dy: float) -> void:
 		rows.erase("DropButton")
 		if not rows.has("RotateButton"):
 			rows["RotateButton"] = [908, 1416, 140, 140]
-	var blk := board.turn and board.block_turn()
+	# 냥이 조준의 블록 차례(aim_ph)는 조작이 냥이 몫이다 — 패드·손짓은 냥이, 점프도 있고,
+	# 회전 버튼과 바로 내리기가 함께 선다(간편 규칙 배치 + 바로 내리기).
+	var aim_ph: bool = board.aim and board.block_turn()
+	var blk := board.turn and board.block_turn() and not aim_ph
 	if board.turn:
 		# 턴 규칙: 블록 차례엔 점프가 없고 회전이 엄지 자리(버튼 방식은 점프 자리)로,
 		# 냥이 차례엔 회전이 없다. 사라지는 버튼은 눌려 있었어도 놓인다(TouchButton).
@@ -1141,14 +1148,16 @@ func _layout_touch(dy: float) -> void:
 		# 냥이 차례 "빨리 내리기"(누르고 있는 동안 떨어지는 블록이 SOFT_DROP_FACTOR배).
 		# 블록 차례에 꾹 누르면 놓은 뒤에도 손가락이 그대로라 빨리 내려간다.
 		rows["DropButton"] = drop_slot
-		if blk:
+		if aim_ph:
+			pass
+		elif blk:
 			if rows.has("JumpButton"):
 				rows["RotateButton"] = rows["JumpButton"]
 				rows.erase("JumpButton")
 		else:
 			rows.erase("RotateButton")
 	var drop_btn := touch.get_node("DropButton")
-	drop_btn.label = ("TOUCH_PLACE" if blk else "TOUCH_FAST_DROP") if board.turn else "TOUCH_DROP"
+	drop_btn.label = ("TOUCH_PLACE" if blk or aim_ph else "TOUCH_FAST_DROP") if board.turn else "TOUCH_DROP"
 	drop_btn.queue_redraw()
 	var mpad := touch.get_node("MovePad")
 	mpad.look = ("block" if blk else "cat") if board.turn else ""
@@ -1176,7 +1185,7 @@ func _layout_touch(dy: float) -> void:
 		_gesture.gate = func() -> bool:
 			return board.playing and not board.is_paused
 		_gesture.cat_x = func() -> float:
-			if board.block_turn():
+			if board.block_turn() and not board.aim:
 				return board.piece_center_col()  # 턴 규칙의 블록 차례: 손가락 칸으로 블록이 간다
 			return board.player.position.x / EscapeBoard.CELL
 		_gesture.calm = func(dir: int) -> void:

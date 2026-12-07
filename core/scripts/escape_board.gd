@@ -204,6 +204,20 @@ var land_grace_t := 0.0  # 턴 규칙: 블록이 박힌 뒤 흐른 냥이 여유
 ## 턴 규칙: 블록 차례 ↔ 냥이 차례 (main.gd가 세로 화면 + GameState.RULES_TURN일 때 켠다).
 ## 턴 규칙은 간편 규칙(simple) 위에 선다 — 낙하 키 없음, 머리 받기 한 번에 깨기는 같다 (대시는 12-06부터 있다).
 var turn := false
+## 냥이 조준 규칙 (GameState.RULES_AIM, docs/systems/aim_rules.md) — 턴 규칙 위에 선다(turn 도 켜진다).
+## 블록 차례에도 냥이를 움직이고, 블록은 냥이가 선 칸 위를 따라온다(착지 자리 = 냥이 자리).
+## 냥이가 벽·용암 턱에 막혀 더 못 가면 같은 방향을 누르는 동안 조준(aim_off)만 그쪽으로 더 나아간다.
+var aim := false
+var aim_off := 0  # 냥이 칸에서 더 나아간 조준 칸 수 (- 왼쪽 / + 오른쪽)
+var aim_push := 0  # 이번 프레임 냥이가 누르는데 못 나아간 방향 (player.gd 가 넣는다, 0 = 없음)
+var _aim_push_t := 0.0
+var _aim_back_t := 0.0
+var _aim_move_t := 0.0
+const AIM_PUSH_DELAY := 0.15  # 막힌 뒤 첫 칸까지
+const AIM_PUSH_REPEAT := 0.1  # 그다음 한 칸마다
+const AIM_HOLD := 0.4  # 손을 뗀 뒤 조준이 그 자리에 머무는 시간 (바로 내리기를 누를 틈)
+const AIM_BACK_STEP := 0.07  # 냥이 쪽으로 돌아오는 한 칸
+const AIM_FOLLOW_STEP := 0.035  # 블록이 조준 칸을 따라가는 한 칸
 var _turn_hold := {-1: -1.0, 1: -1.0}  # 블록 차례에 방향별로 누르고 있던 시간 (-1 = 안 셈)
 var turn_tag := 0.0  # 차례가 바뀐 뒤 흐른 시간 (TURN_TAG_TIME 동안 띠를 띄운다)
 var turn_count := 0  # 이 판에서 시작한 블록 차례 수 (테스트·기록용)
@@ -963,6 +977,12 @@ func _turn_track(delta: float) -> void:
 	if Input.is_action_just_pressed("soft_drop"):
 		_turn_place()  # "바로 내리기" 버튼 · 키보드 낙하 키
 		return
+	if aim:
+		_aim_track(delta)
+		var lim0 := turn_time()
+		if lim0 > 0.0 and track_timer >= lim0:
+			_turn_place()
+		return
 	for dir: int in [-1, 1]:
 		var act := "move_left" if dir == -1 else "move_right"
 		if not Input.is_action_pressed(act):
@@ -989,6 +1009,76 @@ func _turn_shift(dir: int) -> bool:
 	piece_pos.x += dir
 	slide_off = clampf(slide_off - float(dir), -1.5, 1.5)
 	Sfx.play("click", 1.6, -12.0)
+	return true
+
+
+## 냥이 조준의 블록 차례: 블록은 냥이 칸(+ 조준 칸 aim_off) 위를 따라간다.
+## 조준은 냥이가 막혀(aim_push) 같은 방향을 누르는 동안만 늘고, 반대로 누르면 곧바로,
+## 손을 떼면 AIM_HOLD 뒤에 한 칸씩 냥이 쪽으로 돌아온다. 냥이가 움직이는 쪽과 조준이 같으면 그대로.
+func _aim_track(delta: float) -> void:
+	var held := int(signf(Input.get_axis("move_left", "move_right")))
+	var base := _track_target()
+	var rng := _aim_range()
+	var back := false
+	if aim_push != 0 and signi(aim_off) != -aim_push:
+		# 막혔다 — 조준만 그쪽으로 더 간다.
+		_aim_back_t = 0.0
+		_aim_push_t += delta
+		while _aim_push_t >= AIM_PUSH_DELAY:
+			_aim_push_t -= AIM_PUSH_REPEAT
+			var nx := base + aim_off + aim_push
+			if nx < rng.x or nx > rng.y:
+				break
+			aim_off += aim_push
+			Sfx.play("click", 1.9, -14.0)
+	else:
+		_aim_push_t = 0.0
+		if aim_off != 0 and (held == -signi(aim_off) or aim_push == -signi(aim_off)):
+			back = true  # 반대로 누르면 기다리지 않고 돌아온다
+			_aim_back_t = maxf(_aim_back_t, AIM_HOLD)
+		elif aim_off != 0 and held == 0:
+			back = true
+		if back:
+			_aim_back_t += delta
+			while aim_off != 0 and _aim_back_t >= AIM_HOLD + AIM_BACK_STEP:
+				_aim_back_t -= AIM_BACK_STEP
+				aim_off -= signi(aim_off)
+		else:
+			_aim_back_t = 0.0
+	# 벽 밖으로 나간 조준은 냥이가 벽에서 멀어진 만큼 줄여 둔다 (갑자기 튀어나오지 않게).
+	var target := clampi(base + aim_off, rng.x, rng.y)
+	aim_off = target - base
+	_aim_move_t += delta
+	while _aim_move_t >= AIM_FOLLOW_STEP:
+		_aim_move_t -= AIM_FOLLOW_STEP
+		var dir := signi(target - piece_pos.x)
+		if dir == 0 or _piece_collides(piece_rot, piece_pos + Vector2i(dir, 0), false):
+			_aim_move_t = 0.0
+			break
+		piece_pos.x += dir
+		slide_off = clampf(slide_off - float(dir), -1.5, 1.5)
+
+
+## 지금 블록 모양으로 블록 원점이 설 수 있는 가로 범위 (x = 왼쪽 끝, y = 오른쪽 끝).
+func _aim_range() -> Vector2i:
+	var min_dx := 3
+	var max_dx := 0
+	for c: Vector2i in Board.SHAPES[piece_type][piece_rot]:
+		min_dx = mini(min_dx, c.x)
+		max_dx = maxi(max_dx, c.x)
+	return Vector2i(-min_dx, COLS - 1 - max_dx)
+
+
+## 냥이 조준: 이 칸으로 걸어 나가면 발밑에 디딜 곳 없이 용암으로 떨어지는가 (무한의 계단만 —
+## 규칙 차이: 스테이지는 우물 바닥이 늘 있다). 조준 차례에 냥이가 용암 턱에서 멈추는 데 쓴다.
+func aim_lava_col(col: int, feet_y: float) -> bool:
+	if mode != Mode.ENDLESS or col < 0 or col >= COLS:
+		return false
+	var y := int(floor((feet_y + 1.0) / CELL))
+	while float(y) * CELL < lava_y:
+		if y >= rows or grid.has(Vector2i(col, y)):
+			return false
+		y += 1
 	return true
 
 
@@ -2252,6 +2342,14 @@ func _spawn_piece() -> void:
 	track_move_timer = 0.0
 	_turn_hold = {-1: -1.0, 1: -1.0}
 	turn_kick_y = 0
+	aim_off = 0  # 냥이 조준: 새 블록은 냥이 머리 위에서 시작
+	_aim_push_t = 0.0
+	_aim_back_t = 0.0
+	_aim_move_t = 0.0
+	if aim and player:
+		var x0 := clampi(_track_target(), _aim_range().x, _aim_range().y)
+		if not _piece_collides(piece_rot, Vector2i(x0, piece_pos.y), false):
+			piece_pos.x = x0
 	if turn:
 		turn_tag = 0.0
 		turn_count += 1
@@ -2518,6 +2616,7 @@ func _draw() -> void:
 	_draw_loose()
 	if piece_type != "":
 		_draw_ghost()
+		_draw_aim_link()
 		_draw_piece()
 	if turn:
 		_draw_turn()
@@ -3172,6 +3271,29 @@ func _draw_trails() -> void:
 
 ## 착지 예상 자리. 어디에 떨어질지 보이면 조작이 붙는다 — 무한의 계단은 블록이
 ## 제 갈 길로 떨어져 나가므로(loose) 그리지 않는다.
+## 냥이 조준: 조준이 냥이보다 더 나가 있으면 냥이 머리 높이에서 조준 칸까지 ▶ 줄을 긋는다
+## (표시만 — 두 모드 같다). 착지 자리 자체는 고스트가 보여 준다.
+func _draw_aim_link() -> void:
+	if not aim or not block_turn() or aim_off == 0 or player == null:
+		return
+	var d := signf(float(aim_off))
+	var y := player.position.y - Player.SIZE * 0.95
+	var x0 := player.position.x + d * Player.SIZE * 0.45
+	var x1 := (piece_center_col() + slide_off) * CELL
+	if (x1 - x0) * d <= CELL * 0.3:
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	var step := CELL * 0.45
+	var n := int(absf(x1 - x0) / step)
+	for i in n + 1:
+		var x := x0 + d * step * i
+		var a := 0.45 + 0.45 * sin(t * 9.0 - i * 0.9)
+		var s := CELL * 0.16
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(x + d * s, y), Vector2(x - d * s * 0.6, y - s), Vector2(x - d * s * 0.6, y + s),
+		]), Color(1.0, 0.93, 0.55, a))
+
+
 func _draw_ghost() -> void:
 	var bt := block_turn()  # 턴 규칙의 블록 차례: 착지 자리를 늘 보여 준다 (낙하 띠는 없다)
 	if piece_state == PieceState.LANDED or (mode == Mode.ENDLESS and hover_k() <= 0.0 and not bt):

@@ -19,6 +19,7 @@ const TOUCH_MAX := TOUCH_HALVES
 const RULES_TURN := 0  # 턴: 블록 차례(냥이 멈춤) → 냥이 차례(블록이 닿을 때까지), docs/systems/turn_rules.md
 const RULES_SIMPLE := 1  # 간편: 머리 위 1초 머문 블록이 스스로 떨어진다, docs/systems/simple_rules.md
 const RULES_CLASSIC := 2  # 기존: 낙하 키·대시
+const RULES_AIM := 3  # 냥이 조준: 턴 규칙 위에서 블록 차례에도 냥이를 움직이고, 냥이가 선 칸이 착지 자리, docs/systems/aim_rules.md
 const GESTURE_HINT_GAMES := 3  # 제스처 조작 안내를 보여 주는 처음 판 수
 
 ## Playable cube-cat skins. Unlock types:
@@ -1639,7 +1640,7 @@ func load_game(path := save_path()) -> void:
 				TOUCH_BUTTONS, TOUCH_MAX)
 		# 예전 저장: 간편(기본값)이었으면 새 기본인 턴으로, 기존을 골랐으면 기존 그대로.
 		if data.has("rules"):
-			rules = clampi(int(data.get("rules", RULES_TURN)), RULES_TURN, RULES_CLASSIC)
+			rules = clampi(int(data.get("rules", RULES_TURN)), RULES_TURN, RULES_AIM)
 		else:
 			rules = RULES_TURN if bool(data.get("simple_rules", true)) else RULES_CLASSIC
 		touch_games = {str(TOUCH_GESTURE): maxi(0, int(data.get("gesture_games", 0)))}

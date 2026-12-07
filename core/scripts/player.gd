@@ -176,7 +176,9 @@ func _physics_process(delta: float) -> void:
 	jolt = maxf(jolt - delta / JOLT_TIME, 0.0)
 	if eat_jump and not Input.is_action_pressed("jump"):
 		eat_jump = false
-	var frozen: bool = board.block_turn()
+	# 냥이 조준 규칙(board.aim)은 블록 차례에도 냥이를 움직인다 — 냥이가 곧 조준점이다.
+	var aiming: bool = board.aim and board.block_turn()
+	var frozen: bool = board.block_turn() and not aiming
 	# 턴 규칙의 블록 차례: 조작은 블록 몫이라 냥이는 입력을 받지 않는다. 공중이었다면
 	# 얼리지 않고 가로 속도만 0으로 — 중력으로 그대로 내려앉는다.
 	modulate = modulate.lerp(Color(0.72, 0.74, 0.8) if frozen else Color.WHITE,
@@ -192,7 +194,16 @@ func _physics_process(delta: float) -> void:
 		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL)
 	else:
 		_handle_input(delta)
+	var x_before := position.x
+	if aiming:
+		_aim_lava_stop(delta)
 	_apply_motion(delta)
+	if aiming:
+		# 누르는데 못 나아갔다(벽·쌓인 블록·용암 턱) → 조준만 그쪽으로 더 간다 (escape_board._aim_track).
+		var ax := Input.get_axis("move_left", "move_right")
+		board.aim_push = int(signf(ax)) if ax != 0.0 and absf(position.x - x_before) < 0.5 else 0
+	else:
+		board.aim_push = 0
 	if was_floating and not floating:
 		# 바람이 빠지는 순간: 발밑으로 훅 불어 낸다.
 		board.land_dust(Vector2(position.x, rect().end.y), 0.35)
@@ -200,6 +211,25 @@ func _physics_process(delta: float) -> void:
 	gauge_flash = maxf(gauge_flash - delta, 0.0)
 	gauge_show = GAUGE_LINGER if float_gauge < 1.0 else maxf(gauge_show - delta, 0.0)
 	queue_redraw()
+
+
+## 냥이 조준의 블록 차례: 바닥을 딛고 걷다가 다음 칸 아래가 디딜 곳 없는 용암이면 턱에서 멈춘다
+## (무한의 계단만 — escape_board.aim_lava_col). 멈춘 채 더 누르면 조준이 용암 위로 나아간다.
+func _aim_lava_stop(delta: float) -> void:
+	if not on_floor or velocity.x == 0.0:
+		return
+	var d := signf(velocity.x)
+	var lead := position.x + d * SIZE / 2.0 + velocity.x * delta
+	var col := int(floor((lead - d * 0.01) / board.CELL))
+	if not board.aim_lava_col(col, rect().end.y):
+		return
+	velocity.x = 0.0
+	dash_timer = 0.0
+	var edge := float(col if d > 0.0 else col + 1) * board.CELL
+	var want := edge - d * SIZE / 2.0
+	if (want - position.x) * d < 0.0:
+		return  # 이미 턱 너머에 걸쳐 있으면 끌어당기지 않는다
+	position.x = want
 
 
 ## 피버타임 상승: 위로는 보드가 정한 속도로 일정하게, 좌우만 조작이 먹는다.

@@ -691,8 +691,8 @@ func _open_touch_list() -> void:
 		panel.add_child(b)
 
 
-## GameState.RULES_* 순서 (턴 · 간편 · 기존)
-const RULE_NAMES := ["SET_RULES_TURN", "SET_RULES_SIMPLE", "SET_RULES_CLASSIC"]
+## GameState.RULES_* 순서 (턴 · 간편 · 기존 · 냥이 조준)
+const RULE_NAMES := ["SET_RULES_TURN", "SET_RULES_SIMPLE", "SET_RULES_CLASSIC", "SET_RULES_AIM"]
 
 
 ## 규칙: 턴(블록 차례 → 냥이 차례) / 간편(머리 위 1초 뒤 낙하) / 기존. 다음 판부터 적용된다.

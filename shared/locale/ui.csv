@@ -388,6 +388,7 @@ SET_RULES,Rules,규칙,[Řüłéş ————]
 SET_RULES_TURN,Turns (block then cat),턴 (블록 → 냥이 번갈아),[Ţüřńş (ƀłôçķ ţĥéń çàţ) —————————————————]
 SET_RULES_SIMPLE,Easy (auto drop),간편 (블록 자동 낙하),[Éàşÿ (àüţô ðřôþ) ————————————]
 SET_RULES_CLASSIC,Classic,기존,[Çłàşşïç —————]
+SET_RULES_AIM,Cat aim (cat picks the spot),냥이 조준 (냥이 자리로 블록),[Çàţ àïɱ (çàţ þïçķş ţĥé şþôţ) ——————————————————————]
 MENU_BTN_STORE,Shop,상점,[Şĥôþ ———]
 BM_APP_ONLY,Available in the Android app,안드로이드 앱에서 이용할 수 있어요,[Åṽàïłàƀłé ïń ţĥé Åńðřôïð àþþ ——————————————————————]
 BM_WEB_MOCK_NOTE,"Web trial: no real payments or ads, rewards are given right away",웹 체험판: 실제 결제·광고 없이 바로 받아요,"[Ŵéƀ ţřïàł: ńô řéàł þàÿɱéńţş ôř àðş, řéŵàřðş àřé ğïṽéń řïğĥţ àŵàÿ ———————————————————————————————————————————————————]"
