@@ -162,7 +162,9 @@ const JellyBox := preload("res://core/scripts/jelly_box.gd")
 ## "jelly" = B안 말랑 젤리(보관). 스킨들은 같은 이름의 그림을 각자 폴더(`shared/assets/ui/<스킨>/`)에 둔다 —
 ## 그리는 코드는 하나다. 바꾸기: SKIN_DEFAULT, 또는 실행 인자 `--skin=block`.
 ## 문서 docs/art/ui_toy.md · ui_block.md · ui_jelly.md
-const SKIN_DEFAULT := "toy"
+const SKIN_DEFAULT := "block"  # 2026-12-07 원더: 토이(E안) → 다시 블록. 토이는 --skin=toy 로 보관
+## 블록 버튼 윗변 돌기를 그릴까 (2026-12-07 원더: "버튼 위 블록 모양 홈 제거" → 끔). 버튼 사이 틈은 그대로 둔다.
+const STUD_BUMPS := false
 static var _skin := ""
 
 
@@ -441,7 +443,7 @@ static func jelly_box(name: String, fit_height := true, corner := 40.0, bevel :=
 	sb.tex = tex_path(skin_dir() + name + ".png")
 	var m: Array = (skin_opt("margins") as Dictionary).get(name, [40, 40, 40, 40])
 	sb.margins = PackedFloat32Array(m.slice(0, 4))
-	if m.size() > 4 and fit_height:  # 블록 스킨: 윗변 돌기 (몸과 같은 색, jelly_box.gd 가 코드로 그린다)
+	if m.size() > 4 and fit_height and STUD_BUMPS:  # 블록 스킨: 윗변 돌기 (몸과 같은 색, jelly_box.gd 가 코드로 그린다)
 		sb.studs = true
 		sb.stud_mod = Color(m[4]) * mod
 	sb.fit_height = fit_height

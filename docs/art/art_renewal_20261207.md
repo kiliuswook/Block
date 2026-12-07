@@ -4,7 +4,7 @@
 |---|---|
 | 최종 수정일 | 2026-12-07 |
 | 게임 버전 | 0.1.0 |
-| 상태 | **원더가 E안 '말랑 3D 토이'를 고름**(12-07) → E 전체 화면 시안 19장 만듦(아래 절) → **12-07 게임에 적용**(냥이는 2D 그대로): 지금 스킨 [ui_toy.md](ui_toy.md), D안 블록은 보관 |
+| 상태 | **원더가 E안 '말랑 3D 토이'를 고름**(12-07) → E 전체 화면 시안 19장 만듦(아래 절) → 12-07 게임에 적용(냥이는 2D 그대로, [ui_toy.md](ui_toy.md)) → **같은 날 원더 지시로 D안 블록으로 되돌림**(버튼 위 돌기만 없앰, [ui_block.md](ui_block.md)). 토이는 `--skin=toy` 로 보관 |
 | 대상 | 게임 전체 화풍 (UI·배경·블록·냥이 톤), 모바일 세로 |
 | 시안 보드 | https://claude.ai/artifact/YFSA77BsADJ2iAyLevexkP (디자인 캔버스, 지금 화면 + 4안) |
 | 원본 파일 | `E:\WonderWheel\Games\CatTris\art_src\art_renewal_20261207\` (`<안>_<lobby\|ingame\|keyart>.png` 1520×2688, 보드용 jpg는 `page/`, 보드 소스는 `canvas/`) |

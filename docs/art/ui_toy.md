@@ -2,9 +2,9 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-07 |
+| 최종 수정일 | 2026-12-07 (같은 날 보관으로) |
 | 게임 버전 | 0.1.0 |
-| 상태 | **지금 쓰는 스킨**(모바일 세로, `SKIN_DEFAULT = "toy"`). 블록 스킨([ui_block.md](ui_block.md), `--skin=block`)과 젤리 스킨([ui_jelly.md](ui_jelly.md), `--skin=jelly`)은 보관. PC 가로는 예전 평면 도형 그대로 |
+| 상태 | **보관**(`--skin=toy`). 2026-12-07 적용했다가 같은 날 원더 "UI 아트를 이전 아트(블록컨셉)로 다시" 로 블록 스킨([ui_block.md](ui_block.md))이 다시 지금 스킨이 됐다. 그림·코드는 그대로 남아 있다. 젤리 스킨([ui_jelly.md](ui_jelly.md), `--skin=jelly`)도 보관. PC 가로는 예전 평면 도형 그대로 |
 | 고른 시안 | [art_renewal_20261207.md](art_renewal_20261207.md)의 E안 (원더 2026-12-07: "시안 변경 진행해줘. 캐릭터는 3d가 아닌 지금 캐릭터 2d 디자인을 유지해줘. 나머지 부분은 시안에 맞게 모두 적용해줘") |
 
 말랑한 3D 장난감 느낌이다: 도톰하고 광택 있는 사탕색 버튼, 크림색 큰 판(위 두 모서리 고양이 귀), 연보라 아래 탭, 파란 하늘 우물, 말랑한 3D 아이콘. **냥이 그림은 지금 2D 그대로 둔다**(원더 지시).
@@ -14,7 +14,7 @@
 - 스킨 정의는 `core/scripts/ui_kit.gd` 의 `SKINS["toy"]`. 같은 이름 그림을 `shared/assets/ui/toy/` 에서 찾는다(`skin_dir()`).
 - `UiKit.tex(name)` 은 모바일(`jelly_on()`)이면 먼저 `toy/<name>` 을 찾고, 없으면 공용 `shared/assets/ui/<name>` 을 쓴다. 그래서 `art_*` 아이콘·`tab_*` 탭 아이콘·`art_block` 도 토이 그림이 있으면 그것으로 바뀐다.
 - 테 있는 스킨(블록·토이)은 `UiKit.rimmed()` 가 참이고, 안쪽 면 여백표는 `UiKit.face_table()`(토이 `TOY_FACE`, 블록 `BLOCK_FACE`)이다. 나인 패치 여백은 `TOY_MARGINS`.
-- 블록 스킨으로 되돌려 보기: 실행 인자 `--skin=block`.
+- 토이로 켜 보기: 실행 인자 `--skin=toy` (기본은 `SKIN_DEFAULT = "block"`).
 
 ### 스킨 값 (SKINS["toy"])
 
