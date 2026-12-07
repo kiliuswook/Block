@@ -15,6 +15,8 @@ const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const PIECE_FLYER := preload("res://core/scripts/piece_flyer.gd")
 const TURN_WIPE := preload("res://core/scripts/turn_wipe.gd")
 const REVIVE_PROMPT := preload("res://core/scripts/revive_prompt.gd")
+const REPLAY_DRIVER := preload("res://core/scripts/replay_driver.gd")
+const REPLAY_BAR := preload("res://core/scripts/replay_bar.gd")
 ## 계기판 카드(타이틀과 같은 흰 카드): 열의 폭과 카드가 그 둘레에 두는 여백.
 const HUD_COL_W := 305.0
 const HUD_CARD_PAD := Vector2(25.0, 24.0)
@@ -109,9 +111,18 @@ var hud_cards: Control
 var hud_groups: Array = []
 var hud_dividers: Array[float] = []  # 계기판 줄 사이 구분선 y (가로 화면)
 var key_hint: Control  # 좌하단 조작 안내 카드 (실제 키 바인딩으로 그린다)
+## 리플레이 보기 (docs/systems/replay.md): 랭킹에서 연 기록을 이 씬 그대로 다시 튼다.
+## 판은 꼭두각시(board.puppet)라 스스로 움직이지 않고, 조작 버튼 대신 재생 조작 바가 선다.
+var replaying := false
+var _replay: Dictionary = {}  # {"data", "header"} — Replays.take_pending()
+var replay_driver: Node
+var replay_bar: Control
 
 
 func _ready() -> void:
+	if Replays.has_pending():
+		_replay = Replays.take_pending()
+		replaying = true
 	_build_backdrop()
 	EventBus.score_changed.connect(func(v: int) -> void:
 		score_label.text = str(v)
@@ -146,7 +157,8 @@ func _ready() -> void:
 		# 설명 문구는 두지 않는다 — 아케이드 계기판만 남긴다.
 		goal_label.visible = false
 		_build_goal_meter()
-		_build_skip_level_button()
+		if not replaying:  # 시험용 "다음 레벨" 버튼 — 리플레이에는 없다
+			_build_skip_level_button()
 		EventBus.classic_level_started.connect(_on_classic_level_started)
 		EventBus.classic_level_progress.connect(_on_classic_level_progress)
 		EventBus.classic_level_cleared.connect(_on_classic_level_cleared)
@@ -192,10 +204,22 @@ func _ready() -> void:
 	board.no_float = phone  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
 	board.no_fever = phone  # 모바일 무한: 피버타임 없음 (2026-12-07)
 	board.clear_floors = phone  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
+	if replaying:
+		# 리플레이는 기록한 판의 규칙으로 그린다 (턴·간편 규칙에 따라 판 모양이 다르다).
+		var rules: Dictionary = (_replay.data as Dictionary).get("rules", {})
+		board.simple = bool(rules.get("simple", board.simple))
+		board.turn = bool(rules.get("turn", board.turn))
+		board.no_float = bool(rules.get("no_float", board.no_float))
+		board.no_fever = bool(rules.get("no_fever", board.no_fever))
+		board.clear_floors = bool(rules.get("clear_floors", board.clear_floors))
 	_layout_portrait()  # 세로는 우물 배율까지 여기서 정한다 — 판을 열기 전에
 	_laid_vp = get_viewport_rect().size
 	get_viewport().size_changed.connect(_on_viewport_resized)
-	board.start_game()
+	if replaying:
+		_on_game_started()
+		board.start_replay(_replay.data)
+	else:
+		board.start_game()
 	if not endless:  # endless is camera-driven; fixed pits get scaled to fit
 		_fit_board()
 	# 자리 → 톤앤매너 → 카드 순서. 모드별로 켜진 줄이 다 정해진 뒤라야 열을 쌓을 수
@@ -206,6 +230,8 @@ func _ready() -> void:
 	if ScreenFit.landscape:
 		_layout_touch_land()
 	_build_hud_cards()
+	if replaying:
+		_start_replay()
 
 
 func _on_game_started() -> void:
@@ -240,7 +266,7 @@ func _on_height_changed(v: int) -> void:
 		return
 	_punch_height_label()
 	_spawn_floor_popup(v - prev)
-	if v > GameState.best_height and not record_broken:
+	if v > GameState.best_height and not record_broken and not replaying:
 		record_broken = true
 		_show_new_record()
 	if record_broken:
@@ -1006,6 +1032,9 @@ func _award_run_xp(record: bool) -> Dictionary:
 	return {"xp": earn_xp, "levels": levels, "line": line, "lv2x": vip_gold > 0}
 
 func _restart() -> void:
+	if replaying:
+		replay_driver.restart()
+		return
 	_settle_if_pending()
 	death_popup.close()
 	pause_label.visible = false
@@ -1016,6 +1045,9 @@ func _restart() -> void:
 
 
 func _to_title() -> void:
+	if replaying:
+		_exit_replay()
+		return
 	_settle_if_pending()
 	# 인게임에서 주운 골드 블록은 저장을 미뤄 뒀다 — 나가기 전에 한 번 쓴다.
 	GameState.save_game()
@@ -1122,6 +1154,9 @@ func _process(_delta: float) -> void:
 ## 받으므로 반드시 같이 끈다 — 안 보이는 ◀▶ 패드가 반대 방향을 눌러 이동이 상쇄된 적이 있다.
 func _layout_touch(dy: float) -> void:
 	_touch_dy = dy
+	if replaying:
+		_hide_touch_for_replay()
+		return
 	if ScreenFit.landscape:
 		_layout_touch_land()
 		return
@@ -1226,6 +1261,9 @@ func _layout_touch(dy: float) -> void:
 ## 오른쪽 위에 남긴다 (docs/systems/play_pc.md). ⏸ 자리는 처음 한 번만 — 대전은 제 자리로 옮긴다.
 var _land_touch_done := false
 func _layout_touch_land() -> void:
+	if replaying:
+		_hide_touch_for_replay()
+		return
 	var touch := $TouchControls
 	touch.visible = true
 	for c: Node in touch.get_children():
@@ -1507,7 +1545,7 @@ func _place_skip_button() -> void:
 ## the HUD just rolls over to the new level.
 func _on_classic_level_started(level: int, quota: int, _garbage: int) -> void:
 	# 도달 LEVEL은 판이 끝나면 사라지는 값이라 여기서 최고치를 남긴다 (LV5/LV10 업적).
-	if level > GameState.classic_level_best:
+	if level > GameState.classic_level_best and not replaying:
 		GameState.classic_level_best = level
 		GameState.save_game()
 		Achv.check()
@@ -1532,6 +1570,14 @@ func _on_classic_level_cleared(_level: int, bonus: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if replaying:
+		if event.is_action_pressed("to_title") or event.is_action_pressed("ui_cancel"):
+			_exit_replay()
+		elif event.is_action_pressed("pause") or event.is_action_pressed("ui_accept"):
+			replay_bar.toggle()
+		elif event.is_action_pressed("restart"):
+			replay_driver.restart()
+		return
 	if event.is_action_pressed("to_title"):
 		_to_title()
 	elif event.is_action_pressed("restart"):
@@ -1549,3 +1595,56 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_settings_closed() -> void:
 	board.is_paused = false
 	Sfx.play("pause")
+
+
+# --- 리플레이 보기 (docs/systems/replay.md) -------------------------------------
+
+
+## 판을 열었다(board.start_replay) — 드라이버를 붙이고 조작 바를 세운다.
+func _start_replay() -> void:
+	if is_instance_valid(key_hint):
+		key_hint.visible = false  # 가로: 조작 안내 자리를 재생 바가 쓴다
+	replay_driver = REPLAY_DRIVER.new()
+	replay_driver.name = "ReplayDriver"
+	add_child(replay_driver)
+	replay_driver.setup(board, _replay.data)
+	var layer := CanvasLayer.new()
+	layer.layer = 6  # 덱(TouchControls) 위, 팝업 아래
+	add_child(layer)
+	replay_bar = REPLAY_BAR.new()
+	replay_bar.driver = replay_driver
+	replay_bar.header = str(_replay.get("header", ""))
+	replay_bar.exit_pressed.connect(_exit_replay)
+	layer.add_child(replay_bar)
+	_place_replay_bar()
+
+
+## 세로: 덱 아래쪽(안전 여백 위)에 바를 앉힌다. 가로(Play PC): 왼쪽 아래 조작 안내 자리.
+func _place_replay_bar() -> void:
+	if not is_instance_valid(replay_bar):
+		return
+	var vp := get_viewport_rect().size
+	if vp.y > vp.x:
+		var h := minf(_deck_h - _safe.y, 380.0)
+		replay_bar.place(Rect2(0.0, vp.y - _safe.y - h, vp.x, h))
+	else:
+		replay_bar.place(Rect2(28.0, vp.y - 380.0 - 20.0, 640.0, 380.0))
+
+
+## 리플레이에는 조작이 없다 — 패드·버튼·손짓 판·⏸ 을 모두 숨기고 입력도 끈다. 덱(바닥판)은 남긴다.
+func _hide_touch_for_replay() -> void:
+	var touch := $TouchControls
+	for c: Node in touch.get_children():
+		if c is Control and c.name != "Deck":
+			(c as Control).visible = false
+			c.set_process_input(false)
+	_place_replay_bar()
+
+
+func _exit_replay() -> void:
+	Replays.close_game(get_tree())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and replaying and is_inside_tree():
+		_exit_replay()

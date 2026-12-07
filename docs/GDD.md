@@ -335,11 +335,13 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 
 ### 4.7 리플레이
 
-- 기록: 10Hz 상태 프레임 + 격자 변경 이벤트, 최대 6000프레임(약 10분) (`escape_board.gd` `REC_*`).
+세부: [systems/replay.md](systems/replay.md) (2026-12-07 실제 플레이 화면 재생으로 바꿈).
+
+- 기록(v2): 10Hz 상태 줄 26칸 + 격자 바뀜(금 블록·암반 포함) + 떨어지는 덩어리 + 연출·효과음·계기판 신호, 최대 6000줄(약 10분) (`escape_board.gd` `REC_*`, `rec_export()`).
 - 저장: 모드별 최고 기록 판만 `user://replay_<mode>.dat` (`core/autoload/replays.gd`).
-- 공유: 누적 보드 엔트리에 첨부. 스팀은 UGC 파일, HTTP는 base64(상위 10명만 유지, 90,000자 상한), 서버는 60,000자 상한.
-- 재생: 랭킹 화면에서 엔트리를 눌러 `core/scripts/replay_viewer.gd`로 본다 (재생/속도/진행 바).
-- 한계: 리플레이에는 금 블록이 남지 않는다 (CLAUDE.md 기재).
+- 공유: 누적 보드 엔트리에 첨부. 스팀은 UGC 파일, HTTP는 base64(상위 10명만 유지, 90,000자 상한), 서버는 60,000자 상한 — 넘으면 연출·소리·상태 간격을 5단계로 줄여 담는다(`Replays.slim()`, 10분 판도 들어감).
+- 재생(모바일): 랭킹의 `▶` → **인게임 씬 그대로**(`main.gd` 리플레이 모드 + `replay_driver.gd`) — 판·냥이·계기판·흔들림·파편·배너·소리가 플레이 때와 같다. 아래 덱 자리에 재생 조작 바(`replay_bar.gd`: 처음부터 · 재생/멈춤 · 배속 x1/x2/x4 · 나가기 · 끌어서 옮기기). 나가면 보던 랭킹 팝업으로. 리플레이 중에는 보상·저장 없음.
+- PC 가로 타이틀은 예전 뷰어(`replay_viewer.gd`)로 본다 (PC 보류).
 
 ### 4.8 업적 (연계 14줄기 · 61단계)
 
@@ -548,7 +550,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
    │   플레이 탭 = 업적 알약 · 작은 무대 냥이(누르면 캐릭터 탭) · 큰 모드 카드 두 장(최고 기록) + 카드마다 아래 랭킹 바(주간 내 랭킹 · 랭킹 보기, 2026-12-06 분리). 아래 목록은 PC 메뉴)
    ├─ 캐릭터 변경하기 → 캐릭터 페이지 (일반 냥이 = 전체 격자 + 큰 미리보기 + 1~4단계 보기 + 모은 냥이 게이지 / 나만의 냥이 = 꾸미기)
    ├─ 캡슐 뽑기(PC는 상점 가기) → 뽑기 페이지 (일반 / 선택(주간 픽업) 뽑기) → 결과 팝업 → 해금 안내
-   ├─ 랭킹 보기 → 랭킹 팝업 (주간·누적 × 모드) → 리플레이 뷰어
+   ├─ 랭킹 보기 → 랭킹 팝업 (주간·누적 × 모드) → 리플레이 (모바일: 인게임 화면 그대로 → 나가면 랭킹 팝업)
    ├─ 설정 하기 → 설정 페이지 (기본 / 컨트롤러 / 키보드 — 모바일은 기본만)
    └─ Lv 카드 ⚙ → 닉네임 변경, 재화 [+] → 모바일은 상점 페이지, PC는 뽑기 페이지
 인게임 (main.tscn / main_mobile.tscn)
@@ -636,7 +638,6 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 
 ### 알려진 한계
 
-- 리플레이에 금 블록이 기록되지 않는다.
 - 스팀 리더보드는 클라이언트가 자기 기록을 지울 수 없어 게임 초기화 후에도 보드에 남는다.
 - 스팀 주간 보드는 주마다 새 보드가 생겨 누적된다 (정리 스크립트 없음, [steam_setup.md](steam_setup.md)).
 - 지갑이 로컬 세이브에 있어 값 변조를 서버가 검증하지 않는다 (A안 신뢰 모델).
@@ -687,7 +688,8 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 스토어 출시 (구글 플레이·App Store) | [`systems/store_release.md`](systems/store_release.md) | 작성 |
 | PC용 Google Play Games (같은 안드로이드 앱을 윈도우 PC 에서, PC 는 가로 화면 + 왼쪽 탭 레일 12-06) | [`systems/play_pc.md`](systems/play_pc.md) | 작성 |
 | 계정 레벨 | `systems/account_level.md` | 미작성 |
-| 랭킹·주간 보상 화면 | [`systems/ranking.md`](systems/ranking.md) | 작성 (2026-12-04, 리플레이는 미작성) |
+| 랭킹·주간 보상 화면 | [`systems/ranking.md`](systems/ranking.md) | 작성 (2026-12-04) |
+| 리플레이 (기록·실제 화면 재생·조작 바·용량 줄이기) | [`systems/replay.md`](systems/replay.md) | 작성 (2026-12-07) |
 | 업적 (연계·보상) | [`systems/achievements.md`](systems/achievements.md) | 작성 |
 | 저장·클라우드 | `systems/save.md` | 미작성 |
 | 계정 로그인 (구글·애플)·기록 동기화 | [`systems/account.md`](systems/account.md) | 작성 |

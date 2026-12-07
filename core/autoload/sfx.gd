@@ -56,8 +56,23 @@ func _ready() -> void:
 	apply_volumes()
 
 
+## 리플레이 기록 받는 곳 (escape_board.gd `_rec_sound`) — 판에서 난 소리를 그대로 다시 틀려고.
+var rec_sink := Callable()
+## 리플레이 재생 중: 화면 코드가 스스로 내는 소리는 막고, 기록된 소리만 `play_rec()` 로 낸다.
+var live_mute := false
+
+
 ## Fire-and-forget SFX through a rotating player pool (oldest gets cut off).
 func play(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
+	if rec_sink.is_valid():
+		rec_sink.call(sound, pitch, vol_db)
+	if live_mute:
+		return
+	play_rec(sound, pitch, vol_db)
+
+
+## 막지 않고 바로 낸다 (리플레이가 기록된 소리를 틀 때 · 리플레이 조작 버튼).
+func play_rec(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 	if not _sounds.has(sound):
 		return
 	var p := _pool[_pool_i]

@@ -160,6 +160,8 @@ func rect() -> Rect2:
 
 
 func _physics_process(delta: float) -> void:
+	if board.puppet:
+		return  # 리플레이: replay_driver.gd 가 자리·자세를 넣는다
 	if not alive or not board.playing or board.is_paused:
 		return
 	if board.fever_on():
@@ -234,6 +236,17 @@ func _aim_lava_stop(delta: float) -> void:
 
 ## 피버타임 상승: 위로는 보드가 정한 속도로 일정하게, 좌우만 조작이 먹는다.
 ## 벽 안쪽으로만 가둬 두고 블록 충돌은 아예 재지 않는다 — 스택을 뚫고 오른다.
+## 리플레이 재생 — 기록이 넣어 준 상태 위에서 그림만 흐르게 한다 (착지 눌림·충격 떨림·차례 색).
+func puppet_step(delta: float, frozen: bool) -> void:
+	squash_timer = maxf(squash_timer - delta, 0.0)
+	jolt = maxf(jolt - delta / JOLT_TIME, 0.0)
+	if dash_timer > 0.0:
+		dash_timer = maxf(dash_timer - delta, 0.0)
+	modulate = modulate.lerp(Color(0.72, 0.74, 0.8) if frozen else Color.WHITE,
+			clampf(delta * 10.0, 0.0, 1.0))
+	queue_redraw()
+
+
 func _fever_motion(delta: float) -> void:
 	squash_timer = 0.0
 	scare = 0.0
@@ -259,6 +272,7 @@ func _fever_motion(delta: float) -> void:
 
 ## 옆에서 블록이 쿵 하고 박혔다 — 몸이 한 번 튄다 (escape_board가 부른다).
 func shock(power: float) -> void:
+	board._rec_fx(["ck", power])
 	jolt = maxf(jolt, clampf(power, 0.0, 1.0))
 	squash_timer = maxf(squash_timer, SQUASH_TIME * 0.7 * power)
 

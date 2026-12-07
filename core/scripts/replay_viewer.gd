@@ -93,6 +93,7 @@ func _bar_button(text: String, pos: Vector2, w: float) -> Button:
 
 
 func open(replay: Dictionary, header: String) -> void:
+	replay = Replays.legacy(replay)  # 새 기록(v2)은 예전 뷰어 모양으로 풀어 읽는다 (PC 타이틀)
 	if replay.is_empty() or not replay.has("frames"):
 		return
 	# Anchors under a CanvasLayer can resolve to a zero rect before the first

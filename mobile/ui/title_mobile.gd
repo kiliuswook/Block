@@ -252,6 +252,10 @@ func _restore() -> void:
 			_refresh_char_page()
 		"modes":
 			_open_modes()
+		"ranks":  # 리플레이를 보고 돌아왔다 — 보던 랭킹판 그대로
+			_rank_mode = str(r.get("rank_mode", _rank_mode))
+			_rank_weekly = bool(r.get("weekly", _rank_weekly))
+			_open_ranks()
 
 
 ## 모바일 메뉴에만 `업적` 카드를 하나 더 붙인다 (core의 훅). 세로는 로비라 이 목록은
@@ -604,7 +608,14 @@ func _build_ranks() -> void:
 			_show_toast(tr("RANK_REPLAY_FAIL"), Color(1.0, 0.55, 0.5))
 			return
 		Achv.unlock(Achv.REPLAY_WATCH)
-		_replay_viewer.open(rep, "%s  ·  %s" % [name_text, Ranks.value_text(mode_key, v)]))
+		# 실제 인게임 화면으로 다시 튼다 (docs/systems/replay.md) — 나오면 이 랭킹판으로 돌아온다.
+		var head := "%s  ·  %s" % [name_text, Ranks.value_text(mode_key, v)]
+		_resume = {"page": "ranks", "rank_mode": mode_key, "weekly": _rank_weekly,
+				"tab": _pager.page if _pager != null else TAB_PLAY, "gacha": _gacha_tab,
+				"cat": _char_view, "seat": _pick_seat}
+		if not Replays.open_in_game(get_tree(), rep, head, main_scene):
+			_resume = {}
+			_show_toast(tr("RANK_REPLAY_FAIL"), Color(1.0, 0.55, 0.5)))
 	_replay_viewer = preload("res://core/scripts/replay_viewer.gd").new()
 	$UI.add_child(_replay_viewer)
 

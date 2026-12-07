@@ -275,16 +275,45 @@ var lava_phase := 0.0
 # more rotation), so the next piece starts tracking immediately. Each entry:
 # {t: type, r: rot, p: pos, s: PieceState, ft: fall timer, lt: land timer}.
 var loose: Array = []
-# Replay recording: 10Hz state frames (cat + piece + score) plus grid-diff
-# events, exported via rec_export().
+# 리플레이 기록 (v2, docs/systems/replay.md): 10Hz 상태 줄(냥이·블록·타이머·점수 …) +
+# 격자 바뀜 + 연출·소리·HUD 신호 기록. 재생은 같은 보드를 `puppet` 으로 두고
+# replay_driver.gd 가 이 기록을 그대로 다시 넣는다 — 실제 플레이 화면 그대로.
 const REC_STEP := 0.1
 const REC_MAX_FRAMES := 6000  # ~10 minutes, then the recording just stops
-const REC_STRIDE := 8
+## 한 줄(프레임)의 칸 — 순서를 바꾸면 예전 기록을 못 읽는다. 끝에만 더한다.
+enum Rc { PX, PY, CF, PT, PR, PPX, PPY, PS, PO, TT, DT, HT, LT, LAVA, SCORE, NEXT,
+		SHUT, SBON, TAG, RUN, CREEP, COMBO, BEST, FBON, LEVEL, FEVER }
+const REC_STRIDE := 26
+## 냥이 상태 비트 (Rc.CF). 8~15비트 = 놀람(scare) 0~255, 16~23비트 = 부풂(puff) 0~255.
+const RCF_FLOOR := 1
+const RCF_ALIVE := 2
+const RCF_DASH := 4
+const RCF_DASH_R := 8
+const RCF_VISIBLE := 16
+const RCF_FLOAT := 32
+## HUD 가 듣는 신호 중 리플레이가 다시 내보낼 것 (game_started·game_over 는 정산이 붙어 빼다).
+const REC_BUS := ["score_changed", "lines_changed", "level_changed", "height_changed",
+		"next_piece_changed", "classic_level_started", "classic_level_progress",
+		"classic_level_cleared", "fever_changed", "ore_collected"]
+## 새로 생긴 항목을 기록하는 연출 배열 (이름 → 항목 길이). 기록한 항목은 끝에 표시를 하나 붙인다.
+const REC_FX_ARRAYS := {"rings": 4, "row_flash": 2, "lock_flash": 3, "trails": 4,
+		"break_fx": 2, "ore_fx": 3}
 var rec_frames := PackedInt32Array()
 var rec_events: Array = []
+var rec_fx: Array = []  # [frame, kind, ...] — replay_driver.gd `_fire()`
+var rec_ln := PackedByteArray()  # 프레임마다 떨어지는 덩어리(loose) 수
+var rec_lo := PackedInt32Array()  # 덩어리마다 t, r, x, y, s, o, lt(ms)
 var _rec_shadow := {}
 var _rec_timer := 0.0
 var _rec_on := false
+var _rec_dying := false  # 쓰러지는 그 순간의 소리까지는 기록한다
+var _rec_opening := false  # 판을 여는 중 (첫 줄을 적기 전) — 첫 NEXT·레벨 신호도 받아 적는다
+var _rec_hooked := false
+var _rec_banner := BANNER_TIME
+var _rec_floor_pop := BANNER_TIME
+var _aging := false  # _age_fx 가 연출 값을 줄이는 중 (기록하지 않는다)
+## 리플레이 재생용 — 시뮬레이션은 멈추고 replay_driver.gd 가 상태를 넣어 그린다.
+var puppet := false
 
 # --- 타격감 연출 상태 (`_fx_reset()`이 전부 비운다) ---------------------------
 ## 세로 화면 배치 — main.gd `_layout_portrait()`가 판을 열기 전에 물려 준다
@@ -295,11 +324,27 @@ var base_pos := Vector2.ZERO  # 흔들림의 기준 자리 — main.gd `_fit_boa
 var shake_amt := 0.0
 var shake_t := 0.0
 var hitstop := 0.0  # 이 시간 동안 판이 멎는다 (임팩트가 눈에 박히게)
-var slide_off := 0.0  # 떨어지는 블록의 가로 잔여 오프셋 (칸 단위, 0으로 수렴)
-var rise_off := 0.0  # 회전 월킥의 세로 잔여 오프셋 (칸 단위, 0으로 수렴)
-var spin_off := 0.0  # 회전 잔여 각도 (rad, 0으로 수렴)
-var spin_pop := 0.0  # 회전 직후의 테두리 섬광 (0..1)
-var land_squash := 0.0  # 착지 눌림 (0..1)
+# 아래 다섯은 바뀌는 순간(줄어드는 것 말고)을 리플레이에 남긴다 — `_rec_kick()`.
+var slide_off := 0.0:  # 떨어지는 블록의 가로 잔여 오프셋 (칸 단위, 0으로 수렴)
+	set(v):
+		_rec_kick("slide_off", slide_off, v)
+		slide_off = v
+var rise_off := 0.0:  # 회전 월킥의 세로 잔여 오프셋 (칸 단위, 0으로 수렴)
+	set(v):
+		_rec_kick("rise_off", rise_off, v)
+		rise_off = v
+var spin_off := 0.0:  # 회전 잔여 각도 (rad, 0으로 수렴)
+	set(v):
+		_rec_kick("spin_off", spin_off, v)
+		spin_off = v
+var spin_pop := 0.0:  # 회전 직후의 테두리 섬광 (0..1)
+	set(v):
+		_rec_kick("spin_pop", spin_pop, v)
+		spin_pop = v
+var land_squash := 0.0:  # 착지 눌림 (0..1)
+	set(v):
+		_rec_kick("land_squash", land_squash, v)
+		land_squash = v
 var fall_from := 0  # 낙하를 시작한 줄 — 착지 세기 계산용
 var hard_drop_rows := 0  # 이번 하드드롭이 훑고 내려온 줄 수
 var trails: Array = []  # [cells, swept, color, age] — 낙하 잔상
@@ -367,6 +412,7 @@ func revive() -> bool:
 
 
 func start_game() -> void:
+	_rec_begin()
 	revived = false
 	drop_t = 0.0
 	await_spawn = false
@@ -421,7 +467,6 @@ func start_game() -> void:
 	player.visible = true  # a restart mid-shutter must not leave the cat hidden
 	_spawn_piece()
 	playing = true
-	_rec_reset()
 	EventBus.game_started.emit()
 	EventBus.lines_changed.emit(0)
 	EventBus.level_changed.emit(level)
@@ -429,6 +474,59 @@ func start_game() -> void:
 	EventBus.fever_changed.emit(fever_gauge / FEVER_MAX, 0.0)
 	if mode == Mode.CLASSIC:
 		_classic_announce_level()
+	_rec_frame()  # 첫 줄 = 판을 연 순간
+	_rec_opening = false
+	queue_redraw()
+
+
+## 리플레이 재생용으로 판을 연다 (replay_driver.gd 가 이어서 상태를 넣는다). 시뮬레이션·
+## 기록·정산·GameState 는 건드리지 않는다 — 화면 배치(카메라 배율·우물)만 start_game 과 같다.
+func start_replay(rep: Dictionary) -> void:
+	puppet = true
+	_rec_on = false
+	revived = false
+	mode = int(rep.get("mode", Mode.CLASSIC)) as Mode
+	rows = int(rep.get("rows", PIT_ROWS))
+	grid.clear()
+	cracked.clear()
+	ore.clear()
+	anchor.clear()
+	ore_fx.clear()
+	break_fx.clear()
+	loose.clear()
+	piece_type = ""
+	next_type = ""
+	level = int(rep.get("level", 1))
+	run_time = 0.0
+	creep_time = 0.0
+	turn_tag = TURN_TAG_TIME
+	shutter_phase = Shutter.NONE
+	shutter_row = 0
+	shutter_bonus = 0
+	shutter_pop = 0.0
+	best_height = 0
+	climb_height = 0
+	floor_bonus = 0
+	floor_pop_n = 0
+	floor_pop_age = BANNER_TIME
+	run_score = 0
+	lava_y = rows * CELL + LAVA_START_OFFSET
+	lava_phase = 0.0
+	is_paused = false
+	_fx_reset()
+	view_zoom = _fit_zoom() if mode == Mode.ENDLESS else 1.0
+	view_below = _view_reach() / view_zoom
+	if cam:
+		cam.enabled = mode == Mode.ENDLESS
+		cam.zoom = Vector2(view_zoom, view_zoom)
+		cam.position = Vector2(COLS * CELL / 2.0, rows * CELL / 2.0)
+		cam.reset_smoothing()
+	var cat := str(rep.get("cat", ""))
+	player.skin_override = cat if GameState.has_cat(cat) else ""
+	var f: PackedInt32Array = rep.get("frames", PackedInt32Array())
+	player.respawn(Vector2(f[Rc.PX], f[Rc.PY]) if f.size() >= REC_STRIDE else _spawn_point())
+	player.visible = true
+	playing = true
 	queue_redraw()
 
 
@@ -455,8 +553,11 @@ func _bank_ore(c: Vector2i, value: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if puppet:
+		return  # 리플레이: replay_driver.gd 가 상태를 넣는다
 	if not playing or is_paused:
 		return
+	_rec_tick(delta)  # 임팩트 프레임·셔터 연출 동안도 기록한다 (재생 시간 = 실제 시간)
 	_update_shake(delta)
 	_age_fx(delta)
 	if hitstop > 0.0:
@@ -503,7 +604,6 @@ func _process(delta: float) -> void:
 		# 매달린 블록은 화면 위 제자리를 지킨다 — 카메라가 솟는 만큼 같이 올라간다.
 		# (그대로 두면 판에 박힌 채 화면 아래로 흘러내려 "같이 내려오는" 것처럼 보인다.)
 		piece_pos.y = _spawn_row() + turn_kick_y
-	_rec_tick(delta)
 	if mode == Mode.ENDLESS:
 		_update_endless(delta)
 	queue_redraw()
@@ -517,6 +617,7 @@ func _process(delta: float) -> void:
 
 ## 판을 새로 깔 때 연출 상태를 전부 비운다 — 흔들려 있던 자리도 제자리로.
 func _fx_reset() -> void:
+	_aging = true  # 판을 새로 까는 것은 "튄" 것이 아니다
 	shake_amt = 0.0
 	shake_t = 0.0
 	hitstop = 0.0
@@ -549,10 +650,12 @@ func _fx_reset() -> void:
 		cam.offset = Vector2.ZERO
 	if base_pos != Vector2.ZERO:
 		position = base_pos
+	_aging = false
 
 
 ## 연출 타이머 한 곳. 임팩트 프레임·셔터 연출 중에도 계속 돌아간다.
 func _age_fx(delta: float) -> void:
+	_aging = true
 	for fx in break_fx:
 		fx[1] += delta
 	break_fx = break_fx.filter(func(fx: Array) -> bool: return fx[1] < BREAK_FX_TIME)
@@ -589,6 +692,7 @@ func _age_fx(delta: float) -> void:
 	if banner_age >= BANNER_TIME:
 		banner_key = ""
 	floor_pop_age = minf(floor_pop_age + delta, BANNER_TIME)
+	_aging = false
 
 
 ## 화면 흔들림 한 곳. 고정 우물은 보드 노드를 base_pos 기준으로 흔들고, 무한의
@@ -615,6 +719,7 @@ func _update_shake(delta: float) -> void:
 
 ## 흔들림을 얹는다 — 겹치면 큰 쪽이 이긴다(연달아 터져도 화면이 폭주하지 않게).
 func shake(amount: float) -> void:
+	_rec_fx(["sh", amount])
 	shake_amt = minf(maxf(shake_amt, amount), SHAKE_MAX)
 
 
@@ -626,6 +731,7 @@ func _freeze(t: float) -> void:
 ## 착지·파괴 자리에서 먼지가 좌우로 퍼진다.
 func _spawn_dust(at: Vector2, n: int, power: float,
 		col := Color(1.0, 0.96, 0.86)) -> void:
+	_rec_fx(["du", at, n, power, col])
 	if dust.size() > FX_MAX:
 		return
 	for i in n:
@@ -640,6 +746,7 @@ func _spawn_dust(at: Vector2, n: int, power: float,
 
 ## 부서진 블록 파편: 제 색을 물고 사방으로 튄 뒤 중력에 진다.
 func _spawn_shards(at: Vector2, col: Color, n: int, power := 1.0) -> void:
+	_rec_fx(["sd", at, col, n, power])
 	if shards.size() > FX_MAX:
 		return
 	for i in n:
@@ -780,6 +887,27 @@ func _fit_zoom() -> float:
 func _update_endless(delta: float) -> void:
 	if not playing or cam == null:
 		return
+	_follow_cam(delta)
+	# Lava creeps up from below; it also keeps pace with the player so a
+	# fast climber can never leave it arbitrarily far behind.
+	lava_phase += delta
+	# 골드러시가 도는 동안 용암은 멎는다 — 10초짜리 숨통이자, 낮게 파고들어 금을
+	# 캘 수 있는 유일한 창이다. (낙하 속도는 건드리지 않는다: 느려지면 긴장이
+	# 죽고, 빨라지면 벌 수가 없다.)
+	if not fever_on() and not block_turn():
+		# 턴 규칙의 블록 차례에는 냥이가 못 움직이므로 용암도 기다린다.
+		lava_y -= _lava_speed() * delta
+	lava_y = minf(lava_y, player.position.y + LAVA_MAX_GAP)
+	var feet := player.position.y + Player.SIZE / 2.0
+	if feet > lava_y:
+		_kill_player()
+		return
+	_fever_step(delta, feet)
+	_track_height(feet)
+
+
+## 무한의 계단 카메라 — 냥이를 따라 오르내린다 (리플레이도 같은 함수로 따라간다).
+func _follow_cam(delta: float) -> void:
 	# Camera follows the player both ways: rises with the climb, and scrolls
 	# back down when they drop into a hole. Never sinks past the start view.
 	# The player sits at ~1/3 from the bottom of the *usable* area — portrait
@@ -798,22 +926,6 @@ func _update_endless(delta: float) -> void:
 	# 피버 동안 카메라를 살짝 당긴다 — 시야가 좁아지면 같은 속도도 더 빨라 보인다.
 	var want_zoom := view_zoom / (FEVER_ZOOM if fever_on() else 1.0)
 	cam.zoom = cam.zoom.lerp(Vector2(want_zoom, want_zoom), clampf(delta * 6.0, 0.0, 1.0))
-	# Lava creeps up from below; it also keeps pace with the player so a
-	# fast climber can never leave it arbitrarily far behind.
-	lava_phase += delta
-	# 골드러시가 도는 동안 용암은 멎는다 — 10초짜리 숨통이자, 낮게 파고들어 금을
-	# 캘 수 있는 유일한 창이다. (낙하 속도는 건드리지 않는다: 느려지면 긴장이
-	# 죽고, 빨라지면 벌 수가 없다.)
-	if not fever_on() and not block_turn():
-		# 턴 규칙의 블록 차례에는 냥이가 못 움직이므로 용암도 기다린다.
-		lava_y -= _lava_speed() * delta
-	lava_y = minf(lava_y, player.position.y + LAVA_MAX_GAP)
-	var feet := player.position.y + Player.SIZE / 2.0
-	if feet > lava_y:
-		_kill_player()
-		return
-	_fever_step(delta, feet)
-	_track_height(feet)
 
 
 ## 발 높이를 층수로 재서 이 판의 기록을 갱신한다. 새로 오른 칸만큼 점수와
@@ -2014,17 +2126,84 @@ func _classic_deal_next_level() -> void:
 	_classic_announce_level()
 
 
-# --- Replay recording -------------------------------------------------------------
+# --- Replay recording (v2) — docs/systems/replay.md ------------------------------
 
 
-func _rec_reset() -> void:
-	_rec_on = true
+## 판을 열 때 기록을 비운다. 신호(점수·층·NEXT …)도 여기서부터 받아 적는다.
+func _rec_begin() -> void:
+	_rec_on = not puppet
 	rec_frames = PackedInt32Array()
 	rec_events = []
+	rec_fx = []
+	rec_ln = PackedByteArray()
+	rec_lo = PackedInt32Array()
 	_rec_shadow = {}
 	_rec_timer = 0.0
-	if _rec_on:
-		_rec_diff()  # opening keyframe: prefilled stages start with cells set
+	_rec_banner = BANNER_TIME
+	_rec_floor_pop = BANNER_TIME
+	_rec_opening = _rec_on
+	if not _rec_on:
+		return
+	Sfx.rec_sink = _rec_sound
+	if _rec_hooked:
+		return
+	_rec_hooked = true
+	for sig: String in REC_BUS:
+		var n := 0
+		for d: Dictionary in EventBus.get_signal_list():
+			if d.name == sig:
+				n = (d.args as Array).size()
+		# 메서드 연결(bind)이라 보드가 사라지면 Godot 가 알아서 끊는다 (람다는 남아 오류를 낸다).
+		match n:
+			1:
+				EventBus.connect(sig, _rec_bus1.bind(sig))
+			2:
+				EventBus.connect(sig, _rec_bus2.bind(sig))
+			3:
+				EventBus.connect(sig, _rec_bus3.bind(sig))
+
+
+func _rec_bus1(a: Variant, sig: String) -> void:
+	_rec_bus(sig, [a])
+
+
+func _rec_bus2(a: Variant, b: Variant, sig: String) -> void:
+	_rec_bus(sig, [a, b])
+
+
+func _rec_bus3(a: Variant, b: Variant, c: Variant, sig: String) -> void:
+	_rec_bus(sig, [a, b, c])
+
+
+func _exit_tree() -> void:
+	if Sfx.rec_sink.is_valid() and Sfx.rec_sink.get_object() == self:
+		Sfx.rec_sink = Callable()
+
+
+## 기록 중인가 (재생 보드·멈춘 판·끝난 판은 받아 적지 않는다).
+func _rec_live() -> bool:
+	return _rec_on and not puppet and (playing or _rec_dying or _rec_opening)
+
+
+func _rec_fx(e: Array) -> void:
+	if _rec_live():
+		rec_fx.append([rec_frames.size() / REC_STRIDE] + e)
+
+
+func _rec_bus(sig: String, args: Array) -> void:
+	_rec_fx(["bus", sig, args.duplicate(true)])
+
+
+func _rec_sound(sound: String, pitch: float, vol_db: float) -> void:
+	if sound == "pause" or is_paused:
+		return  # 일시정지 메뉴를 여닫는 소리는 판의 소리가 아니다
+	_rec_fx(["sf", sound, pitch, vol_db])
+
+
+## 블록 연출 값이 "튄" 순간 (줄어드는 것은 재생 쪽이 똑같이 줄인다).
+func _rec_kick(key: String, old: float, v: float) -> void:
+	if not _aging and v != old:
+		_rec_fx(["kv", key, v])
 
 
 func _rec_tick(delta: float) -> void:
@@ -2034,15 +2213,65 @@ func _rec_tick(delta: float) -> void:
 	if _rec_timer < REC_STEP:
 		return
 	_rec_timer = fmod(_rec_timer, REC_STEP)
+	_rec_frame()
+
+
+static func rec_type(t: String) -> int:
+	if t == GARBAGE:
+		return 7
+	return Board.PIECES.find(t)
+
+
+static func rec_piece(i: int) -> String:
+	if i == 7:
+		return GARBAGE
+	return Board.PIECES[i] if i >= 0 and i < Board.PIECES.size() else ""
+
+
+func _ms(v: float) -> int:
+	return int(round(v * 1000.0))
+
+
+## 지금 판의 한 줄을 적는다 (그 사이에 생긴 격자 바뀜·연출은 같은 줄 번호로 먼저 들어간다).
+func _rec_frame() -> void:
+	if not _rec_on:
+		return
 	_rec_diff()
-	var pt := Board.PIECES.find(piece_type) if piece_type != "" else -1
+	_rec_scan_fx()
+	var cf := 0
+	if player:
+		cf |= RCF_FLOOR if player.on_floor else 0
+		cf |= RCF_ALIVE if player.alive else 0
+		cf |= RCF_DASH if player.dash_timer > 0.0 else 0
+		cf |= RCF_DASH_R if player.dash_dir > 0 else 0
+		cf |= RCF_VISIBLE if player.visible else 0
+		cf |= RCF_FLOAT if player.floating else 0
+		cf |= clampi(int(player.scare * 255.0), 0, 255) << 8
+		cf |= clampi(int(player.puff * 255.0), 0, 255) << 16
+	var pp := player.position if player else Vector2.ZERO
 	rec_frames.append_array(PackedInt32Array([
-		int(player.position.x), int(player.position.y),
-		pt, piece_rot, piece_pos.x, piece_pos.y, int(piece_state),
-		int(lava_y) if mode == Mode.ENDLESS else run_score,
+		int(round(pp.x)), int(round(pp.y)), cf,
+		rec_type(piece_type) if piece_type != "" else -1, piece_rot, piece_pos.x, piece_pos.y,
+		int(piece_state), piece_ore,
+		_ms(track_timer), _ms(drop_t), _ms(hover_t), _ms(land_timer),
+		int(round(lava_y)) if mode == Mode.ENDLESS else 0, run_score,
+		rec_type(next_type) if next_type != "" else -1,
+		int(shutter_phase) | (shutter_row << 4), shutter_bonus,
+		_ms(turn_tag), _ms(run_time), _ms(creep_time), combo,
+		best_height, floor_bonus, level, _ms(fever_time),
 	]))
+	rec_ln.append(mini(loose.size(), 255))
+	for i in mini(loose.size(), 255):
+		var e: Dictionary = loose[i]
+		rec_lo.append_array(PackedInt32Array([rec_type(e.t), e.r, (e.p as Vector2i).x,
+				(e.p as Vector2i).y, int(e.s), int(e.get("o", -1)), _ms(float(e.get("lt", 0.0)))]))
 	if rec_frames.size() >= REC_MAX_FRAMES * REC_STRIDE:
 		_rec_on = false  # marathon runs: stop recording, keep what we have
+
+
+## 한 칸의 기록 값: 종류(0~6 블록, 7 방해) + 금 16 + 금 간 칸 32 + 피버 암반 64.
+func _rec_cell(c: Vector2i) -> int:
+	return maxi(rec_type(str(grid[c])), 0) | (16 if ore.has(c) else 0) 			| (32 if cracked.has(c) else 0) | (64 if anchor.has(c) else 0)
 
 
 ## Grid changes land as diff events against a shadow copy — locks, clears,
@@ -2050,26 +2279,50 @@ func _rec_tick(delta: float) -> void:
 func _rec_diff() -> void:
 	var adds := PackedInt32Array()
 	var dels := PackedInt32Array()
+	var now := {}
 	for c: Vector2i in grid:
-		if not _rec_shadow.has(c) or _rec_shadow[c] != grid[c]:
-			adds.append_array(PackedInt32Array([c.x, c.y, Board.PIECES.find(grid[c])]))
+		var v := _rec_cell(c)
+		now[c] = v
+		if not _rec_shadow.has(c) or _rec_shadow[c] != v:
+			adds.append_array(PackedInt32Array([c.x, c.y, v]))
 	for c: Vector2i in _rec_shadow:
 		if not grid.has(c):
 			dels.append_array(PackedInt32Array([c.x, c.y]))
 	if adds.is_empty() and dels.is_empty():
 		return
 	rec_events.append({"f": rec_frames.size() / REC_STRIDE, "a": adds, "d": dels})
-	_rec_shadow = grid.duplicate()
+	_rec_shadow = now
+
+
+## 지난 줄 뒤로 새로 생긴 연출 항목(충격 링·줄 섬광·잔상 …)과 배너를 받아 적는다.
+## 받아 적은 항목은 끝에 표시를 하나 붙여 둔다 (그리는 쪽은 앞 칸만 읽는다).
+func _rec_scan_fx() -> void:
+	for key: String in REC_FX_ARRAYS:
+		var n: int = REC_FX_ARRAYS[key]
+		for e: Array in get(key):
+			if e.size() == n:
+				_rec_fx(["ar", key, e.duplicate(true)])
+				e.append(true)
+	if banner_age < _rec_banner:
+		_rec_fx(["bn", banner_key, banner_y, banner_age])
+	_rec_banner = banner_age
+	if floor_pop_age < _rec_floor_pop:
+		_rec_fx(["fp", floor_pop_n, floor_pop_age])
+	_rec_floor_pop = floor_pop_age
 
 
 ## Snapshot of the finished (or in-progress) recording for storage/sharing.
 func rec_export() -> Dictionary:
-	_rec_diff()
 	if rec_frames.is_empty():
 		return {}
-	return {"v": 1, "mode": int(mode), "cat": GameState.selected_cat,
-			"rows": rows, "level": level,
-			"frames": rec_frames.duplicate(), "events": rec_events.duplicate(true)}
+	_rec_diff()
+	return {"v": 2, "mode": int(mode), "cat": GameState.selected_cat,
+			"rows": rows, "level": level, "step": REC_STEP, "stride": REC_STRIDE,
+			"rules": {"simple": simple, "turn": turn, "no_float": no_float,
+				"no_fever": no_fever, "clear_floors": clear_floors},
+			"frames": Replays.pack_frames(rec_frames, REC_STRIDE), "cm": true,
+			"events": rec_events.duplicate(true), "fx": rec_fx.duplicate(true),
+			"ln": rec_ln.duplicate(), "lo": rec_lo.duplicate()}
 
 
 func _clear_lines() -> int:
@@ -2500,9 +2753,13 @@ func _kill_player() -> void:
 	if player and player.alive:
 		shake(SHAKE_MAX)
 		GameState.haptic(1.0, 0.45)
+	_rec_dying = true
 	Sfx.play("death")
 	player.die()
 	playing = false
+	if _rec_on:
+		_rec_frame()  # 마지막 줄 = 쓰러진 모습
+	_rec_dying = false
 	EventBus.game_over.emit()
 	queue_redraw()
 
@@ -2560,7 +2817,7 @@ func _lava_speed() -> float:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
-	if event.keycode == KEY_N:
+	if event.keycode == KEY_N and not puppet:
 		classic_skip_level()
 
 
