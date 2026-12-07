@@ -193,6 +193,9 @@ var hover_t := 0.0  # 블록이 머리 위에 머문 시간 (간편 규칙)
 var drop_t := 0.0  # 떨어지기로 정해진 뒤 남은 피할 시간 (0 = 아직 정해지지 않음)
 ## 모바일(세로)에서는 풍선 점프가 없다 — 공중 점프는 벽 점프뿐. main.gd가 켠다 (PC는 그대로).
 var no_float := false
+## 피버타임 없음 (2026-12-07 원더 "무한모드에 피버타임을 제거"). 모바일 규칙 판(세로·Play PC)에서
+## main.gd가 켠다 — 게이지가 차지 않으니 발동도 코인 비도 암반도 없다. PC(스팀·웹 가로)는 그대로.
+var no_fever := false
 ## 간편 규칙: 놓인 블록이 바닥(또는 쌓인 블록)에 닿을 때까지 다음 블록을 내지 않는다 —
 ## 한 번에 한 블록. 그래서 블록 하나의 박자 = 머리 위 1초 + 그 블록이 떨어지는 시간이고,
 ## 낙하 속도(_fall_interval)가 시간·높이·LEVEL로 빨라지는 만큼 박자도 줄어든다.
@@ -1508,7 +1511,7 @@ func fever_rise() -> float:
 ## 차는 길은 어디에도 없다. (피버 중 솟구쳐 오른 높이가 다음 피버를 채우면
 ## 무한 연쇄가 되므로, 발동 중에는 문이 닫혀 있는 것이 중요하다.)
 func _fever_gain(amount: float) -> void:
-	if mode != Mode.ENDLESS or not playing or fever_on() or amount <= 0.0:
+	if no_fever or mode != Mode.ENDLESS or not playing or fever_on() or amount <= 0.0:
 		return
 	fever_gauge = minf(fever_gauge + amount, FEVER_MAX)
 	EventBus.fever_changed.emit(fever_gauge / FEVER_MAX, 0.0)

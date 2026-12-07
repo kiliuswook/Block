@@ -153,8 +153,10 @@ func _ready() -> void:
 	if endless:
 		# 설명 문구는 두지 않는다 — 계기판만 남긴다 (스테이지 모드와 같은 규칙).
 		goal_label.visible = false
-		_build_fever_meter()
-		EventBus.fever_changed.connect(_on_fever)
+		# 피버타임은 모바일 규칙 판(세로·Play PC)에서 뺐다 (2026-12-07 원더) — 게이지 카드도 없다.
+		if not _phone_rules():
+			_build_fever_meter()
+			EventBus.fever_changed.connect(_on_fever)
 	height_label.pivot_offset = height_label.size / 2.0
 	milestone_label.pivot_offset = milestone_label.size / 2.0
 	if get_viewport_rect().size.y > get_viewport_rect().size.x:
@@ -186,6 +188,7 @@ func _ready() -> void:
 	board.simple = GameState.simple_rules and phone
 	board.turn = GameState.rules == GameState.RULES_TURN and phone
 	board.no_float = phone  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
+	board.no_fever = phone  # 모바일 무한: 피버타임 없음 (2026-12-07)
 	board.clear_floors = phone  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
 	_layout_portrait()  # 세로는 우물 배율까지 여기서 정한다 — 판을 열기 전에
 	_laid_vp = get_viewport_rect().size
@@ -1421,6 +1424,12 @@ func _fit_board() -> void:
 
 ## 골드러시 게이지. 가로 화면의 자리는 `_layout_stat_column()`이 큰 층수 바로
 ## 아래로 잡고, 세로 화면만 여기서 따로 배치한다(NEXT 카드 아래 왼쪽 여백).
+## 모바일 규칙 판인가 — 세로 화면 또는 PC용 Google Play Games 가로 (판을 열 때 board 플래그와 같은 기준).
+func _phone_rules() -> bool:
+	var vp := get_viewport_rect().size
+	return vp.y > vp.x or ScreenFit.landscape
+
+
 func _build_fever_meter() -> void:
 	fever_meter = FEVER_METER.new()
 	$UI.add_child(fever_meter)

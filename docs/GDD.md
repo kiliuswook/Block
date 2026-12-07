@@ -49,7 +49,7 @@
 | 필드 | 10열×20줄 밀폐 우물, 화면 고정 | 같은 폭 우물, 카메라가 고양이를 따라 위로 |
 | 목표 | LEVEL마다 목표 줄을 지워 다음 판으로. 점수 경쟁 | 최대한 높이 오르기. 층수 경쟁 |
 | 패배 | 블록에 깔림, 스택이 우물 위로 넘침, 새 블록이 스택 안에 스폰 | 용암에 발이 닿음, 깔림, 락된 칸이 화면 위 끝에 닿음 |
-| 고유 요소 | 레벨 클리어 셔터, 방해 블록 | 용암, 피버타임, 기록선, 10층 마일스톤 |
+| 고유 요소 | 레벨 클리어 셔터, 방해 블록 | 용암, 피버타임(PC만 — 모바일은 2026-12-07 제거), 기록선, 10층 마일스톤 |
 | 기록 | 최고 점수 `classic_best`, 최고 LEVEL `classic_level_best` | 최고 높이 `best_height` |
 
 ---
@@ -153,7 +153,9 @@
 
 **마라톤 크립 (두 모드 공통)**: 플레이 45초마다 속도 +1단계, 최대 +8 (`SPEED_CREEP_TIME`/`_MAX`). 무한은 낙하에만 적용되고 용암 속도에는 적용 안 됨.
 
-### 3.5 피버타임 (무한의 계단 전용)
+### 3.5 피버타임 (무한의 계단 전용 — **모바일에서는 없앴다**)
+
+> **2026-12-07 원더 "무한모드에 피버타임을 제거"**: 모바일 규칙 판(세로 화면 · PC용 Google Play Games 가로)에서는 피버타임이 없다. `main.gd`가 `board.no_fever`를 켜서 `_fever_gain()`이 게이지를 채우지 않으므로 발동·코인 비·끝 암반이 생기지 않고, 계기판 피버 게이지 카드(`fever_meter.gd`)도 만들지 않는다(왼쪽 카드는 스테이지처럼 NEXT만). 용암 곁 열기 띠(`_draw_near_heat`, 위험 경고)는 남는다. 아래 내용은 PC(스팀·웹 가로) 판에만 해당한다. 코드는 지우지 않고 남겨 두었다.
 
 상수: `escape_board.gd` `FEVER_*`. 게이지 0~100, 시간으로는 차지 않는다.
 
@@ -186,7 +188,7 @@
 
 ### 3.7 인게임 화면
 
-- 계기판: NEXT, 큰 숫자(스테이지=LEVEL, 무한=층수), TOP SCORE/BEST, SCORE, LINES(스테이지는 목표 타일 랙 `goal_meter.gd`), 피버 게이지(`fever_meter.gd`). 배치는 `main.gd` `_layout_stat_column()`(가로) / `_layout_portrait()`(세로 — [systems/mobile_layout.md](systems/mobile_layout.md)).
+- 계기판: NEXT, 큰 숫자(스테이지=LEVEL, 무한=층수), TOP SCORE/BEST, SCORE, LINES(스테이지는 목표 타일 랙 `goal_meter.gd`), 피버 게이지(`fever_meter.gd`, PC 무한만 — 모바일은 2026-12-07 제거). 배치는 `main.gd` `_layout_stat_column()`(가로) / `_layout_portrait()`(세로 — [systems/mobile_layout.md](systems/mobile_layout.md)).
 - 가로 좌하단 조작 안내 카드는 실제 키 바인딩으로 그린다.
 - 세로 화면: 화면 비율에 따라 side(좌우 계기판)·strip(맨 위 한 줄) 중 우물이 커지는 배치를 고르고, 노치·홈 바 안전 여백을 피한다. 긴 폰(1080×2400)은 한 칸이 약 59px → 81px로 커진다 (`main.gd` `_layout_portrait()`). 결과창이 뜨면 유저 Lv 카드는 위 가운데, 재화 알약은 그 아래 가운데에 선다 (`user_hud.gd` `place()`).
 - 세로 화면의 재화 알약은 Lv 카드와 같은 줄에 선다(금액이 길어 부딪치면 아랫줄, 페이지에서는 `뒤로가기` 왼쪽).
