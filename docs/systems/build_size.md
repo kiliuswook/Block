@@ -1,11 +1,11 @@
-# 빌드 용량·실행 화면 (모바일)
+# 빌드 용량 지침·실행 화면 (모바일)
 
 | 항목 | 값 |
 |---|---|
 | 최종 수정일 | 2026-12-07 |
 | 게임 버전 | 0.1.0 (Play 코드 5 · iOS 빌드 6 다음 빌드부터 적용) |
 
-앱(안드로이드·iOS)과 모바일 웹(`m/`)의 용량을 무엇이 차지하는지, 화질을 건드리지 않고 줄인 방법, 앱을 켤 때 보이는 첫 화면을 적는다. PC(가로·스팀·웹 루트) 프리셋은 바꾸지 않았다.
+앱(안드로이드·iOS)과 모바일 웹(`m/`)의 용량을 관리하는 **지침**이다. 그림·냥이·폴더를 더하거나 빌드를 올리기 전에 2절 점검을 돌린다. 앱을 켤 때 보이는 첫 화면도 여기 적는다. PC(가로·스팀·웹 루트) 프리셋은 바꾸지 않았다.
 
 ## 1. 앱을 켤 때 보이는 화면 (엔진 표시 없음)
 
@@ -19,30 +19,73 @@
 - 2026-12-07 부터 `boot_splash/image="res://mobile/icons/launch_blank.png"`(8×8 투명 PNG). iOS 실행 화면은 바탕색만 남고, 웹 `index.png` 도 투명이 된다(어차피 숨김). PC 는 `show_image=false` 라 그대로다.
 - 확인 방법: iOS 프리셋을 임시 폴더로 내보내 `cattris/Images.xcassets/SplashImage.imageset/splash@2x.png` 가 투명인지 본다.
 
-## 2. 용량 (2026-12-07 측정)
+## 2. 지침 (그림·냥이·폴더를 더할 때, 빌드 전에)
+
+빌드(스토어 업로드·`m/` 배포) 전에 두 점검이 모두 `OK` 여야 한다.
+
+```
+python tools/build_excludes.py --check   # 출시 전 냥이가 모바일 빌드에서 빠져 있는가
+python tools/image_budget.py --check     # 그림 .import 가 용량 규칙대로인가
+```
+
+어긋나면 `--check` 없이 돌려 고치고, `image_budget.py` 로 고쳤으면 Godot `--import` 를 한 번 돌린 뒤 커밋한다.
+
+| 상황 | 할 일 |
+|---|---|
+| 새 그림(png·jpg)을 넣었다 | `--import` → `python tools/image_budget.py` → 다시 `--import` |
+| 냥이를 출시한다(`LATER_CHARS` 에서 뺀다) | `python tools/build_excludes.py` (그 냥이 그림이 빌드에 다시 들어간다) |
+| 냥이를 미출시로 돌린다·새 냥이를 미출시로 넣는다 | `LATER_CHARS` 에 넣고 `python tools/build_excludes.py` |
+| 게임이 읽지 않는 큰 폴더를 만들었다(원본·시안·녹화) | 모바일 프리셋 4개의 `exclude_filter` 에 추가하거나 폴더에 `.gdignore` |
+| 영상·음악을 넣었다 | 3절 표의 크기와 비교해 알린다(영상은 지금 압축 규칙이 없다) |
+
+### 2.1 출시 전 냥이는 업로드하지 않는다 (2026-12-07 원더)
+
+- `CustomCat.LATER_CHARS`(지금 30종) 의 그림 — 완성 렌더 `shared/assets/cats/charNN_*`, 회색 `cats/gray/charNN_*`, 파츠 `cats/parts/charNN/*` — 은 모바일 프리셋(`WebMobile`·`Mobile`·`PlayStore`·`iOS`)의 `exclude_filter` 로 빌드에서 뺀다. 필터 줄은 `tools/build_excludes.py` 가 `LATER_CHARS` 를 읽어 만든다. 손으로 고치지 않는다.
+- 게임 쪽은 이미 미출시 냥이를 목록·뽑기·꾸미기 재료·대표 냥이에서 빼므로 그림이 없어도 화면에 나오지 않는다. 그림을 읽는 `CatSprite._load()` 는 파일이 없으면 null 을 돌려준다.
+- 업적 보상 냥이(`Achv` 의 `{"cat": …}`)와 대전 냥이(`GameState.BATTLE_CATS`)는 출시 냥이여야 한다. 미출시 냥이를 넣으면 그림 없이 보상이 나간다.
+- 데이터(CATS·CHARS·번역)와 원본(`리소스/`)은 그대로 두므로 출시는 `LATER_CHARS` 에서 지우고 스크립트를 돌리는 것으로 끝난다.
+
+### 2.2 그림 용량 규칙 (`tools/image_budget.py`)
+
+| 규칙 | 값 | 까닭 |
+|---|---|---|
+| 밉맵 | 모든 그림 끔 (`mipmaps/generate=false`) | 2D 선형 필터는 밉맵을 읽지 않는다. 켜 두면 용량만 ~25% 는다 |
+| 큰 그림 압축 | 원본 파일 **50 KB 이상**이면 손실 WebP, 품질 **0.9** (`compress/mode=1`, `compress/lossy_quality=0.9`) | 2배 확대로 나란히 봐도 차이가 안 보였다(냥이·뽑기 기계·물감 병·배경, 2026-12-07) |
+| 작은 그림 | 무손실 그대로 | 줄어드는 양이 적다 |
+| 대상 | `shared/assets`·`mobile/assets`·`mobile/ui`·`mobile/battle`·`core` 의 png·jpg·webp | 앱 아이콘(`mobile/icons`)·`addons/`(원더휠 로고는 밉맵을 실제로 쓴다)는 뺀다 |
+| 보류 | `shared/assets/ui/tier_1~5.png` | 다른 작업이 `.import` 를 고치는 중이라 손대지 않았다. 정리되면 스크립트의 `HOLD` 에서 지운다 |
+
+- `.import` 설정은 플랫폼마다 나눌 수 없어 PC 빌드에도 같이 적용된다(PC 는 2026-12-01 배포본에 멈춰 있어 다시 내보낼 때만 영향).
+- 화질이 문제 되는 그림이 생기면 스크립트에 예외 목록을 만들고 여기 적는다.
+
+### 2.3 게임이 읽지 않는 폴더는 빌드에서 뺀다
+
+- 모바일 프리셋 `exclude_filter`: `리소스/*`(컨셉 시트·UI 시안 원본, 약 8.3 MB), `docs/*`, 테스트·스팀·웹RTC 등. 안드로이드·iOS 는 광고 플러그인 예제·문서(`addons/admob/assets/*`, `gdscript/sample/*`, `csharp/*`, `docs/*`, `skills/*`, 약 4 MB)도 뺀다.
+- 코드가 `res://리소스/…` 나 `res://docs/…` 를 읽게 되면 이 필터를 먼저 고쳐야 한다.
+
+## 3. 용량 (2026-12-07 측정)
 
 | 빌드 | 전 | 후 | 비고 |
 |---|---|---|---|
-| 모바일 웹 `index.pck` | 70.9 MB | **51.3 MB** | 여기에 `index.wasm` 37.7 MB(엔진)가 따로 있다 |
-| iOS `cattris.pck` | 106.6 MB (12-05 빌드) | **54.1 MB** | |
+| 모바일 웹 `index.pck` | 70.9 MB | 51.3 MB(1차) → **30.4 MB**(2차) | 여기에 `index.wasm` 37.7 MB(엔진)가 따로 있다 |
+| iOS `cattris.pck` | 106.6 MB (12-05 빌드) | 54.1 MB(1차) | 2차는 웹과 같은 파일이 빠지므로 약 21 MB 더 준다(재측정 전) |
 | 안드로이드 APK 안 게임 파일(`assets/`) | 70.2 MB | **48.5 MB** | 압축 크기 |
 | 안드로이드 APK 전체(두 CPU 묶음) | 246 MB | 224 MB | 엔진 `.so` 가 arm64·x86_64 각 75 MB(압축 안 함). 플레이 스토어는 폰에 맞는 하나만 내려준다 |
 
-후 빌드의 게임 파일 구성(iOS pck 기준): 냥이 그림 11.3 MB · 회색(잠금) 냥이 6.1 MB · 영상 7.9 MB · UI 그림 9 MB · 글꼴 5.4 MB · ICU 데이터 4.8 MB · 배경음악 2.7 MB.
+2차 후 게임 파일 구성(모바일 웹 pck 30.2 MB): 영상 7.9 MB · 글꼴 5.4 MB · ICU 데이터 4.8 MB · 배경음악 2.7 MB · UI 그림 3.7 MB · 냥이 그림 2.4 MB(회색 1.3 포함) · 스크립트 0.8 MB. 이제 그림보다 영상·글꼴이 크다.
 
-### 2.1 줄인 방법 (화질·음질 변화 없음)
+### 3.1 줄여 온 기록
 
-1. **밉맵 끔** — `shared/assets/cats/**`(냥이 완성 렌더·회색·파츠)와 `shared/assets/ui/`(캡슐·물감 병·로고 조각·뽑기 기계) 753장의 `.import` 를 `mipmaps/generate=false` 로. 2D 기본 텍스처 필터(선형)는 밉맵을 읽지 않아 켜 둔 밉맵은 용량만 차지했다. 끄기 전후로 `tests/char_select_shots.tscn` 을 찍어 비교했고, 가로 화면의 냥이 그림은 픽셀까지 같았다(움직이는 배경 무늬만 다름).
+- 1차(2026-12-07): **밉맵 끔** — `shared/assets/cats/**`(냥이 완성 렌더·회색·파츠)와 `shared/assets/ui/`(캡슐·물감 병·로고 조각·뽑기 기계) 753장의 `.import` 를 `mipmaps/generate=false` 로. 2D 기본 텍스처 필터(선형)는 밉맵을 읽지 않아 켜 둔 밉맵은 용량만 차지했다. 끄기 전후로 `tests/char_select_shots.tscn` 을 찍어 비교했고, 가로 화면의 냥이 그림은 픽셀까지 같았다(움직이는 배경 무늬만 다름).
    - 남겨 둔 것: `shared/assets/ui/tier_1~5.png`(대전 등급), `addons/wonderwheel_splash/textures/*`(원더휠 로고는 `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS` 로 실제로 밉맵을 쓴다).
-   - 새 냥이 그림을 뽑은 뒤 `--import` 하면 `.import` 가 `mipmaps/generate=false` 인지 확인한다.
-2. **게임이 읽지 않는 폴더를 빌드에서 뺌** — 모바일 프리셋(`WebMobile`·`Mobile`·`PlayStore`·`iOS`)의 `exclude_filter` 에 `리소스/*`(컨셉 시트·UI 시안 원본, 약 8.3 MB), `docs/*` 추가. 안드로이드·iOS 는 광고 플러그인의 예제·문서도 뺀다: `addons/admob/assets/*`, `addons/admob/gdscript/sample/*`, `addons/admob/csharp/*`, `addons/admob/docs/*`, `addons/admob/skills/*`(약 4 MB, 예제 음악·중국어 글꼴 포함. 광고 모의 화면은 에디터에서만 쓴다).
+   - 지금은 `tools/image_budget.py` 가 이 규칙을 맞춘다(2.2절).
+- 1차: **게임이 읽지 않는 폴더를 빌드에서 뺌**(2.3절) — 모바일 프리셋(`WebMobile`·`Mobile`·`PlayStore`·`iOS`)의 `exclude_filter` 에 `리소스/*`(컨셉 시트·UI 시안 원본, 약 8.3 MB), `docs/*` 추가. 안드로이드·iOS 는 광고 플러그인의 예제·문서도 뺀다: `addons/admob/assets/*`, `addons/admob/gdscript/sample/*`, `addons/admob/csharp/*`, `addons/admob/docs/*`, `addons/admob/skills/*`(약 4 MB, 예제 음악·중국어 글꼴 포함. 광고 모의 화면은 에디터에서만 쓴다).
    - 코드가 `res://리소스/…` 나 `res://docs/…` 를 읽게 되면 이 필터를 먼저 고쳐야 한다.
+- 2차(2026-12-07): 출시 전 냥이 30종 그림을 모바일 빌드에서 뺌(2.1절, 51.3 → 39.1 MB) · 50 KB 넘는 그림 315장을 손실 WebP 0.9 로(2.2절, 39.1 → 30.4 MB).
 
-### 2.2 더 줄일 수 있는 것 (원더 결정 대기)
+### 3.2 더 줄일 수 있는 것 (원더 결정 대기)
 
 | 방법 | 예상 절감 | 손해 |
 |---|---|---|
-| 아직 출시하지 않은 냥이 30종(`CustomCat.LATER_CHARS`) 그림을 빌드에서 빼고 업데이트 때 넣기 | 냥이 그림의 약 60% | 업데이트마다 필터를 고쳐야 함, 다른 유저 대표 냥이가 미출시 냥이면 코드 그림으로 보임 |
-| 큰 그림(배경·뽑기 기계·냥이)을 손실 WebP(품질 90 안팎)로 | 그림 용량의 절반 안팎 | 미세한 화질 저하 |
 | 인트로 영상(6.5 MB) 다시 인코딩 | 2~3 MB | 영상 화질 |
 | 쓰지 않는 엔진 기능(3D 등)을 뺀 엔진 직접 빌드 | 엔진 `.so`·`wasm` 30~40% | 빌드 준비 시간이 큼 |

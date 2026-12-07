@@ -650,7 +650,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 
 | 문서 | 내용 | 상태 |
 |---|---|---|
-| [systems/build_size.md](systems/build_size.md) | 앱·모바일 웹 용량 구성과 줄인 방법(밉맵 끔·빌드 제외 폴더), 앱을 켤 때 화면(iOS 엔진 로고 제거) | 유효 (2026-12-07) |
+| [systems/build_size.md](systems/build_size.md) | **앱 용량 지침**: 출시 전 냥이 그림 빌드 제외(`build_excludes.py`)·큰 그림 손실 압축과 밉맵 끔(`image_budget.py`)·빌드 제외 폴더, 빌드 전 점검, 용량 측정, 앱을 켤 때 화면(iOS 엔진 로고 제거) | 유효 (2026-12-07) |
 | [systems/sound.md](systems/sound.md) | 배경음악·효과음 파일, 루프·합성 도구, 힉스필드 생성 기록 | 유효 (2026-12-06) |
 | [economy.md](economy.md) | 재화 경제 설계 (2026-07-24) | **대부분 폐기**. 골드 정산식만 유효 |
 | [new_cats_10.md](new_cats_10.md) | 신규 냥이 10종 컨셉·파츠 구성 | 게임 적용됨 |

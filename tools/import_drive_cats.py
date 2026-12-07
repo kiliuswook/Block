@@ -13,7 +13,7 @@
   shared/assets/cats/gray/charNN_tT.png  회청색 램프 (잠금·사망)
   .tmp_shots/drive_cats_sheet.png        점검용 한눈에 보기
 
-사용: python tools/import_drive_cats.py [번호 ...]   (끝나면 --import 후 .import의 mipmaps/generate=false 확인)
+사용: python tools/import_drive_cats.py [번호 ...]   (끝나면 --import → python tools/image_budget.py → 다시 --import)
 """
 import glob
 import os

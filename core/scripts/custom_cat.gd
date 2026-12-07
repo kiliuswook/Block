@@ -1073,6 +1073,8 @@ const CHARS: Dictionary = {
 ## 여기 있는 그림의 냥이는 캐릭터 목록·뽑기 풀·꾸미기 재료에서 빠진다. 데이터(CATS·CHARS·번역·그림)와
 ## 세이브의 키캡은 그대로 두므로, 업데이트 때 이 목록에서 지우기만 하면 다시 나온다.
 ## 순위표: docs/content/drive_cats.md "최종 선택 순위".
+## 이 목록을 고치면 python tools/build_excludes.py 를 돌린다 — 여기 있는 냥이 그림은 모바일 빌드에 넣지 않는다
+## (docs/systems/build_size.md 2.1절).
 const LATER_CHARS: Array[String] = [
 	"char07", "char09", "char12", "char14", "char15", "char16", "char18", "char19",
 	"char20", "char21", "char23", "char25", "char29", "char30", "char31", "char32",

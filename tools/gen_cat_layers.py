@@ -27,7 +27,7 @@
   python tools/gen_cat_layers.py prep            Higgsfield에 넣을 정사각 입력 → .tmp_shots/gen_in/
   python tools/gen_cat_layers.py prompts         그림마다 쓸 프롬프트 목록 (JSON)
   python tools/gen_cat_layers.py [charNN ...]    레이어 추출 (인자 없으면 전부)
-끝나면 --import 후 .import의 mipmaps/generate=false 확인(docs/systems/build_size.md).
+끝나면 --import → python tools/image_budget.py → 다시 --import(docs/systems/build_size.md).
 """
 import json
 import os
