@@ -1,0 +1,36 @@
+{
+ "date": "2026-12-07",
+ "what": "char28_part2 망토 위치 개선",
+ "result": "원본 02 CAPE 판에서 색 골라 오리기(힉스필드 결과 미사용)",
+ "align": {
+  "source": "리소스/drive_chars/28_Vampire.png",
+  "base_panel_crop": [
+   113,
+   141,
+   507,
+   605
+  ],
+  "scale": 0.548,
+  "base_to_game": [
+   89,
+   106
+  ],
+  "cape_panel_dx": 1004
+ },
+ "color_rule": "crimson r>100,g<70,b<100,r>b+30 또는 max<75 검정, game y>238·y<362, 입 칸(163<x<232, y<268) 제외, 진홍 든 덩어리만(면적>150), close 3x3, 그 뒤 1단계 앞발(paw_mask)을 파츠 위에 얹음",
+ "higgsfield_rejected": {
+  "model": "gpt_image_2_5",
+  "settings": {
+   "quality": "medium",
+   "resolution": "1k",
+   "aspect_ratio": "1:1",
+   "background": "transparent"
+  },
+  "credits": 2,
+  "jobs": [
+   "d92b5f06-bbb0-40fd-9036-e88bf692141d",
+   "2285119a-6350-47e6-9495-1cc600a608ee"
+  ],
+  "why": "리본 모양으로 바뀌고 자리가 흐름"
+ }
+}
