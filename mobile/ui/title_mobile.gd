@@ -26,6 +26,7 @@ const TAB_BATTLE := 3  # 대전 — 트로피·등급 + [대전 시작] (mobile/
 const TAB_GACHA := 4
 const TAB_KINDS: Array[String] = ["shop", "chars", "play", "battle", "gacha"]
 const BATTLE_LOBBY := preload("res://mobile/battle/battle_lobby.gd")
+const BATTLE_INFO := preload("res://mobile/battle/battle_reward_info.gd")
 const MATCHING := preload("res://mobile/battle/matching_overlay.gd")
 const BATTLE_SERVER := preload("res://mobile/battle/battle_server.gd")
 const BATTLE_REWARD := preload("res://mobile/battle/battle_reward.gd")
@@ -798,6 +799,12 @@ func _build_lobby() -> void:
 	_battle.bottom = _page_bottom()
 	_pager.slots[TAB_BATTLE].add_child(_battle)
 	_battle.start_pressed.connect(_open_matching)
+	# 보상 정보 팝업 (2026-12-07) — 다른 BM 팝업과 같은 층·같은 HUD 숨김 규칙
+	var info := BATTLE_INFO.new()
+	info.name = "BattleRewardInfo"
+	$UI.add_child(info)
+	_overlays.append(info)
+	_battle.info_pressed.connect(info.open)
 	_flow_bgs.append(_battle)
 	# 4 뽑기
 	_reparent(_gacha, _pager.slots[TAB_GACHA])

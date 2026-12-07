@@ -55,7 +55,9 @@
 
 ### 3.1 로비 `대전` 탭 (`battle_lobby.gd`, [lobby.md](lobby.md) 10절)
 
-위에서 아래로: 그림(`battle_hero.png`, 170) · `냥이 대전` · **이번 주 대전 냥이 카드**(10.4절) · **내 트로피 카드**(등급 그림(4.1절) · 등급 이름 · `트로피 1,000` · 다음 등급까지 막대 · `n판 · 1등 n번`) · 초록 **`대전 시작`** · 안내 카드 세 줄(`4명이 동시에 대전` / `줄을 지우면 공격` / `트로피 점수와 등급`) · 등급 줄(지금 등급은 크게 + 노란 테, 아래 시작 점수). 전체 960×1800(2026-12-05 묶음 사이를 넓힘, 수치는 docs/art/ui_block.md 2-2·2-3절), 화면이 낮으면 통째로 줄인다.
+위에서 아래로: 그림(`battle_hero.png`, 170) · `냥이 대전`(오른쪽에 노란 **`보상 정보`** 버튼, 아래) · **이번 주 대전 냥이 카드**(10.4절) · **내 트로피 카드**(등급 그림(4.1절) · 등급 이름 · `트로피 1,000` · 다음 등급까지 막대 · `n판 · 1등 n번`) · 초록 **`대전 시작`** · 안내 카드 세 줄(`4명이 동시에 대전` / `줄을 지우면 공격` / `트로피 점수와 등급`) · 등급 줄(지금 등급은 크게 + 노란 테, 아래 시작 점수). 전체 960×1800(2026-12-05 묶음 사이를 넓힘, 수치는 docs/art/ui_block.md 2-2·2-3절), 화면이 낮으면 통째로 줄인다.
+
+**보상 정보 버튼·팝업 (2026-12-07 원더 "'대전' 탭에 보상정보 버튼과 팝업으로 정보를 보여줘")**: 제목 줄 오른쪽 `보상 정보`(`BATTLE_RW_BTN`, `btn_yellow`, 내용 좌표 `INFO_BTN` = x 740 · y 160 · 220×72) → `mobile/battle/battle_reward_info.gd`(`bm_popup.gd` 틀 — 딤 + 흰 카드 900×1300 + ✕, 세로에서 키움). 내용: `이번 주 대전 냥이: 이름` · 판 순위 보상 세 칸(1등 2장 · 2등 1장 · 3·4등 0장, 제목에 이번 주 n/30장) · 주 끝 등급 다섯 줄(등급 그림 · 트로피 범위 · 카드 수, **지금 내 등급 줄은 노랗게 + `지금`**, 제목에 이번 주 판 수 / 10판) · 주간 랭킹 다섯 줄(순위 · 카드 · 캔) · 정산 안내 한 줄. 숫자는 `battle_reward.gd` 상수(`PLACE_CARDS`·`TIER_CARDS`·`RANK_PRIZES`)를 그대로 읽는다. 문구 `BATTLE_RW_*`. 캡처 `battle_shots` 의 `battle_reward_info@*`.
 
 자리(y, 2026-12-05 2차): 대전 냥이 카드 `CAT_Y` 312(높이 `CAT_H` 270) · 트로피 카드 `TROPHY_Y` 676 · `대전 시작` `START_Y` 994 · 안내 카드 `INFO_Y` 1216 · 등급 줄 `TIER_Y` 1582.
 
@@ -251,6 +253,7 @@ Godot 를 사람 수만큼 띄워(headless, APPDATA 격리) 서버 대신 빈 �
 | `mobile/battle/battle_result.gd` | 결과창 |
 | `mobile/battle/battle_main.gd` / `.tscn` | 대전 판 조립 |
 | `mobile/battle/battle_lobby.gd` | 로비 대전 탭 |
+| `mobile/battle/battle_reward_info.gd` | 대전 보상 정보 팝업 (3.1절) |
 | `mobile/battle/matching_overlay.gd` / `matchmaker.gd` | 매칭 대기 화면 / 자리 채우기(온라인은 서버 대기열, 오프라인은 AI) |
 | `mobile/battle/battle_online.gd` | 온라인 판 진행: 방장·시계·순위·끊김·방장 이어받기·결과 내기 |
 | `mobile/battle/battle_net.gd` | WebRTC 4인 메시 (STUN·TURN 설정) |

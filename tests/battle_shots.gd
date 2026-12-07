@@ -42,6 +42,12 @@ func _run_all() -> void:
 		i._dismiss_splash()
 		i._lobby_goto(3, false)
 		i._battle.refresh())
+	await _shot(T, "battle_reward_info", func(i: Node) -> void:
+		_week_cat(4, 7)
+		i._dismiss_splash()
+		i._lobby_goto(3, false)
+		i._battle.refresh()
+		i._battle.info_btn.pressed.emit())
 	await _shot(T, "matching", func(i: Node) -> void:
 		i._dismiss_splash()
 		i._lobby_goto(3, false)
