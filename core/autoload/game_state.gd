@@ -317,6 +317,9 @@ var nick_custom: bool = false
 var player_id: String = ""  # stable random id identifying this save on boards
 var weekly: Dictionary = {}  # this week's bests: {"week": id, "endless": n, ...}
 var weekly_claimed: int = 0  # last finished week whose prize was checked
+## 이번 시즌 최고 기록 {"season": id, "endless": n, "classic": n} — 모바일 시즌 랭킹(Ranks.season_id()).
+## 비어 있으면(시즌 이전 세이브) 시즌 1 에서는 지금까지의 최고 기록을 그대로 이어받는다.
+var season: Dictionary = {}
 ## 클라우드 세이브 판 번호 — 올릴 때마다 1씩 오르고, 서버 쪽이 더 크면 서버가
 ## 이긴다(다른 기기에서 더 논 것). `Cloud` 참고. 서버를 안 쓰면 늘 0.
 var cloud_rev: int = 0
@@ -526,6 +529,7 @@ func reset_all() -> void:
 	selected_cat = "cream"
 	weekly = {}
 	weekly_claimed = 0
+	season = {}
 	copies = {}
 	gacha_pick = []
 	gacha_can_pick = ""
@@ -561,6 +565,35 @@ func record_height(h: int) -> bool:
 	best_height = h
 	save_game()
 	Ranks.submit("endless", best_height)
+	return true
+
+
+# --- Season bests (모바일 시즌 랭킹, docs/systems/ranking.md 5절) ----------------
+
+
+func _roll_season() -> void:
+	var sid: int = Ranks.season_id()
+	if season.is_empty():
+		# 시즌 이전 세이브: 시즌 1 은 예전 누적 기록을 이어받는다.
+		var inherit := sid == 1
+		season = {"season": sid, "endless": best_height if inherit else 0,
+				"classic": classic_best if inherit else 0}
+	elif int(season.get("season", -1)) != sid:
+		season = {"season": sid, "endless": 0, "classic": 0}
+
+
+func season_value(mode_key: String) -> int:
+	_roll_season()
+	return int(season.get(mode_key, 0))
+
+
+## 판 결과를 이번 시즌 기록에 넣는다. 올랐으면 true.
+func record_season(mode_key: String, v: int) -> bool:
+	_roll_season()
+	if v <= int(season.get(mode_key, 0)):
+		return false
+	season[mode_key] = v
+	save_game()
 	return true
 
 
@@ -1486,6 +1519,7 @@ func save_dict() -> Dictionary:
 		"nick_custom": nick_custom,
 		"player_id": player_id,
 		"weekly": weekly,
+		"season": season,
 		"weekly_claimed": weekly_claimed,
 		"copies": copies,
 		"copies_v": COPIES_VERSION,
@@ -1569,6 +1603,11 @@ func load_game(path := save_path()) -> void:
 			for k in wkly:
 				weekly[str(k)] = int(wkly[k])
 		weekly_claimed = int(data.get("weekly_claimed", 0))
+		season = {}
+		var ssn: Variant = data.get("season", {})
+		if ssn is Dictionary:
+			for k in ssn:
+				season[str(k)] = int(ssn[k])
 		cloud_rev = int(data.get("cloud_rev", 0))
 		copies = {}
 		var saved: Variant = data.get("copies", null)

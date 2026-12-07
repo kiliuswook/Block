@@ -456,6 +456,8 @@ func _finish_run(wait := 0.9) -> void:
 	var endless := GameState.mode == GameState.MODE_ENDLESS
 	var classic := GameState.mode == GameState.MODE_CLASSIC
 	if endless:
+		# 시즌 기록을 먼저 — record_height 가 바로 올리는 제출이 이번 시즌 값을 읽는다.
+		var season_up := GameState.record_season("endless", height) and Ranks.seasonal()
 		var weekly_up := GameState.record_weekly("endless", height)
 		was_record = GameState.record_height(height)
 		stats = tr("HUD_STATS_ENDLESS").format(
@@ -463,20 +465,21 @@ func _finish_run(wait := 0.9) -> void:
 		stat_cols = [["HEIGHT", tr("HUD_FLOOR").format({"n": height})],
 				["BEST", tr("HUD_FLOOR").format({"n": GameState.best_height})],
 				["SCORE", UiKit.commas(GameState.score)]]
-		if was_record:
+		if was_record or season_up:  # 모바일은 시즌 최고 판이 시즌 랭킹 ▶ 리플레이다
 			Replays.save_replay("endless", board.rec_export())
-		if weekly_up and not was_record:  # record_height already submits
+		if (weekly_up or season_up) and not was_record:  # record_height already submits
 			Ranks.submit("endless", GameState.best_height)
 	elif classic:
+		var season_up := GameState.record_season("classic", GameState.score) and Ranks.seasonal()
 		var weekly_up := GameState.record_weekly("classic", GameState.score)
 		was_record = GameState.record_classic(GameState.score)
 		stats = "SCORE %d      LEVEL %d      LINES %d" \
 				% [GameState.score, board.level, board.total_lines]
 		stat_cols = [["SCORE", UiKit.commas(GameState.score)], ["LEVEL", str(board.level)],
 				["LINES", str(board.total_lines)]]
-		if was_record:
+		if was_record or season_up:
 			Replays.save_replay("classic", board.rec_export())
-		if weekly_up and not was_record:
+		if (weekly_up or season_up) and not was_record:
 			Ranks.submit("classic", GameState.classic_best)
 	else:
 		stats = "STAGE %d      SCORE %d" % [board.level, GameState.score]

@@ -30,7 +30,8 @@ const TIMEOUT := 8.0
 const PUSH_DELAY := 5.0
 ## 보드 엔트리에 실어 보낼 base64 리플레이 상한 (누적 보드 상위권만 붙는다).
 const REPLAY_MAX := 60000
-## scores.week_id 의 누적(전체 기간) 보드 표식. 주간 보드는 Ranks.week_id().
+## scores.week_id 의 예전 누적 보드 표식 = 지금은 시즌 1 보드(-1). 시즌 보드는 -(시즌 번호)
+## (`Ranks.season_board()`), 주간 보드는 Ranks.week_id(). 서버는 음수를 늘 지금 시즌으로 고쳐 쓴다.
 const ALL_TIME := -1
 ## 설정 화면에서 연결할 수 있는 로그인 수단. 어느 것을 보일지는 Platform.sign_in_providers().
 const PROVIDERS: Array[String] = ["google", "apple"]
@@ -289,7 +290,7 @@ func push_save() -> void:
 
 
 # --- 리더보드 --------------------------------------------------------------------
-# 보드 하나 = (mode, week_id) 한 쌍. 누적은 week_id = ALL_TIME(-1), 주간은 그 주차.
+# 보드 하나 = (mode, week_id) 한 쌍. 시즌은 week_id = -(시즌 번호)(시즌 1 = -1, 예전 누적), 주간은 그 주차.
 # 지난 주 보드는 밀어 옮기지 않고 그냥 그 주차 행으로 남는다 — 롤오버가 없다.
 
 
@@ -350,6 +351,20 @@ func fetch_board(mode_key: String, week: int, count: int) -> Array:
 			mode_key, week, count]
 	var res := await _api(HTTPClient.METHOD_GET, path)
 	return to_entries(res.get("data"))
+
+
+## 지금 시즌 {"id", "starts_at", "ends_at"} (unix 초) — 서버 seasons 표가 주인이라 앱 업데이트 없이
+## 기간을 바꿀 수 있다. 서버에 함수가 없거나(옛 스키마) 실패하면 {} (Ranks 가 로컬 계산으로 간다).
+func fetch_season() -> Dictionary:
+	if not await ensure_auth():
+		return {}
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/current_season", "{}")
+	var code := int(res.get("code", 0))
+	var data: Variant = res.get("data")
+	if code < 200 or code >= 300 or not (data is Dictionary):
+		return {}
+	return {"id": int(data.get("id", 0)), "starts_at": int(data.get("starts_at", 0)),
+			"ends_at": int(data.get("ends_at", 0))}
 
 
 ## 서버가 정산해 둔 지난 주 상금을 받는다 — 순위 판정은 서버가 이미 끝냈고

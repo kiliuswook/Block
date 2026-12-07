@@ -14,10 +14,10 @@
 
 ## 2. 보는 흐름
 
-1. 로비 → 랭킹 팝업 → 누적 랭킹 줄의 `▶` (`mobile/ui/title_mobile.gd`, `_rank_board.replay_pressed`)
+1. 로비 → 랭킹 팝업 → 시즌 랭킹 줄의 `▶`(2026-12-07 누적 → 시즌, [ranking.md](ranking.md) 5절) (`mobile/ui/title_mobile.gd`, `_rank_board.replay_pressed`)
 2. 기록을 받아(`Ranks.replay_for`) 업적 `리플레이 관전`을 열고, `Replays.open_in_game()`이 기록을 맡겨 두고 인게임 씬(`main_mobile.tscn`)을 연다. 모드(`GameState.mode`)는 기록의 모드로 잠깐 바꾼다.
 3. 인게임 씬은 `_ready()`에서 맡겨 둔 기록이 있으면 **리플레이 모드**로 연다: 판은 꼭두각시(`board.puppet`)라 스스로 움직이지 않고 `replay_driver.gd`가 기록대로 움직인다.
-4. `나가기`(또는 뒤로 가기 · Esc) → `Replays.close_game()`이 모드를 되돌리고 타이틀로 → **보던 랭킹 팝업(같은 모드 · 주간/누적)으로 돌아온다**(`_resume` 의 `"ranks"`).
+4. `나가기`(또는 뒤로 가기 · Esc) → `Replays.close_game()`이 모드를 되돌리고 타이틀로 → **보던 랭킹 팝업(같은 모드 · 주간/시즌)으로 돌아온다**(`_resume` 의 `"ranks"`).
 5. 불러오기에 실패하면 예전처럼 토스트 `리플레이를 불러올 수 없어요`.
 
 리플레이 중에는 **아무것도 저장·지급하지 않는다**: 결과창·보상·부활 창이 뜨지 않고(`game_over` 신호를 다시 내지 않는다), 새 기록 알림·LEVEL 최고치 저장도 건너뛴다(`main.gd` 의 `replaying` 가드). 진동도 끈다(`Sfx.live_mute`).
@@ -44,7 +44,7 @@
 | 연출 `fx` | 흔들림 · 먼지 · 파편 · 냥이 떨림 · 효과음(이름·높낮이·크기) · 계기판 신호(점수·줄·LEVEL·층·NEXT·셔터 단계·피버·금 줍기) · 이동/회전/착지 잔상 값 · 충격 링·줄 섬광·락 섬광·꼬리 자국·부숨·금 연출 · 배너 · 층 팝업 |
 | 규칙 `rules` | 간편·턴·냥이 조준(`aim`)·풍선 없음·피버 없음·층 보너스 — 재생 판을 같은 규칙으로 그린다 |
 
-저장: 모드별 최고 기록 판만 `user://replay_<mode>.dat`. 열마다 앞 줄과의 차이로 바꿔 열 순서로 늘어놓고(`Replays.pack_frames`, 대부분 0) gzip.
+저장: 모드별 최고 기록 판만 `user://replay_<mode>.dat` — 모바일(시즌 랭킹)은 **이번 시즌 최고 판**이 갱신될 때도 저장해서 시즌 보드 행의 기록과 맞춘다. 열마다 앞 줄과의 차이로 바꿔 열 순서로 늘어놓고(`Replays.pack_frames`, 대부분 0) gzip.
 
 ### 4.1 용량과 줄이기
 

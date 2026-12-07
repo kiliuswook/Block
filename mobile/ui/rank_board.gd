@@ -2,7 +2,8 @@ extends Control
 ## 모바일 랭킹 팝업 본문 (class_name 없음 — preload/new 로 쓴다). 명세: docs/systems/ranking.md
 ##
 ## 팝업은 **한 모드의 순위만** 보여 준다 — 어느 모드인지는 연 쪽(모드 카드의 `랭킹 보기`)이 정하고
-## 제목에 적힌다. 위에서부터: [주간 | 누적] 전환 → 안내 띠(초기화까지 남은 시간 · 보상 범위) →
+## 제목에 적힌다. 위에서부터: [주간 | 시즌] 전환 → 안내 띠(주간: 초기화까지 남은 시간 · 보상 범위 /
+## 시즌: 시즌 번호 · 남은 기간) →
 ## 순위 목록(줄마다 그 순위의 주간 보상) → 늘 보이는 내 순위 줄 → 닫기.
 ## 값은 전부 `Ranks`에서 읽는다. 여기는 그리기만 한다.
 
@@ -45,7 +46,7 @@ func build(sz: Vector2) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bw := sz.x
 	var bh := sz.y
-	# [주간 | 누적] 전환
+	# [주간 | 시즌] 전환 (스팀·HTTP 백엔드면 예전 누적 — Ranks.long_key())
 	_seg = Control.new()
 	_seg.size = Vector2(bw, SEG_H)
 	_seg.draw.connect(_draw_seg)
@@ -147,7 +148,7 @@ func _draw_seg() -> void:
 	UiKit.round_rect_outline(_seg, pill, UiKit.YELLOW if weekly else UiKit.RANK_BLUE,
 			int(pill.size.y / 2.0), 3, UiKit.INK)
 	for i in 2:
-		UiKit.text(_seg, tr("RANK_WEEKLY" if i == 0 else "RANK_ALLTIME"),
+		UiKit.text(_seg, tr("RANK_WEEKLY" if i == 0 else Ranks.long_key()),
 				Vector2(w / 4.0 + w / 2.0 * i, SEG_H / 2.0 + 8.0), 21,
 				UiKit.TEXT if i == on else UiKit.MUTED, true, 1, w / 2.0 - 40.0)
 
@@ -155,9 +156,16 @@ func _draw_seg() -> void:
 func _draw_info() -> void:
 	var w := _info.size.x
 	UiKit.round_rect(_info, Rect2(0.0, 0.0, w, INFO_H), WEEK_BG if weekly else ALL_BG, 14)
-	if not weekly:
+	if not weekly and not Ranks.seasonal():
 		UiKit.text(_info, tr("RANK_ALLTIME_NOTE"), Vector2(w / 2.0, INFO_H / 2.0 + 6.0), 16,
 				UiKit.MUTED, true, 1, w - 32.0)
+		return
+	if not weekly:  # 시즌: 왼쪽 `시즌 1 · 남은 기간 358일 4시간`, 오른쪽 `보상은 주간 랭킹에서`
+		var nw := UiKit.text(_info, tr("RANK_SEASON_NOTE"), Vector2(w - 16.0, INFO_H / 2.0 + 6.0),
+				15, UiKit.MUTED, true, 2, w * 0.36)
+		UiKit.text(_info, tr("RANK_SEASON_LEFT").format({"n": Ranks.season_id(),
+				"time": Ranks.season_remaining_text()}),
+				Vector2(16.0, INFO_H / 2.0 + 6.0), 17, UiKit.TEXT, true, 0, w - nw - 48.0)
 		return
 	var right := tr("RANK_REWARD_UPTO").format({"n": Ranks.CAN_RANKS})
 	var rw := UiKit.text(_info, right, Vector2(w - 16.0, INFO_H / 2.0 + 6.0), 16,
@@ -224,7 +232,7 @@ func _make_row(rank: int, e: Dictionary, mine: bool) -> Control:
 			UiKit.round_rect(row, Rect2(0.0, 0.0, w, ROW_H), bg, 18)
 		_draw_rank_no(row, Vector2(36.0, ROW_H / 2.0), rank)
 		_draw_face(row, Rect2(72.0, (ROW_H - 46.0) / 2.0, 46.0, 46.0), str(e.get("cat", "")))
-		# 오른쪽 열 — 기록, 그 아래 보상(주간) 또는 STAGE(누적 스테이지 모드)
+		# 오른쪽 열 — 기록, 그 아래 보상(주간) 또는 STAGE(시즌 스테이지 모드)
 		var right := w - 16.0
 		var stage := int(e.get("stage", 0)) if (not weekly and mode == "classic") else 0
 		var has_prize := weekly and (Ranks.weekly_gold(rank) > 0 or Ranks.weekly_cans(rank) > 0)
@@ -268,7 +276,7 @@ func _draw_mine() -> void:
 	UiKit.round_rect_outline(ci, Rect2(0.0, 0.0, w, MINE_H - 5.0), MINE_BG, 20, 3, UiKit.INK)
 	var h := MINE_H - 5.0
 	var rank := Ranks.my_rank(mode, weekly)
-	var v := GameState.weekly_value(mode) if weekly else Ranks.local_value(mode)
+	var v := Ranks.board_value(mode, weekly)
 	UiKit.text(ci, tr("RANK_MINE"), Vector2(18.0, 26.0), 14, UiKit.MUTED, true)
 	UiKit.text(ci, tr("RANK_POSITION").format({"rank": rank}) if rank > 0 else "-",
 			Vector2(18.0, 58.0), 27, UiKit.TEXT, true, 0, 92.0)

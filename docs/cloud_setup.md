@@ -58,7 +58,7 @@
 
 여러 번 실행해도 안전하게 짜 뒀다(전부 `if not exists` / `or replace`). 이게 만드는 것:
 
-- `scores` — 보드. 행 하나 = (나, 모드, 주차). **주차 `-1`이 누적 보드**고 주간은 그 주차 번호다. 지난 주 보드는 밀어 옮기지 않고 그대로 남는다
+- `scores` — 보드. 행 하나 = (나, 모드, 주차). **주차가 음수면 시즌 보드 `-(시즌 번호)`**(시즌 1 = `-1` = 예전 누적 보드, 2026-12-07)고 주간은 그 주차 번호다. 시즌 기간은 `seasons` 표 — [ranking.md](systems/ranking.md) 5절, 마이그레이션 `server/supabase/migrations/20261207_season_ranking.sql`. 지난 주 보드는 밀어 옮기지 않고 그대로 남는다
 - `saves` — 세이브 백업 한 행 (`rev`가 큰 쪽이 최신)
 - `rewards` — 주간 상금. **쓰기 정책이 없어서 정산 함수만 행을 만들 수 있다**
 - `settle_week(w)` / `claim_rewards()` — 정산 · 청구 (`week_cans(rank)` = 캔 배분표)

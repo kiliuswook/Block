@@ -2538,7 +2538,7 @@ func _build_ranks() -> void:
 	var bh := body.size.y
 	# 범위 탭 둘.
 	var tab_w := (bw - 8.0) / 2.0
-	for entry: Array in [[true, tr("RANK_WEEKLY"), 0.0], [false, tr("RANK_ALLTIME"), tab_w + 8.0]]:
+	for entry: Array in [[true, tr("RANK_WEEKLY"), 0.0], [false, tr(Ranks.long_key()), tab_w + 8.0]]:
 		var sb_btn := Button.new()
 		sb_btn.text = str(entry[1])
 		sb_btn.position = Vector2(float(entry[2]), 0.0)
@@ -2738,8 +2738,7 @@ func _refresh_rank_list() -> void:
 	for child in _rank_list.get_children():
 		child.queue_free()
 	var mine := Ranks.my_id()
-	var local_v := GameState.weekly_value(_rank_mode) if _rank_weekly \
-			else Ranks.local_value(_rank_mode)
+	var local_v := Ranks.board_value(_rank_mode, _rank_weekly)  # 시즌(모바일) / 누적(스팀)
 	var list := Ranks.entries(_rank_mode, _rank_weekly)
 	if Ranks.online() and Ranks.busy and list.is_empty():
 		_rank_status.text = tr("RANK_LOADING")

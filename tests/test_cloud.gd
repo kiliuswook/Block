@@ -51,6 +51,37 @@ func _ready() -> void:
 	# 누적 보드는 주간과 절대 겹치지 않는 표식이어야 한다.
 	fails += _chk(Cloud.ALL_TIME < 0, "누적 보드 표식이 음수가 아님")
 
+	# --- 시즌 (docs/systems/ranking.md 5절) — 마이그레이션의 시즌 1 행과 같은 값 --------
+	# 시즌 1 = 2026-12-01 00:00 KST(1796050800) ~ 2027-12-01 00:00 KST(1827586800).
+	fails += _chk(Ranks.season_start_local(1) == 1796050800,
+			"시즌 1 시작이 다름: %d" % Ranks.season_start_local(1))
+	fails += _chk(Ranks.season_start_local(2) == 1827586800,
+			"시즌 2 시작이 다름: %d" % Ranks.season_start_local(2))
+	fails += _chk(Ranks.season_at(1796050800 - 100) == 1, "시즌 1 이전이 시즌 1 이 아님")
+	fails += _chk(Ranks.season_at(1827586800 - 1) == 1 and Ranks.season_at(1827586800) == 2,
+			"시즌 경계가 어긋남")
+	# 시즌 1 보드 = 예전 누적 보드(-1) — 기존 기록이 그대로 시즌 1 이 된다.
+	Ranks.season_info = {}
+	fails += _chk(Ranks.season_board() == Cloud.ALL_TIME, "시즌 1 보드가 예전 누적(-1)이 아님")
+	# 서버가 알려 준 기간이 로컬 계산보다 앞선다 (기간을 앱 업데이트 없이 바꿀 수 있어야 한다).
+	var now := int(Time.get_unix_time_from_system())
+	Ranks.season_info = {"id": 3, "starts_at": now - 10, "ends_at": now + 86400 * 2 + 3600}
+	fails += _chk(Ranks.season_id() == 3 and Ranks.season_board() == -3, "서버 시즌을 안 씀")
+	fails += _chk(Ranks.season_end() == now + 86400 * 2 + 3600, "서버 시즌 끝을 안 씀")
+	Ranks.season_info = {"id": 3, "starts_at": now - 100, "ends_at": now - 10}
+	fails += _chk(Ranks.season_id() >= 4, "끝난 서버 시즌 뒤가 다음 시즌이 아님")
+	Ranks.season_info = {}
+	# 시즌 이전 세이브는 시즌 1 에서 지금까지의 최고 기록을 이어받고, 새 시즌이면 0부터.
+	var keep_best := GameState.best_height
+	var keep_season := GameState.season
+	GameState.best_height = 77
+	GameState.season = {}
+	fails += _chk(GameState.season_value("endless") == 77, "시즌 1 이 누적 기록을 안 이어받음")
+	GameState.season = {"season": 0, "endless": 50, "classic": 9}
+	fails += _chk(GameState.season_value("endless") == 0, "새 시즌인데 기록이 남음")
+	GameState.best_height = keep_best
+	GameState.season = keep_season
+
 	# --- 보드 행 만들기 -------------------------------------------------------
 	GameState.selected_cat = "cream"
 	GameState.nickname = "테스트냥"

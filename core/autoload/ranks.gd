@@ -50,6 +50,15 @@ const WEEKLY_CANS := [
 ## 캔 시상을 확인하려면 보드 상위 이만큼을 받아 봐야 한다 (= 100위까지).
 const CAN_RANKS := 100
 
+## 시즌 랭킹 (2026-12-07, docs/systems/ranking.md 5절) — 모바일(서버·오프라인 백엔드)의
+## 예전 "누적 랭킹"이 시즌 랭킹이 됐다. 시즌 기간의 주인은 서버 seasons 표이고
+## (`Cloud.fetch_season()`), 아래 값은 서버에 닿기 전·오프라인일 때 같은 규칙으로 계산하는 기본값이다
+## (server/supabase/migrations/20261207_season_ranking.sql 의 시즌 1 행과 같아야 한다).
+## 시즌 1 = 2026-12-01 00:00 KST 부터 SEASON_MONTHS 개월. 예전 누적 기록이 그대로 시즌 1 기록이다.
+const SEASON_ANCHOR := {"year": 2026, "month": 12}  # KST 그 달 1일 00:00
+const SEASON_MONTHS := 12
+const KST := 9 * 3600
+
 ## Offline placeholder crowd: until the backend goes live, boards are filled
 ## with these bot entries (deterministic per mode) plus the real local record.
 const MOCK_NAMES := ["츄르대장", "골골송장인", "캣타워폭격기", "우다다다", "식빵굽는냥",
@@ -60,6 +69,8 @@ const MOCK_NAMES := ["츄르대장", "골골송장인", "캣타워폭격기", "�
 const MOCK_CATS := ["cream", "black", "cheese", "sleepy", "wizard", "gray"]
 
 var board := {}  # last fetched board: mode key -> Array of entries
+## 서버가 알려 준 지금 시즌 {"id", "starts_at", "ends_at"} (unix 초). 비면 로컬 계산.
+var season_info := {}
 var busy := false
 var _submitting := false  # serializes read-modify-write submits
 
@@ -123,9 +134,79 @@ func week_id() -> int:
 	return (int(Time.get_unix_time_from_system()) - WEEK_ANCHOR) / WEEK_LEN
 
 
+## 이 백엔드의 두 번째 보드가 시즌 보드인가. 모바일 서비스(서버)와 오프라인(봇 목업)은
+## 시즌, 스팀(PC)·HTTP 프로토타입 보드는 예전 그대로 누적이다 — PC 는 보류 기간이라 손대지 않는다.
+func seasonal() -> bool:
+	var b := backend()
+	return b == Backend.SERVER or b == Backend.OFFLINE
+
+
+## 두 번째 탭 이름 번역 키 — 시즌 랭킹 / 누적 랭킹.
+func long_key() -> String:
+	return "RANK_SEASON" if seasonal() else "RANK_ALLTIME"
+
+
+## 로컬 계산: 시즌 n(1부터)이 시작하는 unix 시각 (KST 그 달 1일 00:00).
+static func season_start_local(n: int) -> int:
+	var m0: int = int(SEASON_ANCHOR.month) - 1 + (n - 1) * SEASON_MONTHS
+	var y: int = int(SEASON_ANCHOR.year) + floori(m0 / 12.0)
+	var mo: int = posmod(m0, 12) + 1
+	return int(Time.get_unix_time_from_datetime_dict({"year": y, "month": mo, "day": 1,
+			"hour": 0, "minute": 0, "second": 0})) - KST
+
+
+## 로컬 계산: 이 시각의 시즌 번호 (시즌 1 이전은 1).
+static func season_at(unix: int) -> int:
+	var n := 1
+	while season_start_local(n + 1) <= unix:
+		n += 1
+	return n
+
+
+func _now() -> int:
+	return int(Time.get_unix_time_from_system())
+
+
+## 지금 시즌 번호 (1부터). 서버가 알려 준 값이 있으면 그 기간 안에서는 그것을 쓴다.
+func season_id() -> int:
+	var now := _now()
+	if not season_info.is_empty() and now < int(season_info.get("ends_at", 0)):
+		return int(season_info.get("id", 1))
+	return maxi(season_at(now), int(season_info.get("id", 0)) + (1 if not season_info.is_empty() else 0))
+
+
+## 지금 시즌이 끝나는 unix 시각.
+func season_end() -> int:
+	var now := _now()
+	if not season_info.is_empty() and now < int(season_info.get("ends_at", 0)):
+		return int(season_info.get("ends_at"))
+	return season_start_local(season_at(now) + 1)
+
+
+## 시즌 보드의 서버 week_id 표식 = -(시즌 번호). 시즌 1 = -1 = 예전 누적 보드.
+func season_board() -> int:
+	return -season_id()
+
+
+## 서버에서 지금 시즌 기간을 받아 둔다 (랭킹을 받을 때 함께). 실패하면 로컬 계산 그대로.
+func _sync_season() -> void:
+	var info: Dictionary = await Cloud.fetch_season()
+	if int(info.get("id", 0)) >= 1 and int(info.get("ends_at", 0)) > 0:
+		season_info = info
+
+
 ## "3일 4시간" until the weekly boards reset (Monday 00:00 KST).
 func week_remaining_text() -> String:
 	var rem := WEEK_LEN - ((int(Time.get_unix_time_from_system()) - WEEK_ANCHOR) % WEEK_LEN)
+	return duration_text(rem)
+
+
+## 시즌 끝까지 남은 시간 ("358일 4시간").
+func season_remaining_text() -> String:
+	return duration_text(maxi(season_end() - _now(), 0))
+
+
+func duration_text(rem: int) -> String:
 	var d := rem / 86400
 	var h := (rem % 86400) / 3600
 	var m := (rem % 3600) / 60
@@ -144,6 +225,13 @@ func local_value(mode_key: String) -> int:
 		"classic":
 			return GameState.classic_best
 	return 0
+
+
+## 그 보드에 걸린 내 기록 — 주간 / 시즌(모바일) / 누적(PC).
+func board_value(mode_key: String, weekly := false) -> int:
+	if weekly:
+		return GameState.weekly_value(mode_key)
+	return GameState.season_value(mode_key) if seasonal() else local_value(mode_key)
 
 
 func value_text(mode_key: String, v: int) -> String:
@@ -202,14 +290,16 @@ func _submit_steam(mode_key: String, value: int) -> void:
 		await Platform.submit_score(board_name(mode_key, true), wv, details)
 
 
-## 서버 제출: 누적 보드(week_id = -1) + 이번 주 보드에 각각 upsert 한다.
-## 리플레이는 누적 보드 행에만 붙인다 (주간 행은 매주 늘어나므로 무겁게 두지 않는다).
+## 서버 제출: 시즌 보드(week_id = -(시즌 번호)) + 이번 주 보드에 각각 upsert 한다.
+## 시즌 보드에는 이번 시즌 최고 기록(`GameState.season_value`)을 올린다 — 새 시즌이면 0부터.
+## 리플레이는 시즌 보드 행에만 붙인다 (주간 행은 매주 늘어나므로 무겁게 두지 않는다).
 ## 낮은 기록으로 덮어쓰는 일은 서버 트리거가 막는다.
-func _submit_server(mode_key: String, value: int) -> void:
+func _submit_server(mode_key: String, _value: int) -> void:
 	if not LIVE_MODES.has(mode_key):
 		return
-	await Cloud.submit_score(mode_key, Cloud.ALL_TIME,
-			maxi(value, local_value(mode_key)), true)
+	var sv: int = GameState.season_value(mode_key)
+	if sv > 0:
+		await Cloud.submit_score(mode_key, season_board(), sv, true)
 	var wv: int = GameState.weekly_value(mode_key)
 	if wv > 0:
 		await Cloud.submit_score(mode_key, week_id(), wv)
@@ -352,8 +442,10 @@ func _view_server(mode_key: String, weekly: bool) -> void:
 	busy = true
 	var key := ("wk_" if weekly else "") + mode_key
 	if LIVE_MODES.has(mode_key):
+		if not weekly:
+			await _sync_season()
 		board[key] = await Cloud.fetch_board(mode_key,
-				week_id() if weekly else Cloud.ALL_TIME, STEAM_FETCH)
+				week_id() if weekly else season_board(), STEAM_FETCH)
 	else:
 		board[key] = []
 	busy = false
@@ -367,8 +459,9 @@ func _refresh_server() -> void:
 		board_loaded.emit(not board.is_empty())
 		return
 	busy = true
+	await _sync_season()
 	for m: String in LIVE_MODES:
-		board[m] = await Cloud.fetch_board(m, Cloud.ALL_TIME, STEAM_FETCH)
+		board[m] = await Cloud.fetch_board(m, season_board(), STEAM_FETCH)
 		board["wk_" + m] = await Cloud.fetch_board(m, week_id(), STEAM_FETCH)
 	busy = false
 	board_loaded.emit(true)
@@ -433,7 +526,7 @@ func refresh() -> void:
 ## merged with my real local record while the backend isn't wired up.
 func entries(mode_key: String, weekly := false) -> Array:
 	var list: Array
-	var my_v := GameState.weekly_value(mode_key) if weekly else local_value(mode_key)
+	var my_v := board_value(mode_key, weekly)
 	if online():
 		list = board.get(("wk_" if weekly else "") + mode_key, [])
 		list = list.filter(func(e: Variant) -> bool: return e is Dictionary)
