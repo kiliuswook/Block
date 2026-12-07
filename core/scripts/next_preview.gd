@@ -26,7 +26,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	UiKit.round_rect(self, Rect2(Vector2.ZERO, size), UiKit.NAVY, 16)
+	UiKit.round_rect(self, Rect2(Vector2.ZERO, size), UiKit.well_color(), 16)
 	if next_type == "":
 		return
 	var cells: Array = Board.SHAPES[next_type][0]

@@ -480,7 +480,7 @@ func _build_mode_select() -> void:
 		mask.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 		mask.draw.connect(func() -> void:
 			UiKit.round_rect(mask, Rect2(Vector2.ZERO, mask.size),
-					UiKit.NAVY if idx == _mode_sel else Color("5a5a5a"), int(30.0 * card.x / 620.0)))
+					UiKit.well_color() if idx == _mode_sel else Color("5a5a5a"), int(30.0 * card.x / 620.0)))
 		c.add_child(mask)
 		var demo: Control = MODE_DEMO.new()
 		demo.mode = mode
@@ -866,7 +866,7 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	col.size = SHOP_COL
 	col.scale = Vector2(s, s)
 	col.draw.connect(func() -> void:
-		if UiKit.jelly_on() and vh > vw and UiKit.skin() == "block":
+		if UiKit.jelly_on() and vh > vw and UiKit.rimmed():
 			# 세로 블록 스킨: 테를 열 바깥에 그린다 — 배치(_build_gacha)가 card_rim 만큼 자리를 비워 두고,
 			# 안에 그리면 뽑기 버튼 아래 두께가 테를 덮었다 (2026-12-05 UI 전체 점검)
 			col.draw_style_box(UiKit.skin_card(), Rect2(Vector2.ZERO, col.size))
@@ -2723,7 +2723,7 @@ func _build_character_page() -> void:
 	_char_body.position = body_r.position
 	_char_body.size = body_r.size
 	_char_body.draw.connect(func() -> void:
-		if UiKit.jelly_on() and vh > vw and UiKit.skin() == "block":
+		if UiKit.jelly_on() and vh > vw and UiKit.rimmed():
 			# 세로 블록 스킨: 다른 판과 같은 skin_card — 테를 본문 바깥에 둬 본문 rect 가 곧 크림 면이다
 			# (2026-12-05 2차: 테를 안에 그려 큰 그림·격자가 위·왼쪽 테에 붙고 좌우 여백이 달랐다)
 			_char_body.draw_style_box(UiKit.skin_card(), Rect2(Vector2.ZERO, _char_body.size))
@@ -3386,7 +3386,7 @@ func _draw_stage_btn(ci: Control, lvl: int) -> void:
 	var r := Rect2(Vector2.ZERO, ci.size)
 	var tile := "tile_yellow" if on else ("tile_peach" if done else "tile_gray")
 	# 세로 블록 스킨: 고른 단계는 캐릭터 카드와 같은 두꺼운 블록 테 (2026-12-05 2차, UiKit.select_rim_begin)
-	var rim_sel := on and vh > vw and UiKit.jelly_on() and UiKit.skin() == "block"
+	var rim_sel := on and vh > vw and UiKit.jelly_on() and UiKit.rimmed()
 	if rim_sel:
 		tile = "tile_peach" if done else "tile_gray"
 		UiKit.select_rim_begin(ci, r.size, 30.0)
@@ -3398,7 +3398,7 @@ func _draw_stage_btn(ci: Control, lvl: int) -> void:
 	var up := vh > vw
 	var fs := 24 if up else 18
 	# 블록 스킨: 냥이·글자·자물쇠는 타일의 안쪽 면(테·아래 두께 제외)에만 (2026-12-04 원더)
-	var block := UiKit.jelly_on() and UiKit.skin() == "block"
+	var block := UiKit.jelly_on() and UiKit.rimmed()
 	var f := UiKit.skin_face(tile, r.grow(-2.0), false, 30.0) if block else r
 	var art := Rect2(f.position.x + 6.0, f.position.y + 8.0, f.size.x - 12.0, f.size.y - fs - 24.0) \
 			if block else Rect2(8.0, 22.0, r.size.x - 16.0, r.size.y - fs - 38.0)

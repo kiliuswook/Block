@@ -2478,10 +2478,11 @@ func _draw() -> void:
 	if mode == Mode.ENDLESS and cam:
 		top = minf(0.0, cam.position.y - view_below)
 	_draw_pit_background(w, h, top)
+	var grid_col: Color = _well_skin().get("grid", Color(1, 1, 1, 0.04))
 	for x in range(1, COLS):
-		draw_line(Vector2(x * CELL, top), Vector2(x * CELL, h), Color(1, 1, 1, 0.04))
+		draw_line(Vector2(x * CELL, top), Vector2(x * CELL, h), grid_col)
 	for y in range(int(floor(top / CELL)) + 1, rows):
-		draw_line(Vector2(0, y * CELL), Vector2(w, y * CELL), Color(1, 1, 1, 0.04))
+		draw_line(Vector2(0, y * CELL), Vector2(w, y * CELL), grid_col)
 	_draw_record_line(w)
 	var show_hidden := mode == Mode.ENDLESS
 	for c in grid:
@@ -2515,6 +2516,9 @@ func _draw() -> void:
 	# 우물 테두리는 UI 키트와 같은 두꺼운 잉크 선 — 하늘 배경에 "뚫린 구덩이"로 보이게.
 	var border := UiKit.INK
 	var bw := 7.0
+	if _well_skin().has("rim"):  # 토이 스킨: 잉크 선 대신 말랑한 파란 기둥
+		border = _well_skin()["rim"]
+		bw = 16.0
 	if mode != Mode.ENDLESS:
 		# Sealed pit: 피그마 틀 — 우물 색 안쪽 여백 + 짙은 남색 둥근 테.
 		var k := 1.0 / maxf(0.01, scale.x)
@@ -2522,23 +2526,32 @@ func _draw() -> void:
 		pad.draw_center = false
 		pad.bg_color = Color(0, 0, 0, 0)
 		pad.set_border_width_all(int(ceilf(FRAME_PAD * k)))
-		pad.border_color = Color("1e2b45")
+		var well := _well_skin()
+		pad.border_color = well.get("pad", Color("1e2b45"))
 		pad.set_corner_radius_all(int(12.0 * k))
 		draw_style_box(pad, Rect2(Vector2.ZERO, Vector2(w, h)).grow(FRAME_PAD * k))
 		var rim := StyleBoxFlat.new()
 		rim.draw_center = false
 		rim.bg_color = Color(0, 0, 0, 0)
 		rim.set_border_width_all(int(ceilf(FRAME_W * k)))
-		rim.border_color = Color("121a2e")
+		rim.border_color = well.get("rim", Color("121a2e"))
 		rim.set_corner_radius_all(int(20.0 * k))
 		draw_style_box(rim, Rect2(Vector2.ZERO, Vector2(w, h)).grow(FRAME_OUT * k))
+		if well.has("rim"):  # 토이 스킨: 말랑한 테 — 윗쪽 흰 빛 한 줄
+			var hl := StyleBoxFlat.new()
+			hl.draw_center = false
+			hl.set_border_width_all(0)
+			hl.border_width_top = int(ceilf(3.0 * k))
+			hl.border_color = Color(1, 1, 1, 0.55)
+			hl.set_corner_radius_all(int(20.0 * k))
+			draw_style_box(hl, Rect2(Vector2.ZERO, Vector2(w, h)).grow(FRAME_OUT * k - 2.0 * k))
 		if turn and playing and not fever_on() and block_turn():
 			_draw_turn_rim(w, h, k)
 	else:
 		# 벽은 바닥 아래 어둠까지 이어진다 (배경을 그만큼 더 깔았다).
 		var wall_bottom := h + view_below * 2.0
-		draw_line(Vector2(-2, top), Vector2(-2, wall_bottom), border, bw)
-		draw_line(Vector2(w + 2, top), Vector2(w + 2, wall_bottom), border, bw)
+		draw_line(Vector2(-bw / 2.0 + 1.5, top), Vector2(-bw / 2.0 + 1.5, wall_bottom), border, bw)
+		draw_line(Vector2(w + bw / 2.0 - 1.5, top), Vector2(w + bw / 2.0 - 1.5, wall_bottom), border, bw)
 		# 출발 바닥은 피버가 끝날 때 깔리는 것과 같은 암반 한 줄이다 — 그 아래가
 		# 곧 용암이라 "밑에서 차오르고 있다"가 첫 화면부터 보인다.
 		for x in COLS:
@@ -2682,14 +2695,26 @@ func _draw_shutter(w: float) -> void:
 ## Pit backdrop: daylight seeps in from above, darkness pools below. In
 ## endless mode the whole pit brightens as the climb record grows, so the
 ## height record is visible as color.
+## 우물 색 (토이 스킨은 밝은 파랑 — UiKit SKINS 의 "well", 없으면 빈 사전 = 예전 남색). 모바일 그림 UI 에서만.
+func _well_skin() -> Dictionary:
+	if not UiKit.jelly_on():
+		return {}
+	return UiKit.skin_opt("well")
+
+
 func _draw_pit_background(w: float, h: float, top: float) -> void:
 	# 피그마 우물 색 #1e2b45 — 위는 그대로, 아래로 갈수록 살짝 어둡다.
-	var top_col := Color("1e2b45")
-	var bot_col := Color("131c30")
+	var well := _well_skin()
+	var top_col: Color = well.get("top", Color("1e2b45"))
+	var bot_col: Color = well.get("bot", Color("131c30"))
 	if mode == Mode.ENDLESS:
 		var t := clampf(best_height / 80.0, 0.0, 1.0)
-		top_col = top_col.lerp(Color("6a7186"), t)
-		bot_col = bot_col.lerp(Color("2a3040"), t)
+		if well.has("top"):  # 토이: 오를수록 밝은 하늘색으로
+			top_col = top_col.lerp(Color("8cc4ee"), t)
+			bot_col = bot_col.lerp(Color("6aa6dc"), t)
+		else:
+			top_col = top_col.lerp(Color("6a7186"), t)
+			bot_col = bot_col.lerp(Color("2a3040"), t)
 	if fever_on():
 		# 피버 동안은 구덩이 자체가 물든다 — 벽 기둥만으로는 6초가 시작됐는지
 		# 눈에 안 들어온다. 색이 천천히 돌고, 끝나기 직전 0.8초에 걸쳐 식는다.

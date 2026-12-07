@@ -105,14 +105,23 @@ static var _black: Font
 
 ## 피그마에서 뽑은 UI 그림 (shared/assets/ui/<name>). 없으면 null.
 static func tex(name: String) -> Texture2D:
-	if _tex_cache.has(name):
-		return _tex_cache[name]
-	var path := ASSET_DIR + name
+	# 그림 UI(모바일)면 지금 스킨 폴더에 같은 이름이 있을 때 그것을 쓴다 (토이 스킨의 아이콘·블록 등).
+	var key := name
+	if _tex_skin_on():
+		key = skin() + "/" + name
+	if _tex_cache.has(key):
+		return _tex_cache[key]
 	var t: Texture2D = null
-	if ResourceLoader.exists(path):
-		t = load(path)
-	_tex_cache[name] = t
+	if key != name and ResourceLoader.exists(skin_dir() + name):
+		t = load(skin_dir() + name)
+	elif ResourceLoader.exists(ASSET_DIR + name):
+		t = load(ASSET_DIR + name)
+	_tex_cache[key] = t
 	return t
+
+
+static func _tex_skin_on() -> bool:
+	return jelly_on()
 
 
 ## 그림을 rect 안에 비율을 지키며 가운데 맞춰 그린다.
@@ -149,10 +158,11 @@ static func draw_tex_w(ci: CanvasItem, name: String, center: Vector2, w: float,
 # 문서: docs/art/ui_jelly.md
 
 const JellyBox := preload("res://core/scripts/jelly_box.gd")
-## 그림 스킨 (2026-12-04): "block" = D안 장난감 블록(지금 쓰는 것), "jelly" = B안 말랑 젤리(보관).
-## 두 스킨은 같은 이름의 그림을 각자 폴더(`shared/assets/ui/<스킨>/`)에 둔다 — 그리는 코드는 하나다.
-## 바꾸기: SKIN_DEFAULT, 또는 실행 인자 `--skin=jelly`. 문서 docs/art/ui_block.md · ui_jelly.md
-const SKIN_DEFAULT := "block"
+## 그림 스킨: "toy" = E안 말랑 3D 토이(2026-12-07~ 지금 쓰는 것), "block" = D안 장난감 블록(보관),
+## "jelly" = B안 말랑 젤리(보관). 스킨들은 같은 이름의 그림을 각자 폴더(`shared/assets/ui/<스킨>/`)에 둔다 —
+## 그리는 코드는 하나다. 바꾸기: SKIN_DEFAULT, 또는 실행 인자 `--skin=block`.
+## 문서 docs/art/ui_toy.md · ui_block.md · ui_jelly.md
+const SKIN_DEFAULT := "toy"
 static var _skin := ""
 
 
@@ -169,6 +179,25 @@ static func skin() -> String:
 
 static func set_skin(name: String) -> void:
 	_skin = name if SKINS.has(name) else SKIN_DEFAULT
+
+
+## 우물 바닥색 — NEXT 판·모드 카드 미리보기·대전 미니 판이 같이 쓴다 (토이 스킨은 밝은 파랑, 그 밖엔 NAVY).
+static func well_color() -> Color:
+	if jelly_on():
+		var w: Dictionary = skin_opt("well")
+		if w.has("top"):
+			return w["top"]
+	return NAVY
+
+
+## 테가 두껍고 안쪽 면이 따로 있는 스킨(블록·토이) — 카드 테를 rect 바깥으로 내밀고, 글자는 안쪽 면에만.
+static func rimmed() -> bool:
+	return skin() == "block" or skin() == "toy"
+
+
+## 지금 스킨의 안쪽 면 표 (BLOCK_FACE / TOY_FACE).
+static func face_table() -> Dictionary:
+	return TOY_FACE if skin() == "toy" else BLOCK_FACE
 
 
 static func skin_dir() -> String:
@@ -192,6 +221,7 @@ const SKINS := {
 		"tab_text_on_tile": Color("2d2d2d"),
 		"hud_card": "tile_blue", "pill_gold": "btn_white", "pill_can": "btn_white",
 		"plus_circle": "circle_pink", "plus_ink": Color.WHITE, "gear": "circle_blue",
+		"block_hi": true, "pad_ink": Color("2c1b17"), "well": {},
 	},
 	"block": {
 		"margins": BLOCK_MARGINS,
@@ -202,6 +232,21 @@ const SKINS := {
 		"tab_text_on_tile": Color.WHITE,
 		"hud_card": "btn_yellow", "pill_gold": "btn_blue", "pill_can": "btn_red",
 		"plus_circle": "circle_white", "plus_ink": Color("2c1b17"), "gear": "btn_green",
+	},
+	# E안 말랑 3D 토이 (2026-12-07): 잉크 외곽선 없는 부드러운 비닐 장난감 — 라벤더 탭 · 노란 테 크림 카드.
+	"toy": {
+		"margins": TOY_MARGINS,
+		"topbar": false, "tab_fill": Color("fbe8ef", 0.0), "deck_fill": Color("8ec3ee"),
+		"tab_tiles": ["btn_lilac", "btn_lilac", "btn_lilac", "btn_lilac", "btn_lilac"],
+		"tab_active": "btn_yellow", "tab_off": "btn_white", "tab_off_mod": Color.WHITE,
+		"tab_off_text": Color("5b4636"), "card_tiles": ["tile_pink", "tile_blue"], "studs": false,
+		"tab_text_on_tile": Color("4a3d6e"),
+		"hud_card": "btn_yellow", "pill_gold": "btn_blue", "pill_can": "btn_red",
+		"plus_circle": "circle_white", "plus_ink": Color("3d7fd8"), "gear": "btn_green",
+		"block_hi": false, "pad_ink": Color("3f7fd0"),
+		# 우물 (escape_board): 위·아래 바닥색, 안쪽 여백 띠, 바깥 테, 칸 줄
+		"well": {"top": Color("5d93cf"), "bot": Color("4b7fbe"), "pad": Color("a8d4f6"),
+				"rim": Color("86bdec"), "grid": Color(1, 1, 1, 0.10)},
 	},
 }
 ## 블록 스킨 그림 여백 + 돌기 색 (tools/block_ui.py 가 찍는 값). 돌기가 붙는 그림만 5번째 칸에 색.
@@ -227,6 +272,40 @@ const BLOCK_MARGINS := {
 	"tabbar_glass": [43, 40, 43, 40],
 	"bar_track": [24, 20, 24, 20],
 	"bar_fill": [24, 20, 24, 20],
+}
+## 토이 스킨 그림 여백 (tools/toy_ui.py 가 찍는 값 — shared/assets/ui/toy/toy_margins.txt).
+const TOY_MARGINS := {
+	"btn_green": [64, 54, 64, 59],
+	"btn_yellow": [64, 54, 64, 59],
+	"btn_pink": [64, 54, 64, 59],
+	"btn_blue": [64, 54, 64, 59],
+	"btn_white": [64, 54, 64, 59],
+	"btn_gray": [64, 54, 64, 59],
+	"btn_red": [64, 54, 64, 59],
+	"btn_lilac": [64, 54, 64, 59],
+	"field_cream": [64, 54, 64, 59],
+	"glass_panel": [53, 77, 53, 51],
+	"tile_pink": [52, 52, 52, 56],
+	"tile_blue": [52, 52, 52, 56],
+	"tile_green": [52, 52, 52, 56],
+	"tile_peach": [52, 52, 52, 56],
+	"tile_yellow": [34, 34, 34, 35],
+	"tile_gray": [52, 52, 52, 56],
+	"circle_white": [93, 96, 93, 96],
+	"circle_blue": [93, 96, 93, 96],
+	"circle_pink": [92, 96, 92, 96],
+	"tabbar_glass": [48, 42, 48, 42],
+	"bar_track": [24, 20, 24, 20],
+	"bar_fill": [24, 20, 24, 20],
+}
+## 토이 스킨 그림의 안쪽 면 [왼, 위, 오, 아래] 텍스처 px (tools/toy_ui.py 가 잰 값).
+const TOY_FACE := {
+	"btn": [14, 10, 14, 20],
+	"glass_panel": [39, 63, 39, 37],
+	"tile": [16, 14, 16, 26],
+	"tile_yellow": [20, 20, 20, 21],
+	"circle": [24, 20, 24, 34],
+	"tabbar_glass": [16, 12, 16, 18],
 }
 ## 블록 스킨 그림의 "안쪽 면" — 외곽선·옆 테·아래 두께(입술)를 뺀, 글자·아이콘이 앉아도 되는 자리.
 ## [왼, 위, 오, 아래] 텍스처 px (그림 가운데 줄·열의 밝기로 잰 값, 2026-12-04). skin_face() 가 화면 px 로 바꾼다.
@@ -256,8 +335,10 @@ const JELLY_MARGINS := {
 
 ## 로비 배경 그림(무지개 빛 하늘 + 발바닥)을 화면을 덮게 그린다. 그림이 없으면 거짓.
 ## part 를 주면(화면 좌표) 화면 전체에 깔았을 때 그 칸에 해당하는 조각만 (0,0)부터 그린다.
-static func jelly_backdrop(ci: CanvasItem, size: Vector2, part := Rect2()) -> bool:
-	var t := tex_path(skin_dir() + "bg_lobby.jpg")
+static func jelly_backdrop(ci: CanvasItem, size: Vector2, part := Rect2(), bg := "bg_lobby") -> bool:
+	var t := tex_path(skin_dir() + bg + ".jpg")
+	if t == null and bg != "bg_lobby":  # 인게임 배경(bg_game)이 없는 스킨은 로비 배경
+		t = tex_path(skin_dir() + "bg_lobby.jpg")
 	if t == null:
 		return false
 	var ts := t.get_size()
@@ -315,12 +396,15 @@ static func progress_bar(ci: CanvasItem, r: Rect2, ratio: float, col: Color, tra
 ## 끄면(테스트·전후 비교 캡처) 모바일에서도 예전 도형으로 그린다.
 static var jelly_enabled := true
 static var _jelly_arg := -1
+static var _nojelly_arg := -1
 
 
 static func jelly_on() -> bool:
 	if not jelly_enabled:
 		return false
-	if OS.get_cmdline_user_args().has("--no-jelly"):  # 전후 비교·원인 가르기용
+	if _nojelly_arg < 0:  # 전후 비교·원인 가르기용 (그림마다 불려서 한 번만 읽는다)
+		_nojelly_arg = 1 if OS.get_cmdline_user_args().has("--no-jelly") else 0
+	if _nojelly_arg == 1:
 		return false
 	if OS.has_feature("mobile"):
 		return true
@@ -374,15 +458,15 @@ static func jelly_box(name: String, fit_height := true, corner := 40.0, bevel :=
 		key = "circle"
 	elif name.begins_with("tile_") and name != "tile_yellow":
 		key = "tile"
-	if BLOCK_FACE.has(key) and skin() == "block":
-		sb.face_px = PackedFloat32Array(BLOCK_FACE[key])
+	if face_table().has(key) and rimmed():
+		sb.face_px = PackedFloat32Array(face_table()[key])
 	return sb
 
 
 ## 그림 스킨 판을 rect 에 그렸을 때 글자·아이콘이 앉아도 되는 안쪽 면(화면 좌표).
 ## jelly_box()/draw_jelly() 와 같은 인자를 주면 같은 배율로 계산한다. 블록 스킨이 아니면 rect 그대로.
 static func skin_face(name: String, rect: Rect2, fit_height := true, corner := 40.0, bevel := 0.0) -> Rect2:
-	if not jelly_on() or skin() != "block":
+	if not jelly_on() or not rimmed():
 		return rect
 	var key := name
 	if name.begins_with("btn_") or name == "field_cream":
@@ -391,7 +475,7 @@ static func skin_face(name: String, rect: Rect2, fit_height := true, corner := 4
 		key = "circle"
 	elif name.begins_with("tile_") and name != "tile_yellow":
 		key = "tile"
-	var f: Array = BLOCK_FACE.get(key, [])
+	var f: Array = face_table().get(key, [])
 	var t := tex_path(skin_dir() + name + ".png")
 	if f.is_empty() or t == null:
 		return rect
@@ -765,8 +849,8 @@ static func backdrop_shift() -> float:
 
 
 static func paint_backdrop(ci: CanvasItem, size: Vector2, _seed_off: int = 0,
-		flow := false) -> void:
-	if jelly_on() and jelly_backdrop(ci, size):
+		flow := false, bg := "bg_lobby") -> void:
+	if jelly_on() and jelly_backdrop(ci, size, Rect2(), bg):
 		return
 	ci.draw_rect(Rect2(Vector2.ZERO, size), SKY)
 	var shift := backdrop_shift() if flow else 0.0
@@ -836,12 +920,12 @@ const CARD_AIR := [16, 30, 16, 12]
 static func _card_outset() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for i in 4:
-		out.append(float(BLOCK_FACE["glass_panel"][i]) + float(CARD_AIR[i]))
+		out.append(float(face_table()["glass_panel"][i]) + float(CARD_AIR[i]))
 	return out
 
 
 static func skin_card(radius: int = 24) -> StyleBox:
-	if skin() == "block":
+	if rimmed():
 		var jb = jelly_box("glass_panel", false, SKIN_CARD_CORNER)
 		jb.outset = _card_outset()
 		return jb
@@ -853,9 +937,9 @@ static func skin_card(radius: int = 24) -> StyleBox:
 ## 블록 스킨이 아니거나 그림 UI 가 꺼져 있으면 전부 0 — 카드를 나란히·화면 끝에 둘 때 이만큼 더 띄운다
 ## (2026-12-05 겹침 정리). 아주 작은 카드는 그림이 줄어 실제 테가 조금 더 얇다.
 static func card_rim() -> PackedFloat32Array:
-	if skin() != "block" or not jelly_on():
+	if not rimmed() or not jelly_on():
 		return PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
-	var k := SKIN_CARD_CORNER / float(BLOCK_MARGINS["glass_panel"][0])
+	var k := SKIN_CARD_CORNER / float((skin_opt("margins") as Dictionary)["glass_panel"][0])
 	var out := PackedFloat32Array()
 	for v in _card_outset():
 		out.append(v * k)
@@ -872,7 +956,7 @@ static func select_rim_begin(ci: CanvasItem, size: Vector2, radius := 30.0, col 
 	var t := clampf(size.x * 0.045, 6.0, 11.0)  # 띠 굵기
 	var b := t * 0.8  # 아래 두께
 	var outer := Rect2(Vector2.ZERO, size)
-	round_rect(ci, outer, INK, int(radius + t))
+	round_rect(ci, outer, deep.darkened(0.15) if skin() == "toy" and jelly_on() else INK, int(radius + t))  # 토이: 잉크 없이
 	round_rect(ci, Rect2(outer.position + Vector2(3.0, 3.0), outer.size - Vector2(6.0, 6.0)), deep,
 			int(radius + t - 3.0))
 	round_rect(ci, Rect2(outer.position + Vector2(3.0, 3.0), outer.size - Vector2(6.0, 6.0 + b)), col,
@@ -999,6 +1083,8 @@ static func art_block(ci: CanvasItem, r: Rect2, col: Color) -> bool:
 	if t == null:
 		return false
 	ci.draw_texture_rect(t, r, false, Color(col.r * 1.1, col.g * 1.1, col.b * 1.1, col.a))
+	if not skin_opt("block_hi"):
+		return true
 	var hi := tex("art_block_hi.png")
 	if hi != null:
 		ci.draw_texture_rect(hi, r, false, Color(1, 1, 1, col.a))

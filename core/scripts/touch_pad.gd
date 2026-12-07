@@ -185,7 +185,7 @@ func _draw() -> void:
 	for dir: int in [-1, 1]:
 		var k := TouchFx.spring(_t_kick[dir])
 		var c := Vector2(w / 2.0 + dir * (w * 0.25 + h * ARROW_KICK * k), h / 2.0)
-		var col := UiKit.INK
+		var col: Color = UiKit.skin_opt("pad_ink") if jelly else UiKit.INK  # 토이 스킨은 파란 화살표
 		var sz := s * (1.0 + 0.18 * k)
 		var tri := PackedVector2Array([c + Vector2(dir * sz, 0.0), c + Vector2(-dir * sz * 0.7, -sz * 0.9),
 				c + Vector2(-dir * sz * 0.7, sz * 0.9)])

@@ -633,7 +633,7 @@ func _draw() -> void:
 ## 무한의 계단 — 오를수록 구덩이가 조금씩 밝아진다.
 func _draw_sky() -> void:
 	var lift := clampf(-_cam / 80.0, 0.0, 0.35)
-	var base := UiKit.NAVY if on else Color("5a5a5a")
+	var base := UiKit.well_color() if on else Color("5a5a5a")
 	draw_rect(Rect2(Vector2.ZERO, size), base.lerp(Color("6f8fd8"), lift))
 
 

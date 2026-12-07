@@ -70,7 +70,7 @@ func _draw() -> void:
 	UiKit.round_rect_outline(self, r, UiKit.WHITE, 18, bw, border)
 	_draw_head()
 	var w := well_rect()
-	UiKit.round_rect(self, w, UiKit.NAVY, 10)
+	UiKit.round_rect(self, w, UiKit.well_color(), 10)
 	var cell := _cell()
 	var top := 0.0
 	# 격자

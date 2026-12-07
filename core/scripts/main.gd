@@ -584,7 +584,7 @@ func _build_backdrop() -> void:
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_backdrop = c
 	c.size = get_viewport_rect().size
-	c.draw.connect(func() -> void: UiKit.paint_backdrop(c, c.size, 41))
+	c.draw.connect(func() -> void: UiKit.paint_backdrop(c, c.size, 41, false, "bg_game"))
 	sky.add_child(c)
 	add_child(sky)
 

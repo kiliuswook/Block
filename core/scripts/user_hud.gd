@@ -232,7 +232,7 @@ func _layout() -> void:
 
 ## 블록 스킨인가 (알약 안쪽 면 맞춤을 쓴다).
 static func _block() -> bool:
-	return UiKit.jelly_on() and UiKit.skin() == "block"
+	return UiKit.jelly_on() and UiKit.rimmed()
 
 
 ## 알약 안쪽 면 — 블록 스킨이면 테·아래 두께를 뺀 면, 아니면 알약 전체.

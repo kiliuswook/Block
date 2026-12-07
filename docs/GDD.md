@@ -660,10 +660,11 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | [steam_setup.md](steam_setup.md) | 스팀 파트너 사이트 작업 체크리스트, 업적 등록표 | 유효 (일부 수치 어긋남, §10) |
 | [cloud_setup.md](cloud_setup.md) | Supabase 세팅 체크리스트, 서버가 맡는 범위 | 유효 |
 | [figma_questions.md](figma_questions.md) | 피그마 UI 적용 중 기획 확인 필요 항목 | 유효 (미결) |
-| [art/ui_block.md](art/ui_block.md) | 모바일 UI 블록 스킨(D안, 지금 스킨): 스킨 고르기·돌기(코드 원통, 12-04 2차)·내용은 안쪽 면에만(skin_face·판 테 바깥으로)·그림 목록·생성 기록 | 유효 (2026-12-04) |
+| [art/ui_toy.md](art/ui_toy.md) | 모바일 UI 말랑 토이 스킨(E안, 지금 스킨): 스킨 값·그림 목록·toy_ui.py 다시 만들기·생성 기록·남은 일 | 유효 (2026-12-07) |
+| [art/ui_block.md](art/ui_block.md) | 모바일 UI 블록 스킨(D안, 12-07부터 보관 `--skin=block`): 스킨 고르기·돌기(코드 원통, 12-04 2차)·내용은 안쪽 면에만(skin_face·판 테 바깥으로)·그림 목록·생성 기록 | 보관 (`--skin=block`, 2026-12-07) |
 | [art/ui_jelly.md](art/ui_jelly.md) | 모바일 UI 젤리 스킨(B안): 적용 자리·그림 목록·생성 기록 | 보관 (`--skin=jelly`, 2026-12-04) |
 | [art/ui_style_mockups.md](art/ui_style_mockups.md) | UI 아트 스타일 시안 4안 | D안 적용(B안 보관) |
-| [art/art_renewal_20261207.md](art/art_renewal_20261207.md) | 아트 컨셉 리뉴얼 시안 4안 (E 3D 토이 · F 네온 아케이드 · G 수채 그림책 · H 모던 플랫) + E안 전체 화면 19장 | E안 선택(12-07), 적용 전 |
+| [art/art_renewal_20261207.md](art/art_renewal_20261207.md) | 아트 컨셉 리뉴얼 시안 4안 (E 3D 토이 · F 네온 아케이드 · G 수채 그림책 · H 모던 플랫) + E안 전체 화면 19장 | E안 선택·적용(12-07, [art/ui_toy.md](art/ui_toy.md)) |
 | [ui_audit.md](ui_audit.md) | UI/UX 점검 결과(2026-10-09): 수정한 버그, 버그 후보, 일관성, UX·연출 제안 | 유효 (제안은 선택 대기) |
 | [my_tasks.md](my_tasks.md) | 사용자가 외부 사이트에서 할 일 | 유효 |
 | [../CLAUDE.md](../CLAUDE.md) | 개발 지침 겸 구현 설명 (모드·플랫폼 분리·UI 상세) | 유효 (일부 낡은 서술, §10) |

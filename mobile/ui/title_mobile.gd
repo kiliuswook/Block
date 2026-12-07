@@ -693,7 +693,7 @@ func _build_corner_buttons() -> void:
 	gear.draw.connect(func() -> void:
 		var dy := 4.0 if _gear_btn.is_pressed() else 0.0
 		var ir := Rect2(18.0, 18.0 + dy, GEAR_SIZE - 36.0, GEAR_SIZE - 36.0)
-		if UiKit.jelly_on() and UiKit.skin() == "block":
+		if UiKit.jelly_on() and UiKit.rimmed():
 			# 블록: 톱니를 면(아래 두께 제외) 가운데에 여백을 두고 앉힌다 (2026-12-06 원더: 상하좌우 여백 넉넉히)
 			var f := UiKit.skin_face(UiKit.skin_opt("gear"), Rect2(Vector2.ZERO, _gear_btn.size))
 			var d := minf(f.size.x, f.size.y) - GEAR_PAD * 2.0
