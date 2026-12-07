@@ -4,7 +4,7 @@
 |---|---|
 | 최종 수정일 | 2026-12-07 |
 | 게임 버전 | 0.1.0 |
-| 상태 | 시안만 만듦, **원더 선택 대기** (게임에는 아직 아무것도 바뀌지 않음, 지금 스킨은 계속 D안 [ui_block.md](ui_block.md)) |
+| 상태 | **원더가 E안 '말랑 3D 토이'를 고름**(12-07) → E 전체 화면 시안 19장 만듦(아래 절). 게임에는 아직 아무것도 바뀌지 않음, 지금 스킨은 계속 D안 [ui_block.md](ui_block.md) |
 | 대상 | 게임 전체 화풍 (UI·배경·블록·냥이 톤), 모바일 세로 |
 | 시안 보드 | https://claude.ai/artifact/YFSA77BsADJ2iAyLevexkP (디자인 캔버스, 지금 화면 + 4안) |
 | 원본 파일 | `E:\WonderWheel\Games\CatTris\art_src\art_renewal_20261207\` (`<안>_<lobby\|ingame\|keyart>.png` 1520×2688, 보드용 jpg는 `page/`, 보드 소스는 `canvas/`) |
@@ -28,6 +28,22 @@
 - 12장 × 2.25 크레딧 = 27 크레딧 (생성 전 1,401.91 → 생성 후 1,374.91)
 - job id: E ae2330f5 · f8d30a1a · b610096a / F 0cce79a3 · 02001e9f · 8fc67581 / G 68b36a78 · 632499af · 81b45550 / H 19e2e0f7 · b0ae67a4 · 134a542e (로비·인게임·키아트 순)
 - 알려진 문제: AI 가 글자를 다시 그려 일부 문구가 틀렸다(예: G 로비 '이벤트 종료'). 방향 확인용이다
+
+## E안 전체 화면 시안 (2026-12-07)
+
+원더가 E안을 골라 게임의 주요 화면 19개를 E 화풍으로 그렸다. 보드의 'E 전체 화면' 페이지에 네 묶음(로비 탭 · 대전과 페이지 · 인게임 · 팝업)으로 있다.
+
+| 묶음 | 화면 |
+|---|---|
+| 로비 탭 | 스플래시, 플레이 탭, 캐릭터 탭, 뽑기 탭, 상점 탭 |
+| 대전과 페이지 | 대전 탭, 모드 선택, 랭킹, 업적, 설정 |
+| 인게임 | 스테이지 모드, 무한의 계단, 피버타임, 대전 플레이, 일시정지 |
+| 팝업 | 뽑기 결과, 단계 해금, 결과창, 레벨 업 |
+
+- 원본 `art_src\art_renewal_20261207\E_full\NN_<화면>.png`(1520×2688), 입력 캡처 `art_src\art_renewal_20261207\now\<화면>@1080x2400.png`(오늘 빌드, `tests/mobile_shots.tscn -- --sizes=1080x2400 --out=...`, 저장은 임시 APPDATA)
+- 설정: `gpt_image_2_5`, high, 2k, 9:16. 참조 = 그 화면의 지금 캡처 + 스타일 기준 그림(로비·페이지·팝업은 E 대전 로비 job ae2330f5, 인게임은 E 인게임 job f8d30a1a)
+- 프롬프트: "Redesign this mobile game screen … Keep the same layout … Screen: <화면 설명>. Match the second reference's art style exactly: soft 3D rendered vinyl toy / claymation …" — 화면별 설명과 전문은 `art_src\art_renewal_20261207\now\E_full_requests.json`(한글은 생성 때 그대로 넣음)
+- 새로 만든 17장 × 2.25 = 38.25 크레딧(대전 탭·무한의 계단은 앞서 만든 E 시안을 그대로 씀). 잔량 1,374.91 → 1,336.66
 
 ## 다음 단계 (원더가 고른 뒤)
 
