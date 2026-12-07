@@ -62,6 +62,10 @@ var web_returned := false
 ## 설정 화면이 한 번 띄우고 지우는 결과 ("linked"/"switched"/"error"/...).
 var notice := ""
 var _pending_cred := {}  # 네이티브: 전환을 확정하면 다시 쓸 id_token 묶음
+## 서버 시계 - 기기 시계(초). 서버 응답의 Date 머리글로 잰다 — 하루 플레이 횟수가
+## 기기 시계를 앞당겨 되살아나지 않게 Bm.play_today()가 쓴다 (docs/systems/play_limit.md).
+var server_offset := 0
+var server_known := false
 
 
 func _ready() -> void:
@@ -700,7 +704,35 @@ func _http(method: HTTPClient.Method, url: String, body: String,
 	req.queue_free()
 	if int(result[0]) != HTTPRequest.RESULT_SUCCESS:
 		return {"code": 0, "data": null}
+	_note_server_time(result[2])
 	var text := (result[3] as PackedByteArray).get_string_from_utf8()
 	# 204(내용 없음) 같은 빈 응답은 JSON으로 읽지 않는다 — 엔진이 오류 줄을 찍는다.
 	var data: Variant = null if text.strip_edges() == "" else JSON.parse_string(text)
 	return {"code": int(result[1]), "data": data}
+
+
+## 응답 머리글의 Date 로 서버 시계를 잰다 (웹은 CORS 때문에 안 보일 수 있다 — 그러면 기기 시계).
+func _note_server_time(headers: Variant) -> void:
+	if not headers is PackedStringArray:
+		return
+	for h: String in headers:
+		if h.to_lower().begins_with("date:"):
+			var t := parse_http_date(h.substr(5).strip_edges())
+			if t > 0:
+				server_offset = t - int(Time.get_unix_time_from_system())
+				server_known = true
+			return
+
+
+## "Sun, 07 Dec 2026 08:47:18 GMT" → 유닉스 초 (못 읽으면 0).
+static func parse_http_date(s: String) -> int:
+	const MONTHS := ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+	var p := s.split(" ", false)
+	if p.size() < 5:
+		return 0
+	var mon := MONTHS.find(p[2].to_lower().substr(0, 3)) + 1
+	var hms := p[4].split(":")
+	if mon <= 0 or hms.size() != 3 or not p[1].is_valid_int() or not p[3].is_valid_int():
+		return 0
+	return int(Time.get_unix_time_from_datetime_dict({"year": int(p[3]), "month": mon,
+			"day": int(p[1]), "hour": int(hms[0]), "minute": int(hms[1]), "second": int(hms[2])}))

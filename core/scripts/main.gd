@@ -1035,6 +1035,11 @@ func _restart() -> void:
 	if replaying:
 		replay_driver.restart()
 		return
+	# 하루 플레이 횟수 (docs/systems/play_limit.md): 다 썼으면 타이틀로 — 타이틀이 충전 창을 연다.
+	if not Bm.use_play(GameState.mode):
+		Bm.out_mode = GameState.mode
+		_to_title()
+		return
 	_settle_if_pending()
 	death_popup.close()
 	pause_label.visible = false

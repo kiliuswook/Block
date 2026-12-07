@@ -335,6 +335,9 @@ var vip_until: String = ""  # 이용 마지막 날 (로컬 날짜, 이 날까지
 var vip_buys: int = 0  # VIP를 산 횟수 — 0이면 첫 결제 50% 할인
 var free_gacha_at: int = 0  # 마지막 무료 뽑기 시각 (유닉스 초) — 다음 무료 뽑기는 30분 뒤 (Bm.free_gacha_wait)
 var ad_counts: Dictionary = {}  # 오늘 받은 광고 보상 {"day": "2026-12-01", "<자리 id>": n}
+## 하루 플레이 횟수 (스테이지·무한) — {"day", "classic", "endless", "classic_ad", "endless_ad"}.
+## 판정은 Bm.play_ok(). 게임 초기화(reset_all)로 지우지 않는다 — 초기화로 횟수를 되돌리지 못하게.
+var play_counts: Dictionary = {}
 var iap_first: Array = []  # 첫 구매 보너스를 이미 받은 캔 팩 sku
 var iap_orders: Array = []  # 스토어 결제 기록 [{sku, order, token, at}] — 서버 대조·고객 지원용 (mobile/play_billing.gd)
 var starter_bought: bool = false
@@ -476,6 +479,26 @@ func reset() -> void:
 ## Full progress wipe (설정 > 게임 초기화): records, wallet, unlocked cats,
 ## collected cats, custom cat, weekly bests.
 ## Keeps the volume settings, language, nickname and player_id (same identity).
+## 하루 플레이 횟수 합치기 — 클라우드에서 받은 세이브가 오늘 쓴 횟수를 지우지 않게.
+## 더 늦은 날의 것을 쓰고, 같은 날이면 칸마다 큰 값.
+static func merge_play_counts(mine: Dictionary, other: Variant) -> Dictionary:
+	if not other is Dictionary:
+		return mine
+	var od := str((other as Dictionary).get("day", ""))
+	var md := str(mine.get("day", ""))
+	if od == "" or od < md:
+		return mine
+	var out := {"day": od}
+	for k: Variant in (other as Dictionary):
+		if str(k) != "day":
+			out[str(k)] = int((other as Dictionary)[k])
+	if od == md:
+		for k: Variant in mine:
+			if str(k) != "day":
+				out[str(k)] = maxi(int(out.get(str(k), 0)), int(mine[k]))
+	return out
+
+
 func reset_all() -> void:
 	score = 0
 	best_height = 0
@@ -1450,6 +1473,7 @@ func save_dict() -> Dictionary:
 		"vip_until": vip_until,
 		"vip_buys": vip_buys,
 		"ad_counts": ad_counts,
+		"play_counts": play_counts,
 		"free_gacha_at": free_gacha_at,
 		"iap_first": iap_first,
 		"iap_orders": iap_orders,
@@ -1630,6 +1654,7 @@ func load_game(path := save_path()) -> void:
 		if ads is Dictionary:
 			for k in ads:
 				ad_counts[str(k)] = str(ads[k]) if str(k) == "day" else int(ads[k])
+		play_counts = merge_play_counts(play_counts, data.get("play_counts", {}))
 		locale = str(data.get("locale", ""))
 		vol_master = clampf(float(data.get("vol_master", 1.0)), 0.0, 1.0)
 		vol_bgm = clampf(float(data.get("vol_bgm", 0.8)), 0.0, 1.0)

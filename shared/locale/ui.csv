@@ -295,6 +295,21 @@ CC_CAT_PART_HINT,Recruit {name} from a capsule and all of their parts open up.,{
 CC_PART_ONLY,A parts-only item — no cat has it.,어느 냥이에게도 없는 파츠 전용 아이템이다냥.,[Å þàřţş-ôńłÿ ïţéɱ — ńô çàţ ĥàş ïţ. ———————————————————————————]
 BM_AD_WAIT,Ad not ready,광고 준비 중,[Åð ńôţ řéàðÿ —————————]
 BM_AD_FAIL,Couldn't play the ad. Try again later.,광고를 볼 수 없다냥. 잠시 뒤 다시 해 보라냥.,[Çôüłðń'ţ þłàÿ ţĥé àð. Ţřÿ àğàïń łàţéř. ——————————————————————————————]
+PLAYS_OUT_TITLE,Out of plays today,오늘 판을 다 했다냥,[Ôüţ ôƒ þłàÿş ţôðàÿ ———————]
+PLAYS_OUT_AD,"You've used today's {mode} plays.
+Watch an ad for {add} more plays. ({left} left today)","오늘 {mode} 판을 다 했다냥.
+광고를 보면 {add}판 더 할 수 있다냥. (오늘 {left}번 남음)","[Ŷôü'ʋé üşéð ţôðàÿ'ş {mode} þłàÿş.
+Ŵàţçĥ àñ àð ƒôř {add} ɱôřé þłàÿş. ({left} łéƒţ ţôðàÿ) ——————————————————————]"
+PLAYS_OUT_DONE,"No more {mode} plays today.
+Come back tomorrow, or play unlimited with VIP!","오늘 {mode} 판은 여기까지다냥.
+내일 다시 오거나 VIP로 무제한 즐기라냥!","[Ñô ɱôřé {mode} þłàÿş ţôðàÿ.
+Çôɱé ƀàçķ ţôɱôřřôŵ, ôř þłàÿ üñłîɱîţéð ŵîţĥ ṼÎÞ! ——————————————————————]"
+PLAYS_MORE_BTN,{add} more plays,{add}판 더 하기,[{add} ɱôřé þłàÿş ———————]
+PLAYS_AD_DONE,No more ad refills today,오늘 광고 충전 끝,[Ñô ɱôřé àð řéƒîłłş ţôðàÿ ————————————]
+PLAYS_VIP_BTN,VIP: unlimited plays,VIP 무제한 플레이,[ṼÎÞ: üñłîɱîţéð þłàÿş ——————————]
+PLAYS_ADDED,{mode}: +{add} plays!,{mode} {add}판이 더 생겼다냥!,[{mode}: +{add} þłàÿş! ———————]
+PLAYS_TAG,Today {n}/{cap},오늘 {n}/{cap},[Ţôðàÿ {n}/{cap} ————]
+PLAYS_TAG_VIP,VIP unlimited,VIP 무제한,[ṼÎÞ üñłîɱîţéð ———————]
 REVIVE_TITLE,One more chance?,한 번 더 일어날까냥?,[Ôńé ɱôřé çĥàńçé? ————————————]
 REVIVE_DESC,You can revive once per game.,한 판에 한 번만 부활할 수 있어요.,[Ÿôü çàń řéṽïṽé ôńçé þéř ğàɱé. ———————————————————————]
 REVIVE_YES,Revive,부활하기,[Řéṽïṽé ————]

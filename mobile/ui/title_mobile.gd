@@ -99,6 +99,15 @@ func _ready() -> void:
 		if dot > 0:
 			b.text = b.text.substr(dot + 1).strip_edges()
 	_restore()
+	# 판을 다시 하려다 하루 횟수가 없어 돌아왔으면 그 모드의 충전 창 (docs/systems/play_limit.md)
+	if Bm.out_mode >= 0:
+		var om := Bm.out_mode
+		Bm.out_mode = -1
+		_open_plays_pop.call_deferred(om)
+	Bm.changed.connect(func() -> void:
+		for f in _mode_faces:
+			if is_instance_valid(f):
+				f.queue_redraw())
 	# 계정: 웹 로그인(리디렉트)에서 돌아왔으면 설정을 다시 열어 결과를 보이고,
 	# 서버 기록으로 갈아 끼웠으면 타이틀을 새로 연다. docs/systems/account.md
 	Cloud.save_pulled.connect(func() -> void:
@@ -684,6 +693,29 @@ func _draw_mode_face(ci: Control, b: Button, i: int) -> void:
 		val = tr("HUD_POINTS" if i == 0 else "HUD_FLOOR").format({"n": v})
 	UiKit.draw_tex(ci, "medal1.png" if i == 0 else "medal2.png", Rect2(40.0, mid + 12.0, 50.0, 50.0))
 	UiKit.text(ci, val, Vector2(98.0, mid + 51.0), 40, UiKit.WHITE, true, 0, room - 52.0)
+	_draw_plays_tag(ci, i, dy)
+
+
+## 카드 오른쪽 위 모서리에 걸친 오늘 남은 판 알약 (docs/systems/play_limit.md) — VIP는 `VIP 무제한`.
+func _draw_plays_tag(ci: Control, i: int, dy: float) -> void:
+	var mode := GameState.MODE_CLASSIC if i == 0 else GameState.MODE_ENDLESS
+	if not Bm.plays_on():
+		return
+	var txt: String
+	var col := UiKit.TEXT
+	if Bm.plays_unlimited(mode):
+		txt = tr("PLAYS_TAG_VIP")
+	else:
+		var left := Bm.plays_left(mode)
+		txt = tr("PLAYS_TAG").format({"n": left, "cap": Bm.plays_cap(mode)})
+		if left <= 0:
+			col = Color("d23c2c")
+	var fs := 26
+	var tw := UiKit.text_width(txt, fs, true)
+	var r := Rect2(ci.size.x - 30.0 - tw - 36.0, -20.0 + dy, tw + 36.0, 42.0)
+	UiKit.round_rect(ci, Rect2(r.position + Vector2(0.0, 4.0), r.size), Color(0, 0, 0, 0.25), 21)
+	UiKit.round_rect(ci, r, UiKit.WHITE, 21)
+	UiKit.text(ci, txt, Vector2(r.position.x + 18.0, r.position.y + 31.0), fs, col, true)
 
 ## 위 바 오른쪽 설정 톱니 + 플레이 페이지 왼쪽 위 업적 알약.
 func _build_corner_buttons() -> void:

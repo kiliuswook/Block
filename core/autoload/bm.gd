@@ -9,6 +9,7 @@ signal changed  # 상한·지갑·구매 상태가 바뀌었다 — 버튼을 �
 const CustomCat := preload("res://core/scripts/custom_cat.gd")
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const BmTest := preload("res://platform/bm_test.gd")
+const DevRun := preload("res://platform/dev_run.gd")
 
 # --- 보상형 광고 자리 ---
 const GOLD2X := "gold2x"
@@ -16,10 +17,12 @@ const FREE_GACHA := "free_gacha"
 const DAILY_CAN := "daily_can"
 const LEVELUP2X := "levelup2x"
 const REVIVE := "revive"  # 쓰러졌을 때 부활 — 판마다 한 번(보드가 센다), 하루 상한 없음
+const MORE_PLAYS := "more_plays"  # 하루 플레이 횟수를 다 썼을 때 광고로 판 충전 (docs/systems/play_limit.md)
 ## 무료 뽑기 — 광고 없이 하루 3번(AD_CAPS), 한 번 뽑으면 다음은 이만큼(초) 뒤 (2026-12-04 원더).
 const FREE_GACHA_COOLDOWN := 30 * 60
 ## 자리별 하루 상한 (0 = 없음). VIP도 같다 — 골드 2배만 VIP는 상한 없이 매 판 자동(vip_gold2x).
-const AD_CAPS := {GOLD2X: 8, FREE_GACHA: 3, DAILY_CAN: 1, LEVELUP2X: 0, REVIVE: 0}
+## MORE_PLAYS 는 여기서 세지 않는다 — 모드마다 하루 PLAY_ADS_PER_DAY 번(play_counts).
+const AD_CAPS := {GOLD2X: 8, FREE_GACHA: 3, DAILY_CAN: 1, LEVELUP2X: 0, REVIVE: 0, MORE_PLAYS: 0}
 const GOLD2X_MIN := 50  # 정산 골드(하루 첫 판 2배를 곱하기 전)가 이만큼은 돼야 한다
 const DAILY_CANS := 1
 
@@ -50,6 +53,15 @@ const EXCHANGES := [[10, 800], [50, 4500]]
 var debug_day := ""  # 테스트용 — 오늘 날짜를 바꿔 끼운다
 var debug_now := -1  # 테스트용 — 지금 시각(유닉스 초)을 바꿔 끼운다
 var busy := false  # 광고·결제가 진행 중 (겹쳐 누르기 방지)
+
+# --- 하루 플레이 횟수 (2026-12-07 원더: "일반·무한 각 하루 3번, VIP 무제한, 광고 보면 3회 더, 랭크 무제한") ---
+const PLAYS_PER_DAY := 3  # 모드마다 하루 기본 판 수
+const PLAYS_PER_AD := 3  # 광고 한 번에 더해지는 판 수
+const PLAY_ADS_PER_DAY := 3  # 모드마다 하루 광고 충전 상한 → 하루 최대 3 + 3×3 = 12판
+## 판을 다시 하려다 횟수가 없어 타이틀로 돌아왔다 — 타이틀이 이 모드의 충전 창을 연다 (-1 = 없음).
+var out_mode := -1
+## 테스트용: 1 = 횟수 제한이 있는 척, 0 = 없는 척, -1 = 실제 환경대로.
+var plays_force := -1
 
 
 func _ready() -> void:
@@ -442,3 +454,127 @@ func exchange(idx: int) -> int:
 	GameState.save_game()
 	changed.emit()
 	return int(pair[1])
+
+
+# --- 하루 플레이 횟수 ---------------------------------------------------------------
+## 스테이지·무한의 계단은 모드마다 하루 3판. VIP는 무제한, 광고 한 번에 3판 더(모드마다 하루 3번).
+## 대전(트로피)은 세지 않는다. 판을 시작할 때(타이틀 모드 버튼·결과창 다시 도전) 한 판을 쓴다.
+## 날짜는 서버 시계(Cloud.server_offset)를 기기 시간대로 읽고, 날짜는 앞으로만 넘어간다 — 명세 play_limit.md.
+
+
+## 횟수 제한을 쓰는 빌드인가 — 모바일(앱·모바일 웹·PC용 구글 플레이 게임즈)만. 스팀·PC 웹은 없다.
+func plays_on() -> bool:
+	if plays_force >= 0:
+		return plays_force == 1
+	return Platform.platform_name() == "mobile" and not DevRun.offline()  # tests/ 시험·캡처는 세지 않는다
+
+
+static func play_key(mode: int) -> String:
+	return "endless" if mode == GameState.MODE_ENDLESS else "classic"
+
+
+## 횟수 제한을 받는 모드인가 (스테이지·무한).
+static func limited_mode(mode: int) -> bool:
+	return mode == GameState.MODE_CLASSIC or mode == GameState.MODE_ENDLESS
+
+
+## 하루 횟수를 셀 지금 시각 — 서버 시계를 알면 서버 시계.
+func play_now() -> int:
+	if debug_now >= 0:
+		return debug_now
+	var cloud := get_node_or_null("/root/Cloud")
+	var off: int = cloud.server_offset if cloud != null and cloud.server_known else 0
+	return int(Time.get_unix_time_from_system()) + off
+
+
+## 하루 횟수의 오늘 (기기 시간대의 0시에 바뀐다).
+func play_today() -> String:
+	if debug_day != "":
+		return debug_day
+	var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	return Time.get_date_string_from_unix_time(play_now() + bias)
+
+
+## 날이 바뀌었으면 횟수를 새로 — 날짜는 앞으로만 간다(시계를 되돌려 어제 몫을 다시 받지 못하게).
+## 서버 시계를 아는데 저장된 날이 미래면(기기 시계를 앞당겼던 흔적) 쓴 횟수는 그대로 두고 날만 오늘로 돌린다.
+func _play_roll() -> Dictionary:
+	var pc: Dictionary = GameState.play_counts
+	var t := play_today()
+	var d := str(pc.get("day", ""))
+	if t > d:
+		GameState.play_counts = {"day": t}
+	elif t < d:
+		var cloud := get_node_or_null("/root/Cloud")
+		if debug_day != "" or (cloud != null and cloud.server_known):
+			pc["day"] = t
+	return GameState.play_counts
+
+
+func plays_used(mode: int) -> int:
+	return int(_play_roll().get(play_key(mode), 0))
+
+
+## 오늘 광고로 충전한 횟수.
+func play_ads_used(mode: int) -> int:
+	return int(_play_roll().get(play_key(mode) + "_ad", 0))
+
+
+## 오늘 할 수 있는 판 수 (기본 + 광고 충전).
+func plays_cap(mode: int) -> int:
+	return PLAYS_PER_DAY + PLAYS_PER_AD * play_ads_used(mode)
+
+
+## VIP·제한 없는 빌드·대전은 무제한.
+func plays_unlimited(mode: int) -> bool:
+	return not plays_on() or not limited_mode(mode) or vip_on()
+
+
+## 오늘 남은 판 (무제한이면 아주 큰 수).
+func plays_left(mode: int) -> int:
+	if plays_unlimited(mode):
+		return 9999
+	return maxi(plays_cap(mode) - plays_used(mode), 0)
+
+
+func play_ok(mode: int) -> bool:
+	return plays_left(mode) > 0
+
+
+## 판을 시작하며 한 판을 쓴다. 못 하면 거짓(아무것도 안 바뀜). VIP 판도 세기만 한다.
+func use_play(mode: int) -> bool:
+	if not plays_on() or not limited_mode(mode):
+		return true
+	if not play_ok(mode):
+		return false
+	var pc := _play_roll()
+	pc[play_key(mode)] = int(pc.get(play_key(mode), 0)) + 1
+	GameState.save_game()
+	changed.emit()
+	return true
+
+
+## 광고 충전 버튼을 보일 것인가 (오늘 충전이 남았고 광고가 되는 빌드).
+func play_ad_offered(mode: int) -> bool:
+	return plays_on() and limited_mode(mode) and ads_on() and not showcase() 			and play_ads_used(mode) < PLAY_ADS_PER_DAY
+
+
+## 오늘 남은 광고 충전 수.
+func play_ads_left(mode: int) -> int:
+	return maxi(PLAY_ADS_PER_DAY - play_ads_used(mode), 0)
+
+
+## 광고를 끝까지 보면 그 모드에 3판을 더한다. 참 = 받았다.
+func claim_more_plays(mode: int) -> bool:
+	if busy or not play_ad_offered(mode) or not Platform.rewarded_ready(MORE_PLAYS):
+		return false
+	busy = true
+	changed.emit()
+	var ok: bool = await Platform.show_rewarded(MORE_PLAYS)
+	busy = false
+	if ok:
+		var pc := _play_roll()
+		var k := play_key(mode) + "_ad"
+		pc[k] = int(pc.get(k, 0)) + 1
+		GameState.save_game()
+	changed.emit()
+	return ok

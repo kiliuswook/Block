@@ -295,8 +295,93 @@ func _refresh_classic_desc() -> void:
 
 func _start(mode: int) -> void:
 	Sfx.play("click")
+	# 하루 플레이 횟수 (docs/systems/play_limit.md) — 다 썼으면 시작하지 않고 충전 창을 연다.
+	if not Bm.use_play(mode):
+		_open_plays_pop(mode)
+		return
 	GameState.mode = mode
 	get_tree().change_scene_to_file(main_scene)
+
+
+# --- 하루 플레이 횟수 다 씀 팝업 (docs/systems/play_limit.md) -------------------------
+var _plays_pop: Control
+var _plays_mode := GameState.MODE_CLASSIC
+var _plays_msg: Label
+var _plays_ad: Button
+var _plays_vip: Button
+
+
+func _open_plays_pop(mode: int) -> void:
+	_plays_mode = mode
+	if _plays_pop == null:
+		_build_plays_pop()
+	_refresh_plays_pop()
+	_plays_pop.visible = true
+
+
+func _build_plays_pop() -> void:
+	_plays_pop = _make_overlay("", func() -> void: _plays_pop.visible = false,
+			Vector2(800.0, 470.0), true)
+	var body: Control = _plays_pop.get_meta("body")
+	_plays_msg = Label.new()
+	_plays_msg.position = Vector2(0.0, 0.0)
+	_plays_msg.size = Vector2(body.size.x, 120.0)
+	_plays_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_plays_msg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_plays_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiKit.label(_plays_msg, 26, TEXT)
+	body.add_child(_plays_msg)
+	_plays_ad = BmUi.ad_button(28)
+	_plays_ad.size = Vector2(520.0, 84.0)
+	_plays_ad.position = Vector2((body.size.x - 520.0) / 2.0, 140.0)
+	_plays_ad.pressed.connect(_on_plays_ad)
+	body.add_child(_plays_ad)
+	_plays_vip = Button.new()
+	_plays_vip.size = Vector2(520.0, 76.0)
+	_plays_vip.position = Vector2((body.size.x - 520.0) / 2.0, 240.0)
+	UiKit.btn_cta(_plays_vip, 28)
+	_plays_vip.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_plays_pop.visible = false
+		_on_plus("cans"))  # 상점 (VIP 카드는 캔 절에 있다)
+	body.add_child(_plays_vip)
+	Bm.changed.connect(func() -> void:
+		if _plays_pop != null and _plays_pop.visible:
+			_refresh_plays_pop())
+
+
+func _refresh_plays_pop() -> void:
+	var m := tr("MODE_CLASSIC" if _plays_mode == GameState.MODE_CLASSIC else "MODE_ENDLESS")
+	(_plays_pop.get_meta("head") as Label).text = tr("PLAYS_OUT_TITLE")
+	var n := Bm.play_ads_left(_plays_mode)
+	if Bm.play_ad_offered(_plays_mode):
+		_plays_msg.text = tr("PLAYS_OUT_AD").format({"mode": m, "n": Bm.PLAYS_PER_DAY,
+				"add": Bm.PLAYS_PER_AD, "left": n})
+		var can := Bm.ad_ready(Bm.MORE_PLAYS) and not Bm.busy
+		BmUi.set_ad_button(_plays_ad, tr("PLAYS_MORE_BTN").format({"add": Bm.PLAYS_PER_AD}), "", "",
+				BmUi.READY if can else BmUi.WAIT)
+	else:
+		_plays_msg.text = tr("PLAYS_OUT_DONE").format({"mode": m})
+		BmUi.set_ad_button(_plays_ad, tr("PLAYS_AD_DONE"), "", "", BmUi.DONE, false)
+	_plays_vip.text = tr("PLAYS_VIP_BTN")
+	_plays_vip.visible = Bm.iap_on()
+
+
+func _on_plays_ad() -> void:
+	Sfx.play("click")
+	var mode := _plays_mode
+	if not await Bm.claim_more_plays(mode):
+		if is_inside_tree():
+			_show_toast(Bm.fail_text(true), Color(1.0, 0.55, 0.5))
+		return
+	if not is_inside_tree():
+		return
+	Sfx.play("record")
+	_plays_pop.visible = false
+	_show_toast(tr("PLAYS_ADDED").format({"add": Bm.PLAYS_PER_AD,
+			"mode": tr("MODE_CLASSIC" if mode == GameState.MODE_CLASSIC else "MODE_ENDLESS")}),
+			UiKit.YELLOW)
+	queue_redraw()
 
 
 func _build_settings() -> void:

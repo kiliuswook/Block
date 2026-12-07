@@ -10,7 +10,7 @@ signal changed  # 준비 상태가 바뀌었다
 
 const SETTING_ANDROID := "cattris/ads/android/"
 const SETTING_IOS := "cattris/ads/ios/"
-const PLACEMENTS: Array[String] = ["gold2x", "daily_can", "levelup2x", "revive"]  # 무료 뽑기는 2026-12-04 광고 없이
+const PLACEMENTS: Array[String] = ["gold2x", "daily_can", "levelup2x", "revive", "more_plays"]  # 무료 뽑기는 2026-12-04 광고 없이
 ## 구글 공개 테스트 단위(보상형) — 디버그 빌드는 늘 이것을 쓴다.
 const TEST_UNIT := "ca-app-pub-3940256099942544/5224354917"
 const TEST_UNIT_IOS := "ca-app-pub-3940256099942544/1712485313"
