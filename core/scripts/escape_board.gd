@@ -218,6 +218,7 @@ const AIM_PUSH_REPEAT := 0.1  # 그다음 한 칸마다
 const AIM_HOLD := 0.4  # 손을 뗀 뒤 조준이 그 자리에 머무는 시간 (바로 내리기를 누를 틈)
 const AIM_BACK_STEP := 0.07  # 냥이 쪽으로 돌아오는 한 칸
 const AIM_FOLLOW_STEP := 0.035  # 블록이 조준 칸을 따라가는 한 칸
+const AIM_MAX := 3  # 막혔을 때 조준이 냥이보다 앞설 수 있는 칸 수 (2026-12-07 원더)
 var _turn_hold := {-1: -1.0, 1: -1.0}  # 블록 차례에 방향별로 누르고 있던 시간 (-1 = 안 셈)
 var turn_tag := 0.0  # 차례가 바뀐 뒤 흐른 시간 (TURN_TAG_TIME 동안 띠를 띄운다)
 var turn_count := 0  # 이 판에서 시작한 블록 차례 수 (테스트·기록용)
@@ -1141,7 +1142,7 @@ func _aim_track(delta: float) -> void:
 		while _aim_push_t >= AIM_PUSH_DELAY:
 			_aim_push_t -= AIM_PUSH_REPEAT
 			var nx := base + aim_off + aim_push
-			if nx < rng.x or nx > rng.y:
+			if nx < rng.x or nx > rng.y or absi(aim_off + aim_push) > AIM_MAX:
 				break
 			aim_off += aim_push
 			Sfx.play("click", 1.9, -14.0)
@@ -1160,6 +1161,7 @@ func _aim_track(delta: float) -> void:
 		else:
 			_aim_back_t = 0.0
 	# 벽 밖으로 나간 조준은 냥이가 벽에서 멀어진 만큼 줄여 둔다 (갑자기 튀어나오지 않게).
+	aim_off = clampi(aim_off, -AIM_MAX, AIM_MAX)
 	var target := clampi(base + aim_off, rng.x, rng.y)
 	aim_off = target - base
 	_aim_move_t += delta

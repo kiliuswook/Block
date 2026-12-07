@@ -64,16 +64,19 @@ func _test_push_past_wall() -> void:
 	var p: Node2D = board.player
 	var bottom: int = board.rows - 1
 	for y in range(bottom - 4, bottom + 1):  # 5칸 높이 벽 — 점프로 못 넘는다
-		board.grid[Vector2i(3, y)] = "I"
-	p.position.x = 6.5 * board.CELL
+		board.grid[Vector2i(5, y)] = "I"
+	p.position.x = 8.5 * board.CELL
 	await _phys(10)
 	Input.action_press("move_left")
 	await _secs(1.4)
-	_check("wall: cat stopped at the wall (col %d)" % _cat_col(board), _cat_col(board) == 4)
-	_check("wall: aim went past the cat (off %d)" % board.aim_off, board.aim_off < 0)
-	_check("wall: piece at the left edge (x %d, range %d)" % [board.piece_pos.x, board._aim_range().x],
-			board.piece_pos.x == board._aim_range().x)
-	_check("wall: ghost left of the wall", board.piece_center_col() < 3.0)
+	_check("wall: cat stopped at the wall (col %d)" % _cat_col(board), _cat_col(board) == 6)
+	_check("wall: aim went past the cat, at most AIM_MAX (off %d)" % board.aim_off,
+			board.aim_off == -EscapeBoard.AIM_MAX)
+	_check("wall: piece 3 cols past the cat, not the edge (x %d, base %d, range %d)" % [board.piece_pos.x,
+			board._track_target(), board._aim_range().x],
+			board.piece_pos.x == board._track_target() - EscapeBoard.AIM_MAX
+			and board.piece_pos.x > board._aim_range().x)
+	_check("wall: ghost left of the wall", board.piece_center_col() < 5.0)
 	Input.action_release("move_left")
 	await _secs(0.2)
 	_check("wall: aim holds right after release (off %d)" % board.aim_off, board.aim_off < 0)
