@@ -199,6 +199,8 @@ func _apply_state(i: int) -> void:
 	p.floating = cf & EscapeBoard.RCF_FLOAT != 0
 	p.scare = float((cf >> 8) & 255) / 255.0
 	p.puff = float((cf >> 16) & 255) / 255.0
+	# 냥이 조준 판: 막혀서 조준만 나아간 칸 — 플레이 때와 같은 ▶ 줄을 그린다.
+	board.aim_off = ((cf >> EscapeBoard.RCF_AIM_SHIFT) & 127) - 64 if board.aim else 0
 
 
 ## 줄 k 와 k+1 사이(u = 0..1)의 이어지는 값 — 냥이 자리·속도, 타이머, 용암.
@@ -242,7 +244,7 @@ func _flow(dt: float) -> void:
 	if b.mode == EscapeBoard.Mode.ENDLESS:
 		b.lava_phase += dt
 		b._follow_cam(dt)
-	b.player.puppet_step(dt, b.block_turn())
+	b.player.puppet_step(dt, b.block_turn() and not b.aim)  # 조준 판은 블록 차례에도 냥이가 밝다
 	b.queue_redraw()
 
 

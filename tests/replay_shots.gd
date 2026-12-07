@@ -3,13 +3,15 @@ extends Node
 ## 굴린 뒤(랭킹에 올라가는 모양 그대로), 같은 씬(main_mobile)에서 다시 틀어 캡처한다.
 ## 같은 시각의 실제 플레이 화면과 리플레이 화면을 나란히 놓고, 크기·되감기·끝 화면도 본다.
 ## 실행: godot --path . res://tests/replay_shots.tscn  → .tmp_shots/replay/*.png, 끝에 ALL TESTS PASSED
-## (`-- --secs=40` 판 길이)
+## (`-- --secs=40` 판 길이, `-- --aim` 냥이 조준 규칙 — 벽에 막혀 조준만 나간 화살표가 리플레이에도 보이는지)
 
 const OUT := "E:/WonderWheel/Games/CatTris/dev/.tmp_shots/replay"
 const SHOT_AT := 9.0  # 실제 판·리플레이를 같은 시각에 찍는다
 
 var _fail := 0
 var _rng := RandomNumberGenerator.new()
+var _aim := false
+var _aim_live := 0  # 실제 판에서 조준이 냥이보다 앞선 프레임 수
 
 
 func _ready() -> void:
@@ -20,7 +22,8 @@ func _ready() -> void:
 		if a.begins_with("--secs="):
 			secs = float(a.substr(7))
 	await _fit(Vector2i(1080, 1920))
-	GameState.rules = GameState.RULES_TURN
+	_aim = "--aim" in OS.get_cmdline_user_args()
+	GameState.rules = GameState.RULES_AIM if _aim else GameState.RULES_TURN
 	GameState.touch_scheme = GameState.TOUCH_BUTTONS
 	for m: int in [GameState.MODE_CLASSIC, GameState.MODE_ENDLESS]:
 		await _one(m, secs)
@@ -29,7 +32,7 @@ func _ready() -> void:
 
 
 func _one(m: int, secs: float) -> void:
-	var tag := "classic" if m == GameState.MODE_CLASSIC else "endless"
+	var tag := ("aim_" if _aim else "") + ("classic" if m == GameState.MODE_CLASSIC else "endless")
 	GameState.mode = m
 	var inst: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
 	add_child(inst)
@@ -81,8 +84,21 @@ func _one(m: int, secs: float) -> void:
 	_check(view.replaying and drv != null, "%s: replay mode on" % tag)
 	_check(not (view.get_node("TouchControls/JumpButton") as Control).visible, "%s: touch hidden" % tag)
 	drv.speed = 2.0
+	var aim_rep := 0
+	var aim_shot := false
 	while drv.t < SHOT_AT and not drv.done:
 		await get_tree().process_frame
+		var vb: EscapeBoard = view.board
+		if vb.aim and vb.block_turn() and vb.aim_off != 0:
+			aim_rep += 1
+			if not aim_shot:
+				aim_shot = true
+				_shot("%s_aim_arrow" % tag)
+	if _aim:
+		print("   aim frames live=%d replay=%d" % [_aim_live, aim_rep])
+		_check(view.board.aim, "%s: replay keeps aim rule" % tag)
+		_check(_aim_live == 0 or aim_rep > 0, "%s: aim arrows replay" % tag)
+	_aim_live = 0
 	drv.running = false
 	view.replay_bar._sync()
 	await _frames(3)
@@ -110,7 +126,17 @@ func _one(m: int, secs: float) -> void:
 
 ## 차례에 맞게 한 손: 블록 차례 = 옮기고 가끔 돌린 뒤 놓기, 냥이 차례 = 걷다가 점프.
 func _bot(board: EscapeBoard) -> void:
-	if board.block_turn():
+	if board.aim and board.block_turn():
+		# 조준 차례: 한쪽으로 오래 눌러 벽에 막힌 뒤 조준만 더 나가게 한다
+		var d := "move_left" if _rng.randf() < 0.5 else "move_right"
+		Input.action_press(d)
+		for i in _rng.randi_range(40, 90):
+			await get_tree().process_frame
+			if board.block_turn() and board.aim_off != 0 					and board.rec_frames.size() / EscapeBoard.REC_STRIDE * EscapeBoard.REC_STEP < SHOT_AT - 0.5:
+				_aim_live += 1
+		Input.action_release(d)
+		await _tap("soft_drop")
+	elif board.block_turn():
 		var dir := "move_left" if _rng.randf() < 0.5 else "move_right"
 		for i in _rng.randi_range(0, 3):
 			await _tap(dir)

@@ -291,6 +291,8 @@ const RCF_DASH := 4
 const RCF_DASH_R := 8
 const RCF_VISIBLE := 16
 const RCF_FLOAT := 32
+## 24~30비트 = 냥이 조준 칸(aim_off + 64) — 조준 판(rules.aim)만 쓴다. 리플레이의 ▶ 줄(_draw_aim_link)용.
+const RCF_AIM_SHIFT := 24
 ## HUD 가 듣는 신호 중 리플레이가 다시 내보낼 것 (game_started·game_over 는 정산이 붙어 빼다).
 const REC_BUS := ["score_changed", "lines_changed", "level_changed", "height_changed",
 		"next_piece_changed", "classic_level_started", "classic_level_progress",
@@ -2248,6 +2250,8 @@ func _rec_frame() -> void:
 		cf |= RCF_FLOAT if player.floating else 0
 		cf |= clampi(int(player.scare * 255.0), 0, 255) << 8
 		cf |= clampi(int(player.puff * 255.0), 0, 255) << 16
+		if aim:
+			cf |= clampi(aim_off + 64, 0, 127) << RCF_AIM_SHIFT
 	var pp := player.position if player else Vector2.ZERO
 	rec_frames.append_array(PackedInt32Array([
 		int(round(pp.x)), int(round(pp.y)), cf,
@@ -2318,7 +2322,7 @@ func rec_export() -> Dictionary:
 	_rec_diff()
 	return {"v": 2, "mode": int(mode), "cat": GameState.selected_cat,
 			"rows": rows, "level": level, "step": REC_STEP, "stride": REC_STRIDE,
-			"rules": {"simple": simple, "turn": turn, "no_float": no_float,
+			"rules": {"simple": simple, "turn": turn, "aim": aim, "no_float": no_float,
 				"no_fever": no_fever, "clear_floors": clear_floors},
 			"frames": Replays.pack_frames(rec_frames, REC_STRIDE), "cm": true,
 			"events": rec_events.duplicate(true), "fx": rec_fx.duplicate(true),

@@ -209,6 +209,7 @@ func _ready() -> void:
 		var rules: Dictionary = (_replay.data as Dictionary).get("rules", {})
 		board.simple = bool(rules.get("simple", board.simple))
 		board.turn = bool(rules.get("turn", board.turn))
+		board.aim = bool(rules.get("aim", false)) and board.turn
 		board.no_float = bool(rules.get("no_float", board.no_float))
 		board.no_fever = bool(rules.get("no_fever", board.no_fever))
 		board.clear_floors = bool(rules.get("clear_floors", board.clear_floors))
