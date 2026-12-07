@@ -434,12 +434,15 @@ func _test_other_rules() -> void:
 	await _frames(3)
 
 
-## 예전 저장: 간편(기본값)이었으면 턴, 기존을 골랐으면 기존. 새 저장은 rules 그대로.
+## 예전 저장: 간편(기본값)이었으면 냥이 조준, 기존을 골랐으면 기존. 냥이 조준이 기본이 되기 전
+## 저장의 턴(예전 기본값)은 냥이 조준으로 (2026-12-07). 그 뒤 저장(rules_aim_default)은 rules 그대로.
 func _test_save_migration() -> void:
 	var path := "user://turn_migrate_test.json"
-	for case: Array in [[{"simple_rules": true}, GameState.RULES_TURN],
+	for case: Array in [[{"simple_rules": true}, GameState.RULES_AIM],
 			[{"simple_rules": false}, GameState.RULES_CLASSIC],
-			[{"rules": GameState.RULES_SIMPLE}, GameState.RULES_SIMPLE], [{}, GameState.RULES_TURN]]:
+			[{"rules": GameState.RULES_SIMPLE}, GameState.RULES_SIMPLE], [{}, GameState.RULES_AIM],
+			[{"rules": GameState.RULES_TURN}, GameState.RULES_AIM],
+			[{"rules": GameState.RULES_TURN, "rules_aim_default": true}, GameState.RULES_TURN]]:
 		var f := FileAccess.open(path, FileAccess.WRITE)
 		f.store_string(JSON.stringify(case[0]))
 		f.close()

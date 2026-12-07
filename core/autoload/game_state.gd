@@ -360,9 +360,10 @@ var padbinds: Dictionary = {}
 var touch_scheme: int = TOUCH_BUTTONS
 ## 조작 방식마다 시작한 판 수 {"<방식>": n} — 처음 GESTURE_HINT_GAMES판만 덱에 안내를 깐다.
 var touch_games: Dictionary = {}
-## 모바일 규칙 (RULES_*, 기본 턴 — 2026-12-03). 세로 화면에서만 통한다 — PC 가로 규칙은 그대로.
-## 다음 판부터 적용. 저장 키 `rules` (예전 `simple_rules`는 불러올 때 옮긴다).
-var rules: int = RULES_TURN
+## 모바일 규칙 (RULES_*, 기본 냥이 조준 — 2026-12-07 원더, 그 전 턴). 세로 화면에서만 통한다 —
+## PC 가로 규칙은 그대로. 다음 판부터 적용. 저장 키 `rules` (예전 `simple_rules`는 불러올 때 옮긴다).
+var rules: int = RULES_AIM
+## 저장에 `rules_aim_default`가 없으면(냥이 조준이 기본이 되기 전 저장) 턴(예전 기본값)을 냥이 조준으로 옮긴다.
 ## 낙하 키·대시가 없는 규칙인가 (턴·간편). 예전 bool 저장·테스트와의 다리:
 ## 쓰면 참 = 간편, 거짓 = 기존.
 var simple_rules: bool:
@@ -1490,6 +1491,7 @@ func save_dict() -> Dictionary:
 		"touch_scheme": touch_scheme,
 		"touch_games": touch_games,
 		"rules": rules,
+		"rules_aim_default": true,
 		"cloud_rev": cloud_rev,
 	}
 
@@ -1663,11 +1665,14 @@ func load_game(path := save_path()) -> void:
 		resolution = str(data.get("resolution", ""))
 		touch_scheme = clampi(int(data.get("touch_scheme", TOUCH_BUTTONS)),
 				TOUCH_BUTTONS, TOUCH_MAX)
-		# 예전 저장: 간편(기본값)이었으면 새 기본인 턴으로, 기존을 골랐으면 기존 그대로.
+		# 예전 저장: 간편(기본값)이었으면 새 기본인 냥이 조준으로, 기존을 골랐으면 기존 그대로.
 		if data.has("rules"):
-			rules = clampi(int(data.get("rules", RULES_TURN)), RULES_TURN, RULES_AIM)
+			rules = clampi(int(data.get("rules", RULES_AIM)), RULES_TURN, RULES_AIM)
+			# 냥이 조준이 기본이 되기 전(2026-12-07) 저장의 턴은 예전 기본값이라 새 기본으로 옮긴다 (한 번만).
+			if rules == RULES_TURN and not bool(data.get("rules_aim_default", false)):
+				rules = RULES_AIM
 		else:
-			rules = RULES_TURN if bool(data.get("simple_rules", true)) else RULES_CLASSIC
+			rules = RULES_AIM if bool(data.get("simple_rules", true)) else RULES_CLASSIC
 		touch_games = {str(TOUCH_GESTURE): maxi(0, int(data.get("gesture_games", 0)))}
 		var tg: Variant = data.get("touch_games", {})
 		if tg is Dictionary:
