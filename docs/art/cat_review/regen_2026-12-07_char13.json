@@ -1,0 +1,41 @@
+{
+ "date": "2026-12-07",
+ "model": "gpt_image_2_5",
+ "settings": {
+  "quality": "medium",
+  "resolution": "1k",
+  "aspect_ratio": "1:1",
+  "background": "transparent"
+ },
+ "input": "char13_t3 (게임 그림, 흰 바탕 1024 캔버스 844x874 @ (90,75))",
+ "credits": 3,
+ "jobs": {
+  "char13_part2_try1_rejected": "9577bf05-23f3-4d03-af81-fe757cac77f1",
+  "char13_part2_used": "ebeedbbe-b65c-4e9a-ad89-6591df00b45a",
+  "char13_part2_spare": "25040dd6-0d9d-470c-b7fa-ef1be97bd0df"
+ },
+ "prompt_used": "Edit this image: erase the cat and keep ONLY its clothing, exactly where it is now and at exactly the same size: (1) the white ermine fur collar with small black spots - ONE continuous wide band lying across the chest from the left edge of the body to the right edge, dipping slightly in the middle, with the gold brooch with the red gem at its center; (2) the red cape, visible only as two narrow red strips hanging down at the far left and far right sides of the body, from the collar down to the bottom, each ending in a small white ermine fur tip at the bottom corner. Do NOT draw red over the middle of the body. Where the round white front paws covered the cape, fill the cape in completely. Thick clean black outline around every piece, flat cartoon colors, fully opaque. Everything else (head, face, ears, crown, body, paws, tail, white background) becomes fully transparent. No shadow, no glow, no blur.",
+ "fit": {
+  "13_p2": {
+   "gb": [
+    249,
+    514,
+    753,
+    764
+   ],
+   "s": 0.4878634920634922,
+   "x": 74,
+   "y": 240,
+   "w": 246,
+   "h": 122,
+   "err": 41083.7578125,
+   "s0": 0.4660793650793651,
+   "ob": [
+    77,
+    239,
+    319,
+    352
+   ]
+  }
+ }
+}
