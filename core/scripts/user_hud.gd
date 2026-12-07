@@ -13,7 +13,8 @@ extends CanvasLayer
 ##     const UserHud := preload("res://core/scripts/user_hud.gd")
 ##     _hud = UserHud.new()
 ##     add_child(_hud)
-##     _hud.refresh()  # 골드·경험치가 바뀐 뒤
+##     # 골드·캔·경험치가 바뀌면 GameState.wallet_changed 로 스스로 다시 그린다.
+##     # refresh()는 이름·캐릭터처럼 재화 밖의 것이 바뀐 뒤에만 부르면 된다.
 
 signal gear_pressed  # ⚙ — 닉네임 변경 팝업
 signal plus_pressed(kind: String)  # 재화 알약의 [+] ("gold" / "cans") — 상점으로
@@ -118,6 +119,9 @@ func _ready() -> void:
 	_plus_gold = _make_plus("gold")
 	_plus_can = _make_plus("cans")
 	_layout()
+	# 골드·캔·경험치가 바뀌면 어느 경로든(업적·대전·뽑기·상점·광고·결제) 바로 다시 그린다.
+	# 결과 화면 연출 중이면 hold()로 붙든 표시값이 그대로 쓰인다.
+	GameState.wallet_changed.connect(refresh)
 
 
 ## 연필 (닉네임 바꾸기) — 45° 기울어진 몸통 + 뾰족한 심.

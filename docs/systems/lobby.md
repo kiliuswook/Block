@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-06 |
+| 최종 수정일 | 2026-12-07 |
 | 게임 버전 | 0.1.0 |
 | 적용 | 모바일 세로 타이틀만 (`mobile/ui/title_mobile.gd`). PC·가로(태블릿 웹)는 예전 메뉴 그대로 |
 | 코드 | `mobile/ui/title_mobile.gd`(조립·흐름) · `mobile/ui/lobby_pager.gd`(넘기기) · `mobile/ui/lobby_tabs.gd`(탭 바) · `mobile/battle/battle_lobby.gd`(대전 탭, [battle.md](battle.md)) · `core/scripts/drag_scroll.gd`(`yield_horizontal`) · `mobile/ui/shop_page.gd`(`lobby_top`/`lobby_bottom`) |
@@ -36,6 +36,7 @@
 - **앱을 켜면 인트로 영상(30초, 터치로 건너뛰기) → 스플래시** (2026-12-06, [intro.md](intro.md) 0절). 영상도 앱을 켤 때 한 번뿐이다.
 - **스플래시(로고 · Press to play)는 앱을 켜고 처음 한 번만.** 판을 마치고 타이틀로 돌아오면(결과 창 `타이틀로` · 일시정지 `타이틀로` · Esc) 스플래시 없이 곧바로 로비 플레이 탭이 뜬다(2026-12-03 원더 "게임이 종료되면 메인 화면으로 돌아오게"). `title_mobile.gd`의 `static var _splash_seen` — 씬이 다시 열려도 앱이 켜져 있는 동안 남는다. 예전에는 돌아올 때마다 스플래시가 다시 떠서 한 번 더 눌러야 로비였다. 결과 창 `다시 하기`는 그대로 타이틀을 거치지 않고 같은 모드를 바로 다시 시작한다.
 - 위 바: 파란 띠(`#2f86bd`, 아래 16은 `#256f9f`, 맨 아래 잉크 5)를 깔고 그 위에 상단 유저 HUD(제 층 5)가 프로필·재화를 그린다. 재화는 톱니 자리만큼 왼쪽에서 끝난다(`reserve_right`). **모든 탭에서 같은 자리.**
+- **재화 표시 갱신 (2026-12-07)**: 골드·캔·경험치가 바뀌면 `GameState.wallet_changed`가 프레임 끝에 한 번 나가고(`notify_wallet()` — `add_currency`·`spend_gold`·`add_cans`·`spend_cans`·`save_game`·`load_game`이 부른다), 유저 HUD(`user_hud.gd`)와 충전 팝업 잔액(`charge_popup.gd`)이 그걸 듣고 스스로 다시 그린다. 그래서 업적·뽑기·상점·광고·대전 보상 등 **어느 경로든 따로 `refresh()`를 부르지 않아도** 숫자가 바로 바뀐다(예전엔 경로마다 `_refresh_currency()`를 불러야 했고, 업적 `받기`·`모두 받기`가 빠져 있었다). 결과 화면 연출 중 `hold()`로 붙든 표시값은 그대로 지킨다. 점검: `res://tests/achv_wallet_shots.tscn -- --mobile --sizes=1080x2400`(받기 전·후 캡처, `PASS`).
 - 탭 바: 높이 176 + 아래 안전 여백. 지금 탭 폭 1.45배, 노란 판이 16 솟고, 그림 86 → 112, 이름 26 → 32. 강조(폭·판)는 페이지 위치를 따라 연속으로 움직여 **넘기는 동안 손가락을 따라간다**. 탭 사이에 옅은 세로 줄.
 - 페이지 본문은 위 바 아래(`PAGE_HEAD_H` 188 + 안전 여백 + 2)에서 시작해 탭 바 위에서 끝난다 — 캐릭터 본문은 `_char_body_rect()`가 탭 바만큼 줄이고, 뽑기는 짓는 동안 아래 여백에 탭 바 높이를 더한다(`_build_gacha`). 모드 선택 페이지는 예전 자리 그대로(`_core_drop`).
 - 토스트는 탭 바 위로 올렸다.

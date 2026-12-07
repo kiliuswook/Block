@@ -25,6 +25,7 @@ func _ready() -> void:
 	wallet.draw.connect(func() -> void: _draw_wallet(wallet))
 	_card.add_child(wallet)
 	set_meta("wallet", wallet)
+	GameState.wallet_changed.connect(wallet.queue_redraw)  # 광고·교환 직후 잔액도 바로
 	Bm.changed.connect(func() -> void:
 		if visible:
 			_rebuild())

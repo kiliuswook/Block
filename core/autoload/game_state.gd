@@ -1,6 +1,12 @@
 extends Node
 ## Global game state: score, progress, currency, characters, save/load.
 
+## 골드·캔·경험치(=상단 유저 HUD에 보이는 값)가 바뀌었다. 한 프레임에 여러 번 바뀌어도
+## 프레임 끝에 **한 번만** 나간다(`_wallet_dirty`). HUD는 이것만 듣고 스스로 다시 그린다 —
+## 보상 경로마다 refresh()를 부르던 방식은 업적 보상처럼 빠뜨린 곳에서 재화가 안 바뀌어 보였다
+## (2026-12-07 원더 제보).
+signal wallet_changed
+
 const SAVE_PATH := "user://save.json"
 const BmTest := preload("res://platform/bm_test.gd")
 const KeyBinds := preload("res://core/scripts/key_binds.gd")
@@ -302,6 +308,7 @@ var gold: int = 0
 ## 쓰는 곳: 골드 교환, 유니크 파츠 구매 (유니크 냥이 뽑기는 없앴다).
 var cans: int = 0
 var cans_earned: int = 0  # 누적 획득 캔 (업적·표시용)
+var _wallet_dirty := false  # wallet_changed 를 이번 프레임 끝에 내보낼 차례
 var selected_cat: String = "cream"
 var nickname: String = ""  # leaderboard name — defaults to 냥이-XXXX on first run
 ## 사용자가 랭킹 화면에서 직접 정한 이름인가. 거짓이면 플랫폼 계정 이름
@@ -587,6 +594,7 @@ func add_currency(add_gold: int, persist := true) -> void:
 	gold += add_gold
 	if add_gold > 0:
 		gold_earned += add_gold
+	notify_wallet()
 	if persist:
 		save_game()
 
@@ -595,6 +603,7 @@ func spend_gold(amount: int) -> bool:
 	if gold < amount:
 		return false
 	gold -= amount
+	notify_wallet()
 	save_game()
 	return true
 
@@ -604,6 +613,7 @@ func add_cans(add: int, persist := true) -> void:
 	cans += add
 	if add > 0:
 		cans_earned += add
+	notify_wallet()
 	if persist:
 		save_game()
 
@@ -612,6 +622,7 @@ func spend_cans(amount: int) -> bool:
 	if cans < amount:
 		return false
 	cans -= amount
+	notify_wallet()
 	save_game()
 	return true
 
@@ -1425,7 +1436,22 @@ func save_path() -> String:
 	return BmTest.SAVE_PATH if BmTest.on() else SAVE_PATH
 
 
+## 재화·경험치가 바뀌었음을 알린다 — 프레임 끝에 wallet_changed 한 번.
+## 값을 직접 고치는 곳(Bm 결제, Account 경험치 등)은 save_game()이 대신 불러 준다.
+func notify_wallet() -> void:
+	if _wallet_dirty:
+		return
+	_wallet_dirty = true
+	_emit_wallet.call_deferred()
+
+
+func _emit_wallet() -> void:
+	_wallet_dirty = false
+	wallet_changed.emit()
+
+
 func save_game() -> void:
+	notify_wallet()  # 값을 직접 고치고 저장만 부르는 경로도 HUD가 따라오게
 	if not save_enabled:
 		return
 	var file := FileAccess.open(save_path(), FileAccess.WRITE)
@@ -1499,6 +1525,7 @@ func save_dict() -> Dictionary:
 func load_game(path := save_path()) -> void:
 	if not FileAccess.file_exists(path):
 		return
+	notify_wallet()  # 클라우드 복원 등으로 다시 읽으면 HUD도 새 값으로 (프레임 끝이라 다 읽은 뒤에 나간다)
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return
