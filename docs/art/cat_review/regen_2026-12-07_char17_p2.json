@@ -1,0 +1,41 @@
+{
+ "date": "2026-12-07",
+ "model": "gpt_image_2_5",
+ "settings": {
+  "quality": "medium",
+  "resolution": "1k",
+  "aspect_ratio": "1:1",
+  "background": "transparent"
+ },
+ "input": "char17_t3 (게임 그림, 흰 바탕 1024 캔버스 844x874 @ (90,75))",
+ "credits": 2,
+ "jobs": {
+  "char17_part2_used": "30c817ef-c398-45ca-b4c5-a12f6849edeb",
+  "char17_part2_spare": "36322a8f-feab-471c-8ff1-2b2944d0b909"
+ },
+ "prompt": "Edit this image: erase the cat and keep ONLY the magnifying glass (round gold rim, light blue glass lens with a white shine, short gold collar and the brown handle going diagonally down to the right), exactly where it is now and at exactly the same size and angle. Draw it COMPLETE and solid: the parts of the rim and handle hidden behind the cat's round white front paws must be drawn in fully, including the full end of the handle. Clean continuous thick black outline all around it, flat cartoon colors, fully opaque. Everything else (head, face, hat, body, paws, tail, white background) becomes fully transparent. No shadow, no glow, no halo, no blur. Do not move, resize or redesign it.",
+ "post": "파츠 알파 × char17_t0 알파 (몸 밖으로 나온 손잡이 끝 자름)",
+ "fit": {
+  "17_p2": {
+   "gb": [
+    361,
+    468,
+    649,
+    733
+   ],
+   "s": 0.4086740041928721,
+   "x": 143,
+   "y": 257,
+   "w": 118,
+   "h": 108,
+   "err": 24685.994140625,
+   "s0": 0.5108425052410901,
+   "ob": [
+    103,
+    256,
+    294,
+    351
+   ]
+  }
+ }
+}
