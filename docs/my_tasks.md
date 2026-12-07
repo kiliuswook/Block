@@ -73,7 +73,7 @@ Supabase 프로젝트 `cattris` 연결, 모바일 웹판(m/)에서 구글 계정
 
 ## 대전 주간 랭킹 보상 SQL (2026-12-07)
 
-- [ ] 운영 Supabase `cattris` SQL Editor 에 `server/supabase/schema.sql` 의 마지막 절 "4인 대전 주간 최종 랭킹 보상" + 고친 `claim_rewards()` 를 실행 (원더 허락 뒤 Claude 가 해도 됨). 실행 전에는 앱이 받기를 시도해도 빈 결과라 아무 일도 없다.
+- [x] 운영 Supabase `cattris` 에 `server/supabase/schema.sql` 의 마지막 절 "4인 대전 주간 최종 랭킹 보상" + 고친 `claim_rewards()` 실행 — 2026-12-07 Claude (원더 "이렇게 적용하자").
 
 ## 참고 — 이건 내가 한다 (사용자 작업 아님)
 

@@ -178,7 +178,7 @@ AI 자리: 닉네임 `AI 냥이 NN`, 냥이는 출시된 디자인 냥이 중 �
 | `end` | 방장 | `r: {id: 순위}` — 판 끝, 마지막 순위 |
 | `quit` | 누구나 | 스스로 나감(⏸ → `타이틀로`, 앱 끄기) |
 
-## 7. 서버 (SQL — 운영 Supabase 에 실행함, 2026-12-05)
+## 7. 서버 (SQL — 운영 Supabase 에 실행함, 2026-12-05 · 주간 랭킹 보상 2026-12-07)
 
 `server/supabase/schema.sql` 의 두 절: "4인 대전 트로피"(253줄~) · "4인 대전 실매칭 + WebRTC 연결 중개"(513줄~끝). 2026-12-05 운영 프로젝트 `cattris` 에 한 트랜잭션으로 실행했다(그 전 로컬 Postgres 16 에서 확인). 운영에서 PC 두 대 몫(익명 계정 2개)으로 한 판을 끝까지 치러 과반 결과·트로피 반영을 봤고, 시험 계정·판은 지웠다. 표는 모두 쓰기 정책이 없어 클라이언트는 아래 함수(security definer)로만 쓴다.
 
@@ -195,7 +195,7 @@ AI 자리: 닉네임 `AI 냥이 NN`, 냥이는 출시된 디자인 냥이 중 �
 | `battle_queue` · `battle_queue_join/leave/poll` | 매칭 대기열 (8절) |
 | `battle_signals` · `battle_signal_send/poll` | WebRTC 연결 정보(SDP·ICE) 전달 — 그 판 사람만 |
 | `battle_my_trophy()` | 내 서버 트로피(없으면 1000). 로비 대전 탭을 열 때 받아 기기 값을 맞춘다 |
-| `battle_rank_prize(rank)` · `battle_settle_week(w)` · `claim_battle_rewards()` | 주간 최종 랭킹 보상(10.4절 끝). cron `cattris-battle-weekly-settle`(일 15:06 UTC = 월 00:06 KST)이 지난주를 정산해 `rewards` 에 `mode = 'battle'` 행(`cards` 열 추가)을 만들고, 앱이 받는다. `claim_rewards()`(혼자 판 랭킹)는 대전 행을 건드리지 않는다. **2026-12-07 schema.sql 에만 넣음 — 운영 Supabase 실행 전** |
+| `battle_rank_prize(rank)` · `battle_settle_week(w)` · `claim_battle_rewards()` | 주간 최종 랭킹 보상(10.4절 끝). cron `cattris-battle-weekly-settle`(일 15:06 UTC = 월 00:06 KST)이 지난주를 정산해 `rewards` 에 `mode = 'battle'` 행(`cards` 열 추가)을 만들고, 앱이 받는다. `claim_rewards()`(혼자 판 랭킹)는 대전 행을 건드리지 않는다. **2026-12-07 운영 Supabase `cattris` 에 실행함**(이 절 + 고친 `claim_rewards`, 한 트랜잭션 — cron 3개 확인) |
 
 ## 8. 실매칭 · 연결 (3단계)
 
