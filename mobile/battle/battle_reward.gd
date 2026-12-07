@@ -1,5 +1,6 @@
 extends RefCounted
-## 대전 보상 냥이 카드 — 판 순위 카드(주 30장까지) + 주 끝 등급 카드. docs/systems/battle.md 10절.
+## 대전 보상 냥이 카드 — 판 순위 카드(주 30장까지) + 주 끝 등급 카드 + 주간 최종 랭킹(50위까지,
+## 서버 정산 — 카드와 캔). docs/systems/battle.md 10절.
 ## 카드 한 장 = 그 주 대전 냥이 한 마리(GameState.add_copy — 뽑기와 같은 합류·단계 흐름).
 ## 기록(주 판 수·받은 카드·정산한 주)은 trophy_store 의 [week] 절(user://battle.cfg)에, 냥이 마릿수는
 ## 세이브(save.json → 클라우드 세이브)에 들어간다. class_name 없음 — preload.
@@ -12,9 +13,54 @@ const PLACE_CARDS: Array[int] = [2, 1, 0, 0]
 ## 한 주에 판 순위로 받는 카드 상한.
 const WEEK_CAP := 30
 ## 주 끝 등급 카드 — Rules.TIERS 순서(브론즈 · 실버 · 골드 · 다이아 · 챔피언).
-const TIER_CARDS: Array[int] = [3, 6, 10, 15, 20]
+## 2026-12-07 원더 "주간 등급 카드 보상을 좀더 크게" — 예전 [3, 6, 10, 15, 20] 의 2배.
+const TIER_CARDS: Array[int] = [6, 12, 20, 30, 40]
 ## 주 끝 등급 카드를 받으려면 그 주에 끝까지 친 판 수.
 const TIER_MIN_GAMES := 10
+
+## 주간 최종 랭킹 보상 (2026-12-07 원더 "최종랭킹 1위~50위 까지는 조금더 큰보상") — [이 순위까지, 카드, 캔].
+## 서버가 정산한다: server/supabase/schema.sql 의 battle_rank_prize() · battle_settle_week() 와 같은 값이어야
+## 한다. 대상은 그 주에 서버 판(온라인, 과반 결과)을 RANK_MIN_GAMES 판 이상 친 사람, 순위는 그 주 마지막
+## 판 뒤 트로피. 카드는 그 주 대전 냥이. 등급 카드와 따로 더 받는다.
+const RANK_PRIZES: Array = [
+	[1, 50, 20],
+	[3, 40, 15],
+	[10, 30, 10],
+	[30, 20, 6],
+	[50, 15, 3],
+]
+const RANK_TOP := 50
+const RANK_MIN_GAMES := 5
+
+
+## 주간 최종 순위 → [카드, 캔] (50위 밖은 [0, 0]).
+static func rank_prize(rank: int) -> Array:
+	if rank < 1:
+		return [0, 0]
+	for row: Array in RANK_PRIZES:
+		if rank <= int(row[0]):
+			return [int(row[1]), int(row[2])]
+	return [0, 0]
+
+
+## 서버가 정산해 둔 주간 랭킹 보상을 받는다 — rows = Cloud.claim_battle_rewards() 결과
+## [{week, rank, cards, cans}, ...]. 카드는 그 주 대전 냥이로(만렙이면 남은 만큼만), 캔은 지갑에.
+## 받은 것마다 grant() 사전 + week · rank · cans 를 돌려준다.
+static func apply_rank_rewards(rows: Array) -> Array:
+	var out: Array = []
+	for row: Variant in rows:
+		if not (row is Dictionary):
+			continue
+		var wk := int(row.get("week", -1))
+		var cans := maxi(int(row.get("cans", 0)), 0)
+		var got := grant(GameState.battle_cat_at(wk), int(row.get("cards", 0)))
+		if cans > 0:
+			GameState.add_cans(cans)
+		got["week"] = wk
+		got["rank"] = int(row.get("rank", 0))
+		got["cans"] = cans
+		out.append(got)
+	return out
 
 
 static func place_cards(rank: int) -> int:

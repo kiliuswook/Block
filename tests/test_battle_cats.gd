@@ -161,19 +161,19 @@ func _test_rewards() -> void:
 	Store.debug_set(1650)  # 골드 등급
 	var before := GameState.cat_copies(cat)
 	var p := Reward.roll_week(w + 1)
-	_check(not p.is_empty() and str(p.cat) == cat and int(p.n) == 10 and int(p.tier) == 2,
-			"settle: 골드 등급 = 지난주 냥이 10장")
-	_check(GameState.cat_copies(cat) == before + 10, "settle: 마릿수에 더해짐")
+	_check(not p.is_empty() and str(p.cat) == cat and int(p.n) == 20 and int(p.tier) == 2,
+			"settle: 골드 등급 = 지난주 냥이 20장")
+	_check(GameState.cat_copies(cat) == before + 20, "settle: 마릿수에 더해짐")
 	_check(Reward.roll_week(w + 1).is_empty(), "settle: 같은 주는 한 번만")
 	var shown := Reward.take_pending()
-	_check(int(shown.get("n", 0)) == 10 and Reward.take_pending().is_empty(), "settle: 보일 몫은 한 번만 꺼낸다")
+	_check(int(shown.get("n", 0)) == 20 and Reward.take_pending().is_empty(), "settle: 보일 몫은 한 번만 꺼낸다")
 	_check(Reward.week_cards(w + 1) == 0 and Reward.week_games(w + 1) == 0, "settle: 새 주는 0부터")
 	# 10판 미만이면 없음
 	for i in 9:
 		Reward.award_match(3, false, w + 1)
 	_check(Reward.roll_week(w + 2).is_empty(), "settle: 9판이면 주 끝 보상 없음")
 	# 등급별 장수
-	var expect := [3, 6, 10, 15, 20]
+	var expect := [6, 12, 20, 30, 40]
 	for t in Rules.TIERS.size():
 		GameState.copies = {}
 		var wk := 4000 + t * 2
@@ -193,6 +193,21 @@ func _test_rewards() -> void:
 	GameState.copies[c2] = GameState.copies_for(c2, GameState.GRADE_MAX) - 1
 	r = Reward.award_match(1, false, w2)
 	_check(int(r.n) == 1 and bool(r.maxed), "reward: 만렙까지 1마리 남으면 1장만")
+	# 주간 최종 랭킹 (50위까지, 서버 정산 — 값은 schema.sql battle_rank_prize 와 같아야 한다)
+	var prizes := {1: [50, 20], 2: [40, 15], 3: [40, 15], 4: [30, 10], 10: [30, 10], 11: [20, 6],
+			30: [20, 6], 31: [15, 3], 50: [15, 3], 51: [0, 0], 0: [0, 0]}
+	for rk: int in prizes:
+		_check(Reward.rank_prize(rk) == prizes[rk], "rank: %d위 = 카드 %d · 캔 %d" % [rk, prizes[rk][0], prizes[rk][1]])
+	GameState.copies = {}
+	var cans0 := GameState.cans
+	var w3 := 6000
+	var c3 := GameState.battle_cat_at(w3)
+	var got: Array = Reward.apply_rank_rewards([{"week": w3, "rank": 1, "cards": 50, "cans": 20}, "junk"])
+	_check(got.size() == 1 and int(got[0].n) == 50 and str(got[0].cat) == c3 and int(got[0].rank) == 1,
+			"rank: 받은 주의 대전 냥이 카드 50장")
+	_check(GameState.cat_copies(c3) == 50 and GameState.cans == cans0 + 20, "rank: 마릿수 +50 · 캔 +20")
+	_check(bool(got[0].grade_up), "rank: 단계가 오르면 grade_up (해금 팝업)")
+	GameState.cans = cans0
 	Store.debug_set(Rules.TROPHY_START)
 
 

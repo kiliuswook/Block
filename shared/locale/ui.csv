@@ -402,7 +402,7 @@ BATTLE_TITLE,Cat Battle,냥이 대전,[Çàţ Ɓàţţłé ———————
 BATTLE_INFO_PLAYERS,4 players at once,4명이 동시에 대전,[4 þłàÿéřş àţ ôńçé —————————————]
 BATTLE_INFO_PLAYERS_DESC,"Same blocks, same well. Last cat standing wins!","같은 블록, 같은 우물! 끝까지 남으면 1등!","[Şàɱé ƀłôçķş, şàɱé ŵéłł. Łàşţ çàţ şţàńðïńğ ŵïńş! —————————————————————————————————————]"
 BATTLE_INFO_TROPHY,Trophies and tiers,트로피 점수와 등급,[Ţřôþĥïéş àńð ţïéřş ——————————————]
-BATTLE_INFO_TROPHY_DESC,Win to gain trophies and climb the tiers.,순위에 따라 트로피가 오르내리고 등급이 바뀌어요.,[Ŵïń ţô ğàïń ţřôþĥïéş àńð çłïɱƀ ţĥé ţïéřş. ————————————————————————————————]
+BATTLE_INFO_TROPHY_DESC,Trophies set your tier. Weekly prizes by tier and for the top 50!,"트로피로 등급이 바뀌고, 주 끝에 등급·랭킹 50위까지 보상!",[Ţřôþĥïéş şéţ ÿôüř ţïéř. Ŵééķłÿ þřïżéş ƀÿ ţïéř àńð ƒôř ţĥé ţôþ 50! ————————————————————————————————————————————————————]
 BATTLE_TIER_1,Bronze,브론즈,[Ɓřôńżé ————]
 BATTLE_TIER_2,Silver,실버,[Şïłṽéř ————]
 BATTLE_TIER_3,Gold,골드,[Ğôłð ———]
@@ -487,6 +487,7 @@ BATTLE_CARDS_JOIN,Joined the crew!,합류!,[Ĵôïńéð ţĥé çřéŵ! ——
 BATTLE_CARDS_STAGE,Stage {grade}!,{grade}단계 달성!,[Şţàğé {grade}! ———————————]
 BATTLE_WEEK_PRIZE,Last week's {tier} reward: {n} {name} cards,지난주 {tier} 보상: {name} 카드 {n}장,[Łàşţ ŵééķ'ş {tier} řéŵàřð: {n} {name} çàřðş ——————————————————————————————————]
 BATTLE_WEEK_PRIZE_MAXED,Last week's {tier} reward: {name} is already at top stage,지난주 {tier} 보상: {name} 냥이가 최고 단계라 카드가 없어요,[Łàşţ ŵééķ'ş {tier} řéŵàřð: {name} ïş àłřéàðÿ àţ ţôþ şţàğé —————————————————————————————————————————————]
+BATTLE_RANK_PRIZE,"Last week's battle rank #{rank}: {n} {name} cards, {cans} cans",지난주 대전 랭킹 {rank}위: {name} 카드 {n}장 · 캔 {cans}개,"[Łàşţ ŵééķ'ş ƀàţţłé řàńķ #{rank}: {n} {name} çàřðş, {cans} çàńş —————————————————————————————————————————————————]"
 CHAR_BATTLE_TAG,Battle reward cat,대전 보상 냥이,[Ɓàţţłé řéŵàřð çàţ —————————————]
 CHAR_BATTLE_PILL,Battle,대전,[Ɓàţţłé ————]
 CHAR_COPIES_BATTLE,Win cards in battles to recruit,대전 1·2등 카드로 합류,[Ŵïń çàřðş ïń ƀàţţłéş ţô řéçřüïţ ————————————————————————]

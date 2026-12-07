@@ -1003,6 +1003,7 @@ func _on_back() -> void:
 ## 판 결과창에서 단계가 오른 냥이를 뽑기와 같은 해금 팝업(_unlock_queue)·한 줄 알림으로 보인다.
 func _battle_rewards() -> void:
 	BATTLE_REWARD.roll_week()
+	_claim_battle_rank()
 	var q: Array = Engine.get_meta("battle_unlocks", []) if Engine.has_meta("battle_unlocks") else []
 	if Engine.has_meta("battle_unlocks"):
 		Engine.remove_meta("battle_unlocks")
@@ -1023,6 +1024,31 @@ func _battle_rewards() -> void:
 	_flush_unlocks()
 	if is_instance_valid(_battle):
 		_battle.refresh()
+
+
+## 대전 주간 최종 랭킹 보상(50위까지, 서버 정산) — 받을 게 있으면 카드·캔을 넣고 한 줄 알림 + 해금 팝업.
+## 서버가 꺼져 있으면(오프라인·스팀) 아무것도 하지 않는다. 한 번에 하나만 묻는다.
+var _rank_claiming := false
+
+
+func _claim_battle_rank() -> void:
+	if _rank_claiming or not Cloud.enabled():
+		return
+	_rank_claiming = true
+	var rows: Array = await Cloud.claim_battle_rewards()
+	_rank_claiming = false
+	if rows.is_empty() or not is_inside_tree():
+		return
+	for got: Dictionary in BATTLE_REWARD.apply_rank_rewards(rows):
+		var nm := tr(str(GameState.get_cat(str(got.cat)).name))
+		_show_toast(tr("BATTLE_RANK_PRIZE").format({"rank": int(got.rank), "name": nm,
+				"n": int(got.n), "cans": int(got.cans)}), GOLD_COL)
+		if bool(got.get("grade_up", false)):
+			_unlock_queue.append({"cat": str(got.cat), "grade": int(got.grade)})
+	_flush_unlocks()
+	if is_instance_valid(_battle):
+		_battle.refresh()
+	_refresh_currency()
 
 
 ## 서버 트로피를 받아 대전 탭 카드를 맞춘다 (서버 대전을 할 수 있을 때만 — 아니면 기기 값 그대로).

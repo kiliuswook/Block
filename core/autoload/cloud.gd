@@ -363,6 +363,20 @@ func claim_rewards() -> Dictionary:
 	return {"gold": 0, "cans": 0}
 
 
+## 4인 대전 주간 최종 랭킹 보상(서버 cron 이 정산, 50위까지)을 받는다 — [{week, rank, cards, cans}, ...].
+## 카드는 그 주 대전 냥이라 주별로 나눠 돌려준다(claim_rewards 는 대전 행을 건드리지 않는다).
+## 서버에 함수가 없거나(옛 스키마) 실패하면 빈 배열. docs/systems/battle.md 10.4절.
+func claim_battle_rewards() -> Array:
+	if not await ensure_auth():
+		return []
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/claim_battle_rewards", "{}")
+	var code := int(res.get("code", 0))
+	var data: Variant = res.get("data")
+	if code < 200 or code >= 300 or not (data is Array):
+		return []
+	return data
+
+
 ## 설정 > 게임 초기화: 보드에서 내 행을 전부 지운다 (RLS가 내 것만 허용).
 func wipe_scores() -> void:
 	if not await ensure_auth():

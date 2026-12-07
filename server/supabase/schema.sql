@@ -197,14 +197,15 @@ begin
 end $$;
 
 -- 미청구 상금을 모두 받아 합계를 돌려준다. 순위 판정은 이미 끝나 있으므로
--- 클라이언트가 할 수 있는 일은 "받기"뿐이다.
+-- 클라이언트가 할 수 있는 일은 "받기"뿐이다. 대전 랭킹 행(mode = 'battle')은 냥이 카드가
+-- 주마다 달라 claim_battle_rewards() 로 따로 받는다 (아래 "대전 주간 최종 랭킹" 절).
 create or replace function public.claim_rewards()
 returns json language plpgsql security definer set search_path = public as $$
 declare out json;
 begin
 	with c as (
 		update public.rewards set claimed_at = now()
-		where user_id = auth.uid() and claimed_at is null
+		where user_id = auth.uid() and claimed_at is null and mode <> 'battle'
 		returning gold, cans
 	)
 	select json_build_object(
@@ -706,3 +707,79 @@ begin
 		execute format('grant execute on function public.%s to authenticated', f);
 	end loop;
 end $$;
+
+
+-- ---------------------------------------------------------------------------
+-- 4인 대전 주간 최종 랭킹 보상 (2026-12-07 원더 "최종랭킹 1위~50위 까지는 조금더 큰보상",
+-- docs/systems/battle.md 10.4절)
+-- 주가 끝나면 cron 이 그 주에 서버 판(과반 결과가 난 판 = battle_settled)을 5판 이상 친 사람을
+-- 그 주 마지막 판 뒤 트로피 순으로 줄 세워 50위까지 rewards 행(mode = 'battle')을 만든다.
+-- 트로피는 서버 판으로만 바뀌므로 "그 주 마지막 판 뒤 트로피" = 그 주 끝 트로피다.
+-- 값은 mobile/battle/battle_reward.gd 의 RANK_PRIZES · RANK_TOP · RANK_MIN_GAMES 와 같아야 한다.
+-- 카드는 그 주 대전 냥이(클라이언트가 주 번호로 고른다), 캔은 지갑으로.
+-- ---------------------------------------------------------------------------
+alter table public.rewards add column if not exists cards int not null default 0;
+
+-- 순위 → {카드, 캔}. 50위 밖은 {0, 0}.
+create or replace function public.battle_rank_prize(rnk int)
+returns int[] language sql immutable as $$
+	select case
+		when rnk < 1 then array[0, 0]
+		when rnk <= 1 then array[50, 20]
+		when rnk <= 3 then array[40, 15]
+		when rnk <= 10 then array[30, 10]
+		when rnk <= 30 then array[20, 6]
+		when rnk <= 50 then array[15, 3]
+		else array[0, 0] end;
+$$;
+
+-- 주 w 를 정산한다. 같은 주를 두 번 돌려도 on conflict 로 한 번만 들어간다. 만든 행 수를 돌려준다.
+create or replace function public.battle_settle_week(w int)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+	insert into public.rewards (user_id, week_id, mode, rank, gold, cans, cards)
+	select user_id, w, 'battle', rnk, 0,
+		(public.battle_rank_prize(rnk::int))[2], (public.battle_rank_prize(rnk::int))[1]
+	from (
+		select user_id, row_number() over (order by trophy desc, last_at asc) as rnk
+		from (
+			select distinct on (s.user_id) s.user_id, s.trophy, s.created_at as last_at,
+				count(*) over (partition by s.user_id) as games
+			from public.battle_settled s
+			where public.week_id(s.created_at) = w
+			order by s.user_id, s.created_at desc
+		) last_game
+		where games >= 5
+	) t
+	where rnk <= 50
+	on conflict (user_id, week_id, mode) do nothing;
+	get diagnostics n = row_count;
+	return n;
+end $$;
+
+-- 내 미청구 대전 랭킹 보상을 받는다 — [{week, rank, cards, cans}, ...] (없으면 []).
+create or replace function public.claim_battle_rewards()
+returns json language plpgsql security definer set search_path = public as $$
+declare out json;
+begin
+	with c as (
+		update public.rewards set claimed_at = now()
+		where user_id = auth.uid() and claimed_at is null and mode = 'battle'
+		returning week_id, rank, cards, cans
+	)
+	select coalesce(json_agg(json_build_object(
+			'week', week_id, 'rank', rank, 'cards', cards, 'cans', cans) order by week_id), '[]'::json)
+		into out from c;
+	return out;
+end $$;
+
+revoke execute on function public.battle_settle_week(int) from public, anon, authenticated;
+revoke execute on function public.battle_rank_prize(int) from public, anon;
+grant execute on function public.claim_battle_rewards() to authenticated;
+
+-- 주 flip(일요일 15:00 UTC = 월요일 00:00 KST) 직후, 혼자 판 정산(15:05) 다음에 돈다.
+select cron.unschedule('cattris-battle-weekly-settle')
+	where exists (select 1 from cron.job where jobname = 'cattris-battle-weekly-settle');
+select cron.schedule('cattris-battle-weekly-settle', '6 15 * * 0',
+	$$ select public.battle_settle_week(public.week_id() - 1) $$);

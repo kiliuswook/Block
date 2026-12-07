@@ -71,6 +71,10 @@ Supabase 프로젝트 `cattris` 연결, 모바일 웹판(m/)에서 구글 계정
 - [ ] 모바일 세로(1080×1920) 화면 디자인 요청 — 피그마에는 가로 26장뿐이다 (노션 인벤토리의 세로 35장 기준)
 - [ ] 피그마 MCP 계정은 `contact@wonderwheel.co.kr`로 인증해야 파일이 열린다 (재인증: 터미널 `claude` → `/mcp` → figma)
 
+## 대전 주간 랭킹 보상 SQL (2026-12-07)
+
+- [ ] 운영 Supabase `cattris` SQL Editor 에 `server/supabase/schema.sql` 의 마지막 절 "4인 대전 주간 최종 랭킹 보상" + 고친 `claim_rewards()` 를 실행 (원더 허락 뒤 Claude 가 해도 됨). 실행 전에는 앱이 받기를 시도해도 빈 결과라 아무 일도 없다.
+
 ## 참고 — 이건 내가 한다 (사용자 작업 아님)
 
 - 위 값들을 받아 `project.godot`(`cattris/steam/app_id`, `cattris/cloud/url`, `cattris/cloud/anon_key`)에 넣고 검증
