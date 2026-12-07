@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-06 |
+| 최종 수정일 | 2026-12-07 |
 | 게임 버전 | 0.1.0 (빌드 2) |
 | 상태 | 플레이: 앱 생성, 결제 상품 8개 활성화, 스토어 글·스크린샷·그래픽·카테고리·앱 콘텐츠 선언·콘텐츠 등급 입력, 공개 테스트 0.1.0 (2)(한국) **2026-12-05 Google 검토 제출**(보통 7일 안). iOS: ASC 앱 캣트리스(6843327708), TestFlight 0.1.0 (4) 내부 테스트 배포(2026-12-05) |
 
@@ -45,7 +45,8 @@
 
 | 플러그인 | 버전 | 자리 | 비고 |
 |---|---|---|---|
-| Poing Studios godot-admob-plugin | 5.1.0 (MIT) | `addons/admob/` + `android/bin`(android-template-v4.6.3) + `ios/bin`(ios-template-v4.6.3) | bin 폴더도 커밋한다(Codemagic iOS 빌드가 저장소만 받는다). sha256 은 bm.md 5절 값과 같다 |
+| Poing Studios godot-admob-plugin | 5.1.0 (MIT) | `addons/admob/` + `android/bin`(android-template-v4.6.3) + `ios/bin`(ios-template-v4.6.3) | iOS 는 `ios/bin/ads`·`package.gd` 만 커밋한다(Codemagic 이 저장소만 받는다, 미디에이션 폴더는 `addons/admob/ios/.gitignore` 로 뺌). sha256 은 bm.md 5절 값과 같다 |
+| hrk4649/godot_ios_plugin_iap | 0.3.0 (MIT, StoreKit 2) | `ios/plugins/ios-in-app-purchase/` | iOS 프리셋 `plugins/IOSInAppPurchase=true`, 어댑터 `mobile/ios_billing.gd` |
 | godot-google-play-billing | 3.3.0 (MIT, Billing Library 9.1.0) | `addons/GodotGooglePlayBilling/` | 어댑터 `mobile/play_billing.gd` |
 
 둘 다 `project.godot` 의 `[editor_plugins]` 에 켜져 있고, 웹·스팀 프리셋에서 뺀다.
@@ -100,10 +101,11 @@
 | 최소 iOS | 15.0 (Xcode 27 은 15 미만 배포 대상을 거절한다, 2026-12-05) |
 | 표시 이름 | 지금 `Cat-Tris`(프로젝트 이름). 한국어 이름을 쓰려면 `config/name_localized` 를 넣어야 하는데 PC 창 제목도 바뀌어 보류 |
 
-- iOS 에는 광고(AdMob iOS 꺼짐, `admob/general/ios/enabled=false`)와 결제(StoreKit 없음)가 없다. 릴리스 빌드에서는 플러그인이 없으면 광고·결제 버튼이 숨는다.
+- 광고·결제(2026-12-07): AdMob iOS 켬(단위는 bm.md 2절), StoreKit 2 결제 플러그인. ASC 결제 상품 8개(소모성, 같은 id)를 `tools/asc_iap.py` 로 만들었다. 심사용 그림은 iPhone 크기(1290x2796)여야 한다 — 플레이 1080x1920 은 `IMAGE_INCORRECT_DIMENSIONS` 로 실패해 상품이 `MISSING_METADATA` 에 머문다.
+- AdMob 내보내기 플러그인은 헤드리스 내보내기에서 GoogleMobileAds SPM 패키지(`admob_spm`)를 Xcode 프로젝트에 잇지 못한다. Codemagic 내보내기 단계 뒤에 `tools/ios_spm_patch.gd` 를 돌려 잇는다. 플러그인 둘의 초기화는 AdMob 의 `dummy.cpp` 매크로로 같이 불린다(PC 내보내기로 확인).
 - 계정 화면의 구글·애플 버튼은 네이티브 로그인 플러그인(`CatTrisAuth`)이 없어 누르면 "준비 중"이다(안드로이드도 같다).
 - 첫 TestFlight 업로드: 2026-12-05 Codemagic 빌드 4번(커밋 aeaaac7) → 0.1.0 (4) 처리 완료(VALID), 내부 테스트 그룹 `내부 테스트`(모든 빌드 자동, 팀 사용자 원더 계정) 만듦. 외부 테스트 그룹 `외부 테스트`에 kilius@naver.com 넣고 빌드 4 베타 심사 제출(2026-12-06, 통과 뒤 초대 메일). IPA 는 `build/ios/ipa/cattris.ipa`(yaml artifacts 경로). 빌드 1~3 실패 원인: Xcode 27 최소 iOS 15, artifacts 경로 오타.
-- iOS 프리셋은 AdMob iOS 라이브러리(`addons/admob/ios/*`)를 빼고 내보낸다(광고 꺼짐). Godot 가 Info.plist 에 `ITSAppUsesNonExemptEncryption=false` 를 스스로 넣으므로 따로 넣지 않는다(넣으면 키가 겹친다).
+- iOS 프리셋 exclude 의 `addons/admob/ios/*` 는 pck 에서만 뺀다 — 내보내기 플러그인은 파일을 직접 읽어 Xcode 프로젝트에 넣는다. Godot 가 Info.plist 에 `ITSAppUsesNonExemptEncryption=false` 를 스스로 넣으므로 따로 넣지 않는다(넣으면 키가 겹친다).
 - PC(윈도우)에서도 iOS 템플릿으로 Xcode 프로젝트 내보내기가 된다(`--export-release "iOS" build/ios/cattris.xcodeproj`, 2026-12-05 확인). IPA 는 Mac 에서만.
 
 ## 7. 남은 일
@@ -111,4 +113,4 @@
 - 플레이 공개 테스트 트랙 재개 검토 결과 확인(제출 2026-12-05), 통과 뒤 스토어 페이지·참여 링크 확인
 - AdMob 앱을 스토어에 연결, `app-ads.txt`
 - 구글 로그인 OAuth 앱 프로덕션 게시, 안드로이드 OAuth 클라이언트(업로드 키·앱 서명 키 SHA-1)
-- iOS: StoreKit 결제, Apple 로그인, 표시 이름 한국어, 심사용 등록정보(store/appstore/)
+- iOS: TestFlight 에서 샌드박스 결제·광고 확인, Apple 로그인, 표시 이름 한국어, 심사용 등록정보(store/appstore/)

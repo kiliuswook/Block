@@ -11,7 +11,7 @@ config_version=5
 [admob]
 
 general/android/app_id="ca-app-pub-8781487635021961~1063574615"
-general/ios/enabled=false
+general/ios/app_id="ca-app-pub-8781487635021961~3257531689"
 
 [application]
 
@@ -48,6 +48,11 @@ ads/android/gold2x="ca-app-pub-8781487635021961/4811247933"
 ads/android/revive="ca-app-pub-8781487635021961/4111254837"
 ads/android/daily_can="ca-app-pub-8781487635021961/7758468762"
 ads/android/levelup2x="ca-app-pub-8781487635021961/9680431230"
+ads/ios/app_id="ca-app-pub-8781487635021961~3257531689"
+ads/ios/gold2x="ca-app-pub-8781487635021961/8318286674"
+ads/ios/revive="ca-app-pub-8781487635021961/6813633312"
+ads/ios/daily_can="ca-app-pub-8781487635021961/6069903994"
+ads/ios/levelup2x="ca-app-pub-8781487635021961/9439796657"
 
 [display]
 
