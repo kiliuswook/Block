@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-06 |
+| 최종 수정일 | 2026-12-07 |
 | 게임 버전 | 0.1.0 |
 | 검토 페이지 | 클로드 아티팩트 "캣트리스 냥이 그림 검토" https://claude.ai/artifact/7dh6atDbFF4GhdUqpjR3Hp (원더 전용, slug `35b65161-3be9-4bd1-91b4-35e0011ade57`) |
 | 페이지 만들기 | `python tools/cat_review.py build` → `.tmp_shots/cat_review/` (index.html · data.json · img/*.webp 200장), 페이지 원본 `tools/cat_review_page.html` |
@@ -49,3 +49,4 @@
   - 프롬프트 틀: `Edit this image: keep ONLY <소품>, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's round white front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, the same style and colors as now. Remove everything else - the cat's body, head, face, ears, front paws, tail, other accessories and the white background - leaving a fully transparent background. No shadow, no glow, no halo, no blur around it. Do not move, resize or redesign it.` 소품별 전문·job id 10개는 `cat_review/regen_2026-12-06.json`.
   - 크레딧: 채택한 투명 묶음 10장 = 10크레딧(1634.91 → 1624.91). 그 전에 마젠타 바탕으로 뽑은 10장은 소품 둘레 색 번짐·검은 바탕 3장으로 버렸다(그 묶음의 크레딧은 기록 없음, 같은 값이면 10).
   - 넣는 법: 결과 알파 128 이상으로 소품 범위를 자르고 `clip((a-128)*2)` 로 가장자리를 다시 세운 뒤, 게임 그림 위에서 배율·자리를 템플릿 정합(cv2 TM_SQDIFF + 마스크)으로 찾아 422×437 캔버스에 붙였다. 앞발 덮기는 `stage_parts.py` 그대로.
+- 2026-12-07: 원더가 08 선장 3단계 소품 주변 뭉개짐을 지적 → 보물 상자(`char08_part2`)가 앞발 옆에서 노랗게 번지고, 2단계부터 모자(`char08_part1`) 양옆에 외곽선 없는 갈색 귀 조각이 흐리게 붙어 있었다. 원본 PNG(압축 전)에서 이미 보여 손실 압축(build_size.md 2.2절) 탓이 아니라 파츠를 오린 방식 탓이다. 12-06 과 같은 방법(투명 배경 재생성 → 정합)으로 두 장을 다시 그려 넣고 `stage_parts.py 08` → `char08_t1~t3` + `gray/` 갱신. 검토 페이지 08 의 2~4단계 체크를 지움. 새 모자는 귀를 덮지 않아 1단계 몸의 귀(외곽선 있음)가 모자 양옆에 보이고, 상자는 조금 좁다. 크레딧 2(장당 1). 요청·job id 는 `cat_review/regen_2026-12-07_char08.json`.
