@@ -33,8 +33,6 @@ const BATTLE_REWARD := preload("res://mobile/battle/battle_reward.gd")
 const BATTLE_RULES := preload("res://mobile/battle/battle_rules.gd")
 const INTRO_VIDEO := preload("res://mobile/ui/intro_video.gd")
 const DevRun := preload("res://platform/dev_run.gd")
-## 일반 기계(하늘색) 뽑기 영상 — 세로 로비에서 gacha_show 가 코드 연출 대신 튼다. docs/systems/gacha.md
-const GACHA_VIDEO := "res://mobile/assets/video/gacha_random_v.ogv"
 const TOP_H := 176.0  # 위 고정 바 높이 (안전 여백 아래) — Lv 카드(40~158) + 18
 const LOBBY_DROP := 2.0  # 페이지 본문이 위 바 바로 아래(PAGE_HEAD_H + 이 값)에서 시작
 const BAR_BLUE := Color("2f86bd")
@@ -86,8 +84,7 @@ func _ready() -> void:
 	ScreenFit.ui_left = LOBBY_RAIL.W if ScreenFit.landscape else 0.0
 	super()
 	BootScript.dev_platform = "mobile"  # 타이틀 복귀 시에도 모바일 유지
-	if _video_on("--gacha-video"):
-		_gacha_show.video_path = GACHA_VIDEO
+	# 뽑기 영상은 2026-12-07 원더 지시로 뺐다 — 일반 뽑기도 코드 연출(docs/systems/gacha.md 2.2)
 	get_viewport().size_changed.connect(func() -> void: _resize_wait = RESIZE_HOLD)
 	_achv = ACHV_PANEL.new()
 	$UI.add_child(_achv)
