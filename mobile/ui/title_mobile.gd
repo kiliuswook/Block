@@ -1485,7 +1485,7 @@ func _draw_star(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 
 # --- 첫 닉네임 (처음 시작한 유저) ------------------------------------------------------
 ## 아직 이름을 직접 정한 적이 없으면(`GameState.nick_custom` 거짓 — 자동 이름 `냥이-1234` 그대로)
-## 스플래시를 넘기자마자 닉네임 입력 창을 띄운다. 닫기·건너뛰기 없이 이름을 정해야 로비로 간다.
+## 스플래시를 넘기자마자 닉네임 입력 창을 띄운다. 닫기는 없고, `건너뛰기`면 자동 이름(냥이-XXXX)을 쓴다.
 ## 기존 유저도 자동 이름 그대로면 한 번 묻는다. 순서: 인트로 영상 → 스플래시 → 닉네임 → 로비.
 ## tests/ 시험 실행은 끈다(`-- --nick-ask` 로 켠다). docs/systems/first_nick.md
 const FIRST_NICK_MIN := 2
@@ -1558,10 +1558,19 @@ func _build_first_nick() -> void:
 	_first_nick_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.label(_first_nick_msg, 20, UiKit.RED_TAB)
 	body.add_child(_first_nick_msg)
+	# 건너뛰기 = 자동 이름(냥이-XXXX) 그대로 쓴다 (2026-12-07 원더) — 다시 묻지 않는다.
+	var skip := Button.new()
+	skip.name = "FirstNickSkip"
+	skip.text = tr("FIRST_NICK_SKIP")
+	skip.size = Vector2(300.0, 80.0)
+	skip.position = Vector2(body.size.x / 2.0 - skip.size.x - 12.0, 200.0)
+	UiKit.btn_normal(skip, 32)
+	skip.pressed.connect(_skip_first_nick)
+	body.add_child(skip)
 	var ok := Button.new()
 	ok.text = tr("FIRST_NICK_OK")
-	ok.size = Vector2(360.0, 80.0)
-	ok.position = Vector2((body.size.x - ok.size.x) / 2.0, 200.0)
+	ok.size = Vector2(300.0, 80.0)
+	ok.position = Vector2(body.size.x / 2.0 + 12.0, 200.0)
 	UiKit.btn_primary(ok, 34)
 	ok.pressed.connect(_confirm_first_nick)
 	body.add_child(ok)
@@ -1578,6 +1587,17 @@ func _open_first_nick() -> void:
 	_first_nick.visible = true
 	_sync_hud()
 	_first_nick_edit.grab_focus()
+
+
+## 건너뛰기 — 지금의 자동 이름을 내 이름으로 정한 것으로 친다(nick_custom), 랭킹 이름은 그대로.
+func _skip_first_nick() -> void:
+	Sfx.play("click")
+	_first_nick_edit.release_focus()
+	GameState.set_nickname(GameState.display_name())
+	_first_nick.visible = false
+	_sync_hud()
+	_refresh_currency()
+	_show_toast(tr("FIRST_NICK_DONE").format({"name": GameState.display_name()}), CREAM)
 
 
 func _confirm_first_nick() -> void:

@@ -1,6 +1,7 @@
 extends Node
 ## 첫 닉네임 입력 창 점검 캡처 (모바일 세로) — 새 세이브로 띄워야 창이 뜬다(APPDATA 를 임시 폴더로).
 ## 실행: godot --path . res://tests/first_nick_shots.tscn -- --mobile --nick-ask
+## `-- --skip` 이면 건너뛰기(자동 이름 유지)만 본다 → m_first_nick_skip.png
 ## 결과: .tmp_shots/m_first_nick.png · m_first_nick_short.png · m_first_nick_done.png, 끝줄 first_nick_shots PASS/FAIL
 ## docs/systems/first_nick.md
 
@@ -29,6 +30,16 @@ func _ready() -> void:
 	else:
 		ok = pop != null and pop.visible
 		_save("m_first_nick")
+		if "--skip" in OS.get_cmdline_user_args():
+			# 건너뛰기 — 자동 이름 그대로, 다시 묻지 않는다
+			var auto := GameState.nickname
+			inst._skip_first_nick()
+			await _wait(20)
+			ok = ok and not pop.visible and GameState.nickname == auto and GameState.nick_custom
+			_save("m_first_nick_skip")
+			print("first_nick_shots ", "PASS" if ok else "FAIL")
+			get_tree().quit()
+			return
 		inst._first_nick_edit.text = "a"
 		inst._confirm_first_nick()
 		await _wait(10)

@@ -279,6 +279,7 @@ FIRST_NICK_TITLE,Choose Your Nickname,닉네임 정하기,[Çĥôôşé Ÿôüř
 FIRST_NICK_RULE,"Shown on rankings and battles, meow! (2-12 characters)",랭킹과 대전에 보일 이름이다냥! (2~12자),"[Şĥôŵń ôń řàńķïńğş àńð ƀàţţłéş, ɱéôŵ! (2-12 çĥàřàçţéřş) ———————————————————————————————————————————]"
 FIRST_NICK_PLACEHOLDER,Enter a nickname,닉네임을 입력해 주세요,[Éńţéř à ńïçķńàɱé ————————————]
 FIRST_NICK_OK,Start,시작하기,[Şţàřţ ————]
+FIRST_NICK_SKIP,Skip,건너뛰기,[Şķîþ ———]
 FIRST_NICK_SHORT,Please enter at least {n} characters,{n}자 이상 입력해 주세요,[Þłéàşé éńţéř àţ łéàşţ {n} çĥàřàçţéřş ————————————————————————————]
 FIRST_NICK_DONE,"Nice to meet you, {name}!","반갑다냥, {name}!","[Ńïçé ţô ɱééţ ÿôü, {name}! ————————————————————]"
 POP_RETRY,Try Again,다시 도전,[Ţřÿ Åğàïń ———————]
