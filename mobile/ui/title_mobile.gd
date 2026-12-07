@@ -699,6 +699,14 @@ func _draw_mode_face(ci: Control, b: Button, i: int) -> void:
 ## 카드 오른쪽 위 모서리에 걸친 오늘 남은 판 알약 (docs/systems/play_limit.md) — VIP는 `VIP 무제한`.
 func _draw_plays_tag(ci: Control, i: int, dy: float) -> void:
 	var mode := GameState.MODE_CLASSIC if i == 0 else GameState.MODE_ENDLESS
+	# 저장해 둔 판이 있다 — 왼쪽 위 모서리에 노란 `이어하기` 알약 (docs/systems/run_suspend.md)
+	if RunSuspend.has(mode):
+		var rt := tr("MENU_RESUME_TAG")
+		var rw := UiKit.text_width(rt, 26, true)
+		var rr := Rect2(30.0, -20.0 + dy, rw + 36.0, 42.0)
+		UiKit.round_rect(ci, Rect2(rr.position + Vector2(0.0, 4.0), rr.size), Color(0, 0, 0, 0.25), 21)
+		UiKit.round_rect(ci, rr, UiKit.YELLOW, 21)
+		UiKit.text(ci, rt, Vector2(rr.position.x + 18.0, rr.position.y + 31.0), 26, UiKit.TEXT, true)
 	if not Bm.plays_on():
 		return
 	var txt: String

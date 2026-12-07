@@ -7,12 +7,15 @@ extends Control
 ##   컨트롤러 (아이콘 + 제목 + 액션별 패드 버튼 칩 + 기본값으로 재설정)
 ##   키보드 (아이콘 + 제목 + 액션별 키 칩 + 기본값으로 재설정)
 ##
-## 인게임 일시정지(`open(false)`)는 피그마 "일시정지"대로 **딤 + 제목 + [타이틀로][이어하기]**
-## 만 띄운다 — 음량·조작은 타이틀 설정에서 만진다.
+## 인게임 일시정지(`open(false)`): 가로(PC)는 피그마 "일시정지"대로 **딤 + 제목 + [타이틀로][이어하기]**.
+## 세로(모바일, 2026-12-07)는 흰 카드 한 장에 배경 음악·효과음·진동·조작 방식·규칙 + [계속하기] +
+## [타이틀로 나가기(판 저장 — 이어하기)][포기하기(결과 정산)] — docs/systems/run_suspend.md.
 
 signal closed
 signal touch_scheme_changed  # 조작 방식을 바꿨다 (GameState.touch_scheme)
-signal quit_requested  # 일시정지 메뉴의 `타이틀로` — 판을 버리고 나간다
+signal quit_requested  # 일시정지 메뉴의 `타이틀로` (가로) — 판을 버리고 나간다
+signal suspend_requested  # 세로 일시정지의 `타이틀로 나가기` — 판을 저장하고 나간다 (이어하기)
+signal give_up_requested  # 세로 일시정지의 `포기하기` (확인 뒤) — 판을 끝내고 결과를 정산한다
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const KeyBinds := preload("res://core/scripts/key_binds.gd")
@@ -86,7 +89,20 @@ var _pause: Control
 var _pause_title: Label
 var _pause_resume: Button
 var _pause_quit: Button
-var _pause_touch: Button  # 세로만 — 하던 판에서 조작 방식 바꾸기
+var _pause_touch: Button  # 가로 PC 에선 안 보인다 (세로는 _pause_card 의 줄이 맡는다)
+## 세로 일시정지 카드 (2026-12-07): 설정 줄 + [계속하기] + [타이틀로 나가기][포기하기].
+var _pause_card: Panel
+var _pause_sliders := {}  # kind -> HSlider (카드 몫 — 타이틀 설정의 _sliders 와 따로)
+var _p_vib: Button
+var _p_touch: Button
+var _p_rules: Button
+var _p_note: Label
+var _p_continue: Button
+var _p_exit: Button
+var _p_give_up: Button
+var _p_card_h := 0.0
+## 이 판을 저장해 두고 나갈 수 있는가 (main.gd 가 열기 전에 정한다 — 대전은 거짓: 포기만 있다).
+var can_suspend := false
 
 # 재설정 칩: 버튼 -> {"kind": "key"/"pad", "row": 행, "group": 충돌 검사 대상 행들}
 var _chips := {}
@@ -279,12 +295,13 @@ const PAGE_TOP := 186.0
 
 ## 라벨 + 회색 알약 버튼(값 ▼) 한 줄 — 누르면 다음 값으로.
 func _build_dropdown(page: Control, label_key: String, ctrl_w: float,
-		on_next: Callable) -> Control:
+		on_next: Callable, track := true) -> Control:
 	var row := Control.new()
 	row.position = Vector2(CARD_PAD, 0.0)
 	row.size = Vector2(page.size.x - CARD_PAD * 2.0, 66.0)
 	page.add_child(row)
-	_main_rows.append({"node": row, "h": ROW_H})
+	if track:  # 타이틀 설정 페이지의 줄 (_layout_main 이 쌓는다) — 일시정지 카드는 따로
+		_main_rows.append({"node": row, "h": ROW_H})
 	row.add_child(_row_label(label_key))
 	var value := Button.new()
 	value.position = Vector2(CTRL_X, 0.0)
@@ -320,12 +337,13 @@ func _build_dropdown(page: Control, label_key: String, ctrl_w: float,
 
 ## 라벨 + 초록 슬라이더 한 줄.
 func _build_slider(page: Control, label_key: String, kind: String,
-		ctrl_w: float) -> void:
+		ctrl_w: float, track := true) -> Control:
 	var row := Control.new()
 	row.position = Vector2(CARD_PAD, 0.0)
 	row.size = Vector2(page.size.x - CARD_PAD * 2.0, 66.0)
 	page.add_child(row)
-	_main_rows.append({"node": row, "h": ROW_H})
+	if track:
+		_main_rows.append({"node": row, "h": ROW_H})
 	row.add_child(_row_label(label_key))
 	var s := HSlider.new()
 	s.min_value = 0.0
@@ -355,7 +373,11 @@ func _build_slider(page: Control, label_key: String, kind: String,
 			GameState.save_game()
 			Sfx.play("click"))
 	row.add_child(s)
-	_sliders[kind] = s
+	if track:
+		_sliders[kind] = s
+	else:
+		_pause_sliders[kind] = s
+	return row
 
 
 ## 슬라이더 손잡이 — 흰 원 + 잉크 테두리 + ‖ 표시 (피그마).
@@ -510,11 +532,118 @@ func _build_pause() -> void:
 	UiKit.btn_card(_pause_touch, UiKit.GRAY_DEEP, 30)
 	_pause_touch.pressed.connect(_open_touch_list)
 	_pause.add_child(_pause_touch)
+	_build_pause_card()
 	_layout_pause()
+
+
+## 세로 일시정지 카드 — 타이틀 설정과 같은 줄(라벨 + 회색 값 칸 / 초록 슬라이더)과 같은 버튼 키트.
+func _build_pause_card() -> void:
+	_pause_card = Panel.new()
+	_pause_card.add_theme_stylebox_override("panel", UiKit.card_box(UiKit.WHITE, 24))
+	_pause.add_child(_pause_card)
+	var cw := minf(CARD_W, vw - 80.0)
+	_pause_card.size = Vector2(cw, 0.0)
+	var inner := cw - CARD_PAD * 2.0
+	var ctrl_w := inner - CTRL_X
+	var y := CARD_PAD
+	var t := Label.new()
+	t.text = tr("SET_PAUSE_TITLE")
+	t.position = Vector2(0.0, y)
+	t.size = Vector2(cw, 70.0)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.label(t, 52, UiKit.BROWN, true)
+	_pause_card.add_child(t)
+	y += 100.0
+	var rows: Array[Control] = []
+	rows.append(_build_slider(_pause_card, "SET_VOL_BGM", "bgm", ctrl_w, false))
+	rows.append(_build_slider(_pause_card, "SET_VOL_SFX", "sfx", ctrl_w, false))
+	var vib := _build_dropdown(_pause_card, "SET_VIBRATION", ctrl_w,
+			func() -> void: _open_vib_list(_p_vib), false)
+	_p_vib = vib.get_meta("value")
+	rows.append(vib)
+	var touch := _build_dropdown(_pause_card, "SET_TOUCH_MODE", ctrl_w,
+			func() -> void: _open_touch_list(), false)
+	_p_touch = touch.get_meta("value")
+	rows.append(touch)
+	var rules := _build_dropdown(_pause_card, "SET_RULES", ctrl_w,
+			func() -> void: _open_rules_list(_p_rules), false)
+	_p_rules = rules.get_meta("value")
+	rows.append(rules)
+	for r: Control in rows:
+		r.position.y = y
+		y += ROW_H
+	# 규칙은 판 도중 바꿔도 이 판은 처음 규칙 그대로 — 랭킹·리플레이 기록이 한 규칙이어야 한다.
+	_p_note = Label.new()
+	_p_note.text = tr("SET_RULES_NEXT")
+	_p_note.position = Vector2(CARD_PAD + CTRL_X, y - 30.0)
+	_p_note.size = Vector2(ctrl_w, 40.0)
+	_p_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_p_note.clip_text = true
+	UiKit.label(_p_note, 24, Color(UiKit.TEXT, 0.6))
+	_pause_card.add_child(_p_note)
+	y += 30.0
+	var studs := 22.0 if UiKit.jelly_on() and UiKit.skin_opt("studs") else 0.0
+	y += studs
+	_p_continue = Button.new()
+	_p_continue.text = tr("SET_CONTINUE")
+	_p_continue.position = Vector2(CARD_PAD, y)
+	_p_continue.size = Vector2(inner, 110.0)
+	UiKit.btn_primary(_p_continue, 40)
+	_p_continue.pressed.connect(func() -> void:
+		Sfx.play("click")
+		close())
+	_pause_card.add_child(_p_continue)
+	y += 110.0 + 26.0 + studs
+	var bw := (inner - 24.0) / 2.0
+	_p_exit = Button.new()
+	_p_exit.text = tr("SET_EXIT_SAVE")
+	_p_exit.position = Vector2(CARD_PAD, y)
+	_p_exit.size = Vector2(bw, 96.0)
+	UiKit.btn_card(_p_exit, UiKit.GRAY_DEEP, 32)
+	_p_exit.pressed.connect(func() -> void:
+		Sfx.play("click")
+		suspend_requested.emit())
+	_pause_card.add_child(_p_exit)
+	_p_give_up = Button.new()
+	_p_give_up.text = tr("SET_GIVE_UP")
+	_p_give_up.position = Vector2(CARD_PAD + bw + 24.0, y)
+	_p_give_up.size = Vector2(bw, 96.0)
+	UiKit.btn_danger(_p_give_up, 32)
+	_p_give_up.pressed.connect(_ask_give_up)
+	_pause_card.add_child(_p_give_up)
+	y += 96.0 + CARD_PAD
+	_p_card_h = y
+	_pause_card.size.y = y
+
+
+## 포기하기는 판을 끝낸다 — 한 번 묻는다.
+func _ask_give_up() -> void:
+	Sfx.play("click")
+	_close_list()
+	_ask(tr("SET_GIVE_UP_ASK_TITLE"), tr("SET_GIVE_UP_ASK_BODY"), tr("SET_GIVE_UP"), true,
+			func() -> void: give_up_requested.emit())
 
 
 ## 일시정지 줄 — 세로 화면은 엄지로 누르기 좋게 버튼을 키운다.
 func _layout_pause() -> void:
+	# 세로(모바일): 설정 카드 한 장. 가로(PC)는 예전 두 버튼 그대로.
+	var portrait := vh > vw
+	_pause_title.visible = not portrait
+	_pause_quit.visible = not portrait
+	_pause_resume.visible = not portrait
+	_pause_card.visible = portrait
+	if portrait:
+		var cw := _pause_card.size.x
+		var sc := minf(1.0, (vh - _safe.x - _safe.y - 80.0) / maxf(_p_card_h, 1.0))
+		_pause_card.pivot_offset = Vector2(cw, _p_card_h) / 2.0
+		_pause_card.scale = Vector2.ONE * sc
+		_pause_card.position = Vector2((vw - cw) / 2.0,
+				_safe.x + (vh - _safe.x - _safe.y - _p_card_h) / 2.0)
+		# 대전처럼 저장해 두고 나갈 수 없는 판: [포기하기] 하나가 아래 줄을 다 쓴다.
+		var inner := cw - CARD_PAD * 2.0
+		_p_exit.visible = can_suspend
+		_p_give_up.position.x = CARD_PAD + ((inner + 24.0) / 2.0 if can_suspend else 0.0)
+		_p_give_up.size.x = (inner - 24.0) / 2.0 if can_suspend else inner
 	var b := Vector2(380.0, 104.0) if vh > vw else Vector2(250.0, 68.0)
 	var th := 80.0 if vh > vw else 60.0
 	# 세로: 제목과 버튼 돌기 사이를 띄운다 (2026-12-05 — 돌기가 제목 글자에 닿았다)
@@ -524,7 +653,7 @@ func _layout_pause() -> void:
 	_pause_quit.position = Vector2(vw / 2.0 - b.x - 10.0, vh / 2.0 - 10.0)
 	_pause_resume.size = b
 	_pause_resume.position = Vector2(vw / 2.0 + 10.0, vh / 2.0 - 10.0)
-	_pause_touch.visible = vh > vw
+	_pause_touch.visible = false  # 세로는 카드 줄이 맡는다 (가로에는 원래 없다)
 	_pause_touch.size = Vector2(b.x * 2.0 + 20.0, 92.0)
 	# 블록 스킨: 아래 버튼 돌기가 윗줄 버튼 아래 두께에 박히지 않게 틈을 더 둔다 (2026-12-04)
 	var gap := 14.0 + (22.0 if UiKit.jelly_on() and UiKit.skin_opt("studs") else 0.0)
@@ -617,11 +746,11 @@ func _open_res_list() -> void:
 		_refresh())
 
 
-func _open_vib_list() -> void:
+func _open_vib_list(anchor: Button = null) -> void:
 	var names: Array = [tr("SET_VIBRATION_OFF")]
 	for i in range(1, VIBRATION_MAX + 1):
 		names.append(str(i))
-	_open_list(_vib_label, names, GameState.vibration, func(i: int) -> void:
+	_open_list(anchor if anchor != null else _vib_label, names, GameState.vibration, func(i: int) -> void:
 		GameState.vibration = i
 		GameState.save_game()
 		GameState.rumble(0.6, 0.6, 0.25)
@@ -696,11 +825,11 @@ const RULE_NAMES := ["SET_RULES_TURN", "SET_RULES_SIMPLE", "SET_RULES_CLASSIC", 
 
 
 ## 규칙: 턴(블록 차례 → 냥이 차례) / 간편(머리 위 1초 뒤 낙하) / 기존. 다음 판부터 적용된다.
-func _open_rules_list() -> void:
+func _open_rules_list(anchor: Button = null) -> void:
 	var names: Array = []
 	for k: String in RULE_NAMES:
 		names.append(tr(k))
-	_open_list(_rules_label, names, GameState.rules, func(i: int) -> void:
+	_open_list(anchor if anchor != null else _rules_label, names, GameState.rules, func(i: int) -> void:
 		GameState.rules = i
 		GameState.save_game()
 		_refresh())
@@ -838,6 +967,11 @@ func _refresh() -> void:
 	_pause_touch.text = tr("SET_TOUCH_NOW").format({"name": _touch_name(GameState.touch_scheme)})
 	for kind: String in _sliders:
 		_sliders[kind].set_value_no_signal(Sfx.get_volume(kind))
+	for kind: String in _pause_sliders:
+		_pause_sliders[kind].set_value_no_signal(Sfx.get_volume(kind))
+	_p_vib.text = _vib_label.text
+	_p_touch.text = _touch_label.text
+	_p_rules.text = _rules_label.text
 	_refresh_chips()
 	if _page == PAGE_MAIN and _on_title:
 		_layout_main()
@@ -997,6 +1131,8 @@ func _reset_pad_binds() -> void:
 func open(on_title := true) -> void:
 	_on_title = on_title
 	_sync_values()
+	if not on_title:
+		_layout_pause()  # can_suspend 에 따라 아래 줄 버튼이 달라진다
 	_res_row.visible = on_title and _desktop()
 	_lang_row.visible = on_title
 	_touch_row.visible = on_title and vh > vw

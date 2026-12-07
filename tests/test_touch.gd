@@ -56,7 +56,9 @@ func _ready() -> void:
 	_touch(3, false, pause.get_global_rect().get_center())
 	await _frames(2)
 	_check("pause opens settings", inst.get_node("Board").is_paused and inst.settings_panel.visible)
-	_check("pause panel shows quit", inst.settings_panel._pause_quit.visible)
+	# 세로 일시정지는 설정 카드 + [계속하기][타이틀로 나가기][포기하기] (2026-12-07, run_suspend.md)
+	_check("pause panel shows exit + give up", inst.settings_panel._pause_card.visible
+			and inst.settings_panel._p_exit.visible and inst.settings_panel._p_give_up.visible)
 	inst.queue_free()
 	await _frames(2)
 	await _test_gesture()

@@ -442,6 +442,15 @@ func _to_title() -> void:
 	_leave(true)
 
 
+## 대전은 저장해 두고 나갈 수 없다 — 일시정지의 `포기하기`가 곧 나가기(4위로 적힌다).
+func _can_suspend() -> bool:
+	return false
+
+
+func _give_up() -> void:
+	_leave(true)
+
+
 func _restart() -> void:
 	_again()
 

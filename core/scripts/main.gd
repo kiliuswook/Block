@@ -17,6 +17,7 @@ const TURN_WIPE := preload("res://core/scripts/turn_wipe.gd")
 const REVIVE_PROMPT := preload("res://core/scripts/revive_prompt.gd")
 const REPLAY_DRIVER := preload("res://core/scripts/replay_driver.gd")
 const REPLAY_BAR := preload("res://core/scripts/replay_bar.gd")
+const RunSuspend := preload("res://core/scripts/run_suspend.gd")
 ## 계기판 카드(타이틀과 같은 흰 카드): 열의 폭과 카드가 그 둘레에 두는 여백.
 const HUD_COL_W := 305.0
 const HUD_CARD_PAD := Vector2(25.0, 24.0)
@@ -117,12 +118,22 @@ var replaying := false
 var _replay: Dictionary = {}  # {"data", "header"} — Replays.take_pending()
 var replay_driver: Node
 var replay_bar: Control
+## 판 이어하기 (docs/systems/run_suspend.md): 타이틀에서 `이어하기`로 연 판의 저장(Engine 메타
+## "resume_run") — 판을 연 뒤 덮는다. `_bg_saved` = 앱이 뒤로 가며 적어 둔 저장이 있다(돌아오면 지운다).
+var _resume: Dictionary = {}
+var _bg_saved := false
 
 
 func _ready() -> void:
 	if Replays.has_pending():
 		_replay = Replays.take_pending()
 		replaying = true
+	if Engine.has_meta("resume_run"):
+		var rr: Variant = Engine.get_meta("resume_run")
+		Engine.remove_meta("resume_run")
+		if rr is Dictionary and not replaying \
+				and int((rr as Dictionary).get("mode", -1)) == GameState.mode:
+			_resume = rr
 	_build_backdrop()
 	EventBus.score_changed.connect(func(v: int) -> void:
 		score_label.text = str(v)
@@ -189,21 +200,20 @@ func _ready() -> void:
 	settings_panel = SETTINGS_PANEL.new()
 	settings_panel.closed.connect(_on_settings_closed)
 	settings_panel.quit_requested.connect(_to_title)
+	settings_panel.suspend_requested.connect(_suspend_to_title)
+	settings_panel.give_up_requested.connect(_give_up)
 	settings_panel.touch_scheme_changed.connect(_on_touch_scheme)
 	$PopupLayer.add_child(settings_panel)
 	Sfx.play_bgm("game")
 	# 턴·간편 규칙은 모바일 세로에서만 (PC 가로 규칙은 그대로) — 판 도중에는 바꾸지 않는다.
 	# PC용 Google Play Games 가로(ScreenFit.landscape)는 휴대폰과 대전·랭킹을 같이 쓰므로
 	# 규칙도 휴대폰과 같다 — 화면만 가로다 (docs/systems/play_pc.md).
-	var vp0 := get_viewport_rect().size
-	var phone := vp0.y > vp0.x or ScreenFit.landscape
-	board.simple = GameState.simple_rules and phone
-	# 냥이 조준(RULES_AIM)은 턴 규칙 위에 선다 — 블록 차례에도 냥이를 움직인다 (docs/systems/aim_rules.md).
-	board.aim = GameState.rules == GameState.RULES_AIM and phone
-	board.turn = (GameState.rules == GameState.RULES_TURN or board.aim) and phone
-	board.no_float = phone  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
-	board.no_fever = phone  # 모바일 무한: 피버타임 없음 (2026-12-07)
-	board.clear_floors = phone  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
+	var rules_now := _rules_now()
+	for k: String in rules_now:
+		board.set(k, rules_now[k])
+	if not _resume.is_empty():
+		# 이어하기: 그 판을 시작한 규칙 그대로 (판 도중 바꾼 규칙은 다음 새 판부터)
+		RunSuspend.apply_rules(board, _resume)
 	if replaying:
 		# 리플레이는 기록한 판의 규칙으로 그린다 (턴·간편 규칙에 따라 판 모양이 다르다).
 		var rules: Dictionary = (_replay.data as Dictionary).get("rules", {})
@@ -221,6 +231,8 @@ func _ready() -> void:
 		board.start_replay(_replay.data)
 	else:
 		board.start_game()
+		if not _resume.is_empty():
+			_apply_resume()
 	if not endless:  # endless is camera-driven; fixed pits get scaled to fit
 		_fit_board()
 	# 자리 → 톤앤매너 → 카드 순서. 모드별로 켜진 줄이 다 정해진 뒤라야 열을 쌓을 수
@@ -233,6 +245,96 @@ func _ready() -> void:
 	_build_hud_cards()
 	if replaying:
 		_start_replay()
+
+
+## 지금 설정(GameState)대로 정한 판 규칙. 턴·간편 규칙은 모바일 세로에서만 (PC 가로 규칙은 그대로).
+## PC용 Google Play Games 가로(ScreenFit.landscape)는 휴대폰과 대전·랭킹을 같이 쓰므로
+## 규칙도 휴대폰과 같다 — 화면만 가로다 (docs/systems/play_pc.md).
+func _rules_now() -> Dictionary:
+	var vp0 := get_viewport_rect().size
+	var phone := vp0.y > vp0.x or ScreenFit.landscape
+	# 냥이 조준(RULES_AIM)은 턴 규칙 위에 선다 — 블록 차례에도 냥이를 움직인다 (docs/systems/aim_rules.md).
+	var aim := GameState.rules == GameState.RULES_AIM and phone
+	return {
+		"simple": GameState.simple_rules and phone,
+		"aim": aim,
+		"turn": (GameState.rules == GameState.RULES_TURN or aim) and phone,
+		"no_float": phone,  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
+		"no_fever": phone,  # 모바일 무한: 피버타임 없음 (2026-12-07)
+		"clear_floors": phone,  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
+	}
+
+
+## 일시정지에서 규칙을 바꿨다 — 지금 판의 규칙과 설정이 다르다 (다음 판을 열 때 씬을 새로 연다).
+func _rules_changed() -> bool:
+	var now := _rules_now()
+	for k: String in now:
+		if board.get(k) != now[k]:
+			return true
+	return false
+
+
+# --- 판 이어하기 (docs/systems/run_suspend.md) ----------------------------------
+
+
+## 이 판을 저장해 두고 나갈 수 있는가 — 모바일 세로의 스테이지·무한, 살아서 하는 중인 판만.
+## 대전(battle_main.gd)은 덮어써서 늘 거짓이다 (나가기 = 포기).
+func _can_suspend() -> bool:
+	var vp := get_viewport_rect().size
+	return not replaying and vp.y > vp.x and not ScreenFit.landscape and board.playing \
+			and board.player != null and board.player.alive and not _revive_pending \
+			and (GameState.mode == GameState.MODE_CLASSIC or GameState.mode == GameState.MODE_ENDLESS)
+
+
+func _suspend_save() -> bool:
+	if not _can_suspend():
+		return false
+	var extra := {"height": height, "record_broken": record_broken}
+	return RunSuspend.write(RunSuspend.capture(board, extra))
+
+
+## 일시정지 > `타이틀로 나가기`: 판을 저장하고 타이틀로. 정산은 하지 않는다 (판은 끝나지 않았다).
+func _suspend_to_title() -> void:
+	if not _suspend_save():
+		_to_title()
+		return
+	GameState.save_game()  # 판 중에 주운 골드 블록 몫
+	get_tree().change_scene_to_file("res://core/scenes/boot.tscn")
+
+
+## 일시정지 > `포기하기`: 판을 여기서 끝내고 결과(기록·골드·경험치)를 정산한다. 부활은 묻지 않는다.
+func _give_up() -> void:
+	if not board.playing:
+		return
+	RunSuspend.discard(GameState.mode)
+	board.playing = false
+	board.is_paused = false
+	settings_panel.visible = false  # close() 를 거치면 판이 다시 풀린다
+	Sfx.play("death")
+	_finish_run(0.4, tr("POP_GAVE_UP_TITLE"))
+
+
+## 막 연 판에 저장한 판을 덮고, 계기판을 그 판의 값으로 맞춘 뒤 일시정지 메뉴를 띄운다
+## (손을 올릴 틈 — `계속하기`로 이어서 한다).
+func _apply_resume() -> void:
+	RunSuspend.apply(board, _resume)
+	var m: Dictionary = _resume.get("main", {})
+	record_broken = bool(m.get("record_broken", false))
+	_flyer_armed = false
+	EventBus.next_piece_changed.emit(board.next_type)
+	EventBus.lines_changed.emit(int(board.total_lines))
+	EventBus.level_changed.emit(int(board.level))
+	if GameState.mode == GameState.MODE_CLASSIC:
+		var q := Board.classic_quota(board.level)
+		EventBus.classic_level_started.emit(board.level, q, board.level_garbage)
+		EventBus.classic_level_progress.emit(mini(board.level_lines, q), q)
+	else:
+		height = int(m.get("height", 0))
+		EventBus.height_changed.emit(height)
+		if record_broken:
+			best_label.text = tr("HUD_FLOOR").format({"n": height})
+	_resume = {}
+	_open_pause()
 
 
 func _on_game_started() -> void:
@@ -449,7 +551,8 @@ func _settle_if_pending() -> void:
 
 
 ## 판 정산과 결과창. wait = 결과창이 뜨기까지(초), 음수면 정산만 하고 결과창은 안 띄운다.
-func _finish_run(wait := 0.9) -> void:
+func _finish_run(wait := 0.9, title_text := "") -> void:
+	RunSuspend.discard(GameState.mode)  # 판이 끝났다 — 이어할 판은 없다
 	var was_record := false
 	var stats := ""
 	var stat_cols: Array = []
@@ -520,7 +623,7 @@ func _finish_run(wait := 0.9) -> void:
 		if not board.playing:
 			if user_hud:
 				_reveal_user_hud()  # 세로 화면은 여기서 처음 뜬다
-			death_popup.open(stats, was_record, earned, "", xp_line, reward, stat_cols))
+			death_popup.open(stats, was_record, earned, title_text, xp_line, reward, stat_cols))
 
 
 ## 결과창과 함께 유저 HUD를 띄운다. 세로 화면은 좌상단이 ⏸ 버튼 자리이고 카드
@@ -1045,6 +1148,12 @@ func _restart() -> void:
 		_to_title()
 		return
 	_settle_if_pending()
+	RunSuspend.discard(GameState.mode)  # 새 판 — 남은 저장은 없다 (있으면 버린다)
+	if _rules_changed():
+		# 일시정지에서 바꾼 규칙은 다음 판부터 — 규칙에 따라 덱·계기판 배치가 달라 씬째 새로 연다.
+		GameState.save_game()
+		get_tree().reload_current_scene()
+		return
 	death_popup.close()
 	pause_label.visible = false
 	settings_panel.visible = false  # bypass close(): start_game resets pause
@@ -1058,6 +1167,7 @@ func _to_title() -> void:
 		_exit_replay()
 		return
 	_settle_if_pending()
+	RunSuspend.discard(GameState.mode)
 	# 인게임에서 주운 골드 블록은 저장을 미뤄 뒀다 — 나가기 전에 한 번 쓴다.
 	GameState.save_game()
 	get_tree().change_scene_to_file("res://core/scenes/boot.tscn")
@@ -1595,9 +1705,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if board.is_paused:
 			settings_panel.close()  # closed signal resumes the board
 		else:
-			board.is_paused = true
-			Sfx.play("pause")
-			settings_panel.open(false)
+			_open_pause()
+
+
+func _open_pause() -> void:
+	board.is_paused = true
+	Sfx.play("pause")
+	settings_panel.can_suspend = _can_suspend()
+	settings_panel.open(false)
 
 
 ## The pause menu (settings panel) closed: resume play.
@@ -1657,3 +1772,21 @@ func _exit_replay() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and replaying and is_inside_tree():
 		_exit_replay()
+	if not is_inside_tree() or board == null or replaying:
+		return
+	# 앱이 뒤로 간다(홈·전화·앱 전환 — 그대로 꺼질 수도 있다): 판을 적어 두고 멈춘다.
+	# 돌아오면 적어 둔 것을 지운다 — 판은 아직 살아 있고, 저장은 한 판에 하나다.
+	var web := OS.has_feature("web")
+	var away := what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST \
+			or (web and what == NOTIFICATION_APPLICATION_FOCUS_OUT)
+	var back := what == NOTIFICATION_APPLICATION_RESUMED \
+			or (web and what == NOTIFICATION_APPLICATION_FOCUS_IN)
+	if away and _can_suspend():
+		_bg_saved = _suspend_save()
+		if _bg_saved:
+			GameState.save_game()
+			if not board.is_paused:
+				_open_pause()
+	elif back and _bg_saved:
+		_bg_saved = false
+		RunSuspend.discard(GameState.mode)

@@ -534,3 +534,18 @@ BATTLE_RW_NOTE,"Settled every Monday 00:00 (KST). Tier and ranking prizes come o
 CHAR_BATTLE_TAG,Battle reward cat,대전 보상 냥이,[Ɓàţţłé řéŵàřð çàţ —————————————]
 CHAR_BATTLE_PILL,Battle,대전,[Ɓàţţłé ————]
 CHAR_COPIES_BATTLE,Win cards in battles to recruit,대전 1·2등 카드로 합류,[Ŵïń çàřðş ïń ƀàţţłéş ţô řéçřüïţ ————————————————————————]
+SET_CONTINUE,Continue,계속하기,[Çôńţïńüé ——————]
+SET_EXIT_SAVE,Exit to title,타이틀로 나가기,[Éẋïţ ţô ţïţłé ——————————]
+SET_GIVE_UP,Give up,포기하기,[Ğïṽé üþ —————]
+SET_GIVE_UP_ASK_TITLE,Give up this run?,이 판을 포기할까요?,[Ğïṽé üþ ţĥïş řüń? —————————————]
+SET_GIVE_UP_ASK_BODY,The run ends here and your results so far are counted.,지금까지의 기록으로 판이 끝나고 결과가 정산돼요.,[Ţĥé řüń éńðş ĥéřé àńð ÿôüř řéşüłţş şô ƒàř àřé çôüńţéð. ———————————————————————————————————————————]
+SET_RULES_NEXT,Rule changes apply from the next run,규칙은 다음 판부터 적용돼요,[Řüłé çĥàńğéş àþþłÿ ƒřôɱ ţĥé ńéẋţ řüń ————————————————————————————]
+MENU_RESUME_TITLE,Saved run,하던 판이 있어요,[Şàṽéð řüń ———————]
+MENU_RESUME_BODY,"Continue from where you left off?
+If you start a new run, the saved run is lost.","멈춘 자리에서 이어서 할까요?
+새로 시작하면 저장된 판은 사라져요.","[Çôńţïńüé ƒřôɱ ŵĥéřé ÿôü łéƒţ ôƒƒ? ——————————————————————————]
+[Ïƒ ÿôü şţàřţ à ńéŵ řüń, ţĥé şàṽéð řüń ïş łôşţ. ————————————————————————————————————]"
+MENU_RESUME_GO,Continue,이어하기,[Çôńţïńüé ——————]
+MENU_RESUME_NEW,New run,새로 시작,[Ńéŵ řüń —————]
+MENU_RESUME_TAG,Saved,이어하기,[Şàṽéð ————]
+POP_GAVE_UP_TITLE,Run abandoned,판을 포기했다냥,[Řüń àƀàńðôńéð ——————————]

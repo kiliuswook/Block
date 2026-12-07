@@ -79,7 +79,7 @@ Godot 4.6 (2D) 게임 프로젝트. 구덩이에 빠진 큐브 고양이가 테�
 >   트로피) → SCORE → LINES, 줄 사이 구분선(`hud_dividers`). 좌하단 **조작 안내 카드**(`_build_key_hint()`)는
 >   실제 키 바인딩(`KeyBinds`)으로 키캡 칩을 그린다 — 씬의 `HelpLabel`은 가로에서 숨긴다. 가로 우물은 피그마
 >   틀(`escape_board.gd`의 `FRAME_PAD`/`FRAME_W`, 가운데 x 918 — `main.gd._fit_board()`)이고 계기판 카드는 y 40~1040. 일시정지는
->   `settings_panel.open(false)` = 딤 + `일시정지` + [타이틀로][이어하기]만(`_pause`). 우물은 `NAVY`, 블록은
+>   `settings_panel.open(false)` = 딤 + `일시정지` + [타이틀로][이어하기]만(`_pause`) — 가로(PC) 이야기다. **세로(모바일)는 2026-12-07부터 설정 카드(음량·진동·조작·규칙) + [계속하기][타이틀로 나가기 = 판 저장][포기하기 = 정산]이고, 타이틀에서 이어하기**(`core/scripts/run_suspend.gd`, `docs/systems/run_suspend.md`). 우물은 `NAVY`, 블록은
 >   둥근 모서리 + 진한 외곽선 + 윗면 하이라이트(`_draw_block`).
 > - **결과창**(`death_popup.gd`): 유령 냥이 그림 + 통계 판(`open(..., stat_cols)`의 `[[제목, 값]]` 세 열) +
 >   코인 줄 + 경험치 게이지 + [타이틀로][다시 도전]. 레벨이 오르면 정산 끝에 **레벨업 팝업**(`_lvup`).

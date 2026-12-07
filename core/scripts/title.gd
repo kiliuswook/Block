@@ -25,6 +25,7 @@ const DEV_PANEL := preload("res://core/scripts/dev_panel.gd")
 const CHARGE_POPUP := preload("res://core/scripts/charge_popup.gd")
 const GACHA_ODDS := preload("res://core/scripts/gacha_odds.gd")
 const BmUi := preload("res://core/scripts/bm_ui.gd")
+const RunSuspend := preload("res://core/scripts/run_suspend.gd")
 const TILE_SIZE := Vector2(195.0, 190.0)  # 캐릭터 격자 타일 (피그마 cat list 195×190)
 const TILE_GAP := 20.0
 const KEY_ROWS: Array[String] = ["ABCDEFG", "HIJKLMN", "OPQRSTU", "VWXYZ"]  # 보유 키캡 팝업 (가로)
@@ -295,12 +296,85 @@ func _refresh_classic_desc() -> void:
 
 func _start(mode: int) -> void:
 	Sfx.play("click")
+	# 저장해 둔 판이 있으면 먼저 묻는다 — 이어하기 / 새로 시작 (docs/systems/run_suspend.md)
+	if RunSuspend.has(mode):
+		_open_resume_pop(mode)
+		return
+	_start_new(mode)
+
+
+## 새 판 — 하루 플레이 횟수를 한 판 쓰고 연다. 남은 저장(있으면)은 버린다.
+func _start_new(mode: int) -> void:
 	# 하루 플레이 횟수 (docs/systems/play_limit.md) — 다 썼으면 시작하지 않고 충전 창을 연다.
 	if not Bm.use_play(mode):
 		_open_plays_pop(mode)
 		return
+	RunSuspend.discard(mode)
 	GameState.mode = mode
 	get_tree().change_scene_to_file(main_scene)
+
+
+## 이어하기 — 저장을 읽는 순간 지운다(되돌려 다시 하기 금지). 하루 플레이 횟수는 쓰지 않는다
+## (시작할 때 이미 썼다). 못 읽으면(앱 업데이트로 판이 달라졌다 등) 새 판으로.
+func _resume_run(mode: int) -> void:
+	var data := RunSuspend.take(mode)
+	if data.is_empty():
+		_start_new(mode)
+		return
+	Engine.set_meta("resume_run", data)
+	GameState.mode = mode
+	get_tree().change_scene_to_file(main_scene)
+
+
+# --- 하던 판 이어하기 팝업 (docs/systems/run_suspend.md) ----------------------------
+var _resume_pop: Control
+var _resume_mode := GameState.MODE_CLASSIC
+
+
+func _open_resume_pop(mode: int) -> void:
+	_resume_mode = mode
+	if _resume_pop == null:
+		_build_resume_pop()
+	(_resume_pop.get_meta("head") as Label).text = tr("MENU_RESUME_TITLE")
+	_raise(_resume_pop)
+	_resume_pop.visible = true
+
+
+func _build_resume_pop() -> void:
+	_resume_pop = _make_overlay("", func() -> void: _resume_pop.visible = false,
+			Vector2(800.0, 440.0), true)
+	var body: Control = _resume_pop.get_meta("body")
+	var msg := Label.new()
+	msg.text = tr("MENU_RESUME_BODY")
+	msg.size = Vector2(body.size.x, 130.0)
+	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	msg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiKit.label(msg, 28, TEXT)
+	body.add_child(msg)
+	var bw := (body.size.x - 24.0) / 2.0
+	var fresh := Button.new()
+	fresh.name = "ResumeNew"
+	fresh.text = tr("MENU_RESUME_NEW")
+	fresh.position = Vector2(0.0, 170.0)
+	fresh.size = Vector2(bw, 96.0)
+	UiKit.btn_card(fresh, UiKit.GRAY_DEEP, 32)
+	fresh.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_resume_pop.visible = false
+		_start_new(_resume_mode))
+	body.add_child(fresh)
+	var go := Button.new()
+	go.name = "ResumeGo"
+	go.text = tr("MENU_RESUME_GO")
+	go.position = Vector2(bw + 24.0, 170.0)
+	go.size = Vector2(bw, 96.0)
+	UiKit.btn_primary(go, 34)
+	go.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_resume_pop.visible = false
+		_resume_run(_resume_mode))
+	body.add_child(go)
 
 
 # --- 하루 플레이 횟수 다 씀 팝업 (docs/systems/play_limit.md) -------------------------
