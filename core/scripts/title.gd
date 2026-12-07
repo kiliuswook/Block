@@ -995,11 +995,12 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.draw.connect(func() -> void: _draw_gacha_draw_btn(face, mode))
 	draw_b.add_child(face)
-	# 확률 보기 — 기계 판 왼쪽 위.
+	# 확률 보기 — 기계 판 왼쪽 위. 일반 뽑기는 "포함 냥이"(그림 격자, 2026-12-07).
 	var odds_b := Button.new()
-	odds_b.text = tr("ODDS_BTN")
+	var cats_list := mode == GameState.GACHA_RANDOM
+	odds_b.text = tr("ODDS_BTN_CATS" if cats_list else "ODDS_BTN")
 	odds_b.position = area.position + Vector2(14.0, 14.0)
-	odds_b.size = Vector2(104.0, 48.0)
+	odds_b.size = Vector2(140.0 if cats_list else 104.0, 48.0)
 	odds_b.focus_mode = Control.FOCUS_NONE
 	UiKit.style_button(odds_b, UiKit.WHITE, Color("888888"), Color.BLACK, 20, 14, true, 3, 5)
 	odds_b.pressed.connect(func() -> void:

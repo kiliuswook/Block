@@ -443,6 +443,10 @@ CHAR_COPIES_MAX,Top stage — every part unlocked,최고 단계 — 파츠 전�
 CHAR_COPIES_LOCKED,Pull this cat once to recruit it,캡슐에서 한 번 뽑으면 합류,[Þüłł ţĥïş çàţ ôńçé ţô řéçřüïţ ïţ —————————————————————————]
 ODDS_NEW_CAT,Not recruited yet — one pull recruits,아직 없는 냥이 — 한 번 나오면 합류,[Ńôţ řéçřüïţéð ÿéţ — ôńé þüłł řéçřüïţş —————————————————————————————]
 ODDS_COPIES,{left} more for Stage {grade},{grade}단계까지 {left}마리,[{left} ɱôřé ƒôř Şţàğé {grade} ———————————————————————]
+ODDS_BTN_CATS,Cats,포함 냥이,[Çàţş ———]
+ODDS_CATS_SUMMARY,"One of these {n} cats, each 1/{n} ({p}%)",이 중 한 마리가 나와요 · {n}종 모두 1/{n} ({p}%),"[Ôńé ôƒ ţĥéşé {n} çàţş, éàçĥ 1/{n} ({p}%) ————————————————————————————————]"
+ODDS_CAT_NEW,NEW,NEW,[ŃÉŴ ——]
+ODDS_CATS_TITLE,Cats inside,포함 냥이,[Çàţş ïńşïðé ————————]
 SET_ACCOUNT,Account,계정,[Åççôüńţ —————]
 SET_ACCOUNT_GUEST,Guest (this device only),게스트 (이 기기에만 저장),[Ğüéşţ (ţĥïş ðéṽïçé ôńłÿ) ———————————————————]
 SET_ACCOUNT_GOOGLE,Google,구글,[Ğôôğłé ————]

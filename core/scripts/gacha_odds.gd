@@ -2,14 +2,25 @@ extends "res://core/scripts/bm_popup.gd"
 ## 뽑기 확률 팝업 — 지금 그 열에서 나올 수 있는 냥이와 확률 (게임산업법·구글 정책).
 ## 풀은 실제 뽑기와 같은 GameState.gacha_pool(mode), 확률은 GameState.gacha_odds(id, mode)에서 계산한다.
 ## 선택 뽑기는 이번 주 픽업 냥이가 맨 앞에 오고 PICKUP_RATE를 가져간다.
+## 일반 뽑기는 모두 같은 확률이라 확률표 대신 "포함 냥이" 그림 격자로 보여 준다 (2026-12-07 원더 요청).
+## 확률(1/n · %)은 위 요약 한 줄에 그대로 남긴다 (확률 공개 의무).
 
 const ROW_H := 62.0
 const ROWS := 8
 const NAMES := ["SHOP_GACHA_RANDOM", "SHOP_GACHA_PICK", "SHOP_GACHA_CAN"]
+# 포함 냥이 격자 (일반 뽑기)
+const GRID_GAP := 14.0
+const GRID_TOP := 96.0
+const NOTE_H := 96.0
+const TILE_H_MAX := 168.0
+# 냥이 그림 비율 — title.gd _fit_cat 과 같은 값
+const CAT_UP := 0.95
+const CAT_DOWN := 0.57
+const CAT_SIDE := 0.8
 
 
 func _card_size() -> Vector2:
-	return Vector2(900.0, 880.0)
+	return Vector2(900.0, 960.0)  # 880 → 960: 포함 냥이 격자 4×4 + 안내 두 줄 (2026-12-07)
 
 
 func _ready() -> void:
@@ -19,12 +30,17 @@ func _ready() -> void:
 
 func open(mode: int) -> void:
 	_clear_body()
+	_set_title(tr("ODDS_CATS_TITLE" if mode == GameState.GACHA_RANDOM else "ODDS_TITLE"))
 	var w := _body.size.x
 	var pool := GameState.gacha_pool(mode)
 	var n := pool.size()
 	_text_label(Rect2(0.0, -6.0, w, 46.0), tr(NAMES[mode]), 26, UiKit.TEXT, true, true)
 	if n == 0:
 		_text_label(Rect2(0.0, 220.0, w, 120.0), tr("ODDS_EMPTY"), 26, UiKit.MUTED, true, true)
+		_show()
+		return
+	if mode == GameState.GACHA_RANDOM:
+		_open_cats(pool)
 		_show()
 		return
 	var summary := tr("ODDS_SUMMARY").format({"n": n})
@@ -61,3 +77,55 @@ func _draw_row(ci: Control, id: String, n: int, mode: int) -> void:
 		UiKit.text(ci, "1/%d" % n, Vector2(w - 16.0, 28.0), 22, UiKit.TEXT, true, 2)
 		UiKit.text(ci, "%s%%" % String.num(odds * 100.0, 2), Vector2(w - 16.0, 52.0), 16,
 				UiKit.MUTED, false, 2)
+
+
+## 일반 뽑기 — 포함 냥이를 그림 카드 격자로. 16종이면 4×4.
+func _open_cats(pool: Array[String]) -> void:
+	var w := _body.size.x
+	var n := pool.size()
+	var p := String.num(100.0 / n, 2)
+	_text_label(Rect2(0.0, 42.0, w, 46.0), tr("ODDS_CATS_SUMMARY").format(
+			{"n": n, "p": p}), 24, UiKit.TEXT, false, true)
+	var cols := clampi(ceili(sqrt(float(n))), 1, 5)
+	if n > 4 and cols < 4:
+		cols = 4
+	var rows := ceili(float(n) / cols)
+	var tw := (w - GRID_GAP * (cols - 1)) / cols
+	var avail := _body.size.y - GRID_TOP - NOTE_H
+	var th := minf(TILE_H_MAX, (avail - GRID_GAP * (rows - 1)) / rows)
+	var grid_w := tw * cols + GRID_GAP * (cols - 1)
+	for i in n:
+		var id := pool[i]
+		var r := Rect2((i % cols) * (tw + GRID_GAP) + (w - grid_w) / 2.0,
+				GRID_TOP + (i / cols) * (th + GRID_GAP), tw, th)
+		_plate(r, func(ci: Control) -> void: _draw_cat_tile(ci, id))
+	var note_y := GRID_TOP + rows * th + (rows - 1) * GRID_GAP + 10.0
+	_text_label(Rect2(0.0, note_y, w, _body.size.y - note_y), tr("ODDS_NOTE"), 19,
+			UiKit.MUTED, false, true)
+
+
+## 냥이 카드 하나 — 그림 · 이름 · 다음 단계까지 (없는 냥이는 NEW 알약).
+func _draw_cat_tile(ci: Control, id: String) -> void:
+	var sz := ci.size
+	UiKit.round_rect(ci, Rect2(Vector2.ZERO, sz), UiKit.PANEL, 16)
+	var name_h := 34.0
+	var line_h := 26.0
+	var art := Rect2(10.0, 8.0, sz.x - 20.0, sz.y - 14.0 - name_h - line_h)
+	# 시트 그림은 둘레 여백이 커서 _fit_cat 비율보다 1.25배 크게 그려야 칸을 채운다
+	var s := minf(art.size.y / (CAT_UP + CAT_DOWN), art.size.x / (CAT_SIDE * 2.0)) * 1.25
+	var at := Vector2(art.get_center().x,
+			art.position.y + (art.size.y - s * (CAT_UP + CAT_DOWN)) / 2.0 + s * CAT_UP)
+	Player.paint_cat(ci, at, s, 0.0, true, false, GameState.cat_skin(id))
+	var name_y := art.end.y + name_h - 4.0
+	UiKit.text(ci, tr(str(GameState.get_cat(id).name)), Vector2(sz.x / 2.0, name_y), 21,
+			UiKit.TEXT, true, 1, sz.x - 16.0)
+	var grade := GameState.cat_grade(id)
+	if grade == 0:
+		var pill := Rect2(sz.x / 2.0 - 34.0, name_y + 4.0, 68.0, 22.0)
+		UiKit.round_rect(ci, pill, UiKit.YELLOW, 11)
+		UiKit.text(ci, tr("ODDS_CAT_NEW"), Vector2(pill.get_center().x, pill.end.y - 5.0), 15,
+				UiKit.BROWN, true, 1, pill.size.x - 8.0)
+	else:
+		UiKit.text(ci, tr("ODDS_COPIES").format({"left": GameState.copies_to_next(id),
+				"grade": grade + 1}), Vector2(sz.x / 2.0, name_y + line_h - 2.0), 15,
+				UiKit.MUTED, false, 1, sz.x - 16.0)
