@@ -67,7 +67,7 @@
   - `record_week_ranks(w)` 를 cron `cattris-weekly-history`(일요일 15:10 UTC = 월요일 0시 10분 KST)가 지난 주에 돌린다.
   - 처음 적용할 때 남아 있는 주간 행(약 8주)으로 채운다(backfill).
 - `get_profile(p_user)` → JSON {id, name, cat, level, shown, trophies, weeks(최근 40)}. 프로필 행이 아직 없으면 랭킹 행의 이름·냥이로 채운다.
-- **운영 적용**: 원더가 Supabase SQL Editor 에서 `server/supabase/ops/profile_trophies.sql` 을 한 번 실행한다([my_tasks.md](../my_tasks.md)). 실행 전에는 다른 유저 프로필이 "불러오지 못했어요"로 뜨고 게임은 그대로 돈다.
+- **운영 적용**: 2026-12-08 Claude 가 Supabase SQL Editor 에서 `server/supabase/ops/profile_trophies.sql` 을 실행했다(week_ranks 1주 29행 채움, cron `cattris-weekly-history` 일 15:10 UTC). profiles 는 앱이 세이브 백업 뒤 올리므로 새 빌드 유저부터 찬다.
 
 ## 5. 남은 일
 

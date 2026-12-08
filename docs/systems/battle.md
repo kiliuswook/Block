@@ -199,7 +199,7 @@ AI 자리: 닉네임 `AI 냥이 NN`, 냥이는 출시된 디자인 냥이 중 �
 | `battle_queue` · `battle_queue_join/leave/poll` | 매칭 대기열 (8절) |
 | `battle_signals` · `battle_signal_send/poll` | WebRTC 연결 정보(SDP·ICE) 전달 — 그 판 사람만 |
 | `battle_my_trophy()` | 내 서버 트로피(없으면 1000). 로비 대전 탭을 열 때 받아 기기 값을 맞춘다 |
-| `battle_rank_board(top, near)` | 대전 순위 보기(11절): 이번 주 순위 중 상위 top(1~50) + 내 위아래 near(0~20) 명만 JSON 으로. `battle_queue_join` 이 `battle_trophies.name/cat` 을 채운다. **운영 반영 전** — `ops/battle_rank_board.sql` |
+| `battle_rank_board(top, near)` | 대전 순위 보기(11절): 이번 주 순위 중 상위 top(1~50) + 내 위아래 near(0~20) 명만 JSON 으로. `battle_queue_join` 이 `battle_trophies.name/cat` 을 채운다. 운영 반영 끝(2026-12-08) — `ops/battle_rank_board.sql` |
 | `battle_rank_prize(rank)` · `battle_settle_week(w)` · `claim_battle_rewards()` | 주간 최종 랭킹 보상(10.4절 끝). cron `cattris-battle-weekly-settle`(일 15:06 UTC = 월 00:06 KST)이 지난주를 정산해 `rewards` 에 `mode = 'battle'` 행(`cards` 열 추가)을 만들고, 앱이 받는다. `claim_rewards()`(혼자 판 랭킹)는 대전 행을 건드리지 않는다. **2026-12-07 운영 Supabase `cattris` 에 실행함**(이 절 + 고친 `claim_rewards`, 한 트랜잭션 — cron 3개 확인) |
 
 ## 8. 실매칭 · 연결 (3단계)
@@ -378,7 +378,7 @@ Godot 를 사람 수만큼 띄워(headless, APPDATA 격리) 서버 대신 빈 �
 | 줄 누르기 | 그 유저의 프로필 팝업(`profile_popup.gd` `open_user`, [profile.md](profile.md)) — 혼자 판 랭킹 줄과 같다 |
 | 이름·냥이 | 서버 `battle_trophies.name/cat`(대기열에 들어갈 때마다 그때 닉네임·대표 냥이로 바뀐다). 비어 있으면 혼자 판 랭킹(`scores`)의 마지막 이름 |
 | 서버 | `battle_rank_board(p_top, p_near)` → `{"week","total","min_games","me":{rank,trophy,games},"rows":[{rank,id,name,cat,trophy,games}]}`. 앱 `battle_server.gd` `rank_board()`. 서버에 못 닿으면 `순위를 불러오지 못했어요` |
-| 운영 반영 | **아직 안 함** — `server/supabase/ops/battle_rank_board.sql` 을 운영 SQL Editor 에서 한 번 실행해야 순위가 보인다(그 전에는 팝업이 실패 문구를 띄운다). 스크립트는 `battle_queue_join` 에 이름 저장 한 줄을 더하고, 이미 친 사람 이름을 마지막 판에서 채우고, 인덱스·함수를 만든다. 몇 번 실행해도 같다 |
+| 운영 반영 | **2026-12-08 실행 끝** (Claude, SQL Editor) — `server/supabase/ops/battle_rank_board.sql`. 스크립트는 `battle_queue_join` 에 이름 저장 한 줄을 더하고, 이미 친 사람 이름을 마지막 판에서 채우고, 인덱스·함수를 만든다. 몇 번 실행해도 같다 |
 | 검사 | SQL 은 로컬 Postgres 16 에서 확인(2026-12-08: 40명 · 5판 미만 1명 빠짐 · 지난주 판 안 셈 · 26위면 1~10 + 16~36 · 순위 밖이면 1~10 · 3위면 1~13 · 동점은 먼저 끝낸 사람 · 이름 비면 scores 이름 · top 999 는 50 으로 자름 · 대기열 들어가면 이름·냥이 저장). 캡처 `res://tests/battle_shots.tscn -- --only=battle_rank*` → `battle_rank`(26위) · `battle_rank_gap`(22위) · `battle_rank_out`(순위 밖). 회귀 `test_battle`·`test_battle_cats` 통과 |
 | 문구 | `BATTLE_RANK_*` (`shared/locale/ui.csv`) |
 
