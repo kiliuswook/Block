@@ -67,6 +67,101 @@ const CHAINS: Array[Dictionary] = [
 ]
 
 
+## 업적 트로피 (2026-12-08 원더: 업적으로 얻는 뽐내기용 트로피 10개, 얻기 어렵게) — docs/systems/achievements.md 7절.
+## 보상(캔·카드)은 없고, 프로필에 3개까지 걸어 다른 유저에게 보인다(GameState.trophy_shown · 서버 profiles).
+## 조건은 Claude 가 잡은 값: 줄기의 마지막 단계를 채우면(tier) 얻는다. MASTER 는 모든 업적 단계를 채우면.
+## 그림: shared/assets/ui/trophy/tr_<key>.png (힉스필드, art_src/trophies_hf_20261208).
+## 대전 "트로피"(점수)와 헷갈리지 않게 화면에서는 늘 "업적 트로피"라고 부른다.
+const TROPHIES: Array[Dictionary] = [
+	{"id": "TR_PLAY", "key": "play", "chain": "PLAY", "tier": "PLAY_2000"},
+	{"id": "TR_HEIGHT", "key": "height", "chain": "HEIGHT", "tier": "HEIGHT_200"},
+	{"id": "TR_CLIMB", "key": "climb", "chain": "CLIMB", "tier": "CLIMB_10000"},
+	{"id": "TR_STAGE", "key": "stage", "chain": "STAGE", "tier": "STAGE_20"},
+	{"id": "TR_SCORE", "key": "score", "chain": "SCORE", "tier": "SCORE_500000"},
+	{"id": "TR_LINES", "key": "lines", "chain": "LINES", "tier": "LINES_10000"},
+	{"id": "TR_CATS", "key": "cats", "chain": "CATS", "tier": "CATS_20"},
+	{"id": "TR_GRADE", "key": "grade", "chain": "GRADE", "tier": "GRADE_4"},
+	{"id": "TR_LEVEL", "key": "level", "chain": "LEVEL", "tier": "LEVEL_50"},
+	{"id": "TR_MASTER", "key": "master", "chain": "", "tier": ""},
+]
+const TROPHY_SLOTS := 3
+
+
+func trophy(id: String) -> Dictionary:
+	for t in TROPHIES:
+		if str(t.id) == id:
+			return t
+	return {}
+
+
+## 트로피를 얻었나 — 세이브의 업적 기록(achv)만 본다(소급, 게임 초기화로 사라지지 않는다).
+func trophy_has(id: String) -> bool:
+	var t := trophy(id)
+	if t.is_empty():
+		return false
+	if str(t.id) == "TR_MASTER":
+		return done_count() >= total()
+	return has(str(t.tier))
+
+
+func trophy_owned() -> Array[String]:
+	var out: Array[String] = []
+	for t in TROPHIES:
+		if trophy_has(str(t.id)):
+			out.append(str(t.id))
+	return out
+
+
+## 트로피 진행 (지금, 목표) — 상세 창의 막대. MASTER 는 채운 업적 단계 수 / 전체.
+func trophy_progress(id: String) -> Vector2i:
+	var t := trophy(id)
+	if t.is_empty():
+		return Vector2i.ZERO
+	if str(t.id) == "TR_MASTER":
+		return Vector2i(done_count(), total())
+	var c := chain(str(t.chain))
+	var goal := int((c.goals as Array).back()) if not c.is_empty() else 1
+	if has(str(t.tier)):  # 얻은 트로피는 늘 가득 (기록이 나중에 줄어도)
+		return Vector2i(goal, goal)
+	return Vector2i(mini(value(str(t.chain)), goal), goal)
+
+
+## 프로필 칸 slot(0~2)에 트로피를 건다 ("" = 비우기). 다른 칸에 같은 것이 있으면 그 칸은 비운다.
+## 얻지 않은 트로피는 걸 수 없다. 저장(→ 클라우드가 프로필도 올린다)까지.
+signal shown_changed
+
+
+func set_shown(slot: int, id: String) -> void:
+	if slot < 0 or slot >= TROPHY_SLOTS:
+		return
+	if id != "" and not trophy_has(id):
+		return
+	var arr: Array = GameState.trophy_shown
+	while arr.size() < TROPHY_SLOTS:
+		arr.append("")
+	for i in TROPHY_SLOTS:
+		if i != slot and str(arr[i]) == id and id != "":
+			arr[i] = ""
+	arr[slot] = id
+	GameState.trophy_shown = arr
+	GameState.save_game()
+	shown_changed.emit()
+
+
+## 프로필에 보일 3칸 — 얻은 것만(세이브를 손대 남의 트로피를 걸 수 없게 화면에서도 거른다).
+func shown() -> Array[String]:
+	var out: Array[String] = []
+	for i in TROPHY_SLOTS:
+		var id := str(GameState.trophy_shown[i]) if i < GameState.trophy_shown.size() else ""
+		out.append(id if trophy_has(id) else "")
+	return out
+
+
+## 그림 경로 (UiKit.draw_tex 이름 — shared/assets/ui/ 아래).
+static func trophy_tex(id: String) -> String:
+	return "trophy/tr_%s.png" % id.trim_prefix("TR_").to_lower()
+
+
 func has(id: String) -> bool:
 	return id in GameState.achv
 

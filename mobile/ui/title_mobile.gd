@@ -9,6 +9,7 @@ const BootScript := preload("res://core/scripts/boot.gd")
 ## 업적 화면은 모바일에만 있다 — 스팀은 오버레이가 그 일을 한다.
 const ACHV_PANEL := preload("res://mobile/ui/achievements_panel.gd")
 const RANK_BOARD := preload("res://mobile/ui/rank_board.gd")
+const PROFILE_POPUP := preload("res://mobile/ui/profile_popup.gd")
 const SHOP_PAGE := preload("res://mobile/ui/shop_page.gd")
 const LOBBY_PAGER := preload("res://mobile/ui/lobby_pager.gd")
 const LOBBY_TABS := preload("res://mobile/ui/lobby_tabs.gd")
@@ -16,6 +17,8 @@ const LOBBY_RAIL := preload("res://mobile/ui/lobby_rail.gd")
 
 var _achv: Control
 var _rank_board: Control  # 세로 랭킹 팝업 본문 (rank_board.gd)
+var _profile: Control  # 프로필 팝업 (profile_popup.gd) — 위 바 프로필 카드 · 랭킹 줄 (docs/systems/profile.md)
+var _profile_back := false  # 프로필의 '이름 바꾸기'로 닉네임 창을 열었다 — 닫히면 프로필로 돌아온다
 var _shop: Control  # 상점 (로비 첫 탭 · 재화 [+])
 
 # --- 로비 -------------------------------------------------------------------------
@@ -610,6 +613,9 @@ func _build_ranks() -> void:
 		_rank_weekly = weekly
 		_refresh_rank_list()
 		Ranks.view(_rank_mode, _rank_weekly))
+	_rank_board.profile_pressed.connect(func(entry: Dictionary) -> void:
+		if _profile != null:
+			_profile.open_user(entry))
 	_rank_board.replay_pressed.connect(func(entry: Dictionary, name_text: String, v: int) -> void:
 		var mode_key := _rank_mode
 		var rep: Dictionary = await Ranks.replay_for(mode_key, entry, _rank_weekly)
@@ -627,6 +633,28 @@ func _build_ranks() -> void:
 			_show_toast(tr("RANK_REPLAY_FAIL"), Color(1.0, 0.55, 0.5)))
 	_replay_viewer = preload("res://core/scripts/replay_viewer.gd").new()
 	$UI.add_child(_replay_viewer)
+
+
+## 프로필 팝업 (2026-12-08). 로비에서는 위 바 프로필 카드가 닉네임 창 대신 내 프로필을 연다 —
+## 닉네임은 프로필 안 '이름 바꾸기'로 바꾼다. 가로(core) 메뉴는 예전 그대로 닉네임 창.
+func _build_profile() -> void:
+	_profile = PROFILE_POPUP.new()
+	$UI.add_child(_profile)
+	_overlays.append(_profile)
+	_user_hud.gear_pressed.disconnect(_open_nick_pop)
+	_user_hud.gear_pressed.connect(open_profile)
+	_profile.rename_pressed.connect(func() -> void:
+		_profile_back = true
+		_profile.visible = false
+		_open_nick_pop())
+	_nick_pop.visibility_changed.connect(func() -> void:
+		if not _nick_pop.visible and _profile_back:
+			_profile_back = false
+			open_profile())
+
+
+func open_profile() -> void:
+	_profile.open_mine()
 
 
 func _refresh_rank_list() -> void:
@@ -796,6 +824,7 @@ func _build_corner_buttons() -> void:
 ## 끼워 넣어 설정·모드 선택·팝업·토스트가 그 위에 뜨게 한다.
 func _build_lobby() -> void:
 	get_tree().set_quit_on_go_back(false)  # 안드로이드 뒤로가기는 로비가 받는다
+	_build_profile()
 	var at := _chars.get_index()
 	_pager = LOBBY_PAGER.new()
 	_pager.name = "Lobby"

@@ -349,7 +349,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 
 ### 4.8 업적 (연계 14줄기 · 61단계)
 
-세부 기획서: [systems/achievements.md](systems/achievements.md). 정의·판정·보상은 `core/autoload/achievements.gd` (`Achv`).
+세부 기획서: [systems/achievements.md](systems/achievements.md). 업적 마지막 단계는 뽐내기용 **업적 트로피**(10개)가 되고 프로필에 3개 건다 — [systems/profile.md](systems/profile.md). 정의·판정·보상은 `core/autoload/achievements.gd` (`Achv`).
 
 - **대부분 연계 업적이다** (2026-12-04): 게임 판 수, 무한의 계단 최고 층·누적 층, 스테이지 LEVEL·점수, 지운 줄, 뽑기, 골드, 냥이 종 수·단계, 계정 레벨, 부활 — 줄기마다 3~6단계. 한 단계짜리는 대표 캐릭터 설정·리플레이 관전(·나만의 냥이, 숨김 중)뿐이다.
 - **보상은 캔 또는 특정 냥이 카드**이고 업적 화면에서 차례로 받는다. 합계 캔 254개 + 냥이 카드 22장.
@@ -657,6 +657,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 
 | 문서 | 내용 | 상태 |
 |---|---|---|
+| [systems/profile.md](systems/profile.md) | **프로필 · 업적 트로피**: 업적 마지막 단계 트로피 10개, 프로필에 3개 걸기, 랭킹 줄 → 다른 유저 프로필, 주간 랭킹 역대 기록(서버 `week_ranks`) | 유효 (2026-12-08) |
 | [systems/run_suspend.md](systems/run_suspend.md) | **일시정지 설정·이어하기**: 세로 일시정지 카드(음량·진동·조작·규칙), 타이틀로 나가기 = 판 저장, 포기하기 = 정산, 타이틀 이어하기 창, 저장 정책 | 유효 (2026-12-07) |
 | [systems/play_limit.md](systems/play_limit.md) | **하루 플레이 횟수**: 스테이지·무한 각 3판, 광고 +3(하루 3번), VIP 무제한, 대전 무제한, 시계 조작·재설치 대책 | 유효 (2026-12-07) |
 | [systems/build_size.md](systems/build_size.md) | **앱 용량 지침**: 출시 전 냥이 그림 빌드 제외(`build_excludes.py`)·큰 그림 손실 압축과 밉맵 끔(`image_budget.py`)·빌드 제외 폴더, 빌드 전 점검, 용량 측정, 앱을 켤 때 화면(iOS 엔진 로고 제거) | 유효 (2026-12-07) |

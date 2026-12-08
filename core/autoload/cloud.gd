@@ -287,6 +287,54 @@ func push_save() -> void:
 		GameState.save_game()
 		_suppress = false
 	_pushing = false
+	await push_profile()
+
+
+# --- 프로필 (업적 트로피 · 주간 랭킹 기록, 2026-12-08) ---------------------------------
+# 서버 profiles 표에 내 이름·대표 냥이·레벨·걸어 둔 트로피 3개·얻은 트로피를 한 행으로 둔다.
+# 남이 랭킹에서 내 얼굴을 누르면 get_profile(id) 가 이 행과 주간 랭킹 기록(week_ranks)을 돌려준다.
+# 표·함수: server/supabase/ops/profile_trophies.sql. 아직 없으면 조용히 실패한다(프로필 창은 "불러오지 못함").
+var _profile_sent := ""  # 마지막으로 올린 프로필 행 (같으면 다시 안 올린다)
+
+
+## 올릴 프로필 한 행. 네트워크를 타지 않아 테스트가 그대로 검사한다.
+func profile_row() -> Dictionary:
+	return {
+		"user_id": uid,
+		"name": GameState.display_name(),
+		"cat": GameState.selected_cat,
+		"level": Account.level(),
+		"shown": Achv.shown(),
+		"trophies": Achv.trophy_owned(),
+	}
+
+
+## 세이브를 올린 뒤 따라 부른다 — 바뀐 것이 있을 때만 upsert.
+func push_profile() -> void:
+	if not await ensure_auth():
+		return
+	var row := profile_row()
+	var body := JSON.stringify([row])
+	if body == _profile_sent:
+		return
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/profiles", body,
+			PackedStringArray(["Prefer: resolution=merge-duplicates"]))
+	if int(res.get("code", 0)) >= 200 and int(res.get("code", 0)) < 300:
+		_profile_sent = body
+
+
+## 한 유저의 프로필 — {"name","cat","level","shown":[...],"trophies":[...],"weeks":[{week,mode,rank,value,players}]}.
+## 실패하면 {} (서버에 함수가 아직 없거나 연결 실패).
+func fetch_profile(user_id: String) -> Dictionary:
+	if not await ensure_auth():
+		return {}
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/get_profile",
+			JSON.stringify({"p_user": user_id}))
+	var code := int(res.get("code", 0))
+	var data: Variant = res.get("data")
+	if code < 200 or code >= 300 or not (data is Dictionary):
+		return {}
+	return data
 
 
 # --- 리더보드 --------------------------------------------------------------------

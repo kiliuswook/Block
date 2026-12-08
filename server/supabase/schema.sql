@@ -784,3 +784,126 @@ select cron.unschedule('cattris-battle-weekly-settle')
 	where exists (select 1 from cron.job where jobname = 'cattris-battle-weekly-settle');
 select cron.schedule('cattris-battle-weekly-settle', '6 15 * * 0',
 	$$ select public.battle_settle_week(public.week_id() - 1) $$);
+
+
+-- ---------------------------------------------------------------------------
+-- 프로필 · 업적 트로피 · 주간 랭킹 역대 기록 (2026-12-08, docs/systems/profile.md)
+-- 운영 서버 반영은 ops/profile_trophies.sql (지난 주 기록 채우기까지 한다).
+-- ---------------------------------------------------------------------------
+
+-- 1) 프로필 ---------------------------------------------------------------------
+create table if not exists public.profiles (
+	user_id    uuid primary key references auth.users(id) on delete cascade,
+	name       text not null default '',
+	cat        text not null default '',
+	level      int  not null default 0,
+	shown      text[] not null default '{}',
+	trophies   text[] not null default '{}',
+	updated_at timestamptz not null default now()
+);
+
+create or replace function public.profiles_guard() returns trigger
+language plpgsql as $$
+begin
+	new.user_id := auth.uid();
+	new.updated_at := now();
+	new.name := left(coalesce(new.name, ''), 24);
+	new.cat := left(coalesce(new.cat, ''), 32);
+	new.level := greatest(0, least(coalesce(new.level, 0), 999));
+	new.shown := coalesce(new.shown[1:3], '{}');
+	new.trophies := coalesce(new.trophies[1:20], '{}');
+	if exists (select 1 from unnest(new.shown || new.trophies) t where length(t) > 24) then
+		raise exception 'bad trophy id';
+	end if;
+	return new;
+end $$;
+
+drop trigger if exists profiles_guard on public.profiles;
+create trigger profiles_guard before insert or update on public.profiles
+	for each row execute function public.profiles_guard();
+
+alter table public.profiles enable row level security;
+
+drop policy if exists profiles_read on public.profiles;
+create policy profiles_read on public.profiles
+	for select to authenticated using (true);
+
+drop policy if exists profiles_insert on public.profiles;
+create policy profiles_insert on public.profiles
+	for insert to authenticated with check (user_id = auth.uid());
+
+drop policy if exists profiles_update on public.profiles;
+create policy profiles_update on public.profiles
+	for update to authenticated
+	using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- 2) 주간 랭킹 역대 기록 ------------------------------------------------------------
+create table if not exists public.week_ranks (
+	user_id  uuid not null references auth.users(id) on delete cascade,
+	week_id  int  not null,
+	mode     text not null,
+	rank     int  not null,
+	value    int  not null,
+	players  int  not null,
+	primary key (user_id, week_id, mode)
+);
+
+create index if not exists week_ranks_user_idx on public.week_ranks (user_id, week_id desc);
+
+alter table public.week_ranks enable row level security;
+
+-- 순위는 랭킹 화면에 어차피 공개된 값이라 모두 읽을 수 있다. 쓰기 정책은 없다(아래 함수만 쓴다).
+drop policy if exists week_ranks_read on public.week_ranks;
+create policy week_ranks_read on public.week_ranks
+	for select to authenticated using (true);
+
+-- 3) 한 주를 기록한다 — 순위 매기는 법은 settle_week 와 같다(값 높은 순, 같으면 먼저 낸 사람).
+create or replace function public.record_week_ranks(w int)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+	insert into public.week_ranks (user_id, week_id, mode, rank, value, players)
+	select user_id, w, mode, rnk::int, value, cnt::int
+	from (
+		select user_id, mode, value,
+			row_number() over (partition by mode order by value desc, updated_at asc) as rnk,
+			count(*) over (partition by mode) as cnt
+		from public.scores where week_id = w and value > 0
+	) t
+	on conflict (user_id, week_id, mode) do nothing;
+	get diagnostics n = row_count;
+	return n;
+end $$;
+
+revoke execute on function public.record_week_ranks(int) from public, anon, authenticated;
+
+-- 매주 월요일 00:05 KST 정산(15:05 UTC) 다음, 오래된 행 치우기(15:20) 전에 돈다.
+select cron.unschedule('cattris-weekly-history')
+	where exists (select 1 from cron.job where jobname = 'cattris-weekly-history');
+select cron.schedule('cattris-weekly-history', '10 15 * * 0',
+	$$ select public.record_week_ranks(public.week_id() - 1) $$);
+
+
+-- 5) 프로필 읽기 — 프로필 행이 아직 없는 사람(예전 앱)은 랭킹 행의 이름·냥이로 채운다.
+create or replace function public.get_profile(p_user uuid)
+returns json language sql stable security definer set search_path = public as $$
+	select json_build_object(
+		'id', p_user,
+		'name', coalesce(p.name, s.name, ''),
+		'cat', coalesce(p.cat, s.cat, ''),
+		'level', coalesce(p.level, 0),
+		'shown', coalesce(to_json(p.shown), '[]'::json),
+		'trophies', coalesce(to_json(p.trophies), '[]'::json),
+		'weeks', coalesce((
+			select json_agg(json_build_object('week', w.week_id, 'mode', w.mode, 'rank', w.rank,
+					'value', w.value, 'players', w.players) order by w.week_id desc, w.mode)
+			from (select * from public.week_ranks where user_id = p_user
+				order by week_id desc, mode limit 40) w), '[]'::json))
+	from (select 1) one
+	left join public.profiles p on p.user_id = p_user
+	left join lateral (select name, cat from public.scores where user_id = p_user
+		order by updated_at desc limit 1) s on true;
+$$;
+
+revoke execute on function public.get_profile(uuid) from public, anon;
+grant execute on function public.get_profile(uuid) to authenticated;

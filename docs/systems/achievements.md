@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-07 |
+| 최종 수정일 | 2026-12-08 (업적 트로피) |
 | 게임 버전 | 0.1.0 |
 | 정의·판정·보상 | `core/autoload/achievements.gd` (autoload `Achv`) |
 | 화면 (모바일) | `mobile/ui/achievements_panel.gd` |
@@ -91,6 +91,12 @@
   - 캡처: `mobile_shots.tscn -- --only=achv_claim,achv_claim_all`.
 - 문구 키: `ACHV_<줄기>_NAME` / `ACHV_<줄기>_DESC`(`{n}` = 목표), `ACHV_TIER`, `ACHV_CLAIM`, `ACHV_CLAIM_ALL`, `ACHV_COMPLETE`, `ACHV_GOT_CANS`, `ACHV_GOT_CAT`, `ACHV_GOT_ALL`.
 - 스팀 빌드에는 게임 안 업적 화면이 없다(PC판은 보류 중). 스팀에서 보상을 받을 방법은 PC판을 다시 열 때 정한다.
+
+## 5-1. 업적 트로피 (2026-12-08)
+
+- 줄기 9개(PLAY·HEIGHT·CLIMB·STAGE·SCORE·LINES·CATS·GRADE·LEVEL)의 **마지막 단계**와 "모든 단계 달성"이 업적 트로피 10개가 된다(`Achv.TROPHIES`). 뽐내기용이라 마지막 단계만 준다.
+- 업적 화면 목록 맨 위에 트로피 진열장(5×2)이 서고, 칸을 누르면 상세 창이 뜬다. 프로필에 3개를 건다.
+- 조건표·화면·서버는 [profile.md](profile.md).
 
 ## 6. 남은 일
 

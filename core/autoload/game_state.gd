@@ -300,6 +300,8 @@ var gold_earned: int = 0  # 누적 획득 골드 — 쓴 것과 무관한 총합
 var gacha_drawn: int = 0  # 캡슐 뽑기로 뽑은 누적 장수 (업적용)
 var achv: Array = []  # 목표를 채운 업적 단계 id — Achv가 소유, 재해금 방지용
 var achv_claimed: Array = []  # 보상을 받은 업적 단계 id (Achv.claim)
+## 프로필에 건 업적 트로피 3칸 (Achv.TROPHIES id, "" = 빈칸). 게임 초기화로 지우지 않는다 — 트로피도 남는다.
+var trophy_shown: Array = ["", "", ""]
 var height_total: int = 0  # 무한의 계단에서 오른 누적 층수 (업적용)
 var lines_total: int = 0  # 지운 누적 줄 수 (업적용)
 var revives: int = 0  # 부활한 누적 횟수 (업적용)
@@ -1508,6 +1510,7 @@ func save_dict() -> Dictionary:
 		"gacha_drawn": gacha_drawn,
 		"achv": achv,
 		"achv_claimed": achv_claimed,
+		"trophy_shown": trophy_shown,
 		"height_total": height_total,
 		"lines_total": lines_total,
 		"revives": revives,
@@ -1587,6 +1590,11 @@ func load_game(path := save_path()) -> void:
 			for a: Variant in got_claimed:
 				if not str(a) in achv_claimed:
 					achv_claimed.append(str(a))
+		trophy_shown = ["", "", ""]
+		var got_shown: Variant = data.get("trophy_shown", [])
+		if got_shown is Array:
+			for i in mini((got_shown as Array).size(), 3):
+				trophy_shown[i] = str(got_shown[i])
 		height_total = int(data.get("height_total", 0))
 		lines_total = int(data.get("lines_total", 0))
 		revives = int(data.get("revives", 0))

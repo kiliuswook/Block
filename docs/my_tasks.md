@@ -83,6 +83,10 @@ Supabase 프로젝트 `cattris` 연결, 모바일 웹판(m/)에서 구글 계정
 
 - [x] 운영 Supabase `cattris` 에 `server/supabase/schema.sql` 의 마지막 절 "4인 대전 주간 최종 랭킹 보상" + 고친 `claim_rewards()` 실행 — 2026-12-07 Claude (원더 "이렇게 적용하자").
 
+## 프로필 · 업적 트로피 SQL (2026-12-08)
+
+- [ ] 운영 Supabase `cattris` SQL Editor 에서 `server/supabase/ops/profile_trophies.sql` 한 번 실행 (profiles · week_ranks · get_profile · 주간 기록 cron + 지난 주들 채우기). 끝의 확인 쿼리에 행 수가 나오면 끝 — [systems/profile.md](systems/profile.md) 4절
+
 ## 참고 — 이건 내가 한다 (사용자 작업 아님)
 
 - 위 값들을 받아 `project.godot`(`cattris/steam/app_id`, `cattris/cloud/url`, `cattris/cloud/anon_key`)에 넣고 검증

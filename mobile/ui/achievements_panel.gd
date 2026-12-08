@@ -15,6 +15,10 @@ const UserHud := preload("res://core/scripts/user_hud.gd")
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const CatSprite := preload("res://core/scripts/cat_sprite.gd")
 const GachaShow := preload("res://core/scripts/gacha_show.gd")
+const ProfilePopup := preload("res://mobile/ui/profile_popup.gd")
+const SHELF_COLS := 5
+const SHELF_GAP := 12.0
+const SHELF_HEAD := 74.0
 
 ## 좌상단 유저 HUD 아래에서 헤더가 시작한다 (타이틀의 다른 전체 화면 페이지와 같은 규칙).
 const HEAD_DROP := 118.0
@@ -59,6 +63,8 @@ var _fx_end := 0.0  # 사라지기 시작하는 때
 var _row_w := 0.0
 var _vw := 0.0
 var _vh := 0.0
+var _tinfo: Control  # 업적 트로피 상세 창 (진열장 칸을 눌렀을 때)
+var _tinfo_id := ""
 
 
 func _ready() -> void:
@@ -131,6 +137,7 @@ func _ready() -> void:
 		if not got.is_empty():
 			_play_fx(got, from))
 	add_child(_all)
+	_build_trophy_info()
 	_fx = Control.new()
 	_fx.visible = false
 	_fx.size = Vector2(_vw, _vh)
@@ -464,6 +471,7 @@ func refresh() -> void:
 	for row in _list.get_children():
 		_list.remove_child(row)
 		row.queue_free()
+	_list.add_child(_make_shelf(_row_w))
 	for pass_no in 3:
 		for c in Achv.chains():
 			var rank := 0 if Achv.claimable(c) else (2 if Achv.chain_done(c) else 1)
@@ -473,4 +481,119 @@ func refresh() -> void:
 
 func close() -> void:
 	visible = false
+	_tinfo.visible = false
 	closed.emit()
+
+
+# --- 업적 트로피 진열장 (2026-12-08, docs/systems/achievements.md 7절) -------------------------
+
+
+## 맨 위 카드 — `업적 트로피 n / 10` + 5칸 × 2줄. 칸을 누르면 상세 창.
+func _make_shelf(w: float) -> Control:
+	var pad := SKIN_PAD if UiKit.jelly_on() else Rect2(20.0, 18.0, 20.0, 22.0)
+	var iw := w - pad.position.x - pad.size.x - 16.0
+	var cw := (iw - SHELF_GAP * (SHELF_COLS - 1)) / SHELF_COLS
+	var ch := cw + 52.0
+	var rows := ceili(float(Achv.TROPHIES.size()) / SHELF_COLS)
+	var h := pad.position.y + SHELF_HEAD + rows * ch + (rows - 1) * SHELF_GAP + pad.size.y + 10.0
+	var card := Control.new()
+	card.custom_minimum_size = Vector2(w, h)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.draw.connect(func() -> void:
+		var r := Rect2(Vector2.ZERO, card.size)
+		if UiKit.jelly_on():
+			UiKit.draw_jelly(card, "glass_panel", r, false, SKIN_CORNER)
+		else:
+			UiKit.round_rect(card, Rect2(r.position + Vector2(0.0, 6.0), r.size), UiKit.YELLOW_DEEP, 26)
+			UiKit.round_rect_outline(card, r, UiKit.WHITE, 26, 4)
+		var x0 := pad.position.x + 8.0
+		UiKit.text(card, tr("TROPHY_SHELF"), Vector2(x0, pad.position.y + 46.0), 36, UiKit.TEXT, true,
+				0, iw * 0.5)
+		var got := Achv.trophy_owned().size()
+		UiKit.pill(card, "%d / %d" % [got, Achv.TROPHIES.size()],
+				Vector2(x0 + UiKit.text_width(tr("TROPHY_SHELF"), 36, true) + 14.0, pad.position.y + 14.0),
+				40.0, 24, UiKit.WHITE, UiKit.GOLD_DEEP if got > 0 else UiKit.GRAY_DEEP)
+		UiKit.text(card, tr("TROPHY_SHELF_HINT"), Vector2(card.size.x - pad.size.x - 8.0,
+				pad.position.y + 44.0), 22, UiKit.MUTED, false, 2, iw * 0.42))
+	for i in Achv.TROPHIES.size():
+		var id := str(Achv.TROPHIES[i].id)
+		var cell := Button.new()
+		cell.flat = true
+		cell.focus_mode = Control.FOCUS_NONE
+		cell.mouse_filter = Control.MOUSE_FILTER_PASS  # 칸 위에서 끌어도 목록이 넘어간다
+		for st in ["normal", "hover", "pressed", "focus"]:
+			cell.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		cell.position = Vector2(pad.position.x + 8.0 + (i % SHELF_COLS) * (cw + SHELF_GAP),
+				pad.position.y + SHELF_HEAD + (i / SHELF_COLS) * (ch + SHELF_GAP))
+		cell.size = Vector2(cw, ch)
+		cell.draw.connect(func() -> void:
+			ProfilePopup.draw_trophy_cell(cell, id, Achv.trophy_has(id)))
+		cell.pressed.connect(func() -> void:
+			Sfx.play("click")
+			_open_trophy(id))
+		card.add_child(cell)
+	return card
+
+
+func _build_trophy_info() -> void:
+	_tinfo = Control.new()
+	_tinfo.visible = false
+	_tinfo.size = Vector2(_vw, _vh)
+	_tinfo.mouse_filter = Control.MOUSE_FILTER_STOP
+	_tinfo.draw.connect(_draw_trophy_info)
+	_tinfo.gui_input.connect(func(ev: InputEvent) -> void:
+		var down: bool = (ev is InputEventMouseButton and ev.pressed) 				or (ev is InputEventScreenTouch and ev.pressed)
+		if down:
+			Sfx.play("click")
+			_tinfo.visible = false)
+	add_child(_tinfo)
+
+
+func _open_trophy(id: String) -> void:
+	_tinfo_id = id
+	move_child(_tinfo, -1)
+	_tinfo.visible = true
+	_tinfo.queue_redraw()
+
+
+## 상세 창 — 큰 그림 · 이름 · 얻는 조건 · 진행 막대 · 얻었는지. 아무 데나 누르면 닫힌다.
+func _trophy_info_rect() -> Rect2:
+	var w := minf(_vw - 120.0, 820.0)
+	var h := 1000.0
+	return Rect2((_vw - w) / 2.0, (_vh - h) / 2.0, w, h)
+
+
+func _draw_trophy_info() -> void:
+	_tinfo.draw_rect(Rect2(Vector2.ZERO, _tinfo.size), UiKit.DIM)
+	var id := _tinfo_id
+	var t := Achv.trophy(id)
+	if t.is_empty():
+		return
+	var r := _trophy_info_rect()
+	if UiKit.jelly_on():
+		UiKit.draw_jelly(_tinfo, "glass_panel", r, false, 44.0)
+	else:
+		UiKit.round_rect_outline(_tinfo, r, UiKit.WHITE, 30, 4)
+	var has := Achv.trophy_has(id)
+	var cx := r.get_center().x
+	var key := id.trim_prefix("TR_")
+	var pic := 440.0
+	var pr := Rect2(cx - pic / 2.0, r.position.y + 70.0, pic, pic)
+	UiKit.draw_tex(_tinfo, Achv.trophy_tex(id), pr, Color.WHITE if has else Color(0.0, 0.0, 0.0, 0.25))
+	if not has:
+		UiKit.lock_icon(_tinfo, pr.get_center(), 90.0)
+	var y := pr.end.y + 70.0
+	UiKit.text(_tinfo, tr("TROPHY_%s_NAME" % key), Vector2(cx, y), 48, UiKit.TEXT, true, 1, r.size.x - 120.0)
+	var prog := Achv.trophy_progress(id)
+	y += 60.0
+	UiKit.text(_tinfo, tr("TROPHY_%s_DESC" % key).format({"n": UiKit.commas(prog.y)}), Vector2(cx, y),
+			30, UiKit.MUTED, false, 1, r.size.x - 120.0)
+	y += 50.0
+	var num := "%s / %s" % [UiKit.commas(prog.x), UiKit.commas(prog.y)]
+	var bw := r.size.x - 200.0
+	var bar := Rect2(cx - bw / 2.0, y, bw, 28.0)
+	UiKit.progress_bar(_tinfo, bar, clampf(float(prog.x) / float(maxi(prog.y, 1)), 0.0, 1.0),
+			UiKit.YELLOW_DEEP if has else UiKit.GREEN)
+	UiKit.text(_tinfo, num, Vector2(cx, y + 74.0), 30, UiKit.TEXT, true, 1)
+	UiKit.text(_tinfo, tr("TROPHY_GOT" if has else "TROPHY_LOCKED"), Vector2(cx, r.end.y - 60.0), 28,
+			UiKit.GREEN_DEEP if has else UiKit.MUTED, true, 1, r.size.x - 120.0)

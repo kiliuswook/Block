@@ -27,6 +27,7 @@ const TOP_BG := [Color("fff6a8"), Color("efefef"), Color("f6dcb4")]
 signal scope_changed(weekly: bool)
 signal close_pressed
 signal replay_pressed(entry: Dictionary, name_text: String, v: int)
+signal profile_pressed(entry: Dictionary)  # 줄(얼굴·이름)을 눌렀다 — 그 유저의 프로필 팝업 (docs/systems/profile.md)
 
 var mode := "classic"
 var weekly := true
@@ -246,6 +247,18 @@ func _make_row(rank: int, e: Dictionary, mine: bool) -> Control:
 		if mine:
 			UiKit.pill(row, me, Vector2(130.0 + nw + 8.0, ROW_H / 2.0 - 13.0), 26.0, 14,
 					UiKit.WHITE, UiKit.GOLD_DEEP, true, 10.0))
+	# 줄 전체 = 프로필 열기 (▶ 는 그 위에 따로 선다). 끌면 목록이 넘어가게 PASS.
+	var hit := Button.new()
+	hit.flat = true
+	hit.focus_mode = Control.FOCUS_NONE
+	hit.mouse_filter = Control.MOUSE_FILTER_PASS
+	hit.size = Vector2(_row_w, ROW_H)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		hit.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	hit.pressed.connect(func() -> void:
+		Sfx.play("click")
+		profile_pressed.emit(e))
+	row.add_child(hit)
 	if replay:
 		var play := Button.new()
 		play.text = "▶"
