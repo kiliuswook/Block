@@ -198,6 +198,7 @@ func _apply_state(i: int) -> void:
 		p.dash_dir = 1 if cf & EscapeBoard.RCF_DASH_R != 0 else -1
 	p.visible = cf & EscapeBoard.RCF_VISIBLE != 0
 	p.floating = cf & EscapeBoard.RCF_FLOAT != 0
+	p.cling_side = -1 if cf & EscapeBoard.RCF_CLING_L != 0 else (1 if cf & EscapeBoard.RCF_CLING_R != 0 else 0)
 	p.scare = float((cf >> 8) & 255) / 255.0
 	p.puff = float((cf >> 16) & 255) / 255.0
 	# 냥이 조준 판: 막혀서 조준만 나아간 칸 — 플레이 때와 같은 ▶ 줄을 그린다.

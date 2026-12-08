@@ -235,6 +235,9 @@ var hover_t := 0.0  # 블록이 머리 위에 머문 시간 (간편 규칙)
 var drop_t := 0.0  # 떨어지기로 정해진 뒤 남은 피할 시간 (0 = 아직 정해지지 않음)
 ## 모바일(세로)에서는 풍선 점프가 없다 — 공중 점프는 벽 점프뿐. main.gd가 켠다 (PC는 그대로).
 var no_float := false
+## 냥이 공중 동작 (2026-12-09 원더, docs/systems/air_moves.md): 벽 붙기 · 반대편 벽 점프(같은 벽은
+## 착지 전 한 번) · 공중 이단 점프. 모바일 규칙 판(세로·Play PC·대전)에서 main.gd가 켠다 — PC는 예전 그대로.
+var air_moves := false
 ## 피버타임 없음 (2026-12-07 원더 "무한모드에 피버타임을 제거"). 모바일 규칙 판(세로·Play PC)에서
 ## main.gd가 켠다 — 게이지가 차지 않으니 발동도 코인 비도 암반도 없다. PC(스팀·웹 가로)는 그대로.
 var no_fever := false
@@ -334,6 +337,9 @@ const RCF_DASH := 4
 const RCF_DASH_R := 8
 const RCF_VISIBLE := 16
 const RCF_FLOAT := 32
+## 벽에 붙은 쪽 (공중 동작 판 — 둘 다 0 = 안 붙음). 예전 기록은 0이라 그대로 읽힌다.
+const RCF_CLING_L := 64
+const RCF_CLING_R := 128
 ## 24~30비트 = 냥이 조준 칸(aim_off + 64) — 조준 판(rules.aim)만 쓴다. 리플레이의 ▶ 줄(_draw_aim_link)용.
 const RCF_AIM_SHIFT := 24
 ## HUD 가 듣는 신호 중 리플레이가 다시 내보낼 것 (game_started·game_over 는 정산이 붙어 빼다).
@@ -2623,6 +2629,7 @@ func _rec_frame() -> void:
 		cf |= RCF_DASH_R if player.dash_dir > 0 else 0
 		cf |= RCF_VISIBLE if player.visible else 0
 		cf |= RCF_FLOAT if player.floating else 0
+		cf |= RCF_CLING_L if player.cling_side < 0 else (RCF_CLING_R if player.cling_side > 0 else 0)
 		cf |= clampi(int(player.scare * 255.0), 0, 255) << 8
 		cf |= clampi(int(player.puff * 255.0), 0, 255) << 16
 		if aim:

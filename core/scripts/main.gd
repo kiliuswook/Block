@@ -266,6 +266,7 @@ func _rules_now() -> Dictionary:
 		"aim": aim,
 		"turn": (GameState.rules == GameState.RULES_TURN or aim) and phone,
 		"no_float": phone,  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
+		"air_moves": phone,  # 모바일: 벽 붙기·반대편 벽 점프·이단 점프 (2026-12-09, docs/systems/air_moves.md)
 		"no_fever": phone,  # 모바일 무한: 피버타임 없음 (2026-12-07)
 		"clear_floors": phone,  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
 		"bombs": phone,  # 모바일 무한: 폭탄 방해 요소 (2026-12-08, 무한 고유 — docs/systems/endless_bomb.md)

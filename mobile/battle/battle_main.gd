@@ -97,6 +97,7 @@ func _layout_portrait() -> void:
 	board.turn = true
 	board.simple = true
 	board.no_float = true
+	board.air_moves = true  # 벽 붙기·벽 점프·이단 점프 — 휴대폰 판과 같다 (docs/systems/air_moves.md)
 	board.no_spin = GameState.no_spin_rules  # 회전·내리기 없음 — 휴대폰 판과 같다 (docs/systems/no_spin.md)
 	super()
 	if is_node_ready() or bhud != null:

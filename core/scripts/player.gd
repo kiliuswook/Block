@@ -26,6 +26,14 @@ const KNOCKBACK_TIME := 0.15
 const WALL_SLIDE_SPEED := 160.0
 const WALL_JUMP_PUSH := 430.0
 const WALL_JUMP_TIME := 0.18
+## 공중 동작 (board.air_moves — 모바일 규칙 판, docs/systems/air_moves.md)
+const CLING_HOLD := 0.45  # 벽 쪽을 누르고 있으면 이만큼 딱 붙어 멈춘다 (초)
+const CLING_SLIDE := 70.0  # 그 뒤로는 이 속도로 천천히 미끄러진다 (px/s)
+const WALL_GRACE := 0.1  # 벽에서 막 떨어진 뒤에도 벽 점프로 받아 주는 시간 (초)
+const AIR_JUMPS := 1  # 공중 점프 수 (땅·벽 점프에서 다시 찬다)
+const DOUBLE_JUMP_FACTOR := 0.88  # 이단 점프 세기 (× 땅 점프)
+const DJ_GROUND_SKIP := 18.0  # 땅 바로 위에서 누른 점프는 이단 점프 대신 착지 점프로 미룬다 (px)
+const DJ_RING_TIME := 0.24  # 이단 점프 발밑 고리
 const FLAP_TIME := 0.18  # 날갯짓 한 번에 몸이 출렁이는 시간
 const PUFF_TIME := 0.14  # 부풀고 꺼지는 데 걸리는 시간
 const GAUGE_SIZE := Vector2(58.0, 10.0)  # 머리 위 풍선 게이지 막대
@@ -76,6 +84,14 @@ var knockback_vx := 0.0
 var wall_dir := 0  # -1: wall on the left, 1: on the right, 0: none
 var squash_timer := 0.0
 var wall_jumps_left := 1
+var air_jumps_left := AIR_JUMPS  # 공중 동작 판: 남은 이단 점프
+var last_wall_side := 0  # 공중 동작 판: 마지막으로 차고 나온 벽 (-1/1, 0 = 착지 뒤 아직 없음)
+var cling_side := 0  # 지금 붙어 있는 벽 (-1/1, 0 = 안 붙음) — 그림·리플레이용
+var cling_t := 0.0
+var wall_grace := 0.0
+var wall_grace_side := 0
+var dj_ring := 0.0  # 이단 점프 고리가 남은 시간
+var dj_ring_pos := Vector2.ZERO  # 고리 자리 (보드 좌표)
 var floating := false  # 풍선처럼 부풀어 떠 있는 중
 var float_base_y := 0.0  # 마지막으로 디딘 자리 — 뜰 수 있는 높이의 기준
 var flap_timer := 0.0
@@ -134,6 +150,7 @@ func respawn(pos: Vector2) -> void:
 	knockback_timer = 0.0
 	wall_dir = 0
 	wall_jumps_left = 1
+	_reset_air_moves()
 	floating = false
 	float_base_y = pos.y
 	flap_timer = 0.0
@@ -192,10 +209,12 @@ func _physics_process(delta: float) -> void:
 		jump_buffer = 0.0
 		hold_flap = 0.0
 		floating = false
+		cling_side = 0
 		coyote_timer = COYOTE if on_floor else 0.0
 		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL)
 	else:
 		_handle_input(delta)
+	dj_ring = maxf(dj_ring - delta, 0.0)
 	var x_before := position.x
 	if aiming:
 		_aim_lava_stop(delta)
@@ -242,6 +261,7 @@ func puppet_step(delta: float, frozen: bool) -> void:
 	jolt = maxf(jolt - delta / JOLT_TIME, 0.0)
 	if dash_timer > 0.0:
 		dash_timer = maxf(dash_timer - delta, 0.0)
+	dj_ring = maxf(dj_ring - delta, 0.0)
 	modulate = modulate.lerp(Color(0.72, 0.74, 0.8) if frozen else Color.WHITE,
 			clampf(delta * 10.0, 0.0, 1.0))
 	queue_redraw()
@@ -257,6 +277,7 @@ func _fever_motion(delta: float) -> void:
 	coyote_timer = 0.0
 	wall_dir = 0
 	wall_jumps_left = 1
+	_reset_air_moves()
 	floating = false
 	puff = 0.0
 	gauge_show = 0.0
@@ -326,6 +347,13 @@ func _handle_input(delta: float) -> void:
 		jump_buffer = maxf(jump_buffer - delta, 0.0)
 	coyote_timer = COYOTE if on_floor else maxf(coyote_timer - delta, 0.0)
 	wall_dir = _wall_contact()
+	if board.air_moves:
+		# 벽에서 막 떨어진 뒤에도 잠깐은 그 벽을 차고 나갈 수 있다 (손이 한 박자 늦어도 받아 준다).
+		if wall_dir != 0 and not on_floor:
+			wall_grace = WALL_GRACE
+			wall_grace_side = wall_dir
+		else:
+			wall_grace = maxf(wall_grace - delta, 0.0)
 	var jump_vel := JUMP_VEL * stat_jump
 	if jump_buffer > 0.0 and coyote_timer > 0.0:
 		velocity.y = jump_vel
@@ -364,6 +392,18 @@ func _handle_input(delta: float) -> void:
 		if velocity.y > 0.0 and fast_fall:
 			g *= FAST_FALL_FACTOR * stat_weight
 		velocity.y = minf(velocity.y + g * delta, MAX_FALL)
+	# 벽 붙기 (공중 동작 판): 공중에서 벽 쪽을 누르고 있으면 딱 붙어 멈췄다가(CLING_HOLD)
+	# 천천히 미끄러진다. 방금 차고 나온 벽에는 다시 붙지 않는다 — 한쪽 벽만 타고 오르는 길을 막는다.
+	cling_side = 0
+	if board.air_moves and not on_floor and wall_dir != 0 and int(signf(axis)) == wall_dir \
+			and wall_dir != last_wall_side and knockback_timer <= 0.0 and dash_timer <= 0.0 \
+			and velocity.y >= 0.0:
+		if cling_t <= 0.0:
+			Sfx.play("land", 1.3, -6.0)  # 착 — 붙는 순간
+		cling_side = wall_dir
+		cling_t += delta
+		velocity.y = 0.0 if cling_t < CLING_HOLD else CLING_SLIDE
+		facing = -wall_dir  # 차고 나갈 쪽을 본다
 	# Hug a wall while falling to slide down it slowly (unless fast-falling).
 	if not on_floor and wall_dir != 0 and not fast_fall and velocity.y > WALL_SLIDE_SPEED:
 		velocity.y = WALL_SLIDE_SPEED
@@ -373,6 +413,9 @@ func _handle_input(delta: float) -> void:
 ## 아니면 풍선 점프다. 풍선 점프는 입력 버퍼를 그대로 둬서, 바닥 직전에 누른
 ## 점프는 착지하자마자 평소 점프로 나간다.
 func _air_jump() -> void:
+	if board.air_moves:
+		_air_move_jump()
+		return
 	if wall_dir != 0 and wall_jumps_left > 0:
 		# Wall jump: leap up and away from the wall, once per airtime.
 		velocity.y = JUMP_VEL * stat_jump
@@ -385,6 +428,58 @@ func _air_jump() -> void:
 		Sfx.play("walljump")
 	elif not board.no_float:
 		_flap()
+
+
+## 공중 동작 판의 공중 점프 (docs/systems/air_moves.md):
+## ① 벽에 붙어 있거나 막 떨어졌으면(WALL_GRACE) 벽 점프 — 벽 반대편 위로 튀어 나간다.
+##    같은 벽은 착지하기 전까지 한 번뿐이고(last_wall_side), 벽 점프는 이단 점프를 다시 채운다.
+## ② 아니면 이단 점프 (체공 중 AIR_JUMPS번) — 벽 점프로 튕겨 나가는 중이면 그 밀림을 끊고 다시 조종한다.
+## 땅 바로 위로 떨어지는 중에 누른 점프는 쓰지 않고 입력 버퍼에 남겨 착지 점프로 나가게 한다.
+func _air_move_jump() -> void:
+	var side := wall_dir if wall_dir != 0 else (wall_grace_side if wall_grace > 0.0 else 0)
+	if side != 0 and side != last_wall_side:
+		velocity.y = JUMP_VEL * stat_jump
+		knockback_timer = WALL_JUMP_TIME
+		knockback_vx = -side * WALL_JUMP_PUSH
+		last_wall_side = side
+		air_jumps_left = AIR_JUMPS
+		cling_side = 0
+		cling_t = 0.0
+		wall_grace = 0.0
+		jump_buffer = 0.0
+		dash_timer = 0.0
+		facing = -side
+		Sfx.play("walljump")
+		board.land_dust(Vector2(position.x + side * SIZE / 2.0, position.y), 0.35)
+		return
+	if air_jumps_left <= 0 or _near_ground():
+		return
+	air_jumps_left -= 1
+	velocity.y = JUMP_VEL * stat_jump * DOUBLE_JUMP_FACTOR
+	knockback_timer = 0.0
+	jump_buffer = 0.0
+	dj_ring = DJ_RING_TIME
+	dj_ring_pos = Vector2(position.x, rect().end.y)
+	Sfx.play("jump", 1.25)
+	board.land_dust(dj_ring_pos, 0.3)
+
+
+## 떨어지는 중인데 발밑 DJ_GROUND_SKIP 안에 디딜 곳이 있다.
+func _near_ground() -> bool:
+	if velocity.y <= 0.0:
+		return false
+	var probe := Rect2(position.x - SIZE / 2.0 + 2.0, position.y + SIZE / 2.0, SIZE - 4.0, DJ_GROUND_SKIP)
+	return board.rect_blocked_for_player(probe)
+
+
+## 착지·되살아남: 공중 동작을 처음 상태로 (고리 연출은 제 시간대로 사라지게 둔다).
+func _reset_air_moves() -> void:
+	air_jumps_left = AIR_JUMPS
+	last_wall_side = 0
+	cling_side = 0
+	cling_t = 0.0
+	wall_grace = 0.0
+	wall_grace_side = 0
 
 
 ## 풍선 점프 한 번: 처음이면 부풀고, 이미 부풀어 있으면 한 번 더 떠오른다.
@@ -448,6 +543,7 @@ func _apply_motion(delta: float) -> void:
 		on_floor = velocity.y >= 0.0 and board.rect_blocked_for_player(feet)
 	if on_floor:
 		wall_jumps_left = 1
+		_reset_air_moves()
 		floating = false
 		float_base_y = position.y
 
@@ -488,6 +584,10 @@ func _draw() -> void:
 	var half := SIZE / 2.0
 	var body := Rect2(-Vector2.ONE * half, Vector2.ONE * SIZE)
 	var look := signf(velocity.x) * 4.0
+	if cling_side != 0:
+		look = -cling_side * 4.0  # 붙어 있을 땐 차고 나갈 쪽을 본다
+	if dj_ring > 0.0:
+		_draw_dj_ring()
 	var skin_id := skin_override
 	if skin_id == "":
 		skin_id = GameState.selected_cat
@@ -518,6 +618,11 @@ func _draw() -> void:
 		elif velocity.y > 500.0:
 			scale_xy = Vector2(0.94, 1.07)
 	# 풍선 점프: 빵 하고 부풀었다(살짝 넘쳤다 돌아온다) 날갯짓마다 위로 출렁인다.
+	# 벽 붙기: 벽 쪽으로 납작 달라붙는다.
+	var cling_shift := 0.0
+	if cling_side != 0 and alive:
+		scale_xy = Vector2(0.86, 1.08)
+		cling_shift = cling_side * half * 0.14
 	var inflate := _puff_ease(puff)
 	if puff > 0.0:
 		var pulse := flap_timer / FLAP_TIME
@@ -532,7 +637,7 @@ func _draw() -> void:
 	var jitter := Vector2.ZERO
 	if jolt > 0.0:
 		jitter = Vector2(sin(jolt * 47.0), cos(jolt * 61.0)) * 3.5 * jolt
-	draw_set_transform(jitter + Vector2(0.0, half * (1.0 - scale_xy.y)), 0.0, scale_xy)
+	draw_set_transform(jitter + Vector2(cling_shift, half * (1.0 - scale_xy.y)), 0.0, scale_xy)
 	var mouth_open := (not on_floor and not floating and velocity.y < -100.0) or scare > 0.45
 	if puff > 0.0:
 		_draw_balloon_back(half, inflate, skin)
@@ -545,6 +650,18 @@ func _draw() -> void:
 	if alive and scare > 0.2:
 		_draw_scare(half)
 
+
+
+## 이단 점프 발밑 고리: 차고 오른 자리에 납작한 고리가 퍼지며 사라진다 (크림 + 잉크 테).
+func _draw_dj_ring() -> void:
+	var t := 1.0 - dj_ring / DJ_RING_TIME
+	var a := 1.0 - t
+	var at := dj_ring_pos - position
+	var r := SIZE * (0.35 + 0.45 * t)
+	draw_set_transform(at, 0.0, Vector2(1.0, 0.32))
+	draw_arc(Vector2.ZERO, r, 0.0, TAU, 28, Color(INK_COLOR, 0.8 * a), 9.0)
+	draw_arc(Vector2.ZERO, r, 0.0, TAU, 28, Color(1.0, 0.97, 0.88, a), 5.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## 부푸는 곡선: 끝에서 살짝 넘쳤다 돌아온다 (back-out).
