@@ -169,7 +169,9 @@ func _ready() -> void:
 		# 설명 문구는 두지 않는다 — 아케이드 계기판만 남긴다.
 		goal_label.visible = false
 		_build_goal_meter()
-		if not replaying:  # 시험용 "다음 레벨" 버튼 — 리플레이에는 없다
+		# 시험용 "다음 레벨" 버튼 — 리플레이에는 없고, 출시(릴리스) 빌드에도 없다
+		# (2026-12-08 원더 "빼줘"). 디버그 빌드에서만 보인다.
+		if not replaying and OS.is_debug_build():
 			_build_skip_level_button()
 		EventBus.classic_level_started.connect(_on_classic_level_started)
 		EventBus.classic_level_progress.connect(_on_classic_level_progress)

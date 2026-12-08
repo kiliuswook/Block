@@ -3223,8 +3223,11 @@ func _lava_block_rate() -> float:
 	return lava_block_rate if lava_block_rate >= 0.0 else LAVA_BLOCK_RATE
 
 
-## Test hotkey: N clears the current classic level on the spot.
+## Test hotkey: N clears the current classic level on the spot — 디버그 빌드에서만
+## (출시 빌드에서는 꺼진다, 2026-12-08 원더).
 func _unhandled_key_input(event: InputEvent) -> void:
+	if not OS.is_debug_build():
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if event.keycode == KEY_N and not puppet:
