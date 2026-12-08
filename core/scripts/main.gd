@@ -570,6 +570,8 @@ func _finish_run(wait := 0.9, title_text := "") -> void:
 				["SCORE", UiKit.commas(GameState.score)]]
 		if was_record or season_up:  # 모바일은 시즌 최고 판이 시즌 랭킹 ▶ 리플레이다
 			Replays.save_replay("endless", board.rec_export())
+		if weekly_up:  # 주간 최고 판은 주간 랭킹 ▶ 리플레이다
+			Replays.save_weekly("endless", board.rec_export())
 		if (weekly_up or season_up) and not was_record:  # record_height already submits
 			Ranks.submit("endless", GameState.best_height)
 	elif classic:
@@ -582,6 +584,8 @@ func _finish_run(wait := 0.9, title_text := "") -> void:
 				["LINES", str(board.total_lines)]]
 		if was_record or season_up:
 			Replays.save_replay("classic", board.rec_export())
+		if weekly_up:
+			Replays.save_weekly("classic", board.rec_export())
 		if (weekly_up or season_up) and not was_record:
 			Ranks.submit("classic", GameState.classic_best)
 	else:

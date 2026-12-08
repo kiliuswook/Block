@@ -176,12 +176,24 @@ func _run_all() -> void:
 			i._open_unlock())
 	await _shot(T, "ranks", func(i: Node) -> void: i._open_ranks())
 	# 랭킹 팝업 — 주간(내가 6위) · 누적(스테이지 모드, STAGE 줄) · 순위 없음
+	# 주간 줄의 ▶(2026-12-08): 이번 주 최고 판 파일이 있어야 내 줄에 선다 — 시즌 판을 잠깐
+	# 이번 주 판으로 적었다가 찍은 뒤 원래대로 되돌린다 (user:// 를 실기와 같이 쓴다).
+	var wk_path := ProjectSettings.globalize_path(Replays._path(Replays.WEEKLY_PREFIX + "endless"))
+	var wk_backup := FileAccess.get_file_as_bytes(wk_path) if FileAccess.file_exists(wk_path) 			else PackedByteArray()
+	var season_rep := Replays.load_replay("endless")
+	Replays.save_weekly("endless", season_rep if not season_rep.is_empty() 			else {"v": 2, "frames": PackedInt32Array([0])})
 	await _shot(T, "ranks_weekly", func(i: Node) -> void:
 		_seed_board("endless", true, 5, 61)
 		i._rank_mode = "endless"
 		i._rank_weekly = true
 		i._open_ranks()
 		_seed_board("endless", true, 5, 61))
+	if wk_backup.is_empty():
+		DirAccess.remove_absolute(wk_path)
+	else:
+		var wf := FileAccess.open(wk_path, FileAccess.WRITE)
+		wf.store_buffer(wk_backup)
+		wf.close()
 	await _shot(T, "ranks_all", func(i: Node) -> void:
 		_seed_board("classic", false, 11, 31200)
 		i._rank_mode = "classic"

@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-07 |
+| 최종 수정일 | 2026-12-08 |
 | 게임 버전 | 0.1.0 (`project.godot` `config/version`) |
 | 기준 브랜치 / 커밋 | `main` / `e59c1c8` |
 | 엔진 | Godot 4.6 (2D, `config/features` = 4.6 / Forward Plus, 모바일은 `gl_compatibility`) |
@@ -342,7 +342,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 세부: [systems/replay.md](systems/replay.md) (2026-12-07 실제 플레이 화면 재생으로 바꿈).
 
 - 기록(v2): 10Hz 상태 줄 26칸 + 격자 바뀜(금 블록·암반 포함) + 떨어지는 덩어리 + 연출·효과음·계기판 신호, 최대 6000줄(약 10분) (`escape_board.gd` `REC_*`, `rec_export()`).
-- 저장: 모드별 최고 기록 판만 `user://replay_<mode>.dat` (`core/autoload/replays.gd`).
+- 저장: 모드별 최고 기록 판 `user://replay_<mode>.dat`(시즌 랭킹 ▶) + 이번 주 최고 판 `user://replay_wk_<mode>.dat`(주간 랭킹 ▶, 2026-12-08) (`core/autoload/replays.gd`). 서버 주간 행에 붙이려면 `server/supabase/ops/weekly_replay.sql` 실행 필요(replay.md 4.2).
 - 공유: 시즌 보드(스팀은 누적 보드) 엔트리에 첨부. 스팀은 UGC 파일, HTTP는 base64(상위 10명만 유지, 90,000자 상한), 서버는 60,000자 상한 — 넘으면 연출·소리·상태 간격을 5단계로 줄여 담는다(`Replays.slim()`, 10분 판도 들어감).
 - 재생(모바일): 랭킹의 `▶` → **인게임 씬 그대로**(`main.gd` 리플레이 모드 + `replay_driver.gd`) — 판·냥이·계기판·흔들림·파편·배너·소리가 플레이 때와 같다. 아래 덱 자리에 재생 조작 바(`replay_bar.gd`: 처음부터 · 재생/멈춤 · 배속 x1/x2/x4 · 나가기 · 끌어서 옮기기). 나가면 보던 랭킹 팝업으로. 리플레이 중에는 보상·저장 없음.
 - PC 가로 타이틀은 예전 뷰어(`replay_viewer.gd`)로 본다 (PC 보류).

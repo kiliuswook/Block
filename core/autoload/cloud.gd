@@ -304,8 +304,8 @@ func score_row(mode_key: String, week: int, value: int, with_replay := false) ->
 		"name": GameState.display_name(),
 		"cat": GameState.selected_cat,
 	}
-	if with_replay:
-		var rep := Replays.encode(Replays.load_replay(mode_key), REPLAY_MAX)
+	if with_replay:  # 시즌 행엔 시즌 최고 판, 주간 행엔 이번 주 최고 판
+		var rep := Replays.encode(Replays.load_for(mode_key, week != ALL_TIME), REPLAY_MAX)
 		if rep != "":
 			row["replay"] = rep
 	return row

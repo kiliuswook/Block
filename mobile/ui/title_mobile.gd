@@ -612,7 +612,7 @@ func _build_ranks() -> void:
 		Ranks.view(_rank_mode, _rank_weekly))
 	_rank_board.replay_pressed.connect(func(entry: Dictionary, name_text: String, v: int) -> void:
 		var mode_key := _rank_mode
-		var rep: Dictionary = await Ranks.replay_for(mode_key, entry)
+		var rep: Dictionary = await Ranks.replay_for(mode_key, entry, _rank_weekly)
 		if rep.is_empty():
 			_show_toast(tr("RANK_REPLAY_FAIL"), Color(1.0, 0.55, 0.5))
 			return

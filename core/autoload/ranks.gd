@@ -244,7 +244,8 @@ func _submit_steam(mode_key: String, value: int) -> void:
 ## 서버 제출: 시즌(누적) 보드(week_id = -1) + 이번 주 보드에 각각 upsert 한다.
 ## 시즌 보드에는 이번 시즌 최고 기록(`GameState.season_value`)을 올린다. 먼저 시즌 번호를 받아
 ## 보드가 초기화됐으면 기기의 시즌 기록을 비운 뒤 올린다 — 예전 기록이 되살아나지 않게.
-## 리플레이는 시즌 보드 행에만 붙인다 (주간 행은 매주 늘어나므로 무겁게 두지 않는다).
+## 리플레이는 두 행 모두에 붙인다 — 시즌 행엔 시즌 최고 판, 주간 행엔 이번 주 최고 판
+## (2026-12-08 원더: 주간 랭킹에서도 ▶). 주간 행은 서버가 8주 뒤 치운다.
 ## 낮은 기록으로 덮어쓰는 일은 서버 트리거가 막는다.
 func _submit_server(mode_key: String, _value: int) -> void:
 	if not LIVE_MODES.has(mode_key):
@@ -255,7 +256,7 @@ func _submit_server(mode_key: String, _value: int) -> void:
 		await Cloud.submit_score(mode_key, Cloud.ALL_TIME, sv, true)
 	var wv: int = GameState.weekly_value(mode_key)
 	if wv > 0:
-		await Cloud.submit_score(mode_key, week_id(), wv)
+		await Cloud.submit_score(mode_key, week_id(), wv, true)
 
 
 ## Removes every entry of mine (all modes: all-time / weekly / last-week)
@@ -516,17 +517,17 @@ func _mock_entries(mode_key: String, weekly := false) -> Array:
 ## Replay for a board entry: my own comes from disk (always freshest),
 ## other players' ride inside their entry (HTTP) 또는 스팀 UGC로 내려받는다.
 ## {} when there is none. 스팀 경로는 네트워크를 타므로 await 할 것.
-func replay_for(mode_key: String, e: Dictionary) -> Dictionary:
+func replay_for(mode_key: String, e: Dictionary, weekly := false) -> Dictionary:
 	if str(e.get("id")) == my_id():
-		return Replays.load_replay(mode_key)
+		return Replays.load_for(mode_key, weekly)
 	if backend() == Backend.STEAM:
 		return Replays.unpack(await Platform.fetch_replay(e))
 	return Replays.decode(str(e.get("replay", "")))
 
 
-func has_replay_for(mode_key: String, e: Dictionary) -> bool:
+func has_replay_for(mode_key: String, e: Dictionary, weekly := false) -> bool:
 	if str(e.get("id")) == my_id():
-		return Replays.has_replay(mode_key)
+		return Replays.has_weekly(mode_key) if weekly else Replays.has_replay(mode_key)
 	if backend() == Backend.STEAM:
 		return int(e.get("ugc", 0)) > 0
 	return str(e.get("replay", "")) != ""

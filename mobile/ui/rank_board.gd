@@ -211,7 +211,7 @@ func _make_row(rank: int, e: Dictionary, mine: bool) -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	var name_text := str(e.get("name", "???"))
 	var v := int(e.get("v", 0))
-	var replay := not weekly and Ranks.has_replay_for(mode, e)
+	var replay := Ranks.has_replay_for(mode, e, weekly)  # 주간 · 시즌 둘 다 ▶
 	row.draw.connect(func() -> void:
 		var w := _row_w
 		var bg := Color("fffaf0")

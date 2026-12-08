@@ -88,6 +88,30 @@ func _ready() -> void:
 	var wrow := Cloud.score_row("classic", Ranks.week_id(), 1200)
 	fails += _chk(int(wrow.week_id) == Ranks.week_id(), "주간 행의 주차가 다름")
 
+	# --- 주간 행에도 이번 주 최고 판 리플레이 (2026-12-08) ---------------------
+	# 실기와 user:// 를 같이 쓰므로 원래 파일을 챙겨 두었다가 되돌린다.
+	var wk_path := ProjectSettings.globalize_path(Replays._path(Replays.WEEKLY_PREFIX + "classic"))
+	var wk_backup := FileAccess.get_file_as_bytes(wk_path) if FileAccess.file_exists(wk_path) 			else PackedByteArray()
+	var fake := {"v": 2, "frames": PackedInt32Array([1, 2, 3]), "events": []}
+	Replays.save_weekly("classic", fake)
+	fails += _chk(Replays.has_weekly("classic"), "주간 리플레이가 저장 안 됨")
+	fails += _chk(int(Replays.load_weekly("classic").get("week_id", -1)) == Ranks.week_id(),
+			"주간 리플레이에 주차가 안 적힘")
+	var rrow := Cloud.score_row("classic", Ranks.week_id(), 1200, true)
+	fails += _chk(str(rrow.get("replay", "")) != "", "주간 행에 리플레이가 안 붙음")
+	var old := fake.duplicate()
+	old["week_id"] = Ranks.week_id() - 1
+	Replays.save_replay(Replays.WEEKLY_PREFIX + "classic", old)
+	fails += _chk(not Replays.has_weekly("classic"), "지난 주 리플레이를 이번 주 것으로 봄")
+	fails += _chk(not Cloud.score_row("classic", Ranks.week_id(), 1200, true).has("replay"),
+			"지난 주 리플레이가 주간 행에 붙음")
+	if wk_backup.is_empty():
+		DirAccess.remove_absolute(wk_path)
+	else:
+		var wf := FileAccess.open(wk_path, FileAccess.WRITE)
+		wf.store_buffer(wk_backup)
+		wf.close()
+
 	# --- 서버 응답 → 엔트리 변환 ----------------------------------------------
 	var rows: Array = [
 		{"user_id": "u1", "name": "일등냥", "value": 90, "cat": "black", "replay": null},

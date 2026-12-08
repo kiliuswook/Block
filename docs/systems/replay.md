@@ -2,11 +2,11 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-07 |
+| 최종 수정일 | 2026-12-08 (주간 랭킹에도 ▶) |
 | 게임 버전 | 0.1.0 |
-| 적용 | 모바일(세로 · Play PC 가로) 랭킹의 `▶`. 두 모드(스테이지 · 무한의 계단) 모두 |
+| 적용 | 모바일(세로 · Play PC 가로) 랭킹의 `▶` — **주간 랭킹 · 시즌 랭킹 둘 다**(2026-12-08). 두 모드(스테이지 · 무한의 계단) 모두 |
 | 코드 | 기록 `core/scripts/escape_board.gd`("Replay recording (v2)" 구획, `rec_export()`) · 재생 `core/scripts/replay_driver.gd` · 조작 바 `core/scripts/replay_bar.gd` · 씬 연결 `core/scripts/main.gd`(`replaying`, `_start_replay()`) · 저장·형식 `core/autoload/replays.gd` |
-| 점검 | `res://tests/replay_shots.tscn -- --mobile` → `ALL TESTS PASSED` + `.tmp_shots/replay/*.png` (`--secs=60` 판 길이, `--slim` 가장 작게 줄인 기록으로 재생) |
+| 점검 | `res://tests/replay_shots.tscn -- --mobile` → `ALL TESTS PASSED` + `.tmp_shots/replay/*.png` (`--secs=60` 판 길이, `--slim` 가장 작게 줄인 기록으로 재생) · 주간 판 저장·주차·행 붙이기 `res://tests/test_cloud.tscn` · 주간 줄 ▶ 캡처 `mobile_shots.tscn -- --mobile --only=ranks_weekly` |
 
 ## 1. 한 줄 요약
 
@@ -14,8 +14,8 @@
 
 ## 2. 보는 흐름
 
-1. 로비 → 랭킹 팝업 → 시즌 랭킹 줄의 `▶`(2026-12-07 누적 → 시즌, [ranking.md](ranking.md) 5절) (`mobile/ui/title_mobile.gd`, `_rank_board.replay_pressed`)
-2. 기록을 받아(`Ranks.replay_for`) 업적 `리플레이 관전`을 열고, `Replays.open_in_game()`이 기록을 맡겨 두고 인게임 씬(`main_mobile.tscn`)을 연다. 모드(`GameState.mode`)는 기록의 모드로 잠깐 바꾼다.
+1. 로비 → 랭킹 팝업 → 주간 랭킹 또는 시즌 랭킹 줄의 `▶`(시즌: [ranking.md](ranking.md) 5절, 주간: 2026-12-08부터) (`mobile/ui/title_mobile.gd`, `_rank_board.replay_pressed`)
+2. 기록을 받아(`Ranks.replay_for(mode, 줄, 주간?)` — 내 줄은 기기 파일, 남의 줄은 보드 행의 `replay`) 업적 `리플레이 관전`을 열고, `Replays.open_in_game()`이 기록을 맡겨 두고 인게임 씬(`main_mobile.tscn`)을 연다. 모드(`GameState.mode`)는 기록의 모드로 잠깐 바꾼다.
 3. 인게임 씬은 `_ready()`에서 맡겨 둔 기록이 있으면 **리플레이 모드**로 연다: 판은 꼭두각시(`board.puppet`)라 스스로 움직이지 않고 `replay_driver.gd`가 기록대로 움직인다.
 4. `나가기`(또는 뒤로 가기 · Esc) → `Replays.close_game()`이 모드를 되돌리고 타이틀로 → **보던 랭킹 팝업(같은 모드 · 주간/시즌)으로 돌아온다**(`_resume` 의 `"ranks"`).
 5. 불러오기에 실패하면 예전처럼 토스트 `리플레이를 불러올 수 없어요`.
@@ -44,7 +44,14 @@
 | 연출 `fx` | 흔들림 · 먼지 · 파편 · 냥이 떨림 · 효과음(이름·높낮이·크기) · 계기판 신호(점수·줄·LEVEL·층·NEXT·셔터 단계·피버·금 줍기) · 이동/회전/착지 잔상 값 · 충격 링·줄 섬광·락 섬광·꼬리 자국·부숨·금 연출 · 배너 · 층 팝업 |
 | 규칙 `rules` | 간편·턴·냥이 조준(`aim`)·풍선 없음·피버 없음·층 보너스 — 재생 판을 같은 규칙으로 그린다 |
 
-저장: 모드별 최고 기록 판만 `user://replay_<mode>.dat` — 모바일(시즌 랭킹)은 **이번 시즌 최고 판**이 갱신될 때도 저장해서 시즌 보드 행의 기록과 맞춘다. 열마다 앞 줄과의 차이로 바꿔 열 순서로 늘어놓고(`Replays.pack_frames`, 대부분 0) gzip.
+저장: 판 두 개를 모드마다 따로 둔다.
+
+| 파일 | 언제 쓰나 | 어느 보드 행에 붙나 |
+|---|---|---|
+| `user://replay_<mode>.dat` | 최고 기록 판 — 모바일은 **이번 시즌 최고 판**이 갱신될 때도 | 시즌(누적, `week_id = -1`) 행 |
+| `user://replay_wk_<mode>.dat` (2026-12-08) | **이번 주 최고 판**이 갱신될 때(`GameState.record_weekly` 가 올랐을 때, `main.gd` `_finish_run`). 주차 `week_id` 를 같이 적고, 주가 바뀌면 지난 주 판은 없는 것으로 본다(`Replays.load_weekly`) | 이번 주 행 |
+
+제출(`Ranks._submit_server`)은 두 행 모두 리플레이를 붙여 올린다(`Cloud.score_row(…, with_replay)` 가 `Replays.load_for(mode, 주간?)` 를 담는다). 서버는 낮은 기록의 제출을 무시하므로, 기록이 같거나 낮은 판의 리플레이로 덮이지 않는다. 주간 행은 서버 cron 이 8주 뒤 치운다. 설정 > 게임 초기화는 두 파일 다 지운다(`Replays.clear_all`). 열마다 앞 줄과의 차이로 바꿔 열 순서로 늘어놓고(`Replays.pack_frames`, 대부분 0) gzip.
 
 ### 4.1 용량과 줄이기
 
@@ -61,7 +68,11 @@
 | 5 | 4 + 소리·반짝임까지 (판 · 냥이 · 계기판 · 배너만) | 3,644 |
 
 - 5단계면 10분 판(기록 상한)도 약 37,000자라 서버 상한 안에 든다. 줄인 기록도 같은 재생기로 돈다(재생기가 줄 사이를 메운다).
-- 스팀은 UGC 파일이라 줄이지 않는다(`Replays.pack`).
+- 스팀은 UGC 파일이라 줄이지 않는다(`Replays.pack`). 스팀(PC 보류)은 아직 누적 보드에만 붙인다.
+
+### 4.2 서버 (주간 행 리플레이, 2026-12-08)
+
+예전 서버 트리거 `scores_guard` 는 주간 행(`week_id <> -1`)의 `replay` 를 지웠다. `server/supabase/ops/weekly_replay.sql` 이 그 조건만 뺀 같은 함수로 바꾼다(크기 90,000자 상한은 그대로). **이 SQL 을 운영 서버에 실행하기 전에는** 앱이 주간 행에 리플레이를 보내도 서버가 지워서, 주간 랭킹의 `▶` 는 **내 줄에만**(기기 파일) 보인다. 실행: Supabase 대시보드 → `cattris` → SQL Editor 에 파일을 통째로 붙여 Run, 마지막 줄 `weekly_replay_allowed` 가 `true` 면 반영. `schema.sql` 은 이미 반영된 모양이다.
 
 ## 5. 재생 (`replay_driver.gd`)
 

@@ -64,8 +64,9 @@ begin
 		raise exception 'value out of range';
 	end if;
 
-	-- 리플레이는 누적 보드 행에만, 그것도 작을 때만 붙인다.
-	if new.replay is not null and (new.week_id <> -1 or length(new.replay) > 90000) then
+	-- 리플레이는 누적(시즌) 행과 주간 행 모두에 붙인다 (2026-12-08, 주간 랭킹 ▶). 작을 때만.
+	-- 주간 행은 아래 cron 이 8주 뒤 치운다. 운영 서버 반영: ops/weekly_replay.sql
+	if new.replay is not null and length(new.replay) > 90000 then
 		new.replay := null;
 	end if;
 

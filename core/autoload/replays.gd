@@ -24,11 +24,42 @@ func has_replay(mode_key: String) -> bool:
 	return FileAccess.file_exists(_path(mode_key))
 
 
-## Deletes every saved best-run replay. Used by 설정 > 게임 초기화.
+## Deletes every saved best-run replay (시즌 · 주간). Used by 설정 > 게임 초기화.
 func clear_all() -> void:
 	for m: String in Ranks.MODES:
-		if has_replay(m):
-			DirAccess.remove_absolute(_path(m))
+		for key: String in [m, WEEKLY_PREFIX + m]:
+			if has_replay(key):
+				DirAccess.remove_absolute(_path(key))
+
+
+# --- 주간 최고 판 (주간 랭킹 ▶) ------------------------------------------------
+# 이번 주 최고 판을 시즌 최고 판과 따로 `replay_wk_<mode>.dat` 에 둔다. 주차(`week_id`)를
+# 함께 적어 두고, 주가 바뀌면 지난 주 판은 없는 것으로 본다 (주간 기록이 0 으로 돌아가는 것과 같다).
+const WEEKLY_PREFIX := "wk_"
+
+
+func save_weekly(mode_key: String, data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	var d := data.duplicate()
+	d["week_id"] = Ranks.week_id()
+	save_replay(WEEKLY_PREFIX + mode_key, d)
+
+
+func load_weekly(mode_key: String) -> Dictionary:
+	var d := load_replay(WEEKLY_PREFIX + mode_key)
+	if d.is_empty() or int(d.get("week_id", -999)) != Ranks.week_id():
+		return {}
+	return d
+
+
+func has_weekly(mode_key: String) -> bool:
+	return not load_weekly(mode_key).is_empty()
+
+
+## 보드 한 칸에 맞는 내 판 — 주간이면 이번 주 최고 판, 아니면 시즌(누적) 최고 판.
+func load_for(mode_key: String, weekly: bool) -> Dictionary:
+	return load_weekly(mode_key) if weekly else load_replay(mode_key)
 
 
 func load_replay(mode_key: String) -> Dictionary:
