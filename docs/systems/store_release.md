@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-07 |
+| 최종 수정일 | 2026-12-08 |
 | 게임 버전 | 0.1.0 (빌드 2) |
 | 상태 | 플레이: 앱 생성, 결제 상품 8개 활성화, 스토어 글·스크린샷·그래픽·카테고리·앱 콘텐츠 선언·콘텐츠 등급 입력, 공개 테스트 0.1.0 (2)(한국) **2026-12-05 Google 검토 제출**(보통 7일 안). iOS: ASC 앱 캣트리스(6843327708), TestFlight 0.1.0 (4) 내부 테스트 배포(2026-12-05) |
 
@@ -104,6 +104,7 @@
 | 표시 이름 | 지금 `Cat-Tris`(프로젝트 이름). 한국어 이름을 쓰려면 `config/name_localized` 를 넣어야 하는데 PC 창 제목도 바뀌어 보류 |
 
 - 광고·결제(2026-12-07): AdMob iOS 켬(단위는 bm.md 2절), StoreKit 2 결제 플러그인. ASC 결제 상품 8개(소모성, 같은 id)를 `tools/asc_iap.py` 로 만들었다. 심사용 그림은 iPhone 크기(1290x2796)여야 한다 — 플레이 1080x1920 은 `IMAGE_INCORRECT_DIMENSIONS` 로 실패해 상품이 `MISSING_METADATA` 에 머문다.
+- **테스트 광고 빌드 (2026-12-08)**: Codemagic 워크플로 `ios-testflight-testads`(캣트리스 iOS -> TestFlight (테스트 광고))는 `ios-testflight`와 같고, 내보내기 전에 `project.godot`에 `cattris/ads/force_test=true`를 넣어 광고만 구글 테스트 단위로 나오게 한다(bm.md 2절). TestFlight 에서 광고·보상 확인용이며 **이 빌드는 App Store 심사에 내지 않는다**. 실제 광고가 제대로 나오려면 App Store 출시 뒤 AdMob 의 iOS 앱을 스토어에 연결해야 한다(그 전에는 광고 게재 제한).
 - AdMob 내보내기 플러그인은 헤드리스 내보내기에서 GoogleMobileAds SPM 패키지(`admob_spm`)를 Xcode 프로젝트에 잇지 못한다. Codemagic 내보내기 단계 뒤에 `tools/ios_spm_patch.gd` 를 돌려 잇는다. 플러그인 둘의 초기화는 AdMob 의 `dummy.cpp` 매크로로 같이 불린다(PC 내보내기로 확인).
 - 계정 화면의 구글·애플 버튼은 네이티브 로그인 플러그인(`CatTrisAuth`)이 없어 누르면 "준비 중"이다(안드로이드도 같다).
 - 첫 TestFlight 업로드: 2026-12-05 Codemagic 빌드 4번(커밋 aeaaac7) → 0.1.0 (4) 처리 완료(VALID), 내부 테스트 그룹 `내부 테스트`(모든 빌드 자동, 팀 사용자 원더 계정) 만듦. 외부 테스트 그룹 `외부 테스트`에 kilius@naver.com 넣고 빌드 4 베타 심사 제출(2026-12-06, 통과 뒤 초대 메일). IPA 는 `build/ios/ipa/cattris.ipa`(yaml artifacts 경로). 빌드 1~3 실패 원인: Xcode 27 최소 iOS 15, artifacts 경로 오타.

@@ -10,6 +10,7 @@ signal changed  # 준비 상태가 바뀌었다
 
 const SETTING_ANDROID := "cattris/ads/android/"
 const SETTING_IOS := "cattris/ads/ios/"
+const FORCE_TEST := "cattris/ads/force_test"  # 릴리스 빌드에서도 테스트 광고 (CI 가 켠다)
 const PLACEMENTS: Array[String] = ["gold2x", "daily_can", "levelup2x", "revive", "more_plays"]  # 무료 뽑기는 2026-12-04 광고 없이
 ## 구글 공개 테스트 단위(보상형) — 디버그 빌드는 늘 이것을 쓴다.
 const TEST_UNIT := "ca-app-pub-3940256099942544/5224354917"
@@ -33,7 +34,9 @@ const RETRY_MAX := 600.0
 
 var show_wait := 10  # 광고 화면이 이만큼(초) 안에 안 뜨면 실패로 본다
 var reward_grace := 0.5  # 닫힘 신호가 보상 신호보다 먼저 온 경우 기다려 주는 시간(초)
-var test_ads := OS.is_debug_build()  # 테스트가 릴리스를 흉내 낼 때 끈다
+## 디버그 빌드, 또는 `cattris/ads/force_test` 가 켜진 빌드(Codemagic `ios-testflight-testads`)는
+## 구글 공개 테스트 단위를 쓴다 — TestFlight 에서 광고·보상을 확인하는 용도. bm.md 2절.
+var test_ads := OS.is_debug_build() or bool(ProjectSettings.get_setting(FORCE_TEST, false))  # 테스트가 릴리스를 흉내 낼 때 끈다
 var _mods := {}  # SCRIPTS를 읽은 것 (테스트가 가짜를 끼운다)
 var _ads := {}  # 자리 id -> {"ad", "at"}
 var _loading := {}  # 자리 id -> true (재시도 대기 중에도 남는다)

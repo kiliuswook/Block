@@ -4,7 +4,7 @@
 # 저장소 푸시로 자동 시작하지 않는다. Codemagic 화면의 Start new build 로 직접 시작한다.
 
 workflows:
-  ios-testflight:
+  ios-testflight: &ios_testflight
     name: 캣트리스 iOS -> TestFlight
     instance_type: mac_mini_m2
     max_build_duration: 60
@@ -18,7 +18,8 @@ workflows:
       vars:
         GODOT_VERSION: 4.6.3
     scripts:
-      - name: Godot 받기 (에디터 + 내보내기 템플릿)
+      - &get_godot
+        name: Godot 받기 (에디터 + 내보내기 템플릿)
         script: |
           set -e
           cd $HOME
@@ -31,7 +32,8 @@ workflows:
           unzip -q -j templates.tpz "templates/ios.zip" "templates/version.txt" -d "$T"
           ls "$T"
           echo "GODOT=$HOME/Godot.app/Contents/MacOS/Godot" >> $CM_ENV
-      - name: Xcode 프로젝트 내보내기
+      - &export_xcode
+        name: Xcode 프로젝트 내보내기
         script: |
           set -e
           mkdir -p build/ios
@@ -43,10 +45,12 @@ workflows:
           grep -q 'admob_spm' build/ios/cattris.xcodeproj/project.pbxproj
           # 빌드 번호는 Codemagic 의 단조 증가 값. 표시 버전은 프리셋 application/short_version
           sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/g" build/ios/cattris.xcodeproj/project.pbxproj
-      - name: 서명 설정
+      - &signing
+        name: 서명 설정
         script: |
           xcode-project use-profiles --project build/ios/cattris.xcodeproj
-      - name: IPA 빌드
+      - &build_ipa
+        name: IPA 빌드
         script: |
           set -o pipefail
           xcode-project build-ipa --project build/ios/cattris.xcodeproj --scheme cattris || {
@@ -71,3 +75,20 @@ workflows:
         notify:
           success: true
           failure: true
+
+  # TestFlight 에서 광고를 확인하는 빌드 — 광고만 구글 공개 테스트 단위("Test Ad")로 나온다.
+  # project.godot 에 cattris/ads/force_test=true 를 넣고 내보낸다(저장소 파일은 그대로).
+  # 이 빌드는 App Store 심사에 내지 않는다. 설명은 docs/systems/store_release.md 6절
+  ios-testflight-testads:
+    <<: *ios_testflight
+    name: 캣트리스 iOS -> TestFlight (테스트 광고)
+    scripts:
+      - *get_godot
+      - name: 테스트 광고 켜기
+        script: |
+          set -e
+          perl -0pi -e 's/^\[cattris\]\n/[cattris]\nads\/force_test=true\n/m' project.godot
+          grep -q '^ads/force_test=true' project.godot
+      - *export_xcode
+      - *signing
+      - *build_ipa

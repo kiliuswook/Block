@@ -148,6 +148,12 @@ func _test_admob() -> void:
 		seen[id] = true
 	_chk(seen.size() == 4 and ads.unit_id("none") == "", "단위 4개가 서로 다르다")
 	_chk(ads.app_id() == "ca-app-pub-8781487635021961~1063574615", "앱 ID")
+	# CI 가 cattris/ads/force_test 를 켜면 릴리스 빌드도 테스트 단위 (TestFlight 광고 확인용).
+	ProjectSettings.set_setting(ads.FORCE_TEST, true)
+	var forced: RefCounted = load("res://mobile/admob_ads.gd").new()
+	_chk(forced.test_ads and forced.unit_id("gold2x") == ads.TEST_UNIT, "force_test 면 테스트 단위")
+	ProjectSettings.set_setting(ads.FORCE_TEST, null)
+	_chk(load("res://mobile/admob_ads.gd").new().test_ads == OS.is_debug_build(), "force_test 가 없으면 빌드 종류대로")
 	# 가짜 애드온 — 불러오기 → 보기 → 보상/닫힘/실패 → 다시 불러오기.
 	ads = load("res://mobile/admob_ads.gd").new()
 	ads.reward_grace = 0.05
