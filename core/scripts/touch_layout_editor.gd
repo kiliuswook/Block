@@ -51,7 +51,7 @@ func _ready() -> void:
 	_safe = ScreenFit.safe(self)
 	position = Vector2.ZERO
 	size = _vp
-	for n: String in TouchLayout.NODES:
+	for n: String in TouchLayout.nodes():
 		_rects[n] = TouchLayout.rect_of(n, _vp, _safe, GameState.touch_layout)
 	_build()
 	_sync()
@@ -62,7 +62,7 @@ func _build() -> void:
 	add_child(deck)
 	deck.position = Vector2(0.0, _vp.y - TouchLayout.DECK_H - _safe.y)
 	deck.size = Vector2(_vp.x, TouchLayout.DECK_H + _safe.y)
-	for n: String in TouchLayout.NODES:
+	for n: String in TouchLayout.nodes():
 		var c: Control
 		if n == "MovePad":
 			c = PAD.new()
@@ -185,7 +185,7 @@ func _draw() -> void:
 
 
 func _draw_marks() -> void:
-	for n: String in TouchLayout.NODES:
+	for n: String in TouchLayout.nodes():
 		var r: Rect2 = _rects[n]
 		var on := n == _sel
 		var sb := StyleBoxFlat.new()
@@ -234,7 +234,7 @@ func _input(event: InputEvent) -> void:
 
 func _press(p: Vector2) -> void:
 	_drag = ""
-	for n: String in TouchLayout.NODES:
+	for n: String in TouchLayout.nodes():
 		if (_rects[n] as Rect2).grow(16.0).has_point(p):
 			_drag = n
 			break
@@ -277,7 +277,7 @@ func _rescale(d: float) -> void:
 
 func _reset() -> void:
 	Sfx.play("click")
-	for n: String in TouchLayout.NODES:
+	for n: String in TouchLayout.nodes():
 		_rects[n] = TouchLayout.default_rect(n, _vp, _safe)
 	_moved = true
 	_sync()
@@ -289,7 +289,7 @@ func _finish(save: bool) -> void:
 	if save:
 		var lay := {}
 		var same := true
-		for n: String in TouchLayout.NODES:
+		for n: String in TouchLayout.nodes():
 			var r: Rect2 = _rects[n]
 			var d := TouchLayout.default_rect(n, _vp, _safe)
 			if r.position.distance_to(d.position) > 1.0 or absf(r.size.x - d.size.x) > 1.0:
@@ -324,7 +324,7 @@ func _area_fit(r: Rect2) -> Rect2:
 
 ## 다른 버튼과 겹치는가 — 원형 버튼은 원, 이동 패드는 둥근 알약(사각으로 본다).
 func _hits_other(n: String, r: Rect2) -> bool:
-	for o: String in TouchLayout.NODES:
+	for o: String in TouchLayout.nodes():
 		if o != n and _shapes_hit(n, r, o, _rects[o]):
 			return true
 	return false
@@ -351,7 +351,7 @@ func _say_overlap() -> void:
 
 
 func _sync() -> void:
-	for n: String in TouchLayout.NODES:
+	for n: String in TouchLayout.nodes():
 		var c: Control = _nodes[n]
 		var r: Rect2 = _rects[n]
 		c.position = r.position

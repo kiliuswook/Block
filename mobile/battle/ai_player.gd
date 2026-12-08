@@ -46,6 +46,9 @@ var _px := 3
 var _py := 0.0
 var _goal_x := 3
 var _goal_rot := 0
+## 회전·내리기 없음 (GameState.no_spin_rules, 사람과 같은 조건) — 블록은 나올 때 정해진 방향 그대로이고,
+## 블록 차례 제한 시간이 다 돼야 놓인다(바로 내리기가 없다). docs/systems/no_spin.md
+var no_spin := GameState.no_spin_rules
 var _blunder := false
 var _dodge := -1.0  # 블록이 냥이 자리로 떨어질 때 냥이 차례에 피할 곳 (열 가운데, -1 = 안 피함)
 var _move_t := 0.0
@@ -187,15 +190,15 @@ func _spawn() -> void:
 	if _state == DEAD:
 		return
 	_pt = _next_type()
-	_prot = 0
+	_prot = _rng.randi_range(0, 3) if no_spin and Board.PIECES[_pt] != "O" else 0
 	_px = clampi(int(_cx) - 1, 0, COLS - 3)
 	var top := 0  # 우물 맨 윗줄에서 기다린다 (escape_board 스테이지 _spawn_row)
 	_py = float(top)
-	if not _fits(_pt, 0, _px, top):
+	if not _fits(_pt, _prot, _px, top):
 		# 냥이 둘레에서 들어갈 자리를 찾고, 어디에도 없을 때만 막혀 탈락 (블록 아웃)
 		var ok := false
 		for dx in [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]:
-			if _fits(_pt, 0, _px + dx, top):
+			if _fits(_pt, _prot, _px + dx, top):
 				_px += dx
 				ok = true
 				break
@@ -204,6 +207,8 @@ func _spawn() -> void:
 			return
 	_choose(top)
 	_think = Rules.ai_think(skill, turn_time(), _rng.randf())
+	if no_spin:
+		_think = turn_time()  # 사람처럼 제한 시간이 다 돼야 놓인다
 	_state = THINK
 	_t = 0.0
 	_move_t = 0.0
@@ -222,7 +227,7 @@ func _choose(top: int) -> void:
 	var reach: Dictionary = _best_reach(feet)[2]  # 냥이가 걸어서 갈 수 있는 열
 	var cc := clampi(int(_cx), 0, COLS - 1)
 	var cands: Array = []  # [점수, x, rot, 피할 곳]
-	for rot in 4:
+	for rot: int in ([_prot] if no_spin else [0, 1, 2, 3]):
 		for x in range(-2, COLS):
 			var y := _drop_y(_pt, rot, x, top)
 			if y == -9999:
@@ -267,7 +272,7 @@ func _choose(top: int) -> void:
 	if cands.is_empty():
 		_blunder = false
 		_goal_x = _px
-		_goal_rot = 0
+		_goal_rot = _prot
 		return
 	cands.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 	var pick: Array = cands[0]

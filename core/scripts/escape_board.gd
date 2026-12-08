@@ -220,6 +220,11 @@ var bag: Array = []
 var piece_type := ""
 var next_type := ""
 var piece_rot := 0
+## 회전·내리기 없음 (GameState.no_spin_rules, docs/systems/no_spin.md) — 휴대폰 규칙 판에서 main.gd가 켠다.
+## 회전·바로 내리기·빨리 내리기 입력을 받지 않고, 블록은 next_rot 방향으로 돌아 나온다.
+var no_spin := false
+## 다음 블록이 나올 회전판 (no_spin 판만 무작위, 아니면 늘 0). NEXT 카드도 이 방향으로 그린다.
+var next_rot := 0
 var piece_pos := Vector2i.ZERO
 var piece_state := PieceState.TRACKING
 var track_timer := 0.0
@@ -1058,7 +1063,7 @@ func _track(delta: float) -> void:
 	if turn:
 		_turn_track(delta)
 		return
-	if not simple and Input.is_action_just_pressed("soft_drop"):
+	if not simple and _drop_tap():
 		# 두 번 누르기 = 방금 놓은 블록을 하드드롭. 한 번 = 지금 블록을 놓는다.
 		var now := Time.get_ticks_msec() / 1000.0
 		if now - drop_tap_time <= DROP_DOUBLE_TAP and _hard_drop_loose():
@@ -1144,7 +1149,7 @@ func _turn_track(delta: float) -> void:
 	var y := _spawn_row() + turn_kick_y
 	if y != piece_pos.y and not _piece_collides(piece_rot, Vector2i(piece_pos.x, y), false):
 		piece_pos.y = y
-	if Input.is_action_just_pressed("soft_drop"):
+	if _drop_tap():
 		_turn_place()  # "바로 내리기" 버튼 · 키보드 낙하 키
 		return
 	if aim:
@@ -1420,7 +1425,7 @@ func _loose_blocked(i: int, dir: Vector2i) -> bool:
 ## Oldest (lowest) pieces step first so mid-air stacks settle bottom-up.
 func _step_loose(delta: float) -> void:
 	var interval := _fall_interval()
-	if Input.is_action_pressed("soft_drop"):
+	if _drop_held():
 		interval /= SOFT_DROP_FACTOR
 	var i := 0
 	while i < loose.size():
@@ -1433,7 +1438,7 @@ func _step_loose(delta: float) -> void:
 					_land_loose(e, 0)
 					break
 				e.p += Vector2i(0, 1)
-				if Input.is_action_pressed("soft_drop"):
+				if _drop_held():
 					_push_trail_cells(_loose_cells(e), 1, Board.COLORS[e.t], 0.5)
 				if _resolve_loose_overlap(i) or not playing:
 					return
@@ -1532,7 +1537,7 @@ func _start_fall() -> void:
 
 func _fall(delta: float) -> void:
 	# Double-tap soft drop slams the piece all the way down.
-	if Input.is_action_just_pressed("soft_drop"):
+	if _drop_tap():
 		var now := Time.get_ticks_msec() / 1000.0
 		if now - drop_tap_time <= DROP_DOUBLE_TAP:
 			drop_tap_time = -1e9
@@ -1541,7 +1546,7 @@ func _fall(delta: float) -> void:
 		drop_tap_time = now
 	fall_timer += delta
 	var interval := _fall_interval()
-	if Input.is_action_pressed("soft_drop"):
+	if _drop_held():
 		interval /= SOFT_DROP_FACTOR
 	while fall_timer >= interval and playing:
 		fall_timer -= interval
@@ -1549,7 +1554,7 @@ func _fall(delta: float) -> void:
 			_land()
 			return
 		piece_pos.y += 1
-		if Input.is_action_pressed("soft_drop"):
+		if _drop_held():
 			_push_trail(1, 0.5)  # 빠르게 내려올 때만 자국이 남는다
 		if _resolve_piece_overlap():
 			return
@@ -1579,7 +1584,7 @@ func _landed(delta: float) -> void:
 		fall_from = piece_pos.y
 		return
 	# Tapping down locks it in place immediately.
-	if Input.is_action_just_pressed("soft_drop"):
+	if _drop_tap():
 		_lock_piece()
 		return
 	land_timer += delta
@@ -2629,7 +2634,7 @@ func _rec_frame() -> void:
 		int(piece_state), piece_ore,
 		_ms(track_timer), _ms(drop_t), _ms(hover_t), _ms(land_timer),
 		int(round(lava_y)) if mode == Mode.ENDLESS else 0, run_score,
-		rec_type(next_type) if next_type != "" else -1,
+		(rec_type(next_type) | (next_rot << 4)) if next_type != "" else -1,  # 4비트 위 = 다음 회전판 (no_spin)
 		int(shutter_phase) | (shutter_row << 4), shutter_bonus,
 		_ms(turn_tag), _ms(run_time), _ms(creep_time), combo,
 		best_height, floor_bonus, level, _ms(fever_time),
@@ -2693,7 +2698,8 @@ func rec_export() -> Dictionary:
 	return {"v": 2, "mode": int(mode), "cat": GameState.selected_cat,
 			"rows": rows, "level": level, "step": REC_STEP, "stride": REC_STRIDE,
 			"rules": {"simple": simple, "turn": turn, "aim": aim, "no_float": no_float,
-				"no_fever": no_fever, "clear_floors": clear_floors, "bombs": bombs},
+				"no_fever": no_fever, "clear_floors": clear_floors, "bombs": bombs,
+				"no_spin": no_spin},
 			"frames": Replays.pack_frames(rec_frames, REC_STRIDE), "cm": true,
 			"events": rec_events.duplicate(true), "fx": rec_fx.duplicate(true),
 			"ln": rec_ln.duplicate(), "lo": rec_lo.duplicate()}
@@ -2972,12 +2978,15 @@ func _spawn_piece() -> void:
 	piece_type = next_type
 	next_type = _draw_from_bag()
 	EventBus.next_piece_changed.emit(next_type)
-	piece_rot = 0
 	piece_pos = Vector2i(clampi(int(player.position.x / CELL) - 2, 0, COLS - 4), _spawn_row())
 	piece_state = PieceState.TRACKING
 	# 금은 블록 네 칸 중 한 곳에 박힌다 — 회전해도 같은 칸을 따라간다(_try_rotate).
+		next_rot = _roll_rot(next_type)
 	piece_ore = randi() % Board.SHAPES[piece_type][0].size() if randf() < ORE_CHANCE else -1
+	# 회전·내리기 없는 판: NEXT 에 보이던 방향 그대로 나온다 (그 밖의 판은 늘 0).
+	piece_rot = next_rot if no_spin and piece_type != "O" else 0
 	track_timer = 0.0
+	next_rot = _roll_rot(next_type)
 	hover_t = 0.0
 	drop_t = 0.0
 	track_move_timer = 0.0
@@ -3062,7 +3071,25 @@ func _try_rotate(dir: int) -> void:
 		return
 	var new_rot := (piece_rot + dir + 4) % 4
 	var key := "%d>%d" % [piece_rot, new_rot]
+## 낙하 키(바로 내리기·빨리 내리기·두 번 눌러 하드드롭) — 회전·내리기 없는 판(no_spin)은 늘 거짓.
+func _drop_tap() -> bool:
+	return not no_spin and Input.is_action_just_pressed("soft_drop")
+
+
+func _drop_held() -> bool:
+	return not no_spin and Input.is_action_pressed("soft_drop")
+
+
+## 새 블록의 회전판 — no_spin 판은 네 방향 중 무작위 (O 는 돌려도 같아 0).
+func _roll_rot(t: String) -> int:
+	if not no_spin or t in ["O", ""]:
+		return 0
+	return randi() % 4
+
+
 	var kicks: Array = Board.KICKS_I[key] if piece_type == "I" else Board.KICKS_JLSTZ[key]
+	if no_spin:
+		return  # 회전 없음 (블록은 나올 때 정해진 방향 그대로)
 	# 턴 규칙은 표준(SRS)대로 쌓인 블록에도 막히고 벽 차기 표로 자리를 찾는다.
 	var ignore_grid := piece_state == PieceState.TRACKING and not turn
 	var player_rect := player.rect().grow(-CRUSH_MARGIN)

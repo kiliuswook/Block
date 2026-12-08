@@ -10,7 +10,7 @@ const FLY_TIME := 0.34
 const MINI := 26.0  # 출발할 때 한 칸 크기 (NEXT 카드의 미리보기와 맞춘 값)
 const ARC := 70.0  # 포물선으로 떠오르는 높이
 
-var _flights: Array = []  # [type, from, to, age]
+var _flights: Array = []  # [type, from, to, age, rot]
 
 
 func _ready() -> void:
@@ -20,10 +20,10 @@ func _ready() -> void:
 
 
 ## 화면 좌표 from → to 로 블록 하나를 날린다.
-func launch(type: String, from: Vector2, to: Vector2) -> void:
+func launch(type: String, from: Vector2, to: Vector2, rot := 0) -> void:
 	if type == "" or not Board.SHAPES.has(type):
 		return
-	_flights.append([type, from, to, 0.0])
+	_flights.append([type, from, to, 0.0, clampi(rot, 0, 3)])
 	set_process(true)
 
 
@@ -42,12 +42,12 @@ func _draw() -> void:
 		var e := ease(t, 0.45)
 		var at: Vector2 = (f[1] as Vector2).lerp(f[2] as Vector2, e)
 		at.y -= ARC * sin(PI * t)  # 살짝 떠올랐다 우물 위로 내려앉는다
-		_draw_mini(f[0], at, MINI * lerpf(1.0, 0.6, e), 1.0 - ease(t, 2.4))
+		_draw_mini(f[0], at, MINI * lerpf(1.0, 0.6, e), 1.0 - ease(t, 2.4), int(f[4]))
 
 
 ## 도형 하나를 at 중심으로 작게 그린다 (타이틀 로고와 같은 통통한 블록).
-func _draw_mini(type: String, at: Vector2, cell: float, alpha: float) -> void:
-	var cells: Array = Board.SHAPES[type][0]
+func _draw_mini(type: String, at: Vector2, cell: float, alpha: float, rot := 0) -> void:
+	var cells: Array = Board.SHAPES[type][rot]
 	var minc := Vector2i(9, 9)
 	var maxc := Vector2i(-9, -9)
 	for c: Vector2i in cells:

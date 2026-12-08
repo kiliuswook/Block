@@ -161,7 +161,8 @@ func _apply_state(i: int) -> void:
 	b.piece_state = frames[o + RC.PS] as EscapeBoard.PieceState
 	b.piece_ore = frames[o + RC.PO]
 	var nx := frames[o + RC.NEXT]
-	b.next_type = EscapeBoard.rec_piece(nx) if nx >= 0 else ""
+	b.next_type = EscapeBoard.rec_piece(nx & 15) if nx >= 0 else ""
+	b.next_rot = (nx >> 4) & 3 if nx >= 0 else 0  # 예전 기록은 0
 	var sh := frames[o + RC.SHUT]
 	b.shutter_phase = (sh & 15) as EscapeBoard.Shutter
 	b.shutter_row = sh >> 4

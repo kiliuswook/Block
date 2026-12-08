@@ -17,6 +17,13 @@ const DEFAULT := {
 	"DropButton": [545, 1655, 190, 190],
 	"JumpButton": [790, 1595, 250, 250],
 }
+## 편집 화면에 서는 버튼 — 회전·내리기 없음(GameState.no_spin_rules)이면 이동 패드·점프 둘뿐이다.
+static func nodes() -> Array:
+	if GameState.no_spin_rules:
+		return ["MovePad", "JumpButton"]
+	return NODES
+
+
 const SCALE_MIN := 0.7
 const SCALE_MAX := 1.4
 const EDGE := 8.0  # 덱 가장자리에서 띄우는 여백

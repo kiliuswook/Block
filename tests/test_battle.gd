@@ -23,6 +23,8 @@ var _fails := 0
 
 func _ready() -> void:
 	await get_tree().process_frame
+	# AI 실력 기준(줄 지우기·공격)은 회전이 있던 예전 조작에서 본다 — 회전 없는 AI 는 test_no_spin
+	GameState.no_spin_rules = false
 	_test_rules()
 	_test_trophy()
 	_test_ai_match()

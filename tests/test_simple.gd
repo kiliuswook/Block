@@ -10,6 +10,8 @@ var _fails := 0
 
 func _ready() -> void:
 	await get_tree().process_frame
+	# 이 파일은 회전·내리기가 있던 예전 조작(덱의 회전·낙하 버튼)을 본다 — 지금 휴대폰 조작은 test_no_spin
+	GameState.no_spin_rules = false
 	await _test_hover()
 	await _test_move_resets()
 	await _test_head_break()

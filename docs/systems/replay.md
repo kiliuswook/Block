@@ -8,6 +8,8 @@
 | 코드 | 기록 `core/scripts/escape_board.gd`("Replay recording (v2)" 구획, `rec_export()`) · 재생 `core/scripts/replay_driver.gd` · 조작 바 `core/scripts/replay_bar.gd` · 씬 연결 `core/scripts/main.gd`(`replaying`, `_start_replay()`) · 저장·형식 `core/autoload/replays.gd` |
 | 점검 | `res://tests/replay_shots.tscn -- --mobile` → `ALL TESTS PASSED` + `.tmp_shots/replay/*.png` (`--secs=60` 판 길이, `--slim` 가장 작게 줄인 기록으로 재생) · 주간 판 저장·주차·행 붙이기 `res://tests/test_cloud.tscn` · 주간 줄 ▶ 캡처 `mobile_shots.tscn -- --mobile --only=ranks_weekly` |
 
+> **⚠ 2026-12-09 회전·내리기 없음** — 휴대폰 판에서는 회전·`바로 내리기`·`빨리 내리기`가 없고 블록은 무작위 방향으로 나오며 블록 차례는 제한 시간으로만 끝난다. 아래 회전·낙하 서술은 스위치(`GameState.no_spin_rules`)를 끈 예전 조작이다 — [no_spin.md](no_spin.md).
+
 ## 1. 한 줄 요약
 
 랭킹에서 `▶`를 누르면 **그 판을 플레이하던 인게임 화면 그대로**(우물·블록·냥이·계기판·흔들림·파편·배너·용암·소리) 다시 튼다. 예전의 단순한 검은 무대 뷰어(`replay_viewer.gd`)는 모바일에서 더 쓰지 않는다(PC 가로 타이틀은 아직 예전 뷰어).

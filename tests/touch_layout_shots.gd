@@ -15,6 +15,8 @@ var _tag := ""
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
+	# 회전·낙하 버튼까지 네 개를 옮겨 보는 시험 — 회전·내리기 없는 지금 휴대폰 판(패드·점프 둘)은 test_no_spin
+	GameState.no_spin_rules = "--no-spin" in OS.get_cmdline_user_args()
 	var sz := Vector2i(1080, 1920)
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--size="):

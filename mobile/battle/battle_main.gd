@@ -97,6 +97,7 @@ func _layout_portrait() -> void:
 	board.turn = true
 	board.simple = true
 	board.no_float = true
+	board.no_spin = GameState.no_spin_rules  # 회전·내리기 없음 — 휴대폰 판과 같다 (docs/systems/no_spin.md)
 	super()
 	if is_node_ready() or bhud != null:
 		_layout_battle()

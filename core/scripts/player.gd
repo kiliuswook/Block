@@ -346,7 +346,7 @@ func _handle_input(delta: float) -> void:
 				_flap()
 	elif not Input.is_action_pressed("jump"):
 		hold_flap = 0.0
-	var fast_fall := not simple and Input.is_action_pressed("soft_drop")
+	var fast_fall := not simple and not board.no_spin and Input.is_action_pressed("soft_drop")
 	if floating and fast_fall:
 		floating = false  # 낙하 키는 바람을 빼고 곧장 떨어진다
 	if floating:
