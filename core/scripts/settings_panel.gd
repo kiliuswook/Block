@@ -21,6 +21,7 @@ const UiKit := preload("res://core/scripts/ui_kit.gd")
 const KeyBinds := preload("res://core/scripts/key_binds.gd")
 
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
+const TOUCH_EDITOR := preload("res://core/scripts/touch_layout_editor.gd")
 
 const PAGE_MAIN := 0
 const PAGE_PAD := 1
@@ -196,8 +197,8 @@ func _build_main_page() -> Control:
 	var vib := _build_dropdown(page, "SET_VIBRATION", ctrl_w,
 			func() -> void: _open_vib_list())
 	_vib_label = vib.get_meta("value")
-	_touch_row = _build_dropdown(page, "SET_TOUCH_MODE", ctrl_w,
-			func() -> void: _open_touch_list())
+	_touch_row = _build_dropdown(page, _touch_key(), ctrl_w,
+			func() -> void: _on_touch_row())
 	_touch_label = _touch_row.get_meta("value")
 	_rules_row = _build_dropdown(page, "SET_RULES", ctrl_w, func() -> void: _open_rules_list())
 	_rules_label = _rules_row.get_meta("value")
@@ -561,8 +562,8 @@ func _build_pause_card() -> void:
 			func() -> void: _open_vib_list(_p_vib), false)
 	_p_vib = vib.get_meta("value")
 	rows.append(vib)
-	var touch := _build_dropdown(_pause_card, "SET_TOUCH_MODE", ctrl_w,
-			func() -> void: _open_touch_list(), false)
+	var touch := _build_dropdown(_pause_card, _touch_key(), ctrl_w,
+			func() -> void: _on_touch_row(), false)
 	_p_touch = touch.get_meta("value")
 	rows.append(touch)
 	var rules := _build_dropdown(_pause_card, "SET_RULES", ctrl_w,
@@ -765,6 +766,38 @@ func _touch_name(i: int) -> String:
 	return tr("SET_TOUCH_" + str(TOUCH_KEYS[i]))
 
 
+## 조작 줄 — 2026-12-08부터 조작 방식 고르기 대신 기본 버튼 배치 편집 (GameState.TOUCH_PICKER).
+func _touch_key() -> String:
+	return "SET_TOUCH_MODE" if GameState.TOUCH_PICKER else "SET_TOUCH_LAYOUT"
+
+
+func _touch_value() -> String:
+	if GameState.TOUCH_PICKER:
+		return _touch_name(GameState.touch_scheme)
+	var key := "SET_TOUCH_LAYOUT_DEFAULT" if GameState.touch_layout.is_empty() else "SET_TOUCH_LAYOUT_CUSTOM"
+	return tr(key)
+
+
+func _on_touch_row() -> void:
+	if GameState.TOUCH_PICKER:
+		_open_touch_list()
+	else:
+		_open_touch_editor()
+
+
+## 조작 버튼 배치 화면 (touch_layout_editor.gd) — 저장하면 하던 판에 바로 적용된다
+## (`touch_scheme_changed` → main.gd 가 덱을 다시 깐다).
+func _open_touch_editor() -> void:
+	_close_list()
+	Sfx.play("click")
+	var ed: Control = TOUCH_EDITOR.new()
+	ed.done.connect(func(changed: bool) -> void:
+		_refresh()
+		if changed:
+			touch_scheme_changed.emit())
+	add_child(ed)
+
+
 ## 조작 방식 고르기 — 이름 + 한 줄 설명 다섯 줄짜리 판. 고르는 즉시 저장되고, 일시정지에서
 ## 고르면 하던 판에 바로 적용된다(`touch_scheme_changed`).
 func _open_touch_list() -> void:
@@ -962,7 +995,7 @@ func _refresh() -> void:
 	_apply_btn.visible = _on_title and _has_pending()
 	_vib_label.text = tr("SET_VIBRATION_OFF") if GameState.vibration == 0 \
 			else str(GameState.vibration)
-	_touch_label.text = _touch_name(GameState.touch_scheme)
+	_touch_label.text = _touch_value()
 	_rules_label.text = tr(RULE_NAMES[GameState.rules])
 	_pause_touch.text = tr("SET_TOUCH_NOW").format({"name": _touch_name(GameState.touch_scheme)})
 	for kind: String in _sliders:

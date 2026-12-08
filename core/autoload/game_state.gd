@@ -372,6 +372,12 @@ var padbinds: Dictionary = {}
 var touch_scheme: int = TOUCH_BUTTONS
 ## 조작 방식마다 시작한 판 수 {"<방식>": n} — 처음 GESTURE_HINT_GAMES판만 덱에 안내를 깐다.
 var touch_games: Dictionary = {}
+## 조작 방식 고르기를 보여 주는가 — 2026-12-08 원더: 기본 버튼만 쓴다. 다른 방식(제스처 등) 코드는
+## 남겨 두고 고르는 줄만 숨긴다. 끈 동안 저장의 다른 방식은 불러올 때 기본 버튼으로 돌린다.
+const TOUCH_PICKER := false
+## 기본 버튼 4개의 자리·크기 (설정 > 조작 버튼 배치) {"<노드>": [가운데 x/폭, 덱 아래에서 높이, 배율]}.
+## 빈 값 = 기본 자리. 규칙은 core/scripts/touch_layout.gd · docs/systems/touch_layout.md
+var touch_layout: Dictionary = {}
 ## 모바일 규칙 (RULES_*, 기본 냥이 조준 — 2026-12-07 원더, 그 전 턴). 세로 화면에서만 통한다 —
 ## PC 가로 규칙은 그대로. 다음 판부터 적용. 저장 키 `rules` (예전 `simple_rules`는 불러올 때 옮긴다).
 var rules: int = RULES_AIM
@@ -1553,6 +1559,7 @@ func save_dict() -> Dictionary:
 		"padbinds": padbinds,
 		"touch_scheme": touch_scheme,
 		"touch_games": touch_games,
+		"touch_layout": touch_layout,
 		"rules": rules,
 		"rules_aim_default": true,
 		"cloud_rev": cloud_rev,
@@ -1739,6 +1746,9 @@ func load_game(path := save_path()) -> void:
 		resolution = str(data.get("resolution", ""))
 		touch_scheme = clampi(int(data.get("touch_scheme", TOUCH_BUTTONS)),
 				TOUCH_BUTTONS, TOUCH_MAX)
+		if not TOUCH_PICKER:
+			touch_scheme = TOUCH_BUTTONS
+		touch_layout = preload("res://core/scripts/touch_layout.gd").sanitize(data.get("touch_layout", {}))
 		# 예전 저장: 간편(기본값)이었으면 새 기본인 냥이 조준으로, 기존을 골랐으면 기존 그대로.
 		if data.has("rules"):
 			rules = clampi(int(data.get("rules", RULES_AIM)), RULES_TURN, RULES_AIM)
