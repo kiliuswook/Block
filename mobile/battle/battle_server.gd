@@ -33,6 +33,14 @@ static func my_trophy() -> Dictionary:
 	return {}
 
 
+## 이번 주 대전 순위 — 상위 top 명 + 내 위아래 near 명만 (server battle_rank_board, battle.md 11절).
+## {"week","total","min_games","me":{rank,trophy,games},"rows":[{rank,id,name,cat,trophy,games}, ...]} · 실패면 {}.
+static func rank_board(top: int, near: int) -> Dictionary:
+	var res := await _call("battle_rank_board", {"p_top": top, "p_near": near})
+	var d: Variant = res.get("data")
+	return d if _ok(res) and d is Dictionary else {}
+
+
 static func join(nick: String, cat: String) -> bool:
 	return _ok(await _call("battle_queue_join", {"p_name": nick, "p_cat": cat}))
 

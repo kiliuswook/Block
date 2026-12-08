@@ -48,6 +48,21 @@ func _run_all() -> void:
 		i._lobby_goto(3, false)
 		i._battle.refresh()
 		i._battle.info_btn.pressed.emit())
+	await _shot(T, "battle_rank", func(i: Node) -> void:  # 상위 10 + ⋯ + 내 위아래 (나 26위)
+		i._dismiss_splash()
+		i._lobby_goto(3, false)
+		i._battle.refresh()
+		(i.get_node("UI/BattleRankView") as Node).open_with(_rank_data(26, 120, 6)))
+	await _shot(T, "battle_rank_gap", func(i: Node) -> void:  # 상위 10 과 내 주변 사이 ⋯ (나 22위)
+		i._dismiss_splash()
+		i._lobby_goto(3, false)
+		i._battle.refresh()
+		(i.get_node("UI/BattleRankView") as Node).open_with(_rank_data(22, 60, 8)))
+	await _shot(T, "battle_rank_out", func(i: Node) -> void:  # 아직 5판 안 친 나
+		i._dismiss_splash()
+		i._lobby_goto(3, false)
+		i._battle.refresh()
+		(i.get_node("UI/BattleRankView") as Node).open_with(_rank_data(0, 37, 2)))
 	await _shot(T, "matching", func(i: Node) -> void:
 		i._dismiss_splash()
 		i._lobby_goto(3, false)
@@ -124,3 +139,22 @@ func _week_cat(have: int, cards: int) -> void:
 	var bc := GameState.battle_cat()
 	GameState.copies[bc] = have
 	Store.week_set({"id": Ranks.week_id(), "games": 5, "cards": cards}, false)
+
+
+## 캡처용 대전 순위 응답 (서버 battle_rank_board 모양). me = 내 순위(0 = 순위 밖), total = 순위에 든 사람 수.
+func _rank_data(me: int, total: int, games: int) -> Dictionary:
+	var names := ["냥냥펀치", "BlockKing", "츄르중독", "고등어", "Mochi", "까망이", "SkyCat", "구름빵", "Nyan99",
+			"치즈냥", "보리", "Tofu", "호박", "LunaCat", "삼색이", "감자", "Kitty", "두부", "Momo", "별이"]
+	var cats: Array = GameState.design_cats()
+	var rows: Array = []
+	for r in range(1, total + 1):
+		if r > 10 and (me == 0 or absi(r - me) > 10):
+			continue
+		var e := {"rank": r, "id": "u%d" % r, "trophy": 2480 - r * 17, "games": 5 + r % 7,
+				"name": names[r % names.size()], "cat": str(cats[r % cats.size()].id)}
+		if r == me:
+			e["id"] = Ranks.my_id()
+		rows.append(e)
+	var mine := 2480 - me * 17 if me > 0 else 1180
+	return {"week": Ranks.week_id(), "total": total, "min_games": 5,
+			"me": {"rank": me, "trophy": mine, "games": games}, "rows": rows}

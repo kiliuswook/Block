@@ -582,6 +582,9 @@ begin
 		raise exception 'not signed in';
 	end if;
 	insert into public.battle_trophies (user_id) values (auth.uid()) on conflict (user_id) do nothing;
+	-- 순위판에 보일 이름·냥이 (2026-12-08 대전 순위 보기 — 아래 "대전 순위 보기" 절)
+	update public.battle_trophies set name = left(coalesce(p_name, ''), 24),
+		cat = left(coalesce(p_cat, ''), 32) where user_id = auth.uid();
 	select bt.trophy into t from public.battle_trophies bt where bt.user_id = auth.uid();
 	insert into public.battle_queue (user_id, trophy, name, cat)
 		values (auth.uid(), t, left(coalesce(p_name, ''), 24), left(coalesce(p_cat, ''), 32))
@@ -784,6 +787,71 @@ select cron.unschedule('cattris-battle-weekly-settle')
 	where exists (select 1 from cron.job where jobname = 'cattris-battle-weekly-settle');
 select cron.schedule('cattris-battle-weekly-settle', '6 15 * * 0',
 	$$ select public.battle_settle_week(public.week_id() - 1) $$);
+
+
+-- ---------------------------------------------------------------------------
+-- 대전 순위 보기 (2026-12-08, docs/systems/battle.md 11절)
+-- 주간 최종 랭킹(battle_settle_week)과 같은 줄 세우기로 상위 p_top 명 + 내 위아래 p_near 명만 돌려준다.
+-- 이름·냥이는 battle_trophies.name/cat (battle_queue_join 이 채운다). 운영 반영: ops/battle_rank_board.sql
+-- ---------------------------------------------------------------------------
+-- 주별로 빨리 찾게.
+create index if not exists battle_settled_time_idx on public.battle_settled (created_at);
+
+-- 순위판. 돌려줌(JSON):
+--   {"week", "total": 순위에 든 사람 수, "min_games": 5,
+--    "me": {"rank": 내 순위(없으면 0), "trophy", "games": 이번 주 판 수},
+--    "rows": [{"rank","id","name","cat","trophy","games"}, ...]  -- 상위 p_top + 내 위아래 p_near, 순위 순}
+--   p_top 은 1~50, p_near 는 0~20 으로 자른다.
+create or replace function public.battle_rank_board(p_top int default 10, p_near int default 10)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+	w     int := public.week_id();
+	top_n int := greatest(1, least(coalesce(p_top, 10), 50));
+	near  int := greatest(0, least(coalesce(p_near, 10), 20));
+	me    uuid := auth.uid();
+	out   jsonb;
+begin
+	if me is null then
+		raise exception 'not signed in';
+	end if;
+	with last_game as (
+		select distinct on (s.user_id) s.user_id, s.trophy, s.created_at as last_at,
+			count(*) over (partition by s.user_id) as games
+		from public.battle_settled s
+		where s.created_at >= to_timestamp(w::bigint * 604800 + 313200)
+			and public.week_id(s.created_at) = w
+		order by s.user_id, s.created_at desc
+	), ranked as (
+		select user_id, trophy, games, row_number() over (order by trophy desc, last_at asc) as rnk
+		from last_game where games >= 5
+	), mine as (
+		select coalesce((select r.rnk from ranked r where r.user_id = me), 0) as rnk,
+			coalesce((select l.games from last_game l where l.user_id = me), 0) as games
+	)
+	select jsonb_build_object(
+		'week', w,
+		'total', (select count(*) from ranked),
+		'min_games', 5,
+		'me', (select jsonb_build_object('rank', m.rnk,
+				'trophy', coalesce((select bt.trophy from public.battle_trophies bt where bt.user_id = me), 1000),
+				'games', m.games) from mine m),
+		'rows', coalesce((
+			select jsonb_agg(jsonb_build_object(
+					'rank', r.rnk, 'id', r.user_id, 'trophy', r.trophy, 'games', r.games,
+					'name', coalesce(nullif(bt.name, ''), (select sc.name from public.scores sc
+						where sc.user_id = r.user_id and sc.name <> '' order by sc.updated_at desc limit 1), ''),
+					'cat', coalesce(nullif(bt.cat, ''), ''))
+				order by r.rnk)
+			from ranked r
+			cross join mine m
+			left join public.battle_trophies bt on bt.user_id = r.user_id
+			where r.rnk <= top_n or (m.rnk > 0 and abs(r.rnk - m.rnk) <= near)), '[]'::jsonb))
+	into out;
+	return out;
+end $$;
+
+revoke execute on function public.battle_rank_board(int, int) from public, anon;
+grant execute on function public.battle_rank_board(int, int) to authenticated;
 
 
 -- ---------------------------------------------------------------------------

@@ -30,6 +30,7 @@ const TAB_GACHA := 4
 const TAB_KINDS: Array[String] = ["shop", "chars", "play", "battle", "gacha"]
 const BATTLE_LOBBY := preload("res://mobile/battle/battle_lobby.gd")
 const BATTLE_INFO := preload("res://mobile/battle/battle_reward_info.gd")
+const BATTLE_RANK := preload("res://mobile/battle/battle_rank_view.gd")
 const MATCHING := preload("res://mobile/battle/matching_overlay.gd")
 const BATTLE_SERVER := preload("res://mobile/battle/battle_server.gd")
 const BATTLE_REWARD := preload("res://mobile/battle/battle_reward.gd")
@@ -882,6 +883,15 @@ func _build_lobby() -> void:
 	$UI.add_child(info)
 	_overlays.append(info)
 	_battle.info_pressed.connect(info.open)
+	# 대전 순위 팝업 (2026-12-08) — 상위권 + 내 위아래만. 줄을 누르면 프로필 팝업 위로.
+	var rank_view := BATTLE_RANK.new()
+	rank_view.name = "BattleRankView"
+	$UI.add_child(rank_view)
+	_overlays.append(rank_view)
+	_battle.rank_pressed.connect(rank_view.open)
+	rank_view.profile_pressed.connect(func(entry: Dictionary) -> void:
+		if _profile != null:
+			_profile.open_user(entry))
 	_flow_bgs.append(_battle)
 	# 4 뽑기
 	_reparent(_gacha, _pager.slots[TAB_GACHA])

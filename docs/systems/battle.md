@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-07 (주 끝 등급 카드 2배 · 주간 최종 랭킹 50위 보상) |
+| 최종 수정일 | 2026-12-08 (대전 순위 보기 — 상위 10 + 내 위아래 10, 11절) |
 | 게임 버전 | 0.1.0 |
 | 상태 | **3단계(실매칭 + WebRTC 4인) 운영 서버 적용**(2026-12-05): 대전 SQL 을 운영 Supabase `cattris` 에 실행, PC Godot 2개로 운영 서버 실매칭 한 판 끝까지 확인. TURN = Cloudflare(서버 함수 `turn-credentials` 배포, **키 시크릿 넣기 전** — 그동안 STUN 만). 실기기 확인 전 |
 | 플랫폼 | 모바일 세로만. PC(가로)는 대전이 없다 |
@@ -58,6 +58,8 @@
 위에서 아래로: 그림(`battle_hero.png`, 170) · `냥이 대전`(오른쪽에 노란 **`보상 정보`** 버튼, 아래) · **이번 주 대전 냥이 카드**(10.4절) · **내 트로피 카드**(등급 그림(4.1절) · 등급 이름 · `트로피 1,000` · 다음 등급까지 막대 · `n판 · 1등 n번`) · 초록 **`대전 시작`** · 안내 카드 세 줄(`4명이 동시에 대전` / `줄을 지우면 공격` / `트로피 점수와 등급`) · 등급 줄(지금 등급은 크게 + 노란 테, 아래 시작 점수). 전체 960×1800(2026-12-05 묶음 사이를 넓힘, 수치는 docs/art/ui_block.md 2-2·2-3절), 화면이 낮으면 통째로 줄인다.
 
 **보상 정보 버튼·팝업 (2026-12-07 원더 "'대전' 탭에 보상정보 버튼과 팝업으로 정보를 보여줘")**: 제목 줄 오른쪽 `보상 정보`(`BATTLE_RW_BTN`, `btn_yellow`, 내용 좌표 `INFO_BTN` = x 740 · y 160 · 220×72) → `mobile/battle/battle_reward_info.gd`(`bm_popup.gd` 틀 — 딤 + 흰 카드 900×1300 + ✕, 세로에서 키움). 내용: `이번 주 대전 냥이: 이름` · 판 순위 보상 세 칸(1등 2장 · 2등 1장 · 3·4등 0장, 제목에 이번 주 n/30장) · 주 끝 등급 다섯 줄(등급 그림 · 트로피 범위 · 카드 수, **지금 내 등급 줄은 노랗게 + `지금`**, 제목에 이번 주 판 수 / 10판) · 주간 랭킹 다섯 줄(순위 · 카드 · 캔) · 정산 안내 한 줄. 숫자는 `battle_reward.gd` 상수(`PLACE_CARDS`·`TIER_CARDS`·`RANK_PRIZES`)를 그대로 읽는다. 문구 `BATTLE_RW_*`. 캡처 `battle_shots` 의 `battle_reward_info@*`.
+
+**순위 버튼 (2026-12-08 원더 "랭크모드 순위를 볼 수 있게")**: 제목 줄 왼쪽 `순위`(`BATTLE_RANK_BTN`, `btn_yellow`, `RANK_BTN` = x 0 · y 160 · 220×72 — `보상 정보`와 마주 본다) → 대전 순위 팝업(11절).
 
 자리(y, 2026-12-05 2차): 대전 냥이 카드 `CAT_Y` 312(높이 `CAT_H` 270) · 트로피 카드 `TROPHY_Y` 676 · `대전 시작` `START_Y` 994 · 안내 카드 `INFO_Y` 1216 · 등급 줄 `TIER_Y` 1582.
 
@@ -197,6 +199,7 @@ AI 자리: 닉네임 `AI 냥이 NN`, 냥이는 출시된 디자인 냥이 중 �
 | `battle_queue` · `battle_queue_join/leave/poll` | 매칭 대기열 (8절) |
 | `battle_signals` · `battle_signal_send/poll` | WebRTC 연결 정보(SDP·ICE) 전달 — 그 판 사람만 |
 | `battle_my_trophy()` | 내 서버 트로피(없으면 1000). 로비 대전 탭을 열 때 받아 기기 값을 맞춘다 |
+| `battle_rank_board(top, near)` | 대전 순위 보기(11절): 이번 주 순위 중 상위 top(1~50) + 내 위아래 near(0~20) 명만 JSON 으로. `battle_queue_join` 이 `battle_trophies.name/cat` 을 채운다. **운영 반영 전** — `ops/battle_rank_board.sql` |
 | `battle_rank_prize(rank)` · `battle_settle_week(w)` · `claim_battle_rewards()` | 주간 최종 랭킹 보상(10.4절 끝). cron `cattris-battle-weekly-settle`(일 15:06 UTC = 월 00:06 KST)이 지난주를 정산해 `rewards` 에 `mode = 'battle'` 행(`cards` 열 추가)을 만들고, 앱이 받는다. `claim_rewards()`(혼자 판 랭킹)는 대전 행을 건드리지 않는다. **2026-12-07 운영 Supabase `cattris` 에 실행함**(이 절 + 고친 `claim_rewards`, 한 트랜잭션 — cron 3개 확인) |
 
 ## 8. 실매칭 · 연결 (3단계)
@@ -361,3 +364,21 @@ Godot 를 사람 수만큼 띄워(headless, APPDATA 격리) 서버 대신 빈 �
 ### 10.6 검사
 
 `res://tests/test_battle_cats.tscn` → `ALL TESTS PASSED`: 모바일 능력치 같음 · PC 냥이별 · 모바일 풀·확률표에서 4종 빠짐 · PC 풀 그대로 · 나누기 전 주 픽업이 예전 순서 그대로(모바일·PC) · 나눈 뒤 모바일 픽업에 대전 냥이 없음, 16종 다 돎, 연달아 같은 냥이 없음 · PC 순서 그대로 · 로테이션 · 1등 2 · 2등 1 · 3등 0 · 나간 판 0 · 주 30장 상한 · 주 끝 골드 10장 · 같은 주 한 번만 · 9판이면 없음 · 등급별 6/12/20/30/40 · 만렙 0장 · 만렙까지 1마리면 1장 · 주간 랭킹 순위별 카드·캔(1·2·3·4·10·11·30·31·50·51위) · 랭킹 보상 받기(그 주 냥이 카드 + 캔, 단계 오름). 서버 정산 SQL 은 로컬 Postgres 16 에서 확인(2026-12-07: 5판 이상만 · 그 주 마지막 판 트로피 순 · 50위까지 · 두 번 돌려도 한 번 · 혼자 판 `claim_rewards` 와 갈림). 캡처: `res://tests/battle_shots.tscn -- --sizes=1080x1920,1080x2400` 의 `lobby_battle` · `battle_result` · `battle_result_join`, 캐릭터 화면 `res://tests/char_select_shots.tscn` 의 `char_battle_cat@*`.
+
+## 11. 대전 순위 보기 (2026-12-08)
+
+원더: "랭크모드 순위를 볼 수 있게. 전체 순위는 다 보여 주지 않고 상위권과 내 순위 위아래 10명 정도만." **모바일만**(대전이 모바일에만 있다). 혼자 하는 두 모드의 랭킹 화면은 그대로다.
+
+| 항목 | 값 |
+|---|---|
+| 들어가는 곳 | 로비 `대전` 탭 제목 줄 왼쪽 `순위` 버튼(3.1절) |
+| 순위 기준 | **주간 최종 랭킹 보상(10.4절 끝)과 같은 줄 세우기** — 이번 주 서버 판(과반 결과가 난 온라인 판)을 `RANK_MIN_GAMES`(5)판 이상 친 사람만, 그 주 마지막 판 뒤 트로피가 높은 순(같으면 먼저 끝낸 사람). 그래서 보이는 순위가 곧 월요일에 받을 랭킹 보상 순위다. AI 판(오프라인)은 들어가지 않는다 |
+| 보여 주는 범위 | **상위 10명 + 내 위아래 10명씩** (`battle_rank_view.gd` `TOP`·`NEAR` — Claude 가 잡은 자리값, 원더 확인 전). 둘이 떨어져 있으면 사이에 `⋯` 줄. 내가 순위 밖이면 상위 10명만. 서버가 이만큼만 잘라 보낸다(전체 목록은 내려가지 않는다). 서버는 top 1~50 · near 0~20 으로 자른다 |
+| 팝업 | `mobile/battle/battle_rank_view.gd`(`bm_popup.gd` 틀, 900×1400, 세로에서 키움). 위 안내 띠 `초기화까지 n일 n시간` · `n명 · 온라인 5판 이상` → 목록(줄 = 순위(1~3위 메달) · 냥이 얼굴 · 이름 · 등급 그림 + 트로피, 아래에 그 순위의 주간 랭킹 보상 `n장` + 캔, 50위 밖은 보상 없음. 1~3위 금·은·동 바탕, 내 줄은 노란 바탕 + 금색 테 + `나`) → 늘 보이는 내 줄(`내 랭킹` · 순위 · 얼굴 · 이름 · 트로피 · `지금 순위 보상`, 순위 밖이면 `이번 주 n/5판 · 5판을 치면 순위에 올라요`). 내가 11위 아래면 열 때 내 줄이 가운데 오게 내려 둔다. 닫기 = ✕ · 바깥 · 뒤로 |
+| 줄 누르기 | 그 유저의 프로필 팝업(`profile_popup.gd` `open_user`, [profile.md](profile.md)) — 혼자 판 랭킹 줄과 같다 |
+| 이름·냥이 | 서버 `battle_trophies.name/cat`(대기열에 들어갈 때마다 그때 닉네임·대표 냥이로 바뀐다). 비어 있으면 혼자 판 랭킹(`scores`)의 마지막 이름 |
+| 서버 | `battle_rank_board(p_top, p_near)` → `{"week","total","min_games","me":{rank,trophy,games},"rows":[{rank,id,name,cat,trophy,games}]}`. 앱 `battle_server.gd` `rank_board()`. 서버에 못 닿으면 `순위를 불러오지 못했어요` |
+| 운영 반영 | **아직 안 함** — `server/supabase/ops/battle_rank_board.sql` 을 운영 SQL Editor 에서 한 번 실행해야 순위가 보인다(그 전에는 팝업이 실패 문구를 띄운다). 스크립트는 `battle_queue_join` 에 이름 저장 한 줄을 더하고, 이미 친 사람 이름을 마지막 판에서 채우고, 인덱스·함수를 만든다. 몇 번 실행해도 같다 |
+| 검사 | SQL 은 로컬 Postgres 16 에서 확인(2026-12-08: 40명 · 5판 미만 1명 빠짐 · 지난주 판 안 셈 · 26위면 1~10 + 16~36 · 순위 밖이면 1~10 · 3위면 1~13 · 동점은 먼저 끝낸 사람 · 이름 비면 scores 이름 · top 999 는 50 으로 자름 · 대기열 들어가면 이름·냥이 저장). 캡처 `res://tests/battle_shots.tscn -- --only=battle_rank*` → `battle_rank`(26위) · `battle_rank_gap`(22위) · `battle_rank_out`(순위 밖). 회귀 `test_battle`·`test_battle_cats` 통과 |
+| 문구 | `BATTLE_RANK_*` (`shared/locale/ui.csv`) |
+

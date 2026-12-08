@@ -10,6 +10,7 @@ const Reward := preload("res://mobile/battle/battle_reward.gd")
 
 signal start_pressed()
 signal info_pressed()  # 보상 정보 버튼 (2026-12-07) — title_mobile 이 battle_reward_info 팝업을 연다
+signal rank_pressed()  # 순위 버튼 (2026-12-08) — title_mobile 이 battle_rank_view 팝업을 연다
 
 const W := 960.0  # 카드 폭 (1080 기준 양옆 60)
 ## 2026-12-05 겹침 정리: 블록 스킨 판은 테가 rect 바깥으로 위 34 · 아래 25 px 나가고 버튼 돌기는 위로 약 30 px
@@ -41,8 +42,11 @@ var top := 0.0  # 위 고정 바 아랫변
 var bottom := 0.0  # 아래 탭 바 윗변
 var start_btn: Button
 var info_btn: Button
+var rank_btn: Button
 ## 보상 정보 버튼 자리 (내용 좌표, 제목 줄 오른쪽).
 const INFO_BTN := Rect2(W - 220.0, 160.0, 220.0, 72.0)
+## 순위 버튼 자리 (제목 줄 왼쪽 — 보상 정보와 마주 본다, 2026-12-08).
+const RANK_BTN := Rect2(0.0, 160.0, 220.0, 72.0)
 
 
 func _ready() -> void:
@@ -65,6 +69,15 @@ func _ready() -> void:
 		Sfx.play("click")
 		info_pressed.emit())
 	add_child(info_btn)
+	rank_btn = Button.new()
+	rank_btn.name = "BattleRank"
+	rank_btn.text = tr("BATTLE_RANK_BTN")
+	rank_btn.focus_mode = Control.FOCUS_NONE
+	UiKit.btn_yellow(rank_btn, 28)
+	rank_btn.pressed.connect(func() -> void:
+		Sfx.play("click")
+		rank_pressed.emit())
+	add_child(rank_btn)
 	resized.connect(_place)
 	_place()
 
@@ -110,6 +123,10 @@ func _place() -> void:
 		info_btn.position = r.position + INFO_BTN.position * s
 		info_btn.size = INFO_BTN.size * s
 		info_btn.add_theme_font_size_override("font_size", int(28 * s))
+	if rank_btn != null:
+		rank_btn.position = r.position + RANK_BTN.position * s
+		rank_btn.size = RANK_BTN.size * s
+		rank_btn.add_theme_font_size_override("font_size", int(28 * s))
 
 
 func refresh() -> void:

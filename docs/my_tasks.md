@@ -87,6 +87,10 @@ Supabase 프로젝트 `cattris` 연결, 모바일 웹판(m/)에서 구글 계정
 
 - [ ] 운영 Supabase `cattris` SQL Editor 에서 `server/supabase/ops/profile_trophies.sql` 한 번 실행 (profiles · week_ranks · get_profile · 주간 기록 cron + 지난 주들 채우기). 끝의 확인 쿼리에 행 수가 나오면 끝 — [systems/profile.md](systems/profile.md) 4절
 
+## 대전 순위 보기 SQL (2026-12-08)
+
+- [ ] 운영 Supabase `cattris` SQL Editor 에서 `server/supabase/ops/battle_rank_board.sql` 한 번 실행 (순위 함수 `battle_rank_board` · 대기열에 이름 저장 · 이미 친 사람 이름 채우기). 끝의 확인 쿼리에 `rank_board_fn` 1 이 나오면 끝 — [systems/battle.md](systems/battle.md) 11절
+
 ## 참고 — 이건 내가 한다 (사용자 작업 아님)
 
 - 위 값들을 받아 `project.godot`(`cattris/steam/app_id`, `cattris/cloud/url`, `cattris/cloud/anon_key`)에 넣고 검증
