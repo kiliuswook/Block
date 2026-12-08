@@ -426,6 +426,26 @@ def s_break():
     return finish(b, -3)
 
 
+def s_bomb():
+    """무한 폭탄이 터진다 (2026-12-08): 낮은 쿵 + 터지는 바람 + 흩어지는 블록 조각."""
+    b = buf(0.9)
+    put(b, 0, thump(110, 32, 0.6, 0.18), 1.0)
+    put(b, 0, low(noise(0.7), 1800) * env_exp(int(0.7 * SR), 0.16), 0.9)
+    put(b, 0, band(noise(0.12), 2000, 9000) * env_exp(int(0.12 * SR), 0.02), 0.5)
+    for k in range(8):
+        t = 0.05 + k * 0.04 + rng.uniform(0, 0.02)
+        put(b, t, knock(rng.uniform(900, 2600), 0.05, 0.4), 0.3 * (1 - k / 10))
+    return finish(reverb(soft_clip(b, 1.8), 0.15, 0.6), -1)
+
+
+def s_fuse():
+    """폭탄 심지 째깍 (남은 1초마다)."""
+    b = buf(0.12)
+    put(b, 0, knock(1500, 0.06, 0.6), 0.8)
+    put(b, 0, band(noise(0.05), 3000, 9000) * env_exp(int(0.05 * SR), 0.01), 0.3)
+    return finish(b, -9)
+
+
 def s_shutter():
     b = buf(0.75)
     n = 9

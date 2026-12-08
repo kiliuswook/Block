@@ -106,6 +106,32 @@ const LAVA_CURVE_M := [[0, 12.0], [20, 20.0], [40, 30.0], [50, 38.0], [100, 48.0
 const LAVA_BLOCK_RATE := 0.6
 var lava_curve_m: Array = LAVA_CURVE_M  # 시뮬레이션(tests/endless_sim)이 바꿔 끼운다
 var lava_block_rate := -1.0  # -1 = 규칙에서 정한다 (_lava_block_rate)
+## --- 무한 폭탄 (2026-12-08 원더: "무한모드에 방해 요소로 폭탄 블록") — docs/systems/endless_bomb.md ---
+## 무한의 계단 고유 규칙(스테이지·대전에는 없다). 모바일 규칙 판(`bombs`, main.gd 가 세로·Play PC 에서 켠다)만.
+## 주기마다 화면 위에서 예고 → 떨어져 쌓인 블록 위에 앉고(격자 칸 BOMB) → BOMB_FUSE초 뒤 3×3을 부순다.
+## 시계(주기·낙하·심지)는 냥이가 움직일 수 있을 때만 흐른다 — 턴 규칙의 블록 차례(냥이가 멈춤)에는 멎는다.
+const BOMB := "B"
+const BOMB_FIRST_FLOOR := 10  # 이 층부터 떨어진다 (몸풀기 구간은 없음)
+const BOMB_FIRST_DELAY := 4.0  # BOMB_FIRST_FLOOR에 닿고 첫 폭탄까지 (초)
+## [층, 다음 폭탄까지 초] 점 사이를 곧게 잇고 마지막 점 뒤로는 마지막 값 (작업자 제안값)
+const BOMB_CURVE := [[10, 24.0], [50, 18.0], [100, 13.0], [200, 9.0]]
+const BOMB_WARN := 1.0  # 떨어지기 전 그 열 위에서 깜빡이는 예고 (초)
+const BOMB_FALL := 7.0 * CELL  # 낙하 속도 (px/s)
+const BOMB_FUSE := 3.0  # 앉은 뒤 터지기까지 (초, 원더 지정)
+const BOMB_MAX := 2  # 판 위에 한꺼번에 있을 수 있는 폭탄 수 (떨어지는 것 포함)
+const BOMB_REACH := 2  # 떨어질 열 = 냥이 열 ± 이 칸 안에서 무작위
+const BOMB_CHAIN := 0.12  # 폭발에 휘말린 다른 폭탄은 이만큼 뒤 따라 터진다
+## 폭발(3×3)에 냥이가 휘말리면: "knock" = 튕겨 날아감(쓰러지지 않음) / "kill" = 쓰러짐. 원더 확인 대기.
+const BOMB_CAT := "knock"
+const BOMB_KNOCK := Vector2(520.0, -760.0)  # 튕김 속도 (가로는 폭탄 반대쪽)
+const BOOM_TIME := 0.5  # 폭발 그림이 부풀었다 사라지는 시간
+var bombs := false  # 판 규칙 (main.gd `_rules_now`)
+var bomb_gap_scale := 1.0  # 시뮬레이션(tests/endless_sim --bomb-gap=)이 주기를 늘이고 줄인다. 0 = 폭탄 없음
+var bomb_t := BOMB_FIRST_DELAY  # 다음 폭탄까지 남은 시간
+var bomb_drops: Array = []  # [열, 윗변 y(px), 남은 예고 초] — 예고 중·떨어지는 중
+var bomb_fuse := {}  # Vector2i(격자의 BOMB 칸) -> 남은 심지 초
+var booms: Array = []  # [중심, 경과] — 폭발 그림 (REC_FX_ARRAYS 로 리플레이에도 남는다)
+var bomb_count := 0  # 이 판에 터진 폭탄 수 (시험·기록용)
 const REVIVE_CLEAR_ABOVE := 3  # 부활: 냥이 머리 위 이 줄부터 위쪽 블록을 모두 지운다
 const REVIVE_CLASSIC_ROWS := 8  # 부활(스테이지): 우물 위쪽 이만큼은 늘 비운다
 const REVIVE_LAVA_GAP := 0.8  # 부활(무한): 용암을 발밑 LAVA_MAX_GAP 의 이 비율만큼 밀어낸다
@@ -311,7 +337,7 @@ const REC_BUS := ["score_changed", "lines_changed", "level_changed", "height_cha
 		"classic_level_cleared", "fever_changed", "ore_collected"]
 ## 새로 생긴 항목을 기록하는 연출 배열 (이름 → 항목 길이). 기록한 항목은 끝에 표시를 하나 붙인다.
 const REC_FX_ARRAYS := {"rings": 4, "row_flash": 2, "lock_flash": 3, "trails": 4,
-		"break_fx": 2, "ore_fx": 3}
+		"break_fx": 2, "ore_fx": 3, "booms": 2}
 var rec_frames := PackedInt32Array()
 var rec_events: Array = []
 var rec_fx: Array = []  # [frame, kind, ...] — replay_driver.gd `_fire()`
@@ -410,9 +436,13 @@ func revive() -> bool:
 		grid.erase(c)
 		cracked.erase(c)
 		ore.erase(c)
+		bomb_fuse.erase(c)
 	if not gone.is_empty():
 		_impact(gone, Color.WHITE, 0.6)
 	loose.clear()
+	bomb_drops.clear()  # 떨어지던 폭탄도 치운다 — 다시 시작하자마자 맞지 않게
+	bomb_t = maxf(bomb_t, BOMB_FIRST_DELAY)
+	_bomb_rec()
 	if mode == Mode.ENDLESS:
 		lava_y = maxf(lava_y, player.position.y + Player.SIZE / 2.0 + LAVA_MAX_GAP * REVIVE_LAVA_GAP)
 	player.respawn(player.position)
@@ -463,6 +493,11 @@ func start_game() -> void:
 	lava_y = rows * CELL + LAVA_START_OFFSET
 	lava_phase = 0.0
 	loose.clear()
+	bomb_drops.clear()
+	bomb_fuse.clear()
+	booms.clear()
+	bomb_t = BOMB_FIRST_DELAY
+	bomb_count = 0
 	is_paused = false
 	_fx_reset()
 	GameState.reset()
@@ -508,6 +543,9 @@ func start_replay(rep: Dictionary) -> void:
 	ore_fx.clear()
 	break_fx.clear()
 	loose.clear()
+	bomb_drops.clear()
+	bomb_fuse.clear()
+	booms.clear()
 	piece_type = ""
 	next_type = ""
 	level = int(rep.get("level", 1))
@@ -618,6 +656,8 @@ func _process(delta: float) -> void:
 		# 매달린 블록은 화면 위 제자리를 지킨다 — 카메라가 솟는 만큼 같이 올라간다.
 		# (그대로 두면 판에 박힌 채 화면 아래로 흘러내려 "같이 내려오는" 것처럼 보인다.)
 		piece_pos.y = _spawn_row() + turn_kick_y
+	if mode == Mode.ENDLESS and playing:
+		_bomb_step(delta)
 	if mode == Mode.ENDLESS:
 		_update_endless(delta)
 	queue_redraw()
@@ -706,6 +746,9 @@ func _age_fx(delta: float) -> void:
 	if banner_age >= BANNER_TIME:
 		banner_key = ""
 	floor_pop_age = minf(floor_pop_age + delta, BANNER_TIME)
+	for e in booms:
+		e[1] += delta
+	booms = booms.filter(func(e: Array) -> bool: return e[1] < BOOM_TIME)
 	_aging = false
 
 
@@ -1957,6 +2000,291 @@ func _endless_line_reward(cleared: int) -> void:
 # --- Classic level (arcade B-type) ------------------------------------------------
 
 
+# --- 무한 폭탄 (2026-12-08) — docs/systems/endless_bomb.md ----------------------
+
+
+## 지금 층에서 다음 폭탄까지의 시간 (BOMB_CURVE).
+func bomb_gap(f: int) -> float:
+	return lava_curve_speed(BOMB_CURVE, f) if f < int(BOMB_CURVE[-1][0]) else float(BOMB_CURVE[-1][1])
+
+
+## 폭탄 시계가 흐르는가 — 냥이가 움직일 수 있을 때만 (블록 차례에 냥이가 멈추는 턴 규칙은 그동안 멎는다).
+func _bomb_clock() -> bool:
+	return bombs and bomb_gap_scale > 0.0 and not fever_on() and (not block_turn() or aim)
+
+
+## 매 프레임: 다음 폭탄 시계 → 예고·낙하 → 심지.
+func _bomb_step(delta: float) -> void:
+	if not _bomb_clock():
+		return
+	if best_height < BOMB_FIRST_FLOOR:
+		bomb_t = BOMB_FIRST_DELAY
+	else:
+		bomb_t -= delta
+		if bomb_t <= 0.0:
+			bomb_t = bomb_gap(best_height) * bomb_gap_scale
+			if bomb_drops.size() + bomb_fuse.size() < BOMB_MAX:
+				_bomb_spawn()
+	var i := 0
+	while i < bomb_drops.size():
+		var e: Array = bomb_drops[i]
+		if float(e[2]) > 0.0:
+			e[2] = maxf(float(e[2]) - delta, 0.0)
+			if float(e[2]) <= 0.0:
+				e[1] = _view_top_y() - CELL  # 예고가 끝나면 보이는 우물 바로 위에서 떨어지기 시작
+				_bomb_rec()
+			i += 1
+			continue
+		var c := _bomb_fall(e, delta, false)
+		if c.y > -100000:
+			bomb_drops.remove_at(i)
+			_bomb_land(c)
+			if not playing:
+				return
+			continue
+		i += 1
+	var due: Array = []
+	for c: Vector2i in bomb_fuse.keys():
+		if not grid.has(c) or str(grid[c]) != BOMB:
+			bomb_fuse.erase(c)  # 다른 길로 사라졌다
+			continue
+		var before: float = bomb_fuse[c]
+		var left := before - delta
+		bomb_fuse[c] = left
+		if ceili(left) < ceili(before) and left > 0.0:
+			Sfx.play("fuse", 1.0 + 0.12 * float(3 - ceili(left)))  # 째깍 — 남은 초가 줄 때마다 높아진다
+		if left <= 0.0:
+			due.append(c)
+	for c: Vector2i in due:
+		if playing and bomb_fuse.has(c):
+			_bomb_explode(c)
+
+
+## 냥이 열 ± BOMB_REACH 안 무작위 열에 예고를 띄운다 (이미 떨어지고 있는 열은 피한다).
+func _bomb_spawn() -> void:
+	var col := clampi(int(floor(player.position.x / CELL)), 0, COLS - 1)
+	var cols: Array = []
+	for x in range(maxi(col - BOMB_REACH, 0), mini(col + BOMB_REACH, COLS - 1) + 1):
+		var taken := false
+		for e: Array in bomb_drops:
+			taken = taken or int(e[0]) == x
+		if not taken:
+			cols.append(x)
+	if cols.is_empty():
+		return
+	bomb_drops.append([int(cols[randi() % cols.size()]), _view_top_y() - CELL, BOMB_WARN])
+	Sfx.play("fuse", 0.8)
+	_bomb_rec()
+
+
+## 떨어지는 폭탄 한 칸 내리기. 앉을 칸에 닿으면 그 칸을, 아니면 y < -100000 을 돌려준다.
+## look = 리플레이 그림용 (앉히지 않고 그 자리에서 멈추기만 한다).
+func _bomb_fall(e: Array, delta: float, look: bool) -> Vector2i:
+	var none := Vector2i(0, -1000000)
+	var x := int(e[0])
+	var y := float(e[1]) + BOMB_FALL * delta
+	var cy := int(floor(y / CELL))
+	while grid.has(Vector2i(x, cy)):
+		cy -= 1  # 쌓인 칸 속으로 들어가지 않는다 (위에서 막 생긴 칸)
+		y = minf(y, float(cy) * CELL)
+	var below := Vector2i(x, cy + 1)
+	if below.y >= rows or grid.has(below):
+		e[1] = float(cy) * CELL if y >= float(cy) * CELL else y
+		if look or y < float(cy) * CELL:
+			return none
+		var c := Vector2i(x, cy)
+		if _cells_hit_loose([c], -1):
+			return none  # 놓은 블록이 그 자리를 지나는 중 — 비킬 때까지 기다린다
+		return c
+	e[1] = y
+	return none
+
+
+## 쌓인 블록(또는 바닥) 위에 앉았다 — 격자 칸이 되고 심지가 탄다.
+func _bomb_land(c: Vector2i) -> void:
+	grid[c] = BOMB
+	cracked.erase(c)
+	ore.erase(c)
+	bomb_fuse[c] = BOMB_FUSE
+	shake(4.0)
+	_spawn_dust(Vector2(_cell_rect(c).get_center().x, _cell_rect(c).end.y), 4, 0.5)
+	Sfx.play("land")
+	if player and rect_hits_solid(player.rect()):
+		_shove_player_out_of_grid()  # 냥이 자리에 앉으면 냥이를 위로 밀어 올린다 (깔리지 않는다)
+	_bomb_rec()
+
+
+## 터진다: 3×3 안의 블록을 부수고(암반은 그대로, 다른 폭탄은 따라 터진다) 냥이가 휘말리면 튕긴다.
+func _bomb_explode(c: Vector2i) -> void:
+	grid.erase(c)
+	bomb_fuse.erase(c)
+	bomb_count += 1
+	var center := _cell_rect(c).get_center()
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var q := c + Vector2i(dx, dy)
+			if q == c or not grid.has(q) or anchor.has(q):
+				continue
+			if str(grid[q]) == BOMB:
+				bomb_fuse[q] = minf(float(bomb_fuse.get(q, BOMB_FUSE)), BOMB_CHAIN)
+				continue
+			_spawn_shards(_cell_rect(q).get_center(), _cell_color(grid[q]), 3, 1.4)
+			break_fx.append([q, 0.0])
+			if ore.has(q):
+				_bank_ore(q, ORE_VALUE)  # 금은 폭발로 터져도 제값 — 잃는 것은 발판뿐이다
+			grid.erase(q)
+			cracked.erase(q)
+			ore.erase(q)
+	booms.append([center, 0.0])
+	rings.append([center, 0.0, CELL * 2.2, Color(1.0, 0.55, 0.15)])
+	_spawn_dust(center, 10, 1.2)
+	shake(SHAKE_MAX * 0.7)
+	_freeze(0.08)
+	GameState.haptic(0.9, 0.3)
+	Sfx.play("bomb")
+	var area := Rect2(Vector2(c - Vector2i(1, 1)) * CELL, Vector2(3.0, 3.0) * CELL)
+	if player and player.alive and area.intersects(player.rect()):
+		if BOMB_CAT == "kill":
+			_kill_player()
+			_bomb_rec()
+			return
+		var dir := signf(player.position.x - center.x)
+		if dir == 0.0:
+			dir = 1.0 if randf() < 0.5 else -1.0
+		player.velocity = Vector2(dir * BOMB_KNOCK.x, BOMB_KNOCK.y)
+		player.knockback_timer = 0.3
+		player.knockback_vx = dir * BOMB_KNOCK.x
+		player.on_floor = false
+		player.shock(1.0)
+	if mode == Mode.ENDLESS:
+		_settle_grid()  # 부서진 자리 위 덩어리가 내려앉는다 (블록 깨기와 같은 규칙)
+	_bomb_rec()
+	queue_redraw()
+
+
+## 폭탄 상태를 리플레이에 적는다 (바뀔 때마다 통째로) — replay_driver `_fire("bm")`.
+func _bomb_rec() -> void:
+	var drops: Array = []
+	for e: Array in bomb_drops:
+		drops.append_array([int(e[0]), int(round(float(e[1]))), _ms(float(e[2]))])
+	var fuses: Array = []
+	for c: Vector2i in bomb_fuse:
+		fuses.append_array([c.x, c.y, _ms(float(bomb_fuse[c]))])
+	_rec_fx(["bm", drops, fuses])
+
+
+## 리플레이: 적어 둔 폭탄 상태를 넣는다.
+func bomb_load(drops: Array, fuses: Array) -> void:
+	bomb_drops.clear()
+	for j in range(0, drops.size() - 2, 3):
+		bomb_drops.append([int(drops[j]), float(drops[j + 1]), float(drops[j + 2]) / 1000.0])
+	bomb_fuse.clear()
+	for j in range(0, fuses.size() - 2, 3):
+		bomb_fuse[Vector2i(int(fuses[j]), int(fuses[j + 1]))] = float(fuses[j + 2]) / 1000.0
+
+
+## 리플레이: 다음 기록까지 그림만 흐르게 (예고 → 낙하 → 심지).
+func bomb_look(delta: float) -> void:
+	if not (not block_turn() or aim):
+		return
+	for e: Array in bomb_drops:
+		if float(e[2]) > 0.0:
+			e[2] = maxf(float(e[2]) - delta, 0.0)
+			if float(e[2]) <= 0.0:
+				e[1] = _view_top_y() - CELL
+		else:
+			_bomb_fall(e, delta, true)
+	for c: Vector2i in bomb_fuse:
+		bomb_fuse[c] = maxf(float(bomb_fuse[c]) - delta, 0.0)
+
+
+## 앉은 폭탄 그림: 3×3 위험 범위(빨리 깜빡일수록 곧 터진다) + 폭탄 + 남은 초.
+func _draw_bombs() -> void:
+	if bomb_fuse.is_empty():
+		return
+	var tex := UiKit.tex("art_bomb.png")
+	var t := Time.get_ticks_msec() / 1000.0
+	for c: Vector2i in bomb_fuse:
+		var left: float = bomb_fuse[c]
+		var urgent := 1.0 - clampf(left / BOMB_FUSE, 0.0, 1.0)
+		var pulse := 0.5 + 0.5 * sin(t * (6.0 + urgent * 16.0))
+		var area := Rect2(Vector2(c - Vector2i(1, 1)) * CELL, Vector2(3.0, 3.0) * CELL)
+		draw_rect(area.grow(-3.0), Color(1.0, 0.2, 0.15, 0.10 + 0.16 * pulse * (0.4 + urgent)))
+		draw_rect(area.grow(-3.0), Color(1.0, 0.3, 0.2, 0.55 + 0.4 * pulse), false, 4.0)
+		var swell := 1.0 + 0.1 * pulse * urgent
+		var r := _cell_rect(c)
+		var s := CELL * 1.12 * swell
+		_paint_bomb(tex, Rect2(r.get_center() - Vector2(s, s) * 0.5, Vector2(s, s)), 1.0,
+				Color(1.0, 1.0 - 0.5 * pulse * urgent, 1.0 - 0.5 * pulse * urgent))
+		_bomb_digit(str(maxi(ceili(left), 1)), r.get_center() + Vector2(CELL * 0.42, -CELL * 0.3))
+
+
+## 예고(그 열 전체가 붉게 깜빡이고 보이는 우물 맨 위에 폭탄 + !)와 떨어지는 폭탄 — 블록보다 위에 그린다.
+func _draw_bomb_drops() -> void:
+	if bomb_drops.is_empty():
+		return
+	var tex := UiKit.tex("art_bomb.png")
+	var t := Time.get_ticks_msec() / 1000.0
+	for e: Array in bomb_drops:
+		var x := float(e[0]) * CELL
+		if float(e[2]) > 0.0:
+			var vt := _view_top_y()
+			var vb := minf(_view_bottom_y(), lava_y) if mode == Mode.ENDLESS else rows * CELL
+			for c: Vector2i in grid:  # 붉은 줄은 그 열의 쌓인 블록 윗면(= 떨어질 자리)까지
+				if c.x == int(e[0]) and float(c.y) * CELL > vt:
+					vb = minf(vb, float(c.y) * CELL)
+			var blink := 0.5 + 0.5 * sin(t * 16.0)
+			draw_rect(Rect2(Vector2(x, vt), Vector2(CELL, maxf(vb - vt, CELL))),
+					Color(1.0, 0.25, 0.2, 0.10 + 0.14 * blink))
+			draw_rect(Rect2(Vector2(x, vt), Vector2(CELL, maxf(vb - vt, CELL))),
+					Color(1.0, 0.35, 0.25, 0.35 + 0.4 * blink), false, 3.0)
+			var at := Vector2(x + CELL * 0.5, vt + CELL * 2.6)
+			_paint_bomb(tex, Rect2(at - Vector2(CELL, CELL) * 0.6, Vector2(CELL, CELL) * 1.2), 0.6 + 0.4 * blink)
+			_bomb_digit("!", at + Vector2(0.0, CELL * 1.25), 52)
+		else:
+			var wob := sin(t * 14.0 + x) * 0.12
+			draw_set_transform(Vector2(x + CELL * 0.5, float(e[1]) + CELL * 0.5), wob, Vector2.ONE)
+			_paint_bomb(tex, Rect2(Vector2(-CELL * 0.6, -CELL * 0.6), Vector2(CELL * 1.2, CELL * 1.2)), 1.0)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## 폭탄 옆 큰 글자 (남은 초 · 예고 !): 잉크 테를 두른 흰 숫자 — 어두운 우물·블록 위 어디서나 읽힌다.
+func _bomb_digit(s: String, at: Vector2, size := 46) -> void:
+	for o: Vector2 in [Vector2(-3, 0), Vector2(3, 0), Vector2(0, -3), Vector2(0, 3),
+			Vector2(-2, -2), Vector2(2, 2), Vector2(-2, 2), Vector2(2, -2)]:
+		UiKit.text(self, s, at + o, size, UiKit.INK, true, 1)
+	UiKit.text(self, s, at, size, Color(1.0, 0.92, 0.35), true, 1)
+
+
+func _paint_bomb(tex: Texture2D, r: Rect2, a: float, tint := Color.WHITE) -> void:
+	# 남색 폭탄이 어두운 우물에 묻히지 않게 뒤에 옅은 빛을 깐다.
+	draw_circle(r.get_center() + Vector2(0.0, r.size.y * 0.06), r.size.x * 0.5, Color(1.0, 0.85, 0.6, 0.38 * a))
+	if tex != null:
+		draw_texture_rect(tex, r, false, Color(tint.r, tint.g, tint.b, a))
+		return
+	var c := r.get_center()
+	draw_circle(c + Vector2(0.0, r.size.y * 0.06), r.size.x * 0.38, Color(0.12, 0.13, 0.2, a))
+	draw_circle(c + Vector2(r.size.x * 0.22, -r.size.y * 0.38), r.size.x * 0.1, Color(1.0, 0.75, 0.2, a))
+
+
+## 폭발 그림 (art_boom.png): 빠르게 부풀었다가 뒤 4할에서 옅어진다.
+func _draw_booms() -> void:
+	if booms.is_empty():
+		return
+	var tex := UiKit.tex("art_boom.png")
+	for e: Array in booms:
+		var k := clampf(float(e[1]) / BOOM_TIME, 0.0, 1.0)
+		var grow := 0.55 + 0.6 * (1.0 - pow(1.0 - minf(k / 0.35, 1.0), 3.0))
+		var a := 1.0 if k < 0.6 else 1.0 - (k - 0.6) / 0.4
+		var d := CELL * 3.4 * grow
+		var at: Vector2 = e[0]
+		if tex != null:
+			draw_texture_rect(tex, Rect2(at - Vector2(d, d) * 0.5, Vector2(d, d)), false, Color(1, 1, 1, a))
+		else:
+			draw_circle(at, d * 0.4, Color(1.0, 0.6, 0.15, a))
+
+
+
 ## Deals the board for level `n`: bare field plus its garbage floor. Does not
 ## touch the player or the piece — callers follow with respawn/_spawn_piece.
 func _classic_setup_level(n: int) -> void:
@@ -2235,12 +2563,16 @@ func _rec_tick(delta: float) -> void:
 static func rec_type(t: String) -> int:
 	if t == GARBAGE:
 		return 7
+	if t == BOMB:
+		return 8
 	return Board.PIECES.find(t)
 
 
 static func rec_piece(i: int) -> String:
 	if i == 7:
 		return GARBAGE
+	if i == 8:
+		return BOMB
 	return Board.PIECES[i] if i >= 0 and i < Board.PIECES.size() else ""
 
 
@@ -2337,7 +2669,7 @@ func rec_export() -> Dictionary:
 	return {"v": 2, "mode": int(mode), "cat": GameState.selected_cat,
 			"rows": rows, "level": level, "step": REC_STEP, "stride": REC_STRIDE,
 			"rules": {"simple": simple, "turn": turn, "aim": aim, "no_float": no_float,
-				"no_fever": no_fever, "clear_floors": clear_floors},
+				"no_fever": no_fever, "clear_floors": clear_floors, "bombs": bombs},
 			"frames": Replays.pack_frames(rec_frames, REC_STRIDE), "cm": true,
 			"events": rec_events.duplicate(true), "fx": rec_fx.duplicate(true),
 			"ln": rec_ln.duplicate(), "lo": rec_lo.duplicate()}
@@ -2373,6 +2705,7 @@ func _clear_lines() -> int:
 	var new_cracked := {}
 	var new_ore := {}
 	var new_anchor := {}
+	var new_fuse := {}
 	for c in grid:
 		if c.y in full_rows:
 			break_fx.append([c, 0.0])
@@ -2393,10 +2726,17 @@ func _clear_lines() -> int:
 			new_ore[dest] = true
 		if anchor.has(c):
 			new_anchor[dest] = true
+		if bomb_fuse.has(c):
+			new_fuse[dest] = bomb_fuse[c]
 	ore = new_ore
 	grid = new_grid
 	cracked = new_cracked
 	anchor = new_anchor
+	# 줄로 지운 폭탄은 터지지 않고 사라진다(불발) — 줄 지우기가 폭탄을 막는 길이다.
+	var defused := bomb_fuse.size() != new_fuse.size()
+	bomb_fuse = new_fuse
+	if defused:
+		_bomb_rec()
 	if not collapse:
 		_settle_grid()
 	return full_rows.size()
@@ -2482,6 +2822,7 @@ func _settle_grid() -> int:
 		var new_cracked := {}
 		var new_ore := {}
 		var new_anchor := {}
+		var new_fuse := {}
 		for c: Vector2i in grid:
 			var dest: Vector2i = c + down if falling.has(c) else c
 			new_grid[dest] = grid[c]
@@ -2491,10 +2832,13 @@ func _settle_grid() -> int:
 				new_ore[dest] = true
 			if anchor.has(c):
 				new_anchor[dest] = true
+			if bomb_fuse.has(c):
+				new_fuse[dest] = bomb_fuse[c]  # 앉은 폭탄도 덩어리와 같이 내려간다
 		grid = new_grid
 		cracked = new_cracked
 		ore = new_ore
 		anchor = new_anchor
+		bomb_fuse = new_fuse
 		# 러시 종료 폭발 대기줄도 같이 따라간다 — 자리가 어긋나면 금값을 못 준다.
 		var next_sunk := {}
 		for c: Vector2i in sunk:
@@ -2505,6 +2849,8 @@ func _settle_grid() -> int:
 		drop += 1
 	if drop == 0:
 		return 0
+	if not bomb_fuse.is_empty():
+		_bomb_rec()
 	var cells := sunk.keys()
 	if not cells.is_empty():
 		_impact(cells, _cell_color(grid[cells[0]]), clampf(drop * 0.18, 0.15, 0.9))
@@ -2557,8 +2903,8 @@ func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
 					best = c
 	if best.x < 0:
 		return false
-	if anchor.has(best):
-		# 피버 암반은 부서지지 않는다 — 둔탁하게 튕길 뿐.
+	if anchor.has(best) or str(grid[best]) == BOMB:
+		# 피버 암반·폭탄은 머리 받기·대시로 부서지지 않는다 — 둔탁하게 튕길 뿐.
 		shake(2.0)
 		Sfx.play("land")
 		return false
@@ -2898,6 +3244,8 @@ func _draw() -> void:
 			if anchor.has(c):
 				_draw_bedrock(c)
 				continue
+			if str(grid[c]) == BOMB:
+				continue  # 폭탄은 _draw_bombs() 가 위험 범위와 같이 그린다
 			_draw_cell(c, _cell_color(grid[c]))
 			if ore.has(c):
 				_draw_ore(_cell_rect(c).get_center())
@@ -2911,15 +3259,18 @@ func _draw() -> void:
 	_draw_row_flash(w)
 	_draw_trails()
 	_draw_loose()
+	_draw_bombs()
 	if piece_type != "":
 		_draw_ghost()
 		_draw_aim_link()
 		_draw_piece()
+	_draw_bomb_drops()
 	if turn:
 		_draw_turn()
 	_draw_shards()
 	_draw_dust()
 	_draw_rings()
+	_draw_booms()
 	_draw_ore_fx()
 	_draw_banner(w, top)
 	# 우물 테두리는 UI 키트와 같은 두꺼운 잉크 선 — 하늘 배경에 "뚫린 구덩이"로 보이게.

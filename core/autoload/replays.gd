@@ -131,7 +131,7 @@ static func slim(data: Dictionary, lvl: int) -> Dictionary:
 			if kind in SLIM_FX_1 or (kind == "ar" and str(e[2]) in SLIM_AR_1):
 				continue
 		elif lvl >= 5:
-			if not kind in ["bus", "bn", "fp"]:
+			if not kind in ["bus", "bn", "fp", "bm"]:  # bm = 무한 폭탄 상태 (판의 일부)
 				continue
 		elif kind in SLIM_FX_2 or (kind == "ar" and str(e[2]) in SLIM_AR_1) 				or (kind == "sf" and not str(e[2]) in SLIM_KEEP_SOUNDS):
 			continue

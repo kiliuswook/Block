@@ -26,6 +26,7 @@ var _turn_id := -1
 var _think_left := 0.0
 var _curve: Array = []  # --curve=0:12,20:20,... (비우면 게임 값)
 var _block_rate := -1.0  # --block-rate=0.6 (비우면 규칙 값)
+var _bomb_gap := 1.0  # --bomb-gap=0 폭탄 없이 · 0.5 두 배 자주 (무한 폭탄, docs/systems/endless_bomb.md)
 
 
 func _ready() -> void:
@@ -52,6 +53,8 @@ func _ready() -> void:
 				_curve.append([int(pt.get_slice(":", 0)), float(pt.get_slice(":", 1))])
 		elif a.begins_with("--block-rate="):
 			_block_rate = float(a.get_slice("=", 1))
+		elif a.begins_with("--bomb-gap="):
+			_bomb_gap = float(a.get_slice("=", 1))
 	var w := get_window()
 	w.content_scale_size = Vector2i(1080, 1920)
 	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
@@ -66,9 +69,9 @@ func _ready() -> void:
 		seed(seed0 + r)
 		results.append(await _one_run())
 		var res: Dictionary = results[-1]
-		print("[sim %s] run %d: floor=%d climb=%d bonus=%d lines=%d time=%.0fs blocks=%d death=%s" % [
+		print("[sim %s] run %d: floor=%d climb=%d bonus=%d lines=%d time=%.0fs blocks=%d bombs=%d death=%s" % [
 				_skill_name, r + 1, res.floor, res.climb, res.bonus, res.lines, res.time,
-				res.blocks, res.death])
+				res.blocks, res.bombs, res.death])
 	var floors: Array = results.map(func(x: Dictionary) -> int: return x.floor)
 	floors.sort()
 	print("[sim %s] floors sorted: %s  median=%d" % [_skill_name, floors, floors[floors.size() / 2]])
@@ -83,6 +86,7 @@ func _one_run() -> Dictionary:
 	if not _curve.is_empty():
 		b.lava_curve_m = _curve
 	b.lava_block_rate = _block_rate
+	b.bomb_gap_scale = _bomb_gap
 	var t := 0.0
 	_turn_id = -1
 	var last_floor_t := 0.0
@@ -112,7 +116,7 @@ func _one_run() -> Dictionary:
 	for a in ["soft_drop", "move_left", "move_right", "jump"]:
 		Input.action_release(a)
 	var res := {"floor": b.best_height, "climb": b.climb_height, "bonus": b.floor_bonus,
-			"lines": b.total_lines, "time": b.run_time, "blocks": b.turn_count, "death": death}
+			"lines": b.total_lines, "time": b.run_time, "blocks": b.turn_count, "death": death, "bombs": b.bomb_count}
 	b.playing = false
 	inst.queue_free()
 	for i in 3:

@@ -17,9 +17,9 @@ const VERSION := 1
 ## 보드에서 적지 않는 변수 — 화면 배치(새 화면에서 다시 낸다) · 노드에 딸린 값 · 재생 전용.
 const BOARD_SKIP := ["puppet", "_rec_hooked", "base_pos", "portrait_top", "portrait_deck",
 	"portrait_zoom", "view_zoom", "view_below", "is_paused", "lava_curve_m", "lava_block_rate",
-	"seed_value", "_rec_opening", "_aging", "_rec_dying"]
+	"seed_value", "_rec_opening", "_aging", "_rec_dying", "bomb_gap_scale"]
 ## 판 규칙 — 판을 열기 전에(main._ready) 따로 넣는다. 판 도중 설정을 바꿔도 이 판은 처음 규칙 그대로.
-const RULE_KEYS := ["simple", "turn", "aim", "no_float", "no_fever", "clear_floors"]
+const RULE_KEYS := ["simple", "turn", "aim", "no_float", "no_fever", "clear_floors", "bombs"]
 const PLAYER_SKIP := ["skin_override"]
 
 

@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-07 |
+| 최종 수정일 | 2026-12-08 (무한 폭탄 영향) |
 | 게임 버전 | 0.1.0 |
 | 적용 | 모바일 규칙 판(세로 · PC용 Google Play Games 가로, `clear_floors`)의 무한의 계단. 스팀·웹 PC 는 예전 값 그대로 |
 | 코드 | `core/scripts/escape_board.gd` — `LAVA_CURVE_M`, `LAVA_BLOCK_RATE`, `lava_curve_speed()`, `_lava_speed()`, `_lava_block_rate()`, `_update_endless()` |
@@ -62,12 +62,16 @@
 
 모두 용암에 닿아 끝났다. 봇은 냥이를 가장 높은 곳으로 순간 이동시키므로(4절) 오르는 손놀림은 사람보다 좋다 — 사람은 이보다 조금 아래에서 끝난다고 본다. 100층 너머는 봇보다 판단이 좋은 사람(4줄 한 번에 지우기로 용암 15칸 밀기, 계단 오르기를 섞기)만 가는 자리다.
 
+### 3.1 무한 폭탄을 넣은 뒤 (2026-12-08)
+
+10층부터 폭탄이 떨어진다([endless_bomb.md](endless_bomb.md)). 같은 봇·턴 규칙 6판: 보통 56 → **54**층, 고수 98 → **88**층(폭탄을 모르는 봇이라 사람이 받는 영향은 이보다 작다고 본다). 50층 첫 허들은 그대로이고, 고수 구간이 조금 빡빡해졌다. 폭탄을 끄고 재려면 `--bomb-gap=0`.
+
 ## 4. 시뮬레이션 (`tests/endless_sim.gd`)
 
 실제 판(`main_mobile.tscn`, 무한·턴 규칙·세로)을 봇이 끝까지 논다. 화면 없이 빠르게 돈다(판 하나 수십 초).
 
 ```
-godot --headless --fixed-fps 60 --path . res://tests/endless_sim.tscn -- --runs=6 --skill=pro|mid|new [--cap=400] [--seed=1] [--aim] [--curve=0:12,20:20,...] [--block-rate=0.6] [--look=9] [--trace]
+godot --headless --fixed-fps 60 --path . res://tests/endless_sim.tscn -- --runs=6 --skill=pro|mid|new [--cap=400] [--seed=1] [--aim] [--curve=0:12,20:20,...] [--block-rate=0.6] [--look=9] [--bomb-gap=1] [--trace]
 ```
 
 - 블록 차례: 모든 회전·칸에 놓아 보고 테트리스 평가(El-Tetris 가중치)로 고른다. 용암이 가까워지면(`look`칸 안) 계단 쌓기(최고 높이·이웃 기둥 2칸 안·냥이가 설 곳이 낮아지지 않게) 쪽으로 무게가 옮겨 간다. `think`초 뒤 `바로 내리기`.

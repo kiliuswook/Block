@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-06 |
+| 최종 수정일 | 2026-12-08 (무한 폭탄 bomb·fuse) |
 | 게임 버전 | 0.1.0 |
 | 코드 | `core/autoload/sfx.gd` (autoload `Sfx`) |
 | 음원 | `shared/assets/audio/bgm/*.ogg`, `shared/assets/audio/sfx/*.ogg` |
@@ -48,9 +48,11 @@ python tools/make_bgm_loop.py <원본.mp3> shared/assets/audio/bgm/game.ogg
 |---|---|
 | 블록·냥이 | lock, impact, harddrop, rotate, clear, combo, crack, break, shove, jump, walljump, puff, dash, land, shutter, death |
 | 보상·연출 | gold, **coin**, fever, milestone, record, escape |
+| 무한 폭탄 (2026-12-08) | bomb(폭발 1.5초 — 쿵 + 터짐 + 나무 조각 + 잔향), fuse(도화선 째깍, 남은 초마다 높아진다) |
 | 버튼·뽑기 | click, error, pause, buy, crank, capsule, reveal |
 
 - **coin 은 새로 생겼다**: 피버 코인 비를 먹을 때(`escape_board.gd`) 코드가 부르지만 예전엔 정의가 없어 소리가 나지 않았다.
+- bomb·fuse 는 무한 폭탄([endless_bomb.md](endless_bomb.md))용으로 같은 재료(나무 '톡'·바람·잔향)로 새로 구웠다(효과음 31종).
 - 소리 하나를 고치려면 `make_sfx.py` 의 `s_<이름>()` 을 고치고 `python tools/make_sfx.py <이름>` → Godot `--import`.
 - 피크(dBFS): 착지·파괴 -2 ~ -4, 보상 -4 ~ -7, 버튼 -9, 회전·풍선 -12.
 

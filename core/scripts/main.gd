@@ -7,6 +7,7 @@ const GOLD := Color(1.0, 0.85, 0.35)
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const TOUCH_GESTURE := preload("res://core/scripts/touch_gesture.gd")
+const TouchLayout := preload("res://core/scripts/touch_layout.gd")
 const SETTINGS_PANEL := preload("res://core/scripts/settings_panel.gd")
 const GOAL_METER := preload("res://core/scripts/goal_meter.gd")
 const FEVER_METER := preload("res://core/scripts/fever_meter.gd")
@@ -223,6 +224,7 @@ func _ready() -> void:
 		board.no_float = bool(rules.get("no_float", board.no_float))
 		board.no_fever = bool(rules.get("no_fever", board.no_fever))
 		board.clear_floors = bool(rules.get("clear_floors", board.clear_floors))
+		board.bombs = bool(rules.get("bombs", false))  # 예전 기록에는 폭탄이 없다
 	_layout_portrait()  # 세로는 우물 배율까지 여기서 정한다 — 판을 열기 전에
 	_laid_vp = get_viewport_rect().size
 	get_viewport().size_changed.connect(_on_viewport_resized)
@@ -262,6 +264,7 @@ func _rules_now() -> Dictionary:
 		"no_float": phone,  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
 		"no_fever": phone,  # 모바일 무한: 피버타임 없음 (2026-12-07)
 		"clear_floors": phone,  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
+		"bombs": phone,  # 모바일 무한: 폭탄 방해 요소 (2026-12-08, 무한 고유 — docs/systems/endless_bomb.md)
 	}
 
 
@@ -1234,8 +1237,7 @@ func _layout_portrait() -> void:
 ## 조작 방식마다 덱에 남는 패드·버튼의 설계 좌표 [x, y, 폭, 높이] (MovePad는 왼쪽, 나머지는
 ## 오른쪽에 붙는다). 여기 없는 것은 숨기고 입력도 끈다.
 const TOUCH_LAYOUT := {
-	GameState.TOUCH_BUTTONS: {"MovePad": [40, 1620, 480, 220], "RotateButton": [625, 1425, 190, 190],
-			"DropButton": [545, 1655, 190, 190], "JumpButton": [790, 1595, 250, 250]},
+	GameState.TOUCH_BUTTONS: TouchLayout.DEFAULT,  # 유저가 옮겼으면 GameState.touch_layout 이 덮는다
 	GameState.TOUCH_GESTURE: {},
 	GameState.TOUCH_PAD: {"MovePad": [40, 1620, 480, 220], "RotateButton": [790, 1595, 250, 250],
 			"DropButton": [560, 1645, 200, 200]},
@@ -1289,6 +1291,13 @@ func _layout_touch(dy: float) -> void:
 		return
 	var scheme := GameState.touch_scheme
 	var rows: Dictionary = TOUCH_LAYOUT[scheme].duplicate()
+	if scheme == GameState.TOUCH_BUTTONS and not GameState.touch_layout.is_empty():
+		# 유저가 옮긴 자리 (설정 > 조작 버튼 배치) — 화면 좌표를 아래 배치식(+_p_dx, +dy)에 맞춰 되돌린다.
+		var vp := get_viewport_rect().size
+		for n: String in TouchLayout.NODES:
+			var rc := TouchLayout.rect_of(n, vp, _safe, GameState.touch_layout)
+			rows[n] = [rc.position.x - (0.0 if n == "MovePad" else _p_dx), rc.position.y - dy,
+					rc.size.x, rc.size.y]
 	var drop_slot: Array = rows.get("DropButton", [748, 1416, 140, 140])
 	if board.simple:
 		# 간편 규칙: 낙하 키가 없다. 회전은 어느 방식이든 버튼으로 남긴다.

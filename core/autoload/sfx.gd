@@ -12,8 +12,8 @@ const SFX_DIR := "res://shared/assets/audio/sfx/"
 const BGM_DIR := "res://shared/assets/audio/bgm/"
 ## 효과음 파일 이름. 코드 합성에 없는 "coin"(피버 코인 비)도 여기서 생긴다.
 const SFX_FILES := [
-	"break", "buy", "capsule", "clear", "click", "coin", "combo", "crack", "crank",
-	"dash", "death", "error", "escape", "fever", "gold", "harddrop", "impact",
+	"bomb", "break", "buy", "capsule", "clear", "click", "coin", "combo", "crack", "crank",
+	"dash", "death", "error", "escape", "fever", "fuse", "gold", "harddrop", "impact",
 	"jump", "land", "lock", "milestone", "pause", "puff", "record", "reveal",
 	"rotate", "shove", "shutter", "walljump",
 ]

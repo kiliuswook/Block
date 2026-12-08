@@ -106,7 +106,7 @@ func _enter(i: int) -> void:
 	_apply_state(i)
 	var fx: Array = data.get("fx", [])
 	while _fx_i < fx.size() and int(fx[_fx_i][0]) <= i:
-		if _loud:
+		if _loud or str(fx[_fx_i][1]) == "bm":  # 폭탄은 연출이 아니라 판 상태 — 옮기기(seek) 중에도 넣는다
 			_fire(fx[_fx_i])
 		_fx_i += 1
 
@@ -244,6 +244,7 @@ func _flow(dt: float) -> void:
 	if b.mode == EscapeBoard.Mode.ENDLESS:
 		b.lava_phase += dt
 		b._follow_cam(dt)
+		b.bomb_look(dt)
 	b.player.puppet_step(dt, b.block_turn() and not b.aim)  # 조준 판은 블록 차례에도 냥이가 밝다
 	b.queue_redraw()
 
@@ -279,6 +280,8 @@ func _fire(e: Array) -> void:
 		"fp":
 			b.floor_pop_n = int(e[2])
 			b.floor_pop_age = float(e[3])
+		"bm":
+			b.bomb_load(e[2], e[3])
 
 
 ## 줄 i 로 바로 건너뛴다 (진행 막대). 격자는 처음부터 다시 쌓고, 연출·소리는 건너뛰며
@@ -293,6 +296,9 @@ func seek(i: int) -> void:
 	b._fx_reset()
 	b.break_fx.clear()
 	b.ore_fx.clear()
+	b.booms.clear()
+	b.bomb_drops.clear()
+	b.bomb_fuse.clear()
 	b.floor_pop_age = EscapeBoard.BANNER_TIME
 	_ev_i = 0
 	_fx_i = 0
