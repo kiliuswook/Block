@@ -99,7 +99,7 @@
 | 배포 프로파일 | `CatTris App Store` (팀 배포 인증서 wonderwheel_distribution) |
 | ASC 앱 | `캣트리스` (Apple ID 6843327708, SKU `cattris-ios`, 기본 언어 한국어, 2026-12-05 크롬으로 만듦) |
 | Codemagic 앱 | `Block` (kiliuswook/Block, 개인 계정), 워크플로 `ios-testflight`, 프로파일 참조 이름 `cattris_app_store` |
-| 빌드 | `codemagic.yaml` 의 `ios-testflight`: Mac 에서 Godot 4.6.3 과 iOS 템플릿을 받아 프리셋 `iOS`(export_project_only)로 Xcode 프로젝트를 내보내고 `xcode-project build-ipa` 로 IPA → TestFlight. 빌드 번호는 Codemagic 값 |
+| 빌드 | `codemagic.yaml` 의 `ios-testflight`: Mac 에서 Godot 4.6.3 과 iOS 템플릿을 받아 프리셋 `iOS`(export_project_only)로 Xcode 프로젝트를 내보내고 `xcode-project build-ipa` 로 IPA → TestFlight. 빌드 번호는 TestFlight 마지막 번호 + 1(조회 실패면 Codemagic 값, 2026-12-08 — 워크플로마다 Codemagic 번호가 따로 세어져서) |
 | 최소 iOS | 15.0 (Xcode 27 은 15 미만 배포 대상을 거절한다, 2026-12-05) |
 | 표시 이름 | 지금 `Cat-Tris`(프로젝트 이름). 한국어 이름을 쓰려면 `config/name_localized` 를 넣어야 하는데 PC 창 제목도 바뀌어 보류 |
 

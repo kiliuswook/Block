@@ -43,8 +43,13 @@ workflows:
           # AdMob SPM(GoogleMobileAds) 패키지를 Xcode 프로젝트에 잇는다 — 플러그인이 헤드리스 내보내기에선 못 한다
           $GODOT --headless --path . --script res://tools/ios_spm_patch.gd -- build/ios/cattris.xcodeproj/project.pbxproj
           grep -q 'admob_spm' build/ios/cattris.xcodeproj/project.pbxproj
-          # 빌드 번호는 Codemagic 의 단조 증가 값. 표시 버전은 프리셋 application/short_version
-          sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/g" build/ios/cattris.xcodeproj/project.pbxproj
+          # 빌드 번호 = TestFlight 의 마지막 번호 + 1 (워크플로마다 $BUILD_NUMBER 가 따로 세어져
+          # 두 워크플로가 같은 번호를 낼 수 있어서). 조회가 안 되면 $BUILD_NUMBER. 표시 버전은 프리셋 application/short_version
+          LATEST=$(app-store-connect get-latest-testflight-build-number 6843327708 2>/dev/null | tail -n 1 || true)
+          case "$LATEST" in ''|*[!0-9]*) LATEST=0 ;; esac
+          BN=$((LATEST + 1)); [ "$BUILD_NUMBER" -gt "$BN" ] && BN=$BUILD_NUMBER
+          echo "빌드 번호 $BN (TestFlight 마지막 $LATEST, Codemagic $BUILD_NUMBER)"
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*;/CURRENT_PROJECT_VERSION = $BN;/g" build/ios/cattris.xcodeproj/project.pbxproj
       - &signing
         name: 서명 설정
         script: |
