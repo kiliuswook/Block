@@ -2060,17 +2060,40 @@ func _bomb_step(delta: float) -> void:
 			_bomb_explode(c)
 
 
-## 냥이 열 ± BOMB_REACH 안 무작위 열에 예고를 띄운다 (이미 떨어지고 있는 열은 피한다).
+## 폭탄이 떨어지면 안 되는 열: 이미 폭탄이 떨어지는 열 + 지금 매달린 블록·떨어지는 블록이 걸친 열.
+## 폭탄은 블록과 따로, 혼자 떨어져야 한다 (2026-12-08 원더: "블록과 함께 붙어서 내려오는 게 아니고 폭탄만").
+func _bomb_busy_cols() -> Dictionary:
+	var busy := {}
+	for e: Array in bomb_drops:
+		busy[int(e[0])] = true
+	if piece_type != "" and piece_state != PieceState.LANDED:
+		for c: Vector2i in _cells(piece_type, piece_rot, piece_pos):
+			for x in range(c.x - 1, c.x + 2):  # 매달린 블록 옆 한 칸도 비워 둔다 — 붙어 보이지 않게
+				busy[x] = true
+	for e: Dictionary in loose:
+		for c: Vector2i in _loose_cells(e):
+			busy[c.x] = true
+	return busy
+
+
+## 냥이 열 ± BOMB_REACH 안 빈 열에 예고를 띄운다. 그 안이 블록에 다 가려 있으면 냥이에게 가장 가까운
+## 빈 열, 그것도 없으면 1초 뒤 다시 본다.
 func _bomb_spawn() -> void:
 	var col := clampi(int(floor(player.position.x / CELL)), 0, COLS - 1)
+	var busy := _bomb_busy_cols()
 	var cols: Array = []
 	for x in range(maxi(col - BOMB_REACH, 0), mini(col + BOMB_REACH, COLS - 1) + 1):
-		var taken := false
-		for e: Array in bomb_drops:
-			taken = taken or int(e[0]) == x
-		if not taken:
+		if not busy.has(x):
 			cols.append(x)
 	if cols.is_empty():
+		for d in range(BOMB_REACH + 1, COLS):
+			for x: int in [col - d, col + d]:
+				if x >= 0 and x < COLS and not busy.has(x):
+					cols.append(x)
+			if not cols.is_empty():
+				break
+	if cols.is_empty():
+		bomb_t = minf(bomb_t, 1.0)
 		return
 	bomb_drops.append([int(cols[randi() % cols.size()]), _view_top_y() - CELL, BOMB_WARN])
 	Sfx.play("fuse", 0.8)
@@ -2238,7 +2261,8 @@ func _draw_bomb_drops() -> void:
 					Color(1.0, 0.25, 0.2, 0.10 + 0.14 * blink))
 			draw_rect(Rect2(Vector2(x, vt), Vector2(CELL, maxf(vb - vt, CELL))),
 					Color(1.0, 0.35, 0.25, 0.35 + 0.4 * blink), false, 3.0)
-			var at := Vector2(x + CELL * 0.5, vt + CELL * 2.6)
+			# 경고 폭탄은 붉은 띠 가운데쯤 (맨 위는 매달린 블록 자리라 붙어 보인다)
+			var at := Vector2(x + CELL * 0.5, clampf(vt + (vb - vt) * 0.4, vt + CELL * 2.6, maxf(vb - CELL * 2.0, vt + CELL * 2.6)))
 			_paint_bomb(tex, Rect2(at - Vector2(CELL, CELL) * 0.6, Vector2(CELL, CELL) * 1.2), 0.6 + 0.4 * blink)
 			_bomb_digit("!", at + Vector2(0.0, CELL * 1.25), 52)
 		else:

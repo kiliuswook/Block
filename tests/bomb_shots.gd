@@ -35,10 +35,37 @@ func _ready() -> void:
 	b.bomb_t = 0.05
 	await _secs(0.35)
 	_check(b.bomb_drops.size() == 1, "warning shown")
+	if b.bomb_drops.size() == 1:
+		var bx := int(b.bomb_drops[0][0])
+		var piece_cols := {}
+		if b.piece_type != "":
+			for pc: Vector2i in b._cells(b.piece_type, b.piece_rot, b.piece_pos):
+				piece_cols[pc.x] = true
+		_check(not piece_cols.is_empty(), "a block hangs at the top meanwhile")
+		_check(not piece_cols.has(bx) and not piece_cols.has(bx - 1) and not piece_cols.has(bx + 1), "bomb falls alone, a column clear of the block (bomb %d, block %s)" % [bx, piece_cols.keys()])
+	# 폭탄을 여러 번 띄워 봐도 블록 열에는 안 떨어진다
+	var bad := 0
+	for k in 30:
+		var keep: Array = b.bomb_drops.duplicate(true)
+		b.bomb_drops.clear()
+		b._bomb_spawn()
+		var busy := {}
+		for pc: Vector2i in b._cells(b.piece_type, b.piece_rot, b.piece_pos):
+			busy[pc.x] = true
+		for e: Array in b.bomb_drops:
+			if busy.has(int(e[0])):
+				bad += 1
+		b.bomb_drops = keep
+	_check(bad == 0, "30 spawns never share a column with the block (%d bad)" % bad)
 	_shot("1_warn")
 	var t0 := Time.get_ticks_msec()
+	var fall_shot := false
 	while b.bomb_fuse.is_empty() and Time.get_ticks_msec() - t0 < 5000:
 		b.lava_y = (bottom + 6) * b.CELL
+		if not fall_shot and not b.bomb_drops.is_empty() and float(b.bomb_drops[0][2]) <= 0.0 \
+				and float(b.bomb_drops[0][1]) > b._view_top_y() + b.CELL * 5.0:
+			fall_shot = true
+			_shot("1b_fall")  # 블록은 맨 위에 매달린 채, 폭탄만 떨어진다
 		await get_tree().process_frame
 	_check(b.bomb_fuse.size() == 1, "bomb landed")
 	var c: Vector2i = b.bomb_fuse.keys()[0] if not b.bomb_fuse.is_empty() else Vector2i(-1, -1)
