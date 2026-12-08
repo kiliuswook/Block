@@ -661,7 +661,7 @@ func _process(delta: float) -> void:
 					_landed(delta)
 		if playing:
 			_step_loose(delta)
-		if simple:
+		if simple or no_spin:
 			_await_landing(delta)
 	elif piece_type != "" and piece_state == PieceState.TRACKING:
 		# 매달린 블록은 화면 위 제자리를 지킨다 — 카메라가 솟는 만큼 같이 올라간다.
@@ -1066,6 +1066,11 @@ func piece_hits_rect(r: Rect2) -> bool:
 
 
 func _track(delta: float) -> void:
+	if no_spin:
+		# 유저는 냥이만 조작한다 (2026-12-09 원더) — 블록은 나온 자리에서 기다림 없이 바로 떨어진다.
+		# 앞 블록이 아직 그 줄을 지나는 중이면 _detach_piece 가 다음 프레임으로 미룬다.
+		_release_piece()
+		return
 	if turn:
 		_turn_track(delta)
 		return
@@ -1377,7 +1382,7 @@ func _detach_piece() -> void:
 			"f0": piece_pos.y})
 	if _resolve_loose_overlap(loose.size() - 1) or not playing:
 		return
-	if simple:
+	if simple or no_spin:
 		piece_type = ""  # 다음 블록은 이 블록이 닿은 뒤에 (_await_landing)
 		await_spawn = true
 		land_grace_t = 0.0
@@ -3007,6 +3012,8 @@ func _spawn_piece() -> void:
 		var x0 := clampi(_track_target(), _aim_range().x, _aim_range().y)
 		if not _piece_collides(piece_rot, Vector2i(x0, piece_pos.y), false):
 			piece_pos.x = x0
+	if no_spin:
+		piece_pos.x = _random_col()  # 냥이 머리 위가 아니라 무작위 열에서 떨어진다
 	if turn:
 		turn_tag = 0.0
 		turn_count += 1
@@ -3078,6 +3085,21 @@ func _drop_tap() -> bool:
 
 func _drop_held() -> bool:
 	return not no_spin and Input.is_action_pressed("soft_drop")
+
+
+## 회전·내리기 없는 판: 새 블록이 떨어질 열 — 도형이 우물 안에 들고 대기 줄에서 막히지 않는 열 중 무작위.
+## 들어갈 열이 없으면 지금 자리(막히면 _spawn_piece 가 블록 아웃으로 끝낸다).
+func _random_col() -> int:
+	var ok: Array[int] = []
+	for x in range(-3, COLS):
+		var inside := true
+		for c: Vector2i in Board.SHAPES[piece_type][piece_rot]:
+			if c.x + x < 0 or c.x + x >= COLS:
+				inside = false
+				break
+		if inside and not _piece_collides(piece_rot, Vector2i(x, piece_pos.y), false):
+			ok.append(x)
+	return ok[randi() % ok.size()] if not ok.is_empty() else piece_pos.x
 
 
 ## 새 블록의 회전판 — no_spin 판은 네 방향 중 무작위 (O 는 돌려도 같아 0).

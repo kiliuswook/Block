@@ -1272,7 +1272,9 @@ func _process(_delta: float) -> void:
 	# — 판의 첫 블록 차례, 피버·사망으로 멎는 때는 빼고.
 	if _turn_phase != -1 and board.playing and not board.fever_on() and turn_wipe:
 		var sc: float = board.get_global_transform_with_canvas().get_scale().x
-		if phase == 0 and board.aim:
+		if board.no_spin:
+			pass  # 블록은 조작하지 않는다 — 블록에 모으는 연출 없음 (나오자마자 떨어진다)
+		elif phase == 0 and board.aim:
 			pass  # 냥이 조준: 조작 대상(냥이)이 그대로라 냥이 차례로 넘어갈 때는 띄우지 않는다
 		elif phase == 1:
 			turn_wipe.play(func() -> Vector2:
