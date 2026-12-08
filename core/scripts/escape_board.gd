@@ -2982,18 +2982,18 @@ func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
 func _spawn_piece() -> void:
 	if next_type == "":
 		next_type = _draw_from_bag()
+		next_rot = _roll_rot(next_type)
 	piece_type = next_type
+	# 회전·내리기 없는 판: NEXT 에 보이던 방향 그대로 나온다 (그 밖의 판은 늘 0).
+	piece_rot = next_rot if no_spin and piece_type != "O" else 0
 	next_type = _draw_from_bag()
+	next_rot = _roll_rot(next_type)
 	EventBus.next_piece_changed.emit(next_type)
 	piece_pos = Vector2i(clampi(int(player.position.x / CELL) - 2, 0, COLS - 4), _spawn_row())
 	piece_state = PieceState.TRACKING
 	# 금은 블록 네 칸 중 한 곳에 박힌다 — 회전해도 같은 칸을 따라간다(_try_rotate).
-		next_rot = _roll_rot(next_type)
 	piece_ore = randi() % Board.SHAPES[piece_type][0].size() if randf() < ORE_CHANCE else -1
-	# 회전·내리기 없는 판: NEXT 에 보이던 방향 그대로 나온다 (그 밖의 판은 늘 0).
-	piece_rot = next_rot if no_spin and piece_type != "O" else 0
 	track_timer = 0.0
-	next_rot = _roll_rot(next_type)
 	hover_t = 0.0
 	drop_t = 0.0
 	track_move_timer = 0.0
@@ -3071,13 +3071,6 @@ func _portrait() -> bool:
 	return vp.y > vp.x
 
 
-func _try_rotate(dir: int) -> void:
-	# 회전은 매달려 있는 동안(추적)뿐 — 떨어지기 시작한 블록은 돌릴 수 없다.
-	if piece_type in ["O", ""] or not playing or piece_state != PieceState.TRACKING \
-			or drop_pending():  # 자리가 정해진 블록은 돌지 않는다
-		return
-	var new_rot := (piece_rot + dir + 4) % 4
-	var key := "%d>%d" % [piece_rot, new_rot]
 ## 낙하 키(바로 내리기·빨리 내리기·두 번 눌러 하드드롭) — 회전·내리기 없는 판(no_spin)은 늘 거짓.
 func _drop_tap() -> bool:
 	return not no_spin and Input.is_action_just_pressed("soft_drop")
@@ -3094,9 +3087,16 @@ func _roll_rot(t: String) -> int:
 	return randi() % 4
 
 
-	var kicks: Array = Board.KICKS_I[key] if piece_type == "I" else Board.KICKS_JLSTZ[key]
+func _try_rotate(dir: int) -> void:
 	if no_spin:
 		return  # 회전 없음 (블록은 나올 때 정해진 방향 그대로)
+	# 회전은 매달려 있는 동안(추적)뿐 — 떨어지기 시작한 블록은 돌릴 수 없다.
+	if piece_type in ["O", ""] or not playing or piece_state != PieceState.TRACKING \
+			or drop_pending():  # 자리가 정해진 블록은 돌지 않는다
+		return
+	var new_rot := (piece_rot + dir + 4) % 4
+	var key := "%d>%d" % [piece_rot, new_rot]
+	var kicks: Array = Board.KICKS_I[key] if piece_type == "I" else Board.KICKS_JLSTZ[key]
 	# 턴 규칙은 표준(SRS)대로 쌓인 블록에도 막히고 벽 차기 표로 자리를 찾는다.
 	var ignore_grid := piece_state == PieceState.TRACKING and not turn
 	var player_rect := player.rect().grow(-CRUSH_MARGIN)

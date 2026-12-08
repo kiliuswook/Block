@@ -269,8 +269,8 @@ func _rules_now() -> Dictionary:
 		"air_moves": phone,  # 모바일: 벽 붙기·반대편 벽 점프·이단 점프 (2026-12-09, docs/systems/air_moves.md)
 		"no_fever": phone,  # 모바일 무한: 피버타임 없음 (2026-12-07)
 		"clear_floors": phone,  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
-		"bombs": phone,  # 모바일 무한: 폭탄 방해 요소 (2026-12-08, 무한 고유 — docs/systems/endless_bomb.md)
 		"no_spin": GameState.no_spin_rules and phone,  # 회전·내리기 없음, 블록은 무작위 회전으로 나온다 (2026-12-09, docs/systems/no_spin.md)
+		"bombs": phone,  # 모바일 무한: 폭탄 방해 요소 (2026-12-08, 무한 고유 — docs/systems/endless_bomb.md)
 	}
 
 
@@ -976,11 +976,11 @@ func _draw_key_hint() -> void:
 		[[_key("dash", 0)], tr("SET_ACT_DASH")],
 		[[_key("pause", 0)], tr("SET_ACT_PAUSE")],
 	]
-	for i in rows.size():
 	if board.no_spin:
 		# 회전·내리기 없는 판 (Play PC 가로): 안내에서 그 줄을 뺀다
 		var gone := [tr("HUD_KEYS_ROTATE"), tr("TOUCH_PLACE"), tr("SET_ACT_SOFT_DROP")]
 		rows = rows.filter(func(r: Array) -> bool: return not str(r[1]) in gone)
+	for i in rows.size():
 		var col := i / 3
 		var row := i % 3
 		var x := 18.0 + col * 270.0
@@ -1341,11 +1341,11 @@ func _layout_touch(dy: float) -> void:
 	mpad.look = ("block" if blk else "cat") if board.turn else ""
 	mpad.look_color = Board.COLORS.get(board.piece_type, UiKit.ORANGE) if blk else UiKit.ORANGE
 	mpad.queue_redraw()
-	var changed := scheme != _touch_applied
 	if board.no_spin:
 		# 회전·내리기 없음 (2026-12-09 원더) — 두 버튼을 덱에서 빼고 입력도 끈다. 블록 차례는 제한 시간으로만 끝난다.
 		rows.erase("RotateButton")
 		rows.erase("DropButton")
+	var changed := scheme != _touch_applied
 	if changed:
 		for path: String in TOUCH_NODES:
 			(touch.get_node(path) as Control).visible = false  # 눌린 채 바뀌면 놓는다
