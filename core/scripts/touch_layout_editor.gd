@@ -20,9 +20,10 @@ const LOOK := {
 	"RotateButton": ["rotate", Color(0.361, 0.769, 0.918), Color(0.184, 0.612, 0.769)],
 	"DropButton": ["drop", Color(0.949, 0.706, 0.118), Color(0.788, 0.549, 0.047)],
 	"JumpButton": ["jump", Color(0.969, 0.525, 0.114), Color(0.82, 0.4, 0.039)],
+	"SkillButton": ["skill", Color("b98cf0"), Color("8a5cc8")],  # main.gd _layout_skill() 과 같은 색
 }
 const NAMES := {"MovePad": "TL_MOVE", "RotateButton": "TOUCH_ROTATE", "DropButton": "TOUCH_DROP",
-		"JumpButton": "TOUCH_JUMP"}
+		"JumpButton": "TOUCH_JUMP", "SkillButton": "TOUCH_SKILL"}
 const SCALE_STEP := 0.1
 const CARD_TOP := 140.0  # 안전 여백 아래 — 인게임 ⏸ 자리(왼쪽 위)를 덮지 않는다
 
@@ -72,6 +73,9 @@ func _build() -> void:
 			c.set("icon", lk[0])
 			c.set("accent", lk[1])
 			c.set("deep", lk[2])
+			if n == "SkillButton":  # 장착한 무기 그림 — 없으면 발톱 빔 그림으로 자리만 보인다
+				var wid := GameState.equipped_weapon()
+				c.set("art", "wpn_%s.png" % (wid if wid != "" else "claw"))
 		c.name = n
 		add_child(c)
 		c.set_process_input(false)  # 그림만 — 눌러도 게임 입력이 나가지 않는다

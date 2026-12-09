@@ -14,6 +14,7 @@ enum Mode { ENDLESS = 1, CLASSIC = 3 }
 
 const CatSprite := preload("res://core/scripts/cat_sprite.gd")
 const UiKit := preload("res://core/scripts/ui_kit.gd")
+const Weapons := preload("res://core/scripts/weapons.gd")
 
 const COLS := 10
 const PIT_ROWS := 20  # actual well height, every mode — standard tetris
@@ -137,6 +138,21 @@ var bomb_drops: Array = []  # [열, 윗변 y(px), 남은 예고 초] — 예고 
 var bomb_fuse := {}  # Vector2i(격자의 BOMB 칸) -> 남은 심지 초
 var booms: Array = []  # [중심, 경과] — 폭발 그림 (REC_FX_ARRAYS 로 리플레이에도 남는다)
 var bomb_count := 0  # 이 판에 터진 폭탄 수 (시험·기록용)
+# --- 냥이 무기 (2026-12-09 원더, docs/systems/weapons.md) ---------------------
+## 판 규칙 (main.gd `_rules_now` — 휴대폰 판의 스테이지·무한. 대전은 끈다)
+var weapons := false
+var weapon_id := ""  # 이 판에 들고 나온 무기 ("" = 맨손 — 버튼도 없다)
+var held_weapon := ""  # 냥이가 들고 있는 그림 — 판은 weapon_id, 리플레이는 기록 규칙의 무기
+var weapon_lv := 0
+var weapon_cd := 0.0  # 남은 쿨타임 (초). 판 시작 = 바로 쓸 수 있다
+var weapon_hits: Array = []  # 발사체가 닿을 차례를 기다리는 타격 [남은 초, 칸(Vector2i) 또는 떨어지는 블록(Dictionary)]
+var wfx: Array = []  # [무기 번호, 시작점, 끝점, 경과] — 발사체·타격 그림 (REC_FX_ARRAYS 로 리플레이에도 남는다)
+var weapon_breaks := 0  # 이 판에 무기로 부순 칸 수 (시험·기록용)
+var weapon_uses := 0  # 이 판에 쓴 횟수
+var _wpn_dirty := false  # 무한: 이번 사격으로 부서진 칸이 있다 — 타격이 다 끝나면 위가 내려앉는다
+const WFX_HOLD := 0.22  # 발사체가 닿은 뒤 그림이 남는 시간
+const PAW_FX_TIME := 0.32  # 근접 타격 그림 시간
+const PAW_WINDUP := 0.06  # 근접: 휘두르고 닿기까지
 const REVIVE_CLEAR_ABOVE := 3  # 부활: 냥이 머리 위 이 줄부터 위쪽 블록을 모두 지운다
 const REVIVE_CLASSIC_ROWS := 8  # 부활(스테이지): 우물 위쪽 이만큼은 늘 비운다
 const REVIVE_LAVA_GAP := 0.8  # 부활(무한): 용암을 발밑 LAVA_MAX_GAP 의 이 비율만큼 밀어낸다
@@ -354,7 +370,7 @@ const REC_BUS := ["score_changed", "lines_changed", "level_changed", "height_cha
 		"classic_level_cleared", "fever_changed", "ore_collected"]
 ## 새로 생긴 항목을 기록하는 연출 배열 (이름 → 항목 길이). 기록한 항목은 끝에 표시를 하나 붙인다.
 const REC_FX_ARRAYS := {"rings": 4, "row_flash": 2, "lock_flash": 3, "trails": 4,
-		"break_fx": 2, "ore_fx": 3, "booms": 2}
+		"break_fx": 2, "ore_fx": 3, "booms": 2, "wfx": 4}
 var rec_frames := PackedInt32Array()
 var rec_events: Array = []
 var rec_fx: Array = []  # [frame, kind, ...] — replay_driver.gd `_fire()`
@@ -457,6 +473,7 @@ func revive() -> bool:
 	if not gone.is_empty():
 		_impact(gone, Color.WHITE, 0.6)
 	loose.clear()
+	weapon_hits.clear()
 	bomb_drops.clear()  # 떨어지던 폭탄도 치운다 — 다시 시작하자마자 맞지 않게
 	bomb_t = maxf(bomb_t, BOMB_FIRST_DELAY)
 	_bomb_rec()
@@ -516,6 +533,15 @@ func start_game() -> void:
 	booms.clear()
 	bomb_t = BOMB_FIRST_DELAY
 	bomb_count = 0
+	weapon_id = GameState.equipped_weapon() if weapons else ""
+	weapon_lv = GameState.weapon_level(weapon_id) if weapon_id != "" else 0
+	held_weapon = weapon_id
+	weapon_cd = 0.0
+	weapon_hits.clear()
+	wfx.clear()
+	weapon_breaks = 0
+	weapon_uses = 0
+	_wpn_dirty = false
 	is_paused = false
 	_fx_reset()
 	GameState.reset()
@@ -564,6 +590,7 @@ func start_replay(rep: Dictionary) -> void:
 	bomb_drops.clear()
 	bomb_fuse.clear()
 	booms.clear()
+	wfx.clear()
 	piece_type = ""
 	next_type = ""
 	level = int(rep.get("level", 1))
@@ -676,6 +703,8 @@ func _process(delta: float) -> void:
 		piece_pos.y = _spawn_row() + turn_kick_y
 	if mode == Mode.ENDLESS and playing:
 		_bomb_step(delta)
+	if weapons and playing:
+		_weapon_step(delta)
 	if mode == Mode.ENDLESS:
 		_update_endless(delta)
 	queue_redraw()
@@ -767,6 +796,9 @@ func _age_fx(delta: float) -> void:
 	for e in booms:
 		e[1] += delta
 	booms = booms.filter(func(e: Array) -> bool: return e[1] < BOOM_TIME)
+	for e in wfx:
+		e[3] += delta
+	wfx = wfx.filter(func(e: Array) -> bool: return e[3] < wfx_life(e))
 	_aging = false
 
 
@@ -1393,6 +1425,7 @@ func _detach_piece() -> void:
 		piece_type = ""  # 다음 블록은 이 블록이 닿은 뒤에 (_await_landing) — no_spin 은 spawn_gap() 뒤에
 		await_spawn = true
 		land_grace_t = 0.0
+		spawn_wait = spawn_gap()
 		return
 	_spawn_piece()
 
@@ -1400,6 +1433,14 @@ func _detach_piece() -> void:
 ## 간편 규칙: 떨어지는 블록이 하나도 없으면(전부 닿았으면) 곧바로 다음 블록을 낸다.
 func _await_landing(delta: float = 0.0) -> void:
 	if not await_spawn or not playing or _shutter_on():
+		return
+	if no_spin:
+		# 냥이만 조작하는 판: 앞 블록이 닿기 전이라도 간격이 차면 다음 블록이 나온다
+		spawn_wait -= delta
+		if spawn_wait > 0.0:
+			return
+		await_spawn = false
+		_spawn_piece()
 		return
 	if turn and not loose.is_empty():
 		return  # 턴 규칙: 닿은 블록이 박히고 줄 지우기까지 끝난 뒤에 블록 차례
@@ -1423,7 +1464,6 @@ func _cells_hit_loose(cells: Array, exclude: int) -> bool:
 		if i == exclude:
 			continue
 		for c: Vector2i in _loose_cells(loose[i]):
-		spawn_wait = spawn_gap()
 			if c in cells:
 				return true
 	return false
@@ -1432,14 +1472,6 @@ func _cells_hit_loose(cells: Array, exclude: int) -> bool:
 ## Cells one step in the given direction hit a wall, the grid or another
 ## loose piece. dir (0,1) = falling, (±1,0) = shove.
 func _loose_blocked(i: int, dir: Vector2i) -> bool:
-	if no_spin:
-		# 냥이만 조작하는 판: 앞 블록이 닿기 전이라도 간격이 차면 다음 블록이 나온다
-		spawn_wait -= delta
-		if spawn_wait > 0.0:
-			return
-		await_spawn = false
-		_spawn_piece()
-		return
 	var e: Dictionary = loose[i]
 	var moved: Array = _cells(e.t, e.r, e.p + dir)
 	for c: Vector2i in moved:
@@ -2727,7 +2759,7 @@ func rec_export() -> Dictionary:
 			"rows": rows, "level": level, "step": REC_STEP, "stride": REC_STRIDE,
 			"rules": {"simple": simple, "turn": turn, "aim": aim, "no_float": no_float,
 				"no_fever": no_fever, "clear_floors": clear_floors, "bombs": bombs,
-				"no_spin": no_spin},
+				"no_spin": no_spin, "weapons": weapons, "weapon": weapon_id, "weapon_lv": weapon_lv},
 			"frames": Replays.pack_frames(rec_frames, REC_STRIDE), "cm": true,
 			"events": rec_events.duplicate(true), "fx": rec_fx.duplicate(true),
 			"ln": rec_ln.duplicate(), "lo": rec_lo.duplicate()}
@@ -3103,6 +3135,11 @@ func _drop_held() -> bool:
 	return not no_spin and Input.is_action_pressed("soft_drop")
 
 
+## 냥이만 조작하는 판: 블록이 나오는 간격 (초). 플레이가 길어질수록 짧아진다.
+func spawn_gap() -> float:
+	return maxf(SPAWN_GAP_BASE * pow(SPAWN_GAP_RATE, pace()), SPAWN_GAP_MIN)
+
+
 ## 회전·내리기 없는 판: 새 블록이 떨어질 열 — 도형이 우물 안에 들고 대기 줄에서 막히지 않는 열 중 무작위.
 ## 들어갈 열이 없으면 지금 자리(막히면 _spawn_piece 가 블록 아웃으로 끝낸다).
 func _random_col() -> int:
@@ -3134,11 +3171,6 @@ func _try_rotate(dir: int) -> void:
 			or drop_pending():  # 자리가 정해진 블록은 돌지 않는다
 		return
 	var new_rot := (piece_rot + dir + 4) % 4
-## 냥이만 조작하는 판: 블록이 나오는 간격 (초). 플레이가 길어질수록 짧아진다.
-func spawn_gap() -> float:
-	return maxf(SPAWN_GAP_BASE * pow(SPAWN_GAP_RATE, pace()), SPAWN_GAP_MIN)
-
-
 	var key := "%d>%d" % [piece_rot, new_rot]
 	var kicks: Array = Board.KICKS_I[key] if piece_type == "I" else Board.KICKS_JLSTZ[key]
 	# 턴 규칙은 표준(SRS)대로 쌓인 블록에도 막히고 벽 차기 표로 자리를 찾는다.
@@ -3376,6 +3408,7 @@ func _draw() -> void:
 	_draw_dust()
 	_draw_rings()
 	_draw_booms()
+	_draw_weapon_fx()
 	_draw_ore_fx()
 	_draw_banner(w, top)
 	# 우물 테두리는 UI 키트와 같은 두꺼운 잉크 선 — 하늘 배경에 "뚫린 구덩이"로 보이게.
@@ -4387,3 +4420,270 @@ static func paint_block(ci: CanvasItem, p: Vector2, cell: float, color: Color) -
 		_block_boxes[key] = pair
 	ci.draw_style_box(pair[0], Rect2(p + Vector2(2.0, 2.0) * k, Vector2(cell - 4.0 * k, cell - 4.0 * k)))
 	ci.draw_style_box(pair[1], Rect2(p + Vector2(9.0, 7.0) * k, Vector2(cell - 18.0 * k, cell * 0.18)))
+
+
+# --- 냥이 무기 (2026-12-09 원더, docs/systems/weapons.md) ---------------------
+# 무기 스킬은 냥이가 바라보는 쪽으로 쏘거나 휘두른다. 맞은 블록은 한 번에 부서진다(금 간 단계 없음).
+# 암반·폭탄은 부수지 못하고 발사체를 막는다. 떨어지는 블록(loose)에 맞으면 그 블록이 통째로 부서진다.
+# 쿨타임은 냥이가 움직일 수 있을 때만 흐른다(턴 규칙 블록 차례·일시정지·임팩트 프레임엔 멎는다).
+
+
+## 지금 쓸 수 있는가 (버튼 표시용).
+func weapon_ready() -> bool:
+	return weapon_id != "" and weapon_cd <= 0.0
+
+
+## 쿨타임 남은 몫 0~1 (0 = 준비됨).
+func weapon_cd_frac() -> float:
+	return clampf(weapon_cd / Weapons.COOLDOWN, 0.0, 1.0)
+
+
+func _weapon_frozen() -> bool:
+	return block_turn() and not aim
+
+
+func _weapon_step(delta: float) -> void:
+	if weapon_id == "" or player == null:
+		return
+	if not _weapon_frozen():
+		weapon_cd = maxf(weapon_cd - delta, 0.0)
+	if not weapon_hits.is_empty():
+		var due: Array = []
+		for h: Array in weapon_hits:
+			h[0] = float(h[0]) - delta
+			if float(h[0]) <= 0.0:
+				due.append(h)
+		for h: Array in due:
+			weapon_hits.erase(h)
+			_weapon_land(h[1])
+		if weapon_hits.is_empty() and _wpn_dirty:
+			_wpn_dirty = false
+			if mode == Mode.ENDLESS:
+				_settle_grid()  # 무한: 블록을 깰 때와 같은 규칙 — 뜬 덩어리가 내려앉는다
+	if player.alive and not _weapon_frozen() and Input.is_action_just_pressed("skill"):
+		if not weapon_fire():
+			Sfx.play("error")  # 쿨타임 중 — 버튼의 남은 초가 같이 보인다
+
+
+## 스킬을 쓴다. 쿨타임 중이거나 무기가 없으면 거짓.
+func weapon_fire() -> bool:
+	if weapon_id == "" or weapon_cd > 0.0 or not playing or player == null or not player.alive:
+		return false
+	weapon_cd = Weapons.COOLDOWN
+	weapon_uses += 1
+	var o := player.position
+	var f := float(player.facing) if player.facing != 0 else 1.0
+	var lv := maxi(weapon_lv, 1)
+	match weapon_id:
+		"claw":
+			_weapon_burst(o, Weapons.stat("claw", "shots", lv), Weapons.stat("claw", "range", lv) * CELL)
+			Sfx.play("dash", 1.35)
+			shake(3.0)
+		"yarn":
+			var n := maxi(Weapons.stat("yarn", "rays", lv), 1)
+			var spread := float(Weapons.stat("yarn", "spread", lv))
+			for k in n:
+				var ang := deg_to_rad((float(k) / float(maxi(n - 1, 1)) - 0.5) * spread)
+				_weapon_ray(o, Vector2(sin(ang), -cos(ang)), Weapons.stat("yarn", "range", lv) * CELL, 1, 1)
+			Sfx.play("puff", 1.2)
+			shake(3.0)
+		"paw":
+			_weapon_paw(o, f, lv)
+			Sfx.play("impact", 1.1)
+			shake(5.0)
+	GameState.haptic(0.5, 0.12)
+	queue_redraw()
+	return true
+
+
+## 직선 하나를 따라가며 맞는 것을 고른다 — [[거리, 칸 또는 떨어지는 블록], ...] 와 멈춘 거리.
+## 암반·폭탄·벽·바닥에서 멈춘다.
+func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
+	dir = dir.normalized()
+	var step := CELL * 0.2
+	var d := Player.SIZE * 0.45
+	var hits: Array = []
+	var seen := {}
+	var stop := reach + Player.SIZE * 0.45
+	while d <= reach + Player.SIZE * 0.45:
+		var p := o + dir * d
+		if p.x < 0.0 or p.x >= COLS * CELL or p.y >= rows * CELL:
+			stop = d
+			break
+		var c := Vector2i(int(floor(p.x / CELL)), int(floor(p.y / CELL)))
+		var target: Variant = null
+		if grid.has(c) and not seen.has(c):
+			seen[c] = true
+			if anchor.has(c) or str(grid[c]) == BOMB:
+				stop = d
+				break  # 암반·폭탄은 막는다
+			target = c
+		elif not grid.has(c):
+			for e: Dictionary in loose:
+				if seen.has(e):
+					continue
+				if c in _loose_cells(e):
+					seen[e] = true
+					target = e
+					break
+		if target != null:
+			hits.append([d, target])
+			if hits.size() >= want:
+				stop = d
+				break
+		d += step
+	return [hits, stop]
+
+
+## 부채꼴 한 발: 블록 pierce 개까지.
+func _weapon_ray(o: Vector2, dir: Vector2, reach: float, pierce: int, code: int) -> void:
+	dir = dir.normalized()
+	var tr: Array = _weapon_trace(o, dir, reach, pierce)
+	for h: Array in tr[0]:
+		weapon_hits.append([float(h[0]) / Weapons.SHOT_SPEED, h[1]])
+	wfx.append([code, o + dir * Player.SIZE * 0.45, o + dir * float(tr[1]), 0.0])
+
+
+## 직선(총기): 냥이 위로 shots 발을 잇달아 쏜다. 한 발에 블록 1칸 — 다음 발은 그다음 칸을 맞힌다.
+func _weapon_burst(o: Vector2, shots: int, reach: float) -> void:
+	var up := Vector2(0.0, -1.0)
+	var tr: Array = _weapon_trace(o, up, reach, shots)
+	var hits: Array = tr[0]
+	var start := o + up * Player.SIZE * 0.45
+	for k in shots:
+		var delay := float(k) * Weapons.SHOT_GAP
+		var d := float(tr[1])
+		if k < hits.size():
+			d = float(hits[k][0])
+			weapon_hits.append([delay + d / Weapons.SHOT_SPEED, hits[k][1]])
+		wfx.append([0, start, o + up * d, -delay])  # 경과가 음수인 동안은 아직 안 나갔다
+
+
+## 근접: 바라보는 쪽에서 PAW_TILT 위를 가운데로 한 짧은 부채꼴 안을 모두.
+func _weapon_paw(o: Vector2, f: float, lv: int) -> void:
+	var r := Weapons.stat("paw", "reach", lv) / 10.0 * CELL
+	var arc := deg_to_rad(float(Weapons.stat("paw", "arc", lv)))
+	var t := deg_to_rad(Weapons.PAW_TILT)
+	var mid := Vector2(f * cos(t), -sin(t))
+	var inside := func(c: Vector2i) -> bool:
+		var v := _cell_rect(c).get_center() - o
+		if v.length() > r or v.length() < CELL * 0.3:
+			return false
+		return absf(mid.angle_to(v)) <= arc * 0.5 + 0.05
+	for c: Vector2i in grid.keys():
+		if inside.call(c):
+			weapon_hits.append([PAW_WINDUP, c])
+	for e: Dictionary in loose:
+		for c: Vector2i in _loose_cells(e):
+			if inside.call(c):
+				weapon_hits.append([PAW_WINDUP, e])
+				break
+	wfx.append([2, o, Vector2(f * r, rad_to_deg(arc)), 0.0])  # 끝점 자리에 [방향 × 반지름, 각도(도)]
+
+
+## 발사체가 닿았다.
+func _weapon_land(target: Variant) -> void:
+	if target is Vector2i:
+		var c: Vector2i = target
+		if not grid.has(c) or anchor.has(c) or str(grid[c]) == BOMB:
+			return
+		_break_fx_at(c, _cell_color(grid[c]))
+		break_fx.append([c, 0.0])
+		if ore.has(c):
+			_bank_ore(c, ORE_VALUE)  # 금은 제값
+		grid.erase(c)
+		cracked.erase(c)
+		ore.erase(c)
+		_add_score(BREAK_SCORE)
+		weapon_breaks += 1
+		_wpn_dirty = true
+		Sfx.play("break", 1.0 + randf() * 0.2)
+	elif target is Dictionary:
+		for i in loose.size():
+			if is_same(loose[i], target):
+				var e: Dictionary = loose[i]
+				var col: Color = Board.COLORS.get(e.t, Color.WHITE)
+				for c: Vector2i in _loose_cells(e):
+					_spawn_shards(_cell_rect(c).get_center(), col, 3, 1.3)
+					break_fx.append([c, 0.0])
+				loose.remove_at(i)
+				_add_score(BREAK_SCORE * 4)
+				weapon_breaks += 4
+				shake(4.0)
+				Sfx.play("break", 0.85)
+				break
+
+
+## 그림 하나가 사는 시간.
+func wfx_life(e: Array) -> float:
+	if int(e[0]) == 2:
+		return PAW_FX_TIME
+	return (e[1] as Vector2).distance_to(e[2]) / Weapons.SHOT_SPEED + WFX_HOLD
+
+
+func _draw_weapon_fx() -> void:
+	for e: Array in wfx:
+		var code := int(e[0])
+		var a: Vector2 = e[1]
+		var b: Vector2 = e[2]
+		var age := float(e[3])
+		if code == 2:
+			_draw_paw_fx(a, b, age)
+			continue
+		if age < 0.0:
+			continue  # 연사: 아직 안 나간 발
+		var travel := maxf(a.distance_to(b) / Weapons.SHOT_SPEED, 0.001)
+		var k2 := clampf(age / travel, 0.0, 1.0)
+		var head := a.lerp(b, k2)
+		var fade := 1.0 if age <= travel else 1.0 - (age - travel) / WFX_HOLD
+		var dir := (b - a).normalized() if a != b else Vector2.RIGHT
+		if code == 0:
+			var tail := a.lerp(head, 0.0 if k2 < 1.0 else clampf((age - travel) / WFX_HOLD, 0.0, 1.0))
+			draw_line(tail, head, Color(0.55, 0.95, 1.0, 0.55 * fade), CELL * 0.42)
+			draw_line(tail, head, Color(1.0, 1.0, 1.0, 0.8 * fade), CELL * 0.14)
+			var tex0 := UiKit.tex("wpn_shot_claw.png")
+			var s0 := CELL * 1.15
+			if tex0 != null:
+				draw_set_transform(head, dir.angle(), Vector2.ONE)
+				draw_texture_rect(tex0, Rect2(-Vector2(s0, s0) * 0.5, Vector2(s0, s0)), false, Color(1, 1, 1, fade))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			draw_line(a, head, Color(1.0, 0.75, 0.85, 0.6 * fade), 3.0)
+			var tex1 := UiKit.tex("wpn_shot_yarn.png")
+			var s1 := CELL * 0.72
+			if tex1 != null:
+				draw_set_transform(head, age * 14.0, Vector2.ONE)
+				draw_texture_rect(tex1, Rect2(-Vector2(s1, s1) * 0.5, Vector2(s1, s1)), false, Color(1, 1, 1, fade))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			else:
+				draw_circle(head, s1 * 0.4, Color(1.0, 0.6, 0.75, fade))
+
+
+## 근접 부채꼴: 휙 펼쳐지며 노랗게 빛나고, 끝 쪽에 발바닥 도장.
+func _draw_paw_fx(o: Vector2, spec: Vector2, age: float) -> void:
+	var k := clampf(age / PAW_FX_TIME, 0.0, 1.0)
+	var f := signf(spec.x) if spec.x != 0.0 else 1.0
+	var r := absf(spec.x)
+	var arc := deg_to_rad(spec.y)
+	var t := deg_to_rad(Weapons.PAW_TILT)
+	var mid := atan2(-sin(t), f * cos(t))
+	var sweep := 1.0 - pow(1.0 - minf(k / 0.35, 1.0), 3.0)
+	var alpha := 1.0 if k < 0.55 else 1.0 - (k - 0.55) / 0.45
+	var a0 := mid - arc * 0.5 * f
+	var a1 := a0 + arc * sweep * f
+	var pts := PackedVector2Array([o])
+	var n := 18
+	for i in n + 1:
+		var ang := lerpf(a0, a1, float(i) / float(n))
+		pts.append(o + Vector2(cos(ang), sin(ang)) * r)
+	draw_colored_polygon(pts, Color(1.0, 0.88, 0.45, 0.32 * alpha))
+	var rim := PackedVector2Array()
+	for i in range(1, pts.size()):
+		rim.append(pts[i])
+	draw_polyline(rim, Color(1.0, 1.0, 0.85, 0.9 * alpha), 6.0)
+	var tex := UiKit.tex("wpn_fx_paw.png")
+	var sz := CELL * (1.0 + 0.3 * sweep)
+	var at := o + Vector2(cos(lerpf(a0, a1, 0.5)), sin(lerpf(a0, a1, 0.5))) * r * 0.62
+	if tex != null:
+		draw_texture_rect(tex, Rect2(at - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, alpha))
+

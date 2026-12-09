@@ -325,6 +325,9 @@ var season: Dictionary = {}
 ## 클라우드 세이브 판 번호 — 올릴 때마다 1씩 오르고, 서버 쪽이 더 크면 서버가
 ## 이긴다(다른 기기에서 더 논 것). `Cloud` 참고. 서버를 안 쓰면 늘 0.
 var cloud_rev: int = 0
+## 냥이 무기 (2026-12-09 원더, docs/systems/weapons.md) — 뽑아서 모은 개수 {무기 id: n}와 장착한 무기 ("" = 맨손).
+var weapon_copies: Dictionary = {}
+var weapon_equipped: String = ""
 var copies: Dictionary = {}  # 뽑아서 모은 냥이 마리 수: {cat id: n} (free 냥이의 공짜 한 마리는 빼고)
 ## 선택 뽑기에 걸어 둔 냥이 id들 (최대 GACHA_PICK_SIZE) — 뽑기 화면에서 유지된다.
 var gacha_pick: Array = []
@@ -544,6 +547,8 @@ func reset_all() -> void:
 	weekly_claimed = 0
 	season = {}
 	copies = {}
+	weapon_copies = {}
+	weapon_equipped = ""
 	gacha_pick = []
 	gacha_can_pick = ""
 	cat_custom = {}
@@ -779,6 +784,73 @@ func add_copy(cat_id: String, save := true) -> void:
 	if save:
 		save_game()
 	EventBus.cat_collected.emit(cat_id, cat_copies(cat_id))
+
+
+# --- 냥이 무기 (docs/systems/weapons.md) ---------------------------------------
+
+const _WPN := preload("res://core/scripts/weapons.gd")
+
+
+## 무기 단계 1~5 (0 = 없음).
+func weapon_level(id: String) -> int:
+	return _WPN.level_of(int(weapon_copies.get(id, 0)))
+
+
+## 판에 들고 나갈 무기 — 장착했고 갖고 있으면 그 id, 아니면 "".
+func equipped_weapon() -> String:
+	return weapon_equipped if weapon_level(weapon_equipped) > 0 else ""
+
+
+## 한 번에 1개만 장착 (원더). "" = 해제. 없는 무기는 거절.
+func equip_weapon(id: String) -> bool:
+	if id != "" and weapon_level(id) <= 0:
+		return false
+	weapon_equipped = id
+	save_game()
+	return true
+
+
+## 무기 뽑기에 들어가는 무기 — 만렙이 아닌 것.
+func weapon_pool() -> Array[String]:
+	var out: Array[String] = []
+	for id in _WPN.IDS:
+		if weapon_level(id) < _WPN.LV_MAX:
+			out.append(id)
+	return out
+
+
+func weapon_capacity() -> int:
+	var left := 0
+	for id in weapon_pool():
+		left += _WPN.copies_max() - int(weapon_copies.get(id, 0))
+	return left
+
+
+## 무기를 n장 뽑는다 (골드). 반환 [{"id", "fresh", "lv_up", "lv"}], 못 사면 빈 배열.
+## 처음 얻은 무기는 맨손이면 바로 장착한다.
+func draw_weapons(n: int, free := false) -> Array:
+	n = mini(clampi(n, 1, _WPN.GACHA_BULK), weapon_capacity())
+	if n <= 0:
+		return []
+	var paid := 0 if free else _WPN.price(n)
+	if not spend_gold(paid):
+		return []
+	var out: Array = []
+	for i in n:
+		var pool := weapon_pool()
+		if pool.is_empty():
+			break
+		var id: String = pool[randi() % pool.size()]
+		var before := weapon_level(id)
+		weapon_copies[id] = int(weapon_copies.get(id, 0)) + 1
+		var after := weapon_level(id)
+		out.append({"id": id, "fresh": before == 0, "lv_up": after > before and before > 0, "lv": after})
+		if before == 0 and equipped_weapon() == "":
+			weapon_equipped = id
+	if out.size() < n and not free:
+		gold += paid - _WPN.price(out.size())
+	save_game()
+	return out
 
 
 ## 필요 수가 2배가 되기 전(1·5·20·50) 저장을 지금 기준(1·10·40·100)으로 옮긴다 — 합류한 한 마리를 뺀
@@ -1537,6 +1609,8 @@ func save_dict() -> Dictionary:
 		"weekly_claimed": weekly_claimed,
 		"copies": copies,
 		"copies_v": COPIES_VERSION,
+		"weapon_copies": weapon_copies,
+		"weapon_equipped": weapon_equipped,
 		"gacha_pick": gacha_pick,
 		"gacha_can_pick": gacha_can_pick,
 		"cat_custom": cat_custom,
@@ -1640,6 +1714,15 @@ func load_game(path := save_path()) -> void:
 				copies = _copies_doubled(copies)
 		else:
 			copies = _copies_from_keycaps(data.get("keycaps", {}))
+		weapon_copies = {}
+		var wc: Variant = data.get("weapon_copies", {})
+		if wc is Dictionary:
+			for k in wc:
+				if str(k) in _WPN.IDS:
+					weapon_copies[str(k)] = clampi(int(wc[k]), 0, _WPN.copies_max())
+		weapon_equipped = str(data.get("weapon_equipped", ""))
+		if not weapon_equipped in _WPN.IDS:
+			weapon_equipped = ""
 		var picked: Variant = data.get("gacha_pick", [])
 		if picked is Array:
 			gacha_pick = []

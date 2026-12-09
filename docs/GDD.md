@@ -104,6 +104,8 @@
 
 `hard_drop`(Space)·`hold_piece`(C, Shift) 액션은 입력 맵에 남아 있으나 실제 보드는 쓰지 않는다.
 
+**냥이 무기 스킬 (2026-12-09, 모바일 규칙 판의 스테이지·무한)**: 장착한 무기를 들고 나온 판에서는 덱에 스킬 버튼(보라, 무기 그림)이 서고, 누르면 무기를 써서 블록을 부순다(발톱 빔 = 위로 직선 1~4발 · 털실 산탄 = 위쪽 부채꼴 2~5발 · 냥냥 펀치 = 앞 위 짧은 부채꼴, 단계마다 길고 넓게 — 원더 세부안). 냥이는 무기를 앞발에 겹쳐 들고 있다. 쿨타임 10초(원더). 키보드는 `skill`(C — `hold_piece` 와 같은 키지만 그쪽은 쓰지 않는다). 대전에는 없다(제안) → [systems/weapons.md](systems/weapons.md)
+
 **터치** (`core/scripts/touch_*.gd`, 세로 배치는 `mobile/ui/main_mobile.tscn`): 왼쪽 이동 패드(◀▶, 두 번 두드리면 대시), 오른쪽 점프(공중에서 다시 누르면 풍선 점프)·회전(시계)·낙하 버튼, ⏸ 버튼. **2026-12-09 휴대폰 판(세로·Play PC·대전)은 회전·낙하가 없다 — 덱은 패드·점프뿐, 유저는 냥이만 조작하고 블록은 무작위 열·방향(NEXT 에 그 방향으로 보임)에서 기다림 없이 바로 떨어지고, 앞 블록이 닿기 전에도 생성 간격(2.0초 → 플레이할수록 짧아져 0.8초)마다 다음 블록이 나온다 — 블록 차례가 없다([systems/no_spin.md](systems/no_spin.md)).** 모바일 빌드는 항상, 그 외는 터치스크린이 있을 때만 표시. **조작은 기본 버튼 하나만 쓴다(2026-12-08)** — 시제품 1~4안은 코드만 남기고 고르기를 숨겼다([systems/touch_gesture.md](systems/touch_gesture.md)). 설정 > 버튼 배치(또는 일시정지 메뉴)에서 버튼 네 개의 위치·크기(70~140%)를 바꾼다 — [systems/touch_layout.md](systems/touch_layout.md).
 
 ### 3.3 점수
@@ -434,6 +436,10 @@ en·ko 외 11개 언어는 선택 목록에는 있으나 CSV에 번역 열이 �
 
 회사 로고 스플래시의 소리는 `addons/wonderwheel_splash/`가 따로 가진다.
 
+### 4.14 냥이 무기 (2026-12-09)
+
+무기 3종(발톱 빔 · 털실 산탄 · 냥냥 펀치)을 **무기 뽑기**(골드 1회 100 · 10회 900, 만렙 아닌 무기끼리 균등 — 제안)로 얻고, 같은 무기가 또 나오면 저절로 Lv1→Lv4(단계마다 1·4·10·25개 — 제안). 한 번에 하나만 장착(원더). 무기가 없으면 맨손(스킬 버튼 없음). 저장 `GameState.weapon_copies`·`weapon_equipped`. 화면은 플레이 탭 `무기` 알약 → 무기 화면(`mobile/ui/weapon_panel.gd`). 수치·연출·리플레이·결정 대기 목록 → [systems/weapons.md](systems/weapons.md)
+
 ---
 
 ## 5. 콘텐츠 목록
@@ -720,6 +726,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 간편 규칙 (모바일 A안: 자동 낙하·머리 받기) | [`systems/simple_rules.md`](systems/simple_rules.md) | 작성 |
 | 냥이 조준 규칙 (모바일 시험 타입: 냥이가 조준점) | [`systems/aim_rules.md`](systems/aim_rules.md) | 작성 |
 | 냥이 공중 동작 (모바일: 벽 붙기·벽 점프·이단 점프) | [`systems/air_moves.md`](systems/air_moves.md) | 작성 |
+| 냥이 무기 (스킬로 블록 부수기 · 무기 뽑기·단계·장착, 2026-12-09) | [`systems/weapons.md`](systems/weapons.md) | 작성 (수치·뽑기 값은 제안, 원더 결정 대기) |
 | UI·화면 흐름 | `systems/ui_flow.md` | 미작성 |
 | 캐릭터 50종 (현행 로스터·능력치) | `content/characters.md` | 미작성 (10종 new_cats_10.md, 34종 content/drive_cats.md, 전체 표는 §5.1) |
 | 파츠 카탈로그·히든 파츠 가격 | `content/parts.md` | 미작성 |

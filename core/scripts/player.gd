@@ -4,6 +4,8 @@ extends Node2D
 ## wall jump, balloon float (jump again in the air), fast fall. Custom AABB physics against the EscapeBoard grid.
 
 const CatArt := preload("res://core/scripts/cat_art.gd")
+const UiKit := preload("res://core/scripts/ui_kit.gd")
+const Weapons := preload("res://core/scripts/weapons.gd")
 
 const SIZE := 50.0
 const SQUASH_TIME := 0.12
@@ -644,6 +646,8 @@ func _draw() -> void:
 	paint_cat(self, Vector2.ZERO, SIZE, look, alive, mouth_open, skin)
 	if puff > 0.0:
 		_draw_balloon_shine(half, inflate)
+	if alive:
+		_draw_held_weapon(half)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if alive and gauge_show > 0.0 and not board.fever_on():
 		_draw_float_gauge(half)
@@ -760,4 +764,34 @@ static func paint_sparkle(ci: CanvasItem, at: Vector2, r: float, col: Color) -> 
 static func paint_cat(ci: CanvasItem, center: Vector2, s: float, look := 0.0,
 		cat_alive := true, mouth_open := false, skin: Dictionary = {}) -> void:
 	CatArt.paint(ci, center, s, look, cat_alive, mouth_open, skin)
+
+
+## 냥이 무기 (2026-12-09 원더 "무기는 캐릭터 위에 겹쳐서 파지해도 좋아"): 바라보는 쪽 앞발 자리에
+## 무기 그림을 겹쳐 든다. 스킬을 쓴 직후 잠깐 위로 치켜든다(근접은 앞으로 휘두른다).
+const HELD_SIZE := 0.82  # 몸 크기 대비
+const HELD_KICK := 0.28  # 쏜 뒤 치켜드는 시간 (초)
+func _draw_held_weapon(half: float) -> void:
+	if board == null or board.held_weapon == "":
+		return
+	var tex: Texture2D = UiKit.tex(Weapons.ICON.get(board.held_weapon, ""))
+	if tex == null:
+		return
+	var f := float(facing) if facing != 0 else 1.0
+	var kick := 0.0
+	for e: Array in board.wfx:
+		var age := float(e[3])
+		if age >= 0.0 and age < HELD_KICK:
+			kick = maxf(kick, 1.0 - age / HELD_KICK)
+	var sz := SIZE * HELD_SIZE
+	var at := Vector2(f * half * 0.78, half * 0.22)
+	var rot := -0.35 * f
+	if board.held_weapon == "paw":
+		rot += 0.9 * f * kick
+		at.x += f * half * 0.25 * kick
+	else:
+		rot -= 0.9 * f * kick  # 총기: 총구를 위로
+		at.y -= half * 0.35 * kick
+	draw_set_transform(at, rot, Vector2(-1.0 if f < 0.0 else 1.0, 1.0))
+	draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

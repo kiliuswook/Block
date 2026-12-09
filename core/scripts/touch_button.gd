@@ -20,13 +20,19 @@ const MOUSE := -100  # 마우스 왼쪽 버튼 (세로 화면만 — PC에서 �
 @export var action := ""
 @export var label := ""  # 버튼 역할의 번역 키 — 2026-12-04부터 화면에 그리지 않는다(아이콘만, SHOW_LABEL)
 @export var font_size := 26
-@export_enum("none", "jump", "rotate", "drop", "pause", "title") var icon := "none"
+@export_enum("none", "jump", "rotate", "drop", "pause", "title", "skill") var icon := "none"
 @export var accent: Color = Color("ffffff")  # 버튼 얼굴색
 @export var deep: Color = Color("c9c6d0")  # 아래 베벨색
 @export var round := true  # 원형 (false = 둥근 사각)
 ## 옆에서 미끄러져 들어온 손가락도 누르는가. 이동 패드는 그래야 자연스럽지만
 ## 액션 버튼은 엄지가 흘러 옆 버튼을 잘못 누르는 일이 잦아 기본은 끈다.
 @export var slide_in := false
+
+## 무기 스킬 버튼 (2026-12-09, docs/systems/weapons.md) — 그림 이름 · 쿨타임(0~1 남은 몫, 남은 초)
+var art := ""
+var cool := 0.0
+var cool_left := 0.0
+var _t_ready := 9.0  # 쿨타임이 끝난 뒤 지난 시간 — 다 차면 한 번 튄다
 
 var touch_index := -1
 var _t_press := 9.0  # 누른 뒤 지난 시간 (초)
@@ -114,11 +120,18 @@ func _send(pressed: bool) -> void:
 	Input.parse_input_event(ev)
 
 
+## 스킬이 다 찼다 — 버튼이 한 번 튀어 오른다.
+func ready_pop() -> void:
+	_t_ready = 0.0
+	set_process(true)
+
+
 func _process(delta: float) -> void:
 	_t_press += delta
 	_t_release += delta
+	_t_ready += delta
 	var busy := _fx.step(delta)
-	if not busy and _t_press > TouchFx.SPRING_TIME and _t_release > TouchFx.SPRING_TIME:
+	if not busy and _t_press > TouchFx.SPRING_TIME and _t_release > TouchFx.SPRING_TIME 			and _t_ready > TouchFx.SPRING_TIME:
 		set_process(false)
 	queue_redraw()
 
@@ -127,7 +140,7 @@ func _process(delta: float) -> void:
 ## 떼면 위로 쭉 늘었다 돌아온다.
 func _squash() -> Vector2:
 	var p := TouchFx.spring(_t_press)
-	var q := TouchFx.spring(_t_release)
+	var q := TouchFx.spring(_t_release) + TouchFx.spring(_t_ready) * 1.6
 	return Vector2(1.0 + PRESS_SQUASH.x * p - RELEASE_POP.x * q,
 			1.0 - PRESS_SQUASH.y * p + RELEASE_POP.y * q)
 
@@ -158,6 +171,7 @@ func _draw() -> void:
 		else:
 			UiKit.draw_jelly(self, "btn_white", jr, false, minf(jr.size.x, jr.size.y) * 0.4, 0.0, mod)
 		_draw_icon(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y))
+		_draw_cool(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y) / 2.0)
 		_end_fx(jr.get_center(), minf(body.size.x, body.size.y) / 2.0)
 		return
 	# 아래 두께 → 얼굴 → 잉크 외곽선. 눌리면 두께가 접히며 얼굴이 내려앉는다.
@@ -167,7 +181,29 @@ func _draw() -> void:
 	_shape(body.position + Vector2(0.0, lift), body.size, face, true)
 	_shape(body.position + Vector2(0.0, lift), body.size, UiKit.INK, false)
 	_draw_icon(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y))
+	_draw_cool(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y) / 2.0)
 	_end_fx(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y) / 2.0)
+
+
+## 쿨타임 덮개 — 남은 몫만큼 어두운 부채꼴(12시부터 시계 방향으로 걷힌다) + 남은 초.
+func _draw_cool(c: Vector2, r: float) -> void:
+	if cool <= 0.0:
+		return
+	var a0 := -PI / 2.0
+	var a1 := a0 + TAU * clampf(cool, 0.0, 1.0)
+	var pts := PackedVector2Array([c])
+	var n := maxi(int(48.0 * cool), 3)
+	for i in n + 1:
+		var a := lerpf(a0, a1, float(i) / n)
+		pts.append(c + Vector2(cos(a), sin(a)) * (r - 2.0))
+	draw_colored_polygon(pts, Color(0.08, 0.06, 0.12, 0.55))
+	var txt := str(int(ceil(cool_left)))
+	var fs := int(r * 0.75)
+	var font := UiKit.font_extra()
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var at := c + Vector2(-tw.x / 2.0, fs * 0.36)
+	draw_string_outline(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 10, UiKit.INK)
+	draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.WHITE)
 
 
 func _begin_squash() -> void:
@@ -226,11 +262,18 @@ func _draw_icon(c: Vector2, d: float) -> void:
 			var e := clampf(_t_press / 0.32, 0.0, 1.0)
 			var ang := TAU * (1.0 - pow(1.0 - e, 3.0)) if _t_press < 0.32 else 0.0
 			draw_set_transform_matrix(_xf * Transform2D(ang, ic) * Transform2D(0.0, -ic))
+	if icon == "skill":  # 무기 그림 (wpn_<id>.png) — 들고 나온 무기가 곧 아이콘
+		var wt := UiKit.tex(art) if art != "" else null
+		if wt != null:
+			var ww := s * 2.4
+			draw_texture_rect(wt, Rect2(ic - Vector2(ww, ww) / 2.0, Vector2(ww, ww)), false)
+		draw_set_transform_matrix(_xf)
+		return
 	# 그림 아이콘 (힉스필드, 2026-12-06 원더 "코드로 그린 것은 아트로") — 없으면 아래 도형.
-	var art := UiKit.tex("art_%s.png" % icon) if icon in ["jump", "rotate", "drop"] else null
-	if art != null:
+	var art_tex := UiKit.tex("art_%s.png" % icon) if icon in ["jump", "rotate", "drop"] else null
+	if art_tex != null:
 		var aw := s * 2.1
-		draw_texture_rect(art, Rect2(ic - Vector2(aw, aw) / 2.0, Vector2(aw, aw)), false)
+		draw_texture_rect(art_tex, Rect2(ic - Vector2(aw, aw) / 2.0, Vector2(aw, aw)), false)
 		draw_set_transform_matrix(_xf)
 		return
 	match icon:

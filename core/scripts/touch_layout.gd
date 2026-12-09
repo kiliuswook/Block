@@ -9,18 +9,21 @@ extends RefCounted
 
 const DESIGN := Vector2(1080.0, 1920.0)  # main.gd PORTRAIT_DESIGN
 const DECK_H := 520.0  # main.gd PORTRAIT_DECK_H — 버튼이 설 수 있는 높이 (안전 여백 위)
-const NODES := ["MovePad", "RotateButton", "DropButton", "JumpButton"]
+const NODES := ["MovePad", "RotateButton", "DropButton", "JumpButton", "SkillButton"]
 ## 기본 버튼 방식의 설계 좌표 [x, y, 폭, 높이] — MovePad는 왼쪽, 나머지는 오른쪽 끝에 붙는다.
 const DEFAULT := {
 	"MovePad": [40, 1620, 480, 220],
 	"RotateButton": [625, 1425, 190, 190],
 	"DropButton": [545, 1655, 190, 190],
 	"JumpButton": [790, 1595, 250, 250],
+	"SkillButton": [590, 1440, 180, 180],  # 무기 스킬 (2026-12-09, docs/systems/weapons.md) — 점프 왼쪽 위
 }
+## 회전·낙하 버튼이 있는 판에서는 그 자리가 차 있어 스킬을 점프 바로 위로 올린다.
+const DEFAULT_SPIN := {"SkillButton": [835, 1405, 170, 170]}
 ## 편집 화면에 서는 버튼 — 회전·내리기 없음(GameState.no_spin_rules)이면 이동 패드·점프 둘뿐이다.
 static func nodes() -> Array:
 	if GameState.no_spin_rules:
-		return ["MovePad", "JumpButton"]
+		return ["MovePad", "JumpButton", "SkillButton"]
 	return NODES
 
 
@@ -34,8 +37,14 @@ static func deck_rect(vp: Vector2, safe: Vector2) -> Rect2:
 	return Rect2(0.0, vp.y - safe.y - DECK_H, vp.x, DECK_H)
 
 
+static func _def(node: String) -> Array:
+	if not GameState.no_spin_rules and DEFAULT_SPIN.has(node):
+		return DEFAULT_SPIN[node]
+	return DEFAULT[node]
+
+
 static func default_rect(node: String, vp: Vector2, safe: Vector2) -> Rect2:
-	var r: Array = DEFAULT[node]
+	var r: Array = _def(node)
 	var dx := 0.0 if node == "MovePad" else vp.x - DESIGN.x
 	var dy := vp.y - safe.y - DESIGN.y
 	return Rect2(float(r[0]) + dx, float(r[1]) + dy, float(r[2]), float(r[3]))

@@ -8,6 +8,7 @@ extends "res://core/scripts/title.gd"
 const BootScript := preload("res://core/scripts/boot.gd")
 ## 업적 화면은 모바일에만 있다 — 스팀은 오버레이가 그 일을 한다.
 const ACHV_PANEL := preload("res://mobile/ui/achievements_panel.gd")
+const WEAPON_PANEL := preload("res://mobile/ui/weapon_panel.gd")  # 냥이 무기 (docs/systems/weapons.md)
 const RANK_BOARD := preload("res://mobile/ui/rank_board.gd")
 const PROFILE_POPUP := preload("res://mobile/ui/profile_popup.gd")
 const SHOP_PAGE := preload("res://mobile/ui/shop_page.gd")
@@ -16,6 +17,9 @@ const LOBBY_TABS := preload("res://mobile/ui/lobby_tabs.gd")
 const LOBBY_RAIL := preload("res://mobile/ui/lobby_rail.gd")
 
 var _achv: Control
+var _wpn: Control  # 무기 화면
+var _wpn_btn: Button
+var _wpn_face: Control
 var _rank_board: Control  # 세로 랭킹 팝업 본문 (rank_board.gd)
 var _profile: Control  # 프로필 팝업 (profile_popup.gd) — 위 바 프로필 카드 · 랭킹 줄 (docs/systems/profile.md)
 var _profile_back := false  # 프로필의 '이름 바꾸기'로 닉네임 창을 열었다 — 닫히면 프로필로 돌아온다
@@ -92,6 +96,10 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(func() -> void: _resize_wait = RESIZE_HOLD)
 	_achv = ACHV_PANEL.new()
 	$UI.add_child(_achv)
+	_wpn = WEAPON_PANEL.new()
+	$UI.add_child(_wpn)
+	if _wpn_btn != null:  # 알약은 super()(_build_menu)에서 먼저 섰다 — 닫히면 장착 그림을 다시 그린다
+		_wpn.closed.connect(func() -> void: _wpn_face.queue_redraw())
 	_shop = SHOP_PAGE.new()
 	if _lobby:
 		_build_lobby()
@@ -172,6 +180,8 @@ func _process(delta: float) -> void:
 		page = "settings"
 	elif _achv.visible:
 		page = "achv"
+	elif _wpn.visible:
+		page = "wpn"
 	elif _modes.visible:
 		page = "modes"
 	elif not _lobby:
@@ -254,6 +264,8 @@ func _restore() -> void:
 			_settings.open()
 		"achv":
 			_open_achv()
+		"wpn":
+			_open_wpn()
 		"shop":
 			_shop.open()
 		"gacha":
@@ -291,6 +303,11 @@ func _on_plus(kind: String) -> void:
 
 func extra_page_open() -> bool:
 	return not _lobby and _shop != null and _shop.visible
+
+
+func _open_wpn() -> void:
+	$UI.move_child(_wpn, -1)  # 메뉴 위로
+	_wpn.open()
 
 
 func _open_achv() -> void:
@@ -816,6 +833,32 @@ func _build_corner_buttons() -> void:
 		_open_achv())
 	$UI.add_child(_achv_btn)
 	_menu_nodes.append(_achv_btn)
+	# 무기 알약 (2026-12-09) — 업적 알약 오른쪽. 장착한 무기 그림 + `무기`.
+	_wpn_btn = Button.new()
+	_wpn_btn.name = "WeaponPill"
+	_wpn_btn.size = Vector2(200.0, 72.0)
+	_wpn_btn.position = Vector2(52.0 + 220.0 + 16.0, _lobby_top() + PILL_GAP)
+	_wpn_btn.focus_mode = Control.FOCUS_NONE
+	UiKit.style_button(_wpn_btn, UiKit.YELLOW if UiKit.jelly_on() else UiKit.WHITE, UiKit.BLUE_DEEP,
+			UiKit.TEXT, 30, 36, true, 4, 6)
+	var wface := Control.new()
+	wface.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wface.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wface.draw.connect(func() -> void:
+		var dy := 4.0 if _wpn_btn.is_pressed() else 0.0
+		var wid := GameState.equipped_weapon()
+		UiKit.draw_tex(wface, "wpn_%s.png" % (wid if wid != "" else "claw"), Rect2(12.0, 6.0 + dy, 60.0, 60.0),
+				Color.WHITE if wid != "" else Color(1, 1, 1, 0.45))
+		UiKit.text(wface, tr("WPN_TITLE"), Vector2(80.0, 47.0 + dy), 30, UiKit.TEXT, true, 0, _wpn_btn.size.x - 94.0))
+	_wpn_btn.add_child(wface)
+	_wpn_face = wface
+	_wpn_btn.button_down.connect(wface.queue_redraw)
+	_wpn_btn.button_up.connect(wface.queue_redraw)
+	_wpn_btn.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_open_wpn())
+	$UI.add_child(_wpn_btn)
+	_menu_nodes.append(_wpn_btn)
 
 
 # --- 로비 짓기 ----------------------------------------------------------------------
@@ -860,7 +903,7 @@ func _build_lobby() -> void:
 	bg.draw.connect(func() -> void: UiKit.paint_backdrop(bg, Vector2(vw, vh), 0, true))
 	play.add_child(bg)
 	_flow_bgs.append(bg)
-	for n: Control in [_stage_cat, _seat_btn, _play_btn, _endless_btn, _achv_btn]:
+	for n: Control in [_stage_cat, _seat_btn, _play_btn, _endless_btn, _achv_btn, _wpn_btn]:
 		_reparent(n, play)
 	for n: Control in _rank_btns:
 		_reparent(n, play)
@@ -959,6 +1002,8 @@ func _lobby_goto(i: int, animate := true) -> void:
 			_settings.close()
 		if _achv != null and _achv.visible:
 			_achv.close()
+		if _wpn != null and _wpn.visible:
+			_wpn.close()
 		if _modes != null and _modes.visible:
 			_modes.visible = false
 	_pager.goto(i, animate)
@@ -989,6 +1034,7 @@ func _on_lobby_page(i: int) -> void:
 ## 로비 위를 다른 화면이 덮고 있나 — 그동안 넘기기·탭 바를 멈춘다.
 func _covering_page() -> bool:
 	if _splash or _settings_open() or (_achv != null and _achv.visible) \
+			or (_wpn != null and _wpn.visible) \
 			or (_matching != null and _matching.visible) \
 			or (_modes != null and _modes.visible) or (_dev != null and _dev.visible) \
 			or (_replay_viewer != null and _replay_viewer.visible):
@@ -1004,7 +1050,7 @@ func _covering_page() -> bool:
 func _tick_lobby() -> void:
 	if _pager == null:
 		return
-	var full := _splash or _settings_open() or _achv.visible or _modes.visible
+	var full := _splash or _settings_open() or _achv.visible or _wpn.visible or _modes.visible
 	_pager.visible = not full or (_modes.visible and not _splash)
 	_topbar.visible = not full
 	_tabs.visible = not full
@@ -1033,7 +1079,7 @@ func _sync_hud() -> void:
 	if not _lobby or _user_hud == null or not _user_hud.visible:
 		return
 	if _user_hud.header != "lv_only":
-		_user_hud.header = "page" if _achv != null and _achv.visible else "menu"
+		_user_hud.header = "page" if (_achv != null and _achv.visible) or (_wpn != null and _wpn.visible) else "menu"
 
 
 # --- 페이지 열기·닫기 (core 흐름을 탭 이동으로) --------------------------------------
@@ -1216,6 +1262,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _achv.visible:
 		if esc:
 			_achv.close()
+		return
+	if _wpn.visible:
+		if esc:
+			_wpn.close()
 		return
 	for n: Control in [_quit_pop, _ranks, _feature_ask, _modes]:
 		if n != null and n.visible:

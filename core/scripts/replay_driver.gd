@@ -301,6 +301,7 @@ func seek(i: int) -> void:
 	b.booms.clear()
 	b.bomb_drops.clear()
 	b.bomb_fuse.clear()
+	b.wfx.clear()
 	b.floor_pop_age = EscapeBoard.BANNER_TIME
 	_ev_i = 0
 	_fx_i = 0

@@ -19,6 +19,7 @@ const REVIVE_PROMPT := preload("res://core/scripts/revive_prompt.gd")
 const REPLAY_DRIVER := preload("res://core/scripts/replay_driver.gd")
 const REPLAY_BAR := preload("res://core/scripts/replay_bar.gd")
 const RunSuspend := preload("res://core/scripts/run_suspend.gd")
+const Weapons := preload("res://core/scripts/weapons.gd")
 ## 계기판 카드(타이틀과 같은 흰 카드): 열의 폭과 카드가 그 둘레에 두는 여백.
 const HUD_COL_W := 305.0
 const HUD_CARD_PAD := Vector2(25.0, 24.0)
@@ -68,6 +69,8 @@ var _deck_h := PORTRAIT_DECK_H
 var _laid_vp := Vector2.ZERO
 var _backdrop: Control
 var _gesture: Control  # 조작 1~4안의 터치 판 (세로 + 설정에서 골랐을 때만)
+var _skill_btn: Control  # 무기 스킬 버튼 (docs/systems/weapons.md) — 덱에 코드로 붙인다
+var _skill_cool_seen := -1.0
 var _touch_applied := -1  # 지금 덱에 깔린 조작 방식 (GameState.TOUCH_*)
 var _skip_btn: Button
 var _big_fs := 0  # 세로 큰 숫자의 기본 글자 크기 (0 = 가로 화면)
@@ -229,6 +232,8 @@ func _ready() -> void:
 		board.clear_floors = bool(rules.get("clear_floors", board.clear_floors))
 		board.bombs = bool(rules.get("bombs", false))  # 예전 기록에는 폭탄이 없다
 		board.no_spin = bool(rules.get("no_spin", false))  # 예전 기록은 회전이 있던 판
+		board.weapons = false  # 리플레이는 기록된 그림(wfx)만 다시 튼다 — 스킬 버튼 없음
+		board.held_weapon = str(rules.get("weapon", ""))  # 냥이가 든 무기 그림은 그대로 보인다
 	_layout_portrait()  # 세로는 우물 배율까지 여기서 정한다 — 판을 열기 전에
 	_laid_vp = get_viewport_rect().size
 	get_viewport().size_changed.connect(_on_viewport_resized)
@@ -271,6 +276,7 @@ func _rules_now() -> Dictionary:
 		"clear_floors": phone,  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
 		"no_spin": GameState.no_spin_rules and phone,  # 회전·내리기 없음, 블록은 무작위 회전으로 나온다 (2026-12-09, docs/systems/no_spin.md)
 		"bombs": phone,  # 모바일 무한: 폭탄 방해 요소 (2026-12-08, 무한 고유 — docs/systems/endless_bomb.md)
+		"weapons": phone,  # 냥이 무기 스킬 (2026-12-09, 스테이지·무한 공통 — 대전은 battle_main 이 끈다, docs/systems/weapons.md)
 	}
 
 
@@ -1263,6 +1269,7 @@ var _touch_dy := 0.0
 
 
 func _process(_delta: float) -> void:
+	_update_skill_button()
 	if not board.turn:
 		return
 	var phase := 1 if board.block_turn() else 0
@@ -1363,6 +1370,7 @@ func _layout_touch(dy: float) -> void:
 		# 2안의 패드는 그리기만 한다 — 입력은 터치 판이 받는다.
 		c.set_process_input(on and not (path == "MovePad" and scheme == GameState.TOUCH_PAD))
 	_touch_applied = scheme
+	_layout_skill()
 	if scheme != GameState.TOUCH_BUTTONS and _gesture == null:
 		_gesture = TOUCH_GESTURE.new()
 		_gesture.name = "GesturePad"
@@ -1404,6 +1412,49 @@ func _layout_touch(dy: float) -> void:
 		over.append(_skip_btn)
 	_gesture.blockers = over
 	_gesture.queue_redraw()
+
+
+# --- 무기 스킬 버튼 (2026-12-09, docs/systems/weapons.md) ----------------------
+
+
+## 스킬 버튼 — 무기를 들고 나온 판(모바일 세로)에서만 덱에 선다. 자리는 버튼 배치(TouchLayout "SkillButton").
+func _layout_skill() -> void:
+	var touch := $TouchControls
+	if _skill_btn == null:
+		_skill_btn = TouchButton.new()
+		_skill_btn.name = "SkillButton"
+		_skill_btn.action = "skill"
+		_skill_btn.label = "TOUCH_SKILL"
+		_skill_btn.icon = "skill"
+		_skill_btn.accent = Color("b98cf0")
+		_skill_btn.deep = Color("8a5cc8")
+		touch.add_child(_skill_btn)
+	var on: bool = board.weapons and board.weapon_id != "" and not replaying and not ScreenFit.landscape
+	_skill_btn.visible = on
+	_skill_btn.set_process_input(on)
+	if not on:
+		return
+	_skill_btn.set("art", Weapons.ICON.get(board.weapon_id, ""))
+	var rc := TouchLayout.rect_of("SkillButton", get_viewport_rect().size, _safe, GameState.touch_layout)
+	_skill_btn.position = rc.position
+	_skill_btn.size = rc.size
+	_skill_btn.queue_redraw()
+
+
+## 쿨타임을 버튼에 그린다 — 다 차면 한 번 튄다.
+func _update_skill_button() -> void:
+	if _skill_btn == null or not _skill_btn.visible:
+		return
+	var left: float = board.weapon_cd
+	if is_equal_approx(left, _skill_cool_seen):
+		return
+	var was := _skill_cool_seen
+	_skill_cool_seen = left
+	_skill_btn.set("cool", board.weapon_cd_frac())
+	_skill_btn.set("cool_left", left)
+	if was > 0.0 and left <= 0.0:
+		_skill_btn.call("ready_pop")
+	_skill_btn.queue_redraw()
 
 
 ## PC용 Google Play Games 가로: 키보드·마우스로 하므로 터치 덱·패드·버튼을 모두 끄고 ⏸ 하나만

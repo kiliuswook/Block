@@ -92,11 +92,19 @@ func _start_online(info: Dictionary) -> void:
 	online.begin(battle, info, sig)
 
 
+## 대전에는 무기가 없다 (제안, 2026-12-09) — 무기 레벨이 승패를 가르지 않게, 판정(battle_verify)도 그대로.
+func _rules_now() -> Dictionary:
+	var r := super()
+	r["weapons"] = false
+	return r
+
+
 ## 판을 열기 전 main.gd 가 부른다: 대전은 늘 턴 규칙 + 대전 배치.
 func _layout_portrait() -> void:
 	board.turn = true
 	board.simple = true
 	board.no_float = true
+	board.weapons = false  # docs/systems/weapons.md 6절
 	board.air_moves = true  # 벽 붙기·벽 점프·이단 점프 — 휴대폰 판과 같다 (docs/systems/air_moves.md)
 	board.no_spin = GameState.no_spin_rules  # 회전·내리기 없음 — 휴대폰 판과 같다 (docs/systems/no_spin.md)
 	super()

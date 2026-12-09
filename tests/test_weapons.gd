@@ -1,0 +1,223 @@
+extends Node
+## 냥이 무기 회귀 테스트 — docs/systems/weapons.md
+## 실행: godot --headless --path . res://tests/test_weapons.tscn → ALL TESTS PASSED
+
+const Weapons := preload("res://core/scripts/weapons.gd")
+const RunSuspend := preload("res://core/scripts/run_suspend.gd")
+const TouchLayout := preload("res://core/scripts/touch_layout.gd")
+const DT := 1.0 / 60.0
+
+var failures := 0
+var board: Node2D
+var player: Node2D
+
+
+func _ready() -> void:
+	GameState.save_enabled = false
+	_test_tables()
+	_test_gacha()
+	_test_board(GameState.MODE_CLASSIC)
+	_test_board(GameState.MODE_ENDLESS)
+	_test_keys()
+	if failures == 0:
+		print("ALL TESTS PASSED")
+	else:
+		print("FAILED: %d" % failures)
+	get_tree().quit(failures)
+
+
+func _test_tables() -> void:
+	_check(Weapons.level_of(0) == 0 and Weapons.level_of(1) == 1 and Weapons.level_of(5) == 2
+			and Weapons.level_of(Weapons.copies_max()) == Weapons.LV_MAX and Weapons.LV_MAX == 4, "levels: 0/1/5/max=4")
+	_check(Weapons.progress(2) == [1, 4], "progress: 2 copies = 1/4 toward Lv2")
+	# 원더 세부안: 직선 1→4발 · 부채꼴 2→5발 · 근접 길이·각도 증가
+	_check(Weapons.stat("claw", "shots", 1) == 1 and Weapons.stat("claw", "shots", 4) == 4, "claw: 1 → 4 shots")
+	_check(Weapons.stat("yarn", "rays", 1) == 2 and Weapons.stat("yarn", "rays", 4) == 5, "yarn: 2 → 5 shots")
+	var grows := true
+	for lv in range(2, Weapons.LV_MAX + 1):
+		grows = grows and Weapons.stat("paw", "reach", lv) > Weapons.stat("paw", "reach", lv - 1) 				and Weapons.stat("paw", "arc", lv) > Weapons.stat("paw", "arc", lv - 1)
+	_check(grows, "paw: reach and arc grow every level")
+	_check(Weapons.price(1) == Weapons.GACHA_PRICE and Weapons.price(10) == Weapons.GACHA_BULK_PRICE,
+			"price: 1 and 10")
+	_check(is_equal_approx(Weapons.COOLDOWN, 10.0), "cooldown: 10 s (원더)")
+
+
+func _test_gacha() -> void:
+	GameState.weapon_copies = {}
+	GameState.weapon_equipped = ""
+	GameState.gold = 50
+	_check(GameState.draw_weapons(1).is_empty() and GameState.gold == 50, "gacha: not enough gold")
+	GameState.gold = 100000
+	var got := GameState.draw_weapons(10)
+	_check(got.size() == 10 and GameState.gold == 100000 - Weapons.GACHA_BULK_PRICE, "gacha: 10 pulls charged")
+	_check(GameState.equipped_weapon() != "", "gacha: first weapon auto-equipped")
+	var fresh := 0
+	for g: Dictionary in got:
+		fresh += 1 if g.fresh else 0
+	var owned := 0
+	for id in Weapons.IDS:
+		owned += 1 if GameState.weapon_level(id) > 0 else 0
+	_check(fresh == owned, "gacha: one NEW per weapon obtained")
+	# 만렙은 빠진다
+	GameState.weapon_copies = {"claw": Weapons.copies_max(), "yarn": Weapons.copies_max(), "paw": Weapons.copies_max() - 2}
+	var g2 := GameState.draw_weapons(10)
+	_check(g2.size() == 2 and str(g2[0].id) == "paw", "gacha: only non-max weapons, stops at cap")
+	_check(GameState.weapon_capacity() == 0 and GameState.draw_weapons(1).is_empty(), "gacha: all max → no pull")
+	_check(GameState.equip_weapon("yarn") and GameState.equipped_weapon() == "yarn", "equip: one at a time")
+	GameState.weapon_copies = {"claw": 1}
+	_check(not GameState.equip_weapon("paw"), "equip: not owned refused")
+	var d := GameState.save_dict()
+	_check(d.has("weapon_copies") and d.has("weapon_equipped"), "save: weapon fields")
+
+
+func _new_board(mode: int, wid: String, lv: int) -> void:
+	if board != null:
+		board.queue_free()
+	GameState.mode = mode
+	GameState.weapon_copies = {}
+	if wid != "":
+		var n := 0
+		for i in lv:
+			n += Weapons.LV_COPIES[i]
+		GameState.weapon_copies[wid] = n
+	GameState.weapon_equipped = wid
+	board = load("res://core/scripts/escape_board.gd").new()
+	player = load("res://core/scripts/player.gd").new()
+	player.name = "Player"
+	board.add_child(player)
+	add_child(board)
+	board.weapons = true
+	board.start_game()
+	board.grid.clear()
+	board.ore.clear()
+	board.piece_type = ""
+	board.loose.clear()
+
+
+func _cat_at(c: Vector2i, facing: int) -> void:
+	player.position = Vector2((c.x + 0.5) * EscapeBoard.CELL, (c.y + 0.5) * EscapeBoard.CELL)
+	player.facing = facing
+
+
+## 냥이 위 칸들에 블록 — 옆 칸 암반에 붙여 둬서 무한에서도 내려앉지 않는다.
+func _stack(x: int, ys: Array) -> void:
+	var side := x + 1 if x + 1 < EscapeBoard.COLS else x - 1
+	for y: int in ys:
+		board.grid[Vector2i(x, y)] = "I"
+		board.grid[Vector2i(side, y)] = "I"
+		board.anchor[Vector2i(side, y)] = true
+
+
+func _run(sec: float) -> void:
+	for i in int(sec / DT):
+		board._weapon_step(DT)
+		board._age_fx(DT)
+
+
+func _test_board(mode: int) -> void:
+	var tag := "stage" if mode == GameState.MODE_CLASSIC else "endless"
+	var r: int = board.rows - 2 if board != null else 20
+	# 맨손 — 스킬 없음
+	_new_board(mode, "", 0)
+	r = board.rows - 1  # 맨 아래 줄 — 무한은 부순 뒤 뜬 칸이 내려앉는다
+	_check(board.weapon_id == "" and not board.weapon_fire(), tag + ": bare hands cannot fire")
+	# 직선 Lv1: 위로 한 발, 블록 1칸, 닿는 시각에 부서진다, 쿨타임 10초
+	_new_board(mode, "claw", 1)
+	_check(board.weapon_id == "claw" and board.weapon_lv == 1 and board.weapon_ready(), tag + ": claw ready at start")
+	_cat_at(Vector2i(4, r), 1)
+	_stack(4, [r - 2, r - 3])
+	board.grid[Vector2i(6, r)] = "I"  # 옆은 안 맞는다
+	_check(board.weapon_fire(), tag + ": claw fires")
+	_check(board.grid.has(Vector2i(4, r - 2)), tag + ": claw hit waits for travel")
+	_run(0.4)
+	_check(not board.grid.has(Vector2i(4, r - 2)) and board.grid.has(Vector2i(4, r - 3)) and board.grid.has(Vector2i(6, r)),
+			tag + ": claw Lv1 breaks 1 block straight up")
+	_check(not board.weapon_fire() and board.weapon_cd > 9.0, tag + ": cooldown blocks re-fire")
+	_run(Weapons.COOLDOWN)
+	_check(board.weapon_ready(), tag + ": ready after 10 s")
+	_check(board.wfx.size() == 0, tag + ": shot fx expired")
+	# 직선 Lv3: 3발이 잇달아 위로 3칸
+	_new_board(mode, "claw", 3)
+	_cat_at(Vector2i(4, r), 1)
+	_stack(4, [r - 2, r - 3, r - 4, r - 5])
+	board.weapon_fire()
+	_check(board.wfx.size() == 3, tag + ": claw Lv3 = 3 shots")
+	_run(0.8)
+	_check(board.weapon_breaks == 3 and board.grid.has(Vector2i(4, r - 5)), tag + ": claw Lv3 digs 3 cells up")
+	# 암반은 막는다
+	_new_board(mode, "claw", 4)
+	_cat_at(Vector2i(4, r), 1)
+	board.grid[Vector2i(4, r - 2)] = "I"
+	board.anchor[Vector2i(4, r - 2)] = true
+	_stack(4, [r - 3])
+	board.weapon_fire()
+	_run(0.8)
+	_check(board.grid.has(Vector2i(4, r - 2)) and board.grid.has(Vector2i(4, r - 3)), tag + ": bedrock stops the shot")
+	board.anchor.clear()
+	# 부채꼴 Lv1 = 2발, Lv4 = 5발 — 위쪽 한 줄에 발마다 1칸씩
+	for lv in [1, 4]:
+		_new_board(mode, "yarn", lv)
+		_cat_at(Vector2i(4, r), 1)
+		for x in EscapeBoard.COLS:
+			board.grid[Vector2i(x, r - 3)] = "O"
+			board.grid[Vector2i(x, r - 4)] = "O"
+			board.anchor[Vector2i(x, r - 4)] = true  # 위 줄은 암반 — 한 줄만 맞는다
+		var want := Weapons.stat("yarn", "rays", lv)
+		board.weapon_fire()
+		_check(board.wfx.size() == want, tag + ": yarn Lv%d = %d shots" % [lv, want])
+		_run(0.6)
+		_check(board.weapon_breaks == want, tag + ": yarn Lv%d breaks %d blocks (%d)" % [lv, want, board.weapon_breaks])
+		board.anchor.clear()
+	# 근접 Lv1: 바라보는 쪽 짧은 부채꼴 — 앞·앞 위는 맞고, 먼 칸·등 뒤는 안 맞는다
+	_new_board(mode, "paw", 1)
+	_cat_at(Vector2i(4, r), -1)
+	board.grid[Vector2i(3, r)] = "T"
+	_stack(3, [r - 1])
+	board.grid[Vector2i(1, r)] = "T"  # 3칸 앞은 밖
+	board.grid[Vector2i(5, r)] = "T"  # 등 뒤
+	var s0: int = board.run_score
+	board.weapon_fire()
+	_run(0.2)
+	_check(not board.grid.has(Vector2i(3, r)) and not board.grid.has(Vector2i(3, r - 1))
+			and board.grid.has(Vector2i(1, r)) and board.grid.has(Vector2i(5, r)), tag + ": paw arc in front only")
+	_check(board.run_score > s0 and board.weapon_breaks == 2, tag + ": breaks score")
+	# 근접 Lv4: 더 길고 넓다 — 3칸 앞·머리 위까지
+	_new_board(mode, "paw", 4)
+	_cat_at(Vector2i(5, r), -1)
+	board.grid[Vector2i(3, r)] = "T"
+	_stack(4, [r - 2])
+	board.weapon_fire()
+	_run(0.2)
+	_check(board.weapon_breaks == 2, tag + ": paw Lv4 reaches farther and wider (%d)" % board.weapon_breaks)
+	# 떨어지는 블록은 통째로
+	_new_board(mode, "claw", 1)
+	board.loose.append({"t": "O", "r": 0, "p": Vector2i(4, r - 5), "s": 0, "ft": 0.0, "lt": 0.0, "o": -1, "f0": 0.0})
+	var cells: Array = board._loose_cells(board.loose[0])
+	var cx: int = (cells[0] as Vector2i).x
+	_cat_at(Vector2i(cx, r), 1)
+	board.weapon_fire()
+	_run(0.5)
+	_check(board.loose.is_empty(), tag + ": falling piece shatters whole")
+	# 기록: 규칙에 무기가 남는다
+	var rules: Dictionary = board.rec_export().get("rules", {})
+	_check(bool(rules.get("weapons", false)) and str(rules.get("weapon", "")) == "claw", tag + ": replay rules carry weapon")
+
+
+func _test_keys() -> void:
+	_check("weapons" in RunSuspend.RULE_KEYS and "weapon_hits" in RunSuspend.BOARD_SKIP, "suspend: rule key + pending hits skipped")
+	_check("SkillButton" in TouchLayout.NODES and "SkillButton" in TouchLayout.nodes(), "layout: SkillButton editable")
+	var vp := Vector2(1080, 1920)
+	var sk := TouchLayout.rect_of("SkillButton", vp, Vector2.ZERO, {})
+	var jp := TouchLayout.rect_of("JumpButton", vp, Vector2.ZERO, {})
+	var mp := TouchLayout.rect_of("MovePad", vp, Vector2.ZERO, {})
+	_check(sk.get_center().distance_to(jp.get_center()) > (sk.size.x + jp.size.x) / 2.0 and not sk.intersects(mp),
+			"layout: default skill spot clear of jump and pad")
+	_check(InputMap.has_action("skill"), "input: skill action")
+
+
+func _check(ok: bool, what: String) -> void:
+	if ok:
+		print("  ok   ", what)
+	else:
+		failures += 1
+		print("  FAIL ", what)

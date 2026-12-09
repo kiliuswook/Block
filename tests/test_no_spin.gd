@@ -103,8 +103,9 @@ func _test_game(rules: int, endless: bool) -> void:
 
 
 func _test_editor_nodes() -> void:
-	_check("editor: pad + jump only (%s)" % str(TouchLayout.nodes()),
-			TouchLayout.nodes() == ["MovePad", "JumpButton"])
+	# 무기 스킬 버튼(2026-12-09, docs/systems/weapons.md)도 옮길 수 있다 — 회전·낙하만 없으면 된다
+	_check("editor: pad + jump (+ skill) only (%s)" % str(TouchLayout.nodes()),
+			TouchLayout.nodes() == ["MovePad", "JumpButton", "SkillButton"])
 
 
 ## 대전 AI: 나온 방향 그대로 놓고(돌리지 않는다), 제한 시간이 다 돼야 놓는다.
