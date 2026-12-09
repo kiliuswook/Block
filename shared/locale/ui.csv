@@ -688,3 +688,8 @@ COOP_OUT_PLACE,Out · #{rank},탈락 · {rank}위,[Ôüţ · #{rank} ———�
 COOP_LIVES,Revives {n},부활 {n},[Řéṽïṽéş {n} ————————]
 COOP_CARDS,{cat} cards +{n},{cat} 카드 +{n},[{cat} çàřðş +{n} ————————————]
 COOP_LOBBY_BEST,Best team record {n}F,팀 최고 기록 {n}층,[Ɓéşţ ţéàɱ řéçôřð {n}Ƒ ————————————————]
+COOP_REVIVES_LEFT,{n} revives left,부활 {n}번 남음,[{n} řéṽïṽéş łéƒţ ————————————]
+COOP_LAST_LIFE,Last life! Next fall = out,마지막 목숨! 또 쓰러지면 탈락,[Łàşţ łïƒé! Ńéẋţ ƒàłł = ôüţ ————————————————————]
+COOP_LAST,Last life,마지막,[Łàşţ łïƒé ———————]
+COOP_OUT_WAIT,Your rank is locked in,내 순위가 정해졌어요,[Ÿôüř řàńķ ïş łôçķéð ïń —————————————————]
+COOP_OUT_TOAST,{name} is out · #{rank},{name} 탈락 · {rank}위,[{name} ïş ôüţ · #{rank} ——————————————————]

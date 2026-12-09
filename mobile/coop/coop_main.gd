@@ -87,6 +87,7 @@ func _place_coop_hud() -> void:
 	var top := vp.y - _deck_h - 112.0
 	coop.strip = Rect2(24.0, top, vp.x - 48.0, 96.0)
 	coop.center = Vector2(vp.x * 0.5, (board.portrait_top + top) * 0.5)
+	coop.toast_y = board.portrait_top + 60.0
 
 
 func _process(delta: float) -> void:
@@ -102,6 +103,12 @@ func _process(delta: float) -> void:
 func _on_cat_down(seat: int) -> void:
 	if seat >= 0 and seat < cat_downs.size():
 		cat_downs[seat] = int(cat_downs[seat]) + 1
+	# 탈락 알림 띠 — 나 말고 동료가 탈락했을 때 (내 것은 가운데 상자가 보여 준다)
+	if coop != null and board.out_place.has(seat) and seat < board.cats.size():
+		var c: Player = board.cats[seat]
+		if c != board.me and board.standing_count() > 1:
+			coop.toast(tr("COOP_OUT_TOAST").format({"name": str(c.get("nick")),
+					"rank": int(board.out_place[seat])}))
 
 
 ## 냥이마다 오른 최고 층 — 발 높이(줄로 얻은 층 몫 포함, 팀 층수와 같은 잣대).

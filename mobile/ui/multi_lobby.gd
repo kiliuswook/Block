@@ -20,26 +20,35 @@ signal info_pressed(mode: String)  # 모드 설명 아이콘 — "battle" · "co
 signal reward_pressed(mode: String)  # 모드 보상 아이콘 — "battle" · "coop"
 
 const W := 960.0  # 내용 폭 (1080 기준 양옆 60)
-## 묶음 사이는 블록 스킨 판의 테(위 49 · 아래 30 px)만큼 + 숨 쉴 틈 (2026-12-05 겹침 정리와 같은 규칙).
-const RANK_BTN := Rect2(W - 240.0, 0.0, 240.0, 72.0)  # 위 줄 오른쪽 (왼쪽은 업적 알약 자리)
-const TROPHY_Y := 150.0
 const TROPHY_H := 240.0
-const CAT_Y := 470.0  # 이번 주 대전 냥이 카드
 const CAT_H := 270.0
-const MODE_Y := 820.0  # 모드 카드 두 장
 const MODE_H := 560.0
-const MODE_GAP := 30.0
-const MODE_W := (W - MODE_GAP) / 2.0
 const HERO := 190.0
 const ICON := 84.0  # 설명·보상 아이콘 버튼
 const START_H := 116.0
-const H := MODE_Y + MODE_H + 20.0  # 내용 전체 높이 — 화면이 낮으면 통째로 줄인다
-## 가로 두 열 (docs/systems/play_pc.md): 왼쪽 = 위 줄·트로피·냥이, 오른쪽 = 모드 카드 줄(왼쪽 열 높이 가운데).
+## 세로 배치 (2026-12-09 원더 "UI 간격이 맞지 않는다" — docs/art/ui_spacing.md): 카드 사이 = 아래 테 + AIR + 위 테
+## (UiKit.card_rim()), 줄 첫 카드 위·옆도 테만큼 비운다. [순위]는 업적 알약과 같은 줄(화면 좌표, 줄이지 않음).
+const AIR := 28.0  # 카드 테 바깥끼리 틈
+const ROW_H := 72.0  # 위 줄(업적 알약 · 순위) 높이 — title_mobile 의 알약과 같다
+const RANK_W := 240.0
+const ROW_AIR := 20.0  # 위 줄 ↔ 첫 카드 테
+## 가로 두 열 (docs/systems/play_pc.md) — 2026-12-09 전 값 그대로: 왼쪽 = 위 줄·트로피·냥이, 오른쪽 = 모드 카드 줄.
+const WIDE_TROPHY_Y := 150.0
+const WIDE_CAT_Y := 470.0
+const WIDE_MODE_GAP := 30.0
 const WIDE_GAP := 80.0
-const WIDE_H := CAT_Y + CAT_H
+const WIDE_H := WIDE_CAT_Y + CAT_H
+const RANK_BTN := Rect2(W - 240.0, 0.0, 240.0, 72.0)  # 가로: 위 줄 오른쪽 (내용 좌표)
 const MODES: Array = ["battle", "coop"]
 
 var view := Vector2(1080.0, 1920.0)
+## 이번 배치 (내용 좌표) — _lay() 가 테 두께로 낸다
+var trophy_y := 0.0
+var cat_y := 0.0
+var mode_y := 0.0
+var mode_w := 0.0
+var mode_gap := 0.0
+var H := 0.0  # 내용 전체 높이 — 화면이 낮으면 통째로 줄인다
 var top := 0.0  # 위 고정 바 아랫변
 var bottom := 0.0  # 아래 탭 바 윗변
 var rank_btn: Button
@@ -99,7 +108,26 @@ func _icon_btn(id: String, icon: String, on_press: Callable) -> Button:
 	return b
 
 
-## 내용이 차지하는 자리 (테스트가 두 바 사이인지 본다).
+## 테 두께로 카드 자리를 낸다 (세로). 가로는 예전 고정값.
+func _lay() -> void:
+	if _wide():
+		trophy_y = WIDE_TROPHY_Y
+		cat_y = WIDE_CAT_Y
+		mode_gap = WIDE_MODE_GAP
+		mode_w = (W - mode_gap) / 2.0
+		H = WIDE_H
+		return
+	var rim := UiKit.card_rim()
+	trophy_y = rim[1]
+	cat_y = trophy_y + TROPHY_H + rim[3] + AIR + rim[1]
+	mode_y = cat_y + CAT_H + rim[3] + AIR + rim[1]
+	mode_gap = rim[2] + AIR + rim[0]
+	mode_w = (W - mode_gap) / 2.0
+	H = mode_y + MODE_H + rim[3]
+
+
+## 내용이 차지하는 자리 (테스트가 두 바 사이인지 본다). 세로는 위 줄 아래에서 시작하고, 남는 높이는
+## 조금만(최대 80) 위에 둔다 — 가운데 맞춤이면 긴 폰에서 위 줄과 카드 사이가 멀리 벌어졌다.
 func content_rect() -> Rect2:
 	var s := _scale()
 	if _wide():
@@ -107,7 +135,9 @@ func content_rect() -> Rect2:
 		var hh := WIDE_H * s
 		return Rect2((view.x - ww) / 2.0, top + (bottom - top - hh) / 2.0, ww, hh)
 	var h := H * s
-	return Rect2((view.x - W * s) / 2.0, top + (bottom - top - h) / 2.0, W * s, h)
+	var y0 := top + ROW_H + ROW_AIR
+	var spare := maxf(bottom - y0 - h, 0.0)
+	return Rect2((view.x - W * s) / 2.0, y0 + minf(spare * 0.3, 80.0), W * s, h)
 
 
 func _wide() -> bool:
@@ -118,15 +148,17 @@ func _scale() -> float:
 	if _wide():
 		return minf(1.0, minf((bottom - top - 40.0) / WIDE_H,
 				(view.x - 120.0) / (W * 2.0 + WIDE_GAP)))
-	return minf(1.0, minf((bottom - top - 40.0) / H, (view.x - 60.0) / W))
+	var rim := UiKit.card_rim()
+	return minf(1.0, minf((bottom - top - ROW_H - ROW_AIR - 20.0) / maxf(H, 1.0),
+			(view.x - 40.0) / (W + rim[0] + rim[2])))
 
 
 ## 모드 카드 i 의 자리 (내용 좌표 — 가로는 오른쪽 열).
 func mode_rect(i: int) -> Rect2:
-	var x := i * (MODE_W + MODE_GAP)
+	var x := i * (mode_w + mode_gap)
 	if _wide():
-		return Rect2(W + WIDE_GAP + x, (WIDE_H - MODE_H) / 2.0, MODE_W, MODE_H)
-	return Rect2(x, MODE_Y, MODE_W, MODE_H)
+		return Rect2(W + WIDE_GAP + x, (WIDE_H - MODE_H) / 2.0, mode_w, MODE_H)
+	return Rect2(x, mode_y, mode_w, MODE_H)
 
 
 func _put(b: Control, r: Rect2, font: int) -> void:
@@ -142,7 +174,13 @@ func _put(b: Control, r: Rect2, font: int) -> void:
 func _place() -> void:
 	if rank_btn == null:
 		return
-	_put(rank_btn, RANK_BTN, 28)
+	_lay()
+	if _wide():
+		_put(rank_btn, RANK_BTN, 28)
+	else:  # 업적 알약과 같은 줄, 오른쪽 끝을 알약 왼쪽 끝(52)과 같게
+		rank_btn.position = Vector2(view.x - 52.0 - RANK_W, top)
+		rank_btn.size = Vector2(RANK_W, ROW_H)
+		rank_btn.add_theme_font_size_override("font_size", 28)
 	for i in MODES.size():
 		var m := mode_rect(i)
 		_put(start_btns[i], Rect2(m.position.x + 24.0, m.end.y - START_H - 26.0, m.size.x - 48.0, START_H), 44)
@@ -156,6 +194,7 @@ func refresh() -> void:
 
 
 func _draw() -> void:
+	_lay()
 	UiKit.paint_backdrop(self, view, 0, true)
 	var r := content_rect()
 	var s := _scale()
@@ -199,7 +238,7 @@ func _draw_battle_cat() -> void:
 	var cat := GameState.battle_cat()
 	if cat == "":
 		return
-	var card := Rect2(0.0, CAT_Y, W, CAT_H)
+	var card := Rect2(0.0, cat_y, W, CAT_H)
 	UiKit.round_rect(self, Rect2(card.position + Vector2(0.0, 10.0), card.size), UiKit.BLUE_DEEP, 40)
 	UiKit.round_rect_outline(self, card, UiKit.WHITE, 40, 5)
 	# 이번 주 냥이 — 그 냥이 색을 옅게 푼 판 위에 카드 높이를 다 채워 세운다 (캐릭터 타일과 같은 꼴)
@@ -251,7 +290,7 @@ func _paint_fit(rect: Rect2, cat: String) -> void:
 ## 내 트로피 카드: 메달 · 등급 · 점수 · 다음 등급까지 막대 · `대전·협동이 함께 써요`.
 func _draw_trophy() -> void:
 	var t := Store.trophy()
-	var card := Rect2(0.0, TROPHY_Y, W, TROPHY_H)
+	var card := Rect2(0.0, trophy_y, W, TROPHY_H)
 	UiKit.round_rect(self, Rect2(card.position + Vector2(0.0, 10.0), card.size), UiKit.BLUE_DEEP, 40)
 	UiKit.round_rect_outline(self, card, UiKit.WHITE, 40, 5)
 	var c := Vector2(140.0, card.get_center().y)

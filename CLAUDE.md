@@ -11,6 +11,7 @@ Godot 4.6 (2D) 게임 프로젝트. 구덩이에 빠진 큐브 고양이가 테�
 > - **배포는 모바일(`m/`)만** 한다. PC 루트는 2026-12-01 배포본(`b9fd560`)에 멈춰 둔다.
 > - UI를 만들면 `mobile/ui/main_mobile.tscn` 세로 오버라이드·터치 버튼까지 같이 갱신하고, 세로 스크린샷(`m_*.png`)으로 확인한다. 자세한 분기 규칙은 `/platform-split` 스킬.
 > - 모바일에는 스팀 오버레이가 없으므로 **업적 화면을 타이틀 메뉴에 따로 만든다** (`/achievements` 스킬).
+> - **UI 간격 지침 (2026-12-09 원더) — `docs/art/ui_spacing.md`**: UI 를 만들거나 자리를 바꾸면 먼저 읽는다. 블록 카드는 테가 rect 바깥으로 나가니 카드 사이·화면 끝은 `UiKit.card_rim()` + 틈(AIR 24~28)으로 계산하고, 같은 줄은 같은 좌표계·같은 y, 칸 안은 안쪽 여백 + 줄 높이로 쌓는다. **끝내기 전에 `mobile_shots --audit` 이 0건(겹침·테·화면 밖·간격)이어야 한다.**
 > - **앱 용량 지침 (2026-12-07 원더) — `docs/systems/build_size.md`**: 출시 전 냥이(`CustomCat.LATER_CHARS`) 그림은 모바일 빌드에 넣지 않고(`python tools/build_excludes.py`가 필터를 맞춘다 — 냥이를 출시·보류하면 꼭 다시 돌린다), 50 KB 넘는 그림은 손실 WebP 0.9·모든 그림 밉맵 끔(`python tools/image_budget.py`). **스토어 업로드·`m/` 배포 전에 두 스크립트의 `--check`가 OK여야 한다.**
 > - `core/`에 화면 크기 하드코딩 금지 · 참조 방향 철칙(`core/ ──✗▶ steam/, mobile/`)은 그대로다.
 >

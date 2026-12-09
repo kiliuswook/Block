@@ -6,6 +6,7 @@ extends RefCounted
 ##      (카드 테끼리, 버튼 돌기가 카드 입술·귀에 닿음 등)
 ##   2. 글자가 테를 밟음 — 글자가 판의 그림 자리에 걸치는데 안쪽 면 안에 다 들어가 있지 않다
 ##   3. 화면 밖 — 판이 화면 끝에서 잘린다 (스크롤 영역 안에서 잘린 것은 빼고, 화면 폭을 다 덮는 바도 뺀다)
+##   4. 간격 — 큰 카드 둘이 겹치진 않지만 테 바깥끼리 MIN_GAP 보다 붙어 있다 (2026-12-09, docs/art/ui_spacing.md)
 ## 딤(어두운 막)이 깔린 팝업이 떠 있으면 그 뒤 것은 보지 않는다.
 ## 쓰는 곳: tests/mobile_shots.gd 의 `--audit` (화면마다 audit.txt 한 줄 + 걸린 화면은 빨간 표시 그림).
 ## class_name 없음 — preload.
@@ -20,6 +21,8 @@ const LOCAL_ONLY := ["death_popup.gd", "battle_result.gd", "matching_overlay.gd"
 const DIM_SCRIPTS := ["battle_result.gd", "matching_overlay.gd"]
 ## 일부러 겹쳐 짠 부품(위 바 지갑 알약 + [+], 탭 바 위로 솟는 탭) — 통째로 뺀다. 눈으로 확인한 것.
 const SKIP_SCRIPTS := ["user_hud.gd", "lobby_tabs.gd", "lobby_head.gd"]
+## 큰 카드(블록 테까지 넣은 바깥)끼리 최소 틈 — 이보다 붙으면 "간격" 으로 적는다 (2026-12-09 원더 "UI 간격 지침")
+const MIN_GAP := 14.0  # = UiKit.CARD_GAP
 const BIG := Vector2(200.0, 150.0)  # 이보다 큰 판(카드·패널)만 "테"로 본다 — 작은 알약·칩 속 겹침은 디자인
 
 
@@ -178,6 +181,12 @@ static func analyze(root: Node, vp: Vector2) -> Array:
 						_who(box), box.kind], [t, bx_o])
 				continue
 			if not ao.grow(-TOL).intersects(bo.grow(-TOL)):
+				# 4. 간격 부족 — 큰 판 둘이 겹치진 않아도 테 바깥끼리 MIN_GAP 보다 붙어 있음 (docs/art/ui_spacing.md)
+				if _big(a) and _big(b) and a.kind == "card" and b.kind == "card":
+					var g := _gap(ao, bo)
+					if g >= 0.0 and g < MIN_GAP:
+						_add(found, seen, "간격", "%s card 와 %s card 사이 %d px (최소 %d)" % [_who(a), _who(b),
+								int(g), int(MIN_GAP)], [ao, bo])
 				continue
 			if not (_big(a) or _big(b)):
 				continue
@@ -196,6 +205,17 @@ static func analyze(root: Node, vp: Vector2) -> Array:
 				_add(found, seen, "판↔판", "%s %s 와 %s %s 겹침" % [_who(a), a.kind, _who(b), b.kind],
 						[ao, bo])
 	return found
+
+
+## 마주 보는 두 상자 사이 틈 (한 축으로 겹쳐 마주 볼 때만, 아니면 -1).
+static func _gap(a: Rect2, b: Rect2) -> float:
+	var ox := minf(a.end.x, b.end.x) - maxf(a.position.x, b.position.x)
+	var oy := minf(a.end.y, b.end.y) - maxf(a.position.y, b.position.y)
+	if ox > 0.0:
+		return maxf(b.position.y - a.end.y, a.position.y - b.end.y)
+	if oy > 0.0:
+		return maxf(b.position.x - a.end.x, a.position.x - b.end.x)
+	return -1.0
 
 
 static func _big(r: Dictionary) -> bool:
@@ -286,7 +306,7 @@ static func _label_rect(l: Label) -> Rect2:
 static func mark(img: Image, found: Array, vp: Vector2) -> Image:
 	var out := img.duplicate() as Image
 	var k := out.get_width() / vp.x
-	var cols := {"판↔판": Color(1, 0, 0), "판↔테": Color(1, 0.4, 0), "글자↔테": Color(0.9, 0, 0.9),
+	var cols := {"판↔판": Color(1, 0, 0), "판↔테": Color(1, 0.4, 0), "글자↔테": Color(0.9, 0, 0.9), "간격": Color(0, 0.75, 0.2),
 			"화면 밖": Color(0, 0.4, 1)}
 	for f: Dictionary in found:
 		for r: Rect2 in f.rects:

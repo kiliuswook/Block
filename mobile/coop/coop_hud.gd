@@ -2,7 +2,9 @@ extends Control
 ## 협동 판 위에 뜨는 것 — docs/systems/coop.md 3절.
 ##  - 팀 줄: 덱 바로 위에 자리 넷(얼굴 · 이름 · 살아 있음 / 부활까지 n초). 누르면 내가 쓰러졌을 때 그 동료를 본다.
 ##  - 시작 전 3·2·1 (우물 가운데 큰 숫자).
-##  - 내가 쓰러졌을 때: 가운데 "부활까지 n" + "동료를 보는 중".
+##  - 내가 쓰러졌을 때: 가운데 "부활까지 n" + 남은 부활 + "동료를 보는 중" (탈락이면 "탈락" + 순위).
+##  - 누가 탈락하면 우물 위쪽에 알림 띠 "<이름> 탈락 · n위" (2026-12-09 원더 "룰 변경으로 인한 UX 개선").
+## 칸 안 자리는 docs/art/ui_spacing.md 규칙(안쪽 여백 PAD · 줄 간격) — 숫자를 칸 높이 비율로 흩지 않는다.
 ## 그림은 _draw() 하나. 자리(strip)는 coop_main 이 정한다.
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
@@ -14,6 +16,11 @@ var board: Node  # coop_board
 var strip := Rect2()  # 팀 줄 자리 (화면 좌표)
 var center := Vector2()  # 우물 가운데 (화면 좌표) — 3·2·1 · 부활 카운트
 var count := 0.0  # 남은 3·2·1 (0 = 끝)
+var toast_y := 0.0  # 알림 띠 가운데 y (우물 위쪽)
+var _toasts: Array = []  # [{text, t}] — 위에서부터 쌓인다
+const TOAST_TIME := 2.4
+const PAD := 12.0  # 팀 줄 칸 안쪽 여백
+const PIP := 34.0  # 남은 부활 그림 한 칸
 
 
 func _ready() -> void:
@@ -21,8 +28,18 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	for t in _toasts:
+		t.t += delta
+	_toasts = _toasts.filter(func(t: Dictionary) -> bool: return float(t.t) < TOAST_TIME)
 	queue_redraw()
+
+
+## 우물 위쪽 알림 띠 하나 (탈락 등).
+func toast(text: String) -> void:
+	_toasts.append({"text": text, "t": 0.0})
+	if _toasts.size() > 3:
+		_toasts.pop_front()
 
 
 ## 팀 줄의 i 번째 칸 (화면 좌표).
@@ -57,21 +74,50 @@ func _draw() -> void:
 		UiKit.text(self, str(n), center + Vector2(0.0, 70.0), 220, UiKit.WHITE, true, 1)
 		UiKit.text(self, tr("COOP_TOGETHER"), center + Vector2(0.0, 150.0), 44, UiKit.CREAM, true, 1)
 		return
+	_draw_toasts()
 	var me: Player = board.me
 	if me != null and not me.alive and board.playing:
-		var box := Rect2(center + Vector2(-300.0, -150.0), Vector2(600.0, 220.0))
+		# 한 줄씩 위에서 아래로: 제목 · 큰 숫자 · 남은 부활 · 동료를 보는 중 (줄 사이 20)
+		var box := Rect2(center + Vector2(-300.0, -160.0), Vector2(600.0, 300.0))
 		draw_style_box(_dim_box(), box)
+		var cx := box.get_center().x
+		var y0 := box.position.y
 		if bool(me.get("out")):
 			# 부활을 다 썼다 — 탈락, 순위는 그때 남은 인원
 			var place := int(board.out_place.get(int(me.get("seat")), 0))
-			UiKit.text(self, tr("COOP_OUT"), box.position + Vector2(300.0, 64.0), 40, UiKit.CREAM, true, 1)
-			UiKit.text(self, tr("RANK_POSITION").format({"rank": place}), box.position + Vector2(300.0, 160.0), 80,
+			UiKit.text(self, tr("COOP_OUT"), Vector2(cx, y0 + 66.0), 40, UiKit.CREAM, true, 1)
+			UiKit.text(self, tr("RANK_POSITION").format({"rank": place}), Vector2(cx, y0 + 168.0), 84,
 					UiKit.WHITE, true, 1)
+			UiKit.text(self, tr("COOP_OUT_WAIT"), Vector2(cx, y0 + 214.0), 28, UiKit.CREAM, true, 1, 560.0)
 		else:
 			var left := maxf(float(me.get("revive_left")), 0.0)
-			UiKit.text(self, tr("COOP_REVIVE_IN"), box.position + Vector2(300.0, 64.0), 40, UiKit.CREAM, true, 1)
-			UiKit.text(self, str(int(ceil(left))), box.position + Vector2(300.0, 160.0), 96, UiKit.WHITE, true, 1)
-		UiKit.text(self, tr("COOP_WATCHING"), box.position + Vector2(300.0, 206.0), 28, UiKit.CREAM, false, 1)
+			var lives := _lives(int(me.get("seat")))
+			UiKit.text(self, tr("COOP_REVIVE_IN"), Vector2(cx, y0 + 66.0), 40, UiKit.CREAM, true, 1)
+			UiKit.text(self, str(int(ceil(left))), Vector2(cx, y0 + 168.0), 96, UiKit.WHITE, true, 1)
+			if lives > 0:
+				UiKit.text(self, tr("COOP_REVIVES_LEFT").format({"n": lives}), Vector2(cx, y0 + 214.0), 30,
+						UiKit.CREAM, true, 1, 560.0)
+			else:  # 이번이 마지막 부활 — 다음에 쓰러지면 탈락
+				UiKit.text(self, tr("COOP_LAST_LIFE"), Vector2(cx, y0 + 214.0), 30, UiKit.YELLOW, true, 1, 560.0)
+		UiKit.text(self, tr("COOP_WATCHING"), Vector2(cx, y0 + 262.0), 26, UiKit.CREAM, false, 1, 560.0)
+
+
+func _lives(seat: int) -> int:
+	return int(board.revives[seat]) if seat >= 0 and seat < board.revives.size() else 0
+
+
+func _draw_toasts() -> void:
+	for i in _toasts.size():
+		var t: Dictionary = _toasts[i]
+		var a := clampf(minf(float(t.t) / 0.15, (TOAST_TIME - float(t.t)) / 0.4), 0.0, 1.0)
+		var w := minf(UiKit.text_width(str(t.text), 32, true) + 64.0, size.x - 80.0)
+		var r := Rect2(Vector2(size.x * 0.5 - w * 0.5, toast_y - 32.0 + i * 76.0), Vector2(w, 64.0))
+		var sb := _dim_box().duplicate() as StyleBoxFlat
+		sb.bg_color.a *= a
+		sb.set_corner_radius_all(32)
+		draw_style_box(sb, r)
+		UiKit.text(self, str(t.text), Vector2(r.get_center().x, r.position.y + 43.0), 32,
+				Color(UiKit.WHITE, a), true, 1, w - 40.0)
 
 
 var _dim: StyleBoxFlat
@@ -118,28 +164,37 @@ func _draw_strip() -> void:
 		var face_s := r.size.y * 0.62
 		var skin_id: String = c.skin_override if c.skin_override != "" else GameState.selected_cat
 		Player.paint_cat(self, face_c, face_s, 0.0, not down, false, GameState.cat_skin(skin_id))
-		# 이름 + 상태
+		# 이름 + 상태 — 얼굴 오른쪽 한 열, 위 줄 이름 · 아래 줄 상태 (칸 안쪽 여백 PAD)
 		var tx := r.position.x + r.size.y * 0.98
-		var tw := r.end.x - tx - 8.0
+		var tw := r.end.x - tx - PAD
+		var name_y := r.position.y + PAD + 26.0  # 24 글자 기준선
+		var row := Rect2(tx, r.end.y - PAD - PIP, tw, PIP)  # 아래 줄
 		var nick := str(c.get("nick"))
 		if bool(c.get("mine")):
 			nick = tr("BATTLE_ME")
-		UiKit.text(self, nick, Vector2(tx, r.position.y + r.size.y * 0.42), 24, UiKit.TEXT, true, 0, tw)
+		UiKit.text(self, nick, Vector2(tx, name_y), 24, UiKit.TEXT, true, 0, tw)
 		var seat := int(c.get("seat"))
 		if bool(c.get("out")):
 			# 탈락 — 순위만
 			UiKit.text(self, tr("COOP_OUT_PLACE").format({"rank": int(board.out_place.get(seat, 0))}),
-					Vector2(tx, r.position.y + r.size.y * 0.8), 22, UiKit.MUTED, true, 0, tw)
+					Vector2(tx, row.position.y + 23.0), 22, UiKit.MUTED, true, 0, tw)
 		elif down:
+			# 부활 막대 + 남은 초 (같은 줄)
 			var left := maxf(float(c.get("revive_left")), 0.0)
 			var frac := clampf(1.0 - left / CoopRules.REVIVE_TIME, 0.0, 1.0)
-			var bar := Rect2(tx, r.position.y + r.size.y * 0.6, tw, 14.0)
-			UiKit.progress_bar(self, bar, frac, UiKit.ORANGE)
-			UiKit.text(self, tr("COOP_SEC").format({"n": int(ceil(left))}),
-					Vector2(tx, r.position.y + r.size.y * 0.92), 22, UiKit.ORANGE_DEEP, true, 0, tw)
+			var sec := tr("COOP_SEC").format({"n": int(ceil(left))})
+			var sw := UiKit.text_width(sec, 22, true)
+			UiKit.progress_bar(self, Rect2(tx, row.position.y + 8.0, maxf(tw - sw - 10.0, 20.0), 14.0), frac,
+					UiKit.ORANGE)
+			UiKit.text(self, sec, Vector2(row.end.x, row.position.y + 23.0), 22, UiKit.ORANGE_DEEP, true, 2, sw + 4.0)
 		else:
-			var dot := Vector2(tx + 9.0, r.position.y + r.size.y * 0.72)
-			draw_circle(dot, 8.0, UiKit.GREEN_DEEP)
-			var lives := int(board.revives[seat]) if seat < board.revives.size() else 0
-			UiKit.text(self, tr("COOP_LIVES").format({"n": lives}), Vector2(tx + 24.0, r.position.y + r.size.y * 0.8),
-					22, UiKit.GREEN_INK, true, 0, tw - 24.0)
+			# 남은 부활 = 하트 그림(art_heart, 고양이 귀 + 천사 고리) (쓴 것은 흐리게). 다 쓰면 '마지막'
+			var lives := _lives(seat)
+			for k in CoopRules.MAX_REVIVES:
+				var pr := Rect2(tx + k * (PIP + 4.0), row.position.y, PIP, PIP)
+				var tex := UiKit.tex("art_heart.png")
+				if tex != null:
+					draw_texture_rect(tex, pr, false, Color(1, 1, 1, 1.0 if k < lives else 0.22))
+			if lives <= 0:
+				UiKit.text(self, tr("COOP_LAST"), Vector2(tx + CoopRules.MAX_REVIVES * (PIP + 4.0) + 4.0,
+						row.position.y + 23.0), 20, UiKit.RED, true, 0, tw - CoopRules.MAX_REVIVES * (PIP + 4.0))

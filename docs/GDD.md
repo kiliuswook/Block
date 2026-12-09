@@ -682,6 +682,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | [cloud_setup.md](cloud_setup.md) | Supabase 세팅 체크리스트, 서버가 맡는 범위 | 유효 |
 | [figma_questions.md](figma_questions.md) | 피그마 UI 적용 중 기획 확인 필요 항목 | 유효 (미결) |
 | [art/ui_toy.md](art/ui_toy.md) | 모바일 UI 말랑 토이 스킨(E안): 스킨 값·그림 목록·toy_ui.py 다시 만들기·생성 기록 | 보관 (`--skin=toy`, 2026-12-07 적용 후 같은 날 블록으로 되돌림) |
+| [art/ui_spacing.md](art/ui_spacing.md) | **UI 간격 지침**: 카드 테(`card_rim`)를 넣은 간격 계산·같은 줄 같은 좌표·칸 안 여백, 값 표, 자동 검사(`--audit` 간격 줄) | 유효 (2026-12-09) |
 | [art/ui_block.md](art/ui_block.md) | 모바일 UI 블록 스킨(D안, 지금 스킨 — 12-07 버튼 위 돌기 없앰): 스킨 고르기·돌기(코드 원통, 12-04 2차)·내용은 안쪽 면에만(skin_face·판 테 바깥으로)·그림 목록·생성 기록 | 유효 (2026-12-07) |
 | [art/ui_jelly.md](art/ui_jelly.md) | 모바일 UI 젤리 스킨(B안): 적용 자리·그림 목록·생성 기록 | 보관 (`--skin=jelly`, 2026-12-04) |
 | [art/ui_style_mockups.md](art/ui_style_mockups.md) | UI 아트 스타일 시안 4안 | D안 적용(B안 보관) |
