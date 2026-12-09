@@ -229,34 +229,29 @@ func _test_title_menu() -> void:
 				_check("%s: %s in the top bar" % [tag, k], top_r.encloses(r) and area.encloses(r))
 			_check(tag + ": wallet / gear apart", not head.wallet.intersects(head.gear))
 			_check(tag + ": card / wallet apart", not head.card.intersects(head.wallet))
-			# 멀티 탭 — 갈래 줄 [대전 | 협동] 아래 왼쪽에 업적 알약. 플레이 탭·무대 냥이는 없다 (2026-12-09).
+			# 멀티 탭 — 대전·협동 한 화면(갈래 줄 없음, 2026-12-09 원더 2차). 위 줄 왼쪽에 업적 알약.
 			_check(tag + ": tab kinds", t.TAB_KINDS == ["shop", "battle", "chars", "items"])
 			_check(tag + ": coop shares the multi tab", t.TAB_COOP == t.TAB_BATTLE)
 			var ach: Rect2 = t._achv_btn.get_global_rect()
-			var psub: Rect2 = t._play_sub.get_global_rect()
 			_check(tag + ": achv pill between the bars", t._achv_btn.is_visible_in_tree()
 					and body.grow(1.0).encloses(ach))
-			_check(tag + ": play sub tabs between the bars", body.grow(1.0).encloses(psub)
-					and not psub.intersects(ach))
-			_check(tag + ": battle sub first", t._play_sub_at == 0 and t._battle.is_visible_in_tree()
-					and not t._coop.is_visible_in_tree())
-			_check(tag + ": achv pill clear of battle buttons", not ach.intersects(t._battle.rank_btn.get_global_rect())
-					and not ach.intersects(t._battle.start_btn.get_global_rect()))
+			var ml: Control = t._battle
+			var mp: Rect2 = ml.content_rect()
+			_check(tag + ": multi page between the bars (%s)" % mp, body.grow(1.0).encloses(mp)
+					and mp.size.x <= vp.x)
+			var btns: Array = [ml.rank_btn] + ml.start_btns + ml.info_btns + ml.reward_btns
+			for i in btns.size():
+				var bi: Rect2 = (btns[i] as Control).get_global_rect()
+				_check("%s: multi button %s between the bars, clear of achv" % [tag, (btns[i] as Node).name],
+						(btns[i] as Control).is_visible_in_tree() and body.grow(1.0).encloses(bi)
+						and not bi.intersects(ach))
+				for j in range(i + 1, btns.size()):
+					_check("%s: %s / %s apart" % [tag, (btns[i] as Node).name, (btns[j] as Node).name],
+							not bi.intersects((btns[j] as Control).get_global_rect()))
 			_check(tag + ": stage cat retired", not t._stage_cat.is_visible_in_tree()
 					and not t._seat_btn.is_visible_in_tree())
 			_check(tag + ": no play cards", t.find_child("PlayBattle", true, false) == null
 					and t.find_child("PlayCoop", true, false) == null)
-			t._play_sub.picked.emit(1)
-			await _frames(3)
-			_check(tag + ": coop sub shows coop", t._coop.is_visible_in_tree() and not t._battle.is_visible_in_tree())
-			var cp: Rect2 = t._coop.content_rect()
-			_check(tag + ": coop page under the sub tabs", cp.position.y >= psub.end.y - 1.0)
-			_check(tag + ": achv pill clear of coop buttons", not ach.intersects(t._coop.rank_btn.get_global_rect())
-					and not ach.intersects(t._coop.start_btn.get_global_rect()))
-			_check(tag + ": coop page between the bars (%s)" % cp, body.grow(1.0).encloses(cp)
-					and cp.size.x <= vp.x)
-			_check(tag + ": coop start / rank apart", not t._coop.start_btn.get_global_rect().intersects(
-					t._coop.rank_btn.get_global_rect()))
 			t._lobby_goto(t.TAB_ITEMS, false)
 			await _frames(3)
 			var sub_r: Rect2 = t._item_sub.get_global_rect()
@@ -272,7 +267,6 @@ func _test_title_menu() -> void:
 				_check("%s: items sub %d under its tabs (%s)" % [tag, k, shown],
 						shown.position.y >= sub_r.end.y and shown.end.y <= body.end.y + 1.0)
 			t._item_sub.picked.emit(0)
-			t._play_sub.picked.emit(0)
 			# 다른 페이지 본문도 두 바 사이에.
 			t._lobby_goto(t.TAB_SHOP, false)
 			await _frames(3)
@@ -291,7 +285,7 @@ func _test_title_menu() -> void:
 			await _frames(3)
 			var bt: Rect2 = t._battle.content_rect()
 			_check(tag + ": battle page between the bars (%s)" % bt, body.grow(1.0).encloses(bt)
-					and bt.size.x <= vp.x and bt.position.y >= psub.end.y - 1.0)
+					and bt.size.x <= vp.x)
 			t._open_gacha()
 			await get_tree().create_timer(0.35).timeout
 			_check(tag + ": gacha is chars sub 1", t._pager.page == t.TAB_CHARS and t._gacha.is_visible_in_tree()

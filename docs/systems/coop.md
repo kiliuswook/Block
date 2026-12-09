@@ -2,9 +2,9 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-09 (1단계: 오프라인 판 — 나 + AI 동료 3명 · 로비 `멀티` 탭 협동 갈래 4절 · 협동 판 트로피(대전과 함께) 2절 · 협동 랭킹·주간 보상 8절) |
+| 최종 수정일 | 2026-12-09 (1단계: 오프라인 판 — 나 + AI 동료 3명 · 로비 `멀티` 탭 한 화면 4절 · 협동 트로피 = 팀 몫 + 팀 안 순위 몫, 판마다 오르내림 2절 · 멀티 순위 하나(대전·협동 트로피) 8절) |
 | 게임 버전 | 0.1.0 |
-| 상태 | **1단계 끝**. 로비 입구: 아래 탭 `협동` → 협동 진입 화면(4절, 2026-12-09 탭 개편). 협동 랭킹(8절)은 서버 SQL 실행 대기. 온라인(2단계)은 설계만(6절) |
+| 상태 | **1단계 끝**. 로비 입구: 아래 탭 `멀티` → `냥이 협동` 카드(4절). 멀티 순위(8절)는 운영 서버에 적용 끝(2026-12-09). 온라인(2단계)은 설계만(6절) |
 | 플랫폼 | 모바일 세로만. PC(가로)에는 없다 |
 | 코드 | `mobile/coop/` (전부 class_name 없음 — preload) |
 | 회귀 테스트 | `res://tests/test_coop.tscn` → `ALL TESTS PASSED` (7절) |
@@ -41,9 +41,22 @@
 | 캔 | 도달한 가장 높은 구간 하나: 30층 1 · 60층 2 · 100층 3 · 150층 5 (`CAN_TIERS`) |
 | 경험치 | 혼자 무한과 같은 식(`Account.run_xp(MODE_ENDLESS, 0, 층수, 0, 기록 갱신)`), 하루 보상 판 수와 상관없이 늘 준다 |
 | 금 블록 | 판 중에 부순 금은 혼자 판처럼 그 자리에서 지갑에 들어간다 |
-| 트로피 ⚠ | **대전과 같은 트로피**(등급도 같이 오른다, 2026-12-09 원더 "트로피는 함께 쓰고"). 팀 층수 ÷ 6(내림), 최대 25(`TROPHY_FLOORS` · `TROPHY_MAX`, `CoopRules.trophy_for()`). **오르기만 한다**(협동은 남을 이기는 판이 아니라 깎을 이유가 없다). 보상 판(하루 앞 5판)에서만 — AI 동료와 끝없이 돌려 트로피를 쌓는 것을 막는다. 결과창 획득 줄에 `트로피 +n`. 값은 Claude 제안(원더 확인 전) |
+| 트로피 ⚠ | **대전과 같은 트로피**(등급도 같이). **판마다 오르내린다** = 팀 몫 + 팀 안 내 순위 몫(아래 표). 하루 보상 판 수(5판)와 상관없이 매 판 — 골드·캔만 5판까지. 결과창 획득 줄에 `트로피 +n`/`트로피 −n`, 통계 셋째 칸 `팀 안 순위` n위 |
 
-트로피 저장: 기기 값(`trophy_store.gd` `add()`)을 먼저 올리고, 서버가 켜져 있으면 `coop_submit` 이 서버 트로피(`battle_trophies`, 대전과 같은 표)를 같은 규칙으로 올려 돌려준 값으로 기기를 맞춘다(`Store.sync_server`). 서버 쪽 하루 5판 판정은 `coop_scores.trophy_day`·`trophy_runs`(한국 날짜). 오프라인에서 올린 기기 값은 다음 서버 동기화에서 서버 값으로 덮인다(오프라인 AI 대전과 같다).
+### 2.1 협동 트로피 (2026-12-09 원더 "4인이 함께하는데 최고층수로만 하면 4인 모두가 동일 등수가 돼. 협동모드에서도 트로피 점수 개념으로") ⚠
+
+값은 Claude 제안(원더 확인 전). 앱 `CoopRules.trophy_delta(mine, floors, place)` = 서버 `coop_delta()` — 둘이 같아야 한다.
+
+| 몫 | 값 |
+|---|---|
+| 목표 층수 | 30 + max(0, 내 트로피 − 1000) ÷ 20 (내림) — 1000 = 30층, 1600 = 60층, 2400 = 100층 (`TROPHY_GOAL_BASE` 30 · `TROPHY_GOAL_DIV` 20). 트로피가 오를수록 같은 층으로는 덜 오른다 |
+| 팀 몫 | clamp(round((팀 층수 − 목표) ÷ 3), −10, +10) (`TROPHY_TEAM_DIV` 3 · `TROPHY_TEAM_MAX` 10) — 네 명이 같다 |
+| 팀 안 순위 몫 | 판 동안 **냥이가 가장 높이 오른 층** 순(같으면 덜 쓰러진 쪽, 그래도 같으면 나를 앞에) → 1위 +8 · 2위 +3 · 3위 −3 · 4위 −8 (`TROPHY_PLACE`, `CoopRules.place_of(peaks, downs, seat)`). 이 몫 때문에 같은 팀 넷의 트로피가 갈린다 |
+| 브론즈 보호 | 1200 미만은 잃을 때만 절반(내림, `TROPHY_LOW`). 0 아래로 안 내려간다 |
+| 예 | 1000 · 30층 · 1위 = +8 / 1000 · 10층 · 4위 = (−7−8)÷2 = −7 / 1600 · 100층 · 2위 = +13 / 1600 · 0층 · 4위 = −18 |
+| 높이 재기 | `coop_main._track_peaks()` 가 매 프레임 냥이마다 (우물 줄 수 × 칸 − 냥이 발끝 y) ÷ 칸 + 지운 층을 재 최고값을 남긴다. 쓰러짐 수는 `board.cat_down` 신호로 센다 |
+
+트로피 저장: 기기 값(`trophy_store.gd` `add()`)을 먼저 바꾸고, 서버가 켜져 있으면 `coop_submit(p_floors, p_place, …)` 이 서버에서 같은 식으로 다시 계산해 `battle_trophies` 를 바꾸고 돌려준 값으로 기기를 맞춘다(`Store.sync_server`). 서버는 앞 판과 45초 안에 낸 판은 0 으로 친다(같은 판 두 번 내기 막기). 협동 판은 이번 주 멀티 판 수에도 들어간다(`BattleReward.note_coop_game()` — 주 끝 등급 보상 10판 판정, battle.md 10절).
 
 AI 동료 셋(1단계)의 실험값: 20~30층, 50~80초 (`test_coop.tscn --runs=5`). 그래서 지금은 캔이 거의 나오지 않는다 — 사람끼리 하는 2단계에서 다시 맞춘다.
 
@@ -58,16 +71,12 @@ AI 동료 셋(1단계)의 실험값: 20~30층, 50~80초 (`test_coop.tscn --runs=
 
 ## 4. 들어가는 길 (2026-12-09)
 
-**아래 탭 `멀티` → 갈래 줄 `협동` → 협동 진입 화면 → `같이 오르기 시작`** (2026-12-09 원더 "대전, 협동은 각 멀티플레이 진입 화면으로 꾸며줘" → 같은 날 수정 "대전과 협동은 하나의 탭에서 관리"). 같은 날 오전의 플레이 탭 `냥이 협동` 카드 → 안내 창(`coop_pop.gd`) 흐름은 탭 개편으로 없앴다 — 안내 창의 내용이 진입 화면으로 옮겨 왔고 `coop_pop.gd` 는 파일만 남아 있다.
+**아래 탭 `멀티` → `냥이 협동` 카드의 `같이 오르기 시작`** (2026-12-09 원더 2차 "멀티 플레이에 대전/협동을 탭으로 나누지 말고 하나로 합쳐줘" — 같은 날 오전의 협동 갈래·`coop_lobby.gd` 는 없앴다). 화면 배치는 [lobby.md](lobby.md) 10절.
 
-- **협동 진입 화면** (`mobile/coop/coop_lobby.gd`, 960×1660 — 화면이 낮으면 통째로 줄여 두 바 사이 가운데): 위에서 아래로
-  1. 그림 `coop_hero.png` · 제목 `냥이 협동`, 제목 왼쪽에 노란 `순위` 버튼(대전 탭과 같은 자리)
-  2. **내 기록 카드** — 팀 그림 · `우리 팀 최고 기록` n층(`CoopRules.best()`) · 오른쪽 상자 위 = 트로피(등급 그림 + `트로피 n` + `대전과 함께 쓰는 트로피`) / 아래 = `이번 주 순위` n위(서버, 없으면 `-`)
-  3. 주황 `같이 오르기 시작` → `coop_main.tscn` 으로 바로 간다(1단계는 매칭 없이 나 + AI 셋, `title_mobile._start_coop()`)
-  4. 규칙 카드 세 줄 — 팀 그림 `4마리가 한 우물에서` / 천사 냥이 `쓰러져도 8초 뒤 부활 (2초 무적)` / 유령 냥이 `모두 쓰러지면 끝`
-  5. 팀 보상 판 — 보상 그림 · 오른쪽 위 `오늘 남은 보상` n/5 · `1층마다 코인 3` · `6층마다 트로피 +1 (최대 25)` · 30/60/100/150층 캔 칸(내 최고 기록이 닿은 칸은 노랗게) · `보상은 하루 5판까지 · 경험치는 매 판`
-  값은 전부 `coop_rules.gd` 상수에서 읽는다. 배치 규칙은 [lobby.md](lobby.md) 11절.
-- 판이 끝나 `타이틀로` 하면 로비 **멀티 탭 협동 갈래**로 돌아온다.
+- 카드: `coop_hero.png` · `냥이 협동` · `4마리가 함께 오르는 팀 승부` · `오늘 남은 보상 n / 5` · 초록 `같이 오르기 시작` → `coop_main.tscn`(1단계는 매칭 없이 나 + AI 셋).
+- 카드 왼쪽 위 **? 아이콘** → 협동 설명 팝업(`mobile/ui/multi_mode_info.gd`): 규칙 세 줄(팀 그림 `4마리가 한 우물에서` / 천사 냥이 `쓰러져도 8초 뒤 부활` / 유령 냥이 `모두 쓰러지면 끝`) + 협동 트로피(목표 층수 · 1~4위 칸, 2.1절).
+- 카드 오른쪽 위 **선물 아이콘** → 협동 보상 팝업(`mobile/coop/coop_reward_info.gd`): 보상 그림 · `1층마다 코인 3` · `오늘 남은 보상 n/5` · 30/60/100/150층 캔 칸(내 최고 기록이 닿은 칸은 노랗게) · `보상은 하루 5판까지 · 경험치는 매 판` · `트로피는 판마다 바뀌어요` + 주간 순위 보상 안내.
+- 값은 전부 `coop_rules.gd` 상수에서 읽는다. 판이 끝나 `타이틀로` 하면 로비 멀티 탭으로 돌아온다.
 - 2단계(온라인)에서는 `같이 오르기 시작`이 매칭 대기 화면을 열게 바꾼다.
 
 **그림** (힉스필드 `gpt_image_2_5` · 1:1 · medium · 참고 그림 냥이 4장 media id c1b617a3-a09b-495a-81b1-30c0a25c0ee1, 공통 꼬리는 [lobby.md](lobby.md) 9.1절과 같다). 4장 × 0.5 = **2크레딧** (생성 전 잔량 760.03). 원본·자르기 스크립트 `E:\WonderWheel\Games\CatTris\art_src\coop_hf_20261209\`(`*_raw.png`, `cut.py` — 흰 배경을 테두리에서부터 지우고 4% 여백 정사각, 저장소 밖). 넣은 뒤 `--import` → `tools/image_budget.py` → `--import`.
@@ -121,19 +130,19 @@ godot --headless --fixed-fps 60 --path . res://tests/test_coop.tscn -- [--runs=3
 - 판(내 냥이도 AI로 돌린다): 냥이 4마리 · 끝까지 가서 살아 있는 냥이 0 · 쓰러짐 4번 이상 · 부활 간격 약 8초 · 층수 > 0 · 결과창이 뜸
 - `--trace`: 쓰러짐마다 원인·위치를 찍는다. 시험 실행은 서버가 꺼진다(`platform/dev_run.gd`)
 
-## 8. 협동 랭킹 (2026-12-09)
+## 8. 멀티 순위 하나 (2026-12-09 2차)
 
-원더 "각 모드별로 랭킹을 관리해줘" → 대전 순위와 따로 협동 순위를 둔다. 같은 날 수정 "트로피는 함께 쓰고 랭크는 나눠져. 보상도 따로" → 순위표와 주간 보상은 대전과 따로(트로피만 함께, 2절). **순위 기준·보상 값은 Claude 제안(원더 확인 전)**.
+원더 "대전/협동을 하나의 순위(트로피점수)를 함께 표현할 수 있잖아" → 같은 날 오전에 만든 협동 따로 순위(이번 주 팀 최고 층수)·협동 주간 보상(코인 + 캔)을 없애고 **대전 순위 하나**로 합쳤다. 값은 Claude 제안(원더 확인 전).
 
 | 항목 | 값 ⚠ |
 |---|---|
-| 기준 | **이번 주 팀 최고 층수**(판이 끝날 때 `board.best_height`). 같은 층이면 먼저 올린 사람이 위 |
-| 주 | 대전·주간 랭킹과 같은 주(월요일 0시 KST, `week_id()`) — 주가 바뀌면 새 보드 |
-| 주간 보상 | 대전(냥이 카드 + 캔)과 따로 **코인 + 캔**: 1위 1,000 · 20캔 / 2~3위 700 · 15 / 4~10위 500 · 10 / 11~30위 300 · 6 / 31~50위 200 · 3 (`CoopRules.RANK_PRIZES` = 서버 `coop_rank_prize()`). 대상 = 그 주 협동 판 3판 이상(`RANK_MIN_RUNS`) · 1층 이상 · 50위까지 |
-| 정산 · 받기 | 월요일 0시 7분 KST cron `cattris-coop-weekly-settle` 이 `coop_settle_week(지난 주)` → `rewards` 행(mode `coop`). 멀티 탭 협동 갈래에 들어서면 `claim_coop_rewards()` 로 받아 지갑에 넣고 알림(`COOP_RANK_PRIZE`). 혼자 판 `claim_rewards()` 는 `battle`·`coop` 행을 건너뛴다 |
-| 보기 | 협동 갈래 `순위` → 상위 10 + 내 위아래 10, 줄마다 그 순위의 주간 보상(코인 · 캔), 줄을 누르면 프로필 |
-| 올리기 | `coop_main._finish_coop()` 이 `CoopServer.submit(floors)`(서버가 꺼져 있으면 아무것도 안 한다) |
+| 기준 | 대전 순위와 같은 줄 세우기 — 이번 주 **대전 판(battle_settled) + 협동 판(coop_trophy_log) 합쳐 5판 이상** 친 사람을 그 주 마지막 판 뒤 트로피 순(같으면 먼저 끝낸 사람). battle.md 11절 |
+| 주간 보상 | **대전 주간 최종 랭킹 보상 하나**(냥이 카드 + 캔, `battle_rank_prize`)를 이 순위로 준다. 협동 따로 보상은 없다. 주 끝 등급 보상의 판 수(10판)도 대전+협동 |
+| 정산 | 기존 대전 cron(`battle_settle_week`)이 새 기준으로 돈다. 협동 cron `cattris-coop-weekly-settle` 은 내렸다 |
+| 보기 | 멀티 탭 `순위` → `멀티 순위` 팝업(`battle_rank_view.gd`) |
+| 올리기 | `coop_main._finish_coop()` → `CoopServer.submit(floors, place)` → 서버 `coop_submit` 이 트로피를 바꾸고 `coop_trophy_log` 에 한 줄 |
 
-- 서버: `server/supabase/ops/coop_rank.sql` — 표 `coop_scores`(user_id, week_id, floors, runs, name, cat, updated_at; RLS 켜고 정책 없음 = 함수로만) (+ 트로피 하루 판 수 `trophy_day`·`trophy_runs`) + 함수 `coop_trophy(f)` · `coop_submit(p_floors, p_name, p_cat)`(이번 주 최고만 남기고 판 수 +1, 하루 앞 5판이면 `battle_trophies` 를 올리고 `{trophy, delta}` 를 돌려준다) · `coop_rank_prize(rank)` · `coop_settle_week(w)` · `claim_coop_rewards()` · `claim_rewards()` 다시 정의(`coop` 제외) · cron · `coop_rank_board(p_top, p_near)`(이번 주 순위 jsonb). 같은 내용이 `server/supabase/schema.sql` 끝에도 있다. 혼자 판 `scores` 표는 모드 검사(`endless`·`classic`)와 주간 정산(골드·캔)이 묶여 있어 쓰지 않았다.
-- **운영 Supabase(cattris)에 2026-12-09 실행했다**(원더 지시) — 함수 7개(`coop_submit`(jsonb) · `coop_rank_board` · `coop_trophy` · `coop_rank_prize` · `coop_settle_week` · `claim_coop_rewards` · `claim_rewards`(`coop` 제외)), `coop_scores` 트로피 열 2개, cron `cattris-coop-weekly-settle`(`7 15 * * 0`)를 확인했다.
-- 클라: `mobile/coop/coop_server.gd`(`submit` — 서버 트로피로 맞춤 · `rank_board` · `claim_rewards`), `mobile/coop/coop_rank_view.gd`(대전 순위 팝업 `battle_rank_view.gd` 를 이어받아 값 칸은 층수, 상금 칸은 코인 · 캔). 문구 `COOP_RANK_*` · `COOP_LOBBY_*`.
+- 서버: `server/supabase/ops/multi_rank.sql`(같은 내용이 `schema.sql` 맨 끝 "멀티 순위" 절) — 표 `coop_trophy_log`(user_id, floors, place, delta, trophy, created_at; 내 줄만 읽기) · 함수 `coop_delta(mine, f, place)` · `coop_submit(p_floors, p_place, p_name, p_cat)` → `{trophy, delta}` · `multi_week_last(w)`(그 주 대전·협동 판을 합친 사람마다 마지막 트로피·판 수) · `battle_rank_board` · `battle_settle_week` 다시 정의(대전+협동). 없앤 것: `coop_settle_week` · `coop_rank_board` · `claim_coop_rewards` · `coop_rank_prize` · `coop_trophy` · 협동 cron. 행은 지우지 않았다(`coop_scores` 는 그대로 남아 이번 주 최고 층수 기록을 계속 쌓는다).
+- **운영 Supabase(cattris)에 2026-12-09 실행했다**(Claude, SQL Editor, 원더 "슈퍼베이스 작업 직접 진행"). 확인: 함수 5개 · `coop_submit` 인자 4개 · 협동 cron 0 · 대전 cron 1 · `coop_delta(1000,30,1)` = 8 · `(1000,10,4)` = −7 · `(1600,100,2)` = 13(앱 테스트와 같음).
+- 앞서 실행한 `ops/coop_rank.sql`(오전)은 이 스크립트가 대신한다.
+- 클라: `mobile/coop/coop_server.gd`(`submit` 만), `mobile/coop/coop_rules.gd`(`TROPHY_*` · `trophy_delta` · `place_of`). 문구 `COOP_INFO_*` · `COOP_RW_*` · `COOP_TROPHY_LOSS` · `COOP_STAT_PLACE` · `MULTI_*`.

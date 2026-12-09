@@ -16,9 +16,8 @@ const LOBBY_PAGER := preload("res://mobile/ui/lobby_pager.gd")
 const LOBBY_TABS := preload("res://mobile/ui/lobby_tabs.gd")
 const LOBBY_RAIL := preload("res://mobile/ui/lobby_rail.gd")
 const SUB_TABS := preload("res://mobile/ui/sub_tabs.gd")
-const COOP_LOBBY := preload("res://mobile/coop/coop_lobby.gd")
-const COOP_RANK := preload("res://mobile/coop/coop_rank_view.gd")
-const COOP_SERVER := preload("res://mobile/coop/coop_server.gd")
+const COOP_REWARD_INFO := preload("res://mobile/coop/coop_reward_info.gd")
+const MODE_INFO := preload("res://mobile/ui/multi_mode_info.gd")
 const COOP_SCENE := "res://mobile/coop/coop_main.tscn"
 
 var _achv: Control
@@ -33,16 +32,15 @@ var _shop: Control  # 상점 (로비 첫 탭 · 재화 [+])
 # --- 로비 -------------------------------------------------------------------------
 ## 2026-12-09 원더 "하단 메뉴는 상점, 대전, 협동, 캐릭터, 아이템으로" — 예전 플레이 탭(무대 냥이 + 카드)과
 ## 뽑기 탭은 없앴다. 냥이 뽑기는 캐릭터 탭의 갈래, 무기 관리·장착·뽑기는 아이템 탭이다 (docs/systems/lobby.md).
-## 아래 탭 (2026-12-09 원더: 상점 · 대전 · 협동 · 캐릭터 · 아이템 → 수정 "대전과 협동은 하나의 탭에서").
+## 아래 탭 (2026-12-09 원더: 상점 · 대전 · 협동 · 캐릭터 · 아이템 → 수정 "대전과 협동은 하나의 탭에서" →
+## 2차 "멀티 플레이에 대전/협동을 탭으로 나누지 말고 하나로 합쳐줘").
 const TAB_SHOP := 0
-## 멀티 — 갈래 줄 [대전 | 협동]. 대전 = 트로피·등급 + [대전 시작] + 대전 순위 (mobile/battle/battle_lobby.gd),
-## 협동 = 내 기록 + [같이 오르기 시작] + 협동 순위 (mobile/coop/coop_lobby.gd). 트로피는 함께, 순위·보상은 따로.
+## 멀티 — 갈래 줄 없이 한 화면(mobile/ui/multi_lobby.gd): 트로피 카드 · 이번 주 대전 냥이 · 모드 카드 [대전 | 협동]
+## (설명·보상은 아이콘 → 팝업) · [순위] = 멀티 순위 하나(대전·협동 트로피, battle_rank_view.gd).
 const TAB_BATTLE := 1
-const TAB_COOP := TAB_BATTLE  # 협동은 멀티 탭 갈래 1
+const TAB_COOP := TAB_BATTLE  # 협동도 멀티 탭
 const TAB_CHARS := 2  # 캐릭터 | 캐릭터 뽑기 (갈래 줄)
 const TAB_ITEMS := 3  # 아이템 관리 | 아이템 뽑기 (갈래 줄, mobile/ui/weapon_panel.gd)
-const PLAY_SUB_BATTLE := 0
-const PLAY_SUB_COOP := 1
 const TAB_HOME := TAB_BATTLE  # 처음 · 뒤로가기가 돌아오는 탭 · 그 탭에서 뒤로 = 종료 확인
 const TAB_PLAY := TAB_HOME  # 예전 이름
 const TAB_GACHA := TAB_CHARS  # 냥이 뽑기는 캐릭터 탭 갈래 1
@@ -52,7 +50,7 @@ const SUB_GAP := 16.0
 const SUB_W := 760.0
 const SUB_DROP_CHARS := 44.0  # 캐릭터 본문 (core 의 숨긴 캐릭터 탭 줄 CHAR_TAB_H 60 자리를 같이 쓴다)
 const SUB_DROP_GACHA := 104.0  # 뽑기 열 탭 (일반 | 선택)
-const BATTLE_LOBBY := preload("res://mobile/battle/battle_lobby.gd")
+const MULTI_LOBBY := preload("res://mobile/ui/multi_lobby.gd")
 const BATTLE_INFO := preload("res://mobile/battle/battle_reward_info.gd")
 const BATTLE_RANK := preload("res://mobile/battle/battle_rank_view.gd")
 const MATCHING := preload("res://mobile/battle/matching_overlay.gd")
@@ -81,13 +79,10 @@ const HUD_MARGIN_R := 24.0  # user_hud 와 같은 오른쪽 여백
 var _lobby := false  # 세로 화면 = 로비
 var _pager: Control  # LobbyPager
 var _tabs: Control  # LobbyTabs
-var _battle: Control  # 대전 탭 (battle_lobby.gd)
+var _battle: Control  # 멀티 탭 (multi_lobby.gd — 대전·협동 한 화면)
 var _matching: Control  # 매칭 대기 화면 — [대전 시작]을 처음 누를 때 짓는다
 var _topbar: Control
 var _mode_faces: Array[Control] = []
-var _coop: Control  # 멀티 탭 협동 갈래 (coop_lobby.gd)
-var _play_sub: Control  # 멀티 탭 갈래 줄 [대전 | 협동]
-var _play_sub_at := 0
 var _char_sub: Control  # 캐릭터 탭 갈래 줄 (sub_tabs.gd)
 var _item_sub: Control  # 아이템 탭 갈래 줄
 var _char_sub_at := 0  # 0 캐릭터 · 1 캐릭터 뽑기
@@ -170,8 +165,6 @@ var _resize_wait := 0.0
 static var _splash_seen := false
 ## 판을 마치고 돌아올 때 열 로비 탭 (-1 = 플레이 탭). 대전 판의 [로비로]가 정한다.
 static var return_tab := -1
-## 그때 멀티 탭의 갈래 (0 대전 · 1 협동, -1 = 그대로).
-static var return_play_sub := -1
 
 
 func _process(delta: float) -> void:
@@ -208,7 +201,7 @@ func _process(delta: float) -> void:
 		elif _chars.visible:
 			page = "chars"
 	_resume = {"page": page, "seat": _pick_seat, "cat": _char_view, "gacha": _gacha_tab,
-			"tab": _pager.page if _pager != null else TAB_HOME, "sub": _char_sub_at, "play_sub": _play_sub_at,
+			"tab": _pager.page if _pager != null else TAB_HOME, "sub": _char_sub_at,
 			"item_sub": _wpn.sub if _wpn != null else 0}
 	get_tree().reload_current_scene()
 
@@ -249,15 +242,11 @@ static func set_return_tab(i: int) -> void:
 	return_tab = i
 
 
-## 판을 마치고 열 로비 탭을 이름으로 ("battle" · "coop" — 둘 다 멀티 탭, 갈래만 다르다).
+## 판을 마치고 열 로비 탭을 이름으로 ("battle" · "coop" — 둘 다 멀티 탭).
 static func set_return_kind(kind: String) -> void:
 	match kind:
-		"battle":
+		"battle", "coop":
 			return_tab = TAB_BATTLE
-			return_play_sub = PLAY_SUB_BATTLE
-		"coop":
-			return_tab = TAB_BATTLE
-			return_play_sub = PLAY_SUB_COOP
 		_:
 			return_tab = TAB_KINDS.find(kind)
 
@@ -273,21 +262,17 @@ func _restore() -> void:
 		if seen and _lobby:
 			_set_splash(false)  # 판 뒤 복귀 — 스플래시 없이 플레이 탭 (클릭 소리 없음)
 			if return_tab >= 0:
-				if return_play_sub >= 0:
-					_set_play_sub(return_play_sub, false)
-				_lobby_goto(return_tab, false)  # 대전을 마치고 오면 멀티 탭 대전 갈래 · 협동이면 협동 갈래
+				_lobby_goto(return_tab, false)  # 대전·협동을 마치고 오면 멀티 탭
 				_battle_rewards.call_deferred()
 				if Engine.has_meta("battle_rematch"):  # 네트워크 대전 [다시 대전] — 곧바로 다시 찾는다
 					Engine.remove_meta("battle_rematch")
 					_open_matching.call_deferred()
 		return_tab = -1
-		return_play_sub = -1
 		return
 	if str(r.page) == "splash":
 		return
 	_set_splash(false)
 	if _lobby:
-		_set_play_sub(int(r.get("play_sub", 0)), false)
 		_lobby_goto(int(r.get("tab", TAB_HOME)), false)
 		_set_gacha_tab(int(r.gacha))
 		_set_char_sub(int(r.get("sub", 0)))
@@ -716,23 +701,37 @@ func _build_lobby() -> void:
 	_shop.lobby_bottom = _page_bottom()
 	_pager.slots[TAB_SHOP].add_child(_shop)
 	_shop.open()
-	# 1 멀티 — 갈래 줄 [대전 | 협동] (2026-12-09 원더 "대전과 협동은 하나의 탭에서 관리").
-	# 대전 진입 화면 — 트로피·등급 + [대전 시작] + 순위·보상 정보. 갈래 줄 아래 왼쪽 = 업적 알약(두 갈래 모두).
+	# 1 멀티 — 대전·협동 한 화면 (2026-12-09 원더 "탭으로 나누지 말고 하나로 합쳐줘"): 트로피 카드 · 이번 주 대전
+	# 냥이 · 모드 카드 두 장(설명·보상 아이콘 → 팝업) · [순위] = 멀티 순위 하나. 위 줄 왼쪽 = 업적 알약.
 	var play_slot: Control = _pager.slots[TAB_BATTLE]
-	_battle = BATTLE_LOBBY.new()
-	_battle.name = "BattleLobby"
+	_battle = MULTI_LOBBY.new()
+	_battle.name = "MultiLobby"
 	_battle.view = Vector2(vw, vh)
 	_battle.top = _play_top()
 	_battle.bottom = _page_bottom()
 	play_slot.add_child(_battle)
-	_battle.start_pressed.connect(_open_matching)
-	# 보상 정보 팝업 (2026-12-07) — 다른 BM 팝업과 같은 층·같은 HUD 숨김 규칙
+	_battle.battle_pressed.connect(_open_matching)
+	_battle.coop_pressed.connect(_start_coop)
+	# 설명 팝업(모드마다 내용) · 보상 팝업(대전 = battle_reward_info, 협동 = coop_reward_info) — 다른 BM 팝업과 같은 층
+	var mode_info := MODE_INFO.new()
+	mode_info.name = "MultiModeInfo"
+	$UI.add_child(mode_info)
+	_overlays.append(mode_info)
+	_battle.info_pressed.connect(mode_info.open)
 	var info := BATTLE_INFO.new()
 	info.name = "BattleRewardInfo"
 	$UI.add_child(info)
 	_overlays.append(info)
-	_battle.info_pressed.connect(info.open)
-	# 대전 순위 팝업 (2026-12-08) — 상위권 + 내 위아래만. 줄을 누르면 프로필 팝업 위로.
+	var coop_info := COOP_REWARD_INFO.new()
+	coop_info.name = "CoopRewardInfo"
+	$UI.add_child(coop_info)
+	_overlays.append(coop_info)
+	_battle.reward_pressed.connect(func(mode: String) -> void:
+		if mode == "coop":
+			coop_info.open()
+		else:
+			info.open())
+	# 멀티 순위 팝업 — 대전·협동 트로피 하나, 상위권 + 내 위아래만. 줄을 누르면 프로필 팝업 위로.
 	var rank_view := BATTLE_RANK.new()
 	rank_view.name = "BattleRankView"
 	$UI.add_child(rank_view)
@@ -743,12 +742,12 @@ func _build_lobby() -> void:
 			_profile.open_user(entry))
 	_flow_bgs.append(_battle)
 	_reparent(_achv_btn, play_slot)
-	_achv_btn.position = Vector2(52.0, _sub_rect().end.y + 16.0)
-	if _dev != null:  # [개발용] DEV 버튼 — 대전 페이지 오른쪽 위
+	_achv_btn.position = Vector2(52.0, _lobby_top() + PILL_GAP + 14.0)
+	if _dev != null:  # [개발용] DEV 버튼 — 멀티 페이지 위 줄 가운데
 		for n: Control in _menu_nodes:
 			if n is Button and (n as Button).text == "DEV":
 				_reparent(n, _pager.slots[TAB_BATTLE])
-				n.position = Vector2(vw - 24.0 - n.size.x, _lobby_top() + PILL_GAP + 14.0)
+				n.position = Vector2((vw - n.size.x) / 2.0, _lobby_top() + PILL_GAP + 14.0)
 	# 무대 냥이·좌석 버튼 — 플레이 탭이 없어져 숨긴 그릇에 둔다 (core 가 부르는 곳이 남아 있다)
 	var hold := Control.new()
 	hold.name = "RetiredStage"
@@ -758,30 +757,7 @@ func _build_lobby() -> void:
 	for n: Control in [_stage_cat, _seat_btn]:
 		if n != null:
 			_reparent(n, hold)
-	# 협동 진입 화면 — 내 기록·트로피 + [같이 오르기 시작] + 이번 주 협동 순위 (docs/systems/coop.md 4·8절)
-	_coop = COOP_LOBBY.new()
-	_coop.name = "CoopLobby"
-	_coop.view = Vector2(vw, vh)
-	_coop.top = _play_top()
-	_coop.bottom = _page_bottom()
-	play_slot.add_child(_coop)
-	play_slot.move_child(_coop, _battle.get_index() + 1)
-	_coop.start_pressed.connect(_start_coop)
-	var coop_rank := COOP_RANK.new()
-	coop_rank.name = "CoopRankView"
-	$UI.add_child(coop_rank)
-	_overlays.append(coop_rank)
-	_coop.rank_pressed.connect(coop_rank.open)
-	coop_rank.profile_pressed.connect(func(entry: Dictionary) -> void:
-		if _profile != null:
-			_profile.open_user(entry))
-	_flow_bgs.append(_coop)
-	_play_sub = _make_sub_tabs([tr("LOBBY_SUB_BATTLE"), tr("LOBBY_SUB_COOP")], play_slot)
-	_play_sub.picked.connect(func(k: int) -> void:
-		Sfx.play("click")
-		_set_play_sub(k))
 	play_slot.move_child(_achv_btn, -1)
-	_set_play_sub(_play_sub_at, false)
 	# 2 캐릭터 — 갈래 줄 [캐릭터 | 캐릭터 뽑기]. 둘 다 core 가 지은 페이지를 옮겨 담는다.
 	var chars_slot: Control = _pager.slots[TAB_CHARS]
 	_reparent(_chars, chars_slot)
@@ -882,32 +858,15 @@ func _make_sub_tabs(names: Array, slot: Control) -> Control:
 	return st
 
 
-## 멀티 탭 대전·협동 화면의 윗변 — 갈래 줄 아래.
+## 멀티 탭 화면의 윗변 — 위 바 아래 (갈래 줄이 없다. 업적 알약 · [순위] 줄이 화면 안 맨 위).
 func _play_top() -> float:
-	return _sub_rect().end.y + 8.0
-
-
-## 멀티 탭 갈래 — 0 대전 · 1 협동. refresh = 그 화면을 새로 그리고 받을 보상을 묻는다(탭에 있을 때).
-func _set_play_sub(i: int, refresh := true) -> void:
-	_play_sub_at = clampi(i, 0, 1)
-	if _play_sub == null:
-		return
-	_play_sub.set_at(_play_sub_at)
-	_battle.visible = _play_sub_at == PLAY_SUB_BATTLE
-	_coop.visible = _play_sub_at == PLAY_SUB_COOP
-	if refresh:
-		_refresh_play_sub()
+	return _lobby_top() + PILL_GAP
 
 
 func _refresh_play_sub() -> void:
-	if _play_sub_at == PLAY_SUB_BATTLE:
-		_battle_rewards()
-		_battle.refresh()
-		_pull_battle_trophy()
-	else:
-		_coop_rewards()
-		_coop.refresh()
-		_pull_battle_trophy()  # 트로피는 대전과 함께 — 협동 화면에도 서버 값으로
+	_battle_rewards()
+	_battle.refresh()
+	_pull_battle_trophy()  # 트로피는 대전·협동이 함께 — 서버 값으로
 	_achv_btn.queue_redraw()
 
 
@@ -1143,25 +1102,6 @@ func _pull_battle_trophy() -> void:
 	await BATTLE_SERVER.pull_trophy()
 	if is_instance_valid(_battle):
 		_battle.refresh()
-	if is_instance_valid(_coop):
-		_coop.queue_redraw()
-
-
-## 협동 주간 순위 보상(50위까지, 서버 정산 — 대전과 따로) — 받을 게 있으면 골드·캔을 넣고 한 줄 알림.
-var _coop_claiming := false
-
-
-func _coop_rewards() -> void:
-	if _coop_claiming or not Cloud.enabled():
-		return
-	_coop_claiming = true
-	var rows: Array = await COOP_SERVER.claim_rewards()
-	_coop_claiming = false
-	if not is_inside_tree():
-		return
-	for got: Dictionary in rows:
-		_show_toast(tr("COOP_RANK_PRIZE").format({"rank": int(got.rank), "gold": UiKit.commas(int(got.gold)),
-				"cans": int(got.cans)}), GOLD_COL)
 
 
 ## [대전 시작] — 매칭 대기 화면 (실매칭, 못 하면 빈자리를 AI 로 채우는 연출 뒤 대전 판).

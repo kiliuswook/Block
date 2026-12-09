@@ -1,85 +1,102 @@
 extends Control
-## 로비 `대전` 탭 — 이번 주 대전 냥이 + 내 트로피 점수·등급 + [대전 시작] + 안내 세 줄 + 등급 줄
-## (docs/systems/lobby.md 10절, docs/systems/battle.md 3.1절·10절). [대전 시작] → title_mobile 이 매칭 대기 화면을 띄운다.
+## 로비 `멀티` 탭 — 대전·협동을 한 화면에 (2026-12-09 원더 "멀티 플레이에 대전/협동을 탭으로 나누지 말고 하나로 합쳐줘.
+## 각 모드의 설명과 보상정보는 아이콘버튼으로 빼서 팝업으로"). docs/systems/lobby.md 10절.
+## 위에서부터: [순위](멀티 순위 하나 — 대전·협동 트로피) · 내 트로피 카드(대전·협동이 함께 쓰는 점수·등급) ·
+## 이번 주 대전 냥이 카드(주간 보상 냥이) · 모드 카드 두 장 [냥이 대전 | 냥이 협동] — 카드마다 그림 · 이름 · 한 줄 ·
+## 설명(ⓘ)·보상(선물) 아이콘 버튼 · 시작 버튼. 설명·보상은 title_mobile 이 팝업(multi_mode_info.gd ·
+## battle_reward_info.gd · coop_reward_info.gd)으로 연다. 가로(Play PC)는 두 열: 왼쪽 트로피·냥이, 오른쪽 모드 카드.
 ## class_name 없음 — preload.
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const Rules := preload("res://mobile/battle/battle_rules.gd")
 const Store := preload("res://mobile/battle/trophy_store.gd")
 const Reward := preload("res://mobile/battle/battle_reward.gd")
+const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 
-signal start_pressed()
-signal info_pressed()  # 보상 정보 버튼 (2026-12-07) — title_mobile 이 battle_reward_info 팝업을 연다
-signal rank_pressed()  # 순위 버튼 (2026-12-08) — title_mobile 이 battle_rank_view 팝업을 연다
+signal battle_pressed()  # [대전 시작] → 매칭 대기 화면
+signal coop_pressed()  # [같이 오르기 시작] → 협동 판
+signal rank_pressed()  # [순위] → 멀티 순위 팝업 (battle_rank_view.gd)
+signal info_pressed(mode: String)  # 모드 설명 아이콘 — "battle" · "coop"
+signal reward_pressed(mode: String)  # 모드 보상 아이콘 — "battle" · "coop"
 
-const W := 960.0  # 카드 폭 (1080 기준 양옆 60)
-## 2026-12-05 겹침 정리: 블록 스킨 판은 테가 rect 바깥으로 위 34 · 아래 25 px 나가고 버튼 돌기는 위로 약 30 px
-## 솟는다. 묶음 사이를 그만큼 + 30 px 쯤 더 벌렸다(제목 ↔ 트로피 카드 · 카드 ↔ 돌기 · 안내 ↔ 등급 줄).
-## 2026-12-05 대전 냥이 카드(CAT_*)를 제목 아래에 넣으며 그림을 280 → 170 으로 줄이고 안내 카드를 390 → 320 으로 낮췄다.
-## 2026-12-05 2차: 블록 판 테에 숨 쉴 틈(UiKit.CARD_AIR)이 붙어 테가 위 49 · 아래 30 px 나간다 — 묶음 사이를
-## 테 + 14 px 로 다시 잡고, 대전 냥이 카드는 냥이가 카드 높이를 채우게 키웠다(동그라미 r86 → 판 230×242).
-const H := 1800.0  # 내용 전체 높이 — 화면이 낮으면 통째로 줄인다
-const HERO := 170.0
-const TITLE_Y := 236.0  # 제목 글자 기준선
-const CAT_Y := 312.0  # 이번 주 대전 냥이 카드
-const CAT_H := 270.0
-const TROPHY_Y := 676.0
+const W := 960.0  # 내용 폭 (1080 기준 양옆 60)
+## 묶음 사이는 블록 스킨 판의 테(위 49 · 아래 30 px)만큼 + 숨 쉴 틈 (2026-12-05 겹침 정리와 같은 규칙).
+const RANK_BTN := Rect2(W - 240.0, 0.0, 240.0, 72.0)  # 위 줄 오른쪽 (왼쪽은 업적 알약 자리)
+const TROPHY_Y := 150.0
 const TROPHY_H := 240.0
-const START_Y := 994.0
-const START_H := 150.0
-const INFO_Y := 1216.0
-const INFO_H := 320.0
-const TIER_Y := 1582.0
-const TIER_H := 210.0
-const ROWS: Array = [
-	["BATTLE_INFO_PLAYERS", "BATTLE_INFO_PLAYERS_DESC", Color("ff8a5b")],
-	["BATTLE_INFO_ATTACK", "BATTLE_INFO_ATTACK_DESC", Color("ff5355")],
-	["BATTLE_INFO_TROPHY", "BATTLE_INFO_TROPHY_DESC", Color("f5b400")],
-]
+const CAT_Y := 470.0  # 이번 주 대전 냥이 카드
+const CAT_H := 270.0
+const MODE_Y := 820.0  # 모드 카드 두 장
+const MODE_H := 560.0
+const MODE_GAP := 30.0
+const MODE_W := (W - MODE_GAP) / 2.0
+const HERO := 190.0
+const ICON := 84.0  # 설명·보상 아이콘 버튼
+const START_H := 116.0
+const H := MODE_Y + MODE_H + 20.0  # 내용 전체 높이 — 화면이 낮으면 통째로 줄인다
+## 가로 두 열 (docs/systems/play_pc.md): 왼쪽 = 위 줄·트로피·냥이, 오른쪽 = 모드 카드 줄(왼쪽 열 높이 가운데).
+const WIDE_GAP := 80.0
+const WIDE_H := CAT_Y + CAT_H
+const MODES: Array = ["battle", "coop"]
 
 var view := Vector2(1080.0, 1920.0)
 var top := 0.0  # 위 고정 바 아랫변
 var bottom := 0.0  # 아래 탭 바 윗변
-var start_btn: Button
-var info_btn: Button
 var rank_btn: Button
-## 보상 정보 버튼 자리 (내용 좌표, 제목 줄 오른쪽).
-const INFO_BTN := Rect2(W - 220.0, 160.0, 220.0, 72.0)
-## 순위 버튼 자리 (제목 줄 왼쪽 — 보상 정보와 마주 본다, 2026-12-08).
-const RANK_BTN := Rect2(0.0, 160.0, 220.0, 72.0)
+var start_btns: Array = []  # [대전 시작, 같이 오르기 시작]
+var info_btns: Array = []
+var reward_btns: Array = []
+## 예전 이름(테스트·title_mobile 이 대전 시작 버튼을 찾는다)
+var start_btn: Button
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	start_btn = Button.new()
-	start_btn.name = "StartBattle"
-	start_btn.text = tr("BATTLE_START")
-	UiKit.btn_play(start_btn, 64)
-	start_btn.pressed.connect(func() -> void:
-		Sfx.play("click")
-		start_pressed.emit())
-	add_child(start_btn)
-	info_btn = Button.new()
-	info_btn.name = "RewardInfo"
-	info_btn.text = tr("BATTLE_RW_BTN")
-	info_btn.focus_mode = Control.FOCUS_NONE
-	UiKit.btn_yellow(info_btn, 28)
-	info_btn.pressed.connect(func() -> void:
-		Sfx.play("click")
-		info_pressed.emit())
-	add_child(info_btn)
 	rank_btn = Button.new()
-	rank_btn.name = "BattleRank"
-	rank_btn.text = tr("BATTLE_RANK_BTN")
+	rank_btn.name = "MultiRank"
+	rank_btn.text = tr("MULTI_RANK_BTN")
 	rank_btn.focus_mode = Control.FOCUS_NONE
 	UiKit.btn_yellow(rank_btn, 28)
 	rank_btn.pressed.connect(func() -> void:
 		Sfx.play("click")
 		rank_pressed.emit())
 	add_child(rank_btn)
+	for i in MODES.size():
+		var mode: String = MODES[i]
+		var b := Button.new()
+		b.name = "StartBattle" if mode == "battle" else "CoopStart"
+		b.text = tr("BATTLE_START" if mode == "battle" else "COOP_START")
+		UiKit.btn_play(b, 44)
+		b.pressed.connect(func() -> void:
+			Sfx.play("click")
+			if mode == "battle":
+				battle_pressed.emit()
+			else:
+				coop_pressed.emit())
+		add_child(b)
+		start_btns.append(b)
+		info_btns.append(_icon_btn(mode + "Info", "art_info.png", func() -> void: info_pressed.emit(mode)))
+		reward_btns.append(_icon_btn(mode + "Reward", "gift.png", func() -> void: reward_pressed.emit(mode)))
+	start_btn = start_btns[0]
 	resized.connect(_place)
 	_place()
+
+
+## 그림 아이콘 버튼 (흰 버튼 + 그림). 글자 없음 — 그림은 버튼이 스스로 그린다.
+func _icon_btn(id: String, icon: String, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.name = id
+	b.focus_mode = Control.FOCUS_NONE
+	UiKit.btn_normal(b, 20)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		on_press.call())
+	b.draw.connect(func() -> void:
+		var d := minf(b.size.x, b.size.y) * 0.78
+		UiKit.draw_tex(b, icon, Rect2((b.size - Vector2(d, d)) / 2.0 - Vector2(0.0, 3.0), Vector2(d, d))))
+	add_child(b)
+	return b
 
 
 ## 내용이 차지하는 자리 (테스트가 두 바 사이인지 본다).
@@ -93,13 +110,6 @@ func content_rect() -> Rect2:
 	return Rect2((view.x - W * s) / 2.0, top + (bottom - top - h) / 2.0, W * s, h)
 
 
-## PC용 Google Play Games 가로 로비 (docs/systems/play_pc.md): 두 열 — 왼쪽 제목·대전 냥이·트로피·
-## [대전 시작], 오른쪽 안내·등급 줄. 세로 한 열을 그대로 줄이면 글자가 너무 작아진다.
-const WIDE_GAP := 80.0
-const WIDE_H := START_Y + START_H  # 왼쪽 열 높이 (오른쪽 열은 그 가운데)
-const WIDE_RIGHT_DY := (WIDE_H - (TIER_Y + TIER_H - INFO_Y)) / 2.0 - INFO_Y
-
-
 func _wide() -> bool:
 	return view.x > view.y
 
@@ -111,22 +121,33 @@ func _scale() -> float:
 	return minf(1.0, minf((bottom - top - 40.0) / H, (view.x - 60.0) / W))
 
 
-func _place() -> void:
-	if start_btn == null:
-		return
-	var r := content_rect()
+## 모드 카드 i 의 자리 (내용 좌표 — 가로는 오른쪽 열).
+func mode_rect(i: int) -> Rect2:
+	var x := i * (MODE_W + MODE_GAP)
+	if _wide():
+		return Rect2(W + WIDE_GAP + x, (WIDE_H - MODE_H) / 2.0, MODE_W, MODE_H)
+	return Rect2(x, MODE_Y, MODE_W, MODE_H)
+
+
+func _put(b: Control, r: Rect2, font: int) -> void:
+	var c := content_rect()
 	var s := _scale()
-	start_btn.position = r.position + Vector2(120.0, START_Y) * s
-	start_btn.size = Vector2(W - 240.0, START_H) * s
-	start_btn.add_theme_font_size_override("font_size", int(64 * s))
-	if info_btn != null:
-		info_btn.position = r.position + INFO_BTN.position * s
-		info_btn.size = INFO_BTN.size * s
-		info_btn.add_theme_font_size_override("font_size", int(28 * s))
-	if rank_btn != null:
-		rank_btn.position = r.position + RANK_BTN.position * s
-		rank_btn.size = RANK_BTN.size * s
-		rank_btn.add_theme_font_size_override("font_size", int(28 * s))
+	b.position = c.position + r.position * s
+	b.size = r.size * s
+	if font > 0:
+		b.add_theme_font_size_override("font_size", int(font * s))
+	b.queue_redraw()
+
+
+func _place() -> void:
+	if rank_btn == null:
+		return
+	_put(rank_btn, RANK_BTN, 28)
+	for i in MODES.size():
+		var m := mode_rect(i)
+		_put(start_btns[i], Rect2(m.position.x + 24.0, m.end.y - START_H - 26.0, m.size.x - 48.0, START_H), 44)
+		_put(info_btns[i], Rect2(m.position.x + 18.0, m.position.y + 18.0, ICON, ICON), 0)
+		_put(reward_btns[i], Rect2(m.end.x - 18.0 - ICON, m.position.y + 18.0, ICON, ICON), 0)
 
 
 func refresh() -> void:
@@ -139,16 +160,39 @@ func _draw() -> void:
 	var r := content_rect()
 	var s := _scale()
 	draw_set_transform(r.position, 0.0, Vector2(s, s))
-	draw_texture_rect(UiKit.tex("battle_hero.png"), Rect2((W - HERO) / 2.0, 0.0, HERO, HERO), false)
-	UiKit.center_text_outlined(self, tr("BATTLE_TITLE"), TITLE_Y, W - 80.0, 80, UiKit.WHITE, 40.0,
-			12, UiKit.font_black())
-	_draw_battle_cat()
 	_draw_trophy()
-	if _wide():  # 오른쪽 열: 안내·등급 줄을 왼쪽 열 높이 가운데로
-		draw_set_transform(r.position + Vector2(W + WIDE_GAP, WIDE_RIGHT_DY) * s, 0.0, Vector2(s, s))
-	_draw_info()
-	_draw_tiers()
+	_draw_battle_cat()
+	for i in MODES.size():
+		_draw_mode(i)
 	draw_set_transform(Vector2.ZERO)
+
+
+func _card(r: Rect2, face := UiKit.WHITE) -> void:
+	UiKit.round_rect(self, Rect2(r.position + Vector2(0.0, 10.0), r.size), UiKit.BLUE_DEEP, 40)
+	UiKit.round_rect_outline(self, r, face, 40, 5)
+
+
+## 모드 카드: 그림 · 이름 · 한 줄 설명 · (협동) 오늘 남은 보상 · 시작 버튼 자리.
+func _draw_mode(i: int) -> void:
+	var m := mode_rect(i)
+	var battle: bool = MODES[i] == "battle"
+	_card(m)
+	var cx := m.get_center().x
+	UiKit.draw_tex(self, "battle_hero.png" if battle else "coop_hero.png",
+			Rect2(cx - HERO / 2.0, m.position.y + 20.0, HERO, HERO))
+	UiKit.text(self, tr("BATTLE_TITLE" if battle else "COOP_TITLE"), Vector2(cx, m.position.y + 268.0), 46,
+			UiKit.TEXT, true, 1, m.size.x - 30.0)
+	UiKit.text(self, tr("MULTI_BATTLE_LINE" if battle else "MULTI_COOP_LINE"), Vector2(cx, m.position.y + 314.0),
+			24, UiKit.MUTED, false, 1, m.size.x - 30.0)
+	var note := ""
+	var col := UiKit.MUTED
+	if battle:
+		note = tr("BATTLE_RECORD").format({"games": Store.games(), "wins": Store.wins()})
+	else:
+		var left := maxi(0, CoopRules.DAILY_REWARD_RUNS - CoopRules.rewarded_today())
+		note = tr("COOP_LOBBY_TODAY") + "  %d / %d" % [left, CoopRules.DAILY_REWARD_RUNS]
+		col = UiKit.ORANGE_DEEP if left > 0 else UiKit.MUTED
+	UiKit.text(self, note, Vector2(cx, m.position.y + 364.0), 24, col, true, 1, m.size.x - 30.0)
 
 
 ## 이번 주 대전 냥이 카드: 큰 얼굴 · `이번 주 대전 냥이` · 이름 · 모은 수/다음 단계 막대 · 이번 주 카드 n/30
@@ -206,7 +250,7 @@ func _paint_fit(rect: Rect2, cat: String) -> void:
 	Player.paint_cat(self, at, k, 0.0, true, false, GameState.cat_skin(cat))
 
 
-## 내 트로피 카드: 메달 · 등급 · 점수 · 다음 등급까지 막대 · 전적.
+## 내 트로피 카드: 메달 · 등급 · 점수 · 다음 등급까지 막대 · `대전·협동이 함께 써요`.
 func _draw_trophy() -> void:
 	var t := Store.trophy()
 	var card := Rect2(0.0, TROPHY_Y, W, TROPHY_H)
@@ -228,8 +272,8 @@ func _draw_trophy() -> void:
 		note = tr("BATTLE_TIER_NEXT").format({"n": int(span[1]) - t})
 	UiKit.progress_bar(self, bar, k, Rules.tier_color(t))
 	UiKit.text(self, note, Vector2(x, card.position.y + 222.0), 26, UiKit.MUTED, true, 0, 330.0)
-	var rec := tr("BATTLE_RECORD").format({"games": Store.games(), "wins": Store.wins()})
-	UiKit.text(self, rec, Vector2(W - 50.0, card.position.y + 222.0), 26, UiKit.MUTED, true, 2, 300.0)
+	UiKit.text(self, tr("MULTI_TROPHY_SHARED"), Vector2(W - 50.0, card.position.y + 222.0), 22, UiKit.MUTED,
+			true, 2, 300.0)
 
 
 ## 등급 그림(A안 트로피 컵, 2026-12-05) — 반지름 r 원 자리를 채운다. 그림이 없으면 예전 코드 메달.
@@ -243,45 +287,3 @@ func _medal(c: Vector2, r: float, index: int) -> void:
 	draw_circle(c, r - 6.0, Rules.TIERS[index][2])
 	draw_circle(c, r - 22.0, Color(1, 1, 1, 0.35))
 	UiKit.paw(self, c + Vector2(0.0, 7.0), r * 0.38, UiKit.INK)
-
-
-func _draw_info() -> void:
-	var card := Rect2(0.0, INFO_Y, W, INFO_H)
-	UiKit.round_rect(self, Rect2(card.position + Vector2(0.0, 10.0), card.size), UiKit.BLUE_DEEP, 40)
-	UiKit.round_rect_outline(self, card, UiKit.WHITE, 40, 5)
-	var rh := (card.size.y - 30.0) / ROWS.size()
-	for i in ROWS.size():
-		var y := card.position.y + 15.0 + rh * i
-		if i > 0:
-			draw_rect(Rect2(48.0, y - 1.5, W - 96.0, 3.0), UiKit.PANEL_LINE)
-		var c := Vector2(110.0, y + rh / 2.0)
-		var cr := minf(48.0, rh / 2.0 - 8.0)
-		draw_circle(c, cr, UiKit.INK)
-		draw_circle(c, cr - 5.0, ROWS[i][2])
-		UiKit.paw(self, c + Vector2(0.0, 5.0), cr * 0.42, UiKit.WHITE)
-		UiKit.text(self, tr(ROWS[i][0]), Vector2(186.0, y + rh / 2.0 - 6.0), 36, UiKit.TEXT, true, 0,
-				W - 230.0)
-		UiKit.text(self, tr(ROWS[i][1]), Vector2(186.0, y + rh / 2.0 + 32.0), 26, UiKit.MUTED, false, 0,
-				W - 230.0)
-
-
-## 등급 줄 — 메달 다섯, 지금 등급은 크게 + 노란 테, 아래에 시작 점수.
-func _draw_tiers() -> void:
-	var tier := Rect2(0.0, TIER_Y, W, TIER_H)
-	UiKit.round_rect(self, Rect2(tier.position + Vector2(0.0, 10.0), tier.size), UiKit.BLUE_DEEP, 40)
-	UiKit.round_rect_outline(self, tier, UiKit.CARD_SKY, 40, 5)
-	var cur := Rules.tier_index(Store.trophy())
-	var cw := (W - 60.0) / Rules.TIERS.size()
-	for i in Rules.TIERS.size():
-		var c := Vector2(30.0 + cw * (i + 0.5), tier.position.y + 78.0)
-		if i > 0:
-			UiKit.text(self, "›", c - Vector2(cw / 2.0, -16.0), 48, UiKit.SOFT, true, 1)
-		var rr := 54.0 if i == cur else 44.0
-		if i == cur:
-			draw_circle(c, rr + 8.0, UiKit.YELLOW)
-			draw_circle(c, rr + 2.0, UiKit.WHITE)
-		_medal(c, rr, i)
-		UiKit.text(self, tr(Rules.TIERS[i][0]), Vector2(c.x, tier.position.y + 160.0), 28,
-				UiKit.TEXT, true, 1, cw - 12.0)
-		UiKit.text(self, UiKit.commas(int(Rules.TIERS[i][1])) + "+", Vector2(c.x, tier.position.y + 194.0),
-				22, UiKit.MUTED, true, 1, cw - 12.0)

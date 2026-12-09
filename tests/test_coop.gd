@@ -48,11 +48,17 @@ func _rules() -> void:
 	_check(CoopRules.reward_for(99).cans == 2 and CoopRules.reward_for(100).cans == 3, "60~99층 캔 2, 100층 캔 3")
 	_check(CoopRules.reward_for(200).cans == 5, "150층 넘으면 캔 5")
 	_check(CoopRules.reward_for(57).gold == 57 * CoopRules.GOLD_PER_FLOOR, "골드 = 층 × 3")
-	_check(CoopRules.trophy_for(0) == 0 and CoopRules.trophy_for(5) == 0 and CoopRules.trophy_for(6) == 1,
-			"트로피 = 6층마다 1")
-	_check(CoopRules.trophy_for(60) == 10 and CoopRules.trophy_for(1000) == CoopRules.TROPHY_MAX, "트로피 최대 25")
-	_check(CoopRules.rank_prize(1) == [1000, 20] and CoopRules.rank_prize(50) == [200, 3]
-			and CoopRules.rank_prize(51) == [0, 0] and CoopRules.rank_prize(0) == [0, 0], "주간 순위 보상 표")
+	# 협동 트로피 (팀 몫 + 팀 안 순위 몫 — 서버 coop_delta 와 같은 값, ops/multi_rank.sql 확인 쿼리)
+	_check(CoopRules.goal_floors(1000) == 30 and CoopRules.goal_floors(1600) == 60 and CoopRules.goal_floors(800) == 30,
+			"목표 층수 = 30 + (트로피-1000)/20")
+	_check(CoopRules.trophy_delta(1000, 30, 1) == 8, "1000 · 30층 · 1위 = +8")
+	_check(CoopRules.trophy_delta(1000, 10, 4) == -7, "1000 · 10층 · 4위 = (-7-8)/2 = -7 (브론즈 절반)")
+	_check(CoopRules.trophy_delta(1600, 100, 2) == 13, "1600 · 100층 · 2위 = +10 +3")
+	_check(CoopRules.trophy_delta(1600, 0, 4) == -18, "1600 · 0층 · 4위 = -10 -8")
+	_check(CoopRules.trophy_delta(3, 0, 4) == -3, "0 아래로 안 내려감")
+	_check(CoopRules.place_of([10, 20, 5, 20], [0, 0, 0, 1], 0) == 3, "팀 안 순위: 높이 오른 순")
+	_check(CoopRules.place_of([10, 20, 5, 20], [0, 0, 0, 1], 3) == 2, "같은 층이면 덜 쓰러진 쪽이 앞")
+	_check(CoopRules.place_of([7, 7, 7, 7], [1, 1, 1, 1], 2) == 1, "모두 같으면 내가 1위")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CoopRules.SAVE_PATH))
 	var took := 0
 	for i in CoopRules.DAILY_REWARD_RUNS + 2:

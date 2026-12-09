@@ -15,7 +15,7 @@ const TOL := 3.0  # 이만큼은 맞닿아도 겹침으로 치지 않는다 (붙
 ## draw_set_transform 으로 통째로 옮기거나 줄여 그리는 스크립트 — 기록 좌표를 화면 좌표로 바꿀 수 없어
 ## 같은 아이템 안에서만 비교한다.
 const LOCAL_ONLY := ["death_popup.gd", "battle_result.gd", "matching_overlay.gd", "gacha_show.gd",
-		"intro_show.gd", "mode_demo.gd", "battle_hud.gd", "mini_board.gd", "battle_lobby.gd",
+		"intro_show.gd", "mode_demo.gd", "battle_hud.gd", "mini_board.gd", "multi_lobby.gd",
 		"next_preview.gd", "player.gd", "cat_sprite.gd", "achievements_panel.gd"]
 const DIM_SCRIPTS := ["battle_result.gd", "matching_overlay.gd"]
 ## 일부러 겹쳐 짠 부품(위 바 지갑 알약 + [+], 탭 바 위로 솟는 탭) — 통째로 뺀다. 눈으로 확인한 것.

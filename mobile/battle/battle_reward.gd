@@ -145,3 +145,10 @@ static func award_match(rank: int, forfeit: bool, week := -1) -> Dictionary:
 	got["week_cards"] = had + int(got.n)
 	Store.week_set({"games": week_games(now) + (0 if forfeit else 1), "cards": had + int(got.n)})
 	return got
+
+
+## 협동 한 판을 이번 주 멀티 판 수에 넣는다 (2026-12-09 원더 "대전/협동을 하나의 순위로" — 주 끝 등급 보상
+## TIER_MIN_GAMES 판도 대전·협동을 합쳐 센다. 카드는 주지 않는다).
+static func note_coop_game(week := -1) -> void:
+	roll_week(week)
+	Store.week_set({"games": week_games(_now(week)) + 1})

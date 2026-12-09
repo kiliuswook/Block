@@ -2,19 +2,22 @@ extends "res://core/scripts/main.gd"
 ## 협동 판 — 모바일 무한의 계단 인게임(main.gd)을 그대로 쓰고 판만 coop_board.gd 로 바꾼다.
 ## 판 설정은 Engine 메타 "coop_setup"(없으면 나 + AI 동료 셋, coop_rules.offline_setup).
 ## 1단계(2026-12-09)는 오프라인 — 2단계에서 방장 권한 동기화로 사람끼리 잇는다(docs/systems/coop.md 6절).
-## 결과: 팀 기록(최고 층수)에 따른 골드·캔(하루 DAILY_REWARD_RUNS 판까지) + 경험치. 혼자 판의 랭킹·기록·
-## 업적 누적에는 넣지 않는다.
+## 결과: 팀 기록(최고 층수)에 따른 골드·캔(하루 DAILY_REWARD_RUNS 판까지) + 경험치 + 트로피(대전과 함께 쓰는
+## 멀티 트로피 — 팀 몫 + 팀 안 내 순위 몫, 판마다 오르내린다). 혼자 판의 랭킹·기록·업적 누적에는 넣지 않는다.
 
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const COOP_HUD := preload("res://mobile/coop/coop_hud.gd")
-const CoopServer := preload("res://mobile/coop/coop_server.gd")  # 이번 주 협동 순위 (docs/systems/coop.md 8절)
+const CoopServer := preload("res://mobile/coop/coop_server.gd")  # 협동 판 트로피 (docs/systems/coop.md 8절)
 const TrophyStore := preload("res://mobile/battle/trophy_store.gd")  # 대전과 함께 쓰는 트로피
+const BattleReward := preload("res://mobile/battle/battle_reward.gd")
 const SCENE := "res://mobile/coop/coop_main.tscn"
 
 var coop: Control  # coop_hud.gd
 var _setup := {}
 var _count := 0.0
 var _coop_done := false
+var peaks: Array = []  # 자리마다 판 동안 가장 높이 오른 층 (팀 안 순위 — CoopRules.place_of)
+var cat_downs: Array = []  # 자리마다 쓰러진 횟수
 
 
 func _ready() -> void:
@@ -34,11 +37,17 @@ func _ready() -> void:
 	layer.add_child(coop)
 	_place_coop_hud()
 	get_viewport().size_changed.connect(_place_coop_hud)
+	board.cat_down.connect(_on_cat_down)
 	_begin_countdown()
 
 
 func _begin_countdown() -> void:
 	_coop_done = false
+	peaks.clear()
+	cat_downs.clear()
+	for i in board.cats.size():
+		peaks.append(0)
+		cat_downs.append(0)
 	_count = CoopRules.COUNTDOWN
 	board.is_paused = true
 	if coop:
@@ -81,11 +90,39 @@ func _place_coop_hud() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	_track_peaks()
 	if _count > 0.0 and not settings_panel.visible:
 		_count -= delta
 		coop.count = maxf(_count, 0.0)
 		if _count <= 0.0:
 			board.is_paused = false
+
+
+func _on_cat_down(seat: int) -> void:
+	if seat >= 0 and seat < cat_downs.size():
+		cat_downs[seat] = int(cat_downs[seat]) + 1
+
+
+## 냥이마다 오른 최고 층 — 발 높이(줄로 얻은 층 몫 포함, 팀 층수와 같은 잣대).
+func _track_peaks() -> void:
+	if not board.playing or peaks.size() != board.cats.size():
+		return
+	var bonus: int = board.floor_bonus
+	for i in board.cats.size():
+		var c: Player = board.cats[i]
+		if not c.alive:
+			continue
+		var h := int(round((board.rows * board.CELL - c.rect().end.y) / board.CELL)) + bonus
+		if h > int(peaks[i]):
+			peaks[i] = h
+
+
+## 팀 안 내 순위 (1~4).
+func my_place() -> int:
+	var seat := int(board.me.get("seat")) if board.me != null else 0
+	if peaks.size() != board.cats.size() or seat < 0 or seat >= peaks.size():
+		return 1
+	return CoopRules.place_of(peaks, cat_downs, seat)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -125,7 +162,15 @@ func _on_game_over() -> void:
 func _finish_coop(wait := 0.9) -> void:
 	var floors: int = board.best_height
 	var record := CoopRules.note_best(floors)
-	CoopServer.submit(floors)  # 서버가 꺼져 있으면(시험·스팀) 아무것도 하지 않는다
+	_track_peaks()
+	var place := my_place()
+	# 트로피는 대전과 함께 쓰는 멀티 트로피 — 판마다(보상 판 수와 상관없이) 팀 몫 + 팀 안 순위 몫.
+	# 기기 값을 먼저 바꾸고, 서버가 있으면 submit 이 서버 값으로 맞춘다.
+	var trophy := CoopRules.trophy_delta(TrophyStore.trophy(), floors, place)
+	if trophy != 0:
+		TrophyStore.add(trophy)
+	CoopServer.submit(floors, place)  # 서버가 꺼져 있으면(시험·스팀) 아무것도 하지 않는다
+	BattleReward.note_coop_game()  # 주 끝 등급 보상 판 수 — 대전·협동 합쳐 센다
 	var rw := CoopRules.reward_for(floors)
 	var paid := CoopRules.take_reward_run()
 	var gold_before := GameState.gold
@@ -133,12 +178,7 @@ func _finish_coop(wait := 0.9) -> void:
 	var gold := 0
 	var cans := 0
 	var earned := ""
-	var trophy := 0
 	if paid:
-		# 트로피는 대전과 함께 쓴다 — 기기 값을 먼저 올리고, 서버가 있으면 submit 이 서버 값으로 맞춘다
-		trophy = CoopRules.trophy_for(floors)
-		if trophy > 0:
-			TrophyStore.add(trophy)
 		gold = int(rw.gold)  # 금 블록 몫은 판 중에 이미 지갑에 들어갔다
 		cans = int(rw.cans)
 		if gold > 0:
@@ -148,10 +188,9 @@ func _finish_coop(wait := 0.9) -> void:
 		earned = tr("HUD_EARNED").format({"gold": gold})
 		if cans > 0:
 			earned += "   " + tr("COOP_CANS").format({"n": cans})
-		if trophy > 0:
-			earned += "   " + tr("COOP_TROPHY_GAIN").format({"n": trophy})
 	else:
 		earned = tr("COOP_NO_REWARD").format({"n": CoopRules.DAILY_REWARD_RUNS})
+	earned += "   " + tr("COOP_TROPHY_GAIN" if trophy >= 0 else "COOP_TROPHY_LOSS").format({"n": absi(trophy)})
 	var run_xp := Account.run_xp(GameState.MODE_ENDLESS, 0, floors, 0, record)
 	var got := Account.add_xp(run_xp)
 	var xp_line := tr("HUD_XP_EARNED").format({"xp": run_xp})
@@ -161,7 +200,7 @@ func _finish_coop(wait := 0.9) -> void:
 				{"level": int(levels[-1]), "gold": int(got.get("gold", 0))})
 	GameState.save_game()
 	var stat_cols := [[tr("COOP_STAT_TEAM"), tr("HUD_FLOOR").format({"n": floors})],
-			[tr("COOP_STAT_BEST"), tr("HUD_FLOOR").format({"n": CoopRules.best()})],
+			[tr("COOP_STAT_PLACE"), tr("RANK_POSITION").format({"rank": place})],
 			[tr("COOP_STAT_DOWNS"), str(board.downs)]]
 	var reward := {"gold": gold, "gold_from": gold_before, "xp": run_xp, "xp_from": xp_before}
 	if user_hud:

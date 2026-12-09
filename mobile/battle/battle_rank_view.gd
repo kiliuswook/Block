@@ -215,12 +215,12 @@ func _prize(ci: Control, right: float, mid_y: float, rank: int, fs: int) -> floa
 	return right - x
 
 
-## 줄의 값 (트로피). 협동 순위(coop_rank_view.gd)는 층수를 돌려준다.
+## 줄의 값 (트로피).
 func _row_value(e: Dictionary) -> int:
 	return int(e.get("trophy", 0))
 
 
-## 그 순위에 주간 보상 줄을 그리나 (협동 순위는 보상이 없다).
+## 그 순위에 주간 보상 줄을 그리나.
 func _has_prize(rank: int) -> bool:
 	return rank <= Reward.RANK_TOP
 

@@ -129,10 +129,15 @@ func _run_all() -> void:
 	await _shot(T, "battle", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_BATTLE, false))
-	await _shot(T, "coop", func(i: Node) -> void:
-			i._dismiss_splash()
-			i._lobby_goto(i.TAB_COOP, false)
-			i._set_play_sub(1, false))
+	for pop: Array in [["battle_info", "info", "battle"], ["coop_info", "info", "coop"],
+			["battle_reward", "reward", "battle"], ["coop_reward", "reward", "coop"]]:
+		await _shot(T, str(pop[0]), func(i: Node) -> void:
+				i._dismiss_splash()
+				i._lobby_goto(i.TAB_BATTLE, false)
+				if str(pop[1]) == "info":
+					i._battle.info_pressed.emit(str(pop[2]))
+				else:
+					i._battle.reward_pressed.emit(str(pop[2])))
 	await _shot(T, "items", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_ITEMS, false))
