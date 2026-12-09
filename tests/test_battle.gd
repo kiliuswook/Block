@@ -335,6 +335,60 @@ func _test_board_garbage() -> void:
 	_check("board: weapon broke the cell over the cat (alive %s)" % str(board.playing), board.playing
 			and not board.grid.has(Vector2i(col, 19)))
 	clean.call()
+	# ③-2 물리 (2026-12-09 원더): 떨어지는 블록 위에 멈춘 칸은 블록과 같이 내려가고, 바닥에 닿아야 방해 블록이 된다
+	full_bar.call()
+	var op := Vector2i(6, 4)
+	var oc: Array = board._cells("O", 0, op)
+	var ocx := {}
+	for c: Vector2i in oc:
+		ocx[c.x] = true
+	for x in board.COLS:
+		if not ocx.has(x):
+			board.bar.holes[x] = true
+	board.loose.append({"t": "O", "r": 0, "p": op, "s": board.PieceState.FALLING, "ft": 0.0, "lt": 0.0, "f0": op.y})
+	var top_of := func() -> int:
+		var m := 999
+		for e: Dictionary in board.loose:
+			for c: Vector2i in board._loose_cells(e):
+				m = mini(m, c.y)
+		return m
+	var rode_ok := true
+	var saw_ride := false
+	var tt2 := 0.0
+	while board.playing and tt2 < 8.0 and (not board.bar.is_empty() or not board.ride.is_empty()):
+		board._step_loose(1.0 / 60.0)
+		board._ride_step(1.0 / 60.0)
+		board._bar_step(1.0 / 60.0)
+		tt2 += 1.0 / 60.0
+		if board.ride.size() == 2 and not board.loose.is_empty():
+			saw_ride = true
+			for r: Dictionary in board.ride:
+				if float(r.v) == 0.0 and int(round(float(r.y))) != int(top_of.call()) - 1:
+					rode_ok = false
+	var low := 0
+	for c: Vector2i in oc:
+		low = maxi(low, c.y)
+	_check("board: cells on a falling block ride down with it (saw %s, kept on top %s)" % [saw_ride, rode_ok],
+			board.playing and saw_ride and rode_ok and board.ride.is_empty())
+	var high := 99
+	for c: Vector2i in oc:
+		high = mini(high, c.y)
+	var gy: int = board.rows - 1 - (low - high) - 1
+	_check("board: then they became garbage on top of the landed block (row %d)" % gy,
+			ocx.keys().all(func(x: int) -> bool: return str(board.grid.get(Vector2i(x, gy), "")) == "G"))
+	for c: Vector2i in board.grid.keys():
+		if ocx.has(c.x):
+			board.grid.erase(c)
+	clean.call()
+	# 받침이 옆으로 빠지면 다시 떨어진다
+	board.ride = [{"x": 4, "y": 10.0, "v": 0.0}]
+	var tt3 := 0.0
+	while tt3 < 3.0 and not board.ride.is_empty():
+		board._ride_step(1.0 / 60.0)
+		tt3 += 1.0 / 60.0
+	_check("board: unsupported riding cell falls to the floor", board.ride.is_empty()
+			and str(board.grid.get(Vector2i(4, board.rows - 1), "")) == "G")
+	clean.call()
 	# ④ 맞기: 숨을 곳도 부순 칸도 없으면 깔린다
 	full_bar.call()
 	await drop.call()

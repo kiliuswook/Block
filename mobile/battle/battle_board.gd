@@ -32,6 +32,9 @@ var garbage_got := 0  # 받은 방해 막대 수
 ## 한 번에 하나, 다음 것은 앞 막대가 다 쌓이고 BAR_GAP 뒤.
 var bar := {}
 var bar_wait := 0.0
+## 떨어지는 블록 위에 멈춘 방해 칸 — 받침이 내려가면 같이 내려가고, 받침이 없어지면 다시 떨어진다(물리 항상).
+## 바닥·박힌 블록 위에 멈추면 그때 격자의 방해 블록("G")이 된다. 각 항목 {"x": 열, "y": 윗변 줄(실수), "v": 낙하 속도}.
+var ride: Array = []
 var _die_why := ""
 var placed := 0
 var piece_no := 0  # 지금 블록이 판 블록 순서의 몇 번째인가 (1부터) — 상대가 순서를 맞춰 본다
@@ -57,6 +60,7 @@ func start_game() -> void:
 	_stream_t = 0.0
 	bar = {}
 	bar_wait = 0.0
+	ride = []
 	_die_why = ""
 	clear_floors = true  # 줄을 지우면 지운 만큼 층이 오른다 — 혼자 하는 무한(모바일)과 같다
 	no_fever = true
@@ -210,8 +214,12 @@ func _bar_fall(delta: float) -> void:
 		return
 	if not landed.is_empty():
 		for c: Vector2i in landed:
-			grid[c] = GARBAGE
 			bar.holes[c.x] = true
+			var below := c + Vector2i(0, 1)
+			if below.y < rows and not grid.has(below):
+				ride.append({"x": c.x, "y": float(c.y), "v": 0.0})  # 떨어지는 블록·방해 칸 위 — 같이 내려간다
+			else:
+				grid[c] = GARBAGE
 		_impact(landed, BAR_COLOR, 0.7)
 		Sfx.play("land", 0.9)
 		if player != null and player.alive and rect_hits_solid(player.rect().grow(-CRUSH_MARGIN)):
@@ -226,9 +234,133 @@ func _bar_fall(delta: float) -> void:
 ## x 열에서 from 줄부터 내려가 칸이 멈출 줄 — 바로 아래(줄+1)가 블록·떨어지는 블록·바닥이면 거기.
 func _bar_land_row(x: int, from: int) -> int:
 	var r := from
-	while r + 1 < rows and not grid.has(Vector2i(x, r + 1)) and not _cells_hit_loose([Vector2i(x, r + 1)], -1):
+	while r + 1 < rows and not grid.has(Vector2i(x, r + 1)) and not _cells_hit_loose([Vector2i(x, r + 1)], -1) 			and _ride_index(Vector2i(x, r + 1)) < 0:
 		r += 1
 	return r
+
+
+# --- 떨어지는 블록 위의 방해 칸 (2026-12-09 원더 "방해블록은 물리가 항상 적용") -------------------
+
+## c 칸을 차지한 방해 칸 번호 (-1 = 없음). 떨어지는 중이면 걸친 두 줄 다 차지한다.
+func _ride_index(c: Vector2i, skip := -1) -> int:
+	for i in ride.size():
+		if i == skip or int(ride[i].x) != c.x:
+			continue
+		var y := float(ride[i].y)
+		if c.y == int(floor(y + 0.001)) or c.y == int(ceil(y - 0.001)):
+			return i
+	return -1
+
+
+## 아래부터 한 칸씩: 받침(떨어지는 블록·방해 칸)이 한 칸 내려갔으면 같이 내려가고, 받침이 없으면
+## 막대와 같은 중력으로 떨어지고, 바닥·박힌 블록에 닿으면 격자의 방해 블록이 된다.
+func _ride_step(delta: float) -> void:
+	if ride.is_empty():
+		return
+	ride.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.y) > float(b.y))
+	var moved := false
+	var to_grid: Array = []
+	for i in ride.size():
+		var r: Dictionary = ride[i]
+		var x := int(r.x)
+		if float(r.v) > 0.0:
+			var land := _ride_land_row(x, int(floor(float(r.y) + 0.001)), i)
+			r.v = minf(float(r.v) + Rules.BAR_G * delta, Rules.BAR_VMAX)
+			var ny := float(r.y) + float(r.v) * delta
+			if ny >= float(land) - 0.001:
+				r.y = float(land)
+				r.v = 0.0
+			else:
+				r.y = ny
+			moved = true
+			continue
+		var row := int(round(float(r.y)))
+		var below := Vector2i(x, row + 1)
+		if below.y >= rows or grid.has(below):
+			to_grid.append(i)
+		elif _cells_hit_loose([below], -1) or _ride_index(below, i) >= 0:
+			pass  # 받침 위에 그대로
+		elif _cells_hit_loose([below + Vector2i(0, 1)], -1) or _ride_index(below + Vector2i(0, 1), i) >= 0:
+			r.y = float(row + 1)  # 받침이 한 칸 내려갔다 — 같이 내려간다
+			moved = true
+		else:
+			r.v = Rules.BAR_V0  # 받침이 없어졌다 — 다시 떨어진다
+	if not to_grid.is_empty():
+		var cells: Array = []
+		for k in range(to_grid.size() - 1, -1, -1):
+			var r: Dictionary = ride[to_grid[k]]
+			var c := Vector2i(int(r.x), int(round(float(r.y))))
+			grid[c] = GARBAGE
+			cells.append(c)
+			ride.remove_at(to_grid[k])
+		_impact(cells, BAR_COLOR, 0.4)
+		if player != null and player.alive and rect_hits_solid(player.rect().grow(-CRUSH_MARGIN)):
+			_free_player_from_grid()
+		_send_grid()
+	if moved:
+		if _ride_hits_cat():
+			_die_why = "bar"
+			_kill_player()
+		queue_redraw()
+
+
+## x 열에서 from 줄부터 내려가 멈출 줄 (자기 자신 i 는 빼고 본다).
+func _ride_land_row(x: int, from: int, i: int) -> int:
+	var r := from
+	while r + 1 < rows and not grid.has(Vector2i(x, r + 1)) and not _cells_hit_loose([Vector2i(x, r + 1)], -1) 			and _ride_index(Vector2i(x, r + 1), i) < 0:
+		r += 1
+	return r
+
+
+func _ride_rect(r: Dictionary) -> Rect2:
+	return Rect2(float(r.x) * CELL, float(r.y) * CELL, CELL, CELL)
+
+
+func _ride_hits_cat() -> bool:
+	if player == null or not player.alive:
+		return false
+	var pr := player.rect().grow(-CRUSH_MARGIN)
+	for r: Dictionary in ride:
+		if pr.intersects(_ride_rect(r)):
+			return true
+	return false
+
+
+## 떨어지는 블록이 방해 칸에 막힌다 (위에서 내려오는 블록이 그 위에 앉는다).
+func _loose_blocked(i: int, dir: Vector2i) -> bool:
+	if super(i, dir):
+		return true
+	if ride.is_empty():
+		return false
+	var e: Dictionary = loose[i]
+	for c: Vector2i in _cells(e.t, e.r, e.p + dir):
+		if _ride_index(c) >= 0:
+			return true
+	return false
+
+
+## 냥이에게도 단단하다 — 밟고 설 수 있다.
+func rect_hits_solid(r: Rect2) -> bool:
+	if super(r):
+		return true
+	for e: Dictionary in ride:
+		if r.intersects(_ride_rect(e)):
+			return true
+	return false
+
+
+## 폭탄 3×3 안의 방해 칸도 부서진다.
+func _bomb_explode(c: Vector2i) -> void:
+	super(c)
+	var gone := false
+	for i in range(ride.size() - 1, -1, -1):
+		var q := Vector2i(int(ride[i].x), int(round(float(ride[i].y))))
+		if absi(q.x - c.x) <= 1 and absi(q.y - c.y) <= 1:
+			_spawn_shards(_cell_rect(q).get_center(), BAR_COLOR, 3, 1.4)
+			ride.remove_at(i)
+			gone = true
+	if gone:
+		_send_grid()
 
 
 ## 받을 막대 하나를 꺼내 경고를 시작한다. 빈 칸 수는 판 시간으로 정한다(Rules.bar_gaps).
@@ -354,6 +486,8 @@ func _weapon_land(target: Variant) -> void:
 
 func _draw() -> void:
 	super()
+	for r: Dictionary in ride:
+		paint_block(self, Vector2(float(r.x) * CELL, float(r.y) * CELL), CELL, BAR_COLOR)
 	if bar.is_empty():
 		return
 	var y := float(bar.y) * CELL
@@ -383,6 +517,7 @@ func _process(delta: float) -> void:
 	match_t += delta
 	_pay_climb()
 	if hitstop <= 0.0:
+		_ride_step(delta)
 		_bar_step(delta)
 		if not bar.is_empty():
 			queue_redraw()
@@ -416,6 +551,8 @@ func _send_grid() -> void:
 	var now := {}
 	for c: Vector2i in grid:
 		now[c] = Feed.type_index(str(grid[c]))
+	for r: Dictionary in ride:
+		now[Vector2i(int(r.x), int(round(float(r.y))))] = Feed.GARBAGE_T
 	var e := Feed.diff(_shadow, now)
 	if not e.is_empty():
 		_shadow = now
