@@ -2,8 +2,9 @@ extends EscapeBoard
 ## 대전 판 — 무한의 계단 우물(위로 열린 10칸 폭, 아래에서 용암)에서 피버·폭탄·골드 블록·부활을 끄고,
 ## 4명이 같은 시드의 7-bag 블록 순서를 받는다. 용암은 혼자 하는 무한의 계단 곡선을 따르되 판 시간으로도
 ## 빨라진다(Rules.lava_speed). **방해 = 뿌요뿌요식 방해 막대**(2026-12-09 원더): 층을 ATK_FLOORS 층 오를
-## 때마다 다른 모든 사람에게 막대를 보내고, 받은 막대는 경고 뒤 하늘에서 떨어져 가장 높은 블록에 걸린다.
-## 막대에 깔리면 탈락 — 숨거나(나보다 높은 블록이 있으면 거기 걸린다) 무기 스킬로 쳐서 뚫는다.
+## 때마다 다른 모든 사람에게 막대를 보내고, 받은 막대는 경고 뒤 하늘에서 떨어진다. 막대 칸은 중간에 부서지지
+## 않고 칸마다 따로 제 열의 블록·바닥까지 떨어져 방해 블록으로 쌓인다(2026-12-09 원더 개선). 막대에는 피할 빈 칸이
+## 있고 판 시간이 갈수록 줄어 마지막엔 꽉 찬다. 칸에 깔리면 탈락 — 빈 칸·처마 밑으로 숨거나 무기 스킬로 친다.
 ## 줄 지우기는 방해가 아니다. (2026-12-09 원더 "대전 모드의 베이스는 무한계단" — 2026-12-06 의 스테이지 우물에서 되돌림.)
 ## docs/systems/battle.md. 내 판의 진행을 상대 판 스트림(board_feed.gd 모양)으로도 내보낸다.
 
@@ -25,8 +26,10 @@ var on_clear: Callable
 ## 층을 올라 방해 이벤트가 생겼다: func(보낼 막대 수)
 var on_climb: Callable
 var garbage_got := 0  # 받은 방해 막대 수
-## 지금 받은 방해 막대 — {} = 없음. {"y": 윗줄(칸, 실수), "s": BAR_WARN_S/FALL_S/LAND_S, "t": 그 상태로 흐른 초,
-## "holes": {열: true} 무기로 뚫린 칸}. 한 번에 하나, 다음 것은 BAR_GAP 뒤.
+## 지금 받은 방해 막대 — {} = 없음. {"y": 떨어지는 칸들의 윗줄(칸, 실수 — 같이 출발해 같은 속도라 하나),
+## "v": 속도(칸/초), "s": BAR_WARN_S/FALL_S, "t": 그 상태로 흐른 초, "gaps": {열: true} 처음부터 빈 칸,
+## "holes": {열: true} 지금 떨어지고 있지 않은 열(빈 칸 + 무기로 부순 칸 + 이미 쌓인 칸)}.
+## 한 번에 하나, 다음 것은 앞 막대가 다 쌓이고 BAR_GAP 뒤.
 var bar := {}
 var bar_wait := 0.0
 var _die_why := ""
@@ -36,12 +39,14 @@ var match_t := 0.0  # 판 시간 (용암 속도의 바닥, Rules.TIME_FLOORS)
 var _paid_floors := 0  # 층 오르기 공격을 낸 층수
 var _cleared_now := 0  # 이번 블록이 지운 줄 — "place" 를 보낸 뒤에 공격으로 넘긴다
 var _bag_rng := RandomNumberGenerator.new()
+var _gap_rng := RandomNumberGenerator.new()
 var _shadow := {}
 var _stream_t := 0.0
 
 
 func start_game() -> void:
 	_bag_rng.seed = seed_value
+	_gap_rng.seed = seed_value * 7919 + 17
 	garbage_got = 0
 	placed = 0
 	piece_no = 0
@@ -157,8 +162,7 @@ func _kill_player() -> void:
 
 const BAR_WARN_S := 0
 const BAR_FALL_S := 1
-const BAR_LAND_S := 2
-const BAR_COLOR := Color("8a8f9c")  # 회색 (예전 방해 줄과 같은 색)
+const BAR_COLOR := EscapeBoard.GARBAGE_COLOR  # 회색 — 쌓이면 격자의 방해 블록("G")이 된다
 
 
 func _bar_step(delta: float) -> void:
@@ -174,32 +178,58 @@ func _bar_step(delta: float) -> void:
 			if float(bar.t) >= Rules.BAR_WARN:
 				bar.s = BAR_FALL_S
 				bar.t = 0.0
+				bar.v = Rules.BAR_V0
 				Sfx.play("harddrop", 0.8)
 		BAR_FALL_S:
-			# 걸릴 줄 L = 막대가 내려갈 수 있는 가장 낮은 윗줄 (L+1 줄이 막힌다)
-			var y0 := float(bar.y)
-			var land := int(floor(y0))
-			while land < rows and not _bar_blocked(land + 1):
-				land += 1
-			var ny := minf(y0 + Rules.BAR_SPEED * delta, float(land))
-			bar.y = ny
-			if _bar_hits_cat():
-				_bar_crush()
-				return
-			if ny >= float(land) - 0.001:
-				bar.y = float(land)
-				_bar_land()
-		BAR_LAND_S:
-			if float(bar.t) >= Rules.BAR_HOLD:
-				_bar_shatter()
+			_bar_fall(delta)
 
 
-## 받을 막대 하나를 꺼내 경고를 시작한다.
+## 칸마다 따로 떨어진다 — 모두 같은 줄·같은 속도로 내려가고, 열마다 받칠 것(블록·떨어지는 블록·바닥)에 닿으면
+## 그 자리에 방해 블록으로 쌓인다. 떨어지는 칸이 냥이 몸에 닿으면 깔려 탈락.
+func _bar_fall(delta: float) -> void:
+	var y0 := float(bar.y)
+	bar.v = minf(float(bar.v) + Rules.BAR_G * delta, Rules.BAR_VMAX)
+	var ny := y0 + float(bar.v) * delta
+	var landed: Array = []
+	for x in bar_cells():
+		var land := _bar_land_row(x, int(floor(y0)))
+		if ny >= float(land) - 0.001:
+			landed.append(Vector2i(x, land))
+	bar.y = ny
+	# 아직 떨어지는 칸이 냥이에 닿았나 (쌓일 칸은 그 자리에서 본다)
+	if _bar_hits_cat(landed):
+		_bar_crush()
+		return
+	if not landed.is_empty():
+		for c: Vector2i in landed:
+			grid[c] = GARBAGE
+			bar.holes[c.x] = true
+		_impact(landed, BAR_COLOR, 0.7)
+		Sfx.play("land", 0.9)
+		if player != null and player.alive and rect_hits_solid(player.rect().grow(-CRUSH_MARGIN)):
+			_free_player_from_grid()  # 옆 열에 쌓인 칸에 몸이 걸쳤으면 밀어내기(못 밀면 깔림)
+		_send_grid()
+	if bar_cells().is_empty():
+		bar = {}
+		bar_wait = Rules.BAR_GAP
+	_send_state()
+
+
+## x 열에서 from 줄부터 내려가 칸이 멈출 줄 — 바로 아래(줄+1)가 블록·떨어지는 블록·바닥이면 거기.
+func _bar_land_row(x: int, from: int) -> int:
+	var r := from
+	while r + 1 < rows and not grid.has(Vector2i(x, r + 1)) and not _cells_hit_loose([Vector2i(x, r + 1)], -1):
+		r += 1
+	return r
+
+
+## 받을 막대 하나를 꺼내 경고를 시작한다. 빈 칸 수는 판 시간으로 정한다(Rules.bar_gaps).
 func _bar_begin() -> void:
 	var got: Array = take_garbage.call(1) if take_garbage.is_valid() else []
 	if got.is_empty():
 		return
-	bar = {"y": _bar_top_row(), "s": BAR_WARN_S, "t": 0.0, "holes": {}}
+	var gaps := Rules.bar_gap_cols(Rules.bar_gaps(match_t), _gap_rng)
+	bar = {"y": _bar_top_row(), "s": BAR_WARN_S, "t": 0.0, "v": 0.0, "gaps": gaps, "holes": gaps.duplicate()}
 	garbage_got += 1
 	Sfx.play("error", 0.7)
 	GameState.haptic(0.35, 0.12)
@@ -215,32 +245,19 @@ func _bar_top_row() -> float:
 	return float(top)
 
 
-## 막대가 row 줄로 내려가면 막히는가 — 뚫리지 않은 열 중 하나라도 블록(·떨어지는 블록)·바닥에 닿으면.
-func _bar_blocked(row: int) -> bool:
-	if row >= rows:
-		return true
-	var holes: Dictionary = bar.holes
-	var cells: Array = []
-	for x in COLS:
-		if holes.has(x):
-			continue
-		var c := Vector2i(x, row)
-		if grid.has(c):
-			return true
-		cells.append(c)
-	return _cells_hit_loose(cells, -1)
-
-
-## 떨어지는 막대가 냥이에 닿았나 — 냥이 몸 가운데 열이 뚫려 있으면 그 구멍으로 빠진다.
-func _bar_hits_cat() -> bool:
+## 떨어지는 칸(쌓일 칸 빼고)이 냥이 몸에 닿았나. 쌓일 칸은 멈출 자리에서 본다.
+func _bar_hits_cat(landed: Array) -> bool:
 	if player == null or not player.alive:
 		return false
 	var r := player.rect().grow(-CRUSH_MARGIN)
-	var top := float(bar.y) * CELL
-	if r.position.y >= top + CELL or r.end.y <= top:
-		return false
-	var col := int(floor(player.position.x / CELL))
-	return not (bar.holes as Dictionary).has(col)
+	var stop := {}
+	for c: Vector2i in landed:
+		stop[c.x] = c.y
+	for x in bar_cells():
+		var y := float(stop[x]) if stop.has(x) else float(bar.y)
+		if r.intersects(Rect2(x * CELL, y * CELL, CELL, CELL)):
+			return true
+	return false
 
 
 func _bar_crush() -> void:
@@ -250,30 +267,8 @@ func _bar_crush() -> void:
 	_kill_player()
 
 
-func _bar_land() -> void:
-	bar.s = BAR_LAND_S
-	bar.t = 0.0
-	var cells: Array = []
-	for x in COLS:
-		if not (bar.holes as Dictionary).has(x):
-			cells.append(Vector2i(x, int(round(float(bar.y)))))
-	_impact(cells, BAR_COLOR, 1.0)
-	_send_state()
-
-
-## 걸린 막대가 부서져 사라진다 (격자에는 남지 않는다).
-func _bar_shatter() -> void:
-	_bar_burst(0.8)
-	Sfx.play("break", 0.8)
-	bar = {}
-	bar_wait = Rules.BAR_GAP
-	_send_state()
-
-
 func _bar_burst(power: float) -> void:
-	for x in COLS:
-		if (bar.holes as Dictionary).has(x):
-			continue
+	for x in bar_cells():
 		var c := Vector2i(x, int(round(float(bar.y))))
 		_spawn_shards(_cell_rect(c).get_center(), BAR_COLOR, 3, power)
 		break_fx.append([c, 0.0])
@@ -294,7 +289,7 @@ func bar_cells() -> Array:
 # 무기 — 날아가는 막대(경고·떨어짐)도 맞는다. 맞은 칸은 뚫리고, 그 아래 냥이는 안전하다.
 func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
 	var tr: Array = super(o, dir, reach, want)
-	if bar.is_empty() or int(bar.s) == BAR_LAND_S:
+	if bar.is_empty():
 		return tr
 	dir = dir.normalized()
 	var top := float(bar.y) * CELL
@@ -317,7 +312,7 @@ func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
 
 func _weapon_paw(o: Vector2, f: float, lv: int) -> void:
 	super(o, f, lv)
-	if bar.is_empty() or int(bar.s) == BAR_LAND_S:
+	if bar.is_empty():
 		return
 	var r := Weapons.stat("paw", "reach", lv) / 10.0 * CELL
 	var arc := deg_to_rad(float(Weapons.stat("paw", "arc", lv)))
@@ -331,7 +326,7 @@ func _weapon_paw(o: Vector2, f: float, lv: int) -> void:
 
 func _weapon_land(target: Variant) -> void:
 	if target is Dictionary and (target as Dictionary).has("bar"):
-		if bar.is_empty() or int(bar.s) == BAR_LAND_S:
+		if bar.is_empty():
 			return
 		var col := int(target.bar)
 		if (bar.holes as Dictionary).has(col):
@@ -355,11 +350,13 @@ func _draw() -> void:
 		return
 	var y := float(bar.y) * CELL
 	if int(bar.s) == BAR_WARN_S:
-		# 경고: 막대가 떨어질 너비에 빨간 띠 + 화면 맨 위의 막대가 깜빡인다
+		# 경고: 칸이 떨어질 열마다 빨간 띠(빈 칸 열은 비워 둔다 — 숨을 곳) + 화면 맨 위의 막대가 깜빡인다
 		var blink := 0.5 + 0.5 * sin(float(bar.t) * TAU * 3.0)
 		var top := _view_top_y()
 		var bottom := _view_bottom_y()
-		draw_rect(Rect2(0.0, top, COLS * CELL, bottom - top), Color(1.0, 0.25, 0.2, 0.08 + 0.08 * blink))
+		for x in COLS:
+			if not (bar.holes as Dictionary).has(x):
+				draw_rect(Rect2(x * CELL, top, CELL, bottom - top), Color(1.0, 0.25, 0.2, 0.08 + 0.08 * blink))
 		for x in COLS:
 			if not (bar.holes as Dictionary).has(x):
 				var p := Vector2(x * CELL, maxf(y, top - CELL * 0.35))

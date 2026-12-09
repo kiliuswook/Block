@@ -93,14 +93,19 @@ func _run_all() -> void:
 			for a in range(1, 4):
 				i.battle.ais[a].tick(1.0 / 30.0), 24)
 	_battle_meta()
-	# 떨어지는 막대 — 냥이 머리 위 칸을 스킬로 뚫어 그 구멍으로 빠진다
+	# 떨어지는 막대 — 칸마다 따로 떨어져 쌓인다. 빈 칸 두 열, 냥이 머리 위 칸은 스킬로 부숨
 	await _shot(B, "battle_bar_fall", func(i: Node) -> void:
 		await get_tree().process_frame
 		_skip_ahead(i, 20.0)
 		var b: Node = i.board
 		var col := int(floor(b.player.position.x / b.CELL))
 		var feet := int(round((b.player.position.y + 24.0) / b.CELL))
-		b.bar = {"y": float(feet - 4) - 0.4, "s": 1, "t": 0.0, "holes": {col: true}}
+		var gx := clampi(col + 3, 0, 8)
+		for x in 10:  # 앞서 떨어진 칸이 쌓인 모습
+			if x != col and x != gx and x != gx + 1:
+				b.grid[Vector2i(x, b._bar_land_row(x, feet - 8))] = "G"
+		b.bar = {"y": float(feet - 5) - 0.4, "s": 1, "t": 0.0, "v": 8.0, "gaps": {gx: true, gx + 1: true},
+				"holes": {col: true, gx: true, gx + 1: true}}
 		b.garbage_got = 1, 2)
 	_battle_meta()
 	# 블록 차례 남은 시간 = 우물 테두리 게이지 + 마지막 3초 큰 숫자 (2026-12-06)

@@ -73,7 +73,7 @@ var _cy := 20.0 - HALF
 var _lava := float(ROWS) + LAVA_START  # 용암 윗면 (줄, 아래로 클수록 낮다)
 var _best := 0  # 실제로 오른 최고 높이
 var _paid := 0  # 방해로 이미 바꾼 층수
-var _bar := {}  # 받은 방해 막대 {"y", "s" 0 경고·1 떨어짐·2 걸림, "t", "holes"} (battle_board.bar 와 같다)
+var _bar := {}  # 받은 방해 막대 {"y", "v", "s" 0 경고·1 떨어짐, "t", "holes"} (battle_board.bar 와 같다)
 var _bar_wait := 0.0
 var _plan_t := 0.0  # 막대를 피할 길을 다시 볼 때까지 (초)
 var _hiding := false  # 막대가 있는 동안 오르지 않는다 (오를 곳 다시 보기를 멈춘다)
@@ -435,14 +435,16 @@ func _clear_rows(rows: Array) -> void:
 	_cy += down
 
 
-## 방해 막대 (battle_board._bar_step 과 같은 규칙) — 경고 BAR_WARN 초 → BAR_SPEED 칸/초로 떨어져
-## 가장 높은 블록에 걸림 → BAR_HOLD 초 뒤 부서짐. 떨어지는 막대가 냥이 몸에 닿으면(가운데 열이 뚫려 있지 않으면) 탈락.
+## 방해 막대 (battle_board._bar_step 과 같은 규칙) — 경고 BAR_WARN 초 → 칸마다 같이 떨어져(BAR_V0 에서 BAR_G 로
+## 빨라짐) 열마다 받칠 것에 닿으면 방해 블록으로 쌓인다. 떨어지는 칸이 냥이 몸에 닿으면 탈락.
+## 빈 칸 수는 판 시간(clock)으로 Rules.bar_gaps.
 func _bar_step(delta: float) -> void:
 	_wcd = maxf(_wcd - delta, 0.0)
 	if _bar.is_empty():
 		_bar_wait = maxf(_bar_wait - delta, 0.0)
 		if _bar_wait <= 0.0 and pending_rows.is_valid() and int(pending_rows.call()) > 0 				and take_garbage.is_valid() and not (take_garbage.call(1) as Array).is_empty():
-			_bar = {"y": _bar_top(), "s": 0, "t": 0.0, "holes": {}}
+			var gaps := Rules.bar_gap_cols(Rules.bar_gaps(clock), _rng)
+			_bar = {"y": _bar_top(), "s": 0, "t": 0.0, "v": 0.0, "holes": gaps}
 			_plan_t = lerpf(0.9, 0.25, skill)  # 알아채는 시간
 			if _rng.randf() < 0.4 * (1.0 - skill):
 				_plan_t = 99.0  # 놓쳤다 — 사람처럼 가끔 막대를 못 피한다 (실력이 낮을수록 자주)
@@ -451,42 +453,49 @@ func _bar_step(delta: float) -> void:
 			_send_state()
 		return
 	_bar.t = float(_bar.t) + delta
-	if int(_bar.s) < 2:
-		_plan_t -= delta
-		if _plan_t <= 0.0:
-			_plan_t = 0.2  # 블록이 쌓이며 숨을 곳이 바뀌므로 자주 다시 본다
-			_bar_dodge()
-		if _hide_x >= 0.0:
-			_target = _hide_x
+	_plan_t -= delta
+	if _plan_t <= 0.0:
+		_plan_t = 0.2  # 블록이 쌓이며 숨을 곳이 바뀌므로 자주 다시 본다
+		_bar_dodge()
+	if _hide_x >= 0.0:
+		_target = _hide_x
 	match int(_bar.s):
 		0:
 			_bar.y = _bar_top()
 			if float(_bar.t) >= Rules.BAR_WARN:
 				_bar.s = 1
 				_bar.t = 0.0
+				_bar.v = Rules.BAR_V0
 		1:
 			var y0 := float(_bar.y)
-			var land := int(floorf(y0))
-			while land < ROWS and not _bar_blocked(land + 1):
-				land += 1
-			var ny := minf(y0 + Rules.BAR_SPEED * delta, float(land))
-			_bar.y = ny
+			_bar.v = minf(float(_bar.v) + Rules.BAR_G * delta, Rules.BAR_VMAX)
+			var ny := y0 + float(_bar.v) * delta
 			var top := _cy - HALF + 0.12
 			var bottom := _cy + HALF - 0.12
-			if ny < bottom and ny + 1.0 > top and not (_bar.holes as Dictionary).has(int(floorf(_cx))):
-				_bar_clear()
-				_die("bar")
-				return
-			if ny >= float(land) - 0.001:
-				_bar.y = float(land)
-				_bar.s = 2
-				_bar.t = 0.0
-				_send_state()
-		2:
-			if float(_bar.t) >= Rules.BAR_HOLD:
+			var landed: Array = []
+			for x in COLS:
+				if (_bar.holes as Dictionary).has(x):
+					continue
+				var land := int(floorf(y0))
+				while land + 1 < ROWS and not _grid.has(Vector2i(x, land + 1)):
+					land += 1
+				var y := minf(ny, float(land))
+				if y < bottom and y + 1.0 > top and x + 1.0 > _cx - HALF + 0.12 and x < _cx + HALF - 0.12:
+					_bar_clear()
+					_die("bar")
+					return
+				if ny >= float(land) - 0.001:
+					landed.append(Vector2i(x, land))
+			_bar.y = ny
+			for c: Vector2i in landed:
+				_grid[c] = Feed.GARBAGE_T
+				_bar.holes[c.x] = true
+			if not landed.is_empty():
+				_send_grid()
+			if (_bar.holes as Dictionary).size() >= COLS:
 				_bar_clear()
 				_bar_wait = Rules.BAR_GAP
-				_send_state()
+			_send_state()
 
 
 func _bar_top() -> float:
@@ -496,20 +505,13 @@ func _bar_top() -> float:
 	return float(top)
 
 
-func _bar_blocked(row: int) -> bool:
-	if row >= ROWS:
+## x 열에 발 줄 feet 로 서 있으면 막대 칸에 안 깔리나 — 그 열이 빈 칸·부순 칸이거나, 머리 위 같은 열에
+## 블록이 있으면(칸이 거기 쌓인다) 안전하다.
+func _bar_safe_at(x: int, feet: int) -> bool:
+	if (_bar.holes as Dictionary).has(x):
 		return true
-	var holes: Dictionary = _bar.holes
-	for x in COLS:
-		if not holes.has(x) and _grid.has(Vector2i(x, row)):
-			return true
-	return false
-
-
-## 막대가 나를 덮치나 — 나보다 높은 블록(뚫리지 않은 열)이 어딘가 있으면 막대는 거기 걸린다.
-func _bar_safe_at(feet: int) -> bool:
 	for c: Vector2i in _grid:
-		if c.y <= feet - 1 and not (_bar.holes as Dictionary).has(c.x):
+		if c.x == x and c.y <= feet - 2:
 			return true
 	return false
 
@@ -521,32 +523,27 @@ func _bar_clear() -> void:
 
 
 ## 막대 피하기 (경고를 알아챈 뒤 0.2초마다): 지금 선 자리(또는 가 있는 자리)가 안전하면 그대로,
-## 아니면 스킬로 머리 위를 뚫거나(쿨타임이 돌았고 실력만큼) 꼭대기에서 내려간다. 내려갈 곳이 없으면 스킬.
+## 아니면 갈 수 있는 곳 중 가장 가까운 안전한 자리(빈 칸 열·처마 밑)로 간다. 없거나 실력만큼 가끔 스킬로 머리 위 칸을 부순다.
 ## 막대가 있는 동안은 더 오르지 않는다.
 func _bar_dodge() -> void:
 	_hiding = true
-	var col := int(floorf(_cx))
-	if (_bar.holes as Dictionary).has(col):
-		_hide_x = col + 0.5
-		return
+	var col := clampi(int(floorf(_cx)), 0, COLS - 1)
 	var feet := _feet_row()
-	if _bar_safe_at(feet):
+	if _bar_safe_at(col, feet) and absf(_cx - (col + 0.5)) < 0.15:
+		_hide_x = col + 0.5
 		return
 	if _hide_x >= 0.0 and absf(_hide_x - _cx) > 0.2:
 		return  # 숨을 곳으로 가는 중
-	if _wcd <= 0.0 and _rng.randf() < 0.5 + 0.4 * skill:
-		_bar_shoot()
-		return
 	var states: Dictionary = _best_reach(feet)[3]
 	var best := -1.0
 	var best_d := 99.0
 	for q: Vector2i in states:
-		if q.y > feet and _bar_safe_at(q.y):
+		if q.y >= feet and _bar_safe_at(q.x, q.y):
 			var d := absf(q.x + 0.5 - _cx) + (q.y - feet) * 0.3
 			if d < best_d:
 				best_d = d
 				best = q.x + 0.5
-	if best >= 0.0:
+	if best >= 0.0 and not (_wcd <= 0.0 and _rng.randf() < 0.3 * skill):
 		_hide_x = best
 	elif _wcd <= 0.0:
 		_bar_shoot()

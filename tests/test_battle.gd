@@ -243,8 +243,8 @@ func _new_board(seed_value: int) -> Node2D:
 	return board
 
 
-## 받은 방해 막대: 경고(BAR_WARN) 뒤 떨어져 가장 높은 블록에 걸리고(BAR_HOLD 뒤 사라짐), 냥이에 닿으면 탈락,
-## 냥이 머리 위 칸을 무기로 뚫으면 그 구멍으로 빠져 살아남는다.
+## 받은 방해 막대 (2026-12-09 개선): 경고(BAR_WARN) 뒤 칸마다 따로 떨어져 제 열의 블록·바닥에 방해 블록("G")으로
+## 쌓인다. 빈 칸 열·처마 밑에 숨거나 무기로 머리 위 칸을 부수면 살고, 맞으면 깔려 탈락. 빈 칸 수는 판 시간으로 준다.
 func _test_board_garbage() -> void:
 	var board := _new_board(99)
 	var q := [[1, 0]]
@@ -271,7 +271,12 @@ func _test_board_garbage() -> void:
 	_check("board: endless well", board.mode == EscapeBoard.Mode.ENDLESS)
 	for i in 30:
 		await get_tree().physics_frame
-	# ① 숨기: 냥이보다 높은 블록 기둥이 있으면 막대는 거기 걸린다
+	_check("rules: gaps shrink 3→2→1→0 over time", Rules.bar_gaps(0.0) == 3 and Rules.bar_gaps(61.0) == 2
+			and Rules.bar_gaps(121.0) == 1 and Rules.bar_gaps(500.0) == 0)
+	var rng := RandomNumberGenerator.new()
+	var g3 := Rules.bar_gap_cols(3, rng)
+	_check("rules: gap columns are 3 in a row", g3.size() == 3 and g3.has(int(g3.keys().min()) + 2))
+	# ① 빈 칸에 숨기: 냥이 열이 빈 칸이면 다른 열 칸은 각자 바닥·기둥 위에 쌓이고 냥이는 산다
 	board.loose.clear()
 	board.piece_type = ""
 	board.grid[Vector2i(9, 15)] = "O"
@@ -285,42 +290,54 @@ func _test_board_garbage() -> void:
 	while board.bar.is_empty() and t < 1.0:
 		board._bar_step(1.0 / 60.0)
 		t += 1.0 / 60.0
-	_check("board: bar warning started, 'gin' streamed", not board.bar.is_empty() and int(board.bar.s) == 0
+	_check("board: bar warning started, 'gin' streamed, 3 gaps at the start", not board.bar.is_empty()
+			and int(board.bar.s) == 0 and (board.bar.gaps as Dictionary).size() == 3
 			and events.any(func(e: Dictionary) -> bool: return e.get("k") == "gin"))
 	_check("board: stream 's' carries the bar", events.any(func(e: Dictionary) -> bool:
 			return e.get("k") == "s" and (e.get("br", []) as Array).size() == 3))
-	var landed_at := -99.0
-	t = 0.0
-	while board.playing and t < 6.0:
-		board._bar_step(1.0 / 60.0)
-		if not board.bar.is_empty() and int(board.bar.s) == 2:
-			landed_at = float(board.bar.y)
-		t += 1.0 / 60.0
-		if board.bar.is_empty() and landed_at > -99.0:
-			break
-	_check("board: bar caught on the tallest block (row %.1f)" % landed_at, is_equal_approx(landed_at, 14.0))
-	_check("board: hiding cat survived, bar gone", board.playing and board.bar.is_empty() and board.garbage_got == 1)
-	# ② 무기로 뚫기: 기둥을 없애고 막대가 냥이 머리 위로 오게 한 뒤 냥이 열을 뚫는다
-	for r in range(15, 20):
-		board.grid.erase(Vector2i(9, r))
-	q.append([1, 0])
-	board.bar_wait = 0.0
-	board._bar_step(0.0)
+	board.bar.gaps = {2: true, 3: true, 4: true}
+	board.bar.holes = {2: true, 3: true, 4: true}
+	var drop := func() -> void:
+		var tt := 0.0
+		while board.playing and tt < 6.0 and not board.bar.is_empty():
+			board._bar_step(1.0 / 60.0)
+			tt += 1.0 / 60.0
+	await drop.call()
+	_check("board: cat in the gap survived, bar done", board.playing and board.bar.is_empty() and board.garbage_got == 1)
+	_check("board: cells fell one by one — floor row 19, on the pillar row 14, none in the gap",
+			str(board.grid.get(Vector2i(0, 19), "")) == "G" and str(board.grid.get(Vector2i(9, 14), "")) == "G"
+			and str(board.grid.get(Vector2i(8, 19), "")) == "G" and not board.grid.has(Vector2i(2, 19)))
+	var clean := func() -> void:
+		for c: Vector2i in board.grid.keys():
+			if str(board.grid[c]) == "G" or c.x == 9:
+				board.grid.erase(c)
+	clean.call()
+	var full_bar := func() -> void:
+		q.append([1, 0])
+		board.bar_wait = 0.0
+		board._bar_step(0.0)
+		board.bar.gaps = {}
+		board.bar.holes = {}
+	# ② 처마 밑: 꽉 찬 막대라도 냥이 머리 위 같은 열에 블록이 있으면 칸은 그 위에 쌓인다
+	board.grid[Vector2i(2, 17)] = "O"
+	full_bar.call()
+	await drop.call()
+	_check("board: cat under an eave survived a full bar (cell on the eave)", board.playing
+			and str(board.grid.get(Vector2i(2, 16), "")) == "G")
+	clean.call()
+	board.grid.erase(Vector2i(2, 17))
+	board.grid.erase(Vector2i(2, 16))
+	# ③ 무기로 부수기: 냥이 열의 칸을 부수면 그 열만 비고 산다
+	full_bar.call()
 	var col := int(floor(board.player.position.x / board.CELL))
 	board._weapon_land({"bar": col})
-	t = 0.0
-	while board.playing and t < 6.0 and not board.bar.is_empty():
-		board._bar_step(1.0 / 60.0)
-		t += 1.0 / 60.0
-	_check("board: bar with a hole over the cat passes by (alive %s)" % str(board.playing), board.playing)
-	# ③ 맞기: 숨을 곳도 구멍도 없으면 깔린다
-	q.append([1, 0])
-	board.bar_wait = 0.0
-	board._bar_step(0.0)
-	t = 0.0
-	while board.playing and t < 6.0:
-		board._bar_step(1.0 / 60.0)
-		t += 1.0 / 60.0
+	await drop.call()
+	_check("board: weapon broke the cell over the cat (alive %s)" % str(board.playing), board.playing
+			and not board.grid.has(Vector2i(col, 19)))
+	clean.call()
+	# ④ 맞기: 숨을 곳도 부순 칸도 없으면 깔린다
+	full_bar.call()
+	await drop.call()
 	var die := events.filter(func(e: Dictionary) -> bool: return e.get("k") == "die")
 	_check("board: bar crushed the exposed cat (why %s)" % (str(die[0].why) if die.size() > 0 else "-"),
 			not board.playing and die.size() == 1 and str(die[0].why) == "bar")
