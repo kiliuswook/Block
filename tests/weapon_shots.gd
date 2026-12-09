@@ -140,9 +140,27 @@ func _battle() -> void:
 	await _secs(0.5)
 	var b: EscapeBoard = inst.get_node("Board")
 	var btn: Node = inst.get_node_or_null("TouchControls/SkillButton")
-	_check(not b.weapons and b.weapon_id == "", "battle: no weapon on the board")
-	_check(btn == null or not (btn as Control).visible, "battle: no skill button")
+	_check(b.weapons and b.weapon_id == "claw", "battle: weapon on the board (원더: 대전도 스킬)")
+	_check(btn != null and (btn as Control).visible, "battle: skill button shown")
+	# 카운트다운이 끝나고 냥이를 움직일 수 있을 때까지
+	var t0 := Time.get_ticks_msec()
+	while (not b.playing or b._weapon_frozen()) and Time.get_ticks_msec() - t0 < 15000:
+		await _frames(1)
+	# 부순 칸은 상대 거울로 가는 격자 바뀜에 실린다
+	var bottom := b.rows - 1
+	b.player.position = Vector2(4.5 * b.CELL, (bottom - 1) * b.CELL + b.CELL * 0.5 - 6.0)
+	b.player.velocity = Vector2.ZERO
+	for x in range(3, 7):
+		b.grid[Vector2i(x, bottom - 4)] = "J"
+	await _frames(3)
+	var before := b.grid.size()
+	_tap_skill()
+	await _secs(0.07)
 	_shot("battle")
+	await _secs(0.6)
+	_check(b.grid.size() < before, "battle: skill breaks blocks (%d → %d)" % [before, b.grid.size()])
+	var shadow: Dictionary = b.get("_shadow")
+	_check(shadow != null and shadow.size() == b.grid.size(), "battle: broken cells sent to the mirror")
 	inst.queue_free()
 	await _frames(4)
 

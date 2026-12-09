@@ -276,7 +276,7 @@ func _rules_now() -> Dictionary:
 		"clear_floors": phone,  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
 		"no_spin": GameState.no_spin_rules and phone,  # 회전·내리기 없음, 블록은 무작위 회전으로 나온다 (2026-12-09, docs/systems/no_spin.md)
 		"bombs": phone,  # 모바일 무한: 폭탄 방해 요소 (2026-12-08, 무한 고유 — docs/systems/endless_bomb.md)
-		"weapons": phone,  # 냥이 무기 스킬 (2026-12-09, 스테이지·무한 공통 — 대전은 battle_main 이 끈다, docs/systems/weapons.md)
+		"weapons": phone,  # 냥이 무기 스킬 (2026-12-09, 스테이지·무한·대전 공통, docs/systems/weapons.md)
 	}
 
 
