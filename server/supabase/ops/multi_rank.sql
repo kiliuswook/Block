@@ -30,19 +30,14 @@ drop policy if exists coop_trophy_log_read on public.coop_trophy_log;
 create policy coop_trophy_log_read on public.coop_trophy_log
 	for select to authenticated using (user_id = auth.uid());
 
--- 2) 협동 한 판 트로피 증감 — coop_rules.gd trophy_delta() 와 같은 식.
+-- 2) 협동 한 판 트로피 증감 — coop_rules.gd trophy_delta() 와 같은 식 (2026-12-09 원더 "순위별 트로피 보상":
+--    판 순위(탈락 순서)로 대전과 같은 battle_delta 를 쓴다. 1단계 동료는 모두 AI 라 opp = 내 트로피 AI 셋.
+--    f(층수)는 더 쓰지 않는다 — coop_submit 의 인자를 바꾸지 않으려고 남겨 둔다.)
 create or replace function public.coop_delta(mine int, f int, p_place int)
-returns int language plpgsql immutable as $$
-declare
-	goal int := 30 + greatest(0, coalesce(mine, 1000) - 1000) / 20;
-	team int := greatest(-10, least(10, round((coalesce(f, 0) - goal) / 3.0)::int));
-	d    int := team + (array[8, 3, -3, -8])[greatest(1, least(4, coalesce(p_place, 4)))];
-begin
-	if d < 0 and coalesce(mine, 1000) < 1200 then
-		d := trunc(d / 2.0)::int;
-	end if;
-	return greatest(d, -greatest(coalesce(mine, 0), 0));
-end $$;
+returns int language sql immutable as $$
+	select public.battle_delta(coalesce(mine, 1000), greatest(1, least(4, coalesce(p_place, 4))),
+		array[coalesce(mine, 1000), coalesce(mine, 1000), coalesce(mine, 1000)], array[true, true, true]);
+$$;
 
 -- 3) 판 끝: 이번 주 협동 최고 층(기록용)을 남기고, 트로피를 올리거나 내린다.
 --    돌려줌: {"trophy": 지금 트로피, "delta": 바뀐 만큼}.
@@ -195,7 +190,7 @@ select (select string_agg(proname, ',' order by proname) from pg_proc
 	(select pg_get_function_identity_arguments(oid) from pg_proc where proname = 'coop_submit') as submit_args,
 	(select count(*) from cron.job where jobname = 'cattris-coop-weekly-settle') as coop_cron,
 	(select count(*) from cron.job where jobname = 'cattris-battle-weekly-settle') as battle_cron,
-	public.coop_delta(1000, 30, 1) as d_1000_30_p1,
-	public.coop_delta(1000, 10, 4) as d_1000_10_p4,
-	public.coop_delta(1600, 100, 2) as d_1600_100_p2,
+	public.coop_delta(1000, 0, 1) as d_1000_p1,
+	public.coop_delta(1000, 0, 4) as d_1000_p4,
+	public.coop_delta(1600, 0, 2) as d_1600_p2,
 	(select count(*) from public.coop_trophy_log) as log_rows;

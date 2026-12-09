@@ -2,7 +2,8 @@ extends Node
 ## 협동 판 회귀 + 시뮬레이션 (docs/systems/coop.md 7절).
 ## 실제 판(coop_main.tscn, 세로)을 내 냥이까지 AI 로 돌려 끝까지 논다.
 ##   godot --headless --fixed-fps 60 --path . res://tests/test_coop.tscn -- [--runs=3] [--seed=1] [--shots]
-## 확인: 냥이 넷 · 쓰러지면 REVIVE_TIME 뒤 부활 · 모두 쓰러지면 끝 · 보상 표 · 하루 보상 한도.
+## 확인: 냥이 넷 · 쓰러지면 REVIVE_TIME 뒤 부활(MAX_REVIVES 번까지) · 그다음은 탈락(순위 = 남은 수) ·
+## 마지막 1마리가 남으면 끝 · 순위별 트로피.
 ## --shots: 화면이 있을 때 판 도중·내가 쓰러진 때·결과창을 .tmp_shots/coop/ 에 찍는다.
 
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
@@ -43,29 +44,16 @@ func _ready() -> void:
 
 func _rules() -> void:
 	print("[coop] rules")
-	_check(CoopRules.reward_for(0).gold == 0 and CoopRules.reward_for(0).cans == 0, "0층 = 보상 없음")
-	_check(CoopRules.reward_for(29).cans == 0 and CoopRules.reward_for(30).cans == 1, "30층부터 캔 1")
-	_check(CoopRules.reward_for(99).cans == 2 and CoopRules.reward_for(100).cans == 3, "60~99층 캔 2, 100층 캔 3")
-	_check(CoopRules.reward_for(200).cans == 5, "150층 넘으면 캔 5")
-	_check(CoopRules.reward_for(57).gold == 57 * CoopRules.GOLD_PER_FLOOR, "골드 = 층 × 3")
-	# 협동 트로피 (팀 몫 + 팀 안 순위 몫 — 서버 coop_delta 와 같은 값, ops/multi_rank.sql 확인 쿼리)
-	_check(CoopRules.goal_floors(1000) == 30 and CoopRules.goal_floors(1600) == 60 and CoopRules.goal_floors(800) == 30,
-			"목표 층수 = 30 + (트로피-1000)/20")
-	_check(CoopRules.trophy_delta(1000, 30, 1) == 8, "1000 · 30층 · 1위 = +8")
-	_check(CoopRules.trophy_delta(1000, 10, 4) == -7, "1000 · 10층 · 4위 = (-7-8)/2 = -7 (브론즈 절반)")
-	_check(CoopRules.trophy_delta(1600, 100, 2) == 13, "1600 · 100층 · 2위 = +10 +3")
-	_check(CoopRules.trophy_delta(1600, 0, 4) == -18, "1600 · 0층 · 4위 = -10 -8")
-	_check(CoopRules.trophy_delta(3, 0, 4) == -3, "0 아래로 안 내려감")
-	_check(CoopRules.place_of([10, 20, 5, 20], [0, 0, 0, 1], 0) == 3, "팀 안 순위: 높이 오른 순")
-	_check(CoopRules.place_of([10, 20, 5, 20], [0, 0, 0, 1], 3) == 2, "같은 층이면 덜 쓰러진 쪽이 앞")
-	_check(CoopRules.place_of([7, 7, 7, 7], [1, 1, 1, 1], 2) == 1, "모두 같으면 내가 1위")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(CoopRules.SAVE_PATH))
-	var took := 0
-	for i in CoopRules.DAILY_REWARD_RUNS + 2:
-		if CoopRules.take_reward_run():
-			took += 1
-	_check(took == CoopRules.DAILY_REWARD_RUNS, "하루 보상 %d판까지 (%d)" % [CoopRules.DAILY_REWARD_RUNS, took])
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(CoopRules.SAVE_PATH))
+	# 협동 트로피 = 판 순위별, 대전과 같은 식 (AI 동료 셋 — 서버 coop_delta 와 같은 값, ops/coop_place_trophy.sql 확인 쿼리)
+	_check(CoopRules.trophy_delta(1000, 1) == 15, "1000 · 1위 = +15")
+	_check(CoopRules.trophy_delta(1000, 4) == -6, "1000 · 4위 = -6 (브론즈 절반)")
+	_check(CoopRules.trophy_delta(1600, 2) == 5, "1600 · 2위 = +5")
+	_check(CoopRules.trophy_delta(1600, 4) == -13, "1600 · 4위 = -13")
+	_check(CoopRules.trophy_delta(3, 4) >= -3, "0 아래로 안 내려감")
+	_check(CoopRules.final_place({2: 4, 0: 3}, [10, 20, 5, 20], [0, 0, 0, 1], 0) == 3, "탈락한 자리는 탈락 때 순위")
+	_check(CoopRules.final_place({2: 4, 0: 3}, [10, 20, 5, 20], [0, 0, 0, 1], 3) == 2, "남은 냥이끼리 같은 층이면 덜 쓰러진 쪽이 앞")
+	_check(CoopRules.final_place({2: 4, 0: 3}, [10, 20, 5, 20], [0, 0, 0, 1], 1) == 1, "끝까지 남아 높이 오른 냥이 1위")
+	_check(CoopRules.final_place({}, [7, 7, 7, 7], [1, 1, 1, 1], 2) == 1, "모두 같으면 내가 1위")
 	var st := CoopRules.offline_setup(5)
 	_check((st.players as Array).size() == CoopRules.PLAYERS, "오프라인 판 = %d자리" % CoopRules.PLAYERS)
 
@@ -111,9 +99,20 @@ func _one_run(r: int) -> void:
 			await _shot("coop_down_%d" % r)
 	print("   floor=%d time=%.0fs downs=%d lines=%d bombs=%d" % [b.best_height, b.run_time, b.downs,
 			b.total_lines, b.bomb_count])
-	_check(not b.playing, "모두 쓰러져 판이 끝났다 (%.0f초)" % t)
-	_check(b.alive_count() == 0, "끝날 때 산 냥이 0")
-	_check(b.downs >= CoopRules.PLAYERS, "쓰러짐 %d번" % b.downs)
+	_check(not b.playing, "판이 끝났다 (%.0f초)" % t)
+	_check(b.standing_count() <= 1 or b.alive_count() == 0, "끝: 탈락 안 한 냥이 %d · 산 냥이 %d" % [b.standing_count(), b.alive_count()])
+	# 끝나는 길 둘: 마지막 1마리만 남음(탈락 셋) · 판 전체 쓰러짐(블록 아웃·넘침, 또는 한꺼번에 다 쓰러짐)
+	_check(b.out_place.size() >= CoopRules.PLAYERS - 1 or b.alive_count() == 0, "탈락 %d마리 · 산 냥이 %d" % [
+			b.out_place.size(), b.alive_count()])
+	var places := {}
+	for k in b.out_place:
+		places[int(b.out_place[k])] = true
+	_check(places.size() == b.out_place.size() and not places.has(1), "탈락 순위가 겹치지 않고 1위는 남은 냥이 %s" % [b.out_place])
+	for k in b.out_place:
+		_check(int(b.revives[int(k)]) == 0, "자리 %d 부활을 다 쓰고 탈락" % int(k))
+	var inst_main: Node = inst
+	var mp: int = inst_main.my_place()
+	_check(mp >= 1 and mp <= CoopRules.PLAYERS, "내 판 순위 %d" % mp)
 	_check(revive_ok, "쓰러진 뒤 %.0f초에 부활" % CoopRules.REVIVE_TIME)
 	_check(b.best_height > 0, "층수 기록 %d" % b.best_height)
 	await get_tree().create_timer(2.5).timeout

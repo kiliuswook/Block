@@ -1,104 +1,51 @@
 extends RefCounted
 ## 협동 모드 규칙 값 — docs/systems/coop.md.
-## 원더가 정한 것: 모두 같은 우물에서 함께 버틴다 · 모두 쓰러지면 끝 · 기록에 따라 차등 보상 · 쓰러지면 x초 뒤 부활.
+## 원더가 정한 것: 모두 같은 우물에서 함께 버틴다 · 부활 2번(3초 뒤) · 완전히 쓰러지면 꼴찌부터 순위 ·
+## 마지막 1마리가 남으면 끝 · 순위별 트로피 · 보상은 대전과 같다(2026-12-09).
 ## 숫자는 모두 Claude 가 잡은 제안값(2026-12-09)이다 — 원더가 바꾸면 여기만 고친다.
 
 const PLAYERS := 4  # 한 판 인원 (빈자리는 AI 동료)
-const REVIVE_TIME := 8.0  # 쓰러진 뒤 부활까지 (초)
+## 2026-12-09 원더 "부활은 2번만 가능 (3초 후 부활) · 완전히 사망하면 마지막 순위 · 마지막 1명이 남으면 현재 기록으로 끝"
+const REVIVE_TIME := 3.0  # 쓰러진 뒤 부활까지 (초)
+const MAX_REVIVES := 2  # 한 판에 부활할 수 있는 횟수 — 그다음 쓰러지면 탈락(그때 남은 인원이 내 순위)
 const INVULN_TIME := 2.0  # 부활 직후 무적 (초) — 용암·깔림에 쓰러지지 않는다
 const REVIVE_POP := -520.0  # 부활할 때 위로 살짝 튀어 오르는 속도 (px/s)
 const COUNTDOWN := 3.0  # 시작 전 3·2·1
 
-## 보상 — 기록 = 팀이 오른 최고 층수 (모두 같은 보상)
-const GOLD_PER_FLOOR := 3  # 골드 = 층수 × 3 (혼자 하던 무한의 계단 정산과 같은 비율)
-const CAN_TIERS := [[150, 5], [100, 3], [60, 2], [30, 1]]  # [층 이상, 캔] — 도달한 가장 높은 구간 하나만
-const DAILY_REWARD_RUNS := 5  # 보상은 하루 이만큼의 판까지 (판 수 제한은 없다)
+## 보상은 대전과 같다 — 판 순위별 이번 주 대전 냥이 카드(battle_reward.gd award_match, 2026-12-09 원더).
+## 예전 팀 층수별 골드·캔(하루 5판)은 없앴다. 경험치는 판마다.
 const SAVE_PATH := "user://coop.cfg"
 
-## 트로피 — 대전과 같은 트로피를 함께 쓰고, 순위도 하나다 (2026-12-09 원더: "협동모드에서도 트로피 점수 개념으로.
-## 대전/협동을 하나의 순위(트로피점수)로"). 협동 한 판 = 팀 몫 + 팀 안 내 순위 몫 — 넷이 같은 등수가 되지 않게.
-## 보상 판 수(하루 5판)와 상관없이 판마다 오르내린다. 값은 Claude 제안(원더 확인 전).
-## 서버 coop_delta() 와 같은 식이어야 한다 (server/supabase/ops/multi_rank.sql).
-const TROPHY_GOAL_BASE := 30  # 목표 층수 = 30 + (내 트로피 − 1000) ÷ 20 (1000 아래는 30)
-const TROPHY_GOAL_DIV := 20
-const TROPHY_TEAM_DIV := 3.0  # 팀 몫 = (팀 층수 − 목표) ÷ 3, ±TROPHY_TEAM_MAX
-const TROPHY_TEAM_MAX := 10
-const TROPHY_PLACE := [0, 8, 3, -3, -8]  # 팀 안 1~4위 (가장 높이 오른 순, 같으면 덜 쓰러진 쪽)
-const TROPHY_LOW := 1200  # 이 아래(브론즈)는 잃을 때만 절반 — 대전과 같다
+## 트로피 — 대전과 같은 트로피, 순위도 하나 (2026-12-09 원더 "협동모드에서도 트로피 점수 개념으로 … 순위별 트로피
+## 보상"). 판 순위(탈락 순서)로 대전과 같은 식을 쓴다: BattleRules.trophy_delta(mine, place, opp) — 1~4위
+## 기본 [+30, +10, −10, −25] + 보정, AI 동료 몫 절반, 브론즈 감점 절반. 서버 coop_delta() 와 같아야 한다
+## (server/supabase/ops/multi_rank.sql — 1단계 동료는 모두 AI 라 서버는 opp = 내 트로피 AI 셋으로 계산).
+const BattleRules := preload("res://mobile/battle/battle_rules.gd")
 
 
-## 내 트로피에서 기대하는 팀 층수.
-static func goal_floors(mine: int) -> int:
-	return TROPHY_GOAL_BASE + maxi(0, mine - 1000) / TROPHY_GOAL_DIV
+## 협동 한 판 트로피 증감 (mine = 판 전 트로피, place = 판 순위 1~4, opp = 동료들의 [트로피, AI인가]).
+## opp 가 비면 1단계 기본 — 내 트로피의 AI 동료 셋.
+static func trophy_delta(mine: int, place: int, opp: Array = []) -> int:
+	if opp.is_empty():
+		for i in PLAYERS - 1:
+			opp.append([mine, true])
+	return BattleRules.trophy_delta(mine, place, opp)
 
 
-## 팀 몫 (−10 ~ +10).
-static func team_part(mine: int, floors: int) -> int:
-	return clampi(int(round(float(floors - goal_floors(mine)) / TROPHY_TEAM_DIV)), -TROPHY_TEAM_MAX,
-			TROPHY_TEAM_MAX)
-
-
-## 협동 한 판 트로피 증감 (mine = 판 전 트로피, floors = 팀 층수, place = 팀 안 내 순위 1~4).
-static func trophy_delta(mine: int, floors: int, place: int) -> int:
-	var d := team_part(mine, floors) + int(TROPHY_PLACE[clampi(place, 1, 4)])
-	if d < 0 and mine < TROPHY_LOW:
-		d = int(float(d) / 2.0)  # 0 쪽으로 자른다 (서버 trunc 와 같다)
-	return maxi(d, -maxi(mine, 0))
-
-
-## 팀 안 내 순위 — peaks[i] = 그 자리 냥이가 판 동안 가장 높이 오른 층, downs[i] = 쓰러진 횟수.
-## 높이 오른 순, 같으면 덜 쓰러진 쪽, 그것도 같으면 내가 앞.
-static func place_of(peaks: Array, downs: Array, seat: int) -> int:
+## 판 순위 — 탈락한 자리는 탈락할 때 정해진 순위(out_place[seat]), 끝까지 남은 자리끼리는
+## 판 동안 가장 높이 오른 순(같으면 덜 쓰러진 쪽, 그것도 같으면 내가 앞).
+static func final_place(out_place: Dictionary, peaks: Array, downs: Array, seat: int) -> int:
+	if out_place.has(seat):
+		return int(out_place[seat])
 	var place := 1
 	var mp := int(peaks[seat])
 	for i in peaks.size():
-		if i == seat:
+		if i == seat or out_place.has(i):
 			continue
 		var p := int(peaks[i])
 		if p > mp or (p == mp and int(downs[i]) < int(downs[seat])):
 			place += 1
 	return place
-
-
-## 팀 기록(층수) → 보상 {gold, cans, tier}. tier = CAN_TIERS 의 구간 층수 (없으면 0).
-static func reward_for(floors: int) -> Dictionary:
-	var cans := 0
-	var tier := 0
-	for t: Array in CAN_TIERS:
-		if floors >= int(t[0]):
-			cans = int(t[1])
-			tier = int(t[0])
-			break
-	return {"gold": maxi(floors, 0) * GOLD_PER_FLOOR, "cans": cans, "tier": tier}
-
-
-## 오늘(한국 시간) 날짜 "YYYY-MM-DD" — 하루 보상 횟수의 기준.
-static func today() -> String:
-	var t := int(Time.get_unix_time_from_system()) + 9 * 3600
-	return Time.get_date_string_from_unix_time(t)
-
-
-## 오늘 보상을 받은 판 수.
-static func rewarded_today() -> int:
-	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) != OK:
-		return 0
-	if str(cfg.get_value("daily", "day", "")) != today():
-		return 0
-	return int(cfg.get_value("daily", "runs", 0))
-
-
-## 보상 한 판을 쓴다. 오늘 한도가 남아 있었으면 참.
-static func take_reward_run() -> bool:
-	var n := rewarded_today()
-	if n >= DAILY_REWARD_RUNS:
-		return false
-	var cfg := ConfigFile.new()
-	cfg.load(SAVE_PATH)
-	cfg.set_value("daily", "day", today())
-	cfg.set_value("daily", "runs", n + 1)
-	cfg.save(SAVE_PATH)
-	return true
 
 
 ## 내 협동 최고 기록 (층).

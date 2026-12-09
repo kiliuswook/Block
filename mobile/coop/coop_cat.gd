@@ -12,6 +12,7 @@ var mine := false
 var ai := false
 var invuln := 0.0  # 남은 무적 시간 (초)
 var revive_left := 0.0  # 쓰러진 뒤 부활까지 남은 시간 (초)
+var out := false  # 부활을 다 쓰고 탈락했다 (coop_board.out_place)
 
 # --- AI 입력 ---------------------------------------------------------------
 var _ax := 0.0

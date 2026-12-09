@@ -1,8 +1,8 @@
 extends "res://core/scripts/bm_popup.gd"
 ## 멀티 모드 설명 팝업 — 로비 `멀티` 탭 모드 카드의 설명(ⓘ) 아이콘 (2026-12-09 원더 "각 모드의 설명과 보상정보는
 ## 아이콘버튼으로 빼서 팝업으로"). docs/systems/lobby.md 10절.
-## 대전: 안내 세 줄(4명 동시 · 방해 막대 · 트로피) + 등급 줄(메달 다섯). 협동: 규칙 세 줄(한 우물 · 부활 · 끝) +
-## 트로피 두 줄(팀 몫 · 팀 안 순위 몫). 값은 battle_rules.gd · coop_rules.gd 를 그대로 읽는다. class_name 없음 — preload.
+## 대전: 안내 세 줄(4명 동시 · 방해 막대 · 트로피) + 등급 줄(메달 다섯). 협동: 규칙 세 줄(한 우물 · 부활 2번 · 끝) +
+## 순위별 트로피(1~4위 칸, 지금 트로피로 계산). 값은 battle_rules.gd · coop_rules.gd 를 그대로 읽는다. class_name 없음 — preload.
 
 const Rules := preload("res://mobile/battle/battle_rules.gd")
 const Store := preload("res://mobile/battle/trophy_store.gd")
@@ -42,8 +42,8 @@ func _draw_rows(ci: Control) -> void:
 	else:
 		rows = [
 			["coop_team.png", tr("COOP_RULE_TEAM").format({"n": CoopRules.PLAYERS}), tr("COOP_RULE_TEAM_DESC")],
-			["coop_revive.png", tr("COOP_RULE_REVIVE").format({"n": int(CoopRules.REVIVE_TIME)}),
-					tr("COOP_RULE_REVIVE_DESC").format({"n": int(CoopRules.INVULN_TIME)})],
+			["coop_revive.png", tr("COOP_RULE_REVIVE").format({"n": int(CoopRules.REVIVE_TIME),
+					"max": CoopRules.MAX_REVIVES}), tr("COOP_RULE_REVIVE_DESC").format({"n": int(CoopRules.INVULN_TIME)})],
 			["ghost_cat.png", tr("COOP_RULE_END"), tr("COOP_RULE_END_DESC")],
 		]
 	var rh := ci.size.y / rows.size()
@@ -82,26 +82,20 @@ func _draw_tiers(ci: Control) -> void:
 			ci.size.x - 10.0)
 
 
-## 협동 트로피: 팀 몫(목표 층수) · 팀 안 순위 몫(1~4위 칸).
+## 협동 트로피: 판 순위(탈락 순서)별 1~4위 칸 — 값은 지금 내 트로피로 CoopRules.trophy_delta 를 돌린 것.
 func _draw_coop_trophy(ci: Control) -> void:
 	UiKit.text(ci, tr("COOP_INFO_TROPHY"), Vector2(4.0, 34.0), 28, UiKit.BROWN, true, 0, ci.size.x - 8.0)
+	UiKit.text(ci, tr("COOP_INFO_PLACE"), Vector2(4.0, 80.0), 22, UiKit.MUTED, false, 0, ci.size.x - 8.0)
 	var t := Store.trophy()
-	var r := Rect2(0.0, 60.0, ci.size.x, 96.0)
-	UiKit.round_rect(ci, r, UiKit.PANEL, 14)
-	UiKit.text(ci, tr("COOP_INFO_TEAM").format({"n": CoopRules.goal_floors(t), "max": CoopRules.TROPHY_TEAM_MAX}),
-			Vector2(24.0, r.position.y + 42.0), 26, UiKit.TEXT, true, 0, ci.size.x - 48.0)
-	UiKit.text(ci, tr("COOP_INFO_TEAM_DESC"), Vector2(24.0, r.position.y + 78.0), 20, UiKit.MUTED, false, 0,
-			ci.size.x - 48.0)
-	UiKit.text(ci, tr("COOP_INFO_PLACE"), Vector2(4.0, 206.0), 26, UiKit.TEXT, true, 0, ci.size.x - 8.0)
 	var gap := 12.0
 	var cw := (ci.size.x - gap * 3.0) / 4.0
 	for i in 4:
-		var cell := Rect2(i * (cw + gap), 226.0, cw, 92.0)
-		var d := int(CoopRules.TROPHY_PLACE[i + 1])
+		var cell := Rect2(i * (cw + gap), 120.0, cw, 150.0)
+		var d := CoopRules.trophy_delta(t, i + 1)
 		UiKit.round_rect(ci, cell, Color("fff4d6") if i == 0 else UiKit.PANEL, 14)
-		UiKit.text(ci, tr("RANK_POSITION").format({"rank": i + 1}), Vector2(cell.get_center().x, cell.position.y + 38.0),
-				24, UiKit.TEXT, true, 1, cw - 10.0)
-		UiKit.text(ci, ("+%d" % d) if d > 0 else str(d), Vector2(cell.get_center().x, cell.position.y + 76.0), 28,
+		UiKit.text(ci, tr("RANK_POSITION").format({"rank": i + 1}), Vector2(cell.get_center().x, cell.position.y + 50.0),
+				28, UiKit.TEXT, true, 1, cw - 10.0)
+		UiKit.text(ci, ("+%d" % d) if d > 0 else str(d), Vector2(cell.get_center().x, cell.position.y + 112.0), 40,
 				UiKit.GREEN_DEEP if d > 0 else UiKit.RED, true, 1, cw - 10.0)
-	UiKit.text(ci, tr("COOP_INFO_PLACE_DESC"), Vector2(ci.size.x / 2.0, 350.0), 20, UiKit.MUTED, false, 1,
+	UiKit.text(ci, tr("COOP_INFO_PLACE_DESC"), Vector2(ci.size.x / 2.0, 320.0), 20, UiKit.MUTED, false, 1,
 			ci.size.x - 10.0)

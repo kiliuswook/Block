@@ -4,7 +4,7 @@ extends Control
 ## 위에서부터: [순위](멀티 순위 하나 — 대전·협동 트로피) · 내 트로피 카드(대전·협동이 함께 쓰는 점수·등급) ·
 ## 이번 주 대전 냥이 카드(주간 보상 냥이) · 모드 카드 두 장 [냥이 대전 | 냥이 협동] — 카드마다 그림 · 이름 · 한 줄 ·
 ## 설명(ⓘ)·보상(선물) 아이콘 버튼 · 시작 버튼. 설명·보상은 title_mobile 이 팝업(multi_mode_info.gd ·
-## battle_reward_info.gd · coop_reward_info.gd)으로 연다. 가로(Play PC)는 두 열: 왼쪽 트로피·냥이, 오른쪽 모드 카드.
+## battle_reward_info.gd — 대전·협동 같은 보상)으로 연다. 가로(Play PC)는 두 열: 왼쪽 트로피·냥이, 오른쪽 모드 카드.
 ## class_name 없음 — preload.
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
@@ -189,9 +189,7 @@ func _draw_mode(i: int) -> void:
 	if battle:
 		note = tr("BATTLE_RECORD").format({"games": Store.games(), "wins": Store.wins()})
 	else:
-		var left := maxi(0, CoopRules.DAILY_REWARD_RUNS - CoopRules.rewarded_today())
-		note = tr("COOP_LOBBY_TODAY") + "  %d / %d" % [left, CoopRules.DAILY_REWARD_RUNS]
-		col = UiKit.ORANGE_DEEP if left > 0 else UiKit.MUTED
+		note = tr("COOP_LOBBY_BEST").format({"n": CoopRules.best()})
 	UiKit.text(self, note, Vector2(cx, m.position.y + 364.0), 24, col, true, 1, m.size.x - 30.0)
 
 

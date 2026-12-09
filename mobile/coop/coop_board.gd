@@ -4,8 +4,9 @@ extends EscapeBoard
 ##  - 냥이가 여럿이다(cats, 자리 순서). 내 냥이는 원래의 $Player 다(스크립트만 coop_cat.gd).
 ##  - 판의 기준은 "선두"(살아 있는 냥이 중 가장 높은 냥이)다 — 블록이 나오는 줄, 화면 위 넘침,
 ##    용암이 따라붙는 거리, 층수 기록. 카메라만 내 냥이(쓰러졌으면 보는 동료)를 따라간다.
-##  - 쓰러지면 그 냥이만 빠지고 REVIVE_TIME 뒤 선두 곁에서 부활한다(INVULN_TIME 무적).
-##    살아 있는 냥이가 0이 되는 순간 판이 끝난다(EventBus.game_over).
+##  - 쓰러지면 그 냥이만 빠지고 REVIVE_TIME 뒤 선두 곁에서 부활한다(INVULN_TIME 무적). 부활은 MAX_REVIVES 번까지 —
+##    그다음 쓰러지면 탈락하고 그때 남은 인원이 그 냥이의 순위다(out_place). 탈락하지 않은 냥이가 1마리만
+##    남거나, 살아 있는 냥이가 0이 되는 순간 판이 끝난다(EventBus.game_over). (2026-12-09 원더)
 ## 판 코드(escape_board)는 player 하나만 다루므로, 냥이마다 따로 봐야 하는 판정
 ## (깔림·격자에 묻힘·용암)은 player 를 그 냥이로 잠깐 바꿔 끼워 원래 함수를 그대로 돌린다(_swap).
 
@@ -19,6 +20,8 @@ var cats: Array = []  # 자리 순서 (coop_cat)
 var me: Player  # 내 냥이 ($Player) — player 는 판정 동안 다른 냥이로 바뀔 수 있다
 var watch := -1  # 내가 쓰러졌을 때 보는 동료 자리 (-1 = 선두)
 var downs := 0  # 이 판에서 쓰러진 횟수 (모두 합)
+var revives: Array = []  # 자리마다 남은 부활 횟수
+var out_place := {}  # 탈락한 자리 → 판 순위 (먼저 탈락할수록 아래)
 var trace := false  # 시험: 쓰러질 때마다 한 줄 찍는다
 var _swap := 0  # >0 = 지금 player 가 판정 대상 냥이로 바뀌어 있다
 var _top_force := NAN  # 폭탄 예고를 선두 화면 위에서 떨어뜨릴 때 쓴다
@@ -56,6 +59,10 @@ func setup_team(players: Array) -> void:
 func start_game() -> void:
 	downs = 0
 	watch = -1
+	out_place.clear()
+	revives.clear()
+	for i in cats.size():
+		revives.append(CoopRules.MAX_REVIVES)
 	super()
 	var base := _spawn_point()
 	var n := cats.size()
@@ -69,6 +76,12 @@ func start_game() -> void:
 		c.visible = true
 		c.set("invuln", 0.0)
 		c.set("revive_left", 0.0)
+		c.set("out", false)
+
+
+## 탈락하지 않은 냥이 수 (쓰러져 부활을 기다리는 냥이 포함).
+func standing_count() -> int:
+	return cats.size() - out_place.size()
 
 
 ## 기록(리플레이)은 남기지 않는다 — 협동 판은 냥이가 여럿이라 혼자 판 기록 틀에 맞지 않는다.
@@ -120,8 +133,16 @@ func _kill_cat(c: Player, force := false) -> void:
 	if float(c.get("invuln")) > 0.0 and not force:
 		return
 	c.die()
-	c.set("revive_left", CoopRules.REVIVE_TIME)
 	downs += 1
+	var seat := int(c.get("seat"))
+	if seat >= 0 and seat < revives.size() and int(revives[seat]) > 0:
+		revives[seat] = int(revives[seat]) - 1
+		c.set("revive_left", CoopRules.REVIVE_TIME)
+	else:
+		# 부활을 다 썼다 — 탈락. 순위 = 그때 남아 있던 인원(자기 포함)
+		out_place[seat] = standing_count()
+		c.set("out", true)
+		c.set("revive_left", INF)
 	_spawn_dust(c.position, 12, 1.0)
 	_spawn_shards(c.position, Color("f4e3c8"), 6, 1.0)
 	if c == me:
@@ -135,11 +156,13 @@ func _kill_cat(c: Player, force := false) -> void:
 	if trace:
 		print("   [coop] t=%.1f seat %d down at y=%.0f lava=%.0f floor=%d" % [run_time, int(c.get("seat")),
 				c.position.y, lava_y, best_height])
-	if alive_count() == 0:
+	if alive_count() == 0 or standing_count() <= 1:
 		_team_over()
 
 
 func _team_over() -> void:
+	if not playing:
+		return
 	playing = false
 	EventBus.game_over.emit()
 	queue_redraw()
@@ -168,7 +191,7 @@ func _revive_cat(c: Player) -> void:
 
 func _tick_revives(delta: float) -> void:
 	for c: Player in cats:
-		if not c.alive:
+		if not c.alive and not bool(c.get("out")):
 			var left := float(c.get("revive_left")) - delta
 			c.set("revive_left", left)
 			if left <= 0.0:

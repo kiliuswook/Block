@@ -16,7 +16,6 @@ const LOBBY_PAGER := preload("res://mobile/ui/lobby_pager.gd")
 const LOBBY_TABS := preload("res://mobile/ui/lobby_tabs.gd")
 const LOBBY_RAIL := preload("res://mobile/ui/lobby_rail.gd")
 const SUB_TABS := preload("res://mobile/ui/sub_tabs.gd")
-const COOP_REWARD_INFO := preload("res://mobile/coop/coop_reward_info.gd")
 const MODE_INFO := preload("res://mobile/ui/multi_mode_info.gd")
 const COOP_SCENE := "res://mobile/coop/coop_main.tscn"
 
@@ -712,7 +711,7 @@ func _build_lobby() -> void:
 	play_slot.add_child(_battle)
 	_battle.battle_pressed.connect(_open_matching)
 	_battle.coop_pressed.connect(_start_coop)
-	# 설명 팝업(모드마다 내용) · 보상 팝업(대전 = battle_reward_info, 협동 = coop_reward_info) — 다른 BM 팝업과 같은 층
+	# 설명 팝업(모드마다 내용) · 보상 팝업(대전·협동 같은 보상 — battle_reward_info 하나) — 다른 BM 팝업과 같은 층
 	var mode_info := MODE_INFO.new()
 	mode_info.name = "MultiModeInfo"
 	$UI.add_child(mode_info)
@@ -722,15 +721,7 @@ func _build_lobby() -> void:
 	info.name = "BattleRewardInfo"
 	$UI.add_child(info)
 	_overlays.append(info)
-	var coop_info := COOP_REWARD_INFO.new()
-	coop_info.name = "CoopRewardInfo"
-	$UI.add_child(coop_info)
-	_overlays.append(coop_info)
-	_battle.reward_pressed.connect(func(mode: String) -> void:
-		if mode == "coop":
-			coop_info.open()
-		else:
-			info.open())
+	_battle.reward_pressed.connect(func(_mode: String) -> void: info.open())
 	# 멀티 순위 팝업 — 대전·협동 트로피 하나, 상위권 + 내 위아래만. 줄을 누르면 프로필 팝업 위로.
 	var rank_view := BATTLE_RANK.new()
 	rank_view.name = "BattleRankView"

@@ -59,11 +59,18 @@ func _draw() -> void:
 		return
 	var me: Player = board.me
 	if me != null and not me.alive and board.playing:
-		var left := maxf(float(me.get("revive_left")), 0.0)
 		var box := Rect2(center + Vector2(-300.0, -150.0), Vector2(600.0, 220.0))
 		draw_style_box(_dim_box(), box)
-		UiKit.text(self, tr("COOP_REVIVE_IN"), box.position + Vector2(300.0, 64.0), 40, UiKit.CREAM, true, 1)
-		UiKit.text(self, str(int(ceil(left))), box.position + Vector2(300.0, 160.0), 96, UiKit.WHITE, true, 1)
+		if bool(me.get("out")):
+			# 부활을 다 썼다 — 탈락, 순위는 그때 남은 인원
+			var place := int(board.out_place.get(int(me.get("seat")), 0))
+			UiKit.text(self, tr("COOP_OUT"), box.position + Vector2(300.0, 64.0), 40, UiKit.CREAM, true, 1)
+			UiKit.text(self, tr("RANK_POSITION").format({"rank": place}), box.position + Vector2(300.0, 160.0), 80,
+					UiKit.WHITE, true, 1)
+		else:
+			var left := maxf(float(me.get("revive_left")), 0.0)
+			UiKit.text(self, tr("COOP_REVIVE_IN"), box.position + Vector2(300.0, 64.0), 40, UiKit.CREAM, true, 1)
+			UiKit.text(self, str(int(ceil(left))), box.position + Vector2(300.0, 160.0), 96, UiKit.WHITE, true, 1)
 		UiKit.text(self, tr("COOP_WATCHING"), box.position + Vector2(300.0, 206.0), 28, UiKit.CREAM, false, 1)
 
 
@@ -118,7 +125,12 @@ func _draw_strip() -> void:
 		if bool(c.get("mine")):
 			nick = tr("BATTLE_ME")
 		UiKit.text(self, nick, Vector2(tx, r.position.y + r.size.y * 0.42), 24, UiKit.TEXT, true, 0, tw)
-		if down:
+		var seat := int(c.get("seat"))
+		if bool(c.get("out")):
+			# 탈락 — 순위만
+			UiKit.text(self, tr("COOP_OUT_PLACE").format({"rank": int(board.out_place.get(seat, 0))}),
+					Vector2(tx, r.position.y + r.size.y * 0.8), 22, UiKit.MUTED, true, 0, tw)
+		elif down:
 			var left := maxf(float(c.get("revive_left")), 0.0)
 			var frac := clampf(1.0 - left / CoopRules.REVIVE_TIME, 0.0, 1.0)
 			var bar := Rect2(tx, r.position.y + r.size.y * 0.6, tw, 14.0)
@@ -128,5 +140,6 @@ func _draw_strip() -> void:
 		else:
 			var dot := Vector2(tx + 9.0, r.position.y + r.size.y * 0.72)
 			draw_circle(dot, 8.0, UiKit.GREEN_DEEP)
-			UiKit.text(self, tr("COOP_ALIVE"), Vector2(tx + 24.0, r.position.y + r.size.y * 0.8),
+			var lives := int(board.revives[seat]) if seat < board.revives.size() else 0
+			UiKit.text(self, tr("COOP_LIVES").format({"n": lives}), Vector2(tx + 24.0, r.position.y + r.size.y * 0.8),
 					22, UiKit.GREEN_INK, true, 0, tw - 24.0)

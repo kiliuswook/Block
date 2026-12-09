@@ -2,8 +2,8 @@ extends "res://core/scripts/main.gd"
 ## 협동 판 — 모바일 무한의 계단 인게임(main.gd)을 그대로 쓰고 판만 coop_board.gd 로 바꾼다.
 ## 판 설정은 Engine 메타 "coop_setup"(없으면 나 + AI 동료 셋, coop_rules.offline_setup).
 ## 1단계(2026-12-09)는 오프라인 — 2단계에서 방장 권한 동기화로 사람끼리 잇는다(docs/systems/coop.md 6절).
-## 결과: 팀 기록(최고 층수)에 따른 골드·캔(하루 DAILY_REWARD_RUNS 판까지) + 경험치 + 트로피(대전과 함께 쓰는
-## 멀티 트로피 — 팀 몫 + 팀 안 내 순위 몫, 판마다 오르내린다). 혼자 판의 랭킹·기록·업적 누적에는 넣지 않는다.
+## 결과: 판 순위(탈락 순서 — CoopRules.final_place) → 트로피(대전과 같은 식, 멀티 트로피) + 대전과 같은 보상
+## (이번 주 대전 냥이 카드, BattleReward.award_match) + 경험치. 혼자 판의 랭킹·기록·업적 누적에는 넣지 않는다.
 
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const COOP_HUD := preload("res://mobile/coop/coop_hud.gd")
@@ -16,8 +16,9 @@ var coop: Control  # coop_hud.gd
 var _setup := {}
 var _count := 0.0
 var _coop_done := false
-var peaks: Array = []  # 자리마다 판 동안 가장 높이 오른 층 (팀 안 순위 — CoopRules.place_of)
+var peaks: Array = []  # 자리마다 판 동안 가장 높이 오른 층 (끝까지 남은 냥이끼리 순위 — CoopRules.final_place)
 var cat_downs: Array = []  # 자리마다 쓰러진 횟수
+var _gave_up := false  # 포기하기로 끝냈다 — 판 순위 4위
 
 
 func _ready() -> void:
@@ -117,12 +118,15 @@ func _track_peaks() -> void:
 			peaks[i] = h
 
 
-## 팀 안 내 순위 (1~4).
+## 판 순위 (1~4) — 탈락 순서(먼저 탈락할수록 아래), 끝까지 남은 냥이끼리는 높이 오른 순.
+## 포기하기로 나가면 4위.
 func my_place() -> int:
+	if _gave_up:
+		return board.cats.size()
 	var seat := int(board.me.get("seat")) if board.me != null else 0
 	if peaks.size() != board.cats.size() or seat < 0 or seat >= peaks.size():
 		return 1
-	return CoopRules.place_of(peaks, cat_downs, seat)
+	return CoopRules.final_place(board.out_place, peaks, cat_downs, seat)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -166,30 +170,29 @@ func _finish_coop(wait := 0.9) -> void:
 	var place := my_place()
 	# 트로피는 대전과 함께 쓰는 멀티 트로피 — 판마다(보상 판 수와 상관없이) 팀 몫 + 팀 안 순위 몫.
 	# 기기 값을 먼저 바꾸고, 서버가 있으면 submit 이 서버 값으로 맞춘다.
-	var trophy := CoopRules.trophy_delta(TrophyStore.trophy(), floors, place)
+	var trophy := CoopRules.trophy_delta(TrophyStore.trophy(), place)
 	if trophy != 0:
 		TrophyStore.add(trophy)
 	CoopServer.submit(floors, place)  # 서버가 꺼져 있으면(시험·스팀) 아무것도 하지 않는다
-	BattleReward.note_coop_game()  # 주 끝 등급 보상 판 수 — 대전·협동 합쳐 센다
-	var rw := CoopRules.reward_for(floors)
-	var paid := CoopRules.take_reward_run()
+	# 보상은 대전과 같다 (2026-12-09 원더 "대전, 협동 모두 같은 보상을 받도록 — 캐릭터"): 판 순위별 이번 주 대전
+	# 냥이 카드(1위 2장 · 2위 1장, 주 30장까지 — 대전과 함께 센다). 판 수도 이번 주 멀티 판 수에 들어간다.
+	var cards := BattleReward.award_match(place, false)
+	if bool(cards.get("grade_up", false)):
+		var q: Array = Engine.get_meta("battle_unlocks", []) if Engine.has_meta("battle_unlocks") else []
+		q.append({"cat": str(cards.cat), "grade": int(cards.grade)})
+		Engine.set_meta("battle_unlocks", q)  # 로비로 돌아가면 해금 팝업 (대전과 같다)
 	var gold_before := GameState.gold
 	var xp_before := GameState.xp
-	var gold := 0
-	var cans := 0
+	var gold := 0  # 금 블록 몫은 판 중에 이미 지갑에 들어갔다
 	var earned := ""
-	if paid:
-		gold = int(rw.gold)  # 금 블록 몫은 판 중에 이미 지갑에 들어갔다
-		cans = int(rw.cans)
-		if gold > 0:
-			GameState.add_currency(gold, false)
-		if cans > 0:
-			GameState.add_cans(cans, false)
-		earned = tr("HUD_EARNED").format({"gold": gold})
-		if cans > 0:
-			earned += "   " + tr("COOP_CANS").format({"n": cans})
-	else:
-		earned = tr("COOP_NO_REWARD").format({"n": CoopRules.DAILY_REWARD_RUNS})
+	if str(cards.get("cat", "")) != "":
+		earned = tr("COOP_CARDS").format({"cat": tr(str(GameState.get_cat(str(cards.cat)).name)),
+				"n": int(cards.get("n", 0))})
+		if int(cards.get("n", 0)) == 0:
+			if bool(cards.get("maxed", false)):
+				earned += " (" + tr("BATTLE_CARDS_MAXED") + ")"
+			elif bool(cards.get("capped", false)):
+				earned += " (" + tr("BATTLE_CARDS_CAP") + ")"
 	earned += "   " + tr("COOP_TROPHY_GAIN" if trophy >= 0 else "COOP_TROPHY_LOSS").format({"n": absi(trophy)})
 	var run_xp := Account.run_xp(GameState.MODE_ENDLESS, 0, floors, 0, record)
 	var got := Account.add_xp(run_xp)
@@ -199,8 +202,8 @@ func _finish_coop(wait := 0.9) -> void:
 		xp_line += "\n" + tr("HUD_LEVEL_UP").format(
 				{"level": int(levels[-1]), "gold": int(got.get("gold", 0))})
 	GameState.save_game()
-	var stat_cols := [[tr("COOP_STAT_TEAM"), tr("HUD_FLOOR").format({"n": floors})],
-			[tr("COOP_STAT_PLACE"), tr("RANK_POSITION").format({"rank": place})],
+	var stat_cols := [[tr("COOP_STAT_PLACE"), tr("RANK_POSITION").format({"rank": place})],
+			[tr("COOP_STAT_TEAM"), tr("HUD_FLOOR").format({"n": floors})],
 			[tr("COOP_STAT_DOWNS"), str(board.downs)]]
 	var reward := {"gold": gold, "gold_from": gold_before, "xp": run_xp, "xp_from": xp_before}
 	if user_hud:
@@ -220,13 +223,14 @@ func _finish_coop(wait := 0.9) -> void:
 
 
 func _restart() -> void:
-	# 협동은 판 수 제한이 없다 (보상만 하루 DAILY_REWARD_RUNS 판까지) — 씬을 새로 연다.
+	# 협동은 판 수 제한이 없다 — 씬을 새로 연다.
 	GameState.save_game()
 	get_tree().reload_current_scene()
 
 
 func _give_up() -> void:
-	# 일시정지의 포기하기 = 모두 쓰러진 것으로 친다
+	# 일시정지의 포기하기 = 모두 쓰러진 것으로 치고 나는 꼴찌(4위)
+	_gave_up = true
 	settings_panel.close()
 	if board.playing:
 		for c: Player in board.cats:

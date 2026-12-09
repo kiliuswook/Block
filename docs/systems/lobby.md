@@ -2,10 +2,10 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-09 (아래 탭 = 상점 · 멀티 · 캐릭터 · 아이템 — 2차 원더 "멀티 플레이에 대전/협동을 탭으로 나누지 말고 하나로 합쳐줘": 멀티 탭은 갈래 줄 없는 한 화면, 모드 카드 두 장 + 설명·보상 아이콘 팝업, 순위 하나(트로피), 10·11·12절) |
+| 최종 수정일 | 2026-12-09 (3차: 협동 카드 선물 아이콘도 대전과 같은 `멀티 보상` 팝업 · 아래 탭 = 상점 · 멀티 · 캐릭터 · 아이템 — 2차 원더 "멀티 플레이에 대전/협동을 탭으로 나누지 말고 하나로 합쳐줘": 멀티 탭은 갈래 줄 없는 한 화면, 모드 카드 두 장 + 설명·보상 아이콘 팝업, 순위 하나(트로피), 10·11·12절) |
 | 게임 버전 | 0.1.0 |
 | 적용 | 모바일 세로 타이틀만 (`mobile/ui/title_mobile.gd`). PC·가로(태블릿 웹)는 예전 메뉴 그대로 |
-| 코드 | `mobile/ui/title_mobile.gd`(조립·흐름) · `mobile/ui/lobby_pager.gd`(넘기기) · `mobile/ui/lobby_tabs.gd`(탭 바) · `mobile/ui/sub_tabs.gd`(캐릭터·아이템 탭 갈래 줄) · `mobile/ui/multi_lobby.gd`(멀티 탭 한 화면 — 대전·협동 카드, 10절) · `mobile/ui/multi_mode_info.gd`(모드 설명 팝업) · `mobile/coop/coop_reward_info.gd`(협동 보상 팝업) · `mobile/battle/battle_reward_info.gd`(대전 보상 팝업) · `mobile/battle/battle_rank_view.gd`(멀티 순위 팝업) · `mobile/ui/weapon_panel.gd`(아이템 탭, [weapons.md](weapons.md)) · `core/scripts/drag_scroll.gd`(`yield_horizontal`) · `mobile/ui/shop_page.gd`(`lobby_top`/`lobby_bottom`) |
+| 코드 | `mobile/ui/title_mobile.gd`(조립·흐름) · `mobile/ui/lobby_pager.gd`(넘기기) · `mobile/ui/lobby_tabs.gd`(탭 바) · `mobile/ui/sub_tabs.gd`(캐릭터·아이템 탭 갈래 줄) · `mobile/ui/multi_lobby.gd`(멀티 탭 한 화면 — 대전·협동 카드, 10절) · `mobile/ui/multi_mode_info.gd`(모드 설명 팝업) · `mobile/battle/battle_reward_info.gd`(멀티 보상 팝업 — 대전·협동 같은 보상) · `mobile/battle/battle_rank_view.gd`(멀티 순위 팝업) · `mobile/ui/weapon_panel.gd`(아이템 탭, [weapons.md](weapons.md)) · `core/scripts/drag_scroll.gd`(`yield_horizontal`) · `mobile/ui/shop_page.gd`(`lobby_top`/`lobby_bottom`) |
 
 2026-12-03 원더 지시: 모바일 대전 게임에서 흔한 로비 구조(위 프로필·재화 고정, 아래 페이지 탭, 좌우로 밀어서 페이지 이동)를 그대로 쓴다. 구조와 조작만 따르고 그림·아이콘은 캣트리스 UI 키트와 기존 에셋을 쓴다.
 
@@ -176,8 +176,8 @@
 | 탭 | 두 번째 탭(`TAB_BATTLE` = 1, `TAB_COOP` 도 같은 값)이자 **처음 탭**. 대전·협동 어느 판을 마쳐도 이 탭으로 돌아온다(`set_return_kind("battle"/"coop")`). 갈래 줄이 없어 위 바 바로 아래(`_play_top()` = 위 바 + 24)부터 화면이다 |
 | 화면 (폭 960, 높이 = 모드 카드 끝 + 20, 낮으면 통째로 줄여 두 바 사이 가운데) | 위에서 아래로: **맨 위 줄** — 왼쪽 업적 알약(`_achv_btn`), 오른쪽 노란 `순위` 버튼(240×72, `MULTI_RANK_BTN`) · **트로피 카드**(y 150, 높이 240 — 등급 그림 · 등급 · `트로피 n` · 다음 등급까지 막대 · 오른쪽 아래 `대전·협동이 함께 써요`) · **이번 주 대전 냥이 카드**(y 470, 높이 270 — battle.md 10절) · **모드 카드 두 장 나란히**(y 820, 높이 560, 사이 30) |
 | 모드 카드 | 그림(대전 `battle_hero.png` · 협동 `coop_hero.png`, 190) · 이름(`냥이 대전`/`냥이 협동`) · 한 줄(`4마리가 겨루는 트로피 승부` / `4마리가 함께 오르는 팀 승부`) · 아래 줄(대전 = `n판 · 1등 n번`, 협동 = `오늘 남은 보상 n / 5`) · 초록 시작 버튼(`대전 시작` / `같이 오르기 시작`, 높이 116). **왼쪽 위 ? 아이콘 = 모드 설명 팝업, 오른쪽 위 선물 아이콘 = 보상 팝업**(아이콘 84, 흰 버튼 위 그림) |
-| 설명 팝업 (`multi_mode_info.gd`, 900×1020) | 대전: 안내 세 줄(그림 `battle_hero` · `art_bedrock` · `art_trophy` + `BATTLE_INFO_*`) + 트로피 등급 줄(메달 다섯, 지금 등급 크게 + 노란 테, 시작 점수). 협동: 규칙 세 줄(`coop_team` · `coop_revive` · `ghost_cat` + `COOP_RULE_*`) + 협동 트로피(팀 몫 목표 층수 · 팀 안 순위 1~4위 +8/+3/−3/−8, [coop.md](coop.md) 2절) |
-| 보상 팝업 | 대전 = 예전 `보상 정보` 팝업 그대로(`battle_reward_info.gd`, battle.md 3.1절). 협동 = `coop_reward_info.gd`(900×780): 팀 보상(1층마다 코인 3 · 30/60/100/150층 캔 · 오늘 남은 보상 n/5) + 주간 순위 보상 안내(협동 판도 멀티 순위에 들어가 대전과 같은 보상) |
+| 설명 팝업 (`multi_mode_info.gd`, 900×1020) | 대전: 안내 세 줄(그림 `battle_hero` · `art_bedrock` · `art_trophy` + `BATTLE_INFO_*`) + 트로피 등급 줄(메달 다섯, 지금 등급 크게 + 노란 테, 시작 점수). 협동: 규칙 세 줄(`coop_team` · `coop_revive` · `ghost_cat` + `COOP_RULE_*`) + `순위별 트로피` 1~4위 칸(지금 트로피로 계산, 대전과 같은 식 — [coop.md](coop.md) 2.1절) |
+| 보상 팝업 | 두 카드 모두 같은 `멀티 보상` 팝업(`battle_reward_info.gd`, battle.md 3.1절) — 2026-12-09 3차 원더 "대전, 협동 모두 같은 보상". 협동 보상 팝업 `coop_reward_info.gd` 는 지웠다 |
 | `순위` | **멀티 순위 팝업 하나**(`battle_rank_view.gd`, 제목 `멀티 순위`) — 대전·협동 트로피, 이번 주 대전+협동 5판 이상, 상위 10 + 내 위아래 10, 줄 → 프로필. 기준은 battle.md 11절 |
 | 시작 | `대전 시작` → 매칭 대기 화면(`matching_overlay.gd`) → 대전 판. `같이 오르기 시작` → 바로 협동 판(`_start_coop()`) |
 | 탭에 들어설 때 | 지난 주 정산 보상 받기(`_battle_rewards()`) · 화면 새로 그리기 · 서버 트로피로 맞추기(`_pull_battle_trophy()`) |
