@@ -146,7 +146,7 @@ const HAZARDS := preload("res://core/scripts/hazards.gd")
 var hazards := false
 var haz: Node2D  # hazards.gd (켜질 때 자식으로 붙는다)
 # --- 냥이 무기 (2026-12-09 원더, docs/systems/weapons.md) ---------------------
-## 판 규칙 (main.gd `_rules_now` — 휴대폰 판의 스테이지·무한. 대전은 끈다)
+## 판 규칙 (main.gd `_rules_now` — 휴대폰 판. 대전·협동도 켠다)
 var weapons := false
 var weapon_id := ""  # 이 판에 들고 나온 무기 ("" = 맨손 — 버튼도 없다)
 var held_weapon := ""  # 냥이가 들고 있는 그림 — 판은 weapon_id, 리플레이는 기록 규칙의 무기
@@ -156,10 +156,13 @@ var weapon_hits: Array = []  # 발사체가 닿을 차례를 기다리는 타격
 var wfx: Array = []  # [무기 번호, 시작점, 끝점, 경과] — 발사체·타격 그림 (REC_FX_ARRAYS 로 리플레이에도 남는다)
 var weapon_breaks := 0  # 이 판에 무기로 부순 칸 수 (시험·기록용)
 var weapon_uses := 0  # 이 판에 쓴 횟수
+var weapon_chain := 0  # 갈고리: 쿨타임 전에 이어 쓸 수 있는 남은 횟수
+var weapon_chain_t := 0.0  # 갈고리: 이어 쓰기 남은 시간 (지나면 쿨타임)
 var _wpn_dirty := false  # 무한: 이번 사격으로 부서진 칸이 있다 — 타격이 다 끝나면 위가 내려앉는다
 const WFX_HOLD := 0.22  # 발사체가 닿은 뒤 그림이 남는 시간
 const PAW_FX_TIME := 0.32  # 근접 타격 그림 시간
 const PAW_WINDUP := 0.06  # 근접: 휘두르고 닿기까지
+const HOOK_FX_HOLD := 0.32  # 갈고리: 박힌 뒤 줄이 남는 시간 (끌려가는 동안)
 const REVIVE_CLEAR_ABOVE := 3  # 부활: 냥이 머리 위 이 줄부터 위쪽 블록을 모두 지운다
 const REVIVE_CLASSIC_ROWS := 8  # 부활(스테이지): 우물 위쪽 이만큼은 늘 비운다
 const REVIVE_LAVA_GAP := 0.8  # 부활(무한): 용암을 발밑 LAVA_MAX_GAP 의 이 비율만큼 밀어낸다
@@ -550,6 +553,8 @@ func start_game() -> void:
 	wfx.clear()
 	weapon_breaks = 0
 	weapon_uses = 0
+	weapon_chain = 0
+	weapon_chain_t = 0.0
 	_wpn_dirty = false
 	is_paused = false
 	_fx_reset()
@@ -4485,6 +4490,11 @@ func _weapon_step(delta: float) -> void:
 		return
 	if not _weapon_frozen():
 		weapon_cd = maxf(weapon_cd - delta, 0.0)
+		if weapon_chain > 0:
+			weapon_chain_t -= delta
+			if weapon_chain_t <= 0.0:
+				weapon_chain = 0
+				weapon_cd = Weapons.COOLDOWN  # 이어 쓰지 않았다 — 이제 쿨타임
 	if not weapon_hits.is_empty():
 		var due: Array = []
 		for h: Array in weapon_hits:
@@ -4499,16 +4509,15 @@ func _weapon_step(delta: float) -> void:
 			if mode == Mode.ENDLESS:
 				_settle_grid()  # 무한: 블록을 깰 때와 같은 규칙 — 뜬 덩어리가 내려앉는다
 	if player.alive and not _weapon_frozen() and Input.is_action_just_pressed("skill"):
-		if not weapon_fire():
+		if not weapon_fire(int(signf(player._axis()))):
 			Sfx.play("error")  # 쿨타임 중 — 버튼의 남은 초가 같이 보인다
 
 
-## 스킬을 쓴다. 쿨타임 중이거나 무기가 없으면 거짓.
-func weapon_fire() -> bool:
+## 스킬을 쓴다. 쿨타임 중이거나 무기가 없으면(갈고리·드릴은 걸 곳·뚫을 것이 없어도) 거짓.
+## side = 누르고 있는 ◀▶ (-1/0/1) — 드릴이 옆으로 뚫을지 아래로 뚫을지.
+func weapon_fire(side := 0) -> bool:
 	if weapon_id == "" or weapon_cd > 0.0 or not playing or player == null or not player.alive:
 		return false
-	weapon_cd = Weapons.COOLDOWN
-	weapon_uses += 1
 	var o := player.position
 	var f := float(player.facing) if player.facing != 0 else 1.0
 	var lv := maxi(weapon_lv, 1)
@@ -4529,6 +4538,30 @@ func weapon_fire() -> bool:
 			_weapon_paw(o, f, lv)
 			Sfx.play("impact", 1.1)
 			shake(5.0)
+		"hook":
+			if not _weapon_hook(o, f, lv):
+				return false
+			Sfx.play("jump", 1.3)
+		"drill":
+			if not _weapon_drill(o, side, lv):
+				return false
+			Sfx.play("dash", 0.7)
+			shake(3.0)
+		"nade":
+			_weapon_nade(o, f, lv)
+			Sfx.play("jump", 0.8)
+	weapon_uses += 1
+	if weapon_id == "hook":
+		if weapon_chain > 0:
+			weapon_chain -= 1  # 이어 쓴 몫
+		else:
+			weapon_chain = Weapons.stat("hook", "charges", lv) - 1
+		if weapon_chain > 0:
+			weapon_chain_t = Weapons.HOOK_CHAIN  # 쿨타임 없이 한 번 더
+		else:
+			weapon_cd = Weapons.COOLDOWN
+	else:
+		weapon_cd = Weapons.COOLDOWN
 	GameState.haptic(0.5, 0.12)
 	queue_redraw()
 	return true
@@ -4619,8 +4652,150 @@ func _weapon_paw(o: Vector2, f: float, lv: int) -> void:
 	wfx.append([2, o, Vector2(f * r, rad_to_deg(arc)), 0.0])  # 끝점 자리에 [방향 × 반지름, 각도(도)]
 
 
+## 갈고리: 바라보는 쪽 위로 줄을 쏘아 블록·벽에 걸리면 냥이를 그쪽으로 끌어당긴다.
+## 걸린 블록이 옆에 있고 그 위에 설 자리가 있으면 그 위로, 아니면 걸린 곳 바로 앞에 매달린다.
+func _weapon_hook(o: Vector2, f: float, lv: int) -> bool:
+	var reach := Weapons.stat("hook", "range", lv) * CELL
+	var best: Array = []  # [점수, 끌려갈 곳, 닿은 점, 방향] — 가장 높이 올라가는 쪽, 턱 위가 먼저
+	for deg: float in Weapons.HOOK_ANGLES:
+		var a := deg_to_rad(deg)
+		var dir := Vector2(f * cos(a), -sin(a))
+		var hit: Array = _hook_trace(o, dir, reach)
+		if hit.is_empty():
+			continue
+		var p: Vector2 = hit[0]
+		var half := Player.SIZE * 0.5
+		var target := p - dir * (half + 4.0)
+		var c: Variant = hit[1]
+		if c is Vector2i and absf(dir.x) > 0.3:
+			var cell: Vector2i = c
+			var top := Vector2((cell.x + 0.5) * CELL, cell.y * CELL - half - 1.0)
+			if not rect_blocked_for_player(Rect2(top - Vector2.ONE * half, Vector2.ONE * Player.SIZE)):
+				target = top  # 턱 위로 올라선다
+		target.x = clampf(target.x, half, COLS * CELL - half)
+		var score := -target.y + (CELL if target.y < p.y else 0.0)
+		if best.is_empty() or score > float(best[0]):
+			best = [score, target, p, dir]
+	if best.is_empty() or (best[1] as Vector2).y > o.y - 4.0:
+		return false  # 걸 곳이 없거나 올라가지 못한다
+	var hp: Vector2 = best[2]
+	player.hook_start(best[1], o.distance_to(hp) / Weapons.HOOK_SHOT)
+	wfx.append([3, o + (best[3] as Vector2) * Player.SIZE * 0.45, hp, 0.0])
+	return true
+
+
+## 갈고리 줄 — [닿은 점, 칸(벽이면 null)], 못 걸면 빈 배열. 떨어지는 블록에는 걸지 않는다.
+func _hook_trace(o: Vector2, dir: Vector2, reach: float) -> Array:
+	var d := Player.SIZE * 0.45
+	while d <= reach + Player.SIZE * 0.45:
+		var p := o + dir * d
+		if p.x < 0.0 or p.x >= COLS * CELL:
+			return [Vector2(clampf(p.x, 0.0, COLS * CELL), p.y), null]
+		if p.y >= rows * CELL:
+			return []
+		var c := Vector2i(int(floor(p.x / CELL)), int(floor(p.y / CELL)))
+		if grid.has(c):
+			return [p, c]
+		d += CELL * 0.2
+	return []
+
+
+## 드릴: 옆(side)이나 아래로 cells 칸 안의 블록을 차례로 뚫는다. 뚫을 것이 없으면 거짓.
+func _weapon_drill(o: Vector2, side: int, lv: int) -> bool:
+	var dir := Vector2(float(side), 0.0) if side != 0 else Vector2(0.0, 1.0)
+	var n := Weapons.stat("drill", "cells", lv)
+	var tr: Array = _weapon_trace(o, dir, n * CELL, n)
+	if (tr[0] as Array).is_empty():
+		return false
+	var speed := CELL / Weapons.DRILL_GAP
+	for h: Array in tr[0]:
+		weapon_hits.append([float(h[0]) / speed, h[1]])
+	wfx.append([4, o + dir * Player.SIZE * 0.3, o + dir * float(tr[1]), 0.0])
+	return true
+
+
+## 수류탄: 바라보는 쪽으로 포물선을 그리며 던진다. 닿은 칸을 가운데로 터진다(닿는 시각에).
+func _weapon_nade(o: Vector2, f: float, lv: int) -> void:
+	var start := o + Vector2(f * Player.SIZE * 0.3, -Player.SIZE * 0.3)
+	var p := start
+	var t := 0.0
+	var at := Vector2i(-9999, -9999)
+	var dt := 1.0 / 120.0
+	while t < Weapons.NADE_MAX_T:
+		t += dt
+		var q := nade_pos(start, f, t)
+		if q.x < 0.0 or q.x >= COLS * CELL:
+			p = Vector2(clampf(q.x, 1.0, COLS * CELL - 1.0), q.y)
+			break
+		if q.y >= rows * CELL:
+			p = Vector2(q.x, rows * CELL - 1.0)
+			break
+		var c := Vector2i(int(floor(q.x / CELL)), int(floor(q.y / CELL)))
+		var touch := grid.has(c)
+		if not touch:
+			for e: Dictionary in loose:
+				if c in _loose_cells(e):
+					touch = true
+					break
+		p = q
+		if touch:
+			at = c
+			break
+	if at.x == -9999:
+		at = Vector2i(int(floor(p.x / CELL)), int(floor(p.y / CELL)))
+	weapon_hits.append([t, ["nade", at, lv]])
+	wfx.append([5, start, p, 0.0])
+
+
+## 수류탄 자리 (던진 뒤 t 초) — 판정과 그림이 같은 식을 쓴다.
+static func nade_pos(start: Vector2, f: float, t: float) -> Vector2:
+	return start + Vector2(f * Weapons.NADE_VX * t, -Weapons.NADE_VY * t + 0.5 * Weapons.NADE_G * t * t)
+
+
+## 수류탄 폭발 — size×size (round 면 모서리 빼고). bombs 면 그 안의 폭탄 심지를 바로 태운다.
+func _nade_boom(c: Vector2i, lv: int) -> void:
+	var n := Weapons.stat("nade", "size", lv)
+	var h := n / 2
+	var rnd := Weapons.stat("nade", "round", lv) == 1
+	var pop := Weapons.stat("nade", "bombs", lv) == 1
+	var area := {}
+	for dy in range(-h, h + 1):
+		for dx in range(-h, h + 1):
+			if rnd and absi(dx) == h and absi(dy) == h:
+				continue
+			area[c + Vector2i(dx, dy)] = true
+	for q: Vector2i in area:
+		if not grid.has(q):
+			continue
+		if str(grid[q]) == BOMB:
+			if pop:
+				bomb_fuse[q] = minf(float(bomb_fuse.get(q, BOMB_FUSE)), BOMB_CHAIN)
+			continue
+		_weapon_land(q)
+	for e: Dictionary in loose.duplicate():
+		for q: Vector2i in _loose_cells(e):
+			if area.has(q):
+				_weapon_land(e)
+				break
+	var center := _cell_rect(c).get_center()
+	booms.append([center, 0.0])
+	if n >= 5:
+		for o2: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			booms.append([center + o2 * CELL * 1.1, 0.0])
+	rings.append([center, 0.0, CELL * (1.2 + 0.5 * n), Color(0.55, 1.0, 0.45)])
+	_spawn_dust(center, 8 + n * 2, 1.2)
+	shake(SHAKE_MAX * (0.45 + 0.06 * n))
+	_freeze(0.06)
+	Sfx.play("bomb", 1.15)
+	GameState.haptic(0.8, 0.2)
+
+
 ## 발사체가 닿았다.
 func _weapon_land(target: Variant) -> void:
+	if target is Array:
+		if str(target[0]) == "nade":
+			_nade_boom(target[1], int(target[2]))
+		return
 	if target is Vector2i:
 		var c: Vector2i = target
 		if not grid.has(c) or anchor.has(c) or str(grid[c]) == BOMB:
@@ -4654,8 +4829,16 @@ func _weapon_land(target: Variant) -> void:
 
 ## 그림 하나가 사는 시간.
 func wfx_life(e: Array) -> float:
-	if int(e[0]) == 2:
+	var code := int(e[0])
+	var dist := (e[1] as Vector2).distance_to(e[2])
+	if code == 2:
 		return PAW_FX_TIME
+	if code == 3:
+		return dist / Weapons.HOOK_SHOT + HOOK_FX_HOLD
+	if code == 4:
+		return dist / (CELL / Weapons.DRILL_GAP) + WFX_HOLD
+	if code == 5:
+		return nade_time(e)
 	return (e[1] as Vector2).distance_to(e[2]) / Weapons.SHOT_SPEED + WFX_HOLD
 
 
@@ -4667,6 +4850,15 @@ func _draw_weapon_fx() -> void:
 		var age := float(e[3])
 		if code == 2:
 			_draw_paw_fx(a, b, age)
+			continue
+		if code == 3:
+			_draw_hook_fx(a, b, age)
+			continue
+		if code == 4:
+			_draw_drill_fx(a, b, age)
+			continue
+		if code == 5:
+			_draw_nade_fx(a, b, age, nade_time(e))
 			continue
 		if age < 0.0:
 			continue  # 연사: 아직 안 나간 발
@@ -4695,6 +4887,68 @@ func _draw_weapon_fx() -> void:
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			else:
 				draw_circle(head, s1 * 0.4, Color(1.0, 0.6, 0.75, fade))
+
+
+## 수류탄 날아간 시간 — 가로 속도가 일정하니 가로 거리로 잰다.
+static func nade_time(e: Array) -> float:
+	return absf((e[2] as Vector2).x - (e[1] as Vector2).x) / Weapons.NADE_VX
+
+
+## 갈고리: 생선뼈 갈고리가 날아가 박히고, 줄이 냥이까지 이어진다(끌려가는 동안).
+func _draw_hook_fx(a: Vector2, b: Vector2, age: float) -> void:
+	var travel := maxf(a.distance_to(b) / Weapons.HOOK_SHOT, 0.001)
+	var life := travel + HOOK_FX_HOLD
+	var head := a.lerp(b, clampf(age / travel, 0.0, 1.0))
+	var alpha := 1.0 if age < life - 0.12 else clampf((life - age) / 0.12, 0.0, 1.0)
+	var from := a
+	if player != null and player.alive:
+		from = player.position + Vector2(0.0, -Player.SIZE * 0.1)
+	draw_line(from, head, Color(UiKit.INK, alpha), 7.0)
+	draw_line(from, head, Color(0.92, 0.3, 0.28, alpha), 3.5)
+	var dir := (b - a).normalized() if a != b else Vector2.UP
+	var tex := UiKit.tex("wpn_fx_hook.png")
+	var sz := CELL * 0.85
+	if tex != null:
+		draw_set_transform(head, dir.angle() + PI * 0.5, Vector2.ONE)
+		draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, alpha))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		draw_circle(head, sz * 0.3, Color(1, 1, 1, alpha))
+
+
+## 드릴: 드릴 그림이 칸을 파고들며 떨고, 뒤로 부스러기가 튄다.
+func _draw_drill_fx(a: Vector2, b: Vector2, age: float) -> void:
+	var travel := maxf(a.distance_to(b) / (CELL / Weapons.DRILL_GAP), 0.001)
+	var k := clampf(age / travel, 0.0, 1.0)
+	var fade := 1.0 if age <= travel else 1.0 - (age - travel) / WFX_HOLD
+	var dir := (b - a).normalized() if a != b else Vector2.DOWN
+	var head := a.lerp(b, k) + Vector2(sin(age * 90.0), cos(age * 77.0)) * 2.5
+	draw_line(a, head, Color(0.35, 0.25, 0.2, 0.35 * fade), CELL * 0.55)
+	var tex := UiKit.tex("wpn_drill.png")
+	var sz := CELL * 1.0
+	if tex != null:
+		draw_set_transform(head, dir.angle(), Vector2(1.0, 1.0 if dir.x >= 0.0 else -1.0))
+		draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, fade))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for i in 4:
+		var sp := Vector2(-dir.y, dir.x) * (float(i) - 1.5) * 7.0 - dir * (8.0 + fmod(age * 300.0 + i * 13.0, 24.0))
+		draw_circle(head + sp, 3.5, Color(0.85, 0.75, 0.6, 0.8 * fade))
+
+
+## 수류탄: 포물선을 따라 빙글 돌며 날아간다 (터지는 그림은 booms 가 맡는다).
+func _draw_nade_fx(a: Vector2, b: Vector2, age: float, t_hit: float) -> void:
+	if age > t_hit:
+		return
+	var f := signf(b.x - a.x) if b.x != a.x else 1.0
+	var at := nade_pos(a, f, age)
+	var tex := UiKit.tex("wpn_nade.png")
+	var sz := CELL * 0.8
+	if tex != null:
+		draw_set_transform(at, age * 12.0 * f, Vector2.ONE)
+		draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		draw_circle(at, sz * 0.35, Color(0.4, 0.85, 0.35))
 
 
 ## 근접 부채꼴: 휙 펼쳐지며 노랗게 빛나고, 끝 쪽에 발바닥 도장.

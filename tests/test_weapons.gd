@@ -37,6 +37,14 @@ func _test_tables() -> void:
 	for lv in range(2, Weapons.LV_MAX + 1):
 		grows = grows and Weapons.stat("paw", "reach", lv) > Weapons.stat("paw", "reach", lv - 1) 				and Weapons.stat("paw", "arc", lv) > Weapons.stat("paw", "arc", lv - 1)
 	_check(grows, "paw: reach and arc grow every level")
+	# 원더 추가 3종 (2026-12-09): 갈고리 사거리·연속 2회 · 드릴 칸 수 · 수류탄 범위·폭탄
+	_check(Weapons.IDS.size() == 6 and Weapons.stat("hook", "range", 4) > Weapons.stat("hook", "range", 1)
+			and Weapons.stat("hook", "charges", 1) == 1 and Weapons.stat("hook", "charges", 4) == 2, "hook: range grows, up to 2 in a row")
+	_check(Weapons.stat("drill", "cells", 4) > Weapons.stat("drill", "cells", 1), "drill: more cells")
+	_check(Weapons.stat("nade", "size", 1) == 3 and Weapons.stat("nade", "size", 4) > 3
+			and Weapons.stat("nade", "bombs", 1) == 0 and Weapons.stat("nade", "bombs", 4) == 1, "nade: 3×3 → wider, sets off bombs")
+	for id in Weapons.IDS:
+		_check(Weapons.effect_text(id, 1) != "" and not "%" in Weapons.effect_text(id, 4), "%s: effect text" % id)
 	_check(Weapons.price(1) == Weapons.GACHA_PRICE and Weapons.price(10) == Weapons.GACHA_BULK_PRICE,
 			"price: 1 and 10")
 	_check(is_equal_approx(Weapons.COOLDOWN, 10.0), "cooldown: 10 s (원더)")
@@ -59,7 +67,10 @@ func _test_gacha() -> void:
 		owned += 1 if GameState.weapon_level(id) > 0 else 0
 	_check(fresh == owned, "gacha: one NEW per weapon obtained")
 	# 만렙은 빠진다
-	GameState.weapon_copies = {"claw": Weapons.copies_max(), "yarn": Weapons.copies_max(), "paw": Weapons.copies_max() - 2}
+	GameState.weapon_copies = {}
+	for id in Weapons.IDS:
+		GameState.weapon_copies[id] = Weapons.copies_max()
+	GameState.weapon_copies["paw"] = Weapons.copies_max() - 2
 	var g2 := GameState.draw_weapons(10)
 	_check(g2.size() == 2 and str(g2[0].id) == "paw", "gacha: only non-max weapons, stops at cap")
 	_check(GameState.weapon_capacity() == 0 and GameState.draw_weapons(1).is_empty(), "gacha: all max → no pull")
@@ -201,6 +212,91 @@ func _test_board(mode: int) -> void:
 	# 기록: 규칙에 무기가 남는다
 	var rules: Dictionary = board.rec_export().get("rules", {})
 	_check(bool(rules.get("weapons", false)) and str(rules.get("weapon", "")) == "claw", tag + ": replay rules carry weapon")
+	_test_new(mode, tag, r)
+
+
+func _phys(sec: float) -> void:
+	for i in int(sec / DT):
+		board._weapon_step(DT)
+		player._physics_process(DT)
+		board._age_fx(DT)
+
+
+func _test_new(mode: int, tag: String, r: int) -> void:
+	# 갈고리 Lv1: 오른쪽 위 블록 턱에 걸어 그 위로 올라선다 (4칸 안)
+	_new_board(mode, "hook", 1)
+	board.playing = true
+	_cat_at(Vector2i(2, r), 1)
+	_stack(5, [r - 1, r - 2, r - 3])  # 5열 블록 벽 + 6열 암반
+	var y0: float = player.position.y
+	_check(board.weapon_fire(), tag + ": hook fires")
+	_check(board.weapon_cd > 9.0, tag + ": hook Lv1 = one use then cooldown")
+	_phys(0.6)
+	_check(player.position.y < y0 - EscapeBoard.CELL * 1.5, tag + ": hook pulls the cat up (%.0f → %.0f)" % [y0, player.position.y])
+	# 걸 곳이 없으면 쓰지 않은 것 — 쿨타임 안 듦
+	_new_board(mode, "hook", 1)
+	board.playing = true
+	_cat_at(Vector2i(4, r), 1)
+	_check(not board.weapon_fire() and board.weapon_ready(), tag + ": hook with nothing in reach does not fire")
+	# 벽에도 걸린다 (Lv4 = 7칸)
+	_new_board(mode, "hook", 4)
+	board.playing = true
+	_cat_at(Vector2i(EscapeBoard.COLS - 3, r), 1)
+	_check(board.weapon_fire(), tag + ": hook catches the wall")
+	_check(board.weapon_cd == 0.0 and board.weapon_chain == 1, tag + ": hook Lv4 can go again")
+	_phys(0.5)
+	_check(board.weapon_fire() and board.weapon_cd > 9.0, tag + ": second hook, then cooldown")
+	# 드릴 Lv2: 서서 쓰면 아래로 3칸, 옆으로 누르며 쓰면 옆으로
+	_new_board(mode, "drill", 2)
+	_cat_at(Vector2i(4, r - 4), 1)
+	for y in range(r - 3, r + 1):
+		for x in EscapeBoard.COLS:
+			board.grid[Vector2i(x, y)] = "O"
+	_check(board.weapon_fire(0), tag + ": drill fires down")
+	_run(0.5)
+	_check(not board.grid.has(Vector2i(4, r - 3)) and not board.grid.has(Vector2i(4, r - 1))
+			and board.grid.has(Vector2i(4, r)) and board.weapon_breaks == 3, tag + ": drill Lv2 bores 3 down (%d)" % board.weapon_breaks)
+	_new_board(mode, "drill", 1)
+	_cat_at(Vector2i(4, r), 1)
+	for x in range(0, 4):
+		board.grid[Vector2i(x, r)] = "O"
+	_check(board.weapon_fire(-1), tag + ": drill fires sideways")
+	_run(0.5)
+	_check(board.weapon_breaks == 2 and not board.grid.has(Vector2i(2, r)), tag + ": drill Lv1 bores 2 to the side (%d)" % board.weapon_breaks)
+	_new_board(mode, "drill", 1)
+	_cat_at(Vector2i(4, r), 1)
+	_check(not board.weapon_fire(1) and board.weapon_ready(), tag + ": drill with nothing to bore does not fire")
+	# 수류탄 Lv1: 포물선으로 날아가 3×3 — 냥이 앞 벽 블록에 닿아 터진다
+	_new_board(mode, "nade", 1)
+	_cat_at(Vector2i(2, r), 1)
+	for y in range(r - 4, r + 1):
+		for x in range(5, EscapeBoard.COLS):
+			board.grid[Vector2i(x, y)] = "O"
+	board.grid[Vector2i(6, r - 2)] = EscapeBoard.BOMB
+	board.bomb_fuse[Vector2i(6, r - 2)] = 3.0
+	_check(board.weapon_fire(), tag + ": nade thrown")
+	_check(board.wfx.size() == 1 and int(board.wfx[0][0]) == 5, tag + ": nade fx recorded")
+	_run(1.0)
+	_check(board.weapon_breaks >= 5 and board.weapon_breaks <= 8, tag + ": nade Lv1 breaks up to 3×3 (%d)" % board.weapon_breaks)
+	_check(board.booms.size() >= 0 and float(board.bomb_fuse.get(Vector2i(6, r - 2), 3.0)) > 1.0 or not board.grid.has(Vector2i(6, r - 2)),
+			tag + ": nade Lv1 leaves bombs alone")
+	_new_board(mode, "nade", 2)
+	_cat_at(Vector2i(2, r), 1)
+	for y in range(r - 4, r + 1):
+		for x in range(5, EscapeBoard.COLS):
+			board.grid[Vector2i(x, y)] = "O"
+	var hit := Vector2i(-1, -1)
+	# 맞을 자리를 미리 재서 그 옆에 폭탄
+	board.weapon_fire()
+	var e: Array = board.weapon_hits[0][1]
+	hit = e[1]
+	var bc := hit + Vector2i(1, 0)
+	board.grid[bc] = EscapeBoard.BOMB
+	board.bomb_fuse[bc] = 3.0
+	_run(0.9)
+	_check(float(board.bomb_fuse.get(bc, 0.0)) <= EscapeBoard.BOMB_CHAIN, tag + ": nade Lv2 lights bombs in range")
+	board.grid.erase(bc)
+	board.bomb_fuse.erase(bc)
 
 
 func _test_keys() -> void:

@@ -19,7 +19,10 @@ func _ready() -> void:
 	Sfx.live_mute = true
 	await _fit(Vector2i(1080, 1920))
 	var plan := [[GameState.MODE_CLASSIC, "yarn", 4, "stage"], [GameState.MODE_ENDLESS, "paw", 3, "endless"],
-			[GameState.MODE_CLASSIC, "claw", 4, "stage_claw"]]
+			[GameState.MODE_CLASSIC, "claw", 4, "stage_claw"],
+			# 원더 추가 3종 (2026-12-09)
+			[GameState.MODE_ENDLESS, "hook", 4, "endless_hook"], [GameState.MODE_CLASSIC, "drill", 3, "stage_drill"],
+			[GameState.MODE_ENDLESS, "nade", 4, "endless_nade"]]
 	for p: Array in plan:
 		await _game(int(p[0]), str(p[1]), int(p[2]), str(p[3]))
 	await _battle()
@@ -71,14 +74,26 @@ func _game(mode: int, id: String, lv: int, tag: String) -> void:
 	await _frames(3)
 	_shot("%s_0_ready" % tag)
 	var before := b.grid.size()
-	_tap_skill()
+	var y_before := b.player.position.y
+	if id == "drill":
+		_check(b.weapon_fire(1), "%s: drill sideways" % tag)  # ◀▶ 를 누른 채 쓴 것과 같다
+	else:
+		_tap_skill()
 	await _secs(0.07)
 	_shot("%s_1_fire" % tag)
-	await _secs(0.6)
-	_check(b.grid.size() < before, "%s: blocks broken (%d → %d)" % [tag, before, b.grid.size()])
-	_check(b.weapon_cd > 8.0, "%s: cooldown running (%.1f)" % [tag, b.weapon_cd])
-	await _frames(2)
-	_check(float(btn.get("cool")) > 0.5, "%s: button shows cooldown" % tag)
+	await _secs(0.2)
+	_shot("%s_1b_mid" % tag)
+	await _secs(0.4)
+	if id == "hook":
+		_check(b.player.position.y < y_before - b.CELL, "%s: hook pulled the cat up (%.0f → %.0f)" % [tag, y_before, b.player.position.y])
+	else:
+		_check(b.grid.size() < before, "%s: blocks broken (%d → %d)" % [tag, before, b.grid.size()])
+	if id == "hook" and Weapons.stat("hook", "charges", lv) > 1:
+		_check(b.weapon_cd == 0.0 and b.weapon_chain == 1, "%s: hook can go once more before cooldown" % tag)
+	else:
+		_check(b.weapon_cd > 8.0, "%s: cooldown running (%.1f)" % [tag, b.weapon_cd])
+		await _frames(2)
+		_check(float(btn.get("cool")) > 0.5, "%s: button shows cooldown" % tag)
 	_shot("%s_2_cool" % tag)
 	# 리플레이 기록에 무기 그림이 있다
 	var rep: Dictionary = b.rec_export()

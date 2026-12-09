@@ -36,6 +36,8 @@ var _vw := 0.0
 var _vh := 0.0
 var _safe := Vector2.ZERO
 var _cards: Array[Control] = []
+const LIST_PAD := 18.0
+var _list: ScrollContainer  # 로비 탭: 무기 카드 목록 (넘치면 끌어 넘긴다)
 var _equip_btns: Array[Button] = []
 var _gacha: Control
 var _b1: Button
@@ -90,6 +92,23 @@ func _ready() -> void:
 		cols = clampi(ceili(float(n) / rows_fit), 1, maxi(1, int((w + CARD_GAP) / (CARD_MIN_W + CARD_GAP))))
 	var cw := (w - CARD_GAP * (cols - 1)) / cols
 	var y0 := y
+	# 무기 6종(2026-12-09)이 탭 높이에 다 안 들어가면 카드 목록을 위아래로 끌어 넘긴다 (drag_scroll 이 맡는다).
+	var holder: Control = self
+	if lobby:
+		var rows := ceili(float(Weapons.IDS.size()) / cols)
+		var total := rows * (CARD_H + CARD_GAP) + LIST_PAD * 2.0
+		_list = ScrollContainer.new()
+		_list.name = "WeaponList"
+		_list.position = Vector2(0.0, content_top - LIST_PAD)
+		_list.size = Vector2(_vw, content_bottom - content_top + LIST_PAD)
+		_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_list.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if total <= _list.size.y 				else ScrollContainer.SCROLL_MODE_AUTO
+		add_child(_list)
+		holder = Control.new()
+		holder.custom_minimum_size = Vector2(_vw, total)
+		holder.mouse_filter = Control.MOUSE_FILTER_PASS
+		_list.add_child(holder)
+		y0 = LIST_PAD  # 카드 테·장착 카드가 커지는 몫이 잘리지 않게
 	for i in Weapons.IDS.size():
 		var id: String = Weapons.IDS[i]
 		var card := Control.new()
@@ -98,7 +117,7 @@ func _ready() -> void:
 		card.size = Vector2(cw, CARD_H)
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.draw.connect(func() -> void: _draw_card(card, id))
-		add_child(card)
+		holder.add_child(card)
 		_cards.append(card)
 		var eb := Button.new()
 		eb.focus_mode = Control.FOCUS_NONE
@@ -153,6 +172,8 @@ func set_sub(i: int) -> void:
 		return
 	for c in _cards:
 		c.visible = i == 0
+	if _list != null:
+		_list.visible = i == 0
 	_gacha.visible = i == 1
 	refresh()
 
@@ -309,7 +330,7 @@ func _draw_gacha() -> void:
 		var t := UiKit.tex(str(Weapons.ICON[id]))
 		if t == null:
 			continue
-		var c := Vector2(w / 2.0 + (i - 1) * 74.0, 152.0)
+		var c := Vector2(w / 2.0 + (i - (Weapons.IDS.size() - 1) / 2.0) * 74.0, 152.0)
 		ci.draw_texture_rect(t, Rect2(c - Vector2(30.0, 30.0), Vector2(60.0, 60.0)), false,
 				Color.WHITE if id in pool else Color(1, 1, 1, 0.3))
 
@@ -326,12 +347,16 @@ func _draw_gacha_big(ci: Control) -> void:
 	var pool := GameState.weapon_pool()
 	var btn_top := _b1.position.y if _b1 != null else h - 150.0
 	var room := btn_top - 170.0
-	var cell := minf(minf(230.0, (w - 100.0) / 3.0 - 20.0), room - 100.0)
+	# 한 줄 3칸 — 무기 6종이면 두 줄 (2026-12-09)
+	var per := 3
+	var lines := ceili(float(Weapons.IDS.size()) / per)
+	var row_h := room / lines
+	var cell := minf(minf(230.0, (w - 100.0) / 3.0 - 20.0), row_h - 100.0)
 	var step := (w - 80.0) / 3.0
-	var cy := 170.0 + (room - cell - 80.0) / 2.0
 	for i in Weapons.IDS.size():
 		var id: String = Weapons.IDS[i]
-		var cx := 40.0 + step * (i + 0.5)
+		var cx := 40.0 + step * (i % per + 0.5)
+		var cy := 170.0 + row_h * floori(float(i) / per) + (row_h - cell - 90.0) / 2.0
 		var r := Rect2(cx - cell / 2.0, cy, cell, cell)
 		var on := id in pool
 		UiKit.round_rect(ci, r, UiKit.CARD_SKY if on else Color("eceff3"), 28)

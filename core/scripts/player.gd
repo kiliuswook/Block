@@ -93,6 +93,12 @@ var cling_t := 0.0
 var wall_grace := 0.0
 var wall_grace_side := 0
 var dj_ring := 0.0  # 이단 점프 고리가 남은 시간
+## 갈고리 무기 (docs/systems/weapons.md) — 줄이 박히면(hook_wait 뒤) hook_target 으로 끌려간다.
+var hook_on := false
+var hook_wait := 0.0
+var hook_t := 0.0
+var hook_target := Vector2.ZERO
+const HOOK_MAX_T := 0.7  # 이만큼 끌려가도 못 닿으면 거기서 놓는다
 var dj_ring_pos := Vector2.ZERO  # 고리 자리 (보드 좌표)
 var floating := false  # 풍선처럼 부풀어 떠 있는 중
 var float_base_y := 0.0  # 마지막으로 디딘 자리 — 뜰 수 있는 높이의 기준
@@ -162,11 +168,13 @@ func respawn(pos: Vector2) -> void:
 	gauge_flash = 0.0
 	puff = 0.0
 	facing = 1
+	hook_on = false
 	queue_redraw()
 
 
 func die() -> void:
 	alive = false
+	hook_on = false
 	queue_redraw()
 
 
@@ -207,6 +215,12 @@ func _physics_process(delta: float) -> void:
 		_fever_motion(delta)
 		queue_redraw()
 		return
+	if hook_on:
+		hook_wait -= delta
+		if hook_wait <= 0.0:
+			_hook_motion(delta)
+			queue_redraw()
+			return
 	squash_timer = maxf(squash_timer - delta, 0.0)
 	flap_timer = maxf(flap_timer - delta, 0.0)
 	var was_floating := floating
@@ -309,6 +323,37 @@ func _fever_motion(delta: float) -> void:
 	position += velocity * delta
 	position.x = clampf(position.x, SIZE / 2.0,
 			board.COLS * board.CELL - SIZE / 2.0)
+
+
+## 갈고리가 쏘였다 — wait 초 뒤(줄이 닿으면) target 으로 끌려간다 (escape_board._weapon_hook).
+func hook_start(target: Vector2, wait: float) -> void:
+	hook_on = true
+	hook_wait = wait
+	hook_t = 0.0
+	hook_target = target
+	floating = false
+
+
+## 끌려가는 중: 중력 없이 곧장 — 세로 먼저, 가로 다음으로 움직여 턱 모서리에 걸리지 않는다.
+func _hook_motion(delta: float) -> void:
+	hook_t += delta
+	var to := hook_target - position
+	if absf(to.x) > 1.0:
+		facing = int(signf(to.x))
+	var step := Weapons.HOOK_PULL * delta
+	var mv := to if to.length() <= step else to.normalized() * step
+	var by := _move_axis(Vector2(0.0, mv.y))
+	var bx := _move_axis(Vector2(mv.x, 0.0))
+	var stuck := by and bx
+	if (hook_target - position).length() < 2.0 or stuck or hook_t >= HOOK_MAX_T:
+		hook_on = false
+		velocity = Vector2(0.0, -140.0)  # 놓는 순간 살짝 떠서 턱 위에 사뿐히
+		dash_timer = 0.0
+		on_floor = false
+		wall_jumps_left = 1
+		_reset_air_moves()  # 매달린 곳에서 다시 뛸 수 있다
+		board.land_dust(Vector2(position.x, rect().end.y), 0.3)
+		_sfx("land", 1.2)
 
 
 ## 옆에서 블록이 쿵 하고 박혔다 — 몸이 한 번 튄다 (escape_board가 부른다).
@@ -803,9 +848,11 @@ func _draw_held_weapon(half: float) -> void:
 	var sz := SIZE * HELD_SIZE
 	var at := Vector2(f * half * 0.78, half * 0.22)
 	var rot := -0.35 * f
-	if board.held_weapon == "paw":
-		rot += 0.9 * f * kick
+	if board.held_weapon in ["paw", "nade"]:
+		rot += 0.9 * f * kick  # 휘두르기·던지기
 		at.x += f * half * 0.25 * kick
+	elif board.held_weapon == "drill":
+		at.x += f * half * 0.2 * kick + sin(kick * 60.0) * 2.0 * kick  # 앞으로 밀며 떤다
 	else:
 		rot -= 0.9 * f * kick  # 총기: 총구를 위로
 		at.y -= half * 0.35 * kick

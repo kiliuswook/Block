@@ -8,10 +8,14 @@ extends RefCounted
 ##   부채꼴(총기): 부채꼴로 퍼지는 발사체 — 업그레이드로 2발 ~ 5발
 ##   근접: 짧은 부채꼴 영역의 블록을 모두 — 업그레이드로 길어지고 각도가 넓어진다
 ## 그래서 단계는 4개다(직선 1~4발 · 부채꼴 2~5발과 맞춘다).
-## 나머지(이름·사거리·근접 길이·각도·모으는 수·뽑기 값·확률)는 작업자 제안값이다 — 바꾸면 문서도 같이 고친다.
+## 2026-12-09 원더 추가 3종 (프로젝트 채팅 제안 중 고름): 갈고리(이동) · 드릴(탈출) · 수류탄(범위).
+##   갈고리: 위쪽 블록이나 벽에 걸어 단숨에 끌려 올라간다 — 업그레이드로 사거리가 늘고 2회까지 연속
+##   드릴: 옆이나 아래로 블록을 뚫는다 — 업그레이드로 뚫는 칸 수가 는다
+##   수류탄: 포물선으로 던져 닿은 곳 3×3 을 부순다 — 업그레이드로 범위가 넓어지고 앉아 있는 폭탄을 미리 터뜨린다
+## 나머지(이름·사거리·근접 길이·각도·모으는 수·뽑기 값·확률, 새 3종의 단계 수치)는 작업자 제안값이다 — 바꾸면 문서도 같이 고친다.
 
 ## 무기 id 순서 = 화면 순서.
-const IDS: Array[String] = ["claw", "yarn", "paw"]
+const IDS: Array[String] = ["claw", "yarn", "paw", "hook", "drill", "nade"]
 
 ## 모든 무기 같은 쿨타임 (초) — 원더 지정. 판이 시작될 때는 바로 쓸 수 있다.
 const COOLDOWN := 10.0
@@ -36,18 +40,40 @@ const STATS := {
 	"claw": {"shots": [1, 2, 3, 4], "range": [10, 10, 10, 10]},
 	"yarn": {"rays": [2, 3, 4, 5], "spread": [40, 60, 75, 90], "range": [5, 5, 6, 6]},
 	"paw": {"reach": [17, 21, 25, 30], "arc": [70, 95, 120, 150]},
+	"hook": {"range": [4, 5, 6, 7], "charges": [1, 1, 2, 2]},
+	"drill": {"cells": [2, 3, 4, 5]},
+	"nade": {"size": [3, 3, 5, 5], "bombs": [0, 1, 1, 1], "round": [0, 0, 1, 0]},
 }
+##   hook 갈고리: 바라보는 쪽 위로(HOOK_ANGLES 차례로) 줄을 쏘아 블록·벽에 걸리면 그쪽으로 끌려간다.
+##        걸린 블록 위가 비어 있으면 그 위에 올라선다(여러 각도 중 가장 높이 가는 곳). range = 사거리(칸), charges = 쿨타임 전에 이어 쓰는 횟수
+##        (두 번째는 HOOK_CHAIN 초 안에). 걸 곳이 없으면 쓰지 않은 것으로 친다(쿨타임 안 듦).
+##   drill 드릴: ◀▶ 를 누른 채 쓰면 그쪽 옆으로, 아니면 아래로 cells 칸을 차례로 뚫는다. 암반·폭탄에서 멈춘다.
+##   nade 수류탄: 바라보는 쪽으로 포물선을 그리며 던지고, 블록·벽·바닥에 닿은 칸을 가운데로 size×size 를 부순다
+##        (round = 네 모서리 칸은 빼고). bombs = 그 안에 앉아 있는 폭탄을 바로 터뜨린다(그 폭발에는 냥이도 휘말린다).
+## 갈고리: 시도할 각도 (바라보는 쪽 수평에서 위로, 도) — 다 재 보고 가장 높이 올라가는 곳(턱 위가 먼저)에 건다.
+const HOOK_ANGLES: Array[float] = [30.0, 45.0, 60.0, 75.0, 88.0]
+const HOOK_SHOT := 2600.0  # 갈고리가 날아가는 속도 (px/s)
+const HOOK_PULL := 1500.0  # 끌려가는 속도 (px/s)
+const HOOK_CHAIN := 3.0  # 연속 사용: 앞 사용 뒤 이 초 안에 한 번 더 (지나면 쿨타임)
+const DRILL_GAP := 0.09  # 드릴이 한 칸을 뚫는 데 (초)
+const NADE_VX := 352.0  # 수류탄 던지는 가로 속도 (px/s)
+const NADE_VY := 576.0  # 던질 때 위로 (px/s)
+const NADE_G := 1800.0  # 수류탄 중력 (px/s²)
+const NADE_MAX_T := 1.4  # 이만큼 날아도 안 닿으면 그 자리에서 터진다 (초)
 ## 근접 부채꼴 가운데 = 바라보는 쪽에서 이만큼 위 (도). 넓어질수록 머리 위까지 덮는다.
 const PAW_TILT := 30.0
 ## 직선 연사 간격 (초) — 한 발씩 잇달아 나가는 것이 보이게.
 const SHOT_GAP := 0.07
 
 ## 이름·설명 번역 키, 그림 (shared/assets/ui/)
-const NAME_KEY := {"claw": "WPN_CLAW", "yarn": "WPN_YARN", "paw": "WPN_PAW"}
-const KIND_KEY := {"claw": "WPN_KIND_LINE", "yarn": "WPN_KIND_FAN", "paw": "WPN_KIND_MELEE"}
-const ICON := {"claw": "wpn_claw.png", "yarn": "wpn_yarn.png", "paw": "wpn_paw.png"}
-## 리플레이·연출 기록에 쓰는 번호
-const CODE := {"claw": 0, "yarn": 1, "paw": 2}
+const NAME_KEY := {"claw": "WPN_CLAW", "yarn": "WPN_YARN", "paw": "WPN_PAW",
+		"hook": "WPN_HOOK", "drill": "WPN_DRILL", "nade": "WPN_NADE"}
+const KIND_KEY := {"claw": "WPN_KIND_LINE", "yarn": "WPN_KIND_FAN", "paw": "WPN_KIND_MELEE",
+		"hook": "WPN_KIND_MOVE", "drill": "WPN_KIND_ESCAPE", "nade": "WPN_KIND_AREA"}
+const ICON := {"claw": "wpn_claw.png", "yarn": "wpn_yarn.png", "paw": "wpn_paw.png",
+		"hook": "wpn_hook.png", "drill": "wpn_drill.png", "nade": "wpn_nade.png"}
+## 리플레이·연출 기록에 쓰는 번호 (wfx 의 첫 칸)
+const CODE := {"claw": 0, "yarn": 1, "paw": 2, "hook": 3, "drill": 4, "nade": 5}
 
 ## 발사체 속도 (px/s, 보드 좌표). 블록은 발사체가 닿는 시각에 부서진다.
 const SHOT_SPEED := 1500.0
@@ -103,4 +129,17 @@ static func effect_text(id: String, lv: int) -> String:
 			return TranslationServer.translate("WPN_FX_YARN") % [stat(id, "rays", lv)]
 		"paw":
 			return TranslationServer.translate("WPN_FX_PAW") % [snappedf(stat(id, "reach", lv) / 10.0, 0.1), stat(id, "arc", lv)]
+		"hook":
+			var t := TranslationServer.translate("WPN_FX_HOOK") % [stat(id, "range", lv)]
+			if stat(id, "charges", lv) > 1:
+				t += " · " + TranslationServer.translate("WPN_FX_HOOK2")
+			return t
+		"drill":
+			return TranslationServer.translate("WPN_FX_DRILL") % [stat(id, "cells", lv)]
+		"nade":
+			var n := stat(id, "size", lv)
+			var t2 := TranslationServer.translate("WPN_FX_NADE_ROUND" if stat(id, "round", lv) == 1 else "WPN_FX_NADE") % [n, n]
+			if stat(id, "bombs", lv) == 1:
+				t2 += " · " + TranslationServer.translate("WPN_FX_NADE_BOMB")
+			return t2
 	return ""

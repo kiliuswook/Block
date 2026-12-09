@@ -632,6 +632,18 @@ WPN_KIND_MELEE,Melee,근접,[Ṁéłéé ————]
 WPN_FX_CLAW,"Fires %d shots straight up, each breaks 1 block",위로 %d발 쏴서 한 발에 블록 1칸을 부숴요,"[Ƒïřéş %ð şĥôţş şţřàïğĥţ üþ, éàçĥ ƀřéàķş 1 ƀłôçķ —————————————————————————————————————]"
 WPN_FX_YARN,"%d shots fan out upward, each breaks 1 block",위쪽 부채꼴로 %d발 퍼져서 한 발에 블록 1칸을 부숴요,"[%ð şĥôţş ƒàń ôüţ üþŵàřð, éàçĥ ƀřéàķş 1 ƀłôçķ ———————————————————————————————————]"
 WPN_FX_PAW,"Swipes a %.1f-tile, %d° arc and breaks every block in it","%.1f칸 길이, %d도 부채꼴 안의 블록을 모두 부숴요","[Şŵïþéş à %.1ƒ-ţïłé, %ð° àřç àńð ƀřéàķş éṽéřÿ ƀłôçķ ïń ïţ ————————————————————————————————————————————]"
+WPN_HOOK,Fishbone Hook,생선뼈 갈고리,[Ƒïşĥƀôńé Ĥôôķ ——————————]
+WPN_DRILL,Paw Drill,발톱 드릴,[Þàŵ Ðřïłł ———————]
+WPN_NADE,Catnip Grenade,캣닢 수류탄,[Çàţńïþ Ğřéńàðé ———————————]
+WPN_KIND_MOVE,Move,이동,[Ṁôṽé ———]
+WPN_KIND_ESCAPE,Escape,탈출,[Éşçàþé ————]
+WPN_KIND_AREA,Area,범위,[Åřéà ———]
+WPN_FX_HOOK,Hooks a block or wall up to %d tiles away and pulls you there,%d칸 안의 블록이나 벽에 걸어 단숨에 끌려가요,[Ĥôôķş à ƀłôçķ ôř ŵàłł üþ ţô %ð ţïłéş àŵàÿ àńð þüłłş ÿôü ţĥéřé ————————————————————————————————————————————————]
+WPN_FX_HOOK2,Use twice in a row,2번 이어 쓰기,[Üşé ţŵïçé ïń à řôŵ ——————————————]
+WPN_FX_DRILL,"Drills %d blocks: sideways while moving, otherwise down","%d칸을 뚫어요 (움직이며 쓰면 옆, 서서 쓰면 아래)","[Ðřïłłş %ð ƀłôçķş: şïðéŵàÿş ŵĥïłé ɱôṽïńğ, ôţĥéřŵïşé ðôŵń ————————————————————————————————————————————]"
+WPN_FX_NADE,Lobbed grenade breaks a %d×%d area,포물선으로 던져 %d×%d 칸을 부숴요,[Łôƀƀéð ğřéńàðé ƀřéàķş à %ð×%ð àřéà ———————————————————————————]
+WPN_FX_NADE_ROUND,Lobbed grenade breaks a round %d×%d area,포물선으로 던져 둥근 %d×%d 칸을 부숴요,[Łôƀƀéð ğřéńàðé ƀřéàķş à řôüńð %ð×%ð àřéà ————————————————————————————————]
+WPN_FX_NADE_BOMB,Sets off bombs early,폭탄도 미리 터뜨려요,[Şéţş ôƒƒ ƀôɱƀş éàřłÿ ————————————————]
 WPN_EQUIP,Equip,장착,[Éɋüïþ ————]
 WPN_EQUIPPED,Equipped,장착 중,[Éɋüïþþéð ——————]
 WPN_LOCKED,Get it from Weapon Draw,무기 뽑기에서 얻어요,[Ğéţ ïţ ƒřôɱ Ŵéàþôń Ðřàŵ ——————————————————]
