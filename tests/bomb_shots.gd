@@ -1,6 +1,6 @@
 extends Node
 ## 무한 폭탄 점검 (docs/systems/endless_bomb.md) — 1080×1920 세로, 무한의 계단.
-## 예고 → 낙하 → 앉음(3×3 위험 범위·남은 초) → 폭발(3×3 부숨·냥이 튕김·덩어리 내려앉음),
+## 예고 → 낙하 → 앉음(3×3 위험 범위·남은 초) → 폭발(3×3 부숨·냥이 즉사(2026-12-09)·덩어리 내려앉음),
 ## 줄로 지우면 불발, 이어하기 저장에 폭탄이 담기는지, 리플레이에서 같은 폭탄이 다시 보이는지.
 ## 실행: godot --path . res://tests/bomb_shots.tscn → .tmp_shots/bomb/*.png, 끝에 ALL TESTS PASSED
 
@@ -41,7 +41,7 @@ func _ready() -> void:
 		if b.piece_type != "":
 			for pc: Vector2i in b._cells(b.piece_type, b.piece_rot, b.piece_pos):
 				piece_cols[pc.x] = true
-		_check(not piece_cols.is_empty(), "a block hangs at the top meanwhile")
+		_check(not piece_cols.is_empty() or b.no_spin, "a block hangs at the top meanwhile (no_spin 판은 매달린 블록이 없다)")
 		_check(not piece_cols.has(bx) and not piece_cols.has(bx - 1) and not piece_cols.has(bx + 1), "bomb falls alone, a column clear of the block (bomb %d, block %s)" % [bx, piece_cols.keys()])
 	# 폭탄을 여러 번 띄워 봐도 블록 열에는 안 떨어진다
 	var bad := 0
@@ -50,8 +50,9 @@ func _ready() -> void:
 		b.bomb_drops.clear()
 		b._bomb_spawn()
 		var busy := {}
-		for pc: Vector2i in b._cells(b.piece_type, b.piece_rot, b.piece_pos):
-			busy[pc.x] = true
+		if b.piece_type != "":
+			for pc: Vector2i in b._cells(b.piece_type, b.piece_rot, b.piece_pos):
+				busy[pc.x] = true
 		for e: Array in b.bomb_drops:
 			if busy.has(int(e[0])):
 				bad += 1
@@ -95,7 +96,7 @@ func _ready() -> void:
 		if b.grid.has(q) and b.grid[q] != "X":
 			left += 1
 	_check(not b.grid.has(c), "bomb cell gone")
-	_check(b.player.alive, "cat survives (knock)")
+	_check(not b.player.alive, "cat dies in the blast (2026-12-09 원더: 즉시 사망)")
 	print("  cells below bomb left after blast+settle: %d (settle may refill)" % left)
 	await _secs(0.6)
 	_shot("4_after")

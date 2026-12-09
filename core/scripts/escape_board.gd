@@ -120,15 +120,17 @@ const BOMB := "B"
 const BOMB_FIRST_FLOOR := 10  # 이 층부터 떨어진다 (몸풀기 구간은 없음)
 const BOMB_FIRST_DELAY := 4.0  # BOMB_FIRST_FLOOR에 닿고 첫 폭탄까지 (초)
 ## [층, 다음 폭탄까지 초] 점 사이를 곧게 잇고 마지막 점 뒤로는 마지막 값 (작업자 제안값)
-const BOMB_CURVE := [[10, 24.0], [50, 18.0], [100, 13.0], [200, 9.0]]
+## 2026-12-09 원더 "폭탄 블록의 생성 시간은 지금보다 더 짧게" — 24·18·13·9초 → 14·11·8·6초 (약 0.6배)
+const BOMB_CURVE := [[10, 14.0], [50, 11.0], [100, 8.0], [200, 6.0]]
 const BOMB_WARN := 1.0  # 떨어지기 전 그 열 위에서 깜빡이는 예고 (초)
 const BOMB_FALL := 7.0 * CELL  # 낙하 속도 (px/s)
 const BOMB_FUSE := 3.0  # 앉은 뒤 터지기까지 (초, 원더 지정)
-const BOMB_MAX := 2  # 판 위에 한꺼번에 있을 수 있는 폭탄 수 (떨어지는 것 포함)
+const BOMB_MAX := 3  # (2026-12-09 간격을 줄이며 2 → 3) 판 위에 한꺼번에 있을 수 있는 폭탄 수 (떨어지는 것 포함)
 const BOMB_REACH := 2  # 떨어질 열 = 냥이 열 ± 이 칸 안에서 무작위
 const BOMB_CHAIN := 0.12  # 폭발에 휘말린 다른 폭탄은 이만큼 뒤 따라 터진다
-## 폭발(3×3)에 냥이가 휘말리면: "knock" = 튕겨 날아감(쓰러지지 않음) / "kill" = 쓰러짐. 원더 확인 대기.
-const BOMB_CAT := "knock"
+## 폭발(3×3)에 냥이가 휘말리면: "knock" = 튕겨 날아감(쓰러지지 않음) / "kill" = 쓰러짐.
+## 2026-12-09 원더 "폭탄이 터지면 즉시 사망처리" (12-08 의 튕김을 뒤집음).
+const BOMB_CAT := "kill"
 const BOMB_KNOCK := Vector2(520.0, -760.0)  # 튕김 속도 (가로는 폭탄 반대쪽)
 const BOOM_TIME := 0.5  # 폭발 그림이 부풀었다 사라지는 시간
 var bombs := false  # 판 규칙 (main.gd `_rules_now`)
@@ -138,6 +140,11 @@ var bomb_drops: Array = []  # [열, 윗변 y(px), 남은 예고 초] — 예고 
 var bomb_fuse := {}  # Vector2i(격자의 BOMB 칸) -> 남은 심지 초
 var booms: Array = []  # [중심, 경과] — 폭발 그림 (REC_FX_ARRAYS 로 리플레이에도 남는다)
 var bomb_count := 0  # 이 판에 터진 폭탄 수 (시험·기록용)
+## 판 방해 요소 셋(가시 블록·번개·불덩이, 2026-12-09) — core/scripts/hazards.gd, docs/systems/hazards.md.
+## 판 규칙: 대전(battle_board)·협동(coop_main)만 켠다.
+const HAZARDS := preload("res://core/scripts/hazards.gd")
+var hazards := false
+var haz: Node2D  # hazards.gd (켜질 때 자식으로 붙는다)
 # --- 냥이 무기 (2026-12-09 원더, docs/systems/weapons.md) ---------------------
 ## 판 규칙 (main.gd `_rules_now` — 휴대폰 판의 스테이지·무한. 대전은 끈다)
 var weapons := false
@@ -533,6 +540,8 @@ func start_game() -> void:
 	booms.clear()
 	bomb_t = BOMB_FIRST_DELAY
 	bomb_count = 0
+	if haz != null:
+		haz.reset()
 	weapon_id = GameState.equipped_weapon() if weapons else ""
 	weapon_lv = GameState.weapon_level(weapon_id) if weapon_id != "" else 0
 	held_weapon = weapon_id
@@ -703,6 +712,8 @@ func _process(delta: float) -> void:
 		piece_pos.y = _spawn_row() + turn_kick_y
 	if mode == Mode.ENDLESS and playing:
 		_bomb_step(delta)
+	if hazards and mode == Mode.ENDLESS and playing:
+		_haz_node().step(delta)
 	if weapons and playing:
 		_weapon_step(delta)
 	if mode == Mode.ENDLESS:
@@ -2230,11 +2241,14 @@ func _bomb_explode(c: Vector2i) -> void:
 	GameState.haptic(0.9, 0.3)
 	Sfx.play("bomb")
 	var area := Rect2(Vector2(c - Vector2i(1, 1)) * CELL, Vector2(3.0, 3.0) * CELL)
-	if player and player.alive and area.intersects(player.rect()):
-		if BOMB_CAT == "kill":
-			_kill_player()
+	if BOMB_CAT == "kill":
+		for p: Player in hazard_targets():
+			if area.intersects(p.rect()):
+				hazard_kill(p, "bomb")
+		if not playing:
 			_bomb_rec()
 			return
+	elif player and player.alive and area.intersects(player.rect()):
 		var dir := signf(player.position.x - center.x)
 		if dir == 0.0:
 			dir = 1.0 if randf() < 0.5 else -1.0
@@ -2247,6 +2261,25 @@ func _bomb_explode(c: Vector2i) -> void:
 		_settle_grid()  # 부서진 자리 위 덩어리가 내려앉는다 (블록 깨기와 같은 규칙)
 	_bomb_rec()
 	queue_redraw()
+
+
+## 방해 요소(폭탄·가시·번개·불덩이)에 휘말릴 수 있는 냥이들 — 협동 판은 살아 있는 냥이 모두.
+func hazard_targets() -> Array:
+	return [player] if player != null and player.alive else []
+
+
+## 방해 요소에 맞아 즉사 (why: "bomb" · "spike" · "bolt" · "fire"). 대전·협동 판이 덮어쓴다.
+func hazard_kill(_p: Player, _why: String) -> void:
+	_kill_player()
+
+
+func _haz_node() -> Node2D:
+	if haz == null:
+		haz = HAZARDS.new()
+		haz.board = self
+		haz.name = "Hazards"
+		add_child(haz)
+	return haz
 
 
 ## 폭탄 상태를 리플레이에 적는다 (바뀔 때마다 통째로) — replay_driver `_fire("bm")`.
@@ -2649,8 +2682,8 @@ func _rec_tick(delta: float) -> void:
 
 
 static func rec_type(t: String) -> int:
-	if t == GARBAGE:
-		return 7
+	if t == GARBAGE or t == HAZARDS.SPIKE:
+		return 7  # 가시 블록은 기록에 방해 블록으로 남는다
 	if t == BOMB:
 		return 8
 	return Board.PIECES.find(t)

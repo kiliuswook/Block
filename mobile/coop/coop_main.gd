@@ -57,6 +57,7 @@ func _rules_now() -> Dictionary:
 	r.clear_floors = true
 	r.no_spin = true
 	r.bombs = true
+	r.hazards = true  # 가시 블록·번개·불덩이 (2026-12-09, docs/systems/hazards.md)
 	r.weapons = true
 	return r
 

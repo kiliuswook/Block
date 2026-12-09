@@ -300,22 +300,14 @@ func _bomb_spawn() -> void:
 	player = keep
 
 
-## 폭발에 휘말린 동료도 튕긴다 (내 냥이는 원래 함수가 맡는다).
-func _bomb_explode(c: Vector2i) -> void:
-	var area := Rect2(Vector2(c - Vector2i(1, 1)) * CELL, Vector2(3.0, 3.0) * CELL)
-	var center := _cell_rect(c).get_center()
-	for m: Player in cats:
-		if m == player or not m.alive or not area.intersects(m.rect()):
-			continue
-		var dir := signf(m.position.x - center.x)
-		if dir == 0.0:
-			dir = 1.0 if randf() < 0.5 else -1.0
-		m.velocity = Vector2(dir * BOMB_KNOCK.x, BOMB_KNOCK.y)
-		m.knockback_timer = 0.3
-		m.knockback_vx = dir * BOMB_KNOCK.x
-		m.on_floor = false
-		m.shock(1.0)
-	super(c)
+## 방해 요소(폭탄·가시·번개·불덩이)는 살아 있는 냥이 모두를 노린다 — 맞은 냥이만 쓰러진다
+## (2026-12-09 원더 "폭탄이 터지면 즉시 사망처리" — 예전엔 동료도 튕기기만 했다). 부활 무적 중이면 버틴다.
+func hazard_targets() -> Array:
+	return cats.filter(func(c: Player) -> bool: return c.alive)
+
+
+func hazard_kill(p: Player, _why: String) -> void:
+	_kill_cat(p)
 
 
 ## 용암·카메라·층수 — 혼자 판의 _update_endless 를 냥이 여럿으로.

@@ -77,6 +77,9 @@ var _bar := {}  # 받은 방해 막대 {"y", "v", "s" 0 경고·1 떨어짐, "t"
 var _bar_wait := 0.0
 var _bomb_t := 0.0  # 다음 폭탄까지 (초)
 var _bomb_fuse := {}  # 앉은 폭탄 칸 -> 남은 초
+## 방해 요소 셋(가시·번개·불덩이, 2026-12-09 — core/scripts/hazards.gd 와 같은 주기). AI 는 피하는 동작을 흉내 내지
+## 않고, 하나가 올 때마다 실력에 따라 정한 확률(_haz_hit)로 맞아 탈락한다. 미니 판에는 그림이 없다.
+var _haz_t := [EscapeBoard.HAZARDS.FIRST_DELAY, EscapeBoard.HAZARDS.FIRST_DELAY, EscapeBoard.HAZARDS.FIRST_DELAY]
 var _plan_t := 0.0  # 막대를 피할 길을 다시 볼 때까지 (초)
 var _hiding := false  # 막대가 있는 동안 오르지 않는다 (오를 곳 다시 보기를 멈춘다)
 var _hide_x := -1.0  # 막대를 피해 가 있을 열 (가운데, -1 = 없음)
@@ -156,6 +159,11 @@ func tick(delta: float) -> void:
 	if _state == DEAD:
 		return
 	_bomb_step(delta)
+	if _state == DEAD:
+		return
+	_haz_step(delta)
+	if _state == DEAD:
+		return
 	match _state:
 		SPAWN:
 			_spawn()
@@ -619,12 +627,43 @@ func _bomb_step(delta: float) -> void:
 			due.append(c)
 	if due.is_empty():
 		return
+	var hit := false
 	for c: Vector2i in due:
 		_bomb_fuse.erase(c)
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):
 				_grid.erase(c + Vector2i(dx, dy))
+		# 3×3 안에 냥이가 있으면 즉사 (2026-12-09 원더 "폭탄이 터지면 즉시 사망처리") — 사람처럼 3초 동안 비키는 것은
+		# 실력 확률로 흉내 낸다.
+		if absf(_cx - (c.x + 0.5)) < 1.5 + HALF and absf(_cy - (c.y + 0.5)) < 1.5 + HALF and _rng.randf() < _haz_hit():
+			hit = true
 	_send_grid()
+	if hit:
+		_die("bomb")
+
+
+## 방해 요소에 맞을 확률 — 실력 0 은 3할, 실력 1 은 5푼.
+func _haz_hit() -> float:
+	return lerpf(0.3, 0.05, clampf(skill, 0.0, 1.0))
+
+
+func _haz_step(delta: float) -> void:
+	var H := EscapeBoard.HAZARDS
+	var f := floors()
+	var kinds := [[H.SPIKE_FIRST_FLOOR, H.SPIKE_CURVE, "spike"], [H.BOLT_FIRST_FLOOR, H.BOLT_CURVE, "bolt"],
+			[H.FIRE_FIRST_FLOOR, H.FIRE_CURVE, "fire"]]
+	for i in kinds.size():
+		var k: Array = kinds[i]
+		if f < int(k[0]):
+			_haz_t[i] = H.FIRST_DELAY
+			continue
+		_haz_t[i] = float(_haz_t[i]) - delta
+		if float(_haz_t[i]) > 0.0:
+			continue
+		_haz_t[i] = H.gap_of(k[1], f)
+		if _rng.randf() < _haz_hit():
+			_die(str(k[2]))
+			return
 
 
 func _bomb_drop() -> void:

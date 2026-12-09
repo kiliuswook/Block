@@ -60,6 +60,7 @@ func start_game() -> void:
 	_die_why = ""
 	clear_floors = true  # 줄을 지우면 지운 만큼 층이 오른다 — 혼자 하는 무한(모바일)과 같다
 	no_fever = true
+	hazards = true  # 가시 블록·번개·불덩이 (2026-12-09 원더 "폭탄 블록 같은 방해요소 2~3가지" — docs/systems/hazards.md)
 	bombs = true  # 무한의 계단 폭탄 그대로 (2026-12-09 원더 "일반 대전에도 동일하게") — 10층부터, docs/systems/endless_bomb.md
 	fever_gauge = 0.0
 	fever_time = 0.0
@@ -146,6 +147,13 @@ func _follow_cam(delta: float) -> void:
 	super(delta)
 	if cam and cam_x >= 0.0:
 		cam.position.x = cam_x
+
+
+## 방해 요소(폭탄·가시·번개·불덩이)에 맞으면 즉사 — 상대에게는 그 까닭으로 알린다.
+func hazard_kill(_p: Player, why: String) -> void:
+	if _die_why == "":
+		_die_why = why
+	_kill_player()
 
 
 func _kill_player() -> void:
