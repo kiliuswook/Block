@@ -17,8 +17,8 @@ const Weapons := preload("res://core/scripts/weapons.gd")
 
 const HEAD_DROP := 118.0  # 좌상단 유저 HUD 아래에서 헤더 시작 (업적 화면과 같다)
 const MARGIN := 40.0
-const CARD_H := 250.0
-const CARD_GAP := 26.0
+const CARD_H := 242.0  # 카드 크림 면 높이 — 블록 테·귀는 이 바깥 (UiKit.card_rim)
+const CARD_GAP := 26.0  # 테 바깥끼리 틈
 const CARD_MIN_W := 760.0  # 여러 열로 놓을 때 카드 한 장의 최소 폭
 const ICON := 168.0
 const GACHA_H := 300.0
@@ -36,7 +36,6 @@ var _vw := 0.0
 var _vh := 0.0
 var _safe := Vector2.ZERO
 var _cards: Array[Control] = []
-const LIST_PAD := 18.0
 var _list: ScrollContainer  # 로비 탭: 무기 카드 목록 (넘치면 끌어 넘긴다)
 var _equip_btns: Array[Button] = []
 var _gacha: Control
@@ -88,7 +87,7 @@ func _ready() -> void:
 	var cols := 1
 	if lobby:
 		var n := Weapons.IDS.size()
-		var rows_fit := maxi(1, int((content_bottom - content_top + CARD_GAP) / (CARD_H + CARD_GAP)))
+		var rows_fit := maxi(1, int((content_bottom - content_top + CARD_GAP) / _pitch()))
 		cols = clampi(ceili(float(n) / rows_fit), 1, maxi(1, int((w + CARD_GAP) / (CARD_MIN_W + CARD_GAP))))
 	var cw := (w - CARD_GAP * (cols - 1)) / cols
 	var y0 := y
@@ -96,11 +95,11 @@ func _ready() -> void:
 	var holder: Control = self
 	if lobby:
 		var rows := ceili(float(Weapons.IDS.size()) / cols)
-		var total := rows * (CARD_H + CARD_GAP) + LIST_PAD * 2.0
+		var total := rows * _pitch() - CARD_GAP
 		_list = ScrollContainer.new()
 		_list.name = "WeaponList"
-		_list.position = Vector2(0.0, content_top - LIST_PAD)
-		_list.size = Vector2(_vw, content_bottom - content_top + LIST_PAD)
+		_list.position = Vector2(0.0, content_top)
+		_list.size = Vector2(_vw, content_bottom - content_top)
 		_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		_list.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if total <= _list.size.y 				else ScrollContainer.SCROLL_MODE_AUTO
 		add_child(_list)
@@ -108,13 +107,15 @@ func _ready() -> void:
 		holder.custom_minimum_size = Vector2(_vw, total)
 		holder.mouse_filter = Control.MOUSE_FILTER_PASS
 		_list.add_child(holder)
-		y0 = LIST_PAD  # 카드 테·장착 카드가 커지는 몫이 잘리지 않게
+		y0 = 0.0
 	for i in Weapons.IDS.size():
 		var id: String = Weapons.IDS[i]
 		var card := Control.new()
-		y = y0 + floori(float(i) / cols) * (CARD_H + CARD_GAP)
-		card.position = Vector2(MARGIN + (i % cols) * (cw + CARD_GAP), y)
-		card.size = Vector2(cw, CARD_H)
+		# 칸(slot) = 테까지 포함한 자리, 카드 Control = 그 안의 크림 면 — 테가 이웃·목록 끝에 걸리지 않는다
+		var rim := UiKit.card_rim()
+		y = y0 + floori(float(i) / cols) * _pitch()
+		card.position = Vector2(MARGIN + (i % cols) * (cw + CARD_GAP) + rim[0], y + rim[1])
+		card.size = Vector2(cw - rim[0] - rim[2], CARD_H)
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.draw.connect(func() -> void: _draw_card(card, id))
 		holder.add_child(card)
@@ -122,7 +123,7 @@ func _ready() -> void:
 		var eb := Button.new()
 		eb.focus_mode = Control.FOCUS_NONE
 		eb.size = Vector2(210.0, 76.0)
-		eb.position = Vector2(cw - 210.0 - 26.0, CARD_H - 76.0 - 30.0)
+		eb.position = Vector2(card.size.x - 210.0 - 24.0, CARD_H - 76.0 - 24.0)
 		eb.text = tr("WPN_EQUIP")
 		UiKit.btn_primary(eb, 30)
 		eb.pressed.connect(func() -> void:
@@ -131,7 +132,7 @@ func _ready() -> void:
 			refresh())
 		card.add_child(eb)
 		_equip_btns.append(eb)
-	y += CARD_H + CARD_GAP
+	y += _pitch()
 	# 뽑기 판
 	_gacha = Control.new()
 	_gacha.position = Vector2(MARGIN, y + 10.0)
@@ -265,6 +266,11 @@ func _draw() -> void:
 # --- 그리기 -------------------------------------------------------------------------
 
 
+## 카드 한 줄이 차지하는 세로 간격 — 테 위 · 면 · 테 아래 · 틈.
+func _pitch() -> float:
+	return UiKit.card_row_h(CARD_H) + CARD_GAP
+
+
 func _card_box(ci: Control, r: Rect2, deep: Color, face: Color) -> void:
 	UiKit.round_rect(ci, Rect2(r.position + Vector2(0.0, 8.0), r.size), deep, 28)
 	UiKit.round_rect(ci, r, UiKit.INK, 28)
@@ -275,17 +281,25 @@ func _draw_card(ci: Control, id: String) -> void:
 	var lv := GameState.weapon_level(id)
 	var equipped := GameState.equipped_weapon() == id
 	var w := ci.size.x
-	_card_box(ci, Rect2(Vector2.ZERO, Vector2(w, CARD_H - 8.0)),
-			UiKit.GOLD_DEEP if equipped else UiKit.BLUE_DEEP,
-			Color("fff3bf") if equipped else UiKit.WHITE)
+	var h := CARD_H
+	if UiKit.card_rim()[1] > 0.0:
+		# 블록 스킨 — 흰 카드(테는 면 바깥)를 모두 같게 깔고, 장착한 카드만 면 안을 연한 금빛으로
+		UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), UiKit.WHITE, 28)
+		if equipped:
+			UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), Color("fff3bf"), 22)
+	else:
+		h = CARD_H - 8.0
+		_card_box(ci, Rect2(Vector2.ZERO, Vector2(w, h)),
+				UiKit.GOLD_DEEP if equipped else UiKit.BLUE_DEEP,
+				Color("fff3bf") if equipped else UiKit.WHITE)
 	# 그림 칸
-	var ir := Rect2(26.0, (CARD_H - 8.0 - ICON) / 2.0, ICON, ICON)
+	var ir := Rect2(20.0, (h - ICON) / 2.0, ICON, ICON)
 	UiKit.round_rect(ci, ir, UiKit.CARD_SKY, 22)
 	var t := UiKit.tex(str(Weapons.ICON[id]))
 	if t != null:
 		ci.draw_texture_rect(t, ir.grow(-10.0), false, Color.WHITE if lv > 0 else Color(0.2, 0.2, 0.28, 0.55))
-	var x := ir.end.x + 26.0
-	var tw := w - x - 26.0
+	var x := ir.end.x + 24.0
+	var tw := w - x - 24.0
 	var nw := UiKit.text(ci, tr(str(Weapons.NAME_KEY[id])), Vector2(x, 62.0), 38, UiKit.TEXT, true, 0, tw - 300.0)
 	var kx := x + nw + 14.0
 	kx += UiKit.pill(ci, tr(str(Weapons.KIND_KEY[id])), Vector2(kx, 28.0), 42.0, 24, UiKit.WHITE, UiKit.CYAN_DEEP) + 10.0
@@ -296,7 +310,7 @@ func _draw_card(ci: Control, id: String) -> void:
 	UiKit.text(ci, Weapons.effect_text(id, maxi(lv, 1)), Vector2(x, 110.0), 27, UiKit.MUTED, false, 0, tw)
 	# 진행 — 다음 단계까지
 	var bar_w := tw - 250.0
-	var by := CARD_H - 8.0 - 62.0
+	var by := h - 56.0
 	if lv <= 0:
 		UiKit.text(ci, tr("WPN_LOCKED"), Vector2(x, by + 22.0), 28, UiKit.MUTED, true, 0, bar_w)
 	elif lv >= Weapons.LV_MAX:
@@ -309,7 +323,7 @@ func _draw_card(ci: Control, id: String) -> void:
 		UiKit.progress_bar(ci, bar, clampf(float(p[0]) / float(maxi(int(p[1]), 1)), 0.0, 1.0), UiKit.PURPLE)
 		UiKit.text(ci, num, Vector2(bar.end.x + 12.0, by + 22.0), 26, UiKit.TEXT, true)
 	if equipped:
-		UiKit.pill(ci, tr("WPN_EQUIPPED"), Vector2(w - 236.0, CARD_H - 8.0 - 96.0), 66.0, 30, UiKit.WHITE, UiKit.GREEN_DEEP)
+		UiKit.pill(ci, tr("WPN_EQUIPPED"), Vector2(w - 234.0, h - 90.0), 66.0, 30, UiKit.WHITE, UiKit.GREEN_DEEP)
 
 
 func _draw_gacha() -> void:
