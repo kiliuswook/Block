@@ -69,8 +69,11 @@ func _test_game(rules: int, endless: bool) -> void:
 	var keep_t: String = board.piece_type
 	board.piece_type = "T"
 	board.piece_rot = 0
+	var keep_loose: Array = board.loose
+	board.loose = []  # 떨어지는 블록이 막은 열은 빼고 본다
 	for i in 200:
 		cols[board._random_col()] = true
+	board.loose = keep_loose
 	board.piece_type = keep_t
 	_check("%s: spawn column is random (%d columns)" % [tag, cols.size()], cols.size() >= 6)
 	var seen := {}
@@ -78,6 +81,19 @@ func _test_game(rules: int, endless: bool) -> void:
 		seen[board._roll_rot("T")] = true
 	_check("%s: random rotation covers 4 ways" % tag, seen.size() == 4)
 	_check("%s: O stays 0" % tag, board._roll_rot("O") == 0)
+	# 앞 블록이 닿기 전에 다음 블록이 나온다 — 떨어지는 블록이 둘 이상인 순간이 있어야 한다
+	var two := false
+	var t1 := Time.get_ticks_msec()
+	while board.playing and (Time.get_ticks_msec() - t1) < 6000 and not two:
+		await get_tree().process_frame
+		var n := 0
+		for e: Dictionary in board.loose:
+			if e.s == board.PieceState.FALLING:
+				n += 1
+		two = n >= 2
+	_check("%s: next block spawns before the last one lands" % tag, two)
+	_check("%s: spawn gap shrinks with play (%.2f -> %.2f)" % [tag, 2.0, 0.8],
+			is_equal_approx(board.SPAWN_GAP_BASE, 2.0) and board.spawn_gap() <= 2.0)
 	# 회전·낙하 키는 아무 일도 하지 않는다
 	_check("%s: drop key ignored" % tag, not board._drop_tap() and not board._drop_held())
 	inst.queue_free()

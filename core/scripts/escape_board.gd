@@ -57,6 +57,11 @@ const TURN_FALL_MIN := 0.12  # 2026-12-04 원더: 0.07 → 0.12 (고속 단계�
 ## 깔릴 위험이 없는 시간이라 자리 잡기·머리 받기에 쓴다 (2026-12-04 원더, 0 = 없음).
 const TURN_LAND_GRACE := 0.6
 ## 블록 차례에 좌우를 누르고 있으면 이만큼 뒤부터 TURN_MOVE_REPEAT마다 한 칸씩 (초).
+## 냥이만 조작하는 판(no_spin): 블록은 앞 블록이 닿기를 기다리지 않고 이 간격마다 새로 나온다 (2026-12-09 원더).
+## 간격 = 처음 값 × 비율^pace(플레이 20초마다 한 단계, 최대 10단계), 바닥 아래로는 줄지 않는다. 값은 작업자 제안값.
+const SPAWN_GAP_BASE := 2.0
+const SPAWN_GAP_RATE := 0.9
+const SPAWN_GAP_MIN := 0.8
 const TURN_MOVE_DELAY := 0.2
 const TURN_MOVE_REPEAT := 0.08
 ## 차례가 바뀔 때 뜨는 작은 띠의 길이 (초).
@@ -260,6 +265,7 @@ var _aim_back_t := 0.0
 var _aim_move_t := 0.0
 const AIM_PUSH_DELAY := 0.15  # 막힌 뒤 첫 칸까지
 const AIM_PUSH_REPEAT := 0.1  # 그다음 한 칸마다
+var spawn_wait := 0.0  # no_spin: 다음 블록까지 남은 시간 (spawn_gap())
 const AIM_HOLD := 0.4  # 손을 뗀 뒤 조준이 그 자리에 머무는 시간 (바로 내리기를 누를 틈)
 const AIM_BACK_STEP := 0.07  # 냥이 쪽으로 돌아오는 한 칸
 const AIM_FOLLOW_STEP := 0.035  # 블록이 조준 칸을 따라가는 한 칸
@@ -488,6 +494,7 @@ func start_game() -> void:
 	run_time = 0.0
 	creep_time = 0.0
 	pace_seen = 0
+	spawn_wait = 0.0
 	turn_tag = TURN_TAG_TIME
 	turn_count = 0
 	level_lines = 0
@@ -1383,7 +1390,7 @@ func _detach_piece() -> void:
 	if _resolve_loose_overlap(loose.size() - 1) or not playing:
 		return
 	if simple or no_spin:
-		piece_type = ""  # 다음 블록은 이 블록이 닿은 뒤에 (_await_landing)
+		piece_type = ""  # 다음 블록은 이 블록이 닿은 뒤에 (_await_landing) — no_spin 은 spawn_gap() 뒤에
 		await_spawn = true
 		land_grace_t = 0.0
 		return
@@ -1416,6 +1423,7 @@ func _cells_hit_loose(cells: Array, exclude: int) -> bool:
 		if i == exclude:
 			continue
 		for c: Vector2i in _loose_cells(loose[i]):
+		spawn_wait = spawn_gap()
 			if c in cells:
 				return true
 	return false
@@ -1424,6 +1432,14 @@ func _cells_hit_loose(cells: Array, exclude: int) -> bool:
 ## Cells one step in the given direction hit a wall, the grid or another
 ## loose piece. dir (0,1) = falling, (±1,0) = shove.
 func _loose_blocked(i: int, dir: Vector2i) -> bool:
+	if no_spin:
+		# 냥이만 조작하는 판: 앞 블록이 닿기 전이라도 간격이 차면 다음 블록이 나온다
+		spawn_wait -= delta
+		if spawn_wait > 0.0:
+			return
+		await_spawn = false
+		_spawn_piece()
+		return
 	var e: Dictionary = loose[i]
 	var moved: Array = _cells(e.t, e.r, e.p + dir)
 	for c: Vector2i in moved:
@@ -3097,7 +3113,8 @@ func _random_col() -> int:
 			if c.x + x < 0 or c.x + x >= COLS:
 				inside = false
 				break
-		if inside and not _piece_collides(piece_rot, Vector2i(x, piece_pos.y), false):
+		var at := Vector2i(x, piece_pos.y)
+		if inside and not _piece_collides(piece_rot, at, false) 				and not _cells_hit_loose(_cells(piece_type, piece_rot, at), -1):  # 아직 떨어지는 블록과 겹치지 않게
 			ok.append(x)
 	return ok[randi() % ok.size()] if not ok.is_empty() else piece_pos.x
 
@@ -3117,6 +3134,11 @@ func _try_rotate(dir: int) -> void:
 			or drop_pending():  # 자리가 정해진 블록은 돌지 않는다
 		return
 	var new_rot := (piece_rot + dir + 4) % 4
+## 냥이만 조작하는 판: 블록이 나오는 간격 (초). 플레이가 길어질수록 짧아진다.
+func spawn_gap() -> float:
+	return maxf(SPAWN_GAP_BASE * pow(SPAWN_GAP_RATE, pace()), SPAWN_GAP_MIN)
+
+
 	var key := "%d>%d" % [piece_rot, new_rot]
 	var kicks: Array = Board.KICKS_I[key] if piece_type == "I" else Board.KICKS_JLSTZ[key]
 	# 턴 규칙은 표준(SRS)대로 쌓인 블록에도 막히고 벽 차기 표로 자리를 찾는다.

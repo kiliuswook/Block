@@ -62,6 +62,7 @@ var _dir := 1
 var _bonus := 0  # 지운 줄 수 (스트림 "f")
 var _placed := 0
 var _state_t := 0.0
+var _since := 0.0  # 지금 블록이 나온 뒤 흐른 시간 (no_spin 블록 간격)
 
 
 var _seed := 1
@@ -95,6 +96,12 @@ func turn_time() -> float:
 	return maxf(6.0 * pow(0.88, pace()), 3.0)  # 사람 판과 같은 바닥 (escape_board TURN_TIME_MIN)
 
 
+## 냥이만 조작하는 판: 블록이 나오는 간격 (사람 판 escape_board.spawn_gap() 과 같은 값).
+## AI 는 블록을 하나씩만 굴리므로, 앞 블록이 간격보다 오래 떨어지면 닿자마자 다음 블록이 나온다.
+func spawn_gap() -> float:
+	return maxf(2.0 * pow(0.9, pace()), 0.8)
+
+
 func fall_interval() -> float:
 	return maxf(0.26 * pow(0.86, pace()), 0.12)
 
@@ -104,6 +111,7 @@ func tick(delta: float) -> void:
 		return
 	delta = minf(delta, 0.05)
 	_t += delta
+	_since += delta
 	match _state:
 		SPAWN:
 			_spawn()
@@ -133,7 +141,11 @@ func tick(delta: float) -> void:
 		GRACE_T:
 			_tick_cat(delta)
 			var settled := _ground and absf(_target - _cx) < 0.15
-			if _t >= GRACE and (settled or _t > 2.5):
+			if no_spin:
+				if _since >= spawn_gap():
+					_state = SPAWN
+					_t = 0.0
+			elif _t >= GRACE and (settled or _t > 2.5):
 				_state = SPAWN
 				_t = 0.0
 	if _state == DEAD:
@@ -190,6 +202,7 @@ func _spawn() -> void:
 	if _state == DEAD:
 		return
 	_pt = _next_type()
+	_since = 0.0
 	_prot = _rng.randi_range(0, 3) if no_spin and Board.PIECES[_pt] != "O" else 0
 	_px = clampi(int(_cx) - 1, 0, COLS - 3)
 	var top := 0  # 우물 맨 윗줄에서 기다린다 (escape_board 스테이지 _spawn_row)

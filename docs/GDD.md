@@ -104,7 +104,7 @@
 
 `hard_drop`(Space)·`hold_piece`(C, Shift) 액션은 입력 맵에 남아 있으나 실제 보드는 쓰지 않는다.
 
-**터치** (`core/scripts/touch_*.gd`, 세로 배치는 `mobile/ui/main_mobile.tscn`): 왼쪽 이동 패드(◀▶, 두 번 두드리면 대시), 오른쪽 점프(공중에서 다시 누르면 풍선 점프)·회전(시계)·낙하 버튼, ⏸ 버튼. **2026-12-09 휴대폰 판(세로·Play PC·대전)은 회전·낙하가 없다 — 덱은 패드·점프뿐, 유저는 냥이만 조작하고 블록은 무작위 열·방향(NEXT 에 그 방향으로 보임)에서 기다림 없이 바로 떨어진다 — 블록 차례가 없다([systems/no_spin.md](systems/no_spin.md)).** 모바일 빌드는 항상, 그 외는 터치스크린이 있을 때만 표시. **조작은 기본 버튼 하나만 쓴다(2026-12-08)** — 시제품 1~4안은 코드만 남기고 고르기를 숨겼다([systems/touch_gesture.md](systems/touch_gesture.md)). 설정 > 버튼 배치(또는 일시정지 메뉴)에서 버튼 네 개의 위치·크기(70~140%)를 바꾼다 — [systems/touch_layout.md](systems/touch_layout.md).
+**터치** (`core/scripts/touch_*.gd`, 세로 배치는 `mobile/ui/main_mobile.tscn`): 왼쪽 이동 패드(◀▶, 두 번 두드리면 대시), 오른쪽 점프(공중에서 다시 누르면 풍선 점프)·회전(시계)·낙하 버튼, ⏸ 버튼. **2026-12-09 휴대폰 판(세로·Play PC·대전)은 회전·낙하가 없다 — 덱은 패드·점프뿐, 유저는 냥이만 조작하고 블록은 무작위 열·방향(NEXT 에 그 방향으로 보임)에서 기다림 없이 바로 떨어지고, 앞 블록이 닿기 전에도 생성 간격(2.0초 → 플레이할수록 짧아져 0.8초)마다 다음 블록이 나온다 — 블록 차례가 없다([systems/no_spin.md](systems/no_spin.md)).** 모바일 빌드는 항상, 그 외는 터치스크린이 있을 때만 표시. **조작은 기본 버튼 하나만 쓴다(2026-12-08)** — 시제품 1~4안은 코드만 남기고 고르기를 숨겼다([systems/touch_gesture.md](systems/touch_gesture.md)). 설정 > 버튼 배치(또는 일시정지 메뉴)에서 버튼 네 개의 위치·크기(70~140%)를 바꾼다 — [systems/touch_layout.md](systems/touch_layout.md).
 
 ### 3.3 점수
 
