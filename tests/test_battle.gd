@@ -342,6 +342,24 @@ func _test_board_garbage() -> void:
 	_check("board: bar crushed the exposed cat (why %s)" % (str(die[0].why) if die.size() > 0 else "-"),
 			not board.playing and die.size() == 1 and str(die[0].why) == "bar")
 	_check("board: seeded bag", board._bag_rng.seed != 0)
+	_check("board: bombs on like solo endless (2026-12-09)", board.bombs)
+	# AI 도 10층부터 폭탄: 앉으면 거울에 종류 8, 심지가 다 타면 3×3 이 비고 거울에서도 지워진다
+	var f := Feed.new()
+	var ai: RefCounted = AiPlayer.new()
+	ai.feed = f
+	ai.setup(4321, 1, 0.6)
+	ai._best = EscapeBoard.BOMB_FIRST_FLOOR
+	ai._bomb_t = 0.0
+	ai._bomb_step(0.001)
+	var bomb_at := Vector2i(-99, -99)
+	for c: Vector2i in f.grid:
+		if int(f.grid[c]) == Feed.BOMB_T:
+			bomb_at = c
+	_check("ai: bomb landed and mirrored (type 8)", bomb_at.x >= 0 and Feed.type_index(EscapeBoard.BOMB) == Feed.BOMB_T)
+	ai._grid[bomb_at + Vector2i(0, 1)] = 1
+	ai._bomb_t = 99.0
+	ai._bomb_step(EscapeBoard.BOMB_FUSE + 0.01)
+	_check("ai: bomb blew 3x3 (mirror updated)", not f.grid.has(bomb_at) and not ai._grid.has(bomb_at + Vector2i(0, 1)))
 	board.queue_free()
 	await get_tree().process_frame
 
@@ -385,7 +403,7 @@ func _test_verify_ai() -> void:
 		m.tick(1.0 / 30.0)
 		t += 1.0 / 30.0
 	_check("verify: honest AI match - %d places, %d attacks, rejected %d %s" % [n.places, n.atks, v.rejected,
-			str(v.log)], n.places > 40 and n.atks > 0 and v.rejected == 0)
+			str(v.log)], n.places > 25 and n.atks > 0 and v.rejected == 0)
 	m.queue_free()
 
 

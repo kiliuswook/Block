@@ -75,6 +75,8 @@ var _best := 0  # 실제로 오른 최고 높이
 var _paid := 0  # 방해로 이미 바꾼 층수
 var _bar := {}  # 받은 방해 막대 {"y", "v", "s" 0 경고·1 떨어짐, "t", "holes"} (battle_board.bar 와 같다)
 var _bar_wait := 0.0
+var _bomb_t := 0.0  # 다음 폭탄까지 (초)
+var _bomb_fuse := {}  # 앉은 폭탄 칸 -> 남은 초
 var _plan_t := 0.0  # 막대를 피할 길을 다시 볼 때까지 (초)
 var _hiding := false  # 막대가 있는 동안 오르지 않는다 (오를 곳 다시 보기를 멈춘다)
 var _hide_x := -1.0  # 막대를 피해 가 있을 열 (가운데, -1 = 없음)
@@ -153,6 +155,7 @@ func tick(delta: float) -> void:
 	_bar_step(delta)
 	if _state == DEAD:
 		return
+	_bomb_step(delta)
 	match _state:
 		SPAWN:
 			_spawn()
@@ -590,6 +593,57 @@ func _prune() -> void:
 		_grid.erase(c)
 	if not drop.is_empty():
 		_send_grid()  # 다음 블록 놓음(place)보다 먼저 — 받는 쪽 거울에서 지운 칸이 남아 겹침으로 버려지지 않게
+
+
+## 폭탄 (사람 판 escape_board._bomb_step 을 줄인 것, 2026-12-09) — BOMB_FIRST_FLOOR 층부터 bomb_gap(층) 초마다
+## 냥이 열 ± BOMB_REACH 의 쌓인 블록 위에 폭탄이 앉고 BOMB_FUSE 초 뒤 3×3 을 부순다. AI 냥이는 휘말려도 죽지 않는다
+## (사람 판도 튕기기만 한다). 낙하·예고 연출은 없다 — 미니 판에는 앉은 폭탄(종류 8)과 부서진 칸만 보인다.
+func _bomb_step(delta: float) -> void:
+	if floors() < EscapeBoard.BOMB_FIRST_FLOOR:
+		_bomb_t = EscapeBoard.BOMB_FIRST_DELAY
+	else:
+		_bomb_t -= delta
+		if _bomb_t <= 0.0:
+			var f := floors()
+			var last: Array = EscapeBoard.BOMB_CURVE[-1]
+			_bomb_t = EscapeBoard.lava_curve_speed(EscapeBoard.BOMB_CURVE, f) if f < int(last[0]) else float(last[1])
+			if _bomb_fuse.size() < EscapeBoard.BOMB_MAX:
+				_bomb_drop()
+	var due: Array = []
+	for c: Vector2i in _bomb_fuse.keys():
+		if int(_grid.get(c, -1)) != Feed.BOMB_T:
+			_bomb_fuse.erase(c)  # 줄로 지워졌다 (불발)
+			continue
+		_bomb_fuse[c] = float(_bomb_fuse[c]) - delta
+		if float(_bomb_fuse[c]) <= 0.0:
+			due.append(c)
+	if due.is_empty():
+		return
+	for c: Vector2i in due:
+		_bomb_fuse.erase(c)
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				_grid.erase(c + Vector2i(dx, dy))
+	_send_grid()
+
+
+func _bomb_drop() -> void:
+	var col := clampi(int(floorf(_cx)), 0, COLS - 1)
+	var cols: Array = []
+	for x in range(maxi(col - EscapeBoard.BOMB_REACH, 0), mini(col + EscapeBoard.BOMB_REACH, COLS - 1) + 1):
+		cols.append(x)
+	while not cols.is_empty():
+		var x: int = cols.pop_at(_rng.randi_range(0, cols.size() - 1))
+		var y := ROWS - 1
+		for c: Vector2i in _grid:
+			if c.x == x:
+				y = mini(y, c.y - 1)
+		if float(y) + 1.0 > _cy - HALF and float(y) < _cy + HALF and absf(x + 0.5 - _cx) < 0.9:
+			continue  # 냥이가 선 자리 — 다른 열
+		_grid[Vector2i(x, y)] = Feed.BOMB_T
+		_bomb_fuse[Vector2i(x, y)] = EscapeBoard.BOMB_FUSE
+		_send_grid()
+		return
 
 
 func _die(why: String) -> void:

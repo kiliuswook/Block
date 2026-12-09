@@ -2,9 +2,9 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-08 (폭탄은 블록과 따로 혼자 떨어짐 · 냥이 튕김 확정) |
+| 최종 수정일 | 2026-12-09 (대전에도 같은 폭탄) |
 | 게임 버전 | 0.1.0 |
-| 적용 | **무한의 계단 고유**(스테이지·대전에는 없다). 모바일 규칙 판(세로 · Play PC 가로, 판 규칙 `bombs`)만. 스팀·웹 PC 는 없음 |
+| 적용 | 무한의 계단 우물을 쓰는 모바일 판 — 혼자 하는 무한(2026-12-09 모바일에서 뺌)·**4인 대전(2026-12-09 원더, `battle_board.bombs`, AI 는 줄인 규칙 — [battle.md](battle.md) 1·5절)**·협동(`coop_main`). 스테이지·스팀·웹 PC 는 없음 |
 | 요청 | 원더 2026-12-08: "무한모드에 방해 요소로 폭탄 블록. 특정 주기마다 위에서 떨어지고, 블록 위에 내려앉은 뒤 3초 후 폭발, 폭발하면 3×3 범위의 블록이 부서진다" |
 | 코드 | `core/scripts/escape_board.gd` "무한 폭탄" 구획 — `BOMB_*` 상수, `_bomb_step()`·`_bomb_spawn()`·`_bomb_fall()`·`_bomb_land()`·`_bomb_explode()`, 그림 `_draw_bombs()`·`_draw_bomb_drops()`·`_draw_booms()` · 판 규칙 `main.gd._rules_now()`의 `"bombs"` |
 | 점검 | `res://tests/bomb_shots.tscn -- --mobile` → `ALL TESTS PASSED` + `.tmp_shots/bomb/*.png` · 난이도 `res://tests/endless_sim.tscn -- --bomb-gap=0|1` |

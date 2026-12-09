@@ -108,6 +108,18 @@ func _run_all() -> void:
 				"holes": {col: true, gx: true, gx + 1: true}}
 		b.garbage_got = 1, 2)
 	_battle_meta()
+	# 폭탄 (2026-12-09 원더: 일반 대전에도 무한과 같이) — 냥이 옆 블록 위에 앉은 폭탄 + 떨어지는 폭탄 예고
+	await _shot(B, "battle_bomb", func(i: Node) -> void:
+		await get_tree().process_frame
+		_skip_ahead(i, 20.0)
+		var b: Node = i.board
+		var col := int(floor(b.player.position.x / b.CELL))
+		var x := clampi(col + 2, 0, 9)
+		var c := Vector2i(x, b._bar_land_row(x, int(b.player.position.y / b.CELL) - 6))
+		b.grid[c] = EscapeBoard.BOMB
+		b.bomb_fuse[c] = 1.6
+		b.bomb_drops.append([clampi(col - 2, 0, 9), b._view_top_y() - b.CELL, 0.5]), 2)
+	_battle_meta()
 	# 블록 차례 남은 시간 = 우물 테두리 게이지 + 마지막 3초 큰 숫자 (2026-12-06)
 	await _shot(B, "battle_timer", func(i: Node) -> void:
 		await get_tree().process_frame

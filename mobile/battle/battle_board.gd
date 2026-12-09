@@ -60,7 +60,7 @@ func start_game() -> void:
 	_die_why = ""
 	clear_floors = true  # 줄을 지우면 지운 만큼 층이 오른다 — 혼자 하는 무한(모바일)과 같다
 	no_fever = true
-	bombs = false  # 폭탄은 혼자 하는 무한 고유 — 대전은 상대의 공격이 그 몫이다
+	bombs = true  # 무한의 계단 폭탄 그대로 (2026-12-09 원더 "일반 대전에도 동일하게") — 10층부터, docs/systems/endless_bomb.md
 	fever_gauge = 0.0
 	fever_time = 0.0
 	super()  # GameState.mode = 무한의 계단 (battle_main)

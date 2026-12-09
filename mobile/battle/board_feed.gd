@@ -16,11 +16,13 @@ extends RefCounted
 ##   {"k":"atk", "to": "*", "n": 막대 수, "h": 0, "f": 층수, "y": 발 줄} — 방해 막대를 보냄 (보낸 사람 빼고 모두에게)
 ##   {"k":"gin", "n": 1}                           — 받은 방해 막대 하나가 경고를 시작함
 ##   {"k":"die", "f": 층수, "why": "lava"|"crush"|"bar"|"top"|"quit"}     — 탈락 (bar = 방해 막대에 깔림)
-## 종류 번호: 0~6 = Board.PIECES, 7 = 방해 블록(받은 방해 막대 칸이 쌓인 것, 회색).
+## 종류 번호: 0~6 = Board.PIECES, 7 = 방해 블록(받은 방해 막대 칸이 쌓인 것, 회색), 8 = 앉은 폭탄(EscapeBoard.BOMB).
 
 signal pushed(e: Dictionary)
 
 const GARBAGE_T := 7
+const BOMB_T := 8
+const BOMB_COLOR := Color("e2473b")  # 미니 판의 앉은 폭탄 (빨강)
 const LERP := 12.0  # 냥이 위치를 두 상태 사이에서 부드럽게 이어 그린다
 
 var id := ""
@@ -127,6 +129,8 @@ static func diff(before: Dictionary, after: Dictionary) -> Dictionary:
 
 ## escape_board 의 격자 종류 문자열 → 번호.
 static func type_index(t: String) -> int:
+	if t == EscapeBoard.BOMB:
+		return BOMB_T
 	var i := Board.PIECES.find(t)
 	return GARBAGE_T if i < 0 else i
 
@@ -134,4 +138,6 @@ static func type_index(t: String) -> int:
 static func type_color(i: int) -> Color:
 	if i >= 0 and i < Board.PIECES.size():
 		return Board.COLORS[Board.PIECES[i]]
+	if i == BOMB_T:
+		return BOMB_COLOR
 	return EscapeBoard.GARBAGE_COLOR
