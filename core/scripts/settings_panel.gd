@@ -8,7 +8,7 @@ extends Control
 ##   키보드 (아이콘 + 제목 + 액션별 키 칩 + 기본값으로 재설정)
 ##
 ## 인게임 일시정지(`open(false)`): 가로(PC)는 피그마 "일시정지"대로 **딤 + 제목 + [타이틀로][이어하기]**.
-## 세로(모바일, 2026-12-07)는 흰 카드 한 장에 배경 음악·효과음·진동·조작 방식·규칙 + [계속하기] +
+## 세로(모바일, 2026-12-07)는 흰 카드 한 장에 배경 음악·효과음·진동·조작 방식(규칙 줄은 12-09 뺌) + [계속하기] +
 ## [타이틀로 나가기(판 저장 — 이어하기)][포기하기(결과 정산)] — docs/systems/run_suspend.md.
 
 signal closed
@@ -569,20 +569,15 @@ func _build_pause_card() -> void:
 	var rules := _build_dropdown(_pause_card, "SET_RULES", ctrl_w,
 			func() -> void: _open_rules_list(_p_rules), false)
 	_p_rules = rules.get_meta("value")
-	rows.append(rules)
+	# 규칙 줄은 2026-12-09 원더 지시로 뺐다 — 모바일 규칙은 냥이 조준(RULES_AIM) 하나로 고정.
+	# (값을 갱신하는 코드가 있어 노드는 만들되 숨긴다)
+	rules.visible = false
 	for r: Control in rows:
 		r.position.y = y
 		y += ROW_H
-	# 규칙은 판 도중 바꿔도 이 판은 처음 규칙 그대로 — 랭킹·리플레이 기록이 한 규칙이어야 한다.
 	_p_note = Label.new()
-	_p_note.text = tr("SET_RULES_NEXT")
-	_p_note.position = Vector2(CARD_PAD + CTRL_X, y - 30.0)
-	_p_note.size = Vector2(ctrl_w, 40.0)
-	_p_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_p_note.clip_text = true
-	UiKit.label(_p_note, 24, Color(UiKit.TEXT, 0.6))
+	_p_note.visible = false
 	_pause_card.add_child(_p_note)
-	y += 30.0
 	var studs := 22.0 if UiKit.jelly_on() and UiKit.skin_opt("studs") else 0.0
 	y += studs
 	_p_continue = Button.new()
@@ -1171,7 +1166,8 @@ func open(on_title := true) -> void:
 	_touch_row.visible = on_title and vh > vw
 	# 플레이 PC 가로도 휴대폰과 같은 규칙을 쓴다 (규칙 · 계정 줄을 띄운다)
 	var phone_rules := vh > vw or ScreenFit.landscape
-	_rules_row.visible = on_title and phone_rules
+	# 규칙 고르기는 2026-12-09 원더 지시로 뺐다 — 휴대폰 규칙은 냥이 조준 하나 (GameState.rules)
+	_rules_row.visible = false
 	# 세로(모바일)에는 컨트롤러·키보드가 없다 — 줄째로 숨는다. (구매 복원 버튼은 2026-12-03 제거)
 	for b: Button in _links:
 		b.visible = vh <= vw

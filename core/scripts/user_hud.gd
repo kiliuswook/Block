@@ -25,6 +25,8 @@ const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 
 const CARD := Vector2(390.0, 118.0)  # Lv 카드
 const MARGIN := Vector2(52.0, 40.0)  # 화면 가장자리에서
+const MARGIN_TIGHT := 28.0  # 세로 화면에서 지갑과 한 줄에 서려고 카드를 당길 때 왼쪽 여백 (2026-12-09)
+const CARD_MIN_W := 300.0  # 그때 Lv 카드 최소 폭
 const PILL_H := 88.0  # 블록 스킨 알약 — 안쪽 여백(PILL_PAD)을 두고도 아이콘·[+]가 작아지지 않게 78 → 88 (2026-12-06)
 ## 블록 스킨 알약 면 안쪽 여백 [가로, 세로] — 아이콘·[+]·흰 숫자 칸이 테·아래 두께에 붙어 보였다 (2026-12-06 원더).
 const PILL_PAD := Vector2(10.0, 5.0)
@@ -212,7 +214,17 @@ func _layout() -> void:
 		_wallet.position.x = vp.x - 24.0 - pw
 		if header == "menu" and _placed == Vector2.INF:
 			_wallet.position.x -= reserve_right
-		var one_row := _wallet.position.x >= MARGIN.x + w + 12.0
+		# 2026-12-09 로비를 1.2배로 키우며(ScreenFit.UI_ZOOM) 화면 폭이 900이 됐다 — 한 줄에 안 들어가면
+		# 알약을 아랫줄로 내리기 전에 Lv 카드를 왼쪽 여백 28 · 폭 최소 CARD_MIN_W 까지 줄여 본다.
+		if _placed == Vector2.INF and not align_right and _wallet.visible 				and _wallet.position.x < MARGIN.x + w + 12.0:
+			var fit_w := _wallet.position.x - 12.0 - MARGIN_TIGHT
+			if fit_w >= CARD_MIN_W:
+				w = minf(w, fit_w)
+				_card.size.x = w
+				_card.position.x = MARGIN_TIGHT
+				_card_hit.size = _card.size
+				_gear.position = Vector2(w - 16.0 - 38.0, 16.0)
+		var one_row := _wallet.position.x >= _card.position.x + w + 12.0
 		if not one_row:
 			_wallet.position = Vector2(vp.x - MARGIN.x + 28.0 - pw, top + CARD.y + 10.0)
 			if header == "menu" and reserve_right > 0.0:

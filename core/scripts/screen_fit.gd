@@ -9,8 +9,19 @@ extends RefCounted
 ## 이보다 넓은(정사각형에 가깝거나 누운) 화면에서는 세로 배치가 무너진다 —
 ## `WIDE_BASE` 비율의 세로 판을 가운데 두고 양옆을 비운다.
 const MAX_RATIO := 0.9  # 폭 / 높이
-const BASE := Vector2i(1080, 1920)
-const WIDE_BASE := Vector2i(1440, 1920)
+## 세로 판의 뷰포트 크기. 2026-12-09 원더 "모바일 글자가 작다 — 더 크고 시원시원하게":
+## 1080×1920 으로 짓던 화면을 900×1600 뷰포트에 지어 같은 폰에서 모든 UI(글자·버튼·카드)가
+## `UI_ZOOM` 배 크게 보인다. 배치는 지금처럼 뷰포트 크기(vw·vh)로 계산한다 — docs/systems/mobile_layout.md 1절.
+## 로비·타이틀(팝업 포함)만 키운다 — 인게임은 우물이 좁아지지 않게 `GAME_ZOOM`(1080×1920 그대로).
+## 씬이 트리에 들어올 때(`_enter_tree`) `use_zoom()` 으로 바꾸므로 그 씬의 `_ready` 는 바뀐 크기를 본다.
+const UI_ZOOM := 1.2
+const GAME_ZOOM := 1.0
+const DESIGN := Vector2i(1080, 1920)
+const DESIGN_WIDE := Vector2i(1440, 1920)
+const BASE := Vector2i(900, 1600)  # = DESIGN / UI_ZOOM (로비)
+const WIDE_BASE := Vector2i(1200, 1600)
+## 지금 쓰는 배율 — fit_window() 가 창 크기가 바뀔 때 이 값으로 다시 맞춘다.
+static var zoom := UI_ZOOM
 ## 안전 여백이 화면 높이의 이 비율을 넘으면 잘못된 값으로 보고 자른다.
 const MAX_INSET := 0.08
 
@@ -67,10 +78,34 @@ static func fit_window(win: Window) -> void:
 			win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 		return
 	var wide := sz.x / sz.y > MAX_RATIO
-	var base := WIDE_BASE if wide else BASE
+	var base := zoomed(DESIGN_WIDE if wide else DESIGN)
 	var aspect := Window.CONTENT_SCALE_ASPECT_KEEP if wide \
 			else Window.CONTENT_SCALE_ASPECT_EXPAND
 	if win.content_scale_size != base:
 		win.content_scale_size = base
 	if win.content_scale_aspect != aspect:
 		win.content_scale_aspect = aspect
+
+
+static func zoomed(design: Vector2i) -> Vector2i:
+	return Vector2i((Vector2(design) / zoom).round())
+
+
+## 세로 창의 UI 배율을 바꾼다 (로비 `UI_ZOOM` / 인게임 `GAME_ZOOM`). 씬의 `_enter_tree` 에서 부른다 —
+## 가로 판(PC·Play PC)이면 아무것도 안 한다. 시험 캡처처럼 창이 이미 세로 판이면 그 비율 갈래(넓은 판)를 지킨다.
+static func use_zoom(node: Node, z: float) -> void:
+	zoom = z
+	if landscape:
+		zoom = GAME_ZOOM  # 가로 판은 배율을 쓰지 않는다
+		return
+	var win := node.get_window()
+	if win == null:
+		return
+	var cur := win.content_scale_size
+	if cur.y <= cur.x:
+		zoom = GAME_ZOOM
+		return
+	var wide := win.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_KEEP
+	var base := zoomed(DESIGN_WIDE if wide else DESIGN)
+	if cur != base:
+		win.content_scale_size = base

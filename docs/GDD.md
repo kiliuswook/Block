@@ -669,7 +669,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 |---|---|---|
 | [systems/coop.md](systems/coop.md) | **협동 모드**: 같은 우물 4명, 선두 기준 판, 부활 2번·탈락 순위, 대전과 같은 보상·트로피, AI 동료, 온라인(방장 판·각자 냥이) 계획 | 1단계 (2026-12-09) |
 | [systems/profile.md](systems/profile.md) | **프로필 · 업적 트로피**: 업적 마지막 단계 트로피 10개, 프로필에 3개 걸기, 랭킹 줄 → 다른 유저 프로필, 주간 랭킹 역대 기록(서버 `week_ranks`) | 유효 (2026-12-08) |
-| [systems/run_suspend.md](systems/run_suspend.md) | **일시정지 설정·이어하기**: 세로 일시정지 카드(음량·진동·조작·규칙), 타이틀로 나가기 = 판 저장, 포기하기 = 정산, 타이틀 이어하기 창, 저장 정책 | 유효 (2026-12-07) |
+| [systems/run_suspend.md](systems/run_suspend.md) | **일시정지 설정·이어하기**: 세로 일시정지 카드(음량·진동·조작 — 규칙 줄은 12-09 없앰), 타이틀로 나가기 = 판 저장, 포기하기 = 정산, 타이틀 이어하기 창, 저장 정책 | 유효 (2026-12-07) |
 | [systems/play_limit.md](systems/play_limit.md) | **하루 플레이 횟수**: 스테이지·무한 각 3판, 광고 +3(하루 3번), VIP 무제한, 대전 무제한, 시계 조작·재설치 대책 | 유효 (2026-12-07) |
 | [systems/build_size.md](systems/build_size.md) | **앱 용량 지침**: 출시 전 냥이 그림 빌드 제외(`build_excludes.py`)·큰 그림 손실 압축과 밉맵 끔(`image_budget.py`)·빌드 제외 폴더, 빌드 전 점검, 용량 측정, 앱을 켤 때 화면(iOS 엔진 로고 제거) | 유효 (2026-12-07) |
 | [systems/sound.md](systems/sound.md) | 배경음악·효과음 파일, 루프·합성 도구, 힉스필드 생성 기록 | 유효 (2026-12-06) |

@@ -10,6 +10,7 @@
 
 ## 1. 켜기
 
+- ⚠ 2026-12-09 설정의 `규칙` 줄을 없앴다 — 휴대폰은 늘 냥이 조준([aim_rules.md](aim_rules.md)). 아래 줄은 예전 기록.
 - 설정 > `규칙`: `턴`(기본값, [turn_rules.md](turn_rules.md)) / `간편 (블록 자동 낙하)` / `기존`. 세로 화면의 타이틀 설정에만 보이고 **다음 판부터** 적용된다(일시정지에서는 바꾸지 않는다 — 판 도중 규칙이 바뀌면 위험하다).
 - 저장: `GameState.rules`(`RULES_SIMPLE`). `GameState.simple_rules`는 턴·간편일 때 참인 다리다.
 - 판을 열 때 `main.gd`가 `board.simple = simple_rules and 세로 화면`으로 정한다. **가로 화면(PC·스팀·웹 루트)은 늘 기존 규칙**이다.

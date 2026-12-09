@@ -128,6 +128,11 @@ var _resume: Dictionary = {}
 var _bg_saved := false
 
 
+## 인게임은 1080×1920 판 그대로 — 우물이 좁아지지 않게 (docs/systems/mobile_layout.md 1절)
+func _enter_tree() -> void:
+	ScreenFit.use_zoom(self, ScreenFit.GAME_ZOOM)
+
+
 func _ready() -> void:
 	if Replays.has_pending():
 		_replay = Replays.take_pending()

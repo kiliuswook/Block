@@ -1845,6 +1845,8 @@ func load_game(path := save_path()) -> void:
 				rules = RULES_AIM
 		else:
 			rules = RULES_AIM if bool(data.get("simple_rules", true)) else RULES_CLASSIC
+		# 2026-12-09 원더: 설정의 규칙 고르기를 없앴다 — 예전에 다른 규칙을 골랐던 저장도 냥이 조준으로.
+		rules = RULES_AIM
 		touch_games = {str(TOUCH_GESTURE): maxi(0, int(data.get("gesture_games", 0)))}
 		var tg: Variant = data.get("touch_games", {})
 		if tg is Dictionary:

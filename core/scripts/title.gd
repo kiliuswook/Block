@@ -226,6 +226,11 @@ var _free_btn: Button  # 랜덤 열 무료 뽑기 (광고)
 var _replay_viewer: Control
 
 
+## 로비(세로)는 UI 를 1.2배로 크게 — 2026-12-09 원더 "글자가 작다" (docs/systems/mobile_layout.md 1절)
+func _enter_tree() -> void:
+	ScreenFit.use_zoom(self, ScreenFit.UI_ZOOM)
+
+
 func _ready() -> void:
 	preload("res://core/scripts/boot.gd").dev_platform = ""
 	vw = get_viewport_rect().size.x
@@ -3181,7 +3186,8 @@ func _char_left_rect(tab := -1) -> Rect2:
 		tab = _char_tab
 	var b := _char_body_rect()
 	if vh > vw:
-		var h := CHAR_MINE_H_V if tab == 1 else minf(b.size.y * 0.52,
+		# 상세 칸 몫 0.52 → 0.6 (2026-12-09 로비 1.2배 — 화면 높이가 1600이 되며 이름·소개 칸이 버튼에 깔렸다)
+		var h := CHAR_MINE_H_V if tab == 1 else minf(b.size.y * 0.6,
 				CHAR_PAD + CHAR_PLATE_V + 16.0 + CHAR_STAGE_H_V + CHAR_STAGE_FOOT_V)
 		return Rect2(Vector2.ZERO, Vector2(b.size.x, minf(h, b.size.y * 0.67)))
 	var w := CHAR_LEFT_W * b.size.x / CHAR_BODY_W if tab == 1 else CHAR_SIDE_W

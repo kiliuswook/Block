@@ -43,7 +43,7 @@ static func apply_mobile_dev_window(win: Window) -> void:
 		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 		win.size = Vector2i(1280, 720)
 		return
-	win.content_scale_size = Vector2i(1080, 1920)
+	win.content_scale_size = preload("res://core/scripts/screen_fit.gd").BASE
 	win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	var screen := Vector2(1080.0, 1920.0)
 	for a: String in OS.get_cmdline_user_args() + OS.get_cmdline_args():

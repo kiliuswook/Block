@@ -29,6 +29,7 @@ const CARD_TOP := 140.0  # 안전 여백 아래 — 인게임 ⏸ 자리(왼쪽 
 
 var _vp := Vector2(1080.0, 1920.0)
 var _safe := Vector2.ZERO
+var _k := 1.0  # 그리는 배율 (로비에서 열면 1/UI_ZOOM)
 var _rects := {}  # 노드 이름 -> Rect2 (화면 좌표)
 var _nodes := {}  # 노드 이름 -> Control (그림만, 입력 끔)
 var _sel := "JumpButton"
@@ -48,10 +49,15 @@ var _buttons: Array[Button] = []
 func _ready() -> void:
 	top_level = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_vp = get_viewport_rect().size
-	_safe = ScreenFit.safe(self)
+	# 로비(타이틀)는 UI 를 ScreenFit.UI_ZOOM 배로 키운 판이다 — 편집 화면은 인게임과 똑같은 크기로 보여야
+	# 하므로 인게임 뷰포트(GAME_ZOOM) 크기로 짓고 통째로 줄인다 (2026-12-09).
+	var z := ScreenFit.zoom / ScreenFit.GAME_ZOOM
+	_k = 1.0 / z
+	_vp = get_viewport_rect().size * z
+	_safe = ScreenFit.safe(self) * z
 	position = Vector2.ZERO
 	size = _vp
+	scale = Vector2(_k, _k)
 	for n: String in TouchLayout.nodes():
 		_rects[n] = TouchLayout.rect_of(n, _vp, _safe, GameState.touch_layout)
 	_build()
@@ -220,7 +226,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if not event is InputEventMouse:
 		return
-	var p := (event as InputEventMouse).position
+	var p := (event as InputEventMouse).position / _k
 	if _drag == "" and Rect2(_card.position, _card.size).has_point(p):
 		return  # 카드 안 버튼(Button)은 GUI 가 받는다
 	get_viewport().set_input_as_handled()
