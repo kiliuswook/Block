@@ -517,7 +517,7 @@ grant execute on function public.battle_result_poll(uuid) to authenticated;
 -- ③ 트로피(위 절)만 맡는다. 클라이언트: mobile/battle/battle_server.gd.
 -- 표는 전부 정책이 없어 클라이언트가 직접 읽고 쓰지 못한다 — 아래 함수(security definer)로만.
 -- 매칭은 cron 없이 대기 중인 클라이언트의 battle_queue_poll() 호출이 돌린다(1초마다).
--- 범위: 기다린 시간 0~5초 ±100, 5~10초 ±200, 그 뒤 ±400. 20초가 지나도 네 명이 안 차면
+-- 범위: 기다린 시간 0~5초 ±100, 5~10초 ±200, 그 뒤 ±400. 10초가 지나도(2026-12-09 원더, 예전 20초) 네 명이 안 차면
 -- 잡힌 사람(혼자여도)만으로 판을 만들고 빈자리는 AI(트로피는 사람 평균 ±120).
 -- battle_rules.gd 의 MATCH_RANGE / MATCH_STEP / MATCH_AI_AFTER 와 같은 값이어야 한다.
 -- ---------------------------------------------------------------------------
@@ -639,7 +639,7 @@ begin
 		where q.match_id is null and abs(q.trophy - me.trophy) <= rng
 		order by (q.user_id = auth.uid()) desc, q.joined_at
 		limit 4) q;
-	if coalesce(array_length(grp, 1), 0) < 4 and wait < 20 then
+	if coalesce(array_length(grp, 1), 0) < 4 and wait < 10 then  -- 2026-12-09: 20 → 10초
 		return jsonb_build_object('waiting', round(wait), 'near', coalesce(array_length(grp, 1), 0));
 	end if;
 	-- 판 만들기: 사람은 줄 선 순서대로 자리 0, 1, … , 빈자리는 AI

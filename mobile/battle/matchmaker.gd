@@ -1,7 +1,7 @@
 extends Node
 ## 매칭 — 대기 화면(matching_overlay.gd)이 이 노드의 신호만 본다.
 ##   - 실매칭(서버 · WebRTC 를 쓸 수 있을 때): Supabase 대기열(battle_queue)에 들어가 1초마다 물어본다.
-##     서버가 트로피 ±100 → ±200(5초) → ±400(10초) 으로 넓혀 찾고, 20초가 지나면 빈자리를 AI 로 채워
+##     서버가 트로피 ±100 → ±200(5초)으로 넓혀 찾고, 10초가 지나면(2026-12-09 원더, 예전 20초) ±400 안 사람만으로 빈자리를 AI 로 채워
 ##     판을 만든다(battle_queue_poll). 판 정보가 오면 자리를 채우고 matched 를 낸다(setup 에 "net").
 ##   - 오프라인(서버가 꺼짐 · 표가 없음 · WebRTC 없음 · 요청이 거듭 실패): MATCH_FAKE_TIME 동안 빈자리를
 ##     하나씩 AI 로 채우는 연출만 한다.
@@ -13,7 +13,7 @@ const Server := preload("res://mobile/battle/battle_server.gd")
 
 const POLL_STEP := 1.0  # 대기열 물어보기 간격
 const POLL_FAILS := 3  # 이만큼 거듭 실패하면 오프라인으로
-const ONLINE_GIVE_UP := 35.0  # 서버가 20초에 AI 로 채워 주므로, 이만큼 지나도 판이 없으면 오프라인으로
+const ONLINE_GIVE_UP := 20.0  # 서버가 10초에 AI 로 채워 주므로, 이만큼 지나도 판이 없으면 오프라인으로
 
 ## 자리 i 가 찼다 (0 = 나). p = {"id", "nick", "cat", "trophy", "ai", "me"}
 signal slot_filled(i: int, p: Dictionary)

@@ -75,9 +75,9 @@ const TIERS: Array = [
 ]
 
 ## 매칭 (실매칭이 붙으면 쓰는 값 — 지금은 연출만)
-const MATCH_RANGE := [100, 200, 400]  # 0~5초 · 5~10초 · 10~20초
+const MATCH_RANGE := [100, 200, 400]  # 0~5초 · 5~10초 · (10초부터는 AI 로 채운다 — 마지막 값은 그 순간 한 번 본다)
 const MATCH_STEP := 5.0
-const MATCH_AI_AFTER := 20.0
+const MATCH_AI_AFTER := 10.0  # 2026-12-09 원더 "매칭 10초 안에 유저 잡히지 않으면 AI 대전으로 시작" (예전 20초)
 const MATCH_FAKE_TIME := 2.4  # 오프라인: 빈자리를 AI로 채우는 연출 시간
 
 
