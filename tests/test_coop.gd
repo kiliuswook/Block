@@ -48,6 +48,11 @@ func _rules() -> void:
 	_check(CoopRules.reward_for(99).cans == 2 and CoopRules.reward_for(100).cans == 3, "60~99층 캔 2, 100층 캔 3")
 	_check(CoopRules.reward_for(200).cans == 5, "150층 넘으면 캔 5")
 	_check(CoopRules.reward_for(57).gold == 57 * CoopRules.GOLD_PER_FLOOR, "골드 = 층 × 3")
+	_check(CoopRules.trophy_for(0) == 0 and CoopRules.trophy_for(5) == 0 and CoopRules.trophy_for(6) == 1,
+			"트로피 = 6층마다 1")
+	_check(CoopRules.trophy_for(60) == 10 and CoopRules.trophy_for(1000) == CoopRules.TROPHY_MAX, "트로피 최대 25")
+	_check(CoopRules.rank_prize(1) == [1000, 20] and CoopRules.rank_prize(50) == [200, 3]
+			and CoopRules.rank_prize(51) == [0, 0] and CoopRules.rank_prize(0) == [0, 0], "주간 순위 보상 표")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CoopRules.SAVE_PATH))
 	var took := 0
 	for i in CoopRules.DAILY_REWARD_RUNS + 2:

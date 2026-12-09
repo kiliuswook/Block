@@ -8,6 +8,7 @@ extends "res://core/scripts/main.gd"
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const COOP_HUD := preload("res://mobile/coop/coop_hud.gd")
 const CoopServer := preload("res://mobile/coop/coop_server.gd")  # 이번 주 협동 순위 (docs/systems/coop.md 8절)
+const TrophyStore := preload("res://mobile/battle/trophy_store.gd")  # 대전과 함께 쓰는 트로피
 const SCENE := "res://mobile/coop/coop_main.tscn"
 
 var coop: Control  # coop_hud.gd
@@ -131,7 +132,12 @@ func _finish_coop(wait := 0.9) -> void:
 	var gold := 0
 	var cans := 0
 	var earned := ""
+	var trophy := 0
 	if paid:
+		# 트로피는 대전과 함께 쓴다 — 기기 값을 먼저 올리고, 서버가 있으면 submit 이 서버 값으로 맞춘다
+		trophy = CoopRules.trophy_for(floors)
+		if trophy > 0:
+			TrophyStore.add(trophy)
 		gold = int(rw.gold)  # 금 블록 몫은 판 중에 이미 지갑에 들어갔다
 		cans = int(rw.cans)
 		if gold > 0:
@@ -141,6 +147,8 @@ func _finish_coop(wait := 0.9) -> void:
 		earned = tr("HUD_EARNED").format({"gold": gold})
 		if cans > 0:
 			earned += "   " + tr("COOP_CANS").format({"n": cans})
+		if trophy > 0:
+			earned += "   " + tr("COOP_TROPHY_GAIN").format({"n": trophy})
 	else:
 		earned = tr("COOP_NO_REWARD").format({"n": CoopRules.DAILY_REWARD_RUNS})
 	var run_xp := Account.run_xp(GameState.MODE_ENDLESS, 0, floors, 0, record)

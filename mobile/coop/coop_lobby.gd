@@ -1,13 +1,16 @@
 extends Control
-## 로비 `협동` 탭 — 협동 멀티플레이 진입 화면 (2026-12-09 원더 "대전, 협동은 각 멀티플레이 진입 화면으로 꾸며줘.
-## 각 모드별로 랭킹을 관리"). 대전 탭(battle_lobby.gd)과 같은 틀:
-## 그림 · 제목(왼쪽 노란 `순위`) · 내 기록 카드(최고 층 · 이번 주 순위 · 오늘 보상) · 초록 [같이 오르기 시작] ·
-## 규칙 세 줄 · 팀 보상표. 값은 coop_rules.gd, 순위는 coop_server.gd. docs/systems/lobby.md 11절 · coop.md 4절.
+## 로비 `멀티` 탭의 `협동` 갈래 — 협동 멀티플레이 진입 화면 (2026-12-09 원더 "대전, 협동은 각 멀티플레이 진입 화면으로
+## 꾸며줘. 각 모드별로 랭킹을 관리" → 수정 "대전과 협동은 하나의 탭에서. 트로피는 함께 쓰고 랭크는 나눠져. 보상도 따로").
+## 대전 갈래(battle_lobby.gd)와 같은 틀: 그림 · 제목(왼쪽 노란 `순위`) · 내 기록 카드(최고 층 · 트로피(대전과 함께) ·
+## 이번 주 순위) · 주황 [같이 오르기 시작] · 규칙 세 줄 · 팀 보상표(코인 · 트로피 · 캔 구간 · 오늘 남은 보상).
+## 값은 coop_rules.gd, 순위는 coop_server.gd. docs/systems/lobby.md 11절 · coop.md 4절.
 ## 예전 플레이 탭 [냥이 협동] 카드 → 협동 안내 창(coop_pop.gd)을 이 탭이 대신한다. class_name 없음 — preload.
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const CoopServer := preload("res://mobile/coop/coop_server.gd")
+const Rules := preload("res://mobile/battle/battle_rules.gd")
+const Store := preload("res://mobile/battle/trophy_store.gd")
 
 signal start_pressed()
 signal rank_pressed()
@@ -120,7 +123,7 @@ func _card(r: Rect2, face := UiKit.WHITE) -> void:
 	UiKit.round_rect_outline(self, r, face, 40, 5)
 
 
-## 내 기록 카드: 팀 그림 · `내 최고 기록` n층 | 이번 주 순위 · 오늘 보상 n/5.
+## 내 기록 카드: 팀 그림 · `우리 팀 최고 기록` n층 | 트로피(대전과 함께 쓰는 값 — 등급 그림 + 숫자) · 이번 주 순위.
 func _draw_record() -> void:
 	var card := Rect2(0.0, REC_Y, W, REC_H)
 	_card(card)
@@ -128,25 +131,35 @@ func _draw_record() -> void:
 	UiKit.round_rect(self, plate, Color("ffe9c8"), 28)
 	UiKit.draw_tex(self, "coop_team.png", plate.grow(-12.0))
 	var x := plate.end.x + 30.0
-	var mid := 610.0  # 오른쪽 칸 시작
+	var mid := 560.0  # 오른쪽 칸 시작
 	UiKit.text(self, tr("COOP_LOBBY_BEST"), Vector2(x, REC_Y + 62.0), 28, ORANGE_DEEP, true, 0, mid - x - 20.0)
 	UiKit.text(self, tr("HUD_FLOOR").format({"n": UiKit.commas(CoopRules.best())}),
 			Vector2(x, REC_Y + 150.0), 76, UiKit.TEXT, true, 0, mid - x - 20.0)
 	var box := Rect2(mid, REC_Y + 18.0, W - mid - 18.0, REC_H - 36.0)
 	UiKit.round_rect(self, box, Color("eef3f8"), 26)
 	var cx := box.get_center().x
-	UiKit.text(self, tr("COOP_LOBBY_WEEK_RANK"), Vector2(cx, box.position.y + 40.0), 22, UiKit.MUTED, true, 1,
+	# 위: 트로피 — 등급 그림 + `트로피 n` (대전과 같은 값)
+	var t := Store.trophy()
+	var icon := 64.0
+	var label := tr("BATTLE_TROPHY_N").format({"n": UiKit.commas(t)})
+	var tex := UiKit.tex(Rules.tier_image(Rules.tier_index(t)))
+	var lw := minf(UiKit.text_width(label, 32, true), box.size.x - icon - 40.0)
+	var lx := cx - (icon + 12.0 + lw) / 2.0
+	if tex != null:
+		draw_texture_rect(tex, Rect2(lx, box.position.y + 14.0, icon, icon), false)
+	UiKit.text(self, label, Vector2(lx + icon + 12.0, box.position.y + 58.0), 32, Rules.tier_color(t).darkened(0.4),
+			true, 0, box.size.x - icon - 40.0)
+	UiKit.text(self, tr("COOP_LOBBY_TROPHY_SHARED"), Vector2(cx, box.position.y + 100.0), 19, UiKit.MUTED, true, 1,
 			box.size.x - 16.0)
+	draw_rect(Rect2(box.position.x + 24.0, box.position.y + 114.0, box.size.x - 48.0, 3.0), UiKit.PANEL_LINE)
+	# 아래: 이번 주 순위
 	var rk := "-"
 	if week_rank > 0:
 		rk = tr("RANK_POSITION").format({"rank": UiKit.commas(week_rank)})
-	UiKit.text(self, rk, Vector2(cx, box.position.y + 90.0), 40, UiKit.TEXT, true, 1, box.size.x - 16.0)
-	draw_rect(Rect2(box.position.x + 24.0, box.position.y + 110.0, box.size.x - 48.0, 3.0), UiKit.PANEL_LINE)
-	var left := maxi(0, CoopRules.DAILY_REWARD_RUNS - CoopRules.rewarded_today())
-	UiKit.text(self, tr("COOP_LOBBY_TODAY"), Vector2(cx, box.position.y + 144.0), 22, UiKit.MUTED, true, 1,
-			box.size.x - 16.0)
-	UiKit.text(self, "%d / %d" % [left, CoopRules.DAILY_REWARD_RUNS], Vector2(cx, box.position.y + 182.0), 32,
-			UiKit.ORANGE_DEEP if left > 0 else UiKit.MUTED, true, 1, box.size.x - 16.0)
+	UiKit.text(self, tr("COOP_LOBBY_WEEK_RANK"), Vector2(box.position.x + 24.0, box.position.y + 164.0), 22,
+			UiKit.MUTED, true, 0, box.size.x * 0.5)
+	UiKit.text(self, rk, Vector2(box.end.x - 24.0, box.position.y + 168.0), 34, UiKit.TEXT, true, 2,
+			box.size.x * 0.45)
 
 
 ## 규칙 세 줄: 그림 · 굵은 제목 · 회색 설명 (협동 안내 창과 같은 글).
@@ -178,24 +191,32 @@ func _draw_rewards() -> void:
 	_card(card, UiKit.CARD_SKY)
 	UiKit.draw_tex(self, "coop_reward.png", Rect2(40.0, RW_Y + 18.0, 84.0, 84.0))
 	UiKit.text(self, tr("COOP_RW_HEAD"), Vector2(140.0, RW_Y + 74.0), 34, UiKit.BROWN, true, 0, W - 180.0)
+	var left := maxi(0, CoopRules.DAILY_REWARD_RUNS - CoopRules.rewarded_today())
+	UiKit.text(self, tr("COOP_LOBBY_TODAY") + "  %d / %d" % [left, CoopRules.DAILY_REWARD_RUNS],
+			Vector2(W - 40.0, RW_Y + 72.0), 24, UiKit.ORANGE_DEEP if left > 0 else UiKit.MUTED, true, 2, 300.0)
 	UiKit.coin_icon(self, Vector2(70.0, RW_Y + 146.0), 46.0)
 	UiKit.text(self, tr("COOP_RW_GOLD").format({"n": CoopRules.GOLD_PER_FLOOR}), Vector2(106.0, RW_Y + 158.0),
-			30, UiKit.TEXT, true, 0, W - 160.0)
+			30, UiKit.TEXT, true, 0, W / 2.0 - 120.0)
+	var ttex := UiKit.tex(Rules.tier_image(Rules.tier_index(Store.trophy())))
+	if ttex != null:
+		draw_texture_rect(ttex, Rect2(W / 2.0 - 4.0, RW_Y + 120.0, 52.0, 52.0), false)
+	UiKit.text(self, tr("COOP_RW_TROPHY").format({"n": CoopRules.TROPHY_FLOORS, "max": CoopRules.TROPHY_MAX}),
+			Vector2(W / 2.0 + 56.0, RW_Y + 158.0), 30, UiKit.TEXT, true, 0, W / 2.0 - 96.0)
 	var tiers: Array = CoopRules.CAN_TIERS.duplicate()
 	tiers.reverse()  # 낮은 층부터
 	var best := CoopRules.best()
 	var gap := 16.0
 	var cw := (W - 80.0 - gap * (tiers.size() - 1)) / tiers.size()
 	for i in tiers.size():
-		var r := Rect2(40.0 + i * (cw + gap), RW_Y + 196.0, cw, 110.0)
+		# 높이 100 미만 — 흰 상자가 블록 스킨 카드 틀(위·아래로 내미는 테)로 바뀌지 않게 (UiKit._jelly_card)
+		var r := Rect2(40.0 + i * (cw + gap), RW_Y + 200.0, cw, 96.0)
 		var hit := best >= int(tiers[i][0])
 		UiKit.round_rect(self, r, UiKit.YELLOW if hit else UiKit.WHITE, 18)
 		UiKit.text(self, tr("HUD_FLOOR").format({"n": int(tiers[i][0])}), Vector2(r.get_center().x,
-				r.position.y + 42.0), 28, UiKit.TEXT, true, 1, cw - 12.0)
-		UiKit.can_icon(self, Vector2(r.get_center().x - 28.0, r.position.y + 78.0), 34.0)
-		UiKit.text(self, "x%d" % int(tiers[i][1]), Vector2(r.get_center().x - 6.0, r.position.y + 90.0), 28,
+				r.position.y + 38.0), 28, UiKit.TEXT, true, 1, cw - 12.0)
+		UiKit.can_icon(self, Vector2(r.get_center().x - 28.0, r.position.y + 68.0), 34.0)
+		UiKit.text(self, "x%d" % int(tiers[i][1]), Vector2(r.get_center().x - 6.0, r.position.y + 80.0), 28,
 				UiKit.TEXT, true, 0, cw / 2.0)
-	var left := maxi(0, CoopRules.DAILY_REWARD_RUNS - CoopRules.rewarded_today())
 	var note := tr("COOP_RW_NOTE").format({"max": CoopRules.DAILY_REWARD_RUNS}) if left > 0 \
 			else tr("COOP_RW_DONE")
 	UiKit.text(self, note, Vector2(W / 2.0, RW_Y + 352.0), 24, UiKit.MUTED if left > 0 else UiKit.ORANGE_DEEP,

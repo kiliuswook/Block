@@ -1,7 +1,8 @@
 extends "res://mobile/battle/battle_rank_view.gd"
 ## 협동 순위 팝업 — 로비 `협동` 탭의 `순위` 버튼 (2026-12-09, 원더 "각 모드별로 랭킹을 관리").
 ## 대전 순위 팝업과 같은 틀(상위 10명 + 내 위아래 10명, 줄 → 프로필)이고 값만 다르다:
-## 이번 주 팀 최고 층수(서버 coop_rank_board, docs/systems/coop.md 8절). 보상 줄은 없다.
+## 이번 주 팀 최고 층수(서버 coop_rank_board, docs/systems/coop.md 8절). 줄마다 그 순위의 주간 보상(골드 · 캔 —
+## 대전과 따로, CoopRules.RANK_PRIZES).
 ## class_name 없음 — preload.
 
 const CoopServer := preload("res://mobile/coop/coop_server.gd")
@@ -36,8 +37,8 @@ func _row_value(e: Dictionary) -> int:
 	return int(e.get("floors", 0))
 
 
-func _has_prize(_rank: int) -> bool:
-	return false
+func _has_prize(rank: int) -> bool:
+	return rank <= CoopRules.RANK_TOP
 
 
 func _empty_text() -> String:
@@ -55,8 +56,21 @@ func _trophy(ci: Control, right: float, base_y: float, floors: int, fs: int) -> 
 			UiKit.TEXT, true, 2)
 
 
-func _prize(_ci: Control, _right: float, _mid_y: float, _rank: int, _fs: int) -> float:
-	return 0.0
+## 그 순위의 주간 협동 보상 (골드 · 캔)을 오른쪽 끝에 — 50위 밖이면 그리지 않는다. 그린 폭.
+func _prize(ci: Control, right: float, mid_y: float, rank: int, fs: int) -> float:
+	var p := CoopRules.rank_prize(rank)
+	if int(p[0]) <= 0 and int(p[1]) <= 0:
+		return 0.0
+	var x := right
+	x -= UiKit.text(ci, "x%d" % int(p[1]), Vector2(x, mid_y + fs * 0.36), fs, UiKit.TEXT, true, 2)
+	x -= 2.0 + fs * 0.7
+	UiKit.can_icon(ci, Vector2(x, mid_y), fs * 1.4)
+	x -= fs * 0.7 + 12.0
+	x -= UiKit.text(ci, UiKit.commas(int(p[0])), Vector2(x, mid_y + fs * 0.36), fs, UiKit.GOLD_DEEP, true, 2)
+	x -= 2.0 + fs * 0.7
+	UiKit.coin_icon(ci, Vector2(x, mid_y), fs * 1.4)
+	x -= fs * 0.7
+	return right - x
 
 
 ## 위 안내 띠: 초기화까지 남은 시간 · 순위 기준.

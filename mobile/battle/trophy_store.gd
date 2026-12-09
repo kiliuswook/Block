@@ -53,6 +53,16 @@ static func record(rank: int, delta: int) -> int:
 	return t
 
 
+## 협동 판 트로피 (2026-12-09 — 대전과 함께 쓴다). 판 수·1등 수는 대전 것이라 건드리지 않는다. 바뀐 뒤 점수.
+static func add(delta: int) -> int:
+	var c := _cfg()
+	var t := maxi(trophy() + delta, 0)
+	c.set_value("battle", "trophy", t)
+	c.set_value("battle", "best", maxi(best(), t))
+	_save(c)
+	return t
+
+
 ## 서버가 정한 값으로 맞춘다 (네트워크 대전 — 서버 트로피가 주인). 음수 인자는 그대로 둔다.
 static func sync_server(t: int, best_v := -1, games_v := -1, wins_v := -1) -> void:
 	var c := _cfg()

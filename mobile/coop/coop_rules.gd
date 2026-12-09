@@ -15,6 +15,39 @@ const CAN_TIERS := [[150, 5], [100, 3], [60, 2], [30, 1]]  # [층 이상, 캔] �
 const DAILY_REWARD_RUNS := 5  # 보상은 하루 이만큼의 판까지 (판 수 제한은 없다)
 const SAVE_PATH := "user://coop.cfg"
 
+## 트로피 — 대전과 같은 트로피를 함께 쓴다 (2026-12-09 원더 "트로피는 함께 쓰고 랭크는 나눠져. 보상도 따로").
+## 협동 판은 오르기만 한다: 팀 층수 ÷ TROPHY_FLOORS(내림), TROPHY_MAX 까지. 보상 판(하루 앞 5판)에서만.
+## 서버 coop_trophy() · coop_submit() 와 같은 값이어야 한다 (server/supabase/ops/coop_rank.sql).
+const TROPHY_FLOORS := 6
+const TROPHY_MAX := 25
+
+## 주간 협동 순위 보상 — 대전과 따로. [이 순위까지, 골드, 캔]. 서버 coop_rank_prize() 와 같은 값.
+## 대상: 그 주 RANK_MIN_RUNS 판 이상 친 사람, 순위 = 그 주 팀 최고 층수. 월요일 0시 KST 정산.
+const RANK_PRIZES: Array = [
+	[1, 1000, 20],
+	[3, 700, 15],
+	[10, 500, 10],
+	[30, 300, 6],
+	[50, 200, 3],
+]
+const RANK_TOP := 50
+const RANK_MIN_RUNS := 3
+
+
+## 협동 한 판의 트로피 (층수 → 0 ~ TROPHY_MAX).
+static func trophy_for(floors: int) -> int:
+	return clampi(maxi(floors, 0) / TROPHY_FLOORS, 0, TROPHY_MAX)
+
+
+## 주간 순위 → [골드, 캔] (50위 밖은 [0, 0]).
+static func rank_prize(rank: int) -> Array:
+	if rank < 1:
+		return [0, 0]
+	for row: Array in RANK_PRIZES:
+		if rank <= int(row[0]):
+			return [int(row[1]), int(row[2])]
+	return [0, 0]
+
 
 ## 팀 기록(층수) → 보상 {gold, cans, tier}. tier = CAN_TIERS 의 구간 층수 (없으면 0).
 static func reward_for(floors: int) -> Dictionary:

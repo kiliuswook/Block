@@ -93,7 +93,7 @@ Supabase 프로젝트 `cattris` 연결, 모바일 웹판(m/)에서 구글 계정
 
 ## 협동 랭킹 서버 (2026-12-09)
 
-- [ ] 운영 Supabase(cattris) SQL Editor 에서 `server/supabase/ops/coop_rank.sql` 실행 — 협동 탭 `이번 주 순위`·`순위` 팝업이 이것으로 돈다(`docs/systems/coop.md` 8절). 원더가 말하면 Claude 가 대신 실행해도 된다.
+- [ ] 운영 Supabase(cattris) SQL Editor 에서 `server/supabase/ops/coop_rank.sql` 실행 — 협동 갈래 `이번 주 순위`·`순위` 팝업, 협동 판 서버 트로피(대전과 함께), 협동 주간 보상 정산 cron·받기가 이것으로 돈다(`docs/systems/coop.md` 2·8절). 원더가 말하면 Claude 가 대신 실행해도 된다.
 
 ## 참고 — 이건 내가 한다 (사용자 작업 아님)
 

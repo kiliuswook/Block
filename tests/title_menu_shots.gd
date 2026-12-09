@@ -25,14 +25,16 @@ func _ready() -> void:
 		await _fit(sz)
 		var tag := "%dx%d" % [sz.x, sz.y]
 		var row: Array[Image] = []
-		# 2026-12-09 탭 = 상점 · 대전 · 협동 · 캐릭터(갈래 2) · 아이템(갈래 2)
-		var shots := [["shop_", 0, 0], ["battle_", 1, 0], ["coop_", 2, 0], ["chars_", 3, 0],
-				["chargacha_", 3, 1], ["items_", 4, 0], ["itemgacha_", 4, 1]]
+		# 2026-12-09 탭 = 상점 · 멀티(대전 | 협동) · 캐릭터(갈래 2) · 아이템(갈래 2)
+		var shots := [["shop_", 0, 0], ["battle_", 1, 0], ["coop_", 1, 1], ["chars_", 2, 0],
+				["chargacha_", 2, 1], ["items_", 3, 0], ["itemgacha_", 3, 1]]
 		for sh: Array in shots:
 			var img := await _shot(str(sh[0]) + tag + tag_arg, func(i: Node) -> void:
 				i._dismiss_splash()
 				i._lobby_goto(int(sh[1]), false)
-				if int(sh[1]) == i.TAB_CHARS:
+				if int(sh[1]) == i.TAB_BATTLE:
+					i._set_play_sub(int(sh[2]), false)
+				elif int(sh[1]) == i.TAB_CHARS:
 					i._set_char_sub(int(sh[2]))
 				elif int(sh[1]) == i.TAB_ITEMS:
 					i._item_sub.picked.emit(int(sh[2])))

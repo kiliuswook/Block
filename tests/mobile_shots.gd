@@ -131,7 +131,8 @@ func _run_all() -> void:
 			i._lobby_goto(i.TAB_BATTLE, false))
 	await _shot(T, "coop", func(i: Node) -> void:
 			i._dismiss_splash()
-			i._lobby_goto(i.TAB_COOP, false))
+			i._lobby_goto(i.TAB_COOP, false)
+			i._set_play_sub(1, false))
 	await _shot(T, "items", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_ITEMS, false))
