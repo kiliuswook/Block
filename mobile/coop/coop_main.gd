@@ -7,6 +7,7 @@ extends "res://core/scripts/main.gd"
 
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const COOP_HUD := preload("res://mobile/coop/coop_hud.gd")
+const CoopServer := preload("res://mobile/coop/coop_server.gd")  # 이번 주 협동 순위 (docs/systems/coop.md 8절)
 const SCENE := "res://mobile/coop/coop_main.tscn"
 
 var coop: Control  # coop_hud.gd
@@ -122,6 +123,7 @@ func _on_game_over() -> void:
 func _finish_coop(wait := 0.9) -> void:
 	var floors: int = board.best_height
 	var record := CoopRules.note_best(floors)
+	CoopServer.submit(floors)  # 서버가 꺼져 있으면(시험·스팀) 아무것도 하지 않는다
 	var rw := CoopRules.reward_for(floors)
 	var paid := CoopRules.take_reward_run()
 	var gold_before := GameState.gold

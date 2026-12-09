@@ -1,7 +1,7 @@
 extends "res://core/scripts/title.gd"
 ## 모바일 타이틀 — core 타이틀을 상속, 세로 화면(1080×1920) 레이아웃.
 ## 세로 화면은 **로비**다 (docs/systems/lobby.md, 2026-12-03): 위 고정 바(프로필 · 재화 · 설정 톱니) +
-## 아래 탭 바(상점 · 캐릭터 · 플레이 · 대전 · 뽑기) + 가운데 다섯 페이지를 좌우로 넘긴다.
+## 아래 탭 바(상점 · 대전 · 협동 · 캐릭터 · 아이템, 2026-12-09) + 가운데 다섯 페이지를 좌우로 넘긴다.
 ## 가로(태블릿 웹)는 예전 core 메뉴 그대로.
 
 
@@ -15,6 +15,10 @@ const SHOP_PAGE := preload("res://mobile/ui/shop_page.gd")
 const LOBBY_PAGER := preload("res://mobile/ui/lobby_pager.gd")
 const LOBBY_TABS := preload("res://mobile/ui/lobby_tabs.gd")
 const LOBBY_RAIL := preload("res://mobile/ui/lobby_rail.gd")
+const SUB_TABS := preload("res://mobile/ui/sub_tabs.gd")
+const COOP_LOBBY := preload("res://mobile/coop/coop_lobby.gd")
+const COOP_RANK := preload("res://mobile/coop/coop_rank_view.gd")
+const COOP_SCENE := "res://mobile/coop/coop_main.tscn"
 
 var _achv: Control
 var _wpn: Control  # 무기 화면
@@ -26,12 +30,22 @@ var _profile_back := false  # 프로필의 '이름 바꾸기'로 닉네임 창�
 var _shop: Control  # 상점 (로비 첫 탭 · 재화 [+])
 
 # --- 로비 -------------------------------------------------------------------------
+## 2026-12-09 원더 "하단 메뉴는 상점, 대전, 협동, 캐릭터, 아이템으로" — 예전 플레이 탭(무대 냥이 + 카드)과
+## 뽑기 탭은 없앴다. 냥이 뽑기는 캐릭터 탭의 갈래, 무기 관리·장착·뽑기는 아이템 탭이다 (docs/systems/lobby.md).
 const TAB_SHOP := 0
-const TAB_CHARS := 1
-const TAB_PLAY := 2  # 처음 · 판을 마치고 돌아올 때 늘 여기 — 무대 냥이 + [냥이 대전] 카드 (2026-12-09)
-const TAB_BATTLE := 3  # 대전 — 트로피·등급 + [대전 시작] (mobile/battle/battle_lobby.gd)
-const TAB_GACHA := 4
-const TAB_KINDS: Array[String] = ["shop", "chars", "play", "battle", "gacha"]
+const TAB_BATTLE := 1  # 대전 진입 화면 — 트로피·등급 + [대전 시작] + 순위 (mobile/battle/battle_lobby.gd)
+const TAB_COOP := 2  # 협동 진입 화면 — 내 기록 + [같이 오르기 시작] + 순위 (mobile/coop/coop_lobby.gd)
+const TAB_CHARS := 3  # 캐릭터 | 캐릭터 뽑기 (갈래 줄)
+const TAB_ITEMS := 4  # 아이템 관리 | 아이템 뽑기 (갈래 줄, mobile/ui/weapon_panel.gd)
+const TAB_HOME := TAB_BATTLE  # 처음 · 뒤로가기가 돌아오는 탭 · 그 탭에서 뒤로 = 종료 확인
+const TAB_PLAY := TAB_HOME  # 예전 이름
+const TAB_GACHA := TAB_CHARS  # 냥이 뽑기는 캐릭터 탭 갈래 1
+const TAB_KINDS: Array[String] = ["shop", "battle", "coop", "chars", "items"]
+## 갈래 줄 자리 — 위 바 아래 SUB_GAP 부터 SUB_TABS.H. 캐릭터·뽑기 본문은 그만큼 내려 짓는다(_page_drop).
+const SUB_GAP := 16.0
+const SUB_W := 760.0
+const SUB_DROP_CHARS := 44.0  # 캐릭터 본문 (core 의 숨긴 캐릭터 탭 줄 CHAR_TAB_H 60 자리를 같이 쓴다)
+const SUB_DROP_GACHA := 104.0  # 뽑기 열 탭 (일반 | 선택)
 const BATTLE_LOBBY := preload("res://mobile/battle/battle_lobby.gd")
 const BATTLE_INFO := preload("res://mobile/battle/battle_reward_info.gd")
 const BATTLE_RANK := preload("res://mobile/battle/battle_rank_view.gd")
@@ -49,13 +63,8 @@ const BAR_BLUE_DEEP := Color("256f9f")
 const MODE_H := 220.0  # 플레이 탭 카드 얼굴 높이 — 낮은 화면에서는 MODE_H_MIN 까지 준다
 const MODE_H_MIN := 180.0
 const MODE_GAP := 44.0  # 플레이 탭 카드 사이 (위아래)
-## 플레이 탭 카드 수. 2026-12-09 원더: 스테이지 모드·혼자 하는 무한을 뺐다 — 카드는 위 [냥이 협동]
-## (docs/systems/coop.md 4절) · 아래 [냥이 대전] 둘. 예전 모드 카드 아래 주간 랭킹 바도 함께 없앴다. docs/systems/lobby.md
+## 예전 플레이 탭 카드 수 — 2026-12-09 탭 개편으로 카드는 없어졌고, 숨긴 무대 냥이 자리 계산(_compute_layout)만 쓴다.
 const PLAY_CARDS := 2
-const COOP_ORANGE := Color("ffa52e")  # [냥이 협동] 카드
-const COOP_ORANGE_DEEP := Color("d1740a")
-const COOP_POP := preload("res://mobile/coop/coop_pop.gd")
-const COOP_RULES := preload("res://mobile/coop/coop_rules.gd")
 const PLAY_BOTTOM := 36.0  # 모드 버튼 ↔ 탭 바
 const TILE_RATIO := 1.3  # 캐릭터 카드 세로 / 가로
 const PILL_GAP := 24.0  # 위 바 ↔ 업적 알약
@@ -70,8 +79,11 @@ var _battle: Control  # 대전 탭 (battle_lobby.gd)
 var _matching: Control  # 매칭 대기 화면 — [대전 시작]을 처음 누를 때 짓는다
 var _topbar: Control
 var _mode_faces: Array[Control] = []
-var _coop_btn: Button  # 플레이 탭 [냥이 협동] 카드
-var _coop_pop: Control  # 협동 안내 창 (coop_pop.gd)
+var _coop: Control  # 협동 탭 (coop_lobby.gd)
+var _char_sub: Control  # 캐릭터 탭 갈래 줄 (sub_tabs.gd)
+var _item_sub: Control  # 아이템 탭 갈래 줄
+var _char_sub_at := 0  # 0 캐릭터 · 1 캐릭터 뽑기
+var _gacha_building := false
 var _quit_pop: Control
 var _gear_btn: Button
 var _achv_btn: Button
@@ -94,9 +106,10 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(func() -> void: _resize_wait = RESIZE_HOLD)
 	_achv = ACHV_PANEL.new()
 	$UI.add_child(_achv)
-	_wpn = WEAPON_PANEL.new()
-	$UI.add_child(_wpn)
-	if _wpn_btn != null:  # 알약은 super()(_build_menu)에서 먼저 섰다 — 닫히면 장착 그림을 다시 그린다
+	if not _lobby:  # 로비에서는 아이템 탭이 짓는다 (_build_lobby)
+		_wpn = WEAPON_PANEL.new()
+		$UI.add_child(_wpn)
+	if _wpn_btn != null and _wpn != null:  # 알약은 super()(_build_menu)에서 먼저 섰다 — 닫히면 장착 그림을 다시 그린다
 		_wpn.closed.connect(func() -> void: _wpn_face.queue_redraw())
 	_shop = SHOP_PAGE.new()
 	if _lobby:
@@ -173,7 +186,7 @@ func _process(delta: float) -> void:
 		page = "settings"
 	elif _achv.visible:
 		page = "achv"
-	elif _wpn.visible:
+	elif _wpn_open():
 		page = "wpn"
 	elif _modes.visible:
 		page = "modes"
@@ -185,7 +198,8 @@ func _process(delta: float) -> void:
 		elif _chars.visible:
 			page = "chars"
 	_resume = {"page": page, "seat": _pick_seat, "cat": _char_view, "gacha": _gacha_tab,
-			"tab": _pager.page if _pager != null else TAB_PLAY}
+			"tab": _pager.page if _pager != null else TAB_HOME, "sub": _char_sub_at,
+			"item_sub": _wpn.sub if _wpn != null else 0}
 	get_tree().reload_current_scene()
 
 
@@ -225,6 +239,11 @@ static func set_return_tab(i: int) -> void:
 	return_tab = i
 
 
+## 판을 마치고 열 로비 탭을 이름으로 ("battle" · "coop") — 탭 번호가 바뀌어도 부르는 쪽은 그대로다.
+static func set_return_kind(kind: String) -> void:
+	return_tab = TAB_KINDS.find(kind)
+
+
 func _restore() -> void:
 	var r := _resume
 	_resume = {}
@@ -236,7 +255,7 @@ func _restore() -> void:
 		if seen and _lobby:
 			_set_splash(false)  # 판 뒤 복귀 — 스플래시 없이 플레이 탭 (클릭 소리 없음)
 			if return_tab >= 0:
-				_lobby_goto(return_tab, false)  # 대전을 마치고 오면 대전 탭
+				_lobby_goto(return_tab, false)  # 대전을 마치고 오면 대전 탭 · 협동이면 협동 탭
 				_battle_rewards.call_deferred()
 				if Engine.has_meta("battle_rematch"):  # 네트워크 대전 [다시 대전] — 곧바로 다시 찾는다
 					Engine.remove_meta("battle_rematch")
@@ -247,8 +266,11 @@ func _restore() -> void:
 		return
 	_set_splash(false)
 	if _lobby:
-		_lobby_goto(int(r.get("tab", TAB_PLAY)), false)
+		_lobby_goto(int(r.get("tab", TAB_HOME)), false)
 		_set_gacha_tab(int(r.gacha))
+		_set_char_sub(int(r.get("sub", 0)))
+		if _wpn != null:
+			_wpn.set_sub(int(r.get("item_sub", 0)))
 		if GameState.is_unlocked(str(r.cat)):
 			_char_view = str(r.cat)
 			_refresh_char_page()
@@ -356,7 +378,8 @@ func _bar_cut() -> float:
 
 func _page_drop() -> float:
 	if _lobby and not _core_drop:
-		return sa.x + LOBBY_DROP
+		# 캐릭터·뽑기 본문은 갈래 줄(캐릭터 | 캐릭터 뽑기) 아래에서 시작한다
+		return sa.x + LOBBY_DROP + (SUB_DROP_GACHA if _gacha_building else SUB_DROP_CHARS)
 	return super()
 
 
@@ -380,7 +403,7 @@ func _char_body_rect() -> Rect2:
 		r.position.y += rim[1]
 		r.size.y -= rim[1] + rim[3]
 		if _wide():  # 가로: 위 바 바로 아래부터 (탭 줄 자리가 없다) — 판이 낮아 미리보기가 눌리지 않게
-			var up := r.position.y - (_lobby_top() + rim[1] + 10.0)
+			var up := r.position.y - (_sub_rect().end.y + SUB_GAP + rim[1])
 			r.position.y -= up
 			r.size.y += up
 	return r
@@ -392,7 +415,9 @@ func _build_gacha() -> void:
 		super()
 		return
 	sa.y += _bar_cut()
+	_gacha_building = true
 	super()
+	_gacha_building = false
 	sa.y -= _bar_cut()
 	for c in _gacha.get_children():
 		if c is Label and (c as Label).text == tr("GACHA_TITLE"):
@@ -490,10 +515,9 @@ func _build_menu() -> void:
 	if not _portrait():
 		super()
 		return
-	# 혼자 하는 판(스테이지 · 무한의 계단)은 2026-12-09 원더 지시로 뺐다 — 플레이 탭 카드는 [냥이 대전] 하나.
+	# 2026-12-09 원더 "하단 메뉴는 상점, 대전, 협동, 캐릭터, 아이템" — 플레이 탭(무대 냥이 + 모드 카드)을 뺐다.
+	# 무대 냥이·좌석 버튼은 core 가 여기저기서 부르므로 지우지 않고 숨긴 그릇에 둔다 (_build_lobby).
 	_mode_faces.clear()
-	_coop_btn = _make_coop_card(0)
-	_play_btn = _make_battle_card(1)
 	_stage_cat = Control.new()
 	_stage_cat.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_stage_cat.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -501,90 +525,6 @@ func _build_menu() -> void:
 	$UI.add_child(_stage_cat)
 	_menu_nodes.append(_stage_cat)
 	_build_corner_buttons()
-
-
-## [냥이 대전] 카드 — 제목 + 내 트로피·등급, 오른쪽 ▶. 누르면 대전 탭의 [대전 시작]과 같이 매칭 대기 화면.
-func _make_battle_card(i: int) -> Button:
-	var r := _mode_rect(i)
-	var b := Button.new()
-	b.name = "PlayBattle"
-	b.position = r.position
-	b.size = r.size
-	b.focus_mode = Control.FOCUS_NONE
-	UiKit.style_button(b, UiKit.GREEN, UiKit.GREEN_DEEP, UiKit.WHITE, 40, 30, true, 5, 10)
-	var face := Control.new()
-	face.set_anchors_preset(Control.PRESET_FULL_RECT)
-	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.draw.connect(func() -> void: _draw_battle_face(face, b))
-	b.add_child(face)
-	b.button_down.connect(face.queue_redraw)
-	b.button_up.connect(face.queue_redraw)
-	b.pressed.connect(func() -> void:
-		Sfx.play("click")
-		_open_matching())
-	$UI.add_child(b)
-	_menu_nodes.append(b)
-	_mode_faces.append(face)
-	return b
-
-
-## [냥이 협동] 카드 — 왼쪽 팀 그림 + 제목 + 내 협동 최고 기록·오늘 남은 보상, 오른쪽 ▶. 누르면 협동 안내 창.
-func _make_coop_card(i: int) -> Button:
-	var r := _mode_rect(i)
-	var b := Button.new()
-	b.name = "PlayCoop"
-	b.position = r.position
-	b.size = r.size
-	b.focus_mode = Control.FOCUS_NONE
-	UiKit.style_button(b, COOP_ORANGE, COOP_ORANGE_DEEP, UiKit.WHITE, 40, 30, true, 5, 10)
-	var face := Control.new()
-	face.set_anchors_preset(Control.PRESET_FULL_RECT)
-	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.draw.connect(func() -> void: _draw_coop_face(face, b))
-	b.add_child(face)
-	b.button_down.connect(face.queue_redraw)
-	b.button_up.connect(face.queue_redraw)
-	b.pressed.connect(func() -> void:
-		Sfx.play("click")
-		_open_coop())
-	$UI.add_child(b)
-	_menu_nodes.append(b)
-	_mode_faces.append(face)
-	return b
-
-
-func _open_coop() -> void:
-	if _coop_pop == null:
-		_coop_pop = COOP_POP.new()
-		_coop_pop.name = "CoopPop"
-		$UI.add_child(_coop_pop)
-		_overlays.append(_coop_pop)
-	_coop_pop.open()
-
-
-## [냥이 협동] 카드 얼굴 — [냥이 대전] 카드와 같은 틀: 왼쪽 큰 제목 + 팀 그림·한 줄, 오른쪽 ▶.
-func _draw_coop_face(ci: Control, b: Button) -> void:
-	var dy := 6.0 if b.is_pressed() else 0.0
-	var w := ci.size.x
-	var top_h := ci.size.y - 8.0
-	var s := tr("COOP_TITLE")
-	var edge := COOP_ORANGE_DEEP.darkened(0.35)
-	var f := UiKit.font_extra()
-	var pr := minf(top_h * 0.36, 62.0)
-	var pc := Vector2(w - 40.0 - pr, top_h / 2.0 + 8.0 + dy)
-	UiKit.art_icon(ci, "art_play.png", pc, pr * 2.3)
-	var room := w - 40.0 - pr * 2.0 - 40.0 - 24.0
-	var fs := UiKit.fit_size(f, s, room, 68)
-	var mid := top_h / 2.0 + 8.0 + dy
-	var at := Vector2(40.0, mid - 6.0)
-	ci.draw_string_outline(f, at + Vector2(0.0, 4.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 12, edge)
-	ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 12, edge)
-	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.WHITE)
-	UiKit.draw_tex(ci, "coop_team.png", Rect2(34.0, mid + 4.0, 66.0, 66.0))
-	var left := maxi(0, COOP_RULES.DAILY_REWARD_RUNS - COOP_RULES.rewarded_today())
-	var line := tr("COOP_CARD_SUB").format({"best": COOP_RULES.best(), "n": left,
-			"max": COOP_RULES.DAILY_REWARD_RUNS})
-	UiKit.text(ci, line, Vector2(108.0, mid + 51.0), 34, UiKit.WHITE, true, 0, room - 62.0)
 
 
 ## [개발용] DEV 버튼·패널 — 모바일에서는 짓지 않는다 (2026-12-06 원더 "Dev 개발용 버튼 제거").
@@ -668,40 +608,7 @@ func _refresh_rank_list() -> void:
 	_rank_board.show_board(_rank_mode, _rank_weekly)
 
 
-## [냥이 대전] 카드 얼굴 — 왼쪽 큰 제목 + 등급 그림·트로피, 오른쪽 ▶ 동그라미.
-func _draw_battle_face(ci: Control, b: Button) -> void:
-	var dy := 6.0 if b.is_pressed() else 0.0
-	var w := ci.size.x
-	var h := ci.size.y
-	var top_h := h - 8.0  # 블록 입술 몫을 조금 빼고 가운데
-	var s := tr("BATTLE_TITLE")
-	var edge := UiKit.PRIMARY_OUTLINE
-	var f := UiKit.font_extra()
-	# ▶ 동그라미 (오른쪽)
-	var pr := minf(top_h * 0.36, 62.0)
-	var pc := Vector2(w - 40.0 - pr, top_h / 2.0 + 8.0 + dy)
-	if not UiKit.art_icon(ci, "art_play.png", pc, pr * 2.3):  # 그림 ▶ 단추 (힉스필드, 2026-12-06)
-		ci.draw_circle(pc + Vector2(0.0, 6.0), pr, edge)
-		ci.draw_circle(pc, pr, UiKit.WHITE)
-		var t := pr * 0.42
-		ci.draw_colored_polygon(PackedVector2Array([pc + Vector2(-t * 0.7, -t), pc + Vector2(t * 1.1, 0.0),
-				pc + Vector2(-t * 0.7, t)]), UiKit.GREEN_DEEP)
-	# 제목 (왼쪽, 크게)
-	var room := w - 40.0 - pr * 2.0 - 40.0 - 24.0
-	var fs := UiKit.fit_size(f, s, room, 68)
-	var mid := top_h / 2.0 + 8.0 + dy
-	var at := Vector2(40.0, mid - 6.0)
-	ci.draw_string_outline(f, at + Vector2(0.0, 4.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 12, edge)
-	ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 12, edge)
-	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.WHITE)
-	# 내 등급 그림 + 트로피 (대전 탭과 같은 값 — trophy_store)
-	var tro: int = BATTLE_STORE.trophy()
-	UiKit.draw_tex(ci, BATTLE_RULES.tier_image(BATTLE_RULES.tier_index(tro)), Rect2(40.0, mid + 10.0, 54.0, 54.0))
-	UiKit.text(ci, tr("BATTLE_TROPHY_N").format({"n": tro}), Vector2(102.0, mid + 51.0), 40, UiKit.WHITE,
-			true, 0, room - 56.0)
-
-
-## 위 바 오른쪽 설정 톱니 + 플레이 페이지 왼쪽 위 업적 알약.
+## 위 바 톱니(설정) + 대전 탭 왼쪽 위 업적 알약.
 func _build_corner_buttons() -> void:
 	var top := 40.0 + sa.x  # user_hud 의 Lv 카드 윗변
 	_gear_btn = Button.new()
@@ -763,32 +670,6 @@ func _build_corner_buttons() -> void:
 		_open_achv())
 	$UI.add_child(_achv_btn)
 	_menu_nodes.append(_achv_btn)
-	# 무기 알약 (2026-12-09) — 업적 알약 오른쪽. 장착한 무기 그림 + `무기`.
-	_wpn_btn = Button.new()
-	_wpn_btn.name = "WeaponPill"
-	_wpn_btn.size = Vector2(200.0, 72.0)
-	_wpn_btn.position = Vector2(52.0 + 220.0 + 16.0, _lobby_top() + PILL_GAP)
-	_wpn_btn.focus_mode = Control.FOCUS_NONE
-	UiKit.style_button(_wpn_btn, UiKit.YELLOW if UiKit.jelly_on() else UiKit.WHITE, UiKit.BLUE_DEEP,
-			UiKit.TEXT, 30, 36, true, 4, 6)
-	var wface := Control.new()
-	wface.set_anchors_preset(Control.PRESET_FULL_RECT)
-	wface.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wface.draw.connect(func() -> void:
-		var dy := 4.0 if _wpn_btn.is_pressed() else 0.0
-		var wid := GameState.equipped_weapon()
-		UiKit.draw_tex(wface, "wpn_%s.png" % (wid if wid != "" else "claw"), Rect2(12.0, 6.0 + dy, 60.0, 60.0),
-				Color.WHITE if wid != "" else Color(1, 1, 1, 0.45))
-		UiKit.text(wface, tr("WPN_TITLE"), Vector2(80.0, 47.0 + dy), 30, UiKit.TEXT, true, 0, _wpn_btn.size.x - 94.0))
-	_wpn_btn.add_child(wface)
-	_wpn_face = wface
-	_wpn_btn.button_down.connect(wface.queue_redraw)
-	_wpn_btn.button_up.connect(wface.queue_redraw)
-	_wpn_btn.pressed.connect(func() -> void:
-		Sfx.play("click")
-		_open_wpn())
-	$UI.add_child(_wpn_btn)
-	_menu_nodes.append(_wpn_btn)
 
 
 # --- 로비 짓기 ----------------------------------------------------------------------
@@ -804,7 +685,7 @@ func _build_lobby() -> void:
 	_pager.name = "Lobby"
 	$UI.add_child(_pager)
 	$UI.move_child(_pager, at)
-	_pager.setup(TAB_KINDS.size(), Vector2(vw, vh), TAB_PLAY)
+	_pager.setup(TAB_KINDS.size(), Vector2(vw, vh), TAB_HOME)
 	_pager.swipe_rect = Rect2(0.0, _lobby_top(), vw, _lobby_bottom() - _lobby_top())
 	_pager.blocked = _covering_page
 	_pager.page_changed.connect(_on_lobby_page)
@@ -813,34 +694,7 @@ func _build_lobby() -> void:
 	_shop.lobby_bottom = _page_bottom()
 	_pager.slots[TAB_SHOP].add_child(_shop)
 	_shop.open()
-	# 1 캐릭터 — 늘 펼쳐 둔 채로, 타일을 누르면 바로 데리고 나갈 냥이가 된다.
-	_reparent(_chars, _pager.slots[TAB_CHARS])
-	(_chars.get_meta("back") as Control).visible = false
-	_pick_seat = true
-	_char_view = _first_unlocked(GameState.selected_cat)
-	_refresh_char_page()
-	_chars.visible = true
-	if GameState.MYCAT_HIDDEN:  # 탭이 하나뿐이면 탭 줄을 보이지 않는다 (2026-12-03)
-		for t in _char_tabs:
-			t.visible = false
-	_soft_scrollbar(_char_scroll)
-	# 2 플레이
-	var play: Control = _pager.slots[TAB_PLAY]
-	var bg := Control.new()
-	bg.name = "Backdrop"
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg.draw.connect(func() -> void: UiKit.paint_backdrop(bg, Vector2(vw, vh), 0, true))
-	play.add_child(bg)
-	_flow_bgs.append(bg)
-	for n: Control in [_stage_cat, _seat_btn, _coop_btn, _play_btn, _achv_btn, _wpn_btn]:
-		_reparent(n, play)
-	if _dev != null:  # [개발용] DEV 버튼 — 플레이 페이지 오른쪽 위
-		for n: Control in _menu_nodes:
-			if n is Button and (n as Button).text == "DEV":
-				_reparent(n, play)
-				n.position = Vector2(vw - 24.0 - n.size.x, _lobby_top() + PILL_GAP + 14.0)
-	# 3 대전 — 준비중 안내 (누를 것 없음)
+	# 1 대전 진입 화면 — 트로피·등급 + [대전 시작] + 순위·보상 정보. 왼쪽 위 = 업적 알약.
 	_battle = BATTLE_LOBBY.new()
 	_battle.name = "BattleLobby"
 	_battle.view = Vector2(vw, vh)
@@ -864,11 +718,71 @@ func _build_lobby() -> void:
 		if _profile != null:
 			_profile.open_user(entry))
 	_flow_bgs.append(_battle)
-	# 4 뽑기
-	_reparent(_gacha, _pager.slots[TAB_GACHA])
+	_reparent(_achv_btn, _pager.slots[TAB_BATTLE])
+	if _dev != null:  # [개발용] DEV 버튼 — 대전 페이지 오른쪽 위
+		for n: Control in _menu_nodes:
+			if n is Button and (n as Button).text == "DEV":
+				_reparent(n, _pager.slots[TAB_BATTLE])
+				n.position = Vector2(vw - 24.0 - n.size.x, _lobby_top() + PILL_GAP + 14.0)
+	# 무대 냥이·좌석 버튼 — 플레이 탭이 없어져 숨긴 그릇에 둔다 (core 가 부르는 곳이 남아 있다)
+	var hold := Control.new()
+	hold.name = "RetiredStage"
+	hold.visible = false
+	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$UI.add_child(hold)
+	for n: Control in [_stage_cat, _seat_btn]:
+		if n != null:
+			_reparent(n, hold)
+	# 2 협동 진입 화면 — 내 기록 + [같이 오르기 시작] + 이번 주 협동 순위 (docs/systems/coop.md 4·8절)
+	_coop = COOP_LOBBY.new()
+	_coop.name = "CoopLobby"
+	_coop.view = Vector2(vw, vh)
+	_coop.top = _lobby_top()
+	_coop.bottom = _page_bottom()
+	_pager.slots[TAB_COOP].add_child(_coop)
+	_coop.start_pressed.connect(_start_coop)
+	var coop_rank := COOP_RANK.new()
+	coop_rank.name = "CoopRankView"
+	$UI.add_child(coop_rank)
+	_overlays.append(coop_rank)
+	_coop.rank_pressed.connect(coop_rank.open)
+	coop_rank.profile_pressed.connect(func(entry: Dictionary) -> void:
+		if _profile != null:
+			_profile.open_user(entry))
+	_flow_bgs.append(_coop)
+	# 3 캐릭터 — 갈래 줄 [캐릭터 | 캐릭터 뽑기]. 둘 다 core 가 지은 페이지를 옮겨 담는다.
+	var chars_slot: Control = _pager.slots[TAB_CHARS]
+	_reparent(_chars, chars_slot)
+	(_chars.get_meta("back") as Control).visible = false
+	_pick_seat = true
+	_char_view = _first_unlocked(GameState.selected_cat)
+	_refresh_char_page()
+	_chars.visible = true
+	if GameState.MYCAT_HIDDEN:  # 탭이 하나뿐이면 탭 줄을 보이지 않는다 (2026-12-03)
+		for t in _char_tabs:
+			t.visible = false
+	_soft_scrollbar(_char_scroll)
+	_reparent(_gacha, chars_slot)
 	(_gacha.get_meta("back") as Control).visible = false
 	_refresh_gacha()
-	_gacha.visible = true
+	_char_sub = _make_sub_tabs([tr("LOBBY_SUB_CHARS"), tr("LOBBY_SUB_CHAR_GACHA")], chars_slot)
+	_char_sub.badge = func(k: int) -> bool: return k == 1 and Bm.free_gacha_ready()
+	_char_sub.picked.connect(func(k: int) -> void:
+		Sfx.play("click")
+		_set_char_sub(k))
+	_set_char_sub(0)
+	# 4 아이템 — 갈래 줄 [아이템 관리 | 아이템 뽑기] (무기 화면을 탭 안에 짓는다, docs/systems/weapons.md 7절)
+	var items_slot: Control = _pager.slots[TAB_ITEMS]
+	_wpn = WEAPON_PANEL.new()
+	_wpn.name = "ItemsPage"
+	_wpn.content_top = _sub_rect().end.y + 24.0
+	_wpn.content_bottom = _page_bottom()
+	items_slot.add_child(_wpn)
+	_item_sub = _make_sub_tabs([tr("LOBBY_SUB_ITEMS"), tr("LOBBY_SUB_ITEM_GACHA")], items_slot)
+	_item_sub.picked.connect(func(k: int) -> void:
+		Sfx.play("click")
+		_item_sub.set_at(k)
+		_wpn.set_sub(k))
 	# 위 고정 바 (HUD 카드 · 재화는 user_hud 층이 그 위에 그린다) + 톱니
 	_topbar = Control.new()
 	_topbar.name = "TopBar"
@@ -882,12 +796,12 @@ func _build_lobby() -> void:
 	_tabs = LOBBY_RAIL.new() if _rail() else LOBBY_TABS.new()
 	_tabs.name = "TabBar"
 	_tabs.kinds = TAB_KINDS
-	_tabs.labels.assign([tr("MENU_BTN_STORE"), tr("LOBBY_TAB_CHARS"), tr("MENU_PLAY"),
-			tr("LOBBY_TAB_BATTLE"), tr("LOBBY_TAB_GACHA")])
+	_tabs.labels.assign([tr("MENU_BTN_STORE"), tr("LOBBY_TAB_BATTLE"), tr("LOBBY_TAB_COOP"),
+			tr("LOBBY_TAB_CHARS"), tr("LOBBY_TAB_ITEMS")])
 	_tabs.badge = tab_badge
 	_tabs.draw_icon = _draw_tab_icon
 	_tabs.bottom_inset = sa.y
-	_tabs.at = TAB_PLAY
+	_tabs.at = TAB_HOME
 	$UI.add_child(_tabs)
 	$UI.move_child(_tabs, _topbar.get_index() + 1)
 	if _rail():  # 왼쪽 세로 레일 — UI 층이 레일 폭만큼 밀려 있어 x 는 음수
@@ -919,6 +833,51 @@ func _draw_topbar() -> void:
 	_topbar.draw_rect(Rect2(0.0, h - 5.0, w, 5.0), UiKit.INK)
 
 
+## 캐릭터·아이템 탭 위쪽 갈래 줄 자리 (탭 슬롯 좌표) — 왼쪽에 붙인다. 재화 알약이 길어 아랫줄로 내려오면
+## 오른쪽 절반을 차지하므로(user_hud._layout) 그 자리를 비워 둔다.
+func _sub_rect() -> Rect2:
+	var w := clampf(vw * 0.5 - 52.0 - 12.0, 360.0, SUB_W)
+	return Rect2(52.0, _lobby_top() + SUB_GAP, w, SUB_TABS.H)
+
+
+func _make_sub_tabs(names: Array, slot: Control) -> Control:
+	var st: Control = SUB_TABS.new()
+	var r := _sub_rect()
+	st.position = r.position
+	st.size = r.size
+	slot.add_child(st)
+	st.setup(names)
+	return st
+
+
+## 캐릭터 탭 갈래 — 0 캐릭터(도감·대표 캐릭터) · 1 캐릭터 뽑기.
+func _set_char_sub(i: int) -> void:
+	_char_sub_at = clampi(i, 0, 1)
+	if _char_sub == null:
+		return
+	_char_sub.set_at(_char_sub_at)
+	_chars.visible = _char_sub_at == 0
+	_gacha.visible = _char_sub_at == 1
+	if _char_sub_at == 0:
+		_refresh_char_page()
+	else:
+		_refresh_gacha()
+
+
+## 아이템 탭 말고 예전처럼 덮는 무기 화면이 떠 있나 (가로 태블릿 메뉴).
+func _wpn_open() -> bool:
+	return _wpn != null and _wpn.visible and _wpn.content_top < 0.0
+
+
+## [같이 오르기 시작] — 협동 판으로 (나 + AI 3, mobile/coop/coop_main.gd). 판이 끝나면 협동 탭으로 돌아온다.
+func _start_coop() -> void:
+	Sfx.play("click")
+	if Engine.has_meta("coop_setup"):
+		Engine.remove_meta("coop_setup")
+	return_tab = TAB_COOP
+	get_tree().change_scene_to_file(COOP_SCENE)
+
+
 ## 탭 i 로 (animate = 미끄러져). 위를 덮은 페이지가 있으면 그것부터 닫혀 있어야 한다.
 func _lobby_goto(i: int, animate := true) -> void:
 	if _pager == null:
@@ -930,7 +889,7 @@ func _lobby_goto(i: int, animate := true) -> void:
 			_settings.close()
 		if _achv != null and _achv.visible:
 			_achv.close()
-		if _wpn != null and _wpn.visible:
+		if _wpn_open():
 			_wpn.close()
 		if _modes != null and _modes.visible:
 			_modes.visible = false
@@ -942,26 +901,29 @@ func _on_lobby_page(i: int) -> void:
 	match i:
 		TAB_SHOP:
 			_shop.open()
-		TAB_CHARS:
-			_char_view = _first_unlocked(GameState.selected_cat)
-			_refresh_char_page()
-		TAB_PLAY:
-			_refresh_seats()
-			for f in _mode_faces:
-				f.queue_redraw()
 		TAB_BATTLE:
 			_battle_rewards()
 			_battle.refresh()
 			_pull_battle_trophy()
-		TAB_GACHA:
-			_refresh_gacha()
+			_achv_btn.queue_redraw()
+		TAB_COOP:
+			_coop.refresh()
+		TAB_CHARS:
+			if _char_sub_at == 0:
+				_char_view = _first_unlocked(GameState.selected_cat)
+				_refresh_char_page()
+			else:
+				_refresh_gacha()
+			_char_sub.queue_redraw()
+		TAB_ITEMS:
+			_wpn.refresh()
 	_tabs.queue_redraw()
 
 
 ## 로비 위를 다른 화면이 덮고 있나 — 그동안 넘기기·탭 바를 멈춘다.
 func _covering_page() -> bool:
 	if _splash or _settings_open() or (_achv != null and _achv.visible) \
-			or (_wpn != null and _wpn.visible) \
+			or _wpn_open() or (_wpn != null and _wpn.result_open()) \
 			or (_matching != null and _matching.visible) \
 			or (_modes != null and _modes.visible) or (_dev != null and _dev.visible) \
 			or (_replay_viewer != null and _replay_viewer.visible):
@@ -977,7 +939,7 @@ func _covering_page() -> bool:
 func _tick_lobby() -> void:
 	if _pager == null:
 		return
-	var full := _splash or _settings_open() or _achv.visible or _wpn.visible or _modes.visible
+	var full := _splash or _settings_open() or _achv.visible or _wpn_open() or _modes.visible
 	_pager.visible = not full or (_modes.visible and not _splash)
 	_topbar.visible = not full
 	_tabs.visible = not full
@@ -1006,7 +968,7 @@ func _sync_hud() -> void:
 	if not _lobby or _user_hud == null or not _user_hud.visible:
 		return
 	if _user_hud.header != "lv_only":
-		_user_hud.header = "page" if (_achv != null and _achv.visible) or (_wpn != null and _wpn.visible) else "menu"
+		_user_hud.header = "page" if (_achv != null and _achv.visible) or _wpn_open() else "menu"
 
 
 # --- 페이지 열기·닫기 (core 흐름을 탭 이동으로) --------------------------------------
@@ -1017,6 +979,7 @@ func _open_chars(seat := false) -> void:
 		super(seat)
 		return
 	super(true)
+	_set_char_sub(0)
 	_lobby_goto(TAB_CHARS)
 
 
@@ -1033,13 +996,14 @@ func _open_gacha() -> void:
 		super()
 		return
 	_refresh_gacha()
-	_lobby_goto(TAB_GACHA)
+	_set_char_sub(1)
+	_lobby_goto(TAB_CHARS)
 
 
 func _close_gacha() -> void:
 	super()
 	if _lobby:
-		_gacha.visible = true  # 탭은 남는다 — 팝업·연출만 닫힌다
+		_gacha.visible = _char_sub_at == 1  # 탭은 남는다 — 팝업·연출만 닫힌다
 
 
 # --- 뒤로가기 (Esc · 안드로이드 뒤로) --------------------------------------------------
@@ -1138,8 +1102,8 @@ func _open_matching() -> void:
 func _lobby_back() -> void:
 	if _matching != null and _matching.visible:
 		_matching.close()
-	elif _pager.page != TAB_PLAY:
-		_lobby_goto(TAB_PLAY)
+	elif _pager.page != TAB_HOME:
+		_lobby_goto(TAB_HOME)
 	elif not OS.has_feature("web"):
 		_raise(_quit_pop)
 		_quit_pop.visible = true
@@ -1190,7 +1154,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if esc:
 			_achv.close()
 		return
-	if _wpn.visible:
+	if _wpn_open() or (_wpn != null and _wpn.result_open()):
 		if esc:
 			_wpn.close()
 		return
@@ -1212,6 +1176,8 @@ func _refresh_free_btn() -> void:
 	super()
 	if _tabs != null:
 		_tabs.queue_redraw()
+	if _char_sub != null:
+		_char_sub.queue_redraw()
 
 
 # --- 탭 그림 · 알림 점 --------------------------------------------------------------
@@ -1220,8 +1186,8 @@ func _refresh_free_btn() -> void:
 ## 알림 점 — 뽑기: 오늘 무료 뽑기가 남았다 / 상점: 오늘 무료 캔을 아직 안 받았다.
 func tab_badge(kind: String) -> bool:
 	match kind:
-		"gacha":
-			return Bm.free_gacha_ready()  # 횟수가 남았고 30분 텀이 끝났다
+		"chars":
+			return Bm.free_gacha_ready()  # 캐릭터 뽑기 무료 — 횟수가 남았고 30분 텀이 끝났다
 		"shop":
 			return Bm.offered(Bm.DAILY_CAN)
 	return false
@@ -1232,6 +1198,8 @@ func _draw_tab_icon(ci: CanvasItem, kind: String, r: Rect2) -> void:
 	# 냥이 그림체(납작한 색 · 검은 굵은 선 · 네모 몸)에 맞춘 2차 그림이다 (2026-12-04).
 	# 생성 기록은 docs/systems/lobby.md 9절. 그림이 없으면 예전 조합 그림으로.
 	var t := UiKit.tex("tab_%s.png" % kind)
+	if t == null:  # 새 탭 그림이 아직 없으면 가까운 그림으로
+		t = UiKit.tex({"coop": "coop_team.png", "items": "wpn_claw.png"}.get(kind, "tab_%s.png" % kind))
 	if t != null:
 		# 그림이 칸을 꽉 채운다 — 키우면 아래 탭 이름을 덮는다.
 		ci.draw_texture_rect(t, r, false)

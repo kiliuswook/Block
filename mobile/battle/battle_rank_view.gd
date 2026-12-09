@@ -105,6 +105,16 @@ func _min_games() -> int:
 	return int(data.get("min_games", Reward.RANK_MIN_GAMES))
 
 
+## 목록이 빌 때 가운데 글 (불러오는 중 · 실패 · 아무도 없음).
+func _empty_text() -> String:
+	match state:
+		"loading":
+			return tr("RANK_LOADING")
+		"fail":
+			return tr("BATTLE_RANK_FAIL")
+	return tr("BATTLE_RANK_EMPTY").format({"n": _min_games()})
+
+
 func _rebuild() -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
@@ -114,13 +124,7 @@ func _rebuild() -> void:
 	_mine.queue_redraw()
 	var rows := _rows()
 	_empty.visible = state != "ok" or rows.is_empty()
-	match state:
-		"loading":
-			_empty.text = tr("RANK_LOADING")
-		"fail":
-			_empty.text = tr("BATTLE_RANK_FAIL")
-		_:
-			_empty.text = tr("BATTLE_RANK_EMPTY").format({"n": _min_games()})
+	_empty.text = _empty_text()
 	if _empty.visible:
 		return
 	var my_rank := int(_me().get("rank", 0))
@@ -211,6 +215,16 @@ func _prize(ci: Control, right: float, mid_y: float, rank: int, fs: int) -> floa
 	return right - x
 
 
+## 줄의 값 (트로피). 협동 순위(coop_rank_view.gd)는 층수를 돌려준다.
+func _row_value(e: Dictionary) -> int:
+	return int(e.get("trophy", 0))
+
+
+## 그 순위에 주간 보상 줄을 그리나 (협동 순위는 보상이 없다).
+func _has_prize(rank: int) -> bool:
+	return rank <= Reward.RANK_TOP
+
+
 ## 순위 한 줄 — 순위 · 얼굴 · 이름 · (트로피 / 그 순위의 주간 보상). 누르면 프로필.
 func _make_row(e: Dictionary, mine: bool) -> Control:
 	var row := Control.new()
@@ -237,9 +251,9 @@ func _make_row(e: Dictionary, mine: bool) -> Control:
 		_rank_no(row, Vector2(46.0, ROW_H / 2.0), rank)
 		_face(row, Rect2(94.0, (ROW_H - 60.0) / 2.0, 60.0, 60.0), cat)
 		var right := rw - 18.0
-		var has_prize := rank <= Reward.RANK_TOP
+		var has_prize := _has_prize(rank)
 		var col_w := _trophy(row, right, 38.0 if has_prize else ROW_H / 2.0 + 10.0,
-				int(e.get("trophy", 0)), 26)
+				_row_value(e), 26)
 		if has_prize:
 			col_w = maxf(col_w, _prize(row, right, 60.0, rank, 18))
 		var room := rw - 172.0 - col_w - 24.0

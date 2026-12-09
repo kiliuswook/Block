@@ -91,6 +91,10 @@ Supabase 프로젝트 `cattris` 연결, 모바일 웹판(m/)에서 구글 계정
 
 - [x] (2026-12-08 Claude 가 실행 — rank_board_fn 1, 이름 채운 10/22명) 운영 Supabase `cattris` SQL Editor 에서 `server/supabase/ops/battle_rank_board.sql` 한 번 실행 (순위 함수 `battle_rank_board` · 대기열에 이름 저장 · 이미 친 사람 이름 채우기). 끝의 확인 쿼리에 `rank_board_fn` 1 이 나오면 끝 — [systems/battle.md](systems/battle.md) 11절
 
+## 협동 랭킹 서버 (2026-12-09)
+
+- [ ] 운영 Supabase(cattris) SQL Editor 에서 `server/supabase/ops/coop_rank.sql` 실행 — 협동 탭 `이번 주 순위`·`순위` 팝업이 이것으로 돈다(`docs/systems/coop.md` 8절). 원더가 말하면 Claude 가 대신 실행해도 된다.
+
 ## 참고 — 이건 내가 한다 (사용자 작업 아님)
 
 - 위 값들을 받아 `project.godot`(`cattris/steam/app_id`, `cattris/cloud/url`, `cattris/cloud/anon_key`)에 넣고 검증

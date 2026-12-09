@@ -467,7 +467,7 @@ func _leave(lobby: bool) -> void:
 	if online != null:
 		online.leave()
 	var tm: GDScript = load(TITLE_MOBILE)
-	tm.call("set_return_tab", 3)  # 로비를 대전 탭으로 연다
+	tm.call("set_return_kind", "battle")  # 로비를 대전 탭으로 연다
 	if lobby:
 		get_tree().change_scene_to_file("res://core/scenes/boot.tscn")
 

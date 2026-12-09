@@ -2,9 +2,9 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-09 (1단계: 오프라인 판 — 나 + AI 동료 3명 · 로비 입구 4절) |
+| 최종 수정일 | 2026-12-09 (1단계: 오프라인 판 — 나 + AI 동료 3명 · 로비 `협동` 탭 진입 화면 4절 · 협동 랭킹 8절) |
 | 게임 버전 | 0.1.0 |
-| 상태 | **1단계 끝(로컬 커밋, 푸시 전)**. 로비 입구: 플레이 탭 `냥이 협동` 카드 → 안내 창(4절, 2026-12-09). 온라인(2단계)은 설계만(6절) |
+| 상태 | **1단계 끝**. 로비 입구: 아래 탭 `협동` → 협동 진입 화면(4절, 2026-12-09 탭 개편). 협동 랭킹(8절)은 서버 SQL 실행 대기. 온라인(2단계)은 설계만(6절) |
 | 플랫폼 | 모바일 세로만. PC(가로)에는 없다 |
 | 코드 | `mobile/coop/` (전부 class_name 없음 — preload) |
 | 회귀 테스트 | `res://tests/test_coop.tscn` → `ALL TESTS PASSED` (7절) |
@@ -55,18 +55,16 @@ AI 동료 셋(1단계)의 실험값: 20~30층, 50~80초 (`test_coop.tscn --runs=
 
 ## 4. 들어가는 길 (2026-12-09)
 
-**플레이 탭 → `냥이 협동` 카드 → 협동 안내 창 → `같이 오르기 시작`.**
+**아래 탭 `협동` → 협동 진입 화면 → `같이 오르기 시작`** (2026-12-09 원더 "대전, 협동은 각 멀티플레이 진입 화면으로 꾸며줘"). 같은 날 오전의 플레이 탭 `냥이 협동` 카드 → 안내 창(`coop_pop.gd`) 흐름은 탭 개편으로 없앴다 — 안내 창의 내용이 진입 화면으로 옮겨 왔고 `coop_pop.gd` 는 파일만 남아 있다.
 
-- **플레이 탭 카드** (`mobile/ui/title_mobile.gd` `_make_coop_card()`/`_draw_coop_face()`): 무대 냥이 아래, `냥이 대전` 카드 **위**에 같은 크기로 선다(`PLAY_CARDS` = 2). 주황(`COOP_ORANGE` #ffa52e / 두께 #d1740a — 초록 대전과 한눈에 갈린다). 왼쪽 `냥이 협동`(흰 글자 + 진한 테) · 그 아래 팀 그림 + `최고 n층 · 오늘 보상 n/5`, 오른쪽 ▶ 단추(`art_play.png`). 배치 규칙은 [lobby.md](lobby.md) 플레이 탭 표.
-- **협동 안내 창** (`mobile/coop/coop_pop.gd`, BM 팝업 껍데기 `bm_popup.gd` — 딤 · 흰 카드 900×1380 · ✕/바깥/뒤로 = 닫기): 위에서 아래로
-  1. 그림 `coop_hero.png`(블록 위에서 서로 끌어 올리는 냥이 넷)
-  2. `최고 기록 n층 · 오늘 남은 보상 n/5`
-  3. 규칙 세 줄 — 팀 그림 `4마리가 한 우물에서` / 천사 냥이 `쓰러져도 8초 뒤 부활 (2초 무적)` / 유령 냥이 `모두 쓰러지면 끝`
-  4. 팀 보상 판 — 보상 그림 · `1층마다 코인 3` · 30/60/100/150층 캔 칸(내 최고 기록이 닿은 칸은 노랗게) · `보상은 하루 5판까지 · 경험치는 매 판`(다 받았으면 주황 글씨로 바뀐다)
-  5. 초록 `같이 오르기 시작` → `coop_main.tscn` 으로 바로 간다(1단계는 매칭 없이 나 + AI 셋)
-  값은 전부 `coop_rules.gd` 상수에서 읽는다.
-- 대전 탭(`battle_lobby.gd`)은 그대로다 — 협동은 플레이 탭에서만 들어간다.
-- 판이 끝나 `타이틀로` 하면 로비 플레이 탭으로 돌아온다.
+- **협동 진입 화면** (`mobile/coop/coop_lobby.gd`, 960×1660 — 화면이 낮으면 통째로 줄여 두 바 사이 가운데): 위에서 아래로
+  1. 그림 `coop_hero.png` · 제목 `냥이 협동`, 제목 왼쪽에 노란 `순위` 버튼(대전 탭과 같은 자리)
+  2. **내 기록 카드** — 팀 그림 · `우리 팀 최고 기록` n층(`CoopRules.best()`) · 오른쪽 상자에 `이번 주 순위` n위(서버, 없으면 `-`) / `오늘 남은 보상` n/5
+  3. 주황 `같이 오르기 시작` → `coop_main.tscn` 으로 바로 간다(1단계는 매칭 없이 나 + AI 셋, `title_mobile._start_coop()`)
+  4. 규칙 카드 세 줄 — 팀 그림 `4마리가 한 우물에서` / 천사 냥이 `쓰러져도 8초 뒤 부활 (2초 무적)` / 유령 냥이 `모두 쓰러지면 끝`
+  5. 팀 보상 판 — 보상 그림 · `1층마다 코인 3` · 30/60/100/150층 캔 칸(내 최고 기록이 닿은 칸은 노랗게) · `보상은 하루 5판까지 · 경험치는 매 판`
+  값은 전부 `coop_rules.gd` 상수에서 읽는다. 배치 규칙은 [lobby.md](lobby.md) 11절.
+- 판이 끝나 `타이틀로` 하면 로비 **협동 탭**으로 돌아온다.
 - 2단계(온라인)에서는 `같이 오르기 시작`이 매칭 대기 화면을 열게 바꾼다.
 
 **그림** (힉스필드 `gpt_image_2_5` · 1:1 · medium · 참고 그림 냥이 4장 media id c1b617a3-a09b-495a-81b1-30c0a25c0ee1, 공통 꼬리는 [lobby.md](lobby.md) 9.1절과 같다). 4장 × 0.5 = **2크레딧** (생성 전 잔량 760.03). 원본·자르기 스크립트 `E:\WonderWheel\Games\CatTris\art_src\coop_hf_20261209\`(`*_raw.png`, `cut.py` — 흰 배경을 테두리에서부터 지우고 4% 여백 정사각, 저장소 밖). 넣은 뒤 `--import` → `tools/image_budget.py` → `--import`.
@@ -80,7 +78,7 @@ AI 동료 셋(1단계)의 실험값: 20~30층, 50~80초 (`test_coop.tscn --runs=
 
 프롬프트 앞부분: 오르기 `four square cats from the reference standing together on top of a small stack of colorful tetris blocks … the orange striped square cat reaching down … to pull up the cream square cat` · 팀 `four square cats … hugging shoulder to shoulder … paws raised together in a high-five` · 부활 `one cream square cat … golden halo ring … two tiny white angel wings` · 보상 `a red cat-food tin can with a fish label … three gold coins each stamped with a cat paw print`. 유령 냥이는 원래 있던 `ghost_cat.png`.
 
-캡처: `res://tests/mobile_shots.tscn -- --sizes=1080x1920,1080x2400 --only=menu,coop_pop` → `.tmp_shots/mobile/menu@*.png`(플레이 탭 두 카드) · `coop_pop@*.png`(안내 창). 회귀: `res://tests/test_mobile_layout.tscn`의 `coop card above battle`.
+캡처: `res://tests/title_menu_shots.tscn` → `.tmp_shots/title_menu/coop_<가로>x<세로>.png`, `res://tests/mobile_shots.tscn -- --sizes=1080x1920 --only=coop` → `.tmp_shots/mobile/coop@*.png`. 회귀: `res://tests/test_mobile_layout.tscn`의 `coop page between the bars` · `coop start / rank apart`.
 
 ## 5. 구조 (1단계)
 
@@ -92,7 +90,9 @@ AI 동료 셋(1단계)의 실험값: 20~30층, 50~80초 (`test_coop.tscn --runs=
 | `coop_cat.gd` (extends `player.gd`) | 자리·이름·내 냥이인지·AI인지, 무적, 이름표. AI 동료의 머리(`_brain`) |
 | `coop_hud.gd` | 팀 줄 · 카운트다운 · 부활 대기 안내 |
 | `coop_rules.gd` | 수치·보상·하루 판 수·기록·오프라인 자리 구성 |
-| `coop_pop.gd` | 로비에서 여는 협동 안내 창 (4절) |
+| `coop_lobby.gd` | 로비 `협동` 탭 진입 화면 (4절) |
+| `coop_server.gd` · `coop_rank_view.gd` | 협동 랭킹 서버 호출 · 순위 팝업 (8절) |
+| `coop_pop.gd` | 예전 협동 안내 창 — 2026-12-09 탭 개편 뒤로는 열지 않는다 |
 
 `core/scripts/player.gd`는 입력·소리를 함수 넷(`_pressed`·`_just`·`_axis`·`_sfx`)으로 감쌌다 — AI 동료와 (2단계의) 원격 냥이가 이걸 덮어 입력을 넣는다. 혼자 판의 동작은 그대로다.
 
@@ -106,7 +106,7 @@ AI 동료 셋(1단계)의 실험값: 20~30층, 50~80초 (`test_coop.tscn --runs=
 - **냥이 위치는 각자 자기 것이 정답**이다(내 화면에서 바로 반응해야 해서). 쓰러짐도 자기가 판정해 알린다. 남의 냥이는 받은 위치를 부드럽게 따라간다(`coop_cat`의 입력 함수를 덮어 받은 값으로 움직인다).
 - **방장이 나가면** 다음 자리가 받아 둔 판 상태로 이어서 방장이 된다(대전의 방장 이어받기와 같은 순서). 나간 사람 자리는 AI 동료가 이어받는다.
 - 매칭: 협동 큐(SQL 함수·테이블)를 대전과 따로 만든다. **운영 Supabase 에 실행하는 것은 원더가 말할 때만.** 20초 안에 4명이 안 차면 빈자리는 AI.
-- 보상·기록은 각자 로컬에서 정산(대전처럼 과반 결과를 서버에 올리지는 않는다 — 협동은 다른 사람 몫을 빼앗지 않는다). 협동 랭킹 보드는 3단계.
+- 보상·기록은 각자 로컬에서 정산(대전처럼 과반 결과를 서버에 올리지는 않는다 — 협동은 다른 사람 몫을 빼앗지 않는다). 협동 랭킹 보드는 1단계에서 먼저 만들었다(8절).
 
 ## 7. 점검
 
@@ -117,3 +117,19 @@ godot --headless --fixed-fps 60 --path . res://tests/test_coop.tscn -- [--runs=3
 - 규칙: 보상 구간, 하루 보상 판 수, 4자리 구성
 - 판(내 냥이도 AI로 돌린다): 냥이 4마리 · 끝까지 가서 살아 있는 냥이 0 · 쓰러짐 4번 이상 · 부활 간격 약 8초 · 층수 > 0 · 결과창이 뜸
 - `--trace`: 쓰러짐마다 원인·위치를 찍는다. 시험 실행은 서버가 꺼진다(`platform/dev_run.gd`)
+
+## 8. 협동 랭킹 (2026-12-09)
+
+원더 "각 모드별로 랭킹을 관리해줘" → 대전 순위와 따로 협동 순위를 둔다. **순위 기준·보상은 Claude 제안(원더 확인 전)**.
+
+| 항목 | 값 ⚠ |
+|---|---|
+| 기준 | **이번 주 팀 최고 층수**(판이 끝날 때 `board.best_height`). 같은 층이면 먼저 올린 사람이 위 |
+| 주 | 대전·주간 랭킹과 같은 주(월요일 0시 KST, `week_id()`) — 주가 바뀌면 새 보드 |
+| 보상 | 없음 — 협동은 판마다 팀 보상(2절)이 이미 있다. 넣는다면 `settle_week` 와 따로 함수를 만든다 |
+| 보기 | 협동 탭 `순위` → 상위 10 + 내 위아래 10, 줄을 누르면 프로필 |
+| 올리기 | `coop_main._finish_coop()` 이 `CoopServer.submit(floors)`(서버가 꺼져 있으면 아무것도 안 한다) |
+
+- 서버: `server/supabase/ops/coop_rank.sql` — 표 `coop_scores`(user_id, week_id, floors, runs, name, cat, updated_at; RLS 켜고 정책 없음 = 함수로만) + 함수 `coop_submit(p_floors, p_name, p_cat)`(이번 주 최고만 남기고 판 수 +1) · `coop_rank_board(p_top, p_near)`(이번 주 순위 jsonb). 같은 내용이 `server/supabase/schema.sql` 끝에도 있다. 혼자 판 `scores` 표는 모드 검사(`endless`·`classic`)와 주간 정산(골드·캔)이 묶여 있어 쓰지 않았다.
+- **운영 Supabase 에는 아직 실행하지 않았다** — 원더가 말하면 SQL Editor 에서 `coop_rank.sql` 을 돌린다. 실행 전에는 협동 탭 `이번 주 순위`가 `-`, 순위 팝업은 "순위를 불러오지 못했다"로 뜬다.
+- 클라: `mobile/coop/coop_server.gd`(`submit` · `rank_board`), `mobile/coop/coop_rank_view.gd`(대전 순위 팝업 `battle_rank_view.gd` 를 이어받아 값 칸을 층수로, 상 표시 없음). 문구 `COOP_RANK_*` · `COOP_LOBBY_*`.

@@ -113,7 +113,7 @@ func _run_all() -> void:
 			GameState.record_height(87)
 			GameState.record_weekly("endless", 87)
 			i._dismiss_splash()
-			i._on_lobby_page(i.TAB_PLAY))
+			i._on_lobby_page(i.TAB_BATTLE))
 	await _shot(T, "modes", func(i: Node) -> void: i._open_modes())
 	await _shot(T, "chars", func(i: Node) -> void: i._open_chars())
 	await _shot(T, "char_locked", func(i: Node) -> void: _view_cat(i, "baker"))
@@ -129,9 +129,12 @@ func _run_all() -> void:
 	await _shot(T, "battle", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_BATTLE, false))
-	await _shot(T, "coop_pop", func(i: Node) -> void:
+	await _shot(T, "coop", func(i: Node) -> void:
 			i._dismiss_splash()
-			i._open_coop())
+			i._lobby_goto(i.TAB_COOP, false))
+	await _shot(T, "items", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_ITEMS, false))
 	# 상점 탭 — 위 · 가운데 · 끝까지 내린 자리 (2026-12-05 카드 겹침 점검)
 	for k in 3:
 		await _shot(T, "shop%d" % k, func(i: Node) -> void:

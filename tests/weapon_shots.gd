@@ -175,9 +175,12 @@ func _title() -> void:
 	if t.get("_splash"):
 		t._set_splash(false)
 	await _secs(0.3)
-	_check(t._wpn_btn != null and t._wpn_btn.is_visible_in_tree(), "lobby: weapon pill on play tab")
-	_shot("title_play")
-	t._open_wpn()
+	# 2026-12-09 무기는 로비 `아이템` 탭 (관리 | 뽑기 갈래) — 예전 플레이 탭 알약은 없다.
+	t._lobby_goto(t.TAB_ITEMS, false)
+	await _secs(0.3)
+	_check(t._wpn != null and t._wpn.is_visible_in_tree(), "lobby: items tab shows the weapon page")
+	_shot("title_items")
+	t._item_sub.picked.emit(1)
 	await _secs(0.3)
 	_shot("panel")
 	t._wpn._pull(10)

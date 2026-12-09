@@ -185,7 +185,7 @@ func _test_title_resize() -> void:
 
 
 ## 세로 로비 (2026-12-03, docs/systems/lobby.md): 위 고정 바(프로필 · 재화 · 톱니) + 아래 탭 바
-## (상점 · 캐릭터 · 플레이 · 뽑기) + 가운데 네 페이지. 화면비·안전 여백마다 바와 페이지가 겹치지 않고,
+## (상점 · 대전 · 협동 · 캐릭터 · 아이템, 2026-12-09) + 가운데 다섯 페이지. 화면비·안전 여백마다 바와 페이지가 겹치지 않고,
 ## 탭을 누르면 그 페이지로, 가로로 끌면 이웃 페이지로, 세로로 끌면 목록만 움직인다.
 func _test_title_menu() -> void:
 	# 스플래시는 앱을 켜고 처음 타이틀에서만 — 판을 마치고 돌아오면(씬을 다시 열면) 바로 플레이 탭.
@@ -199,8 +199,8 @@ func _test_title_menu() -> void:
 		if k == 0:
 			_check("first title shows the splash", s._splash)
 		else:
-			_check("title after a game skips the splash, play tab",
-					not s._splash and s._pager.page == s.TAB_PLAY and s._tabs.visible)
+			_check("title after a game skips the splash, battle tab",
+					not s._splash and s._pager.page == s.TAB_HOME and s._tabs.visible)
 		s.queue_free()
 		await _frames(2)
 	for safe: Vector2 in [Vector2.ZERO, Vector2(110.0, 60.0)]:
@@ -215,7 +215,7 @@ func _test_title_menu() -> void:
 			var top_r: Rect2 = t._topbar.get_global_rect()
 			var tab_r: Rect2 = t._tabs.get_global_rect()
 			var body := Rect2(0.0, top_r.end.y, vp.x, tab_r.position.y - top_r.end.y)
-			_check(tag + ": play tab first", t._pager.page == t.TAB_PLAY)
+			_check(tag + ": battle tab first", t._pager.page == t.TAB_BATTLE and t.TAB_HOME == t.TAB_BATTLE)
 			_check(tag + ": top bar under the notch", is_equal_approx(top_r.position.y, 0.0)
 					and top_r.end.y >= safe.x + 150.0)
 			_check(tag + ": tab bar on the bottom edge", is_equal_approx(tab_r.end.y, vp.y)
@@ -229,31 +229,37 @@ func _test_title_menu() -> void:
 				_check("%s: %s in the top bar" % [tag, k], top_r.encloses(r) and area.encloses(r))
 			_check(tag + ": wallet / gear apart", not head.wallet.intersects(head.gear))
 			_check(tag + ": card / wallet apart", not head.card.intersects(head.wallet))
-			# 플레이 페이지.
-			var labels: Array[String] = []
-			for c in t._pager.slots[t.TAB_PLAY].get_children():
-				if c is Button and (c as Button).is_visible_in_tree() and (c as Button).text != "":
-					labels.append((c as Button).text)
-			_check(tag + ": no text buttons on the play page but DEV (%s)" % str(labels),
-					labels == [] or labels == ["DEV"])
-			var play := {"play": t._play_btn.get_global_rect(), "seat": t._seat_btn.get_global_rect(),
-					"achv": t._achv_btn.get_global_rect()}
-			var keys := play.keys()
-			for i in keys.size():
-				var r: Rect2 = play[keys[i]]
-				_check("%s: %s between the bars" % [tag, keys[i]], body.grow(1.0).encloses(r))
-				for j in range(i + 1, keys.size()):
-					_check("%s: %s / %s apart" % [tag, keys[i], keys[j]],
-							not r.intersects(play[keys[j]]))
-			_check(tag + ": seat button wraps the cat", play.seat.has_point(t._cat_anchor))
-			# 플레이 탭 카드는 [냥이 대전] 하나 — 스테이지·무한 카드와 랭킹 바는 없다 (2026-12-09).
-			_check(tag + ": play card is the battle card", t._play_btn.name == "PlayBattle")
-			# 위에 [냥이 협동] 카드 (2026-12-09) — 대전 카드 위, 겹치지 않게.
-			_check(tag + ": coop card above battle", t._coop_btn != null and t._coop_btn.name == "PlayCoop"
-					and t._coop_btn.get_global_rect().end.y <= t._play_btn.get_global_rect().position.y)
-			_check(tag + ": cat smaller than the card", t._cat_size < play.play.size.y * 1.4)
-			_check(tag + ": no solo mode cards", t._pager.slots[t.TAB_PLAY].find_child("ModeStage", true, false) == null
-					and t._pager.slots[t.TAB_PLAY].find_child("ModeEndless", true, false) == null)
+			# 대전 페이지 — 업적 알약은 왼쪽 위, 대전 본문과 겹치지 않는다. 플레이 탭·무대 냥이는 없다 (2026-12-09).
+			_check(tag + ": tab kinds", t.TAB_KINDS == ["shop", "battle", "coop", "chars", "items"])
+			var ach: Rect2 = t._achv_btn.get_global_rect()
+			_check(tag + ": achv pill between the bars", t._achv_btn.is_visible_in_tree()
+					and body.grow(1.0).encloses(ach))
+			_check(tag + ": stage cat retired", not t._stage_cat.is_visible_in_tree()
+					and not t._seat_btn.is_visible_in_tree())
+			_check(tag + ": no play cards", t.find_child("PlayBattle", true, false) == null
+					and t.find_child("PlayCoop", true, false) == null)
+			t._lobby_goto(t.TAB_COOP, false)
+			await _frames(3)
+			var cp: Rect2 = t._coop.content_rect()
+			_check(tag + ": coop page between the bars (%s)" % cp, body.grow(1.0).encloses(cp)
+					and cp.size.x <= vp.x)
+			_check(tag + ": coop start / rank apart", not t._coop.start_btn.get_global_rect().intersects(
+					t._coop.rank_btn.get_global_rect()))
+			t._lobby_goto(t.TAB_ITEMS, false)
+			await _frames(3)
+			var sub_r: Rect2 = t._item_sub.get_global_rect()
+			_check(tag + ": item sub tabs between the bars", body.grow(1.0).encloses(sub_r))
+			for k in 2:
+				t._item_sub.picked.emit(k)
+				await _frames(2)
+				var shown := Rect2()
+				for c in t._wpn.get_children():
+					if c is Control and (c as Control).is_visible_in_tree() and c != t._wpn._result:
+						var cr := (c as Control).get_global_rect()
+						shown = cr if shown.size == Vector2.ZERO else shown.merge(cr)
+				_check("%s: items sub %d under its tabs (%s)" % [tag, k, shown],
+						shown.position.y >= sub_r.end.y and shown.end.y <= body.end.y + 1.0)
+			t._item_sub.picked.emit(0)
 			# 다른 페이지 본문도 두 바 사이에.
 			t._lobby_goto(t.TAB_SHOP, false)
 			await _frames(3)
@@ -265,20 +271,27 @@ func _test_title_menu() -> void:
 			var ch: Rect2 = t._char_body.get_global_rect()
 			_check(tag + ": character tab row hidden", not t._char_tabs[0].is_visible_in_tree())
 			_check(tag + ": character page between the bars (%s)" % ch, body.grow(1.0).encloses(ch))
+			var csub: Rect2 = t._char_sub.get_global_rect()
+			_check(tag + ": char sub tabs above the page", csub.end.y <= ch.position.y + 1.0
+					and body.grow(1.0).encloses(csub))
 			t._lobby_goto(t.TAB_BATTLE, false)
 			await _frames(3)
 			var bt: Rect2 = t._battle.content_rect()
 			_check(tag + ": battle page between the bars (%s)" % bt, body.grow(1.0).encloses(bt)
 					and bt.size.x <= vp.x)
-			t._lobby_goto(t.TAB_GACHA, false)
-			await _frames(3)
+			t._open_gacha()
+			await get_tree().create_timer(0.35).timeout
+			_check(tag + ": gacha is chars sub 1", t._pager.page == t.TAB_CHARS and t._gacha.is_visible_in_tree()
+					and not t._chars.is_visible_in_tree())
 			for c: Dictionary in t._gacha_cols:
 				var col: Control = c.col
 				if col.is_visible_in_tree():
 					var gr := col.get_global_rect()
 					for b: Button in t._gacha_tabs:
 						gr = gr.merge(b.get_global_rect())
-					_check(tag + ": gacha between the bars (%s)" % gr, body.grow(1.0).encloses(gr))
+					_check(tag + ": gacha between the bars (%s)" % gr, body.grow(1.0).encloses(gr)
+							and gr.position.y >= csub.end.y)
+			t._set_char_sub(0)
 			# 탭을 누르면 그 페이지로.
 			for i in t.TAB_KINDS.size():
 				var at: Vector2 = t._tabs.tab_rect(i).get_center() + tab_r.position
@@ -290,17 +303,18 @@ func _test_title_menu() -> void:
 						and absf(t._pager.position_pages() - i) < 0.01)
 				_check("%s: tab %d only its page drawn" % [tag, i],
 						t._pager.slots.filter(func(s: Control) -> bool: return s.visible).size() == 1)
-			# 가로로 끌면 이웃으로 (대전 → 플레이 → 대전).
-			t._lobby_goto(t.TAB_BATTLE, false)
+			# 가로로 끌면 이웃으로 (협동 → 대전 → 협동).
+			t._lobby_goto(t.TAB_COOP, false)
 			await _frames(3)
 			var mid := body.get_center()
 			await _mouse_drag(mid, Vector2(vp.x * 0.45, 0.0))
 			await get_tree().create_timer(0.35).timeout
-			_check(tag + ": swipe right goes to play", t._pager.page == t.TAB_PLAY)
-			_check(tag + ": swipe does not press play-page buttons", not t._modes.visible)
+			_check(tag + ": swipe right goes to battle", t._pager.page == t.TAB_BATTLE)
+			_check(tag + ": swipe does not press page buttons", not t._modes.visible
+					and (t._matching == null or not t._matching.visible))
 			await _mouse_drag(mid + Vector2(0.0, -80.0), Vector2(-vp.x * 0.45, 0.0))
 			await get_tree().create_timer(0.35).timeout
-			_check(tag + ": swipe left goes to battle", t._pager.page == t.TAB_BATTLE)
+			_check(tag + ": swipe left goes to coop", t._pager.page == t.TAB_COOP)
 			# 세로로 끌면 목록만 — 페이지는 그대로.
 			t._lobby_goto(t.TAB_SHOP, false)
 			await _frames(3)
@@ -311,23 +325,17 @@ func _test_title_menu() -> void:
 			_check(tag + ": vertical drag keeps the page", t._pager.page == t.TAB_SHOP)
 			# 알림 점.
 			_check(tag + ": badges", t.tab_badge("shop") == Bm.offered(Bm.DAILY_CAN)
-					and t.tab_badge("gacha") == Bm.free_gacha_ready()
-					and not t.tab_badge("play"))
-			# 뒤로: 플레이 탭이 아니면 플레이로, 플레이면 종료 확인.
+					and t.tab_badge("chars") == Bm.free_gacha_ready()
+					and not t.tab_badge("battle") and not t.tab_badge("items"))
+			# 뒤로: 대전 탭이 아니면 대전으로, 대전이면 종료 확인.
 			t._lobby_back()
 			await get_tree().create_timer(0.35).timeout
-			_check(tag + ": back goes to play", t._pager.page == t.TAB_PLAY)
+			_check(tag + ": back goes to battle", t._pager.page == t.TAB_HOME)
 			t._lobby_back()
 			await _frames(2)
-			_check(tag + ": back on play asks to quit", t._quit_pop.visible)
+			_check(tag + ": back on battle asks to quit", t._quit_pop.visible)
 			t._quit_pop.visible = false
-			# 냥이 = 캐릭터 탭 · 톱니 = 설정 (바는 숨는다) · 알약 = 업적.
-			await _tap(t._cat_anchor)
-			await get_tree().create_timer(0.35).timeout
-			_check(tag + ": tapping the cat opens characters", t._pager.page == t.TAB_CHARS
-					and t._pick_seat)
-			t._lobby_goto(t.TAB_PLAY, false)
-			await _frames(2)
+			# 톱니 = 설정 (바는 숨는다) · 알약 = 업적.
 			await _tap(t._gear_btn.get_global_rect().get_center())
 			_check(tag + ": gear opens settings", t._settings.visible and not t._tabs.visible)
 			t._settings.close()

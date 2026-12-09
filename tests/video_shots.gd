@@ -49,7 +49,7 @@ func _ready() -> void:
 			if iv != null:
 				iv.queue_free()
 			_t._set_splash(false)
-			_t._lobby_goto(_t.TAB_GACHA, false)
+			_t._open_gacha()
 			await _until(0.8)
 			var n := 10 if _case == "ten" else 1
 			_t._gacha_n[0] = n
