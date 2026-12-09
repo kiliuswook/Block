@@ -3,18 +3,19 @@ extends RefCounted
 ## 미니 판(mini_board.gd)·관전 화면은 이것만 읽고 그린다. AI(ai_player.gd)는 이 스트림을
 ## 만들어 내고, 네트워크 상대는 받은 메시지를 그대로 push() 한다 (docs/systems/battle.md 7절).
 ##
-## 메시지 (Dictionary, "k" = 종류). 좌표는 칸 단위, 줄은 escape_board 와 같다(바닥 = 20줄, 위로 음수).
-## 우물은 스테이지 모드의 닫힌 10×20(줄 0~19, 바닥 = 20) — 규칙 버전 3(2026-12-06)부터.
-## "f" 와 floors 는 이름만 남은 것으로, 지금은 "지운 줄 수"다 (4분이 지나면 이 수로 순위).
-##   {"k":"s", "x": 냥이 가운데 열(실수), "y": 냥이 발 줄(실수), "f": 지운 줄, "ph": 0 냥이 차례 · 1 블록 차례,
-##    "pt": 블록 종류 번호(-1 없음), "pr": 회전, "px": 열, "py": 줄}        — 초당 10번, 유실 허용
+## 메시지 (Dictionary, "k" = 종류). 좌표는 칸 단위, 줄은 escape_board 와 같다(출발 바닥 = 20줄, 위로 음수).
+## 우물은 무한의 계단(위로 열린 10칸 폭, 아래에서 용암) — 규칙 버전 4(2026-12-09)부터. "f" = 층수.
+##   {"k":"s", "x": 냥이 가운데 열(실수), "y": 냥이 발 줄(실수), "f": 층수, "lv": 용암 윗면 줄(실수),
+##    "ph": 0 냥이 차례 · 1 블록 차례, "pt": 블록 종류 번호(-1 없음), "pr": 회전, "px": 열, "py": 줄,
+##    "br": [막대 윗줄(실수), 상태 0 경고 · 1 떨어짐 · 2 걸림, 뚫린 열 비트] — 받은 방해 막대가 있을 때만}
+##                                                                        — 초당 10번, 유실 허용
 ##   {"k":"g", "a": [x, y, 종류, ...], "d": [x, y, ...]}                     — 격자 바뀜 (확실하게)
 ##   {"k":"place", "n": 몇 번째 블록, "t": 종류, "r": 회전, "x": 열, "y": 줄, "c": 지운 줄} — 블록이 박힘
 ##   {"k":"brk", "x": 열, "y": 줄}                                          — 머리 받기로 깨짐
-##   {"k":"atk", "to": 받는 사람 id, "n": 줄 수, "h": 구멍 열}                — 방해 줄 보냄
-##   {"k":"gin", "n": 줄 수}                                                — 방해 줄이 올라옴
-##   {"k":"die", "f": 지운 줄, "why": "crush"|"top"|"quit"}                     — 탈락
-## 종류 번호: 0~6 = Board.PIECES, 7 = 방해 줄.
+##   {"k":"atk", "to": "*", "n": 막대 수, "h": 0, "f": 층수, "y": 발 줄} — 방해 막대를 보냄 (보낸 사람 빼고 모두에게)
+##   {"k":"gin", "n": 1}                           — 받은 방해 막대 하나가 경고를 시작함
+##   {"k":"die", "f": 층수, "why": "lava"|"crush"|"bar"|"top"|"quit"}     — 탈락 (bar = 방해 막대에 깔림)
+## 종류 번호: 0~6 = Board.PIECES, 7 = 방해 줄(예전 규칙의 회색 줄 — 지금은 쓰지 않는다).
 
 signal pushed(e: Dictionary)
 
@@ -32,7 +33,9 @@ var is_me := false
 var grid := {}  # Vector2i -> 종류 번호
 var cat_pos := Vector2(5.0, 20.0)  # 그리는 자리 (x 가운데 열, y 발 줄)
 var cat_goal := Vector2(5.0, 20.0)
-var floors := 0  # 지운 줄 수 ("f") — 무한의 계단 시절 이름
+var floors := 0  # 층수 ("f")
+var lava := 23.0  # 용암 윗면 줄 ("lv", 출발 바닥 20 + 3)
+var bar: Array = []  # 받은 방해 막대 ("br") — [윗줄, 상태, 뚫린 열 비트], 없으면 빈 배열
 var phase := 0
 var piece := -1
 var piece_rot := 0
@@ -56,6 +59,8 @@ func push(e: Dictionary) -> void:
 				cat_pos = cat_goal
 				_fresh = false
 			floors = int(e.get("f", floors))
+			lava = float(e.get("lv", lava))
+			bar = Array(e.get("br", []))
 			phase = int(e.get("ph", 0))
 			piece = int(e.get("pt", -1))
 			piece_rot = int(e.get("pr", 0))
@@ -91,7 +96,12 @@ func tick(delta: float) -> void:
 	hit = maxf(hit - delta * 2.0, 0.0)
 
 
-## 냥이 둘레에서 가장 높은 블록 줄 (미니 판 카메라용).
+## 냥이 발에서 용암까지 (줄) — 작을수록 위험하다.
+func lava_gap() -> float:
+	return lava - cat_goal.y
+
+
+## 가장 높은 블록 줄.
 func top_row() -> int:
 	var top := 20
 	for c: Vector2i in grid:

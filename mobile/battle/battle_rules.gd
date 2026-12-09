@@ -5,15 +5,33 @@ extends RefCounted
 const PLAYERS := 4
 ## 판 규칙 버전 — 판 규칙(층수 셈 등)이 바뀌면 올린다. 연결되면 서로 "hi" 로 확인하고,
 ## 다른 버전과는 판을 하지 않는다(battle_online). 1 = 2026-12-05 첫 운영, 2 = 줄 지우기 = 층 오르기,
-## 3 = 2026-12-06 스테이지 우물(닫힌 10×20 · 방해 줄은 바닥에서 밀어 올림 · 스트림 "f" = 지운 줄 수).
-const PROTO := 3
+## 3 = 2026-12-06 스테이지 우물(닫힌 10×20 · 방해 줄은 바닥에서 밀어 올림 · 스트림 "f" = 지운 줄 수),
+## 4 = 2026-12-09 무한의 계단 우물(용암 · "f" = 층수),
+## 5 = 2026-12-09 방해 = 뿌요뿌요식 방해 막대(층을 오르면 다른 모든 사람에게 가로 한 줄 막대가 떨어진다).
+const PROTO := 5
 const TIME_LIMIT := INF  # 시간 제한 없음 — 한 명이 남을 때까지 (2026-12-06 원더)
 const COUNTDOWN := 3.0  # 판을 열고 3·2·1
 
-## 지운 줄 수 → 보내는 방해 줄 — 지운 만큼 그대로 ("1줄부터 공격", 원더 결정 2026-12-05).
-## 받을 줄이 있으면 먼저 그만큼 지우고 남는 만큼 보낸다(offset).
-const SEND := [0, 1, 2, 3, 4]
-const RISE_MAX := 8  # 한 번에 올라오는 최대 줄 수 (나머지는 다음 블록 차례)
+## --- 방해: 뿌요뿌요식 방해 막대 (2026-12-09 원더) ---
+## 방해 이벤트가 나면 **다른 모든 사람에게** 우물 폭을 꽉 채운 가로 한 줄 막대가 하늘에서 떨어진다.
+## 막대는 가장 높이 솟은 블록에 걸려 멈추고 잠깐 뒤 부서져 없어진다(격자에 남지 않는다 — 줄 지우기도 없다).
+## 떨어지는 막대에 냥이가 맞으면 깔려 탈락. 살아남는 법: 숨기(나보다 높은 블록이 어딘가 있으면 막대는 거기 걸린다 —
+## 꼭대기에서 내려오거나 처마 밑으로) · 무기 스킬로 막대를 쳐서 그 칸을 뚫기(뚫린 칸 아래는 안전).
+## 아래 값은 원더 결정("줄 지우기는 방해 이벤트가 아니다") 밖은 Claude 가 잡은 제안값 (battle.md 2절).
+## 방해 이벤트 = 층 오르기 — ATK_FLOORS 층마다 막대 CLIMB_SEND 개 (줄로 얻은 층도 센다).
+const ATK_FLOORS := 5
+const CLIMB_SEND := 1
+## 받을 막대가 있으면 내 방해 이벤트가 먼저 그만큼 지운다 (뿌요뿌요의 상쇄), 남는 것만 보낸다.
+const BAR_WARN := 2.0  # 막대가 떨어지기 전 경고 (초) — 화면 맨 위에 빨간 띠가 깜빡인다
+const BAR_SPEED := 9.0  # 떨어지는 속도 (칸/초)
+const BAR_HOLD := 0.45  # 걸린 뒤 부서져 사라질 때까지 (초)
+const BAR_GAP := 1.0  # 받을 막대가 여럿이면 이 간격으로 하나씩 (초)
+## 용암 속도의 바닥 — 층수가 낮아도 판 시간 1초마다 이만큼 층을 오른 것처럼 빨라진다
+## (낮은 곳에 머물러 판을 끌지 못하게). 혼자 하는 무한의 계단 곡선(LAVA_CURVE_M)을 그대로 쓴다.
+const TIME_FLOORS := 0.2
+## 대전 용암은 혼자 하는 곡선의 이 비율 — 블록이 무작위로 떨어지는 판(no_spin)이라 혼자 판보다 느리게
+## 출발한다 (AI 판 시뮬레이션으로 잡은 제안값, battle.md 2절).
+const LAVA_RATE := 0.6
 
 ## 트로피
 const TROPHY_START := 1000
@@ -37,18 +55,25 @@ const MATCH_AI_AFTER := 20.0
 const MATCH_FAKE_TIME := 2.4  # 오프라인: 빈자리를 AI로 채우는 연출 시간
 
 
-## 지운 줄 n → 보낼 줄.
-static func lines_to_send(cleared: int) -> int:
-	return int(SEND[clampi(cleared, 0, SEND.size() - 1)])
-
-
-## 상쇄: 받을 줄 pending 이 있을 때 cleared 줄을 지웠다. [남는 대기 줄, 보낼 줄]
-static func offset(pending: int, cleared: int) -> Array:
-	if cleared <= 0:
+## 상쇄 (개수로): 보낼 send 개로 받을 막대 pending 을 먼저 지운다. [남는 대기, 보낼 개수]
+static func offset_rows(pending: int, send: int) -> Array:
+	if send <= 0:
 		return [pending, 0]
-	var send := lines_to_send(cleared)
 	var cut := mini(pending, send)
 	return [pending - cut, send - cut]
+
+
+## 층수 from → to 로 올랐을 때 보낼 막대 수 (ATK_FLOORS 층마다 CLIMB_SEND).
+static func climb_send(from_floors: int, to_floors: int) -> int:
+	var a := maxi(from_floors, 0) / ATK_FLOORS
+	var b := maxi(to_floors, 0) / ATK_FLOORS
+	return maxi(b - a, 0) * CLIMB_SEND
+
+
+## 대전 용암 속도 (px/초) — 혼자 하는 무한의 계단 곡선을 max(층수, 판 시간 × TIME_FLOORS) 로 읽는다.
+static func lava_speed(floors: int, clock: float) -> float:
+	var f := maxi(floors, int(clock * TIME_FLOORS))
+	return EscapeBoard.lava_curve_speed(EscapeBoard.LAVA_CURVE_M, f) * LAVA_RATE
 
 
 static func tier_index(trophy: int) -> int:

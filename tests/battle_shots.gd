@@ -82,6 +82,27 @@ func _run_all() -> void:
 		i.battle.pending[0].append([3, 6])
 		i.battle.feeds[2].flash = 1.0, 30)
 	_battle_meta()
+	# 뿌요뿌요식 방해 막대 (2026-12-09): 경고 — 우물 맨 위 막대가 붉게 깜빡이고, 상대 미니 판에도 보인다
+	await _shot(B, "battle_bar_warn", func(i: Node) -> void:
+		await get_tree().process_frame
+		_skip_ahead(i, 20.0)
+		i.battle.pending[0].append([1, 0])
+		for k in range(1, 4):
+			i.battle.pending[k].append([1, 0])
+		for k in 30:
+			for a in range(1, 4):
+				i.battle.ais[a].tick(1.0 / 30.0), 24)
+	_battle_meta()
+	# 떨어지는 막대 — 냥이 머리 위 칸을 스킬로 뚫어 그 구멍으로 빠진다
+	await _shot(B, "battle_bar_fall", func(i: Node) -> void:
+		await get_tree().process_frame
+		_skip_ahead(i, 20.0)
+		var b: Node = i.board
+		var col := int(floor(b.player.position.x / b.CELL))
+		var feet := int(round((b.player.position.y + 24.0) / b.CELL))
+		b.bar = {"y": float(feet - 4) - 0.4, "s": 1, "t": 0.0, "holes": {col: true}}
+		b.garbage_got = 1, 2)
+	_battle_meta()
 	# 블록 차례 남은 시간 = 우물 테두리 게이지 + 마지막 3초 큰 숫자 (2026-12-06)
 	await _shot(B, "battle_timer", func(i: Node) -> void:
 		await get_tree().process_frame

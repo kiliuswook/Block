@@ -430,15 +430,13 @@ func _on_feed_msg(from_seat: int, e: Dictionary) -> void:
 	f.push(e)
 	_applying = false
 	match k:
-		"atk":
-			var to := _index_of(str(e.get("to", "")))
+		"atk":  # 방해 막대 — 보낸 사람 빼고 살아 있는 모두에게 (to "*", 2026-12-09)
 			var n := int(e.get("n", 0))
-			var hole := int(e.get("h", 0))
-			if to == 0:
-				battle.pending[0].append([n, hole])
-			elif to > 0 and battle.feeds[to].is_ai and is_host():
-				battle.pending[to].append([n, hole])
-			if to >= 0:
+			for to in battle.feeds.size():
+				if to == i or not battle.feeds[to].alive:
+					continue
+				if to == 0 or (battle.feeds[to].is_ai and is_host()):
+					battle.pending[to].append([n, 0])
 				battle.garbage_sent.emit(i, to, n)
 		"die":
 			battle.report_death(i)

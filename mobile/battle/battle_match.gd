@@ -1,5 +1,8 @@
 extends Node
-## 대전 한 판의 진행 — 4분 시계, 방해 줄 보내기(상쇄 · 대상 고르기 · 구멍 열), 탈락 순위, 끝내기.
+## 대전 한 판의 진행 — 판 시계, 공격 보내기(상쇄 · 대상 고르기), 탈락 순위, 끝내기.
+## 방해 = 뿌요뿌요식 방해 막대 (무한의 계단 우물, 2026-12-09 원더): 층을 오르면(ATK_FLOORS 층마다)
+## 다른 **모든** 살아 있는 사람에게 막대가 간다. 받을 막대가 있으면 상쇄가 먼저다. 줄 지우기는 방해가 아니다.
+## 대기열 묶음 [개수, 구멍 열] 의 "구멍 열"은 메시지 모양을 그대로 두려고 남긴 값이다(쓰지 않는다).
 ## 참가자 넷은 모두 상대 판 스트림(board_feed.gd)으로 본다: 0번은 내 판(battle_board 의 stream),
 ## 나머지는 AI(ai_player.gd) — 나중에 네트워크 상대는 net 이 받은 메시지를 그 feed 에 넣는다.
 ## docs/systems/battle.md 3·4절. class_name 없음 — preload.
@@ -14,7 +17,7 @@ signal finished()
 
 var feeds: Array = []  # Feed — 0 = 나
 var ais: Array = []  # 같은 순서, 사람 자리는 null
-var pending: Array = []  # 자리마다 [[줄 수, 구멍 열], ...] — 아직 안 올라온 방해 줄
+var pending: Array = []  # 자리마다 [[개수, 구멍 열], ...] — 아직 안 떨어진 방해 막대
 var clock := 0.0
 var running := false
 var ended := false
@@ -25,6 +28,7 @@ var follower := false
 ## AI 를 이 기기에서 굴린다 (오프라인 · 네트워크 판의 방장). 아니면 AI 판은 방장이 보낸 메시지로만 움직인다.
 var run_ais := true
 const FOLLOW_GRACE := 6.0
+const ALL := "*"  # 공격 메시지의 받는 사람 = 보낸 사람 빼고 모두
 var _rng := RandomNumberGenerator.new()
 
 
@@ -58,6 +62,8 @@ func setup(s: Dictionary) -> void:
 			var idx := i
 			ai.take_garbage = func(mx: int) -> Array: return take(idx, mx)
 			ai.on_clear = func(n: int) -> void: report_clear(idx, n)
+			ai.on_climb = func(n: int) -> void: report_attack(idx, n)
+			ai.pending_rows = func() -> int: return pending_rows(idx)
 			ai.on_die = func(_why: String) -> void: report_death(idx)
 			var skill := clampf(Rules.ai_skill(avg) + float(p.get("skill_jitter", 0.0)), 0.1, 0.97)
 			ai.setup(seed_value, seed_value * 97 + i * 13, skill)
@@ -109,7 +115,7 @@ func pending_rows(i: int) -> int:
 	return n
 
 
-## 받을 방해 줄을 max_rows 까지 꺼낸다 (묶음을 쪼개도 구멍 열은 그대로).
+## 받을 방해 막대를 max_rows 개까지 꺼낸다.
 func take(i: int, max_rows: int) -> Array:
 	var out: Array = []
 	var left := max_rows
@@ -126,11 +132,17 @@ func take(i: int, max_rows: int) -> Array:
 	return out
 
 
-## i 번 자리가 줄을 지웠다: 상쇄 먼저, 남으면 살아 있는 상대 중 무작위 한 명에게.
-func report_clear(i: int, cleared: int) -> void:
-	if ended:
+## i 번 자리가 줄을 지웠다 — 줄 지우기는 방해 이벤트가 아니다 (2026-12-09 원더). 층은 오르므로
+## 층 오르기 공격으로는 이어질 수 있다(보드·AI 가 층을 세어 report_attack 을 부른다).
+func report_clear(_i: int, _cleared: int) -> void:
+	pass
+
+
+## i 번 자리의 방해 이벤트(층 오르기)로 막대 rows 개: 상쇄 먼저, 남으면 살아 있는 다른 모든 사람에게.
+func report_attack(i: int, rows: int) -> void:
+	if ended or rows <= 0:
 		return
-	var r := Rules.offset(pending_rows(i), cleared)
+	var r := Rules.offset_rows(pending_rows(i), rows)
 	var cut := pending_rows(i) - int(r[0])
 	while cut > 0 and not pending[i].is_empty():
 		var b: Array = pending[i].back()
@@ -148,12 +160,13 @@ func report_clear(i: int, cleared: int) -> void:
 			targets.append(j)
 	if targets.is_empty():
 		return
-	var to: int = targets[_rng.randi_range(0, targets.size() - 1)]
-	var hole := _rng.randi_range(0, 9)
-	pending[to].append([send, hole])
-	# 보낸 사람의 스트림에 싣는다 — 네트워크 판이면 battle_online 이 이 스트림을 그대로 보낸다.
-	feeds[i].push({"k": "atk", "to": feeds[to].id, "n": send, "h": hole})
-	garbage_sent.emit(i, to, send)
+	# 보낸 사람의 스트림에 한 번 싣는다 (to = "*" 모두) — 네트워크 판이면 battle_online 이 그대로 보낸다.
+	# 보낸 순간의 층수·발 높이도 싣는다 (받는 쪽 검사기가 상태(s) 없이도 몫을 셀 수 있게 — battle_verify).
+	var fi: Feed = feeds[i]
+	feeds[i].push({"k": "atk", "to": ALL, "n": send, "h": 0, "f": fi.floors, "y": snappedf(fi.cat_goal.y, 0.01)})
+	for to: int in targets:
+		pending[to].append([send, 0])
+		garbage_sent.emit(i, to, send)
 
 
 ## i 번 자리가 탈락했다 — 남은 사람 수가 그 순위다.
@@ -171,8 +184,8 @@ func report_death(i: int) -> void:
 		_end()
 
 
-## 4분이 지났다 — 살아 있는 사람을 지운 줄 수 순으로 (같으면 보낸 방해 줄이 많은 쪽,
-## 그것도 같으면 쌓인 블록이 낮은 쪽). 스테이지 우물 규칙(battle.md 1절).
+## 판을 지금 상태로 맺는다 (시간 제한은 없다 — 방장이 끊겨 혼자 맺을 때만) — 살아 있는 사람을
+## 층수 순으로 (같으면 보낸 공격이 많은 쪽, 그것도 같으면 용암에서 먼 쪽). 무한의 계단 우물(battle.md 1절).
 func _time_up() -> void:
 	var alive: Array = []
 	for f: Feed in feeds:
@@ -183,7 +196,7 @@ func _time_up() -> void:
 			return a.floors > b.floors
 		if a.sent != b.sent:
 			return a.sent > b.sent
-		return a.top_row() > b.top_row())
+		return a.lava_gap() > b.lava_gap())
 	for k in alive.size():
 		alive[k].rank = k + 1
 	_end()

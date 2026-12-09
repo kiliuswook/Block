@@ -1,7 +1,8 @@
 extends "res://core/scripts/main.gd"
 ## 냥이 대전(4인) 판 — 모바일 인게임(main.gd)을 그대로 쓰고 세로 배치만 대전용으로 바꾼다:
-## 위 바(남은 시간 · 지운 줄 · 생존) · 왼쪽 내 우물(받을 방해 줄 막대) · 오른쪽 상대 셋의 미니 판.
-## 우물은 스테이지 모드의 닫힌 10×20 (2026-12-06 원더 결정) — 보드 노드를 내 우물 자리에 맞춰 줄인다.
+## 위 바(내 층수 · 생존) · 왼쪽 내 우물(받을 방해 막대 수) · 오른쪽 상대 셋의 미니 판.
+## 우물은 무한의 계단 (2026-12-09 원더 "대전 모드의 베이스는 무한계단") — 카메라가 냥이를 따라 오르고
+## 아래에서 용암이 오른다. 방해 = 뿌요뿌요식 방해 막대 (battle_board.gd, battle.md 2절).
 ## 판 설정은 매칭이 Engine 메타 "battle_setup" 으로 넘긴다(없으면 오프라인 AI 판을 새로 짠다).
 ## 설정에 "net" 이 있으면 네트워크 대전 — battle_online.gd 가 상대와 잇고, 다 이어지면 3·2·1 을 시작한다.
 ## 네트워크 대전은 멈추지 않는다(⏸ 는 메뉴만 연다).
@@ -44,7 +45,7 @@ var _net_wait := false  # 상대와 연결하는 중 (3·2·1 전)
 
 
 func _ready() -> void:
-	GameState.mode = GameState.MODE_CLASSIC  # 스테이지 우물 (battle.md 1절)
+	GameState.mode = GameState.MODE_ENDLESS  # 무한의 계단 우물 (battle.md 1절)
 	_setup = Engine.get_meta("battle_setup", {}) if Engine.has_meta("battle_setup") else {}
 	if Engine.has_meta("battle_setup"):
 		Engine.remove_meta("battle_setup")
@@ -58,6 +59,8 @@ func _ready() -> void:
 	b.seed_value = int(_setup.get("seed", 1))
 	b.take_garbage = func(mx: int) -> Array: return battle.take(0, mx)
 	b.on_clear = func(n: int) -> void: battle.report_clear(0, n)
+	b.on_climb = func(n: int) -> void: battle.report_attack(0, n)
+	b.pending_rows = func() -> int: return battle.pending_rows(0)
 	b.stream.connect(_on_my_stream)
 	super()
 	_build_battle_ui()
@@ -117,40 +120,35 @@ const WIDE_WELL_X := 110.0  # 가로: 내 우물 왼쪽 끝 (받을 방해 줄 �
 const WIDE_HINT_H := 152.0  # 가로: 오른쪽 아래 조작 안내 카드 높이 (main.gd _build_key_hint)
 
 
-## 내 우물 자리를 정한다 (판을 열기 전에도 불린다) — 스테이지 우물 20줄이 다 들어가는 배율.
-## 세로: 위 바 아래 ~ 덱 위, 왼쪽(받을 방해 줄 막대 옆) ~ 오른쪽 미니 판 열 앞. 남는 폭은 양옆으로.
-## 가로(Play PC): 화면 왼쪽, 위아래 여백 안.
+## 내 우물 자리 · 카메라 배율을 정한다 (판을 열기 전에도 불린다) — 무한의 계단 카메라.
+## 세로: 위 바 아래 ~ 덱 위, 왼쪽(받을 공격 막대 옆) ~ 오른쪽 미니 판 열 앞 — 우물 폭이 그 사이에 꽉 차는 배율.
+## 가로(Play PC): 배율·세로 자리는 보드의 가로 규칙(_fit_zoom)에 맡기고 왼쪽으로만 붙인다.
 func _battle_well() -> void:
 	var vp := get_viewport_rect().size
 	var rim := UiKit.card_rim()
 	var frame := EscapeBoard.FRAME_OUT
-	var pit := Vector2(EscapeBoard.COLS, EscapeBoard.PIT_ROWS) * EscapeBoard.CELL
-	var area: Rect2
 	if _wide():
-		area = Rect2(WIDE_WELL_X, 40.0 + frame, pit.x, vp.y - 80.0 - frame * 2.0)
-	else:
-		var top := _bar_rect().end.y + rim[3] + 16.0 + frame
-		var bottom := vp.y - _deck_h - frame - 2.0
-		var left := SIDE + METER_W + 10.0 + frame
-		var right := vp.x - SIDE - rim[2] - MINI_W - rim[0] - 14.0 - frame
-		area = Rect2(left, top, right - left, bottom - top)
-	var s := minf(area.size.x / pit.x, area.size.y / pit.y)
-	if _wide():
-		s = minf(s, 1.0)
-	var size := pit * s
-	# 세로는 우물을 덱 위에 붙인다 (냥이 · 발판이 엄지 가까이) — 스테이지 모드 _fit_board 와 같은 규칙.
-	_well = Rect2(Vector2(area.position.x + (area.size.x - size.x) / 2.0, area.end.y - size.y), size)
-	if _wide():
-		_well.position.y = area.position.y
+		var zw: float = board._fit_zoom()
+		board.cam_x = (vp.x / 2.0 - WIDE_WELL_X) / zw
+		_well = Rect2(WIDE_WELL_X, 40.0, EscapeBoard.COLS * EscapeBoard.CELL * zw, vp.y - 96.0)
+		return
+	var top := _bar_rect().end.y + rim[3] + 16.0
+	var deck_top := vp.y - _deck_h
+	var left := SIDE + METER_W + 10.0 + frame
+	var right := vp.x - SIDE - rim[2] - MINI_W - rim[0] - 14.0 - frame
+	var z := (right - left) / (EscapeBoard.COLS * EscapeBoard.CELL)
+	board.portrait_zoom = z
+	board.portrait_top = top
+	board.cam_x = (vp.x / 2.0 - left) / z
+	_well = Rect2(left, top, right - left, deck_top - top)
 
 
-## 고정 우물 맞추기 (main.gd 의 스테이지 규칙 대신) — 보드 노드를 내 우물 자리에 앉힌다.
+## 무한 카메라라 보드 노드는 줄이지 않는다 — 카메라 배율만 다시 맞춘다.
 func _fit_board() -> void:
 	_battle_well()
-	var s := _well.size.x / (EscapeBoard.COLS * EscapeBoard.CELL)
-	board.scale = Vector2(s, s)
-	board.position = _well.position
-	board.base_pos = board.position
+	board.refit()
+	if board.cam:
+		board.cam.position.x = board.cam_x
 
 
 ## 위 바 자리 — 블록 테가 화면 위·옆 끝에 잘리지 않게 테 두께만큼 안으로 (2026-12-05).
@@ -195,11 +193,11 @@ func _layout_battle() -> void:
 	bhud.size = vp
 	bhud.bar = bar
 	bhud.next_rect = nr
-	bhud.row_px = EscapeBoard.CELL * board.scale.y
+	bhud.row_px = EscapeBoard.CELL * (board.view_zoom if _wide() else board.portrait_zoom)
 	bhud.focus = _well.get_center()
-	# 받을 방해 줄 막대: 우물 틀 바로 왼쪽, 아래 끝 = 우물 바닥 (1줄 = 우물 한 줄 높이)
+	# 받을 공격 막대: 우물 틀 바로 왼쪽, 아래 끝 = 우물이 보이는 아래 끝 (1줄 = 우물 한 줄 높이)
 	var mx := _well.position.x - EscapeBoard.FRAME_OUT - 8.0 - METER_W
-	bhud.meter = Rect2(mx, _well.position.y, METER_W, _well.size.y)
+	bhud.meter = Rect2(mx, _well.position.y, METER_W, _well.size.y - 8.0)
 	# 미니 판 셋: 블록 테(위 귀·아래 입술·옆 테)까지 넣어 서로·화면 끝·덱에 닿지 않게 쌓는다.
 	var rim := UiKit.card_rim()
 	var col_x := vp.x - SIDE - rim[2] - MINI_W
@@ -378,7 +376,7 @@ func _seat_center(i: int) -> Vector2:
 
 func _on_finished() -> void:
 	if board.playing:
-		board.playing = false  # 4분 · 마지막 생존 — 판을 멈춘다
+		board.playing = false  # 마지막 생존 — 판을 멈춘다
 	_record()
 	var tw := create_tween()
 	tw.tween_interval(0.8)

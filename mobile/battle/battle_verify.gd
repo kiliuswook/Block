@@ -4,19 +4,22 @@ extends RefCounted
 ##   ① 블록 종류 — 판 씨앗으로 만든 같은 블록 순서의 i 번째와 같은가 (i 는 늘기만 한다)
 ##   ② 자리 — 우물 안인가, 거울 격자의 빈칸에 놓였는가
 ##   ③ 지운 줄 — 그 블록을 거울에 놓았을 때 꽉 찬 줄 수보다 많다고 하지 않는가
-## 맞은 블록 놓음만 "보낼 수 있는 줄(credit)"을 쌓고, 방해 줄(atk)은 그 안에서만 받아 준다.
+## 깎은 층수(층을 오르면 방해 막대, 2026-12-09 — 줄 지우기는 방해가 아니다)만 "보낼 수 있는 막대(credit)"를
+## 쌓고, 공격(atk)은 그 안에서만 받아 준다. 맞은 블록 놓음이 지운 줄은 층수 상한(bonus)에만 쓴다.
 ## 거울이 조금 늦어도(머리 받기로 깨진 칸이 아직 안 지워짐) 칸이 남는 쪽이라 정직한 판을 틀렸다고 하지 않는다.
 ## docs/systems/battle.md 8.4절. class_name 없음 — preload.
 
 const Rules := preload("res://mobile/battle/battle_rules.gd")
 
 const COLS := 10
-const FLOOR := 20  # 우물 바닥 줄 (escape_board PIT_ROWS) — 이 줄과 그 아래에는 놓을 수 없다
+const FLOOR := 20  # 출발 바닥 줄 (escape_board PIT_ROWS) — 이 줄과 그 아래에는 놓을 수 없다
 
 var seq: Array = []  # 블록 순서 (종류 번호), 1번째 = seq[0]
 var credit := {}  # 자리(Feed id) -> 아직 보낼 수 있는 줄
 var last_i := {}  # 자리 -> 마지막으로 맞은 블록 번호
-var bonus := {}  # 자리 -> 맞은 블록 놓음이 지운 줄의 합 = 내세울 수 있는 지운 줄 수
+var climb := {}  # 자리 -> 상태(s)에서 본 냥이 발의 최고 높이 (줄)
+var bonus := {}  # 자리 -> 맞은 블록 놓음이 지운 줄의 합 = 줄로 얻을 수 있는 층
+var paid := {}  # 자리 -> 층 오르기 공격을 credit 에 넣은 층수 (깎은 층수 기준)
 var rejected := 0  # 버린 메시지 수 (블록 놓음 + 방해 줄)
 var log: Array = []  # 버린 까닭 (시험·로그용, 최근 20개)
 
@@ -90,28 +93,38 @@ func check_place(id: String, grid: Dictionary, e: Dictionary) -> bool:
 		return false
 	last_i[id] = i
 	bonus[id] = int(bonus.get(id, 0)) + c
-	credit[id] = int(credit.get(id, 0)) + Rules.lines_to_send(c)
 	return true
 
 
-## 지운 줄 f 검사 (규칙 버전 3 — 스테이지 우물, "f" = 지운 줄 수) — 맞은 블록 놓음이 지운 줄의 합을
-## 넘으면 거기까지로 깎는다. 깎은 값을 돌려준다 (battle.md 8.4절). 함수 이름은 층수 시절 그대로.
+## 층수 f 검사 (규칙 버전 4 — 무한의 계단, "f" = 층수) — 거울에서 본 발 높이 + 맞은 놓음이 지운 줄
+## (+1 반올림 여유)을 넘으면 거기까지로 깎는다. "s"(냥이 상태)면 그 발 높이를 먼저 적는다.
+## 깎은 층수로 층 오르기 공격 몫(Rules.climb_send)을 credit 에 더한다. 깎은 층수를 돌려준다 (battle.md 8.4절).
 func check_floor(id: String, e: Dictionary) -> int:
+	if e.has("y"):
+		var h := int(round(float(FLOOR) - float(e.get("y", FLOOR))))
+		climb[id] = maxi(int(climb.get(id, 0)), h)
 	var f := int(e.get("f", 0))
-	var cap := int(bonus.get(id, 0))
+	var cap := int(climb.get(id, 0)) + int(bonus.get(id, 0)) + 1
 	if f > cap:
 		_reject(id, "floors %d > %d" % [f, cap])
-		return cap
+		f = cap
+	var before := int(paid.get(id, 0))
+	if f > before:
+		credit[id] = int(credit.get(id, 0)) + Rules.climb_send(before, f)
+		paid[id] = f
 	return f
 
 
-## 방해 줄 보냄 — 맞은 블록 놓음이 쌓은 줄 안에서만.
+## 방해 보냄 — 깎은 층수가 쌓은 몫 안에서만. 공격에 실린 층수·발 높이("f"·"y", 보낸 순간의 상태)도
+## 상태(s)와 똑같이 검사해 몫에 넣는다 — 상태(s)는 유실 허용 채널이라 공격보다 늦거나 빠질 수 있다.
 func check_attack(id: String, e: Dictionary) -> bool:
 	var n := int(e.get("n", 0))
 	var h := int(e.get("h", -1))
 	if n <= 0 or n > 4 or h < 0 or h >= COLS:
 		_reject(id, "bad attack")
 		return false
+	if e.has("f"):
+		check_floor(id, {"k": "s", "y": float(e.get("y", FLOOR)), "f": int(e.get("f", 0))})
 	var have := int(credit.get(id, 0))
 	if n > have:
 		_reject(id, "attack %d > credit %d" % [n, have])

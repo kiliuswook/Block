@@ -1,7 +1,7 @@
 extends Control
 ## 상대 판 하나를 작게 그린다 — 상대 판 스트림(board_feed.gd)만 읽는다(AI·네트워크 상대 구분 없음).
-## 위: 냥이 얼굴 · 닉네임(AI 표시) · 지운 줄. 아래: 스테이지 우물 20줄 전체 (칸 크기는 폭·높이 중 작은 쪽에 맞춤).
-## 방해 줄을 보내면 테두리가 빨갛게 번쩍이고, 탈락하면 회색 + 순위 도장. 관전 화면도 같은 그림을 크게 쓴다.
+## 위: 냥이 얼굴 · 닉네임(AI 표시) · 층수. 아래: 냥이를 따라 오르내리는 무한의 계단 우물(폭에 맞춘 칸) + 용암.
+## 공격을 보내면 테두리가 빨갛게 번쩍이고, 탈락하면 회색 + 순위 도장. 관전 화면도 같은 그림을 크게 쓴다.
 ## class_name 없음 — preload.
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
@@ -10,13 +10,14 @@ const Feed := preload("res://mobile/battle/board_feed.gd")
 signal pressed()
 
 const COLS := 10
-const ROWS := 20  # 스테이지 우물 줄 수 (escape_board PIT_ROWS)
+const FLOOR := 20  # 출발 바닥 줄 (escape_board PIT_ROWS) — 이 줄이 암반
 const HEAD_H := 64.0
 const PAD := 10.0
 
 var feed: Feed
 var big := false  # 관전 화면
 var picked := false  # 관전 중인 판 (작은 판에 노란 테)
+var _cam := 0.0  # 화면 맨 윗줄 (냥이를 따라간다)
 var _skin: Dictionary = {}
 var _skin_of := ""
 
@@ -35,6 +36,10 @@ func _gui_input(e: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if feed == null:
 		return
+	var rows := _rows_shown()
+	var want := feed.cat_pos.y - rows * 0.62
+	want = minf(want, float(FLOOR) + 3.6 - rows)  # 출발 바닥 밑 용암까지만 내려간다
+	_cam = lerpf(_cam, want, 0.15) if _cam != 0.0 else want
 	queue_redraw()
 
 
@@ -42,17 +47,21 @@ func head_h() -> float:
 	return HEAD_H * (1.4 if big else 1.0)
 
 
-## 우물 20줄이 다 들어가는 자리 — 남는 폭은 양옆으로 나눈다.
+## 우물 자리 — 폭에 칸을 맞추고, 관전 화면처럼 넓으면 세로가 다 들어가는 쪽으로 (가로는 가운데).
 func well_rect() -> Rect2:
 	var hh := head_h()
 	var area := Rect2(PAD, hh, size.x - PAD * 2.0, size.y - hh - PAD)
-	var cell := maxf(minf(area.size.x / COLS, area.size.y / ROWS), 1.0)
+	var cell := maxf(minf(area.size.x / COLS, area.size.y / 12.0), 1.0)
 	var w := cell * COLS
-	return Rect2(area.position.x + (area.size.x - w) / 2.0, area.end.y - cell * ROWS, w, cell * ROWS)
+	return Rect2(area.position.x + (area.size.x - w) / 2.0, area.position.y, w, area.size.y)
 
 
 func _cell() -> float:
 	return well_rect().size.x / COLS
+
+
+func _rows_shown() -> float:
+	return well_rect().size.y / maxf(_cell(), 1.0)
 
 
 func _draw() -> void:
@@ -72,16 +81,30 @@ func _draw() -> void:
 	var w := well_rect()
 	UiKit.round_rect(self, w, UiKit.well_color(), 10)
 	var cell := _cell()
-	var top := 0.0
+	var top := _cam
+	var shown := _rows_shown()
+	var y0 := int(floor(top)) - 1
+	var y1 := int(ceil(top + shown))
 	# 격자
 	for c: Vector2i in feed.grid:
-		if c.y < 0 or c.y >= ROWS:
+		if c.y < y0 or c.y > y1:
 			continue
 		_block(w, cell, Vector2(c.x, c.y - top), Feed.type_color(int(feed.grid[c])))
-	# 위험 줄: 쌓인 블록이 위 4줄 안까지 차면 우물 윗부분이 붉게 깜빡인다
-	if feed.alive and feed.top_row() < 4:
+	# 출발 바닥 (암반)
+	if FLOOR <= y1:
+		var by := w.position.y + (FLOOR - top) * cell
+		if by < w.end.y:
+			draw_rect(Rect2(w.position.x, by, w.size.x, minf(cell, w.end.y - by)), Color("3d4a63"))
+	# 용암 — 윗면부터 우물 아래 끝까지
+	var ly := w.position.y + (feed.lava - top) * cell
+	if ly < w.end.y:
+		var lr := Rect2(w.position.x, maxf(ly, w.position.y), w.size.x, w.end.y - maxf(ly, w.position.y))
+		draw_rect(lr, Color("ff6a2b"))
+		draw_rect(Rect2(lr.position, Vector2(lr.size.x, minf(cell * 0.3, lr.size.y))), Color("ffc24a"))
+	# 위험: 용암이 냥이 발밑 4줄 안이면 우물 아래쪽이 붉게 깜빡인다
+	if feed.alive and feed.lava_gap() < 4.0:
 		var a := 0.18 + 0.14 * absf(sin(Time.get_ticks_msec() * 0.006))
-		draw_rect(Rect2(w.position, Vector2(w.size.x, cell * 4.0)), Color(1.0, 0.25, 0.2, a))
+		draw_rect(Rect2(w.position.x, w.end.y - w.size.y * 0.3, w.size.x, w.size.y * 0.3), Color(1.0, 0.25, 0.2, a))
 	# 떠 있는 블록 (블록 차례에는 깜빡인다)
 	if feed.alive and feed.piece >= 0:
 		var t: String = Board.PIECES[clampi(feed.piece, 0, 6)]
@@ -89,16 +112,30 @@ func _draw() -> void:
 		col.a = 0.55 + (0.35 * absf(sin(Time.get_ticks_msec() * 0.008)) if feed.phase == 1 else 0.35)
 		for c: Vector2i in Board.SHAPES[t][clampi(feed.piece_rot, 0, 3)]:
 			var p := Vector2(feed.piece_at) + Vector2(c)
-			if p.y >= 0.0 and p.y < ROWS:
+			if p.y >= top - 1.0 and p.y <= top + shown:
 				_block(w, cell, Vector2(p.x, p.y - top), col)
 	# 냥이
 	var cp := w.position + Vector2(feed.cat_pos.x, feed.cat_pos.y - top) * cell
 	if cp.y > w.position.y and cp.y < w.end.y + cell:
 		Player.paint_cat(self, cp - Vector2(0.0, cell * 0.39), cell * 0.82, 0.0, feed.alive, false,
 				_cat_skin())
-	# 방해 줄이 올라온 순간: 아래쪽이 붉게 번쩍
+	# 받은 방해 막대 (경고 중이면 우물 위쪽이 붉게 깜빡이고 막대가 맨 위에 붙어 있다)
+	if feed.alive and feed.bar.size() >= 3:
+		var by := float(feed.bar[0])
+		var st := int(feed.bar[1])
+		var holes := int(feed.bar[2])
+		var bcol := Color("8a8f9c")
+		if st == 0:
+			var blink := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.019)
+			draw_rect(w, Color(1.0, 0.25, 0.2, 0.10 + 0.10 * blink))
+			bcol = bcol.lerp(Color("ff5a4e"), blink * 0.6)
+			by = maxf(by, top)
+		for x in 10:
+			if holes & (1 << x) == 0 and by >= top - 1.0 and by <= top + shown:
+				_block(w, cell, Vector2(x, by - top), bcol)
+	# 방해 막대를 받은 순간: 위쪽이 붉게 번쩍
 	if feed.hit > 0.0:
-		var hb := Rect2(w.position.x, w.end.y - w.size.y * 0.35, w.size.x, w.size.y * 0.35)
+		var hb := Rect2(w.position.x, w.position.y, w.size.x, w.size.y * 0.35)
 		draw_rect(hb, Color(1.0, 0.25, 0.2, 0.35 * feed.hit))
 	if not feed.alive:
 		UiKit.round_rect(self, r.grow(-2.0), Color(0.35, 0.35, 0.38, 0.62), 16)
@@ -134,8 +171,10 @@ func _draw_head() -> void:
 	if feed.is_ai:
 		tag_w = UiKit.pill(self, "AI", Vector2(size.x - PAD - 46.0 * s, 8.0 * s), 24.0 * s,
 				int(16 * s), UiKit.WHITE, UiKit.PURPLE, true, 8.0 * s)
-	UiKit.text(self, feed.nick, Vector2(x, 42.0 * s), int(22 * s), UiKit.TEXT, true, 0,
+	UiKit.text(self, feed.nick, Vector2(x, 28.0 * s), int(20 * s), UiKit.TEXT, true, 0,
 			name_w - tag_w - 6.0)
+	UiKit.text(self, tr("HUD_FLOOR").format({"n": feed.floors}), Vector2(x, 54.0 * s), int(22 * s),
+			UiKit.ORANGE_DEEP, true, 0, name_w)
 
 
 func _draw_stamp() -> void:

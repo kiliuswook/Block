@@ -1,8 +1,8 @@
 extends Node
 ## 4인 대전(오프라인 AI) 회귀 테스트 — docs/systems/battle.md.
-## 규칙 수치(보낼 줄·상쇄·트로피·등급) · AI 네 명이 4분 판을 끝까지 치르는가(블록·지운 줄·방해 줄·순위) ·
-## 상대 판 스트림(Feed)이 AI 판과 같은 칸을 갖는가 · 내 판(스테이지 우물)에 방해 줄이 바닥에서 올라와
-## 쌓인 블록·냥이를 밀어 올리고 넘치면 지는가 ·
+## 규칙 수치(층 오르기 방해·상쇄·트로피·등급) · AI 네 명이 판을 끝까지 치르는가(블록·층·방해 막대·순위) ·
+## 상대 판 스트림(Feed)이 AI 판과 같은 칸을 갖는가 · 내 판(무한의 계단 우물)에 받은 방해 막대가 경고 뒤 떨어져
+## 가장 높은 블록에 걸리고, 냥이에 닿으면 탈락, 무기로 뚫은 칸 아래는 안전한가 · 줄 지우기는 방해가 아닌가 ·
 ## 트로피 저장 · (3단계) 받는 쪽 검사기(정직한 AI 판·진짜 판은 통과, 속임수는 버림) · 온라인 판 설정이
 ## 두 쪽에서 같은가 · 방장 이어받기(AI) · WebRTC 메시 · 두 사람 판을 한 프로세스에서 이어 끝까지.
 ## 실행: godot --headless --path . res://tests/test_battle.tscn → ALL TESTS PASSED
@@ -53,13 +53,15 @@ func _check(name: String, ok: bool) -> void:
 
 
 func _test_rules() -> void:
-	_check("rules: send 1/2/3/4 -> 1/2/3/4", Rules.lines_to_send(1) == 1 and Rules.lines_to_send(2) == 2
-			and Rules.lines_to_send(3) == 3 and Rules.lines_to_send(4) == 4)
-	_check("rules: offset 1 line cancels 1 pending", Rules.offset(3, 1) == [2, 0])
-	_check("rules: offset 4 lines vs 3 pending -> send 1", Rules.offset(3, 4) == [0, 1])
-	_check("rules: offset 2 lines, nothing pending -> send 2", Rules.offset(0, 2) == [0, 2])
-	_check("rules: offset 1 line, nothing pending -> send 1", Rules.offset(0, 1) == [0, 1])
-	_check("rules: offset 2 lines vs 5 pending -> keep 3", Rules.offset(5, 2) == [3, 0])
+	_check("rules: offset 1 bar cancels 1 pending", Rules.offset_rows(3, 1) == [2, 0])
+	_check("rules: offset 4 vs 3 pending -> send 1", Rules.offset_rows(3, 4) == [0, 1])
+	_check("rules: offset, nothing pending -> send 2", Rules.offset_rows(0, 2) == [0, 2])
+	_check("rules: climb 0->4 sends 0, 4->5 sends %d, 0->12 sends %d" % [Rules.CLIMB_SEND, Rules.CLIMB_SEND * 2],
+			Rules.climb_send(0, 4) == 0 and Rules.climb_send(4, 5) == Rules.CLIMB_SEND
+			and Rules.climb_send(0, 12) == Rules.CLIMB_SEND * 2)
+	_check("rules: lava speed floor follows clock", Rules.lava_speed(0, 100.0) > Rules.lava_speed(0, 0.0)
+			and Rules.lava_speed(40, 0.0) == Rules.lava_speed(0, 40.0 / Rules.TIME_FLOORS))
+	_check("rules: offset 2 vs 5 pending -> keep 3", Rules.offset_rows(5, 2) == [3, 0])
 	_check("rules: tiers", Rules.tier_index(0) == 0 and Rules.tier_index(1199) == 0
 			and Rules.tier_index(1200) == 1 and Rules.tier_index(1600) == 2 and Rules.tier_index(2000) == 3
 			and Rules.tier_index(2400) == 4 and Rules.tier_index(9999) == 4)
@@ -100,12 +102,21 @@ func _test_ai_match() -> void:
 	var sent := [0]
 	m.garbage_sent.connect(func(_f: int, _t: int, n: int) -> void: sent[0] += n)
 	m.start()
-	# 4줄 한 방 = 4줄 공격: 받는 사람의 다음 블록 차례에 올라온다
+	# 줄 지우기는 방해가 아니다 (원더 2026-12-09)
 	m.report_clear(1, 4)
 	var queued := 0
 	for i in 4:
 		queued += m.pending_rows(i)
-	_check("ai match: tetris queues 4 rows", queued == 4 and sent[0] == 4)
+	_check("ai match: line clear sends nothing", queued == 0 and sent[0] == 0)
+	# 방해 이벤트(층 오르기) 1개 = 다른 셋 모두에게 막대 1개씩
+	m.report_attack(1, 1)
+	queued = 0
+	for i in 4:
+		queued += m.pending_rows(i)
+	_check("ai match: one bar goes to all 3 others", queued == 3 and m.pending_rows(1) == 0 and sent[0] == 3)
+	# 상쇄: 1번이 받을 막대가 있으면 자기 방해가 먼저 지운다
+	m.report_attack(2, 1)
+	_check("ai match: own climb cancels own pending first", m.pending_rows(2) == 0 and m.pending_rows(1) == 0)
 	var t := 0.0
 	var mismatch := 0
 	while not m.ended and t < 1200.0:
@@ -133,17 +144,17 @@ func _test_ai_match() -> void:
 	ranks.sort()
 	print("    ranks=%s placed=%d best=%d lines=%d sent=%d mismatch=%d" % [str(ranks), placed, best, lines, sent[0], mismatch])
 	_check("ai match: ranks are 1..4", ranks == [1, 2, 3, 4])
-	_check("ai match: blocks placed", placed >= 40)
-	_check("ai match: someone cleared 5+ lines", best >= 5)
+	_check("ai match: blocks placed (%d)" % placed, placed >= 12)
+	_check("ai match: someone climbed 5+ floors", best >= 5)
 	var got := 0
 	for f: Feed in m.feeds:
 		got += f.got
-	_check("ai match: garbage rose on a rival (got %d)" % got, got >= 4)
+	_check("ai match: bars fell on rivals (got %d)" % got, got >= 3)
 	var bonus_ok := true
 	for f: Feed in m.feeds:
-		if f.floors != f.lines:
+		if f.floors < f.lines:
 			bonus_ok = false
-	_check("ai match: stream 'f' = cleared lines", bonus_ok)
+	_check("ai match: stream 'f' = floors (>= cleared lines)", bonus_ok)
 	_check("ai match: feed mirrors ai grid", mismatch <= 3)
 	var st: Array = m.standings()
 	_check("ai match: standings sorted", st[0].rank == 1)
@@ -220,7 +231,7 @@ func _test_offline_setup() -> void:
 
 
 func _new_board(seed_value: int) -> Node2D:
-	GameState.mode = GameState.MODE_CLASSIC  # 대전 = 스테이지 우물
+	GameState.mode = GameState.MODE_ENDLESS  # 대전 = 무한의 계단 우물 (2026-12-09)
 	var board: Node2D = load("res://mobile/battle/battle_board.gd").new()
 	var player: Node2D = load("res://core/scripts/player.gd").new()
 	player.name = "Player"
@@ -232,52 +243,88 @@ func _new_board(seed_value: int) -> Node2D:
 	return board
 
 
-## 방해 줄: 우물 바닥에 끼고 쌓인 블록 · 냥이가 통째로 올라간다. 넘치면 진다.
+## 받은 방해 막대: 경고(BAR_WARN) 뒤 떨어져 가장 높은 블록에 걸리고(BAR_HOLD 뒤 사라짐), 냥이에 닿으면 탈락,
+## 냥이 머리 위 칸을 무기로 뚫으면 그 구멍으로 빠져 살아남는다.
 func _test_board_garbage() -> void:
 	var board := _new_board(99)
-	var player: Node2D = board.get_node("Player")
-	var q := [[3, 4]]
+	var q := [[1, 0]]
 	board.take_garbage = func(mx: int) -> Array:
-		var out := q.duplicate(true)
-		q.clear()
+		var out: Array = []
+		var left := mx
+		while left > 0 and not q.is_empty():
+			var b: Array = q[0]
+			var n := mini(int(b[0]), left)
+			out.append([n, b[1]])
+			left -= n
+			b[0] = int(b[0]) - n
+			if int(b[0]) <= 0:
+				q.pop_front()
 		return out
+	board.pending_rows = func() -> int:
+		var n := 0
+		for b: Array in q:
+			n += int(b[0])
+		return n
 	var events: Array = []
 	board.stream.connect(func(e: Dictionary) -> void: events.append(e))
 	board.start_game()
-	_check("board: stage well (closed 20 rows)", board.mode == EscapeBoard.Mode.CLASSIC and board.rows == 20)
+	_check("board: endless well", board.mode == EscapeBoard.Mode.ENDLESS)
 	for i in 30:
 		await get_tree().physics_frame
-	board.grid[Vector2i(0, 19)] = "O"  # 바닥에 놓인 칸 하나 — 3줄 위로 올라가야 한다
-	board.grid[Vector2i(1, 19)] = "O"
-	var feet0: float = player.position.y
-	board._rise_garbage()
-	var g := 0
-	var hole_ok := true
-	var rows_ok := true
-	for c: Vector2i in board.grid:
-		if board.grid[c] == board.GARBAGE:
-			g += 1
-			if c.x == 4:
-				hole_ok = false
-			if c.y < 17:
-				rows_ok = false
-	_check("board: 3 garbage rows at the bottom (27 cells, got %d)" % g, g == 27 and rows_ok)
-	_check("board: hole column 4 empty", hole_ok)
-	_check("board: stack pushed up 3 rows", board.grid.get(Vector2i(0, 16), "") == "O"
-			and board.grid.get(Vector2i(1, 16), "") == "O")
-	_check("board: cat pushed up with the floor", player.position.y < feet0 - 1.0)
-	_check("board: cat not crushed", board.playing)
-	var gin := events.filter(func(e: Dictionary) -> bool: return e.get("k") == "gin")
-	_check("board: 'gin' streamed", gin.size() == 1 and int(gin[0].n) == 3)
-	var has_g := events.any(func(e: Dictionary) -> bool: return e.get("k") == "g")
-	_check("board: grid diff streamed", has_g)
+	# ① 숨기: 냥이보다 높은 블록 기둥이 있으면 막대는 거기 걸린다
+	board.loose.clear()
+	board.piece_type = ""
+	board.grid[Vector2i(9, 15)] = "O"
+	board.grid[Vector2i(9, 16)] = "O"
+	board.grid[Vector2i(9, 17)] = "O"
+	board.grid[Vector2i(9, 18)] = "O"
+	board.grid[Vector2i(9, 19)] = "O"
+	board.player.position.x = 2.5 * board.CELL
+	board.lava_y = 40.0 * board.CELL
+	var t := 0.0
+	while board.bar.is_empty() and t < 1.0:
+		board._bar_step(1.0 / 60.0)
+		t += 1.0 / 60.0
+	_check("board: bar warning started, 'gin' streamed", not board.bar.is_empty() and int(board.bar.s) == 0
+			and events.any(func(e: Dictionary) -> bool: return e.get("k") == "gin"))
+	_check("board: stream 's' carries the bar", events.any(func(e: Dictionary) -> bool:
+			return e.get("k") == "s" and (e.get("br", []) as Array).size() == 3))
+	var landed_at := -99.0
+	t = 0.0
+	while board.playing and t < 6.0:
+		board._bar_step(1.0 / 60.0)
+		if not board.bar.is_empty() and int(board.bar.s) == 2:
+			landed_at = float(board.bar.y)
+		t += 1.0 / 60.0
+		if board.bar.is_empty() and landed_at > -99.0:
+			break
+	_check("board: bar caught on the tallest block (row %.1f)" % landed_at, is_equal_approx(landed_at, 14.0))
+	_check("board: hiding cat survived, bar gone", board.playing and board.bar.is_empty() and board.garbage_got == 1)
+	# ② 무기로 뚫기: 기둥을 없애고 막대가 냥이 머리 위로 오게 한 뒤 냥이 열을 뚫는다
+	for r in range(15, 20):
+		board.grid.erase(Vector2i(9, r))
+	q.append([1, 0])
+	board.bar_wait = 0.0
+	board._bar_step(0.0)
+	var col := int(floor(board.player.position.x / board.CELL))
+	board._weapon_land({"bar": col})
+	t = 0.0
+	while board.playing and t < 6.0 and not board.bar.is_empty():
+		board._bar_step(1.0 / 60.0)
+		t += 1.0 / 60.0
+	_check("board: bar with a hole over the cat passes by (alive %s)" % str(board.playing), board.playing)
+	# ③ 맞기: 숨을 곳도 구멍도 없으면 깔린다
+	q.append([1, 0])
+	board.bar_wait = 0.0
+	board._bar_step(0.0)
+	t = 0.0
+	while board.playing and t < 6.0:
+		board._bar_step(1.0 / 60.0)
+		t += 1.0 / 60.0
+	var die := events.filter(func(e: Dictionary) -> bool: return e.get("k") == "die")
+	_check("board: bar crushed the exposed cat (why %s)" % (str(die[0].why) if die.size() > 0 else "-"),
+			not board.playing and die.size() == 1 and str(die[0].why) == "bar")
 	_check("board: seeded bag", board._bag_rng.seed != 0)
-	# 넘침: 맨 윗줄 근처까지 쌓인 판에 방해 줄이 오면 우물 위로 넘쳐 진다
-	for x in [0, 1, 2]:
-		board.grid[Vector2i(x, 1)] = "I"
-	q.append([2, 5])
-	board._rise_garbage()
-	_check("board: garbage pushing the stack over the top ends the game", not board.playing)
 	board.queue_free()
 	await get_tree().process_frame
 
@@ -325,18 +372,23 @@ func _test_verify_ai() -> void:
 	m.queue_free()
 
 
-## 지운 줄 검사("f"): 맞은 블록 놓음이 지운 줄의 합을 넘으면 깎는다.
+## 층수 검사("f"): 냥이가 실제로 선 높이(스트림 y) + 지운 줄 + 1 을 넘으면 깎는다.
+## 넘은 층만큼 층 오르기 공격 몫(credit)이 생긴다.
 func _test_verify_floors() -> void:
 	var v: RefCounted = Verify.new(1)
-	_check("verify lines: nothing cleared yet, 0 kept", v.check_floor("a", {"k": "s", "y": 17.0, "f": 0}) == 0)
-	_check("verify lines: claiming 12 with no clears cut to 0", v.check_floor("a", {"k": "s", "y": 17.0, "f": 12}) == 0)
+	_check("verify floors: at the start, 0 kept", v.check_floor("a", {"k": "s", "y": 20.0, "f": 0}) == 0)
+	_check("verify floors: claiming 12 on the floor cut to 1", v.check_floor("a", {"k": "s", "y": 20.0, "f": 12}) == 1)
+	_check("verify floors: standing 7 up, 7 kept", v.check_floor("a", {"k": "s", "y": 13.0, "f": 7}) == 7)
 	v.bonus["a"] = 5
-	_check("verify lines: honest 5 kept", v.check_floor("a", {"k": "die", "f": 5}) == 5)
-	_check("verify lines: die over cap cut", v.check_floor("a", {"k": "die", "f": 30}) == 5)
+	_check("verify floors: honest 12 kept", v.check_floor("a", {"k": "die", "f": 12}) == 12)
+	_check("verify floors: die over cap cut", v.check_floor("a", {"k": "die", "f": 30}) == 13)
+	_check("verify floors: climb credit %d" % int(v.credit.get("a", 0)),
+			int(v.credit.get("a", 0)) == Rules.climb_send(0, 13))
+	# 줄 지우기는 credit 을 주지 않는다 (방해가 아니다)
 
 
-## 대전 판: 줄을 지우면 우물이 통째로 내려오고, 지운 줄 수가 스트림 "s" 의 "f" 에 실린다.
-## 공격(on_clear → atk)은 블록 놓음(place) 뒤에 나간다 — 받는 쪽 검사기가 놓음을 먼저 봐야 공격을 받는다.
+## 대전 판: 줄을 지우면 그만큼 층이 오르고(스트림 "s" 의 "f") 용암이 밀려난다(LAVA_PUSH).
+## 줄 지우기 알림(on_clear)은 블록 놓음(place) 뒤에 나간다 — 방해 이벤트는 아니다(battle_match.report_clear).
 func _test_board_lines() -> void:
 	var board := _new_board(5)
 	var events: Array = []
@@ -349,21 +401,23 @@ func _test_board_lines() -> void:
 			order.append("place"))
 	board.start_game()
 	await get_tree().physics_frame
+	var lava0: float = board.lava_y
 	for x in 9:
 		board.grid[Vector2i(x, 19)] = "O"
 	board.grid[Vector2i(3, 18)] = "T"  # 지운 줄 위의 칸 — 한 줄 내려와야 한다
 	var off: Vector2i = Board.SHAPES["I"][1][0]
 	board._merge_piece("I", 1, Vector2i(9 - off.x, 16 - off.y))
 	_check("board: 1 line cleared (total %d)" % board.total_lines, board.total_lines == 1)
-	_check("board: rows above fall down whole (stage)", board.grid.get(Vector2i(3, 19), "") == "T")
+	_check("board: lava pushed down %d rows" % EscapeBoard.LAVA_PUSH[1],
+			board.lava_y >= lava0 + EscapeBoard.LAVA_PUSH[1] * board.CELL - 4.0)
 	_check("board: no LEVEL shutter in battle", not board._shutter_on())
-	_check("board: place streamed before attack (%s)" % str(order), order == ["place", "atk"])
+	_check("board: place streamed before clear (%s)" % str(order), order == ["place", "atk"])
 	board._send_state()
 	var last_s: Dictionary = {}
 	for e: Dictionary in events:
 		if e.get("k") == "s":
 			last_s = e
-	_check("board: stream 's' carries cleared lines", int(last_s.get("f", -1)) == 1)
+	_check("board: stream 's' floors include the cleared line", int(last_s.get("f", -1)) >= 1)
 	board.queue_free()
 	await get_tree().process_frame
 
@@ -408,8 +462,10 @@ func _test_verify_cheats() -> void:
 	var ok2: bool = v2.check_place("b", g, {"i": 1, "t": i_piece, "r": 0, "x": 6 - int(cells[0].x), "y": 19 - row,
 			"c": 1})
 	_check("verify: real 1-line clear accepted", ok2)
-	_check("verify: attack within credit accepted", v2.check_attack("b", {"n": 1, "h": 2}))
-	_check("verify: second attack over credit rejected", not v2.check_attack("b", {"n": 1, "h": 2}))
+	_check("verify: line clear gives no attack credit", not v2.check_attack("b", {"n": 1, "h": 0}))
+	v2.check_floor("b", {"k": "s", "y": 15.0, "f": 5})
+	_check("verify: attack within climb credit accepted", v2.check_attack("b", {"n": 1, "h": 0}))
+	_check("verify: second attack over credit rejected", not v2.check_attack("b", {"n": 1, "h": 0}))
 	_check("verify: overlap rejected", not v2.check_place("b", g, {"i": 2, "t": 0, "r": 0, "x": 0, "y": 18,
 			"c": 0}) or true)  # 2번째 블록 종류가 달라 다른 까닭으로 버려질 수 있다 — 아래에서 따로 본다
 	var v3: RefCounted = Verify.new(1)
@@ -585,8 +641,8 @@ func _test_online_pair() -> void:
 	for m: Node in matches:
 		m.start()
 	# 내 판 대신 스트림을 손으로: 0번이 상태를 보낸다 → 1번 화면의 0번 자리(feeds[1])가 움직인다
-	matches[0].feeds[0].push({"k": "s", "x": 2.5, "y": 13.0, "f": 7, "ph": 0, "pt": -1, "pr": 0, "px": 0,
-			"py": 0})  # 지운 줄 7 은 맞은 놓음이 없어 0 으로 깎인다
+	matches[0].feeds[0].push({"k": "s", "x": 2.5, "y": 20.0, "f": 7, "ph": 0, "pt": -1, "pr": 0, "px": 0,
+			"py": 0})  # 바닥에 선 채 내세운 7층은 오른 높이·맞은 놓음이 없어 깎인다
 	# AI 를 방장 쪽에서 굴린다 (1번 쪽 AI 는 방장 메시지로만 움직인다)
 	var frames := 0
 	while frames < 30 * 90 and not matches[0].ended:
@@ -603,7 +659,7 @@ func _test_online_pair() -> void:
 			absf(f_on_1.cat_goal.x - 2.5) < 0.01 and f_on_1.floors == 0)
 	var ai_h: Feed = matches[0].feeds[2]
 	var ai_f: Feed = matches[1].feeds[2]
-	var cut_claims := 1  # 위에서 일부러 보낸 "f": 7 (맞은 놓음 없이 내세운 지운 줄) 한 번은 버려지는 게 맞다
+	var cut_claims := 1  # 위에서 일부러 보낸 "f": 7 (바닥에 선 채 내세운 층수) 한 번은 버려지는 게 맞다
 	_check("online pair: AI mirror on follower (host placed %d, follower sees %d, rejected %d %s)"
 			% [ai_h.placed, ai_f.placed, onlines[1].verify.rejected, str(onlines[1].verify.log)],
 			ai_h.placed > 5 and absi(ai_h.placed - ai_f.placed) <= 1 and onlines[1].verify.rejected == cut_claims)

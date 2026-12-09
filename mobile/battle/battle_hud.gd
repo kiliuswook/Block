@@ -1,6 +1,6 @@
 extends Control
-## 대전 판 위의 계기판 — 위 바(⏸ 자리 · NEXT 자리 · 남은 시간 · 지운 줄 · 생존 n/4),
-## 내 우물 왼쪽의 받을 방해 줄 막대(빨강, 1줄 = 한 칸), 판을 여는 3·2·1, 방해 줄이 날아가는 화살.
+## 대전 판 위의 계기판 — 위 바(⏸ 자리 · NEXT 자리 · 내 층수 · 생존 n/4),
+## 내 우물 왼쪽의 받을 방해 막대 수(빨강, 막대 하나 = 한 칸), 판을 여는 3·2·1, 방해가 날아가는 공.
 ## 자리는 battle_main.gd 의 _layout_battle() 이 정해 준다. class_name 없음 — preload.
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
@@ -75,13 +75,18 @@ func _draw_bar() -> void:
 	var x0 := next_rect.end.x + 20.0
 	var w := bar.end.x - x0 - 16.0
 	var cy := bar.position.y
-	# 생존만 (2026-12-06 원더: 남은 시간·지운 줄 정보는 뺀다 — 시간 제한 없이 한 명이 남을 때까지)
-	UiKit.text(self, tr("BATTLE_HUD_ALIVE"), Vector2(x0 + w * 0.5, cy + 36.0), 22, UiKit.LABEL, true, 1, w - 8.0)
-	UiKit.text(self, "%d/%d" % [m.alive_count(), m.feeds.size()], Vector2(x0 + w * 0.5, cy + 90.0),
-			50, UiKit.TEXT, true, 1, w - 8.0)
+	# 내 층수 · 생존 (남은 시간·지운 줄은 2026-12-06 원더 지시로 뺐다 — 무한의 계단이라 층수가 승부다)
+	var cw := w / 2.0
+	var fl: int = board.best_height if board != null else 0
+	UiKit.text(self, tr("BATTLE_HUD_FLOOR"), Vector2(x0 + cw * 0.5, cy + 36.0), 22, UiKit.LABEL, true, 1, cw - 8.0)
+	UiKit.text(self, tr("HUD_FLOOR").format({"n": fl}), Vector2(x0 + cw * 0.5, cy + 90.0), 46,
+			UiKit.ORANGE_DEEP, true, 1, cw - 8.0)
+	UiKit.text(self, tr("BATTLE_HUD_ALIVE"), Vector2(x0 + cw * 1.5, cy + 36.0), 22, UiKit.LABEL, true, 1, cw - 8.0)
+	UiKit.text(self, "%d/%d" % [m.alive_count(), m.feeds.size()], Vector2(x0 + cw * 1.5, cy + 90.0),
+			50, UiKit.TEXT, true, 1, cw - 8.0)
 
 
-## 받을 방해 줄 — 우물 왼쪽 세로 막대. 아래에서부터 1줄 = 한 칸, 블록 차례 직전엔 깜빡인다.
+## 받을 방해 막대 — 우물 왼쪽 세로 막대. 아래에서부터 막대 하나 = 한 칸, 늘 깜빡인다(하나씩 경고 뒤 떨어진다).
 func _draw_meter() -> void:
 	var m: Node = match_node
 	UiKit.round_rect(self, meter, Color(0.07, 0.1, 0.17, 0.55), 10)
@@ -90,7 +95,7 @@ func _draw_meter() -> void:
 		return
 	var h := minf(n * row_px, meter.size.y)
 	var r := Rect2(meter.position.x, meter.end.y - h, meter.size.x, h)
-	var hot: bool = board != null and board.cat_turn() and board.piece_state != 0
+	var hot := true
 	var col := UiKit.RED
 	if hot and fmod(_blink, 0.3) < 0.15:
 		col = Color("ffb0a0")
