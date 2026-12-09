@@ -174,6 +174,24 @@ func die() -> void:
 var eat_jump := false
 
 
+## 입력·소리 — 기본은 이 기기의 입력과 소리. 협동 판의 AI·원격 동료 냥이는 덮어 쓴다
+## (mobile/coop/coop_cat.gd, docs/systems/coop.md).
+func _pressed(action: String) -> bool:
+	return Input.is_action_pressed(action)
+
+
+func _just(action: String) -> bool:
+	return Input.is_action_just_pressed(action)
+
+
+func _axis() -> float:
+	return Input.get_axis("move_left", "move_right")
+
+
+func _sfx(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
+	Sfx.play(sound, pitch, vol_db)
+
+
 func rect() -> Rect2:
 	return Rect2(position - Vector2.ONE * SIZE / 2.0, Vector2.ONE * SIZE)
 
@@ -195,7 +213,7 @@ func _physics_process(delta: float) -> void:
 	# 머리 위 블록: 놀라는 건 즉시, 푸는 건 천천히 — 스쳐 지나가도 여운이 남는다.
 	scare = maxf(board.overhead_threat(rect()), scare - delta * SCARE_EASE)
 	jolt = maxf(jolt - delta / JOLT_TIME, 0.0)
-	if eat_jump and not Input.is_action_pressed("jump"):
+	if eat_jump and not _pressed("jump"):
 		eat_jump = false
 	# 냥이 조준 규칙(board.aim)은 블록 차례에도 냥이를 움직인다 — 냥이가 곧 조준점이다.
 	var aiming: bool = board.aim and board.block_turn()
@@ -223,7 +241,7 @@ func _physics_process(delta: float) -> void:
 	_apply_motion(delta)
 	if aiming:
 		# 누르는데 못 나아갔다(벽·쌓인 블록·용암 턱) → 조준만 그쪽으로 더 간다 (escape_board._aim_track).
-		var ax := Input.get_axis("move_left", "move_right")
+		var ax := _axis()
 		board.aim_push = int(signf(ax)) if ax != 0.0 and absf(position.x - x_before) < 0.5 else 0
 	else:
 		board.aim_push = 0
@@ -284,7 +302,7 @@ func _fever_motion(delta: float) -> void:
 	puff = 0.0
 	gauge_show = 0.0
 	float_base_y = position.y
-	var axis := Input.get_axis("move_left", "move_right")
+	var axis := _axis()
 	if axis != 0.0:
 		facing = int(signf(axis))
 	velocity = Vector2(axis * RUN_SPEED * stat_speed * board.FEVER_STEER, -board.fever_rise())
@@ -315,22 +333,22 @@ func _handle_input(delta: float) -> void:
 	head_cd = maxf(head_cd - delta, 0.0)
 	for dir in [-1, 1]:
 		var action := "move_left" if dir == -1 else "move_right"
-		if Input.is_action_just_pressed(action):
+		if _just(action):
 			if now - last_tap[dir] <= DOUBLE_TAP and dash_cooldown <= 0.0:
 				dash_timer = DASH_TIME
 				dash_dir = dir
 				dash_cooldown = DASH_COOLDOWN / stat_dash
-				Sfx.play("dash")
+				_sfx("dash")
 			last_tap[dir] = now
-	var axis := Input.get_axis("move_left", "move_right")
+	var axis := _axis()
 	if axis != 0.0:
 		facing = int(signf(axis))
 	# Shift dash: dashes toward the held direction, or the way we last faced.
-	if Input.is_action_just_pressed("dash") and dash_cooldown <= 0.0:
+	if _just("dash") and dash_cooldown <= 0.0:
 		dash_timer = DASH_TIME
 		dash_dir = int(signf(axis)) if axis != 0.0 else facing
 		dash_cooldown = DASH_COOLDOWN / stat_dash
-		Sfx.play("dash")
+		_sfx("dash")
 	if knockback_timer > 0.0:
 		knockback_timer -= delta
 		velocity.x = knockback_vx
@@ -343,7 +361,7 @@ func _handle_input(delta: float) -> void:
 			velocity.x *= float_move_factor
 	if dash_timer > 0.0:
 		floating = false  # 대시는 바람을 빼고 나간다
-	if Input.is_action_just_pressed("jump") and not eat_jump:
+	if _just("jump") and not eat_jump:
 		jump_buffer = JUMP_BUFFER
 	else:
 		jump_buffer = maxf(jump_buffer - delta, 0.0)
@@ -361,11 +379,11 @@ func _handle_input(delta: float) -> void:
 		velocity.y = jump_vel
 		jump_buffer = 0.0
 		coyote_timer = 0.0
-		Sfx.play("jump")
-	elif Input.is_action_just_pressed("jump") and not on_floor and not eat_jump:
+		_sfx("jump")
+	elif _just("jump") and not on_floor and not eat_jump:
 		_air_jump()
 		hold_flap = HOLD_FLAP_TIME
-	elif simple and not board.no_float and Input.is_action_pressed("jump") and not on_floor \
+	elif simple and not board.no_float and _pressed("jump") and not on_floor \
 			and velocity.y >= 0.0:
 		# 간편 규칙: 공중에서 점프를 누르고 있으면 내려오기 시작할 때부터 저절로 퍼덕인다
 		# (게이지 규칙은 그대로 — 가득 차야 부풀기 시작하고, 다 쓰면 바람이 빠진다).
@@ -374,9 +392,9 @@ func _handle_input(delta: float) -> void:
 			hold_flap = HOLD_FLAP_TIME
 			if floating or float_gauge >= 1.0:
 				_flap()
-	elif not Input.is_action_pressed("jump"):
+	elif not _pressed("jump"):
 		hold_flap = 0.0
-	var fast_fall := not simple and not board.no_spin and Input.is_action_pressed("soft_drop")
+	var fast_fall := not simple and not board.no_spin and _pressed("soft_drop")
 	if floating and fast_fall:
 		floating = false  # 낙하 키는 바람을 빼고 곧장 떨어진다
 	if floating:
@@ -401,7 +419,7 @@ func _handle_input(delta: float) -> void:
 			and wall_dir != last_wall_side and knockback_timer <= 0.0 and dash_timer <= 0.0 \
 			and velocity.y >= 0.0:
 		if cling_t <= 0.0:
-			Sfx.play("land", 1.3, -6.0)  # 착 — 붙는 순간
+			_sfx("land", 1.3, -6.0)  # 착 — 붙는 순간
 		cling_side = wall_dir
 		cling_t += delta
 		velocity.y = 0.0 if cling_t < CLING_HOLD else CLING_SLIDE
@@ -427,7 +445,7 @@ func _air_jump() -> void:
 		jump_buffer = 0.0
 		dash_timer = 0.0
 		floating = false  # 부푼 채 벽을 차면 바람이 빠진다
-		Sfx.play("walljump")
+		_sfx("walljump")
 	elif not board.no_float:
 		_flap()
 
@@ -451,7 +469,7 @@ func _air_move_jump() -> void:
 		jump_buffer = 0.0
 		dash_timer = 0.0
 		facing = -side
-		Sfx.play("walljump")
+		_sfx("walljump")
 		board.land_dust(Vector2(position.x + side * SIZE / 2.0, position.y), 0.35)
 		return
 	if air_jumps_left <= 0 or _near_ground():
@@ -462,7 +480,7 @@ func _air_move_jump() -> void:
 	jump_buffer = 0.0
 	dj_ring = DJ_RING_TIME
 	dj_ring_pos = Vector2(position.x, rect().end.y)
-	Sfx.play("jump", 1.25)
+	_sfx("jump", 1.25)
 	board.land_dust(dj_ring_pos, 0.3)
 
 
@@ -497,7 +515,7 @@ func _flap() -> void:
 	velocity.y = float_flap_velocity * stat_jump
 	flap_timer = FLAP_TIME
 	dash_timer = 0.0
-	Sfx.play("puff")
+	_sfx("puff")
 	board.land_dust(Vector2(position.x, rect().end.y), 0.2)
 
 
@@ -524,7 +542,7 @@ func _apply_motion(delta: float) -> void:
 		if velocity.y > 0.0:
 			if not on_floor and velocity.y > 300.0:
 				squash_timer = SQUASH_TIME
-				Sfx.play("land")
+				_sfx("land")
 				# 내려앉은 발밑에서 먼지가 인다 — 세기는 떨어진 속도를 따른다.
 				board.land_dust(Vector2(position.x, rect().end.y),
 						clampf(velocity.y / 1400.0, 0.2, 1.0))

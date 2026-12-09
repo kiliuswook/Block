@@ -1,0 +1,184 @@
+extends "res://core/scripts/main.gd"
+## 협동 판 — 모바일 무한의 계단 인게임(main.gd)을 그대로 쓰고 판만 coop_board.gd 로 바꾼다.
+## 판 설정은 Engine 메타 "coop_setup"(없으면 나 + AI 동료 셋, coop_rules.offline_setup).
+## 1단계(2026-12-09)는 오프라인 — 2단계에서 방장 권한 동기화로 사람끼리 잇는다(docs/systems/coop.md 6절).
+## 결과: 팀 기록(최고 층수)에 따른 골드·캔(하루 DAILY_REWARD_RUNS 판까지) + 경험치. 혼자 판의 랭킹·기록·
+## 업적 누적에는 넣지 않는다.
+
+const CoopRules := preload("res://mobile/coop/coop_rules.gd")
+const COOP_HUD := preload("res://mobile/coop/coop_hud.gd")
+const SCENE := "res://mobile/coop/coop_main.tscn"
+
+var coop: Control  # coop_hud.gd
+var _setup := {}
+var _count := 0.0
+var _coop_done := false
+
+
+func _ready() -> void:
+	GameState.mode = GameState.MODE_ENDLESS  # 우물·용암·카메라는 무한의 계단 (coop.md 1절)
+	_setup = Engine.get_meta("coop_setup", {}) if Engine.has_meta("coop_setup") else {}
+	if Engine.has_meta("coop_setup"):
+		Engine.remove_meta("coop_setup")
+	if _setup.is_empty():
+		_setup = CoopRules.offline_setup()
+	$Board.setup_team(_setup.get("players", []))
+	super()
+	var layer := CanvasLayer.new()
+	layer.layer = 3
+	add_child(layer)
+	coop = COOP_HUD.new()
+	coop.board = board
+	layer.add_child(coop)
+	_place_coop_hud()
+	get_viewport().size_changed.connect(_place_coop_hud)
+	_begin_countdown()
+
+
+func _begin_countdown() -> void:
+	_coop_done = false
+	_count = CoopRules.COUNTDOWN
+	board.is_paused = true
+	if coop:
+		coop.count = _count
+
+
+## 협동 판 규칙 — 휴대폰 무한의 규칙 그대로, 블록은 늘 무작위(냥이만 조작).
+func _rules_now() -> Dictionary:
+	var r := super()
+	r.simple = true
+	r.turn = false
+	r.aim = false
+	r.no_float = true
+	r.air_moves = true
+	r.no_fever = true
+	r.clear_floors = true
+	r.no_spin = true
+	r.bombs = true
+	r.weapons = true
+	return r
+
+
+func _best_floor() -> int:
+	return CoopRules.best()
+
+
+func _can_suspend() -> bool:
+	return false  # 협동 판은 저장해 두고 나갈 수 없다 (나가기 = 포기)
+
+
+func _place_coop_hud() -> void:
+	if coop == null:
+		return
+	var vp := get_viewport_rect().size
+	var top := vp.y - _deck_h - 112.0
+	coop.strip = Rect2(24.0, top, vp.x - 48.0, 96.0)
+	coop.center = Vector2(vp.x * 0.5, (board.portrait_top + top) * 0.5)
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if _count > 0.0 and not settings_panel.visible:
+		_count -= delta
+		coop.count = maxf(_count, 0.0)
+		if _count <= 0.0:
+			board.is_paused = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and event.pressed or \
+			event is InputEventMouseButton and event.pressed:
+		if coop and coop.try_press(event.position):
+			_watch(coop_seat_at(event.position))
+			get_viewport().set_input_as_handled()
+			return
+	super(event)
+
+
+func coop_seat_at(at: Vector2) -> int:
+	var n: int = board.cats.size()
+	for i in n:
+		if coop.slot_rect(i, n).has_point(at):
+			return i
+	return -1
+
+
+func _watch(seat: int) -> void:
+	if seat >= 0 and seat < board.cats.size() and (board.cats[seat] as Player).alive:
+		board.watch = seat
+
+
+# --- 판 끝 -----------------------------------------------------------------
+
+
+func _on_game_over() -> void:
+	if _coop_done:
+		return
+	_coop_done = true
+	_finish_coop()
+
+
+## 정산 — 팀 기록(층) → 보상. 혼자 판의 기록·랭킹·리플레이는 건드리지 않는다.
+func _finish_coop(wait := 0.9) -> void:
+	var floors: int = board.best_height
+	var record := CoopRules.note_best(floors)
+	var rw := CoopRules.reward_for(floors)
+	var paid := CoopRules.take_reward_run()
+	var gold_before := GameState.gold
+	var xp_before := GameState.xp
+	var gold := 0
+	var cans := 0
+	var earned := ""
+	if paid:
+		gold = int(rw.gold)  # 금 블록 몫은 판 중에 이미 지갑에 들어갔다
+		cans = int(rw.cans)
+		if gold > 0:
+			GameState.add_currency(gold, false)
+		if cans > 0:
+			GameState.add_cans(cans, false)
+		earned = tr("HUD_EARNED").format({"gold": gold})
+		if cans > 0:
+			earned += "   " + tr("COOP_CANS").format({"n": cans})
+	else:
+		earned = tr("COOP_NO_REWARD").format({"n": CoopRules.DAILY_REWARD_RUNS})
+	var run_xp := Account.run_xp(GameState.MODE_ENDLESS, 0, floors, 0, record)
+	var got := Account.add_xp(run_xp)
+	var xp_line := tr("HUD_XP_EARNED").format({"xp": run_xp})
+	var levels: Array = got.get("levels", [])
+	if not levels.is_empty():
+		xp_line += "\n" + tr("HUD_LEVEL_UP").format(
+				{"level": int(levels[-1]), "gold": int(got.get("gold", 0))})
+	GameState.save_game()
+	var stat_cols := [[tr("COOP_STAT_TEAM"), tr("HUD_FLOOR").format({"n": floors})],
+			[tr("COOP_STAT_BEST"), tr("HUD_FLOOR").format({"n": CoopRules.best()})],
+			[tr("COOP_STAT_DOWNS"), str(board.downs)]]
+	var reward := {"gold": gold, "gold_from": gold_before, "xp": run_xp, "xp_from": xp_before}
+	if user_hud:
+		user_hud.hold(gold_before, xp_before)
+	if wait < 0.0:
+		if user_hud:
+			user_hud.release()
+		return
+	var tw := create_tween()
+	tw.tween_interval(wait)
+	tw.tween_callback(func() -> void:
+		if not board.playing:
+			coop.visible = false  # 팀 줄이 결과창 위로 올라오지 않게
+			if user_hud:
+				_reveal_user_hud()
+			death_popup.open("", record, earned, tr("COOP_RESULT_TITLE"), xp_line, reward, stat_cols))
+
+
+func _restart() -> void:
+	# 협동은 판 수 제한이 없다 (보상만 하루 DAILY_REWARD_RUNS 판까지) — 씬을 새로 연다.
+	GameState.save_game()
+	get_tree().reload_current_scene()
+
+
+func _give_up() -> void:
+	# 일시정지의 포기하기 = 모두 쓰러진 것으로 친다
+	settings_panel.close()
+	if board.playing:
+		for c: Player in board.cats:
+			if c.alive:
+				board._kill_cat(c, true)

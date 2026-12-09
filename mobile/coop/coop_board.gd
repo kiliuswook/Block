@@ -1,0 +1,348 @@
+extends EscapeBoard
+## 협동 판 — 한 무한의 계단 우물에 냥이 여럿 (docs/systems/coop.md).
+## 판(블록·용암·폭탄)은 혼자 하는 무한과 같다. 다른 점:
+##  - 냥이가 여럿이다(cats, 자리 순서). 내 냥이는 원래의 $Player 다(스크립트만 coop_cat.gd).
+##  - 판의 기준은 "선두"(살아 있는 냥이 중 가장 높은 냥이)다 — 블록이 나오는 줄, 화면 위 넘침,
+##    용암이 따라붙는 거리, 층수 기록. 카메라만 내 냥이(쓰러졌으면 보는 동료)를 따라간다.
+##  - 쓰러지면 그 냥이만 빠지고 REVIVE_TIME 뒤 선두 곁에서 부활한다(INVULN_TIME 무적).
+##    살아 있는 냥이가 0이 되는 순간 판이 끝난다(EventBus.game_over).
+## 판 코드(escape_board)는 player 하나만 다루므로, 냥이마다 따로 봐야 하는 판정
+## (깔림·격자에 묻힘·용암)은 player 를 그 냥이로 잠깐 바꿔 끼워 원래 함수를 그대로 돌린다(_swap).
+
+const CoopRules := preload("res://mobile/coop/coop_rules.gd")
+const CAT := preload("res://mobile/coop/coop_cat.gd")
+
+signal cat_down(seat: int)
+signal cat_up(seat: int)
+
+var cats: Array = []  # 자리 순서 (coop_cat)
+var me: Player  # 내 냥이 ($Player) — player 는 판정 동안 다른 냥이로 바뀔 수 있다
+var watch := -1  # 내가 쓰러졌을 때 보는 동료 자리 (-1 = 선두)
+var downs := 0  # 이 판에서 쓰러진 횟수 (모두 합)
+var trace := false  # 시험: 쓰러질 때마다 한 줄 찍는다
+var _swap := 0  # >0 = 지금 player 가 판정 대상 냥이로 바뀌어 있다
+var _top_force := NAN  # 폭탄 예고를 선두 화면 위에서 떨어뜨릴 때 쓴다
+
+
+## 판을 열기 전에 자리를 깐다. players[i] = {nick, cat, ai, me}.
+func setup_team(players: Array) -> void:
+	for c in cats:
+		if c != player and is_instance_valid(c):
+			c.queue_free()
+	cats.clear()
+	me = player
+	var my_seat := 0
+	for i in players.size():
+		if bool((players[i] as Dictionary).get("me", false)):
+			my_seat = i
+	for i in players.size():
+		var p: Dictionary = players[i]
+		var c: Player
+		if i == my_seat:
+			c = player
+		else:
+			c = CAT.new()
+			c.name = "Mate%d" % i
+			add_child(c)
+			move_child(c, player.get_index())  # 동료는 내 냥이 뒤에 그린다
+		c.set("seat", i)
+		c.set("nick", str(p.get("nick", "")))
+		c.set("mine", i == my_seat)
+		c.set("ai", bool(p.get("ai", false)))
+		c.skin_override = str(p.get("cat", "")) if i != my_seat else ""
+		cats.append(c)
+
+
+func start_game() -> void:
+	downs = 0
+	watch = -1
+	super()
+	var base := _spawn_point()
+	var n := cats.size()
+	for i in n:
+		var c: Player = cats[i]
+		# 출발 바닥 위에 고르게 벌려 세운다 (가운데 자리는 내 냥이 몫)
+		var x := (float(i) + 0.5) / float(n) * COLS * CELL
+		if c == me:
+			x = base.x
+		c.respawn(Vector2(x, base.y))
+		c.visible = true
+		c.set("invuln", 0.0)
+		c.set("revive_left", 0.0)
+
+
+## 기록(리플레이)은 남기지 않는다 — 협동 판은 냥이가 여럿이라 혼자 판 기록 틀에 맞지 않는다.
+func _record_best() -> int:
+	return CoopRules.best()
+
+
+func _rec_begin() -> void:
+	var was := puppet
+	puppet = true
+	super()
+	puppet = was
+
+
+# --- 냥이들 ----------------------------------------------------------------
+
+
+func alive_count() -> int:
+	var n := 0
+	for c: Player in cats:
+		if c.alive:
+			n += 1
+	return n
+
+
+## 선두 — 살아 있는 냥이 중 가장 높은(발이 위인) 냥이. 모두 쓰러졌으면 null.
+func leader() -> Player:
+	var best: Player = null
+	for c: Player in cats:
+		if c.alive and (best == null or c.position.y < best.position.y):
+			best = c
+	return best
+
+
+## 카메라가 따라갈 냥이: 내가 살아 있으면 나, 아니면 보는 동료(없으면 선두).
+func view_cat() -> Player:
+	if me != null and me.alive:
+		return me
+	if watch >= 0 and watch < cats.size() and (cats[watch] as Player).alive:
+		return cats[watch]
+	var lead := leader()
+	return lead if lead != null else me
+
+
+## 쓰러진 냥이를 그 자리에서 뺀다 (깔림·용암·폭탄). 모두 쓰러지면 판이 끝난다.
+func _kill_cat(c: Player, force := false) -> void:
+	if not c.alive:
+		return
+	if float(c.get("invuln")) > 0.0 and not force:
+		return
+	c.die()
+	c.set("revive_left", CoopRules.REVIVE_TIME)
+	downs += 1
+	_spawn_dust(c.position, 12, 1.0)
+	_spawn_shards(c.position, Color("f4e3c8"), 6, 1.0)
+	if c == me:
+		shake(SHAKE_MAX)
+		GameState.haptic(1.0, 0.45)
+		Sfx.play("death")
+	else:
+		shake(3.0)
+		Sfx.play("death", 1.25, -9.0)
+	cat_down.emit(int(c.get("seat")))
+	if trace:
+		print("   [coop] t=%.1f seat %d down at y=%.0f lava=%.0f floor=%d" % [run_time, int(c.get("seat")),
+				c.position.y, lava_y, best_height])
+	if alive_count() == 0:
+		_team_over()
+
+
+func _team_over() -> void:
+	playing = false
+	EventBus.game_over.emit()
+	queue_redraw()
+
+
+func _revive_cat(c: Player) -> void:
+	var lead := leader()
+	if lead == null:
+		return
+	c.respawn(lead.position + Vector2(0.0, -CELL * 0.25))
+	c.visible = true
+	c.velocity.y = CoopRules.REVIVE_POP
+	c.set("invuln", CoopRules.INVULN_TIME)
+	c.set("revive_left", 0.0)
+	var keep := player
+	player = c
+	_swap += 1
+	_shove_player_out_of_grid()
+	_swap -= 1
+	player = keep
+	rings.append([c.position, 0.0, CELL * 1.4, Color(1.0, 0.92, 0.5)])
+	_spawn_dust(c.position, 10, 0.8)
+	Sfx.play("record", 1.1, -4.0 if c == me else -10.0)
+	cat_up.emit(int(c.get("seat")))
+
+
+func _tick_revives(delta: float) -> void:
+	for c: Player in cats:
+		if not c.alive:
+			var left := float(c.get("revive_left")) - delta
+			c.set("revive_left", left)
+			if left <= 0.0:
+				_revive_cat(c)
+
+
+# --- 판정: player 하나짜리 원래 함수를 냥이마다 돌린다 ------------------------
+
+
+## 판 전체에 걸린 쓰러짐(블록이 나올 자리가 막힘·화면 위로 넘침)이면 모두,
+## 냥이 하나를 보던 중(_swap)이면 그 냥이만.
+func _kill_player() -> void:
+	if _swap > 0:
+		_kill_cat(player)
+		return
+	if trace:
+		print("   [coop] 판 전체 쓰러짐 (블록 아웃·넘침)")
+		print_stack()
+		var tops := []
+		for x in COLS:
+			var top := rows
+			for c: Vector2i in grid:
+				if c.x == x:
+					top = mini(top, c.y)
+			tops.append(top)
+		print("   piece %s pos=%s spawn_row=%d tops=%s loose=%d lead_y=%.0f" % [piece_type, piece_pos,
+				_spawn_row(), tops, loose.size(), leader().position.y if leader() else -1.0])
+	for c: Player in cats.duplicate():
+		if c.alive:
+			_kill_cat(c, true)
+
+
+func _resolve_overlap_cells(piece_cells: Array) -> bool:
+	if _swap > 0:
+		return super(piece_cells)
+	var keep := player
+	_swap += 1
+	for c: Player in cats:
+		if c.alive and playing:
+			player = c
+			super(piece_cells)
+	_swap -= 1
+	player = keep
+	return not playing
+
+
+func _free_player_from_grid() -> bool:
+	if _swap > 0:
+		return super()
+	var keep := player
+	_swap += 1
+	for c: Player in cats:
+		if c.alive and playing:
+			player = c
+			super()
+	_swap -= 1
+	player = keep
+	return playing
+
+
+func _shove_player_out_of_grid() -> bool:
+	if _swap > 0:
+		return super()
+	var keep := player
+	_swap += 1
+	for c: Player in cats:
+		if c.alive:
+			player = c
+			super()
+	_swap -= 1
+	player = keep
+	return true
+
+
+# --- 선두 기준 ---------------------------------------------------------------
+
+
+## 선두를 따라가는 카메라가 있다면 그 자리(y) — _follow_cam 과 같은 식, 스무딩 없이.
+func _anchor_cam_y() -> float:
+	var lead := leader()
+	if lead == null or cam == null:
+		return cam.position.y if cam else 0.0
+	var vp := get_viewport_rect().size
+	var usable := vp.y - portrait_deck + 30.0 if vp.y > vp.x else vp.y
+	var cam_offset := (usable / 1.5 - vp.y / 2.0) / view_zoom
+	var cam_floor := rows * CELL + LAVA_START_OFFSET + CELL * 0.6 \
+			- (_view_bottom_sy() - vp.y / 2.0) / view_zoom
+	return minf(lead.position.y - cam_offset, cam_floor)
+
+
+func _endless_spawn_row() -> int:
+	if cam == null:
+		return super()
+	var keep := cam.position
+	cam.position.y = _anchor_cam_y()
+	var r := super()
+	cam.position = keep
+	return r
+
+
+func _screen_top_y() -> float:
+	if cam == null:
+		return super()
+	var keep := cam.position
+	cam.position.y = _anchor_cam_y()
+	var t := super()
+	cam.position = keep
+	return t
+
+
+func _view_top_y() -> float:
+	if not is_nan(_top_force):
+		return _top_force
+	return super()
+
+
+## 폭탄은 살아 있는 냥이 중 하나를 노리고, 선두 화면 위에서 떨어진다.
+func _bomb_spawn() -> void:
+	var alive: Array = cats.filter(func(c: Player) -> bool: return c.alive)
+	if alive.is_empty():
+		return
+	var keep := player
+	player = alive[randi() % alive.size()]
+	var vp := get_viewport_rect().size
+	var sy := portrait_top if (portrait_top > 0.0 and vp.y > vp.x) else 16.0
+	_top_force = _anchor_cam_y() + (sy - vp.y * 0.5) / maxf(view_zoom, 0.05)
+	super()
+	_top_force = NAN
+	player = keep
+
+
+## 폭발에 휘말린 동료도 튕긴다 (내 냥이는 원래 함수가 맡는다).
+func _bomb_explode(c: Vector2i) -> void:
+	var area := Rect2(Vector2(c - Vector2i(1, 1)) * CELL, Vector2(3.0, 3.0) * CELL)
+	var center := _cell_rect(c).get_center()
+	for m: Player in cats:
+		if m == player or not m.alive or not area.intersects(m.rect()):
+			continue
+		var dir := signf(m.position.x - center.x)
+		if dir == 0.0:
+			dir = 1.0 if randf() < 0.5 else -1.0
+		m.velocity = Vector2(dir * BOMB_KNOCK.x, BOMB_KNOCK.y)
+		m.knockback_timer = 0.3
+		m.knockback_vx = dir * BOMB_KNOCK.x
+		m.on_floor = false
+		m.shock(1.0)
+	super(c)
+
+
+## 용암·카메라·층수 — 혼자 판의 _update_endless 를 냥이 여럿으로.
+func _update_endless(delta: float) -> void:
+	if not playing or cam == null:
+		return
+	var keep := player
+	player = view_cat()
+	_follow_cam(delta)
+	player = keep
+	lava_phase += delta
+	var rate := _lava_block_rate() if block_turn() else 1.0
+	lava_y -= _lava_speed() * rate * delta
+	var lead := leader()
+	if lead != null:
+		lava_y = minf(lava_y, lead.position.y + LAVA_MAX_GAP)
+	for c: Player in cats.duplicate():
+		if c.alive and c.rect().end.y > lava_y:
+			if float(c.get("invuln")) > 0.0:
+				# 갓 부활한 냥이는 용암 위로 밀어 올린다
+				c.position.y = lava_y - Player.SIZE / 2.0 - 1.0
+				c.velocity.y = minf(c.velocity.y, CoopRules.REVIVE_POP)
+			else:
+				_kill_cat(c)
+	if not playing:
+		return
+	lead = leader()
+	if lead != null:
+		_track_height(lead.rect().end.y)
+	_tick_revives(delta)

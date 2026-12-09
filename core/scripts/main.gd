@@ -365,12 +365,17 @@ func _on_game_started() -> void:
 	if GameState.mode == GameState.MODE_CLASSIC:
 		best_label.text = tr("HUD_POINTS").format({"n": GameState.classic_best})
 	else:
-		best_label.text = tr("HUD_FLOOR").format({"n": GameState.best_height})
+		best_label.text = tr("HUD_FLOOR").format({"n": _best_floor()})
 	_fit_value(best_label)
 	_hide_result_hud()
 	best_label.modulate = Color.WHITE
 	height_label.modulate = Color.WHITE
 	height_label.scale = Vector2.ONE
+
+
+## 계기판 BEST·기록 갱신 기준 층수. 협동 모드는 자기 기록(CoopRules.best())으로 바꾼다.
+func _best_floor() -> int:
+	return GameState.best_height
 
 
 func _on_height_changed(v: int) -> void:
@@ -384,7 +389,7 @@ func _on_height_changed(v: int) -> void:
 		return
 	_punch_height_label()
 	_spawn_floor_popup(v - prev)
-	if v > GameState.best_height and not record_broken and not replaying:
+	if v > _best_floor() and not record_broken and not replaying:
 		record_broken = true
 		_show_new_record()
 	if record_broken:

@@ -3474,8 +3474,13 @@ func _draw() -> void:
 
 ## 자기 최고 기록 높이에 걸리는 금색 점선. 무한의 계단에 "눈에 보이는 목표"를
 ## 하나 주고, 넘어서는 순간 사라진다 (그때부터는 계기판의 기록 갱신 줄이 맡는다).
+## 기록선 높이. 협동 판은 협동 기록으로 바꾼다.
+func _record_best() -> int:
+	return GameState.best_height
+
+
 func _draw_record_line(w: float) -> void:
-	var best := GameState.best_height
+	var best := _record_best()
 	if mode != Mode.ENDLESS or best <= 0 or best_height >= best:
 		return
 	# 줄로 얻은 층만큼 기록선이 실제 높이로는 가까워진다.
