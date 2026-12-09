@@ -86,6 +86,25 @@ const TROPHIES: Array[Dictionary] = [
 ]
 const TROPHY_SLOTS := 3
 
+## 혼자 하는 판(스테이지 · 무한의 계단)에서만 오르는 줄기 — 모바일은 2026-12-09 원더 지시로 두 모드를 뺐으므로
+## 화면·판정·트로피에서 함께 뺀다(이미 채운 단계·받은 보상은 세이브에 그대로 남는다). PC 는 그대로.
+const SOLO_CHAINS: Array[String] = ["HEIGHT", "CLIMB", "STAGE", "SCORE", "LINES", "REVIVE"]
+
+
+## 이 빌드에 혼자 하는 판이 없나 (모바일 플랫폼).
+func solo_off() -> bool:
+	return Platform.impl != null and Platform.impl.platform_name() == "mobile"
+
+
+## 이 빌드에서 쓰는 트로피 — 빠진 줄기의 트로피는 뺀다.
+func trophies() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for t in TROPHIES:
+		if solo_off() and str(t.chain) in SOLO_CHAINS:
+			continue
+		out.append(t)
+	return out
+
 
 func trophy(id: String) -> Dictionary:
 	for t in TROPHIES:
@@ -106,7 +125,7 @@ func trophy_has(id: String) -> bool:
 
 func trophy_owned() -> Array[String]:
 	var out: Array[String] = []
-	for t in TROPHIES:
+	for t in trophies():
 		if trophy_has(str(t.id)):
 			out.append(str(t.id))
 	return out
@@ -175,6 +194,8 @@ func chains() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for c in CHAINS:
 		if bool(c.get("mycat", false)) and GameState.MYCAT_HIDDEN:
+			continue
+		if solo_off() and str(c.id) in SOLO_CHAINS:
 			continue
 		out.append(c)
 	return out

@@ -494,7 +494,7 @@ func _make_shelf(w: float) -> Control:
 	var iw := w - pad.position.x - pad.size.x - 16.0
 	var cw := (iw - SHELF_GAP * (SHELF_COLS - 1)) / SHELF_COLS
 	var ch := cw + 52.0
-	var rows := ceili(float(Achv.TROPHIES.size()) / SHELF_COLS)
+	var rows := ceili(float(Achv.trophies().size()) / SHELF_COLS)
 	var h := pad.position.y + SHELF_HEAD + rows * ch + (rows - 1) * SHELF_GAP + pad.size.y + 10.0
 	var card := Control.new()
 	card.custom_minimum_size = Vector2(w, h)
@@ -510,13 +510,13 @@ func _make_shelf(w: float) -> Control:
 		UiKit.text(card, tr("TROPHY_SHELF"), Vector2(x0, pad.position.y + 46.0), 36, UiKit.TEXT, true,
 				0, iw * 0.5)
 		var got := Achv.trophy_owned().size()
-		UiKit.pill(card, "%d / %d" % [got, Achv.TROPHIES.size()],
+		UiKit.pill(card, "%d / %d" % [got, Achv.trophies().size()],
 				Vector2(x0 + UiKit.text_width(tr("TROPHY_SHELF"), 36, true) + 14.0, pad.position.y + 14.0),
 				40.0, 24, UiKit.WHITE, UiKit.GOLD_DEEP if got > 0 else UiKit.GRAY_DEEP)
 		UiKit.text(card, tr("TROPHY_SHELF_HINT"), Vector2(card.size.x - pad.size.x - 8.0,
 				pad.position.y + 44.0), 22, UiKit.MUTED, false, 2, iw * 0.42))
-	for i in Achv.TROPHIES.size():
-		var id := str(Achv.TROPHIES[i].id)
+	for i in Achv.trophies().size():
+		var id := str(Achv.trophies()[i].id)
 		var cell := Button.new()
 		cell.flat = true
 		cell.focus_mode = Control.FOCUS_NONE

@@ -108,7 +108,7 @@ static func mock_profile(base: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("cattris-profile-" + str(base.get("id", "")))
 	var owned: Array = []
-	for t: Dictionary in Achv.TROPHIES:
+	for t: Dictionary in Achv.trophies():
 		if rng.randf() < 0.45:
 			owned.append(str(t.id))
 	var shown: Array = []
@@ -258,7 +258,7 @@ func _draw_head(ci: Control) -> void:
 	var owned: Variant = data.get("trophies", [])
 	var n := (owned as Array).size() if owned is Array else 0
 	if state == "ok" or mine:
-		line += tr("PROFILE_TROPHY_N").format({"n": n, "m": Achv.TROPHIES.size()})
+		line += tr("PROFILE_TROPHY_N").format({"n": n, "m": Achv.trophies().size()})
 	UiKit.text(ci, line, Vector2(x, 112.0), 24, UiKit.MUTED, true, 0, name_w)
 
 
@@ -346,8 +346,8 @@ func _build_picker() -> void:
 			else tr("PROFILE_PICK_HINT"), 21, UiKit.MUTED, false, true)
 	var cw := (w - 12.0 * (PICK_COLS - 1)) / PICK_COLS
 	var ch := cw + 64.0
-	for i in Achv.TROPHIES.size():
-		var t: Dictionary = Achv.TROPHIES[i]
+	for i in Achv.trophies().size():
+		var t: Dictionary = Achv.trophies()[i]
 		var id := str(t.id)
 		var r := Rect2((i % PICK_COLS) * (cw + 12.0), 140.0 + (i / PICK_COLS) * (ch + 14.0), cw, ch)
 		var has := Achv.trophy_has(id)

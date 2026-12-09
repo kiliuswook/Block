@@ -237,7 +237,7 @@ func _test_title_menu() -> void:
 			_check(tag + ": no text buttons on the play page but DEV (%s)" % str(labels),
 					labels == [] or labels == ["DEV"])
 			var play := {"play": t._play_btn.get_global_rect(), "seat": t._seat_btn.get_global_rect(),
-					"achv": t._achv_btn.get_global_rect(), "endless": t._endless_btn.get_global_rect()}
+					"achv": t._achv_btn.get_global_rect()}
 			var keys := play.keys()
 			for i in keys.size():
 				var r: Rect2 = play[keys[i]]
@@ -246,25 +246,11 @@ func _test_title_menu() -> void:
 					_check("%s: %s / %s apart" % [tag, keys[i], keys[j]],
 							not r.intersects(play[keys[j]]))
 			_check(tag + ": seat button wraps the cat", play.seat.has_point(t._cat_anchor))
-			# 모드 카드: 위아래로 서고(폭을 다 쓴다), 카드마다 랭킹 바가 카드 아래 따로 선다
-			# (2026-12-06 — 카드 안 버튼은 누르기 힘들었다. 판 시작과 랭킹이 서로 잘못 눌리지 않게).
-			_check(tag + ": mode cards stacked", play.endless.position.y >= play.play.end.y
-					and is_equal_approx(play.play.size.x, play.endless.size.x))
-			_check(tag + ": cat smaller than a mode card", t._cat_size < play.play.size.y * 1.4)
-			for bi in 2:
-				var rb: Button = t._rank_btns[bi]
-				var card: Rect2 = [play.play, play.endless][bi]
-				var rr := rb.get_global_rect()
-				_check("%s: rank bar %d below its card, apart from both cards" % [tag, bi],
-						rr.position.y >= card.end.y and not rr.intersects(play.play)
-						and not rr.intersects(play.endless) and rr.size.y >= 88.0
-						and body.grow(1.0).encloses(rr))
-				_check("%s: rank bar %d is not a child of the card" % [tag, bi],
-						rb.get_parent() != [t._play_btn, t._endless_btn][bi])
-			t._rank_btns[1].pressed.emit()
-			_check(tag + ": rank button opens the weekly board of its mode",
-					t._ranks.visible and t._rank_mode == "endless" and t._rank_weekly)
-			t._ranks.visible = false
+			# 플레이 탭 카드는 [냥이 대전] 하나 — 스테이지·무한 카드와 랭킹 바는 없다 (2026-12-09).
+			_check(tag + ": play card is the battle card", t._play_btn.name == "PlayBattle")
+			_check(tag + ": cat smaller than the card", t._cat_size < play.play.size.y * 1.4)
+			_check(tag + ": no solo mode cards", t._pager.slots[t.TAB_PLAY].find_child("ModeStage", true, false) == null
+					and t._pager.slots[t.TAB_PLAY].find_child("ModeEndless", true, false) == null)
 			# 다른 페이지 본문도 두 바 사이에.
 			t._lobby_goto(t.TAB_SHOP, false)
 			await _frames(3)

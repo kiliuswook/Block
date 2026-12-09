@@ -2,11 +2,13 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-08 (업적 트로피) |
+| 최종 수정일 | 2026-12-09 (모바일: 혼자 판 줄기 숨김) |
 | 게임 버전 | 0.1.0 |
 | 정의·판정·보상 | `core/autoload/achievements.gd` (autoload `Achv`) |
 | 화면 (모바일) | `mobile/ui/achievements_panel.gd` |
 | 테스트 | `tests/test_achievements.tscn` |
+
+> **2026-12-09 모바일에서 혼자 하는 판(스테이지·무한의 계단)을 뺐다(원더)** — 그 판에서만 오르는 줄기 6개(`HEIGHT`·`CLIMB`·`STAGE`·`SCORE`·`LINES`·`REVIVE`, `Achv.SOLO_CHAINS`)와 그 트로피 5개(`TR_HEIGHT`·`TR_CLIMB`·`TR_STAGE`·`TR_SCORE`·`TR_LINES`)를 모바일 화면·판정·전체 수(`total()`, MASTER 트로피 포함)에서 뺀다(`Achv.solo_off()` = 플랫폼이 mobile, `chains()`·`trophies()`가 거른다). 이미 채운 단계·받은 보상·얻은 트로피 기록은 세이브에 그대로 남는다. PC 는 그대로. 그 줄기의 냥이 카드 보상(도토리 요정·기사·해적·로봇)은 모바일에서 얻을 길이 없어졌다 — 대전·협동 기반 업적으로 바꿀지는 원더 결정 대기.
 
 ## 1. 원칙 (2026-12-04 원더)
 

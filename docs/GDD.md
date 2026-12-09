@@ -41,6 +41,8 @@
 
 ### 게임 모드 (2종)
 
+> **⚠ 2026-12-09 원더: 모바일에서 스테이지 모드와 혼자 하는 무한의 계단을 뺐다.** 모바일 로비 플레이 탭에는 `냥이 대전` 카드 하나만 있고([systems/lobby.md](systems/lobby.md) 5절), 판은 4인 대전([systems/battle.md](systems/battle.md), 무한의 계단 우물)과 협동([systems/coop.md](systems/coop.md))뿐이다. 하루 판수·주간/시즌 랭킹·리플레이·이어하기는 입구가 없어졌고, 혼자 판 업적 줄기 6개는 모바일에서 숨긴다([systems/achievements.md](systems/achievements.md)). 아래 표는 PC(보류 중)와 예전 기록이다.
+
 정의: `core/autoload/game_state.gd` `MODE_*`, `core/scripts/escape_board.gd` `enum Mode`. 모드 번호 0·2·4는 제거된 모드(스토리·2P 대전·젤리 피크닉) 자리로 비워 둠.
 
 | | 스테이지 모드 | 무한의 계단 |

@@ -28,7 +28,7 @@ var _shop: Control  # 상점 (로비 첫 탭 · 재화 [+])
 # --- 로비 -------------------------------------------------------------------------
 const TAB_SHOP := 0
 const TAB_CHARS := 1
-const TAB_PLAY := 2  # 처음 · 판을 마치고 돌아올 때 늘 여기
+const TAB_PLAY := 2  # 처음 · 판을 마치고 돌아올 때 늘 여기 — 무대 냥이 + [냥이 대전] 카드 (2026-12-09)
 const TAB_BATTLE := 3  # 대전 — 트로피·등급 + [대전 시작] (mobile/battle/battle_lobby.gd)
 const TAB_GACHA := 4
 const TAB_KINDS: Array[String] = ["shop", "chars", "play", "battle", "gacha"]
@@ -39,25 +39,20 @@ const MATCHING := preload("res://mobile/battle/matching_overlay.gd")
 const BATTLE_SERVER := preload("res://mobile/battle/battle_server.gd")
 const BATTLE_REWARD := preload("res://mobile/battle/battle_reward.gd")
 const BATTLE_RULES := preload("res://mobile/battle/battle_rules.gd")
+const BATTLE_STORE := preload("res://mobile/battle/trophy_store.gd")
 const INTRO_VIDEO := preload("res://mobile/ui/intro_video.gd")
 const DevRun := preload("res://platform/dev_run.gd")
 const TOP_H := 176.0  # 위 고정 바 높이 (안전 여백 아래) — Lv 카드(40~158) + 18
 const LOBBY_DROP := 2.0  # 페이지 본문이 위 바 바로 아래(PAGE_HEAD_H + 이 값)에서 시작
 const BAR_BLUE := Color("2f86bd")
 const BAR_BLUE_DEEP := Color("256f9f")
-const MODE_H := 220.0  # 모드 카드 (스테이지 · 무한의 계단) 얼굴 높이 — 낮은 화면에서는 MODE_H_MIN 까지 준다
+const MODE_H := 220.0  # 플레이 탭 카드 얼굴 높이 — 낮은 화면에서는 MODE_H_MIN 까지 준다
 const MODE_H_MIN := 180.0
-const MODE_GAP := 44.0  # 모드 묶음(카드 + 랭킹 바) 사이 (위아래)
-## 랭킹 바 — 모드 카드 바로 아래 따로 선 버튼 (2026-12-06 원더: 카드 안 `랭킹 보기`가 누르기 힘들다).
-## 카드와 겹치지 않는 제 자리라 판 시작과 랭킹 열기가 서로 잘못 눌리지 않는다.
-const RANK_BAR_H := 100.0
-const RANK_BAR_GAP := 14.0  # 카드 두께 아래 ↔ 랭킹 바 윗변
-const RANK_BAR_BEVEL := 6
-const RANK_BAR_INSET := 18.0  # 카드보다 양옆을 조금 들여 "카드에 딸린 바"로 읽히게
-const RANK_REFRESH_SEC := 60.0  # 플레이 탭에 들어설 때 랭킹을 다시 받는 최소 간격
+const MODE_GAP := 44.0  # 플레이 탭 카드 사이 (위아래)
+## 플레이 탭 카드 수. 2026-12-09 원더: 스테이지 모드·혼자 하는 무한을 뺐다 — 남은 카드는 [냥이 대전] 하나
+## (협동 모드 입구가 붙으면 2). 예전 모드 카드 아래 주간 랭킹 바도 함께 없앴다. docs/systems/lobby.md
+const PLAY_CARDS := 1
 const PLAY_BOTTOM := 36.0  # 모드 버튼 ↔ 탭 바
-const MODE_ORANGE := Color("ffa52e")  # 무한의 계단 버튼
-const MODE_ORANGE_DEEP := Color("d1740a")
 const TILE_RATIO := 1.3  # 캐릭터 카드 세로 / 가로
 const PILL_GAP := 24.0  # 위 바 ↔ 업적 알약
 const GEAR_SIZE := 96.0
@@ -70,10 +65,7 @@ var _tabs: Control  # LobbyTabs
 var _battle: Control  # 대전 탭 (battle_lobby.gd)
 var _matching: Control  # 매칭 대기 화면 — [대전 시작]을 처음 누를 때 짓는다
 var _topbar: Control
-var _endless_btn: Button  # 무한의 계단 바로 시작 (_play_btn = 스테이지 모드)
 var _mode_faces: Array[Control] = []
-var _rank_btns: Array[Button] = []  # 모드 카드 아래 랭킹 바 (모드마다 하나)
-var _rank_fetch_at := -1000.0
 var _quit_pop: Control
 var _gear_btn: Button
 var _achv_btn: Button
@@ -111,11 +103,6 @@ func _ready() -> void:
 		if dot > 0:
 			b.text = b.text.substr(dot + 1).strip_edges()
 	_restore()
-	# 판을 다시 하려다 하루 횟수가 없어 돌아왔으면 그 모드의 충전 창 (docs/systems/play_limit.md)
-	if Bm.out_mode >= 0:
-		var om := Bm.out_mode
-		Bm.out_mode = -1
-		_open_plays_pop.call_deferred(om)
 	Bm.changed.connect(func() -> void:
 		for f in _mode_faces:
 			if is_instance_valid(f):
@@ -418,26 +405,25 @@ func _mode_h() -> float:
 		var r2 := _lobby_bottom() - PLAY_BOTTOM - _lobby_top() - 60.0
 		return clampf((r2 - MODE_GAP) / 2.0 - _slot_extra(), MODE_H_MIN, MODE_H)
 	var room := _lobby_bottom() - PLAY_BOTTOM - _hud_bottom() - 300.0
-	return clampf((room - MODE_GAP) / 2.0 - _slot_extra(), MODE_H_MIN, MODE_H)
+	return clampf((room - MODE_GAP * (PLAY_CARDS - 1)) / PLAY_CARDS - _slot_extra(), MODE_H_MIN, MODE_H)
 
 
-## 모드 묶음 하나에서 카드 얼굴 말고 더 드는 높이 — 카드 두께 + 틈 + 랭킹 바(+ 두께).
+## 카드 하나에서 얼굴 말고 더 드는 높이 — 카드 두께.
 func _slot_extra() -> float:
-	return UiKit.BEVEL + RANK_BAR_GAP + RANK_BAR_H + RANK_BAR_BEVEL
+	return UiKit.BEVEL
 
 
-## 모드 묶음 하나 (카드 + 랭킹 바) 높이.
+## 카드 하나 (얼굴 + 두께) 높이.
 func _slot_h() -> float:
 	return _mode_h() + _slot_extra()
 
 
-## 모드 카드 두 장 자리 — 탭 바 바로 위에 [스테이지 모드] 아래 [무한의 계단], 폭을 다 쓴다
-## (2026-12-04 원더: 모드 버튼을 더 강조 · 모드마다 내 랭킹과 랭킹 보기).
+## 플레이 탭 카드 자리 — 탭 바 바로 위, 폭을 다 쓴다 (PLAY_CARDS 장).
 func _play_rect() -> Rect2:
 	if not _portrait():
 		return super()
 	var w := minf(vw - 80.0, 920.0)
-	var h := _slot_h() * 2.0 + MODE_GAP
+	var h := _slot_h() * PLAY_CARDS + MODE_GAP * (PLAY_CARDS - 1)
 	if _wide():  # 가로: 화면 오른쪽 절반 가운데 (왼쪽 절반은 무대 냥이)
 		w = minf(vw * 0.5 - 60.0, 920.0)
 		var top := _lobby_top() + 30.0
@@ -447,18 +433,11 @@ func _play_rect() -> Rect2:
 	return Rect2((vw - w) / 2.0, y, w, h)
 
 
-## 모드 카드 i (0 스테이지 · 1 무한의 계단) 자리.
+## 플레이 탭 카드 i (0 냥이 대전) 자리.
 func _mode_rect(i: int) -> Rect2:
 	var r := _play_rect()
 	var h := _mode_h()
 	return Rect2(r.position.x, r.position.y + i * (_slot_h() + MODE_GAP), r.size.x, h)
-
-
-## 모드 i 의 랭킹 바 자리 — 카드 두께 바로 아래, 양옆을 조금 들인다.
-func _rank_rect(i: int) -> Rect2:
-	var m := _mode_rect(i)
-	return Rect2(m.position.x + RANK_BAR_INSET, m.end.y + UiKit.BEVEL + RANK_BAR_GAP,
-			m.size.x - RANK_BAR_INSET * 2.0, RANK_BAR_H)
 
 
 ## 무대 냥이 — 업적 알약과 모드 버튼 사이, 가운데보다 조금 아래에 선다 (2026-12-03 작게).
@@ -498,21 +477,16 @@ func _hud_bottom() -> float:
 	return _lobby_top() + PILL_GAP + 72.0 + 12.0
 
 
-# --- 플레이 페이지 (무대 냥이 · 모드 버튼 두 장) -----------------------------------
+# --- 플레이 페이지 (무대 냥이 · [냥이 대전] 카드) -----------------------------------
 
 
 func _build_menu() -> void:
 	if not _portrait():
 		super()
 		return
-	# 모드 선택 화면을 거치지 않는다 — 버튼 두 장이 곧 그 모드 시작 (2026-12-03).
+	# 혼자 하는 판(스테이지 · 무한의 계단)은 2026-12-09 원더 지시로 뺐다 — 플레이 탭 카드는 [냥이 대전] 하나.
 	_mode_faces.clear()
-	_rank_btns.clear()
-	if not Ranks.board_loaded.is_connected(_on_rank_loaded):
-		Ranks.board_loaded.connect(_on_rank_loaded)
-	_play_btn = _make_mode_btn(GameState.MODE_CLASSIC, 0)
-	_endless_btn = _make_mode_btn(GameState.MODE_ENDLESS, 1)
-	_fetch_ranks.call_deferred()
+	_play_btn = _make_battle_card(0)
 	_stage_cat = Control.new()
 	_stage_cat.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_stage_cat.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -522,87 +496,29 @@ func _build_menu() -> void:
 	_build_corner_buttons()
 
 
-## 모드 버튼 — 모드 이름 + 그 모드 최고 기록. 누르면 바로 시작한다.
-func _make_mode_btn(mode: int, i: int) -> Button:
+## [냥이 대전] 카드 — 제목 + 내 트로피·등급, 오른쪽 ▶. 누르면 대전 탭의 [대전 시작]과 같이 매칭 대기 화면.
+func _make_battle_card(i: int) -> Button:
 	var r := _mode_rect(i)
 	var b := Button.new()
-	b.name = "ModeStage" if i == 0 else "ModeEndless"
+	b.name = "PlayBattle"
 	b.position = r.position
 	b.size = r.size
 	b.focus_mode = Control.FOCUS_NONE
-	if i == 0:
-		UiKit.style_button(b, UiKit.GREEN, UiKit.GREEN_DEEP, UiKit.WHITE, 40, 30, true, 5, 10)
-	else:
-		UiKit.style_button(b, MODE_ORANGE, MODE_ORANGE_DEEP, UiKit.WHITE, 40, 30, true, 5, 10)
+	UiKit.style_button(b, UiKit.GREEN, UiKit.GREEN_DEEP, UiKit.WHITE, 40, 30, true, 5, 10)
 	var face := Control.new()
 	face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.draw.connect(func() -> void: _draw_mode_face(face, b, i))
+	face.draw.connect(func() -> void: _draw_battle_face(face, b))
 	b.add_child(face)
 	b.button_down.connect(face.queue_redraw)
 	b.button_up.connect(face.queue_redraw)
-	b.pressed.connect(func() -> void: _start(mode))
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_open_matching())
 	$UI.add_child(b)
 	_menu_nodes.append(b)
 	_mode_faces.append(face)
-	_make_rank_bar(i)
 	return b
-
-
-## 랭킹 바 — 카드 아래 따로 선 버튼. 바 어디를 눌러도 그 모드의 주간 랭킹 팝업이 열린다.
-## 왼쪽 `주간 랭킹` + 내 순위, 오른쪽 `랭킹 보기` + 꺾쇠.
-func _make_rank_bar(i: int) -> void:
-	var r := _rank_rect(i)
-	var rb := Button.new()
-	rb.name = "RankBar" + ("Stage" if i == 0 else "Endless")
-	rb.focus_mode = Control.FOCUS_NONE
-	rb.position = r.position
-	rb.size = r.size
-	if i == 0:
-		UiKit.style_button(rb, UiKit.GREEN_DEEP, Color("4a7406"), UiKit.WHITE, 30, 26, true, 5,
-				RANK_BAR_BEVEL)
-	else:
-		UiKit.style_button(rb, MODE_ORANGE_DEEP, Color("8f4c04"), UiKit.WHITE, 30, 26, true, 5,
-				RANK_BAR_BEVEL)
-	var face := Control.new()
-	face.set_anchors_preset(Control.PRESET_FULL_RECT)
-	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.draw.connect(func() -> void: _draw_rank_bar(face, rb, i))
-	rb.add_child(face)
-	rb.button_down.connect(face.queue_redraw)
-	rb.button_up.connect(face.queue_redraw)
-	rb.pressed.connect(func() -> void:
-		Sfx.play("click")
-		_rank_mode = "classic" if i == 0 else "endless"
-		_rank_weekly = true
-		_open_ranks())
-	$UI.add_child(rb)
-	_menu_nodes.append(rb)
-	_mode_faces.append(face)
-	_rank_btns.append(rb)
-
-
-func _draw_rank_bar(ci: Control, b: Button, i: int) -> void:
-	var dy := 4.0 if b.is_pressed() else 0.0
-	var w := ci.size.x
-	var by := ci.size.y / 2.0 + 13.0 + dy
-	var key := "classic" if i == 0 else "endless"
-	var rank := Ranks.my_rank(key, true)
-	var label := tr("RANK_WEEKLY")
-	var lx := 30.0
-	var lw := minf(UiKit.text_width(label, 30, true), 240.0)
-	UiKit.text(ci, label, Vector2(lx, by - 1.0), 30, Color(1, 1, 1, 0.9), true, 0, 240.0)
-	var rtxt := tr("RANK_POSITION").format({"rank": rank}) if rank > 0 else "-"
-	UiKit.text(ci, rtxt, Vector2(lx + lw + 18.0, by + 2.0), 42, UiKit.YELLOW, true, 0,
-			w * 0.42 - lw - 18.0)
-	# 오른쪽: `랭킹 보기` + 꺾쇠 (글리프 대신 도형)
-	var cx := w - 34.0
-	var cy := ci.size.y / 2.0 + dy
-	var c := 11.0
-	ci.draw_polyline(PackedVector2Array([Vector2(cx - c, cy - c * 1.4), Vector2(cx + 2.0, cy),
-			Vector2(cx - c, cy + c * 1.4)]), UiKit.WHITE, 7.0, true)
-	UiKit.text(ci, tr("MENU_BTN_RANKS"), Vector2(cx - c - 18.0, by), 32, UiKit.WHITE, true, 2,
-			w * 0.42)
 
 
 ## [개발용] DEV 버튼·패널 — 모바일에서는 짓지 않는다 (2026-12-06 원더 "Dev 개발용 버튼 제거").
@@ -686,45 +602,25 @@ func _refresh_rank_list() -> void:
 	_rank_board.show_board(_rank_mode, _rank_weekly)
 
 
-## 모드 카드의 내 랭킹이 낡지 않게 랭킹을 다시 받는다 (로비를 지을 때 · 플레이 탭에 들어설 때, 1분에 한 번).
-func _fetch_ranks() -> void:
-	var now := Time.get_ticks_msec() / 1000.0
-	if Ranks.online() and now - _rank_fetch_at > RANK_REFRESH_SEC:
-		_rank_fetch_at = now
-		Ranks.refresh()
-
-
-## 랭킹을 받아 오면 카드의 내 랭킹을 다시 그린다.
-func _on_rank_loaded(_ok: bool) -> void:
-	for f in _mode_faces:
-		if is_instance_valid(f):
-			f.queue_redraw()
-
-
-## 모드 카드 얼굴 — 왼쪽 큰 모드 이름 + 최고 기록, 오른쪽 ▶ 동그라미 (랭킹은 아래 따로 선 랭킹 바).
-func _draw_mode_face(ci: Control, b: Button, i: int) -> void:
+## [냥이 대전] 카드 얼굴 — 왼쪽 큰 제목 + 등급 그림·트로피, 오른쪽 ▶ 동그라미.
+func _draw_battle_face(ci: Control, b: Button) -> void:
 	var dy := 6.0 if b.is_pressed() else 0.0
 	var w := ci.size.x
 	var h := ci.size.y
 	var top_h := h - 8.0  # 블록 입술 몫을 조금 빼고 가운데
-	var s := tr("MODE_CLASSIC") if i == 0 else tr("MODE_ENDLESS")
-	var edge := UiKit.PRIMARY_OUTLINE if i == 0 else Color("5a2a00")
+	var s := tr("BATTLE_TITLE")
+	var edge := UiKit.PRIMARY_OUTLINE
 	var f := UiKit.font_extra()
 	# ▶ 동그라미 (오른쪽)
 	var pr := minf(top_h * 0.36, 62.0)
 	var pc := Vector2(w - 40.0 - pr, top_h / 2.0 + 8.0 + dy)
-	if UiKit.art_icon(ci, "art_play.png", pc, pr * 2.3):  # 그림 ▶ 단추 (힉스필드, 2026-12-06)
-		pass
-	elif UiKit.jelly_on():
-		UiKit.draw_jelly_circle(ci, "circle_white", pc + Vector2(0.0, 3.0), pr + 6.0)
-	else:
+	if not UiKit.art_icon(ci, "art_play.png", pc, pr * 2.3):  # 그림 ▶ 단추 (힉스필드, 2026-12-06)
 		ci.draw_circle(pc + Vector2(0.0, 6.0), pr, edge)
 		ci.draw_circle(pc, pr, UiKit.WHITE)
-	var t := pr * 0.42
-	if UiKit.tex("art_play.png") == null or not UiKit.jelly_on():
+		var t := pr * 0.42
 		ci.draw_colored_polygon(PackedVector2Array([pc + Vector2(-t * 0.7, -t), pc + Vector2(t * 1.1, 0.0),
-				pc + Vector2(-t * 0.7, t)]), UiKit.GREEN_DEEP if i == 0 else MODE_ORANGE_DEEP)
-	# 모드 이름 (왼쪽, 크게)
+				pc + Vector2(-t * 0.7, t)]), UiKit.GREEN_DEEP)
+	# 제목 (왼쪽, 크게)
 	var room := w - 40.0 - pr * 2.0 - 40.0 - 24.0
 	var fs := UiKit.fit_size(f, s, room, 68)
 	var mid := top_h / 2.0 + 8.0 + dy
@@ -732,44 +628,12 @@ func _draw_mode_face(ci: Control, b: Button, i: int) -> void:
 	ci.draw_string_outline(f, at + Vector2(0.0, 4.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 12, edge)
 	ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 12, edge)
 	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.WHITE)
-	# 최고 기록 — 메달 + 점수(스테이지) / 층(무한). 기록이 없으면 "-".
-	var v: int = GameState.classic_best if i == 0 else GameState.best_height
-	var val := "-"
-	if v > 0:
-		val = tr("HUD_POINTS" if i == 0 else "HUD_FLOOR").format({"n": v})
-	UiKit.draw_tex(ci, "medal1.png" if i == 0 else "medal2.png", Rect2(40.0, mid + 12.0, 50.0, 50.0))
-	UiKit.text(ci, val, Vector2(98.0, mid + 51.0), 40, UiKit.WHITE, true, 0, room - 52.0)
-	_draw_plays_tag(ci, i, dy)
+	# 내 등급 그림 + 트로피 (대전 탭과 같은 값 — trophy_store)
+	var tro: int = BATTLE_STORE.trophy()
+	UiKit.draw_tex(ci, BATTLE_RULES.tier_image(BATTLE_RULES.tier_index(tro)), Rect2(40.0, mid + 10.0, 54.0, 54.0))
+	UiKit.text(ci, tr("BATTLE_TROPHY_N").format({"n": tro}), Vector2(102.0, mid + 51.0), 40, UiKit.WHITE,
+			true, 0, room - 56.0)
 
-
-## 카드 오른쪽 위 모서리에 걸친 오늘 남은 판 알약 (docs/systems/play_limit.md) — VIP는 `VIP 무제한`.
-func _draw_plays_tag(ci: Control, i: int, dy: float) -> void:
-	var mode := GameState.MODE_CLASSIC if i == 0 else GameState.MODE_ENDLESS
-	# 저장해 둔 판이 있다 — 왼쪽 위 모서리에 노란 `이어하기` 알약 (docs/systems/run_suspend.md)
-	if RunSuspend.has(mode):
-		var rt := tr("MENU_RESUME_TAG")
-		var rw := UiKit.text_width(rt, 26, true)
-		var rr := Rect2(30.0, -20.0 + dy, rw + 36.0, 42.0)
-		UiKit.round_rect(ci, Rect2(rr.position + Vector2(0.0, 4.0), rr.size), Color(0, 0, 0, 0.25), 21)
-		UiKit.round_rect(ci, rr, UiKit.YELLOW, 21)
-		UiKit.text(ci, rt, Vector2(rr.position.x + 18.0, rr.position.y + 31.0), 26, UiKit.TEXT, true)
-	if not Bm.plays_on():
-		return
-	var txt: String
-	var col := UiKit.TEXT
-	if Bm.plays_unlimited(mode):
-		txt = tr("PLAYS_TAG_VIP")
-	else:
-		var left := Bm.plays_left(mode)
-		txt = tr("PLAYS_TAG").format({"n": left, "cap": Bm.plays_cap(mode)})
-		if left <= 0:
-			col = Color("d23c2c")
-	var fs := 26
-	var tw := UiKit.text_width(txt, fs, true)
-	var r := Rect2(ci.size.x - 30.0 - tw - 36.0, -20.0 + dy, tw + 36.0, 42.0)
-	UiKit.round_rect(ci, Rect2(r.position + Vector2(0.0, 4.0), r.size), Color(0, 0, 0, 0.25), 21)
-	UiKit.round_rect(ci, r, UiKit.WHITE, 21)
-	UiKit.text(ci, txt, Vector2(r.position.x + 18.0, r.position.y + 31.0), fs, col, true)
 
 ## 위 바 오른쪽 설정 톱니 + 플레이 페이지 왼쪽 위 업적 알약.
 func _build_corner_buttons() -> void:
@@ -903,9 +767,7 @@ func _build_lobby() -> void:
 	bg.draw.connect(func() -> void: UiKit.paint_backdrop(bg, Vector2(vw, vh), 0, true))
 	play.add_child(bg)
 	_flow_bgs.append(bg)
-	for n: Control in [_stage_cat, _seat_btn, _play_btn, _endless_btn, _achv_btn, _wpn_btn]:
-		_reparent(n, play)
-	for n: Control in _rank_btns:
+	for n: Control in [_stage_cat, _seat_btn, _play_btn, _achv_btn, _wpn_btn]:
 		_reparent(n, play)
 	if _dev != null:  # [개발용] DEV 버튼 — 플레이 페이지 오른쪽 위
 		for n: Control in _menu_nodes:
@@ -1019,7 +881,6 @@ func _on_lobby_page(i: int) -> void:
 			_refresh_char_page()
 		TAB_PLAY:
 			_refresh_seats()
-			_fetch_ranks()
 			for f in _mode_faces:
 				f.queue_redraw()
 		TAB_BATTLE:

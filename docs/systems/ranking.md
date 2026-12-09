@@ -6,6 +6,8 @@
 | 게임 버전 | 0.1.0 |
 | 코드 | `core/autoload/ranks.gd`(보드·시상·시즌), `core/autoload/cloud.gd` `fetch_season()`, `server/supabase/ops/reset_season_ranking.sql`(시즌 초기화), `mobile/ui/rank_board.gd`(세로 팝업 본문), `mobile/ui/title_mobile.gd` `_build_ranks()`, `core/scripts/title.gd` `_build_ranks()`(가로) |
 
+> **⚠ 2026-12-09 원더: 모바일에서 스테이지 모드와 혼자 하는 무한의 계단을 뺐다** — 로비에 입구가 없고 모바일에서 판을 여는 길은 대전(과 협동)뿐이다. 이 문서는 PC(보류 중)와 예전 기록으로 남긴다. 무한의 계단 판 코드(`escape_board.gd`)는 대전·협동이 그대로 쓴다. 로비 쪽은 [lobby.md](lobby.md) 5절.
+
 수치(초기화 시각 · 보상표 · 백엔드)는 [GDD 4.6](../GDD.md)에 있다. 이 문서는 화면을 적는다.
 
 ## 1. 보드

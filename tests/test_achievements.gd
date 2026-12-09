@@ -9,6 +9,19 @@ func _ready() -> void:
 	# ⚠ 실기 세이브를 덮어쓰지 않도록 저장부터 끈다 (user:// 를 실기와 공유한다).
 	GameState.save_enabled = false
 	_reset()
+	if Achv.solo_off():  # 모바일(-- --mobile): 혼자 판 줄기·트로피는 빠진다 (2026-12-09) — 그것만 본다
+		for c in Achv.chains():
+			_chk(str(c.id) not in Achv.SOLO_CHAINS, "모바일에 혼자 판 줄기 %s 없음" % c.id)
+		_chk(Achv.chains().size() == Achv.CHAINS.size() - Achv.SOLO_CHAINS.size()
+				- (1 if GameState.MYCAT_HIDDEN else 0), "모바일 줄기 수")
+		_chk(Achv.trophies().size() == 5, "모바일 트로피 5개 (PLAY·CATS·GRADE·LEVEL·MASTER)")
+		GameState.best_height = 999
+		GameState.classic_level_best = 99
+		Achv.check()
+		_chk(not Achv.has("HEIGHT_25") and not Achv.has("STAGE_3"), "모바일은 혼자 판 단계를 채우지 않는다")
+		print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
+		get_tree().quit(0 if _fails == 0 else 1)
+		return
 	Achv.check()
 	_chk(GameState.achv.is_empty(), "빈 세이브에는 채운 단계가 없다")
 	_chk(Achv.claimable_count() == 0 and Achv.done_count() == 0, "받을 보상도 없다")
