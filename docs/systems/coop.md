@@ -2,9 +2,9 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-09 (1단계: 오프라인 판 — 나 + AI 동료 3명) |
+| 최종 수정일 | 2026-12-09 (1단계: 오프라인 판 — 나 + AI 동료 3명 · 로비 입구 4절) |
 | 게임 버전 | 0.1.0 |
-| 상태 | **1단계 끝(로컬 커밋, 푸시 전)**. 로비 입구 없음(4절), 온라인(2단계)은 설계만(6절) |
+| 상태 | **1단계 끝(로컬 커밋, 푸시 전)**. 로비 입구: 플레이 탭 `냥이 협동` 카드 → 안내 창(4절, 2026-12-09). 온라인(2단계)은 설계만(6절) |
 | 플랫폼 | 모바일 세로만. PC(가로)에는 없다 |
 | 코드 | `mobile/coop/` (전부 class_name 없음 — preload) |
 | 회귀 테스트 | `res://tests/test_coop.tscn` → `ALL TESTS PASSED` (7절) |
@@ -53,9 +53,34 @@ AI 동료 셋(1단계)의 실험값: 20~30층, 50~80초 (`test_coop.tscn --runs=
 - 계기판의 BEST·기록 갱신·우물의 금색 기록선은 **협동 최고 기록**을 쓴다(`main.gd._best_floor()` / `escape_board.gd._record_best()`를 협동 판이 덮는다).
 - 문구는 `shared/locale/ui.csv`의 `COOP_*` 키.
 
-## 4. 들어가는 길
+## 4. 들어가는 길 (2026-12-09)
 
-**아직 없다.** 로비(`대전` 탭)·플레이 탭이 다른 작업("스테이지 모드 없애고 대전을 무한계단 기반으로")에서 바뀌는 중이라, 그 작업이 커밋된 뒤 붙인다. 씬은 `res://mobile/coop/coop_main.tscn`이고, 띄우기 전에 `Engine.set_meta("coop_setup", {...})`를 두면 그 자리 구성으로 연다(없으면 `CoopRules.offline_setup()` = 나 + AI 3명).
+**플레이 탭 → `냥이 협동` 카드 → 협동 안내 창 → `같이 오르기 시작`.**
+
+- **플레이 탭 카드** (`mobile/ui/title_mobile.gd` `_make_coop_card()`/`_draw_coop_face()`): 무대 냥이 아래, `냥이 대전` 카드 **위**에 같은 크기로 선다(`PLAY_CARDS` = 2). 주황(`COOP_ORANGE` #ffa52e / 두께 #d1740a — 초록 대전과 한눈에 갈린다). 왼쪽 `냥이 협동`(흰 글자 + 진한 테) · 그 아래 팀 그림 + `최고 n층 · 오늘 보상 n/5`, 오른쪽 ▶ 단추(`art_play.png`). 배치 규칙은 [lobby.md](lobby.md) 플레이 탭 표.
+- **협동 안내 창** (`mobile/coop/coop_pop.gd`, BM 팝업 껍데기 `bm_popup.gd` — 딤 · 흰 카드 900×1380 · ✕/바깥/뒤로 = 닫기): 위에서 아래로
+  1. 그림 `coop_hero.png`(블록 위에서 서로 끌어 올리는 냥이 넷)
+  2. `최고 기록 n층 · 오늘 남은 보상 n/5`
+  3. 규칙 세 줄 — 팀 그림 `4마리가 한 우물에서` / 천사 냥이 `쓰러져도 8초 뒤 부활 (2초 무적)` / 유령 냥이 `모두 쓰러지면 끝`
+  4. 팀 보상 판 — 보상 그림 · `1층마다 코인 3` · 30/60/100/150층 캔 칸(내 최고 기록이 닿은 칸은 노랗게) · `보상은 하루 5판까지 · 경험치는 매 판`(다 받았으면 주황 글씨로 바뀐다)
+  5. 초록 `같이 오르기 시작` → `coop_main.tscn` 으로 바로 간다(1단계는 매칭 없이 나 + AI 셋)
+  값은 전부 `coop_rules.gd` 상수에서 읽는다.
+- 대전 탭(`battle_lobby.gd`)은 그대로다 — 협동은 플레이 탭에서만 들어간다.
+- 판이 끝나 `타이틀로` 하면 로비 플레이 탭으로 돌아온다.
+- 2단계(온라인)에서는 `같이 오르기 시작`이 매칭 대기 화면을 열게 바꾼다.
+
+**그림** (힉스필드 `gpt_image_2_5` · 1:1 · medium · 참고 그림 냥이 4장 media id c1b617a3-a09b-495a-81b1-30c0a25c0ee1, 공통 꼬리는 [lobby.md](lobby.md) 9.1절과 같다). 4장 × 0.5 = **2크레딧** (생성 전 잔량 760.03). 원본·자르기 스크립트 `E:\WonderWheel\Games\CatTris\art_src\coop_hf_20261209\`(`*_raw.png`, `cut.py` — 흰 배경을 테두리에서부터 지우고 4% 여백 정사각, 저장소 밖). 넣은 뒤 `--import` → `tools/image_budget.py` → `--import`.
+
+| 파일 | 내용 | job id |
+|---|---|---|
+| `shared/assets/ui/coop_hero.png` (640) | 색 블록 더미 위에서 치즈 냥이가 아래 크림 냥이를 끌어 올리고, 까망(선글라스)·회색이 앞발을 든다 | 16b8a97b-0564-4b32-98f2-b23287749e7d |
+| `shared/assets/ui/coop_team.png` (256) | 냥이 넷이 어깨를 붙이고 가운데서 앞발 하이파이브 | f6d3e300-7e84-4d6f-8673-ace240c6b814 |
+| `shared/assets/ui/coop_revive.png` (256) | 천사 고리·날개를 단 크림 냥이 | 826cd3eb-76f0-49a9-a658-cfeed92c8490 |
+| `shared/assets/ui/coop_reward.png` (256) | 생선 통조림 + 발바닥 금화 더미 | 53d1029c-22dd-49a5-8b10-eab72df73ee4 |
+
+프롬프트 앞부분: 오르기 `four square cats from the reference standing together on top of a small stack of colorful tetris blocks … the orange striped square cat reaching down … to pull up the cream square cat` · 팀 `four square cats … hugging shoulder to shoulder … paws raised together in a high-five` · 부활 `one cream square cat … golden halo ring … two tiny white angel wings` · 보상 `a red cat-food tin can with a fish label … three gold coins each stamped with a cat paw print`. 유령 냥이는 원래 있던 `ghost_cat.png`.
+
+캡처: `res://tests/mobile_shots.tscn -- --sizes=1080x1920,1080x2400 --only=menu,coop_pop` → `.tmp_shots/mobile/menu@*.png`(플레이 탭 두 카드) · `coop_pop@*.png`(안내 창). 회귀: `res://tests/test_mobile_layout.tscn`의 `coop card above battle`.
 
 ## 5. 구조 (1단계)
 
@@ -67,6 +92,7 @@ AI 동료 셋(1단계)의 실험값: 20~30층, 50~80초 (`test_coop.tscn --runs=
 | `coop_cat.gd` (extends `player.gd`) | 자리·이름·내 냥이인지·AI인지, 무적, 이름표. AI 동료의 머리(`_brain`) |
 | `coop_hud.gd` | 팀 줄 · 카운트다운 · 부활 대기 안내 |
 | `coop_rules.gd` | 수치·보상·하루 판 수·기록·오프라인 자리 구성 |
+| `coop_pop.gd` | 로비에서 여는 협동 안내 창 (4절) |
 
 `core/scripts/player.gd`는 입력·소리를 함수 넷(`_pressed`·`_just`·`_axis`·`_sfx`)으로 감쌌다 — AI 동료와 (2단계의) 원격 냥이가 이걸 덮어 입력을 넣는다. 혼자 판의 동작은 그대로다.
 

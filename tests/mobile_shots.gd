@@ -129,6 +129,9 @@ func _run_all() -> void:
 	await _shot(T, "battle", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_BATTLE, false))
+	await _shot(T, "coop_pop", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._open_coop())
 	# 상점 탭 — 위 · 가운데 · 끝까지 내린 자리 (2026-12-05 카드 겹침 점검)
 	for k in 3:
 		await _shot(T, "shop%d" % k, func(i: Node) -> void:

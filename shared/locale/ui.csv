@@ -647,3 +647,17 @@ COOP_STAT_TEAM,TEAM,팀 기록,[TEAM ——]
 COOP_STAT_BEST,BEST,최고 기록,[BEST ——]
 COOP_STAT_DOWNS,DOWNS,쓰러짐,[DOWNS ——]
 COOP_RESULT_TITLE,The whole team is down!,모두 쓰러졌다!,[The whole team is down! ——]
+COOP_TITLE,Co-op Climb,냥이 협동,[Co-op Climb ——]
+COOP_SUB,Best {best}F · Rewards left today {n}/{max},최고 기록 {best}층 · 오늘 남은 보상 {n}/{max},[Best {best}F · Rewards left today {n}/{max} ——]
+COOP_CARD_SUB,Best {best}F · Rewards {n}/{max},최고 {best}층 · 오늘 보상 {n}/{max},[Best {best}F · Rewards {n}/{max} ——]
+COOP_RULE_TEAM,"{n} cats, one well",{n}마리가 한 우물에서,"[{n} cats, one well ——]"
+COOP_RULE_TEAM_DESC,"Same blocks, same lava! Make room and climb together.","같은 블록, 같은 용암! 서로 자리를 비켜 주며 같이 올라가요.","[Same blocks, same lava! Make room and climb together. ——]"
+COOP_RULE_REVIVE,Back in {n}s,쓰러져도 {n}초 뒤 부활,[Back in {n}s ——]
+COOP_RULE_REVIVE_DESC,You come back next to the highest teammate ({n}s shield).,가장 높이 있는 동료 곁에서 다시 일어나요 ({n}초 무적).,[You come back next to the highest teammate ({n}s shield). ——]
+COOP_RULE_END,Over when all are down,모두 쓰러지면 끝,[Over when all are down ——]
+COOP_RULE_END_DESC,"As long as one cat holds on, the run goes on.",한 마리라도 버티면 판은 계속돼요.,"[As long as one cat holds on, the run goes on. ——]"
+COOP_RW_HEAD,Team rewards (everyone gets the same),팀 보상 (모두 같이 받아요),[Team rewards (everyone gets the same) ——]
+COOP_RW_GOLD,{n} coins per floor,1층마다 코인 {n},[{n} coins per floor ——]
+COOP_RW_NOTE,Rewards for {max} runs a day · XP every run,보상은 하루 {max}판까지 · 경험치는 매 판,[Rewards for {max} runs a day · XP every run ——]
+COOP_RW_DONE,Today's rewards are used up · XP still counts,오늘 보상은 다 받았어요 · 경험치는 계속 받아요,[Today's rewards are used up · XP still counts ——]
+COOP_START,Climb together,같이 오르기 시작,[Climb together ——]

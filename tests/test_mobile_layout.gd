@@ -248,6 +248,9 @@ func _test_title_menu() -> void:
 			_check(tag + ": seat button wraps the cat", play.seat.has_point(t._cat_anchor))
 			# 플레이 탭 카드는 [냥이 대전] 하나 — 스테이지·무한 카드와 랭킹 바는 없다 (2026-12-09).
 			_check(tag + ": play card is the battle card", t._play_btn.name == "PlayBattle")
+			# 위에 [냥이 협동] 카드 (2026-12-09) — 대전 카드 위, 겹치지 않게.
+			_check(tag + ": coop card above battle", t._coop_btn != null and t._coop_btn.name == "PlayCoop"
+					and t._coop_btn.get_global_rect().end.y <= t._play_btn.get_global_rect().position.y)
 			_check(tag + ": cat smaller than the card", t._cat_size < play.play.size.y * 1.4)
 			_check(tag + ": no solo mode cards", t._pager.slots[t.TAB_PLAY].find_child("ModeStage", true, false) == null
 					and t._pager.slots[t.TAB_PLAY].find_child("ModeEndless", true, false) == null)

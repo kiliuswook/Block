@@ -49,9 +49,13 @@ const BAR_BLUE_DEEP := Color("256f9f")
 const MODE_H := 220.0  # 플레이 탭 카드 얼굴 높이 — 낮은 화면에서는 MODE_H_MIN 까지 준다
 const MODE_H_MIN := 180.0
 const MODE_GAP := 44.0  # 플레이 탭 카드 사이 (위아래)
-## 플레이 탭 카드 수. 2026-12-09 원더: 스테이지 모드·혼자 하는 무한을 뺐다 — 남은 카드는 [냥이 대전] 하나
-## (협동 모드 입구가 붙으면 2). 예전 모드 카드 아래 주간 랭킹 바도 함께 없앴다. docs/systems/lobby.md
-const PLAY_CARDS := 1
+## 플레이 탭 카드 수. 2026-12-09 원더: 스테이지 모드·혼자 하는 무한을 뺐다 — 카드는 위 [냥이 협동]
+## (docs/systems/coop.md 4절) · 아래 [냥이 대전] 둘. 예전 모드 카드 아래 주간 랭킹 바도 함께 없앴다. docs/systems/lobby.md
+const PLAY_CARDS := 2
+const COOP_ORANGE := Color("ffa52e")  # [냥이 협동] 카드
+const COOP_ORANGE_DEEP := Color("d1740a")
+const COOP_POP := preload("res://mobile/coop/coop_pop.gd")
+const COOP_RULES := preload("res://mobile/coop/coop_rules.gd")
 const PLAY_BOTTOM := 36.0  # 모드 버튼 ↔ 탭 바
 const TILE_RATIO := 1.3  # 캐릭터 카드 세로 / 가로
 const PILL_GAP := 24.0  # 위 바 ↔ 업적 알약
@@ -66,6 +70,8 @@ var _battle: Control  # 대전 탭 (battle_lobby.gd)
 var _matching: Control  # 매칭 대기 화면 — [대전 시작]을 처음 누를 때 짓는다
 var _topbar: Control
 var _mode_faces: Array[Control] = []
+var _coop_btn: Button  # 플레이 탭 [냥이 협동] 카드
+var _coop_pop: Control  # 협동 안내 창 (coop_pop.gd)
 var _quit_pop: Control
 var _gear_btn: Button
 var _achv_btn: Button
@@ -433,7 +439,7 @@ func _play_rect() -> Rect2:
 	return Rect2((vw - w) / 2.0, y, w, h)
 
 
-## 플레이 탭 카드 i (0 냥이 대전) 자리.
+## 플레이 탭 카드 i (0 냥이 협동 · 1 냥이 대전) 자리.
 func _mode_rect(i: int) -> Rect2:
 	var r := _play_rect()
 	var h := _mode_h()
@@ -486,7 +492,8 @@ func _build_menu() -> void:
 		return
 	# 혼자 하는 판(스테이지 · 무한의 계단)은 2026-12-09 원더 지시로 뺐다 — 플레이 탭 카드는 [냥이 대전] 하나.
 	_mode_faces.clear()
-	_play_btn = _make_battle_card(0)
+	_coop_btn = _make_coop_card(0)
+	_play_btn = _make_battle_card(1)
 	_stage_cat = Control.new()
 	_stage_cat.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_stage_cat.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -519,6 +526,65 @@ func _make_battle_card(i: int) -> Button:
 	_menu_nodes.append(b)
 	_mode_faces.append(face)
 	return b
+
+
+## [냥이 협동] 카드 — 왼쪽 팀 그림 + 제목 + 내 협동 최고 기록·오늘 남은 보상, 오른쪽 ▶. 누르면 협동 안내 창.
+func _make_coop_card(i: int) -> Button:
+	var r := _mode_rect(i)
+	var b := Button.new()
+	b.name = "PlayCoop"
+	b.position = r.position
+	b.size = r.size
+	b.focus_mode = Control.FOCUS_NONE
+	UiKit.style_button(b, COOP_ORANGE, COOP_ORANGE_DEEP, UiKit.WHITE, 40, 30, true, 5, 10)
+	var face := Control.new()
+	face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.draw.connect(func() -> void: _draw_coop_face(face, b))
+	b.add_child(face)
+	b.button_down.connect(face.queue_redraw)
+	b.button_up.connect(face.queue_redraw)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_open_coop())
+	$UI.add_child(b)
+	_menu_nodes.append(b)
+	_mode_faces.append(face)
+	return b
+
+
+func _open_coop() -> void:
+	if _coop_pop == null:
+		_coop_pop = COOP_POP.new()
+		_coop_pop.name = "CoopPop"
+		$UI.add_child(_coop_pop)
+		_overlays.append(_coop_pop)
+	_coop_pop.open()
+
+
+## [냥이 협동] 카드 얼굴 — [냥이 대전] 카드와 같은 틀: 왼쪽 큰 제목 + 팀 그림·한 줄, 오른쪽 ▶.
+func _draw_coop_face(ci: Control, b: Button) -> void:
+	var dy := 6.0 if b.is_pressed() else 0.0
+	var w := ci.size.x
+	var top_h := ci.size.y - 8.0
+	var s := tr("COOP_TITLE")
+	var edge := COOP_ORANGE_DEEP.darkened(0.35)
+	var f := UiKit.font_extra()
+	var pr := minf(top_h * 0.36, 62.0)
+	var pc := Vector2(w - 40.0 - pr, top_h / 2.0 + 8.0 + dy)
+	UiKit.art_icon(ci, "art_play.png", pc, pr * 2.3)
+	var room := w - 40.0 - pr * 2.0 - 40.0 - 24.0
+	var fs := UiKit.fit_size(f, s, room, 68)
+	var mid := top_h / 2.0 + 8.0 + dy
+	var at := Vector2(40.0, mid - 6.0)
+	ci.draw_string_outline(f, at + Vector2(0.0, 4.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 12, edge)
+	ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 12, edge)
+	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.WHITE)
+	UiKit.draw_tex(ci, "coop_team.png", Rect2(34.0, mid + 4.0, 66.0, 66.0))
+	var left := maxi(0, COOP_RULES.DAILY_REWARD_RUNS - COOP_RULES.rewarded_today())
+	var line := tr("COOP_CARD_SUB").format({"best": COOP_RULES.best(), "n": left,
+			"max": COOP_RULES.DAILY_REWARD_RUNS})
+	UiKit.text(ci, line, Vector2(108.0, mid + 51.0), 34, UiKit.WHITE, true, 0, room - 62.0)
 
 
 ## [개발용] DEV 버튼·패널 — 모바일에서는 짓지 않는다 (2026-12-06 원더 "Dev 개발용 버튼 제거").
@@ -767,7 +833,7 @@ func _build_lobby() -> void:
 	bg.draw.connect(func() -> void: UiKit.paint_backdrop(bg, Vector2(vw, vh), 0, true))
 	play.add_child(bg)
 	_flow_bgs.append(bg)
-	for n: Control in [_stage_cat, _seat_btn, _play_btn, _achv_btn, _wpn_btn]:
+	for n: Control in [_stage_cat, _seat_btn, _coop_btn, _play_btn, _achv_btn, _wpn_btn]:
 		_reparent(n, play)
 	if _dev != null:  # [개발용] DEV 버튼 — 플레이 페이지 오른쪽 위
 		for n: Control in _menu_nodes:
