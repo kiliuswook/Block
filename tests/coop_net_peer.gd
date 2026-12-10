@@ -114,7 +114,7 @@ func _grid_hash(b: Node) -> int:
 	var s := ""
 	for c: Vector2i in keys:
 		var t := str(b.grid[c])
-		s += "%d,%d,%s;" % [c.x, c.y, "G" if t == "S" else t]  # 가시 블록은 판 흐름에서 방해 블록 칸 값으로 온다
+		s += "%d,%d,%s;" % [c.x, c.y, "G" if t == "K" else t]  # 가시 블록은 판 흐름에서 방해 블록 칸 값으로 온다
 	return s.hash()
 
 

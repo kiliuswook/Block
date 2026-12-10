@@ -96,6 +96,13 @@ func _spike() -> void:
 	b2.haz.spike_life[Vector2i(7, b2.rows - 4)] = 0.3
 	await _secs(0.6)
 	_check(not b2.grid.has(Vector2i(7, b2.rows - 4)), "spike: crumbles after its life")
+	# 2026-12-10: 놓은 S 블록(테트로미노 "S")은 가시가 아니다 — 예전엔 칸 값이 겹쳐 갑자기 가시로 바뀌었다
+	var b3 := await _open(2)
+	var sc := Vector2i(7, b3.rows - 4)
+	b3.grid[sc] = "S"
+	b3.grid[sc + Vector2i(1, 0)] = "S"
+	await _secs(H.SPIKE_LIFE + 0.5)
+	_check(str(b3.grid.get(sc, "")) == "S" and b3.haz.spike_life.is_empty(), "spike: a placed S block stays a normal block")
 
 
 func _bolt(roof: bool) -> void:

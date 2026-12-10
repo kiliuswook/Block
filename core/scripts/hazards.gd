@@ -11,7 +11,7 @@ extends Node2D
 ## 수치는 모두 Claude 가 잡은 제안값이다 (hazards.md 2절).
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
-const SPIKE := "S"
+const SPIKE := "K"  # 2026-12-10: "S" 는 S 테트로미노와 겹쳐 놓은 S 블록이 가시로 바뀌었다 — 블록 종류에 없는 글자
 ## [층, 다음까지 초] 점 사이를 곧게 잇고, 마지막 점 뒤로는 마지막 값 (EscapeBoard.lava_curve_speed)
 const SPIKE_FIRST_FLOOR := 15
 const SPIKE_CURVE := [[15, 22.0], [60, 16.0], [120, 11.0], [200, 8.0]]
