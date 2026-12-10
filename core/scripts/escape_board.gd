@@ -63,6 +63,11 @@ const TURN_LAND_GRACE := 0.6
 const SPAWN_GAP_BASE := 2.0
 const SPAWN_GAP_RATE := 0.9
 const SPAWN_GAP_MIN := 0.8
+## 한 줄 탑 막기 (2026-12-10 원더 "한라인으로 너무 길게 올라오는 경우에만 다른 위치로 블록이 생성"):
+## 무작위로 고른 열에 떨어지면 그 블록 꼭대기가 바로 옆 열(낮은 쪽, 벽 쪽은 한쪽만) 쌓인 높이보다
+## 이 칸 수를 넘게 솟는 자리면, 그렇지 않은 열 중에서 다시 무작위로 고른다. 그런 열이 없으면 처음 고른 그대로.
+## 값은 작업자 제안값 (I 세로 한 개 = 4칸은 허용, 그 위에 또 쌓이면 막힘). docs/systems/no_spin.md 5절
+const TOWER_MAX := 4
 const TURN_MOVE_DELAY := 0.2
 const TURN_MOVE_REPEAT := 0.08
 ## 차례가 바뀔 때 뜨는 작은 띠의 길이 (초).
@@ -3247,7 +3252,58 @@ func _random_col() -> int:
 		# 블록 아웃 판은 쌓인 블록을 피해 고르지 않는다 — 막힌 열에 나오면 그대로 끝 (topout_rules)
 		if inside and (topout_rules() or not _piece_collides(piece_rot, at, false)) 				and not _cells_hit_loose(_cells(piece_type, piece_rot, at), -1):  # 아직 떨어지는 블록과 겹치지 않게
 			ok.append(x)
-	return ok[randi() % ok.size()] if not ok.is_empty() else piece_pos.x
+	if ok.is_empty():
+		return piece_pos.x
+	var pick: int = ok[randi() % ok.size()]
+	var surf := col_surface(grid, piece_pos.y, rows, COLS)
+	var shape: Array = Board.SHAPES[piece_type][piece_rot]
+	if not makes_tower(shape, pick, surf):
+		return pick
+	var calm: Array[int] = []
+	for x: int in ok:
+		if not makes_tower(shape, x, surf):
+			calm.append(x)
+	return calm[randi() % calm.size()] if not calm.is_empty() else pick
+
+
+## 열마다 쌓인 맨 윗칸의 줄 (from 줄부터 아래로 찾는다, 없으면 bottom = 우물 바닥).
+## 대전 AI 판(ai_player.gd)도 같은 함수를 쓴다.
+static func col_surface(cells: Dictionary, from: int, bottom: int, cols: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	out.resize(cols)
+	for x in cols:
+		out[x] = bottom
+	for c: Vector2i in cells:
+		if c.x >= 0 and c.x < cols and c.y >= from and c.y < out[c.x]:
+			out[c.x] = c.y
+	return out
+
+
+## shape(도형 칸 목록)를 x 열에 떨어뜨리면 한 줄 탑이 되는가 (TOWER_MAX). 맨 윗칸만 보는 셈이라 처마 밑은 모른다.
+static func makes_tower(shape: Array, x: int, surf: PackedInt32Array) -> bool:
+	var cols := surf.size()
+	var land := 1 << 20  # 블록이 내려갈 수 있는 줄 수 (도형 원점 기준)
+	var lo := cols
+	var hi := -1
+	for c: Vector2i in shape:
+		var cx := c.x + x
+		if cx < 0 or cx >= cols:
+			return false
+		land = mini(land, surf[cx] - 1 - c.y)
+		lo = mini(lo, cx)
+		hi = maxi(hi, cx)
+	var top := 1 << 20
+	for c: Vector2i in shape:
+		top = mini(top, c.y + land)
+	# 옆 열 중 낮은 쪽(줄 번호가 큰 쪽) — 벽에 붙으면 남은 한쪽
+	var base := -(1 << 20)
+	if lo > 0:
+		base = maxi(base, surf[lo - 1])
+	if hi < cols - 1:
+		base = maxi(base, surf[hi + 1])
+	if base == -(1 << 20):
+		return false  # 우물 폭을 다 덮는 도형
+	return base - top > TOWER_MAX
 
 
 ## 새 블록의 회전판 — no_spin 판은 네 방향 중 무작위 (O 는 돌려도 같아 0).

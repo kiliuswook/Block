@@ -282,6 +282,16 @@ func _spawn() -> void:
 			if inside:
 				cols.append(x)
 		_px = cols[_rng.randi_range(0, cols.size() - 1)]
+		# 한 줄 탑 막기 (사람 판 escape_board._random_col 과 같은 규칙, TOWER_MAX)
+		var surf := EscapeBoard.col_surface(_grid, top, ROWS, COLS)
+		var shape: Array = Board.SHAPES[Board.PIECES[_pt]][_prot]
+		if EscapeBoard.makes_tower(shape, _px, surf):
+			var calm: Array[int] = []
+			for x: int in cols:
+				if EscapeBoard.makes_tower(shape, x, surf) == false:
+					calm.append(x)
+			if not calm.is_empty():
+				_px = calm[_rng.randi_range(0, calm.size() - 1)]
 		if not _fits(_pt, _prot, _px, top + 1) or not _fits(_pt, _prot, _px, top):
 			_die("top", false)
 			return
