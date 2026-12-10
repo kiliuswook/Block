@@ -9,8 +9,12 @@ extends RefCounted
 ## 패키지 전용 냥이 — 첫 출시에서 미뤄 둔 3순위 4종(코스모·음메·버섯·별지기). 주마다 하나씩 차례로.
 ## 이 냥이들은 CustomCat.PACKAGE_CHARS 로 미출시 목록에서 빠지고, 뽑기·픽업·선택 뽑기 풀에서 늘 빠진다.
 const CATS: Array[String] = ["space", "cow", "mushroom", "astronomer"]
-## 패키지 전용 장비 — 갈고리·드릴·수류탄. 장비 뽑기 풀에서 늘 빠진다(뽑기에는 빔·산탄·펀치만).
+## 장비 패키지 대상 — 갈고리·드릴·수류탄.
 const GEARS: Array[String] = ["hook", "drill", "nade"]
+## 패키지 장비를 패키지로만 얻게 하는가. 2026-12-10 밤 원더 "장비뽑기에 모든 장비아이템이 포함되도록" →
+## false: 장비 뽑기에 6종이 다 나오고, 장비 패키지는 이번 주 장비를 빨리 올리는 상품이 된다.
+## (냥이 패키지는 그대로 패키지 전용이다.)
+const GEAR_ONLY := false
 
 ## CATS[0]·GEARS[0] 이 패키지인 주 (Ranks.week_id(), 2026-12-07 월요일 주 — 패키지를 넣은 주).
 const ANCHOR_WEEK := 2970

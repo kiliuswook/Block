@@ -699,7 +699,7 @@ COOP_NET_WAIT,Connecting to teammates...,동료와 연결하는 중...,[Çôńń
 COOP_NET_LEFT,{name} left — an AI cat takes over,{name} 님이 나갔어요 — AI 냥이가 이어받아요,[{name} łéƒţ — àń ÅÏ çàţ ţàķéş ôṽéř ———————————————————————————]
 SHOP_SEC_PKG,Weekly Packages,이번 주 패키지,[Ŵééķłÿ Þàçķàğéş ————————————]
 SHOP_PKG_LEFT,{d}d {h}h left,{d}일 {h}시간 남음,[{d}ð {h}ĥ łéƒţ ———————————]
-SHOP_PKG_HINT,Package-only · up to 3 buys · 3 buys = max grade,패키지 전용 · 3번까지 · 3번 사면 최대 단계,[Þàçķàğé-ôńłÿ · üþ ţô 3 ƀüÿş · 3 ƀüÿş = ɱàẋ ğřàðé ——————————————————————————————————————]
+SHOP_PKG_HINT,Cats are package-only · up to 3 buys · 3 buys = max grade,냥이는 패키지 전용 · 3번까지 · 3번 사면 최대 단계,[Çàţş àřé þàçķàğé-ôńłÿ · üþ ţô 3 ƀüÿş · 3 ƀüÿş = ɱàẋ ğřàðé —————————————————————————————————————————————]
 BM_PKG_CAT,Cat Package,냥이 패키지,[Çàţ Þàçķàğé ————————]
 BM_PKG_GEAR,Gear Package,장비 패키지,[Ğéàř Þàçķàğé —————————]
 PKG_ONLY,Package only,패키지 전용,[Þàçķàğé ôńłÿ —————————]

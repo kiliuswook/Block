@@ -59,13 +59,18 @@ func _test_pools() -> void:
 	for r: Dictionary in Achv.CHAINS:
 		for rw: Dictionary in r.rewards:
 			_check(not str(rw.get("cat", "")) in Packages.CATS, "achv %s: no package cat reward" % r.id)
+	# 장비 뽑기에는 모든 장비가 나온다 (2026-12-10 원더, Packages.GEAR_ONLY = false)
+	_check(GameState.gacha_gears().size() == Weapons.IDS.size(), "gear gacha: every gear listed")
 	for id in Packages.GEARS:
-		_check(not id in GameState.weapon_pool() and not id in GameState.gacha_gears(), "%s: not in gear gacha" % id)
+		_check(id in GameState.weapon_pool() and not GameState.is_package_gear(id), "%s: in gear gacha" % id)
 	GameState.gold = 10000000
 	GameState.weapon_copies = {}
+	var got := {}
 	for i in 30:
 		for g in GameState.draw_weapons(10):
-			_check(not str(g.id) in Packages.GEARS, "gear gacha never gives package gear")
+			got[str(g.id)] = true
+	for id in Weapons.IDS:
+		_check(got.has(id), "gear gacha gives %s" % id)
 	GameState.weapon_copies = {}
 	# 1순위 냥이의 이번 주 픽업은 바뀌지 않는다 (패키지 냥이는 예전에도 미출시라 빠져 있었다)
 	_check(GameState.pickup_rotation().size() == GameState.gacha_cats().size(), "pickup rotation = gacha cats")

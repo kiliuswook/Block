@@ -842,9 +842,10 @@ func is_package_cat(id: String) -> bool:
 	return str(get_cat(id).get("char", "")) in CustomCat.PACKAGE_CHARS
 
 
-## 패키지로만 파는 장비인가 — 장비 뽑기 풀에서 늘 빠진다.
+## 패키지로만 얻는 장비인가 — 참이면 장비 뽑기 풀에서 빠진다. 지금은 늘 거짓(Packages.GEAR_ONLY,
+## 2026-12-10 원더: 장비 뽑기에 모든 장비).
 func is_package_gear(id: String) -> bool:
-	return id in _PKG.GEARS
+	return _PKG.GEAR_ONLY and id in _PKG.GEARS
 
 
 ## 이번 주(week_offset 0)·다음 주(1) 패키지 대상 id. kind = Packages.KIND_CAT / KIND_GEAR.

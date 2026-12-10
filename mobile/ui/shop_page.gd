@@ -443,8 +443,9 @@ func _build_package(r: Rect2, kind: String) -> void:
 			if tex != null:
 				var s2 := art.size.y - 36.0
 				ci.draw_texture_rect(tex, Rect2(art.get_center() - Vector2(s2, s2) / 2.0, Vector2(s2, s2)), false)
-		UiKit.pill(ci, tr("PKG_ONLY"), art.position + Vector2(10.0, 10.0), 34.0, 18, UiKit.WHITE,
-				UiKit.PURPLE_DEEP, true, 12.0)
+		if kind == Packages.KIND_CAT or Packages.GEAR_ONLY:  # 장비는 뽑기에도 나온다 (package.md)
+			UiKit.pill(ci, tr("PKG_ONLY"), art.position + Vector2(10.0, 10.0), 34.0, 18, UiKit.WHITE,
+					UiKit.PURPLE_DEEP, true, 12.0)
 		# 대상 이름 · 오를 단계 · 덤
 		UiKit.text(ci, name_of.call(id), Vector2(w / 2.0, 308.0), 30, UiKit.TEXT, true, 1, w - 28.0)
 		var gain := tr("PKG_DONE")
