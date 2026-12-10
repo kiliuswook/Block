@@ -307,9 +307,13 @@ func _on_my_stream(e: Dictionary) -> void:
 	battle.feeds[0].push(e)  # 네트워크 대전이면 battle_online 이 이 스트림을 상대에게 보낸다
 
 
-## 내가 탈락했다 — 부활 없이 순위가 정해지고, 판이 이어지면 살아 있는 상대를 크게 본다.
+## 내가 쓰러졌다 — 부활이 남았으면(한 판 1번, Rules.REVIVES) REVIVE_WAIT 초 세고 그 자리에서 일어난다.
+## 부활을 다 썼으면 탈락: 순위가 정해지고, 판이 이어지면 살아 있는 상대를 크게 본다.
 func _on_game_over() -> void:
 	if battle == null:
+		return
+	if board.can_revive() and not battle.ended:
+		_revive_countdown()
 		return
 	battle.report_death(0)
 	if battle.ended:
@@ -333,6 +337,39 @@ func _on_game_over() -> void:
 	_layer.add_child(watch_btn)
 	_layout_battle()
 	_mark_watch()
+
+
+var _revive_label: Label
+
+
+func _revive_countdown() -> void:
+	if _revive_label == null:
+		_revive_label = Label.new()
+		_revive_label.name = "ReviveCount"
+		_revive_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_revive_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_revive_label.add_theme_font_override("font", UiKit.font_extra())
+		_revive_label.add_theme_font_size_override("font_size", 64)
+		_revive_label.add_theme_color_override("font_color", Color.WHITE)
+		_revive_label.add_theme_color_override("font_outline_color", UiKit.INK)
+		_revive_label.add_theme_constant_override("outline_size", 16)
+		_revive_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_layer.add_child(_revive_label)
+	_revive_label.position = Vector2(_well.position.x, _well.position.y + _well.size.y * 0.35 - 130.0)  # 내 우물 가운데
+	_revive_label.size = Vector2(_well.size.x, 260.0)
+	_revive_label.visible = true
+	var left := Rules.REVIVE_WAIT
+	while left > 0.0:
+		_revive_label.text = "%s
+%d" % [tr("COOP_REVIVE_IN"), int(ceilf(left))]
+		await get_tree().create_timer(minf(left, 0.25)).timeout
+		left -= 0.25
+		if not is_instance_valid(board) or battle == null or battle.ended or board.playing:
+			break
+	_revive_label.visible = false
+	if is_instance_valid(board) and battle != null and not battle.ended and not board.playing:
+		if board.revive():
+			_screen_flash(0.3)
 
 
 func _leader() -> int:

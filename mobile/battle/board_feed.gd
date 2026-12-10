@@ -16,6 +16,7 @@ extends RefCounted
 ##   {"k":"atk", "to": "*", "n": 막대 수, "h": 0, "f": 층수, "y": 발 줄} — 방해 막대를 보냄 (보낸 사람 빼고 모두에게)
 ##   {"k":"gin", "n": 1}                           — 받은 방해 막대 하나가 경고를 시작함
 ##   {"k":"die", "f": 층수, "why": "lava"|"crush"|"bar"|"top"|"quit"}     — 탈락 (bar = 방해 막대에 깔림)
+##   {"k":"down"} · {"k":"rv"}  — 쓰러졌지만 부활이 남았다 · 부활했다 (규칙 버전 7, Rules.REVIVES)
 ## 종류 번호: 0~6 = Board.PIECES, 7 = 방해 블록(받은 방해 막대 칸이 쌓인 것, 회색), 8 = 앉은 폭탄(EscapeBoard.BOMB).
 
 signal pushed(e: Dictionary)
@@ -44,6 +45,8 @@ var piece := -1
 var piece_rot := 0
 var piece_at := Vector2i.ZERO
 var alive := true
+var down := false  # 쓰러져 부활을 기다린다 (아직 탈락 아님)
+var revived := false  # 부활을 썼다
 var rank := 0  # 0 = 아직
 var placed := 0
 var lines := 0
@@ -88,7 +91,13 @@ func push(e: Dictionary) -> void:
 			hit = 1.0
 		"die":
 			alive = false
+			down = false
 			floors = int(e.get("f", floors))
+		"down":
+			down = true
+		"rv":
+			down = false
+			revived = true
 	pushed.emit(e)
 
 

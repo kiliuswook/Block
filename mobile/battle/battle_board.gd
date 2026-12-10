@@ -82,8 +82,22 @@ func start_game() -> void:
 	_send_state()
 
 
+## 부활 — 한 판에 Rules.REVIVES 번(지금 1번, escape_board 의 revived 한 번과 같다). battle_main 이 REVIVE_WAIT 뒤 부른다.
 func can_revive() -> bool:
-	return false
+	return Rules.REVIVES > 0 and super()
+
+
+func revive() -> bool:
+	if not super():
+		return false
+	bar = {}
+	bar_wait = 0.0
+	if haz != null:
+		haz.reset()  # 떨어지던 가시·번개·불덩이도 치운다 — 일어나자마자 맞지 않게
+	_die_why = ""
+	_send_state()
+	stream.emit({"k": "rv"})
+	return true
 
 
 func _draw_from_bag() -> String:
@@ -167,7 +181,10 @@ func _kill_player() -> void:
 	super()
 	if was:
 		_send_state()
-		stream.emit({"k": "die", "f": best_height, "why": why})
+		if can_revive():
+			stream.emit({"k": "down"})  # 쓰러졌지만 부활이 남았다 — 탈락이 아니다
+		else:
+			stream.emit({"k": "die", "f": best_height, "why": why})
 
 
 # --- 방해 막대 (뿌요뿌요식, 2026-12-09 원더 — battle.md 2절) ----------------------------

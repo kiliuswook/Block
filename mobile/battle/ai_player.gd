@@ -77,6 +77,8 @@ var _bar := {}  # 받은 방해 막대 {"y", "v", "s" 0 경고·1 떨어짐, "t"
 var _bar_wait := 0.0
 var _bomb_t := 0.0  # 다음 폭탄까지 (초)
 var _bomb_fuse := {}  # 앉은 폭탄 칸 -> 남은 초
+var _revives := Rules.REVIVES  # 남은 부활 (사람 판과 같다)
+var _down_t := 0.0  # 쓰러져 부활까지 남은 초 (0 = 쓰러지지 않았거나 탈락)
 ## 방해 요소 셋(가시·번개·불덩이, 2026-12-09 — core/scripts/hazards.gd 와 같은 주기). AI 는 피하는 동작을 흉내 내지
 ## 않고, 하나가 올 때마다 실력에 따라 정한 확률(_haz_hit)로 맞아 탈락한다. 미니 판에는 그림이 없다.
 var _haz_t := [EscapeBoard.HAZARDS.FIRST_DELAY, EscapeBoard.HAZARDS.FIRST_DELAY, EscapeBoard.HAZARDS.FIRST_DELAY]
@@ -108,7 +110,7 @@ func setup(seed_value: int, ai_seed: int, s: float) -> void:
 
 
 func alive() -> bool:
-	return _state != DEAD
+	return _state != DEAD or _down_t > 0.0
 
 
 ## 층수 (스트림 "f") = 오른 높이 + 지운 줄 (사람 판 best_height 와 같다).
@@ -148,6 +150,10 @@ func _fall_step() -> float:
 
 func tick(delta: float) -> void:
 	if _state == DEAD:
+		if _down_t > 0.0:
+			_down_t -= delta
+			if _down_t <= 0.0:
+				_revive()
 		return
 	delta = minf(delta, 0.05)
 	_t += delta
@@ -688,9 +694,46 @@ func _bomb_drop() -> void:
 func _die(why: String) -> void:
 	_state = DEAD
 	_send_state()
+	if _revives > 0:
+		_revives -= 1
+		_down_t = Rules.REVIVE_WAIT
+		feed.push({"k": "down"})
+		return
 	feed.push({"k": "die", "f": floors(), "why": why})
 	if on_die.is_valid():
 		on_die.call(why)
+
+
+## 부활 — 사람 판 escape_board.revive() 와 같은 정리: 냥이 머리 위 줄부터 위 전부 + 선 칸과 양옆 칸의 머리 위를 치우고,
+## 받던 막대·폭탄을 버리고, 용암을 발밑 LAVA_MAX_GAP × REVIVE_LAVA_GAP 까지 밀어낸다.
+func _revive() -> void:
+	_down_t = 0.0
+	var col := clampi(int(floorf(_cx)), 0, COLS - 1)
+	var row := int(floorf(_cy))
+	var cut := row - EscapeBoard.REVIVE_CLEAR_ABOVE
+	for c: Vector2i in _grid.keys():
+		if c.y < cut or (absi(c.x - col) <= 1 and c.y <= row):
+			_grid.erase(c)
+			_bomb_fuse.erase(c)
+	_send_grid()
+	_bar = {}
+	_bar_wait = 0.0
+	_hiding = false
+	_hide_x = -1.0
+	var hz := EscapeBoard.HAZARDS.FIRST_DELAY
+	_haz_t = [hz, hz, hz]
+	_lava = maxf(_lava, _cy + HALF + LAVA_MAX_GAP * EscapeBoard.REVIVE_LAVA_GAP)
+	_vx = 0.0
+	_vy = 0.0
+	if _pt >= 0:
+		_bag.append(_pt)  # 쓰러질 때 떨어지던 블록은 놓지 않았다 — 순서를 지키려 그 블록부터 다시 낸다 (검사기 = 놓은 수번째 블록)
+	_pt = -1
+	_t = 0.0
+	_since = 0.0
+	_target = _cx
+	_state = SPAWN
+	feed.push({"k": "rv"})
+	_send_state()
 
 
 # --- 냥이 ----------------------------------------------------------------------
@@ -874,7 +917,9 @@ func adopt(f: Feed) -> void:
 	_lava = f.lava
 	_pt = -1
 	_t = 0.0
-	_state = SPAWN if f.alive else DEAD
+	_state = SPAWN if f.alive and not f.down else DEAD
+	_revives = 0 if f.revived or f.down else Rules.REVIVES
+	_down_t = Rules.REVIVE_WAIT if f.alive and f.down else 0.0
 	_target = _cx
 
 

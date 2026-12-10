@@ -117,7 +117,7 @@ func _draw() -> void:
 	# 냥이
 	var cp := w.position + Vector2(feed.cat_pos.x, feed.cat_pos.y - top) * cell
 	if cp.y > w.position.y and cp.y < w.end.y + cell:
-		Player.paint_cat(self, cp - Vector2(0.0, cell * 0.39), cell * 0.82, 0.0, feed.alive, false,
+		Player.paint_cat(self, cp - Vector2(0.0, cell * 0.39), cell * 0.82, 0.0, feed.alive and not feed.down, false,
 				_cat_skin())
 	# 받은 방해 막대 (경고 중이면 우물 위쪽이 붉게 깜빡이고 막대가 맨 위에 붙어 있다)
 	if feed.alive and feed.bar.size() >= 3:

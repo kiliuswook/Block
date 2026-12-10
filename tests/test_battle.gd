@@ -392,6 +392,15 @@ func _test_board_garbage() -> void:
 	# ④ 맞기: 숨을 곳도 부순 칸도 없으면 깔린다
 	full_bar.call()
 	await drop.call()
+	var downs := events.filter(func(e: Dictionary) -> bool: return e.get("k") == "down")
+	_check("board: first crush is a down, not out — revive left (2026-12-10)", downs.size() == 1 and board.can_revive())
+	var lava0: float = board.lava_y
+	_check("board: revive stands the cat up again", board.revive() and board.playing and board.player.alive
+			and board.revived and board.bar.is_empty() and board.lava_y >= lava0
+			and events.any(func(e: Dictionary) -> bool: return e.get("k") == "rv"))
+	_check("board: no second revive", not board.can_revive())
+	full_bar.call()
+	await drop.call()
 	var die := events.filter(func(e: Dictionary) -> bool: return e.get("k") == "die")
 	_check("board: bar crushed the exposed cat (why %s)" % (str(die[0].why) if die.size() > 0 else "-"),
 			not board.playing and die.size() == 1 and str(die[0].why) == "bar")
@@ -457,7 +466,7 @@ func _test_verify_ai() -> void:
 		m.tick(1.0 / 30.0)
 		t += 1.0 / 30.0
 	_check("verify: honest AI match - %d places, %d attacks, rejected %d %s" % [n.places, n.atks, v.rejected,
-			str(v.log)], n.places > 25 and n.atks > 0 and v.rejected == 0)
+			str(v.log)], n.places > 20 and n.atks > 0 and v.rejected == 0)  # 20: 부활(2026-12-10)이 들어가 이 씨앗의 판 흐름이 바뀌었다 — 검사할 거리만 있으면 된다
 	m.queue_free()
 
 
