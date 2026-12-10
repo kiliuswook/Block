@@ -553,7 +553,7 @@ func _send_state() -> void:
 	var feet := player.position.y + Player.SIZE / 2.0
 	stream.emit({"k": "s", "x": player.position.x / CELL, "y": feet / CELL, "f": best_height,
 			"lv": snappedf(lava_y / CELL, 0.01),
-			"ph": 1 if block_turn() else 0,
+			"ph": 1 if block_turn() and turn_ui() else 0,  # 상대 미니 우물의 블록 차례 깜빡임 — no_spin 판은 차례 없음
 			"pt": Board.PIECES.find(piece_type) if piece_type != "" else -1,
 			"pr": piece_rot, "px": piece_pos.x, "py": piece_pos.y,
 			"br": [] if bar.is_empty() else [snappedf(float(bar.y), 0.01), int(bar.s), _hole_bits()]})

@@ -1181,6 +1181,14 @@ func block_turn() -> bool:
 			and not fever_on()
 
 
+## 차례 표시를 쓰는 판인가 — 냥이 머리 위 화살표·"블록/냥이 차례" 띠·테두리 게이지·차례 소리,
+## 아래 패드의 차례 배지(main.gd)와 상대 미니 우물의 블록 깜빡임(대전).
+## 냥이만 조작하는 판(no_spin)은 블록 차례가 없어 차례 표시도 없다 (2026-12-10 원더:
+## "예전 시스템인 블록턴, 냥이턴 UI 가 남아 있다"). 표시만 끈다 — 규칙 쪽 turn 값은 그대로.
+func turn_ui() -> bool:
+	return turn and not no_spin
+
+
 ## 턴 규칙: 냥이 차례인가 — 놓은 블록이 떨어지는 동안(닿을 때까지).
 func cat_turn() -> bool:
 	return turn and playing and not block_turn()
@@ -3114,8 +3122,8 @@ func _spawn_piece() -> void:
 	if turn:
 		turn_tag = 0.0
 		turn_count += 1
-		if turn_count > 1:
-			Sfx.play("click", 0.75, -6.0)
+		if turn_count > 1 and turn_ui():
+			Sfx.play("click", 0.75, -6.0)  # 차례가 바뀌는 소리 — 차례가 없는 no_spin 판은 내지 않는다
 	# Classic Tetris block out: the new piece spawns inside the stack.
 	if topout_rules() and (_piece_collides(piece_rot, piece_pos, false)
 			or _piece_collides(piece_rot, piece_pos + Vector2i(0, 1), false)):
@@ -3478,7 +3486,7 @@ func _draw() -> void:
 		_draw_aim_link()
 		_draw_piece()
 	_draw_bomb_drops()
-	if turn:
+	if turn_ui():
 		_draw_turn()
 	_draw_shards()
 	_draw_dust()
@@ -3519,7 +3527,7 @@ func _draw() -> void:
 			hl.border_color = Color(1, 1, 1, 0.55)
 			hl.set_corner_radius_all(int(20.0 * k))
 			draw_style_box(hl, Rect2(Vector2.ZERO, Vector2(w, h)).grow(FRAME_OUT * k - 2.0 * k))
-		if turn and playing and not fever_on() and block_turn():
+		if turn_ui() and playing and not fever_on() and block_turn():
 			_draw_turn_rim(Rect2(Vector2.ZERO, Vector2(w, h)).grow(FRAME_PAD * k * 0.5),
 					FRAME_PAD * k + 2.0 * k, Vector2(w * 0.5, h * 0.5))
 	else:
@@ -3537,7 +3545,7 @@ func _draw() -> void:
 		# 블록 차례 남은 시간 = 스테이지와 같은 테두리 게이지 + 마지막 3초 큰 숫자 (2026-12-07 원더:
 		# "무한모드에도 스테이지와 같은 시스템과 연출"). 카메라가 움직이므로 지금 화면에 보이는
 		# 우물(계기판 카드 아래 ~ 터치 덱 위)을 테로 삼는다 — 화면에 붙어 있다.
-		if turn and playing and not fever_on() and block_turn() and cam:
+		if turn_ui() and playing and not fever_on() and block_turn() and cam:
 			var kz := 1.0 / maxf(view_zoom, 0.05)
 			var vt := _view_top_y()
 			var vb := minf(_view_bottom_y(), h + view_below * 2.0)

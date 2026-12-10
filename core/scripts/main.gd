@@ -1280,8 +1280,8 @@ var _touch_dy := 0.0
 
 func _process(_delta: float) -> void:
 	_update_skill_button()
-	if not board.turn:
-		return
+	if not board.turn_ui():
+		return  # 차례가 없는 판(no_spin 포함) — 차례 연출·덱 바꾸기 없음
 	var phase := 1 if board.block_turn() else 0
 	if phase == _turn_phase:
 		return
@@ -1336,8 +1336,8 @@ func _layout_touch(dy: float) -> void:
 			rows["RotateButton"] = [908, 1416, 140, 140]
 	# 냥이 조준의 블록 차례(aim_ph)는 조작이 냥이 몫이다 — 패드·손짓은 냥이, 점프도 있고,
 	# 회전 버튼과 바로 내리기가 함께 선다(간편 규칙 배치 + 바로 내리기).
-	var aim_ph: bool = board.aim and board.block_turn()
-	var blk := board.turn and board.block_turn() and not aim_ph
+	var aim_ph: bool = board.aim and board.block_turn() and not board.no_spin
+	var blk := board.turn_ui() and board.block_turn() and not aim_ph
 	if board.turn:
 		# 턴 규칙: 블록 차례엔 점프가 없고 회전이 엄지 자리(버튼 방식은 점프 자리)로,
 		# 냥이 차례엔 회전이 없다. 사라지는 버튼은 눌려 있었어도 놓인다(TouchButton).
@@ -1357,7 +1357,8 @@ func _layout_touch(dy: float) -> void:
 	drop_btn.label = ("TOUCH_PLACE" if blk or aim_ph else "TOUCH_FAST_DROP") if board.turn else "TOUCH_DROP"
 	drop_btn.queue_redraw()
 	var mpad := touch.get_node("MovePad")
-	mpad.look = ("block" if blk else "cat") if board.turn else ""
+	# 가운데 차례 배지(블록·발바닥) — 차례가 없는 no_spin 판은 협동처럼 구분선만 (2026-12-10 원더)
+	mpad.look = ("block" if blk else "cat") if board.turn_ui() else ""
 	mpad.look_color = Board.COLORS.get(board.piece_type, UiKit.ORANGE) if blk else UiKit.ORANGE
 	mpad.queue_redraw()
 	if board.no_spin:

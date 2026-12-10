@@ -897,7 +897,7 @@ func _send_state() -> void:
 			bits |= 1 << x
 		br = [snappedf(float(_bar.y), 0.01), int(_bar.s), bits]
 	feed.push({"k": "s", "x": _cx, "y": _cy + HALF, "f": floors(), "lv": snappedf(_lava, 0.01), "br": br,
-			"ph": 1 if _state == THINK else 0, "pt": _pt if _state in [THINK, FALL] else -1,
+			"ph": 1 if _state == THINK and not no_spin else 0, "pt": _pt if _state in [THINK, FALL] else -1,
 			"pr": _prot, "px": _px, "py": int(floorf(_py))})
 
 
