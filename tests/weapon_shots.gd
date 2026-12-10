@@ -159,7 +159,8 @@ func _battle() -> void:
 	_check(btn != null and (btn as Control).visible, "battle: skill button shown")
 	# 카운트다운이 끝나고 냥이를 움직일 수 있을 때까지
 	var t0 := Time.get_ticks_msec()
-	while (not b.playing or b._weapon_frozen()) and Time.get_ticks_msec() - t0 < 15000:
+	# 3·2·1 동안은 playing 이 참이어도 판이 멈춰 있다(is_paused) — 그 사이 스킬을 누르면 아무 일도 없다.
+	while (not b.playing or b.is_paused or b._weapon_frozen()) and Time.get_ticks_msec() - t0 < 15000:
 		await _frames(1)
 	# 부순 칸은 상대 거울로 가는 격자 바뀜에 실린다
 	var bottom := b.rows - 1
@@ -167,6 +168,13 @@ func _battle() -> void:
 	b.player.velocity = Vector2.ZERO
 	for x in range(3, 7):
 		b.grid[Vector2i(x, bottom - 4)] = "J"
+	# 대전 판은 뜬 칸이 늘 떨어진다(2026-12-09 방해 칸 물리) — 양 끝에 기둥을 세워 줄을 받친다. 안 받치면 스킬이 닿기 전에
+	# 줄이 내려앉아 빈 칸을 맞힌다.
+	for y in range(bottom - 3, bottom):
+		b.grid[Vector2i(2, y)] = "J"
+		b.grid[Vector2i(7, y)] = "J"
+	b.grid[Vector2i(2, bottom - 4)] = "J"
+	b.grid[Vector2i(7, bottom - 4)] = "J"
 	await _frames(3)
 	var before := b.grid.size()
 	_tap_skill()
