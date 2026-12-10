@@ -13,6 +13,7 @@ const BattleReward := preload("res://mobile/battle/battle_reward.gd")
 const SCENE := "res://mobile/coop/coop_main.tscn"
 const ONLINE := preload("res://mobile/coop/coop_online.gd")  # 온라인 판 (2026-12-10, coop.md 6절)
 const TITLE_MOBILE := "res://mobile/ui/title_mobile.gd"
+const RESULT := preload("res://mobile/battle/battle_result.gd")  # 결과창은 대전과 같은 것 (2026-12-10, result_fx.md)
 
 var coop: Control  # coop_hud.gd
 var _setup := {}
@@ -22,6 +23,7 @@ var peaks: Array = []  # 자리마다 판 동안 가장 높이 오른 층 (끝�
 var cat_downs: Array = []  # 자리마다 쓰러진 횟수
 var _gave_up := false  # 포기하기로 끝냈다 — 판 순위 4위
 var online: Node  # coop_online.gd — 매칭으로 잡힌 판만 (없으면 혼자 + AI)
+var result: Control  # battle_result.gd — 대전과 같은 결과창 + 등장 연출
 
 
 func _ready() -> void:
@@ -52,6 +54,11 @@ func _ready() -> void:
 	_place_coop_hud()
 	get_viewport().size_changed.connect(_place_coop_hud)
 	board.cat_down.connect(_on_cat_down)
+	result = RESULT.new()
+	result.name = "CoopResult"
+	result.lobby_pressed.connect(_to_title)
+	result.again_pressed.connect(_restart)
+	$PopupLayer.add_child(result)
 	if online != null and not online.started:
 		# 동료와 연결하는 동안은 판을 멈춰 두고 "연결하는 중" — 방장의 시작 신호(go)에 다 같이 3·2·1
 		board.is_paused = true
@@ -214,9 +221,10 @@ func _finish_coop(wait := 0.9) -> void:
 	var record := CoopRules.note_best(floors)
 	_track_peaks()
 	var place := my_place()
+	var trophy_before := TrophyStore.trophy()
 	# 트로피는 대전과 함께 쓰는 멀티 트로피 — 판마다(보상 판 수와 상관없이) 팀 몫 + 팀 안 순위 몫.
 	# 기기 값을 먼저 바꾸고, 서버가 있으면 submit 이 서버 값으로 맞춘다.
-	var trophy := CoopRules.trophy_delta(TrophyStore.trophy(), place, _mates())
+	var trophy := CoopRules.trophy_delta(trophy_before, place, _mates())
 	if trophy != 0:
 		TrophyStore.add(trophy)
 	CoopServer.submit(floors, place)  # 서버가 꺼져 있으면(시험·스팀) 아무것도 하지 않는다
@@ -229,44 +237,45 @@ func _finish_coop(wait := 0.9) -> void:
 		Engine.set_meta("battle_unlocks", q)  # 로비로 돌아가면 해금 팝업 (대전과 같다)
 	# 판 순위 골드·경험치 — 대전과 같은 표 (2026-12-10 원더). 금 블록 몫은 판 중에 이미 지갑에 들어갔다.
 	var pay := BattleReward.pay_match(place, false)
-	var gold_before := int(pay.gold_from)
-	var xp_before := int(pay.xp_from)
-	var gold := int(pay.gold)
-	var earned := ""
-	if str(cards.get("cat", "")) != "":
-		earned = tr("COOP_CARDS").format({"cat": tr(str(GameState.get_cat(str(cards.cat)).name)),
-				"n": int(cards.get("n", 0))})
-		if int(cards.get("n", 0)) == 0:
-			if bool(cards.get("maxed", false)):
-				earned += " (" + tr("BATTLE_CARDS_MAXED") + ")"
-			elif bool(cards.get("capped", false)):
-				earned += " (" + tr("BATTLE_CARDS_CAP") + ")"
-	earned += "   " + tr("COOP_TROPHY_GAIN" if trophy >= 0 else "COOP_TROPHY_LOSS").format({"n": absi(trophy)})
-	var run_xp := int(pay.xp)
-	var xp_line := tr("HUD_XP_EARNED").format({"xp": run_xp})
-	var levels: Array = pay.levels
-	if not levels.is_empty():
-		xp_line += "\n" + tr("HUD_LEVEL_UP").format(
-				{"level": int(levels[-1]), "gold": int(pay.level_gold)})
 	GameState.save_game()
-	var stat_cols := [[tr("COOP_STAT_PLACE"), tr("RANK_POSITION").format({"rank": place})],
-			[tr("COOP_STAT_TEAM"), tr("HUD_FLOOR").format({"n": floors})],
-			[tr("COOP_STAT_DOWNS"), str(board.downs)]]
-	var reward := {"gold": gold, "gold_from": gold_before, "xp": run_xp, "xp_from": xp_before}
-	if user_hud:
-		user_hud.hold(gold_before, xp_before)
 	if wait < 0.0:
-		if user_hud:
-			user_hud.release()
 		return
+	# 결과창 = 대전 결과창(battle_result.gd)에 협동 갈래 — 순위 발표 · 트로피 · 냥이 카드 · 골드·경험치가 차례로 (2026-12-10)
+	var rows := result_rows(place)
 	var tw := create_tween()
 	tw.tween_interval(wait)
 	tw.tween_callback(func() -> void:
 		if not board.playing:
 			coop.visible = false  # 팀 줄이 결과창 위로 올라오지 않게
-			if user_hud:
-				_reveal_user_hud()
-			death_popup.open("", record, earned, tr("COOP_RESULT_TITLE"), xp_line, reward, stat_cols))
+			result.size = get_viewport_rect().size
+			result.open(rows, place, trophy_before, trophy, cards, pay,
+					{"coop": true, "floors": floors, "record": record, "again": "POP_RETRY"}))
+
+
+## 결과창 순위 줄 — 자리마다 판 순위(CoopRules.final_place) · 오른 최고 층. 순위 순.
+func result_rows(my := -1) -> Array:
+	var out: Array = []
+	var ps: Array = _setup.get("players", [])
+	for i in board.cats.size():
+		var c: Player = board.cats[i]
+		var p: Dictionary = ps[i] if i < ps.size() else {}
+		var r: RefCounted = RESULT.Row.new()
+		r.id = "seat%d" % i
+		r.nick = str(c.get("nick"))
+		r.is_me = c == board.me
+		r.cat = GameState.selected_cat if r.is_me else str(p.get("cat", ""))
+		r.is_ai = bool(c.get("ai"))
+		r.alive = c.alive
+		r.floors = int(peaks[i]) if i < peaks.size() else 0
+		if r.is_me and my > 0:
+			r.rank = my
+		elif peaks.size() == board.cats.size():
+			r.rank = CoopRules.final_place(board.out_place, peaks, cat_downs, i)
+		else:
+			r.rank = i + 1
+		out.append(r)
+	out.sort_custom(func(a: RefCounted, b: RefCounted) -> bool: return a.rank < b.rank)
+	return out
 
 
 ## 동료들의 [트로피, AI인가] — 트로피 식의 상대 몫 (매칭 정보가 없으면 빈 배열 = 내 트로피의 AI 셋).

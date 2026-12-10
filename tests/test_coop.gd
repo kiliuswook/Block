@@ -116,8 +116,11 @@ func _one_run(r: int) -> void:
 	_check(revive_ok, "쓰러진 뒤 %.0f초에 부활" % CoopRules.REVIVE_TIME)
 	_check(b.best_height > 0, "층수 기록 %d" % b.best_height)
 	await get_tree().create_timer(2.5).timeout
-	var pop: Control = inst.get_node("PopupLayer/DeathPopup")
+	var pop: Control = inst.get_node("PopupLayer/CoopResult")  # 대전과 같은 결과창 (2026-12-10)
 	_check(pop.visible, "결과창이 떴다")
+	_check(int(pop.my_rank) == mp and pop.rows.size() == CoopRules.PLAYERS, "결과창 순위 %d · 줄 %d" % [
+			int(pop.my_rank), pop.rows.size()])
+	pop.skip()
 	if _shots:
 		await _shot("coop_result_%d" % r)
 	inst.queue_free()

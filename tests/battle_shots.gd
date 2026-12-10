@@ -5,6 +5,7 @@ extends "res://tests/mobile_shots.gd"
 ## → .tmp_shots/battle/<화면>@<크기>.png
 
 const B := "res://mobile/battle/battle_main.tscn"
+const C := "res://mobile/coop/coop_main.tscn"
 const MATCHMAKER := preload("res://mobile/battle/matchmaker.gd")
 const Store := preload("res://mobile/battle/trophy_store.gd")
 
@@ -157,7 +158,50 @@ func _run_all() -> void:
 		m.ended = true
 		m.running = false
 		i.board.playing = false
-		i._show_result(), 90)
+		i._show_result()
+		i.result.skip(), 90)
+	# 결과 등장 연출 — 시각별로 멈춰 찍는다 (docs/systems/result_fx.md)
+	for at: float in [0.45, 1.2, 2.3, 3.5]:
+		_battle_meta()
+		await _shot(B, "battle_result_fx_%d" % int(at * 10), func(i: Node) -> void:
+			await get_tree().process_frame
+			_skip_ahead(i, 90.0)
+			i._recorded = true
+			var bc := GameState.battle_cat()
+			i._setup["result"] = {"rank": 1, "delta": 15, "before": 1190, "cards": {"cat": bc, "n": 2,
+					"want": 2, "grade_up": false, "grade": GameState.cat_grade(bc), "week_cards": 10},
+					"pay": {"gold": 60, "xp": 60, "levels": [], "level_gold": 0}}
+			var m: Node = i.battle
+			var order := [0, 2, 3, 1]
+			for k in 4:
+				m.feeds[order[k]].rank = k + 1
+				if k > 0:
+					m.feeds[order[k]].alive = false
+			m.ended = true
+			m.running = false
+			i.board.playing = false
+			i._show_result()
+			i.result.speed = 0.0
+			i.result._t = at, 30)
+	# 협동 결과창 — 대전과 같은 창, 둘째 줄이 팀 기록
+	await _shot(C, "coop_result", func(i: Node) -> void:
+		await get_tree().process_frame
+		i._count = 0.0
+		i.board.is_paused = true
+		i.board.playing = false
+		i.coop.visible = false  # 실제 판 끝처럼 팀 줄을 걷는다
+		i.peaks = [23, 31, 18, 12]
+		i.cat_downs = [1, 0, 2, 2]
+		i.board.out_place = {2: 3, 3: 4}
+		for k in [2, 3]:
+			(i.board.cats[k] as Player).alive = false
+		var bc := GameState.battle_cat()
+		i.result.size = i.get_viewport_rect().size
+		i.result.open(i.result_rows(), i.my_place(), 1180, 6, {"cat": bc, "n": 1, "grade_up": false,
+				"grade": GameState.cat_grade(bc), "week_cards": 9},
+				{"gold": 40, "xp": 45, "levels": [], "level_gold": 0},
+				{"coop": true, "floors": 31, "record": true, "again": "POP_RETRY"})
+		i.result.skip(), 60)
 	# 1등 + 첫 카드로 합류
 	_battle_meta()
 	await _shot(B, "battle_result_join", func(i: Node) -> void:
@@ -177,7 +221,8 @@ func _run_all() -> void:
 		m.ended = true
 		m.running = false
 		i.board.playing = false
-		i._show_result(), 90)
+		i._show_result()
+		i.result.skip(), 90)
 
 
 ## 캡처용: 이번 주 대전 냥이를 have 마리 모았고 이번 주 카드 cards 장을 받은 상태 (파일에 쓰지 않는다).
