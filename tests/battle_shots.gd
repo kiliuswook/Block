@@ -144,7 +144,8 @@ func _run_all() -> void:
 		i._recorded = true  # 캡처는 트로피를 저장하지 않는다
 		var bc := GameState.battle_cat()
 		i._setup["result"] = {"rank": 2, "delta": 9, "before": 1180, "cards": {"cat": bc, "n": 1,
-				"want": 1, "grade_up": false, "grade": GameState.cat_grade(bc), "week_cards": 8}}
+				"want": 1, "grade_up": false, "grade": GameState.cat_grade(bc), "week_cards": 8},
+				"pay": {"gold": 40, "xp": 45, "levels": [], "level_gold": 0}}
 		var m: Node = i.battle
 		m.feeds[0].floors = 12  # 지운 줄 수 (스트림 "f")
 		i.board.total_lines = 12  # 위 바의 "지운 줄"은 내 판에서 읽는다

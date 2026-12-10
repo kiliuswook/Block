@@ -13,14 +13,16 @@ signal again_pressed()
 const CARD_W := 900.0
 ## 2026-12-05: 트로피 칸 ↔ 버튼 돌기 사이 70 px (예전엔 돌기가 칸에 닿았다).
 ## 같은 날 대전 냥이 카드 칸(CARDS_H)을 트로피 칸 아래에 더해 140 px 늘렸다.
-const CARD_H := 1440.0
+const CARD_H := 1530.0  # 2026-12-10 골드·경험치 줄(PAY_H)만큼 늘림
 const CARDS_H := 120.0
+const PAY_H := 80.0  # 골드 · 경험치 줄 (battle_reward.pay_match)
 
 var rows: Array = []  # Feed 순위 순
 var my_rank := 4
 var before := 1000
 var delta := 0
 var cards := {}  # battle_reward.award_match() 결과 (빈 사전 = 카드 칸 숨김 아님, 0장으로 보인다)
+var pay := {}  # battle_reward.pay_match() 결과 — 골드·경험치 줄
 var _t := 0.0
 var _lobby: Button
 var _again: Button
@@ -48,8 +50,9 @@ func _ready() -> void:
 
 
 func open(standings: Array, rank: int, trophy_before: int, trophy_delta: int,
-		card_info: Dictionary = {}) -> void:
+		card_info: Dictionary = {}, pay_info: Dictionary = {}) -> void:
 	cards = card_info
+	pay = pay_info
 	rows = standings
 	my_rank = rank
 	before = trophy_before
@@ -154,7 +157,23 @@ func _draw() -> void:
 	UiKit.text(self, tier, Vector2(box.position.x + 170.0, box.position.y + 160.0), 32,
 			Rules.tier_color(after).darkened(0.35), true, 0, box.size.x - 220.0)
 	_draw_cards(Rect2(40.0, box.end.y + 20.0, CARD_W - 80.0, CARDS_H))
+	_draw_pay(Rect2(40.0, box.end.y + 20.0 + CARDS_H + 16.0, CARD_W - 80.0, PAY_H))
 	draw_set_transform(Vector2.ZERO)
+
+
+## 골드 · 경험치 줄: 왼쪽 코인 `+60` | 오른쪽 `경험치 +60` (레벨이 오르면 `Lv.9`).
+func _draw_pay(box: Rect2) -> void:
+	UiKit.round_rect(self, box, UiKit.PANEL, 22)
+	var cy := box.get_center().y
+	var g := int(pay.get("gold", 0)) + int(pay.get("level_gold", 0))
+	UiKit.draw_tex(self, "coin.png", Rect2(box.position.x + 24.0, cy - 26.0, 52.0, 52.0))
+	UiKit.text(self, tr("HUD_EARNED").format({"gold": UiKit.commas(g)}),
+			Vector2(box.position.x + 90.0, cy + 13.0), 34, UiKit.GOLD_DEEP, true)
+	var xl := tr("HUD_XP_EARNED").format({"xp": int(pay.get("xp", 0))})
+	var lv: Array = pay.get("levels", [])
+	if not lv.is_empty():
+		xl += "   Lv.%d" % int(lv[-1])
+	UiKit.text(self, xl, Vector2(box.end.x - 28.0, cy + 13.0), 34, UiKit.BLUE_DEEP, true, 2)
 
 
 ## 대전 냥이 카드 칸: 냥이 얼굴 · 이름 · 한 줄 안내 | `+n` · `이번 주 카드 n/30`.

@@ -10,6 +10,10 @@ const Store := preload("res://mobile/battle/trophy_store.gd")
 
 ## 판 순위별 카드 [1등, 2등, 3등, 4등].
 const PLACE_CARDS: Array[int] = [2, 1, 0, 0]
+## 판 순위별 골드·경험치 [1등, 2등, 3등, 4등] — 대전·협동 같다 (2026-12-10 원더 "대전, 협동 모두 결과시
+## 일정 골드와 경험치를 획득하도록 해줘"). 값은 Claude 제안값. 판 도중 나가면(forfeit) 0.
+const PLACE_GOLD: Array[int] = [60, 40, 25, 15]
+const PLACE_XP: Array[int] = [60, 45, 35, 25]
 ## 한 주에 판 순위로 받는 카드 상한.
 const WEEK_CAP := 30
 ## 주 끝 등급 카드 — Rules.TIERS 순서(브론즈 · 실버 · 골드 · 다이아 · 챔피언).
@@ -131,6 +135,23 @@ static func take_pending() -> Dictionary:
 
 ## 판 하나의 카드. forfeit(⏸ → 타이틀로 · 판 도중 나감)이면 0장이고 판 수에도 넣지 않는다.
 ## 돌려줌: grant() 사전 + rank · week_cards(받은 뒤 이번 주 합) · capped(주 상한에 걸려 덜 받음).
+## 판 순위 골드·경험치를 지갑·계정에 넣는다. 돌려주는 값: {gold, xp, gold_from, xp_from, levels, level_gold}.
+## 레벨이 오르면 레벨 보상 골드는 Account 가 따로 넣는다(level_gold). 저장까지 한다.
+static func pay_match(rank: int, forfeit: bool) -> Dictionary:
+	var i := clampi(rank, 1, 4) - 1
+	var g := 0 if forfeit else PLACE_GOLD[i]
+	var x := 0 if forfeit else PLACE_XP[i]
+	var out := {"gold": g, "xp": x, "gold_from": GameState.gold, "xp_from": GameState.xp,
+			"levels": [], "level_gold": 0}
+	if g > 0:
+		GameState.add_currency(g, false)
+	var got := Account.add_xp(x)  # 안에서 저장한다 (x 가 0 이면 저장 안 함)
+	out["levels"] = got.get("levels", [])
+	out["level_gold"] = int(got.get("gold", 0))
+	GameState.save_game()
+	return out
+
+
 static func award_match(rank: int, forfeit: bool, week := -1) -> Dictionary:
 	roll_week(week)
 	var now := _now(week)

@@ -227,9 +227,11 @@ func _finish_coop(wait := 0.9) -> void:
 		var q: Array = Engine.get_meta("battle_unlocks", []) if Engine.has_meta("battle_unlocks") else []
 		q.append({"cat": str(cards.cat), "grade": int(cards.grade)})
 		Engine.set_meta("battle_unlocks", q)  # 로비로 돌아가면 해금 팝업 (대전과 같다)
-	var gold_before := GameState.gold
-	var xp_before := GameState.xp
-	var gold := 0  # 금 블록 몫은 판 중에 이미 지갑에 들어갔다
+	# 판 순위 골드·경험치 — 대전과 같은 표 (2026-12-10 원더). 금 블록 몫은 판 중에 이미 지갑에 들어갔다.
+	var pay := BattleReward.pay_match(place, false)
+	var gold_before := int(pay.gold_from)
+	var xp_before := int(pay.xp_from)
+	var gold := int(pay.gold)
 	var earned := ""
 	if str(cards.get("cat", "")) != "":
 		earned = tr("COOP_CARDS").format({"cat": tr(str(GameState.get_cat(str(cards.cat)).name)),
@@ -240,13 +242,12 @@ func _finish_coop(wait := 0.9) -> void:
 			elif bool(cards.get("capped", false)):
 				earned += " (" + tr("BATTLE_CARDS_CAP") + ")"
 	earned += "   " + tr("COOP_TROPHY_GAIN" if trophy >= 0 else "COOP_TROPHY_LOSS").format({"n": absi(trophy)})
-	var run_xp := Account.run_xp(GameState.MODE_ENDLESS, 0, floors, 0, record)
-	var got := Account.add_xp(run_xp)
+	var run_xp := int(pay.xp)
 	var xp_line := tr("HUD_XP_EARNED").format({"xp": run_xp})
-	var levels: Array = got.get("levels", [])
+	var levels: Array = pay.levels
 	if not levels.is_empty():
 		xp_line += "\n" + tr("HUD_LEVEL_UP").format(
-				{"level": int(levels[-1]), "gold": int(got.get("gold", 0))})
+				{"level": int(levels[-1]), "gold": int(pay.level_gold)})
 	GameState.save_game()
 	var stat_cols := [[tr("COOP_STAT_PLACE"), tr("RANK_POSITION").format({"rank": place})],
 			[tr("COOP_STAT_TEAM"), tr("HUD_FLOOR").format({"n": floors})],
