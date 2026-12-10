@@ -348,6 +348,8 @@ var run_score := 0
 var drop_tap_time := -1e9
 var lava_y := 0.0
 var revived := false  # 이 판에서 부활을 썼다
+## 블록 아웃으로 쓰러졌다 — 새 블록이 내려올 자리가 없음 (topout_rules). 부활 없이 바로 끝난다.
+var topped_out := false
 var lava_phase := 0.0
 # Endless: once its countdown ends a piece detaches and falls on its own (no
 # more rotation), so the next piece starts tracking immediately. Each entry:
@@ -458,7 +460,7 @@ var fever_flash := 0.0  # 발동 순간의 섬광 (초)
 
 ## 부활 — 이 판에서 한 번만. 쓰러진 원인(깔림·블록이 꼭대기까지 참·용암)을 치우고 이어서 한다.
 func can_revive() -> bool:
-	return not playing and not revived and player != null and not player.alive 			and not _shutter_on()
+	return not playing and not revived and not topped_out and player != null and not player.alive 			and not _shutter_on()
 
 
 func revive() -> bool:
@@ -502,6 +504,7 @@ func revive() -> bool:
 func start_game() -> void:
 	_rec_begin()
 	revived = false
+	topped_out = false
 	drop_t = 0.0
 	await_spawn = false
 	land_grace_t = 0.0
@@ -1428,7 +1431,10 @@ func _release_piece() -> void:
 ## rotation from here — while the next piece appears at the top right away.
 func _detach_piece() -> void:
 	if _piece_collides(piece_rot, piece_pos, false):
-		_kill_player()  # true block out: the locked stack reached the spawn row
+		if topout_rules():
+			_top_out()
+		else:
+			_kill_player()  # true block out: the locked stack reached the spawn row
 		return
 	if _cells_hit_loose(_cells(piece_type, piece_rot, piece_pos), -1):
 		return  # the previous piece still fills this lane — try again next frame
@@ -1794,11 +1800,16 @@ func _merge_piece(t: String, r: int, pos: Vector2i, ore_idx := -1) -> bool:
 			# 자라는 일이 없게, 락되는 칸이 카메라 위 끝에 닿으면 끝낸다.
 			if float(c.y) * CELL <= _screen_top_y():
 				overflow = true
+			elif topout_rules() and c.y < _endless_top_row():
+				overflow = true  # 블록이 나오는 줄 위로 넘었다 — 블록 아웃
 		elif c.y < 0:
 			overflow = true
 	if overflow:
 		# Stack spilled over the top: the cat is buried.
-		_kill_player()
+		if topout_rules():
+			_top_out()
+		else:
+			_kill_player()
 		return false
 	if not _free_player_from_grid():
 		return false
@@ -3106,7 +3117,10 @@ func _spawn_piece() -> void:
 		if turn_count > 1:
 			Sfx.play("click", 0.75, -6.0)
 	# Classic Tetris block out: the new piece spawns inside the stack.
-	if _piece_collides(piece_rot, piece_pos, false):
+	if topout_rules() and (_piece_collides(piece_rot, piece_pos, false)
+			or _piece_collides(piece_rot, piece_pos + Vector2i(0, 1), false)):
+		_top_out()  # 나온 자리가 막혔거나 한 칸도 내려올 수 없다
+	elif _piece_collides(piece_rot, piece_pos, false):
 		_kill_player()
 
 
@@ -3141,6 +3155,16 @@ func _spawn_row() -> int:
 ## fills that space, the row is pushed further up so the next piece never
 ## spawns overlapping the previous one — it slides back down as the piece falls.
 func _endless_spawn_row() -> int:
+	var row := _endless_top_row()
+	for e: Dictionary in loose:
+		for c: Vector2i in _loose_cells(e):
+			row = mini(row, c.y - SPAWN_CLEARANCE)
+	return row
+
+
+## 블록이 나오는 줄 = 화면에 보이는 우물의 맨 윗줄 (떨어지는 블록을 피해 올리기 전).
+## 블록 아웃 판(topout_rules)은 쌓인 블록이 이 줄 위로 넘으면 끝이다.
+func _endless_top_row() -> int:
 	if cam == null:
 		return 0
 	var row := int(floor(cam.position.y / CELL)) - ENDLESS_SPAWN_AHEAD
@@ -3152,10 +3176,23 @@ func _endless_spawn_row() -> int:
 		# 상자 자리를 그대로 둔다(맨 윗칸 맞추기 없음) — 어느 규칙이든 회전이 표준(SRS)처럼
 		# 상자 가운데를 축으로 돌아 보이게 (턴 2026-12-03, 간편·기존 2026-12-04).
 		row = int(ceil(top / CELL))
-	for e: Dictionary in loose:
-		for c: Vector2i in _loose_cells(e):
-			row = mini(row, c.y - SPAWN_CLEARANCE)
 	return row
+
+
+## 블록 아웃 판 (2026-12-10 원더 "대전·무한에서 예전 스테이지 모드처럼, 생성된 블록이 내려올 자리가 없으면
+## 즉시 종료") — 휴대폰 규칙 판(no_spin)의 무한 우물(대전·협동). 규칙 차이다:
+##  - 새 블록의 열은 쌓인 블록을 피해 고르지 않는다(아직 떨어지는 블록만 피한다).
+##  - 나온 자리가 쌓인 블록에 막혔거나 한 칸도 내려올 수 없으면 블록 아웃 — 부활 없이 그 판이 끝난다.
+##  - 쌓인 블록이 블록이 나오는 줄(_endless_top_row) 위로 넘어도 같다.
+## docs/systems/topout.md
+func topout_rules() -> bool:
+	return no_spin and mode == Mode.ENDLESS
+
+
+## 블록 아웃 — 새 블록이 내려올 자리가 없다. 부활을 남겨 두지 않는다.
+func _top_out() -> void:
+	topped_out = true
+	_kill_player()
 
 
 ## 세로 화면(모바일)인가 — 회전 방향처럼 세로에서만 다른 것을 가른다.
@@ -3189,7 +3226,8 @@ func _random_col() -> int:
 				inside = false
 				break
 		var at := Vector2i(x, piece_pos.y)
-		if inside and not _piece_collides(piece_rot, at, false) 				and not _cells_hit_loose(_cells(piece_type, piece_rot, at), -1):  # 아직 떨어지는 블록과 겹치지 않게
+		# 블록 아웃 판은 쌓인 블록을 피해 고르지 않는다 — 막힌 열에 나오면 그대로 끝 (topout_rules)
+		if inside and (topout_rules() or not _piece_collides(piece_rot, at, false)) 				and not _cells_hit_loose(_cells(piece_type, piece_rot, at), -1):  # 아직 떨어지는 블록과 겹치지 않게
 			ok.append(x)
 	return ok[randi() % ok.size()] if not ok.is_empty() else piece_pos.x
 

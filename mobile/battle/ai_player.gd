@@ -268,17 +268,32 @@ func _spawn() -> void:
 	_px = clampi(int(_cx) - 1, 0, COLS - 3)
 	var feet := _feet_row()
 	var top := feet - SPAWN_ABOVE  # 냥이 발 위 맨 윗줄 쯤에서 나온다
+	if no_spin:
+		# 사람 판과 같다: 냥이 머리 위가 아니라 무작위 열에서, 기다림 없이 바로 떨어진다.
+		# 블록 아웃 판(escape_board.topout_rules, 2026-12-10 원더): 블록은 늘 화면 맨 윗줄에서 나오고, 열은 쌓인
+		# 블록을 피해 고르지 않는다 — 나온 자리가 막혔거나 한 칸도 못 내려오면 부활 없이 탈락.
+		_py = float(top)
+		var cols: Array[int] = []
+		for x in range(-3, COLS):
+			var inside := true
+			for c: Vector2i in _cells(_pt, _prot, x, top):
+				if c.x < 0 or c.x >= COLS:
+					inside = false
+			if inside:
+				cols.append(x)
+		_px = cols[_rng.randi_range(0, cols.size() - 1)]
+		if not _fits(_pt, _prot, _px, top + 1) or not _fits(_pt, _prot, _px, top):
+			_die("top", false)
+			return
+		_choose(top)
+		_think = 0.0  # 사람처럼 기다림 없이 바로 떨어진다
+		_state = THINK
+		_t = 0.0
+		_move_t = 0.0
+		return
 	for c: Vector2i in _grid:  # 쌓인 탑보다 위에서 나온다 (사람 판은 화면 맨 위 — 미니 판은 차이가 안 보인다)
 		top = mini(top, c.y - 4)
 	_py = float(top)
-	if no_spin:
-		# 사람 판과 같다: 냥이 머리 위가 아니라 무작위 열에서, 기다림 없이 바로 떨어진다
-		var cols: Array[int] = []
-		for x in range(-3, COLS):
-			if _fits(_pt, _prot, x, top):
-				cols.append(x)
-		if not cols.is_empty():
-			_px = cols[_rng.randi_range(0, cols.size() - 1)]
 	if not _fits(_pt, _prot, _px, top):
 		# 냥이 둘레에서 들어갈 자리를 찾고, 어디에도 없을 때만 막혀 탈락 (블록 아웃)
 		var ok := false
@@ -691,10 +706,11 @@ func _bomb_drop() -> void:
 		return
 
 
-func _die(why: String) -> void:
+## revive = false 면 부활이 남아 있어도 바로 탈락 (블록 아웃).
+func _die(why: String, revive := true) -> void:
 	_state = DEAD
 	_send_state()
-	if _revives > 0:
+	if revive and _revives > 0:
 		_revives -= 1
 		_down_t = Rules.REVIVE_WAIT
 		feed.push({"k": "down"})

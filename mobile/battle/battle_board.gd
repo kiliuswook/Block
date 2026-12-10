@@ -178,6 +178,8 @@ func _kill_player() -> void:
 	var was := playing
 	var feet := player.position.y + Player.SIZE / 2.0 if player != null else 0.0
 	var why := _die_why if _die_why != "" else ("lava" if feet > lava_y - 0.5 else "crush")
+	if topped_out:
+		why = "top"  # 블록 아웃 — 부활 없이 탈락 (escape_board.topout_rules)
 	super()
 	if was:
 		_send_state()

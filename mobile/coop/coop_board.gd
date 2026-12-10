@@ -288,7 +288,8 @@ func _anchor_cam_y() -> float:
 	return minf(lead.position.y - cam_offset, cam_floor)
 
 
-func _endless_spawn_row() -> int:
+## 블록이 나오는 줄은 선두 화면의 맨 윗줄 — 블록 아웃(topout_rules)의 기준선도 같다.
+func _endless_top_row() -> int:
 	if cam == null:
 		return super()
 	var keep := cam.position
