@@ -127,7 +127,7 @@ AI 동료 셋(1단계)의 실험값(부활 2번·3초): 10~20층, 20~50초 (`tes
 | 오래된 줄 | 판 없이 90초 · 판이 있어도 15분 지나면 지운다 |
 | 서버 없음·로그인 없음·실패 | 바로 오프라인 판(나 + AI 셋) |
 
-- 서버: `server/supabase/ops/coop_match.sql`(같은 내용이 `schema.sql` 맨 끝) — `coop_queue_join(p_name, p_cat, p_ver)` · `coop_queue_poll()` → `battle_match_info` 와 같은 모양 · `coop_queue_leave()`. **운영 Supabase 에는 아직 실행하지 않았다(원더 확인 대기).** 실행 전에는 줄에 못 들어가 늘 오프라인 판이 된다.
+- 서버: `server/supabase/ops/coop_match.sql`(같은 내용이 `schema.sql` 맨 끝) — `coop_queue_join(p_name, p_cat, p_ver)` · `coop_queue_poll()` → `battle_match_info` 와 같은 모양 · `coop_queue_leave()`. ****2026-12-10 운영 Supabase `cattris` 에 실행함**(표 `coop_queue` · 함수 `coop_queue_join`·`coop_queue_poll`·`coop_queue_leave` 확인).** 실행 전에는 줄에 못 들어가 늘 오프라인 판이 된다.
 - 클라: `matchmaker.gd` 의 `coop` 스위치(줄·RPC만 다르고 대기 화면·타임아웃은 대전과 같다), `CoopServer.join/poll/leave`, `CoopRules.online_setup(info)` → 자리 순서대로 사람 다음 AI.
 
 ### 6.2 판 동기화 — 방장이 판, 냥이는 각자
