@@ -831,7 +831,7 @@ static func paint_cat(ci: CanvasItem, center: Vector2, s: float, look := 0.0,
 
 ## 냥이 무기 (2026-12-09 원더 "무기는 캐릭터 위에 겹쳐서 파지해도 좋아"): 바라보는 쪽 앞발 자리에
 ## 무기 그림을 겹쳐 든다. 스킬을 쓴 직후 잠깐 위로 치켜든다(근접은 앞으로 휘두른다).
-const HELD_SIZE := 0.82  # 몸 크기 대비
+const HELD_SIZE := 1.5  # 몸 크기 대비 — 2026-12-10 원더 "장착했을 때 조금 더 크게, 약간 과장돼도 좋아" (예전 0.82)
 const HELD_KICK := 0.28  # 쏜 뒤 치켜드는 시간 (초)
 func _draw_held_weapon(half: float) -> void:
 	if board == null or board.held_weapon == "":
@@ -845,8 +845,8 @@ func _draw_held_weapon(half: float) -> void:
 		var age := float(e[3])
 		if age >= 0.0 and age < HELD_KICK:
 			kick = maxf(kick, 1.0 - age / HELD_KICK)
-	var sz := SIZE * HELD_SIZE
-	var at := Vector2(f * half * 0.78, half * 0.22)
+	var sz := SIZE * HELD_SIZE * (1.0 + 0.18 * kick)  # 쏠 때 한 번 더 부푼다
+	var at := Vector2(f * half * 1.05, half * 0.02)  # 커진 만큼 몸 앞으로 내밀어 얼굴을 덜 가린다
 	var rot := -0.35 * f
 	if board.held_weapon in ["paw", "nade"]:
 		rot += 0.9 * f * kick  # 휘두르기·던지기

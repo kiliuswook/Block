@@ -1,0 +1,138 @@
+extends Node
+## 냥이가 든 장비 크기 확인 (weapon_clips 와 같은 판, 1·4단계 한 장씩) → .tmp_shots/weapons/held_*.png
+## 실행: godot --path . res://tests/weapon_held_shot.tscn -- --bm-test
+## (아래는 weapon_clips 설명) 장비 사용 영상 만들기 (2026-12-10 원더 "설명은 간단한 말과 gif 같은 실제 사용 영상").
+## 실제 판(main_mobile.tscn, 1080×1920 세로)에 장비마다 쓰기 좋은 자리를 깔고 스킬을 쓴 다음,
+## 냥이 둘레를 CLIP_FPS 로 CLIP_FRAMES 장 찍어 그림 띠 하나로 붙인다 (CLIP_COLS 칸씩 줄).
+## 결과: shared/assets/ui/clips/wpn_clip_<id>.webp (손실 WebP) — 장비 화면 `사용 방법` 카드가 돌린다.
+## 실행: godot --path . res://tests/weapon_clips.tscn -- --bm-test  [--only=claw,hook]
+## 다 만든 뒤 --import 를 다시 돌린다. 문서: docs/systems/weapons.md 7절
+
+const Weapons := preload("res://core/scripts/weapons.gd")
+const OUT_DIR := "E:/WonderWheel/Games/CatTris/dev/shared/assets/ui/clips"
+const CROP := Vector2(240.0, 180.0)  # 냥이 둘레 (뷰포트 px, 4:3)
+const FRAME := Vector2i(480, 360)  # 띠 한 칸
+const LEVEL := 2  # 녹화할 단계 — 1단계는 한 발뿐이라 동작이 잘 안 보인다
+const LEAD := 4  # 쏘기 전 칸 수
+
+var _fail := 0
+var _lv := 1
+
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute(OUT_DIR)
+	_check("--bm-test" in OS.get_cmdline_user_args(), "run with -- --bm-test (sandboxed save)")
+	GameState.touch_scheme = GameState.TOUCH_BUTTONS
+	GameState.touch_layout = {}
+	Sfx.live_mute = true
+	await _fit()
+	var only: Array[String] = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			for x in a.substr(7).split(","):
+				only.append(x)
+	for lv in [1, 4]:
+		_lv = lv
+		for id in Weapons.IDS:
+			await _record(id)
+	GameState.weapon_copies = {}
+	GameState.weapon_equipped = ""
+	GameState.save_game()
+	print("ALL TESTS PASSED" if _fail == 0 else "FAILED %d" % _fail)
+	get_tree().quit()
+
+
+func _record(id: String) -> void:
+	var n := 0
+	for i in _lv:
+		n += Weapons.LV_COPIES[i]
+	GameState.weapon_copies = {id: n}
+	GameState.weapon_equipped = id
+	GameState.mode = GameState.MODE_CLASSIC
+	var inst: Node = (load("res://mobile/ui/main_mobile.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	await _secs(0.6)
+	var b: EscapeBoard = inst.get_node("Board")
+	_check(b.weapons and b.weapon_id == id, "%s: board holds the gear" % id)
+	var tc: CanvasLayer = inst.get_node_or_null("TouchControls")
+	if tc != null:
+		tc.visible = false  # 영상에는 판만
+	var floor_row := _stage(b, id)
+	b.player.position = Vector2(3.5 * b.CELL, (floor_row - 1) * b.CELL + b.CELL * 0.5 - 6.0)
+	b.player.velocity = Vector2.ZERO
+	b.player.facing = 1
+	await _secs(0.5)
+	_grab(b).save_png("E:/WonderWheel/Games/CatTris/dev/.tmp_shots/weapons/held_%s_%d.png" % [id, _lv])
+	inst.queue_free()
+	await _secs(0.2)
+
+
+## 장비마다 쓰는 모습이 잘 보이는 자리를 깐다. 돌려주는 값 = 냥이가 딛고 선 줄.
+func _stage(b: EscapeBoard, id: String) -> int:
+	b.grid.clear()
+	var fl := b.rows - 4  # 냥이 발판 — 우물 바닥보다 조금 위(영상 칸 안에 위아래가 다 들어오게)
+	for y in range(fl, b.rows):
+		for x in range(0, 9):  # 맨 오른쪽 한 칸은 비운다 — 꽉 찬 줄이 녹화 중에 지워지지 않게
+			b.grid[Vector2i(x, y)] = "T" if (x + y) % 2 == 0 else "L"
+	match id:
+		"claw", "yarn":  # 머리 위 천장
+			for y in range(fl - 6, fl - 3):
+				for x in range(0, 9):
+					b.grid[Vector2i(x, y)] = "Z" if (x + y) % 2 == 0 else "O"
+		"paw":  # 앞쪽 벽
+			for y in range(fl - 3, fl):
+				for x in range(5, 8):
+					b.grid[Vector2i(x, y)] = "J" if (x + y) % 2 == 0 else "S"
+		"hook":  # 오른쪽 위 턱
+			for x in range(6, 10):
+				b.grid[Vector2i(x, fl - 4)] = "I"
+		"drill":  # 두꺼운 바닥 — 아래로 뚫는다
+			for y in range(fl, b.rows):
+				for x in range(2, 6):
+					b.grid[Vector2i(x, y)] = "O"
+		"nade":  # 조금 떨어진 앞 벽
+			for y in range(fl - 3, fl):
+				for x in range(6, 9):
+					b.grid[Vector2i(x, y)] = "J" if (x + y) % 2 == 0 else "S"
+	if b.mode == b.Mode.ENDLESS:
+		b.lava_y = (b.rows + 6) * b.CELL
+	return fl
+
+
+## 냥이 둘레를 잘라 한 칸 크기로 줄인다 (냥이가 칸의 아래쪽 65% 자리에 오게).
+func _grab(b: EscapeBoard) -> Image:
+	var img := get_viewport().get_texture().get_image()
+	var k := img.get_width() / get_viewport().get_visible_rect().size.x  # 창 px / 뷰포트 px
+	var at := b.player.get_global_transform_with_canvas().origin * k
+	var crop := CROP * k
+	var vs := Vector2(img.get_size())
+	var o := (at - Vector2(crop.x * 0.5, crop.y * 0.65)).clamp(Vector2.ZERO, vs - crop)
+	var r := img.get_region(Rect2i(Vector2i(o), Vector2i(crop)))
+	r.convert(Image.FORMAT_RGB8)
+	r.resize(FRAME.x, FRAME.y, Image.INTERPOLATE_LANCZOS)
+	return r
+
+
+func _fit() -> void:
+	var w := get_window()
+	w.borderless = true
+	w.position = Vector2i.ZERO
+	w.content_scale_size = Vector2i(1080, 1920)
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	w.size = Vector2i(1080, 1920)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _secs(s: float) -> void:
+	var t0 := Time.get_ticks_msec()
+	while (Time.get_ticks_msec() - t0) / 1000.0 < s:
+		await get_tree().process_frame
+
+
+func _check(ok: bool, what: String) -> void:
+	if ok:
+		print("  ok   ", what)
+	else:
+		_fail += 1
+		print("  FAIL ", what)
