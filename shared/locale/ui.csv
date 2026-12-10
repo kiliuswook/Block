@@ -719,3 +719,32 @@ CHAR_PKG_PILL,Package,패키지,[Þàçķàğé —————]
 CHAR_COPIES_PKG,Get it from the weekly shop package,상점 주간 패키지에서 얻어요,[Ğéţ ïţ ƒřôɱ ţĥé ŵééķłÿ şĥôþ þàçķàğé ————————————————————————————]
 WPN_PKG_LOCKED,Get it from the weekly shop package,상점 주간 패키지에서 얻어요,[Ğéţ ïţ ƒřôɱ ţĥé ŵééķłÿ şĥôþ þàçķàğé ————————————————————————————]
 WPN_PKG_PILL,Package,패키지,[Þàçķàğé —————]
+WPN_COPIES_LABEL,Cards,모은 카드,[Çàřðş ————]
+WPN_COPIES_NEXT,{left} more for Stage {grade},{left}장 더 모으면 {grade}단계,[{left} ɱôřé ƒôř Şţàğé {grade} ———————————————————————]
+WPN_COPIES_MAX,Top stage reached,최고 단계 달성,[Ţôþ şţàğé řéàçĥéð —————————————]
+WPN_ALL,All Gear,전체 장비,[Åłł Ğéàř ——————]
+WPN_HOWTO_TITLE,How to use,사용 방법,[Ĥôŵ ţô üşé ————————]
+WPN_HOWTO_CLAW,"Tap the skill button to fire claw beams straight up.
+Clear a path through blocks above your head.","스킬 버튼을 누르면 머리 위로 발톱 빔을 쏴요.
+위를 막은 블록을 뚫어 길을 만들어요.","[Ţàþ ţĥé şķïłł ƀüţţôń ţô ƒïřé çłàŵ ƀéàɱş şţřàïğĥţ üþ. —————————————————————————————————————————]
+[Çłéàř à þàţĥ ţĥřôüğĥ ƀłôçķş àƀôṽé ÿôüř ĥéàð. ———————————————————————————————————]"
+WPN_HOWTO_YARN,"Tap the skill button to spray yarn balls in a fan above you.
+Breaks blocks over a wide area at once.","스킬 버튼을 누르면 위쪽 부채꼴로 털실 공이 퍼져요.
+머리 위 넓은 곳의 블록을 한꺼번에 부숴요.","[Ţàþ ţĥé şķïłł ƀüţţôń ţô şþřàÿ ÿàřń ƀàłłş ïń à ƒàń àƀôṽé ÿôü. ————————————————————————————————————————————————]
+[Ɓřéàķş ƀłôçķş ôṽéř à ŵïðé àřéà àţ ôńçé. ———————————————————————————————]"
+WPN_HOWTO_PAW,"Tap the skill button to swing a giant paw in front of you.
+Smashes every block beside and above you.","스킬 버튼을 누르면 바라보는 쪽으로 큰 발을 휘둘러요.
+옆과 위의 블록을 모두 부숴요.","[Ţàþ ţĥé şķïłł ƀüţţôń ţô şŵïńğ à ğïàńţ þàŵ ïń ƒřôńţ ôƒ ÿôü. ——————————————————————————————————————————————]
+[Şɱàşĥéş éṽéřÿ ƀłôçķ ƀéşïðé àńð àƀôṽé ÿôü. ————————————————————————————————]"
+WPN_HOWTO_HOOK,"Tap the skill button to hook a block or wall above you.
+You get pulled there in one go.","스킬 버튼을 누르면 위쪽 블록이나 벽에 갈고리를 걸어요.
+그 자리로 단숨에 끌려 올라가요.","[Ţàþ ţĥé şķïłł ƀüţţôń ţô ĥôôķ à ƀłôçķ ôř ŵàłł àƀôṽé ÿôü. ————————————————————————————————————————————]
+[Ÿôü ğéţ þüłłéð ţĥéřé ïń ôńé ğô. ————————————————————————]"
+WPN_HOWTO_DRILL,"Use it standing still to drill down, or while holding left/right to drill sideways.
+Dig your way out when you are boxed in.","서서 쓰면 아래로, 좌우 버튼을 누른 채 쓰면 옆으로 뚫어요.
+갇혔을 때 빠져나갈 길을 내요.","[Üşé ïţ şţàńðïńğ şţïłł ţô ðřïłł ðôŵń, ôř ŵĥïłé ĥôłðïńğ łéƒţ/řïğĥţ ţô ðřïłł şïðéŵàÿş. ——————————————————————————————————————————————————————————————————]
+[Ðïğ ÿôüř ŵàÿ ôüţ ŵĥéń ÿôü àřé ƀôẋéð ïń. ———————————————————————————————]"
+WPN_HOWTO_NADE,"Tap the skill button to lob a grenade in an arc.
+Blocks around where it lands blow up together.","스킬 버튼을 누르면 바라보는 쪽으로 수류탄을 던져요.
+떨어진 자리 둘레의 블록이 한 번에 터져요.","[Ţàþ ţĥé şķïłł ƀüţţôń ţô łôƀ à ğřéńàðé ïń àń àřç. ——————————————————————————————————————]
+[Ɓłôçķş àřôüńð ŵĥéřé ïţ łàńðş ƀłôŵ üþ ţôğéţĥéř. ————————————————————————————————————]"

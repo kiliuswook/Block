@@ -1444,7 +1444,10 @@ func _layout_skill() -> void:
 	_skill_btn.set_process_input(on)
 	if not on:
 		return
-	_skill_btn.set("art", Weapons.ICON.get(board.weapon_id, ""))
+	var art := Weapons.icon(board.weapon_id, board.weapon_lv)  # 단계마다 모습이 다르다 (2026-12-10)
+	if UiKit.tex(art) == null:
+		art = str(Weapons.ICON.get(board.weapon_id, ""))
+	_skill_btn.set("art", art)
 	var rc := TouchLayout.rect_of("SkillButton", get_viewport_rect().size, _safe, GameState.touch_layout)
 	_skill_btn.position = rc.position
 	_skill_btn.size = rc.size

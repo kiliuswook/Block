@@ -836,7 +836,7 @@ const HELD_KICK := 0.28  # 쏜 뒤 치켜드는 시간 (초)
 func _draw_held_weapon(half: float) -> void:
 	if board == null or board.held_weapon == "":
 		return
-	var tex: Texture2D = UiKit.tex(Weapons.ICON.get(board.held_weapon, ""))
+	var tex: Texture2D = Weapons.icon_tex(board.held_weapon, board.weapon_lv)  # 단계마다 모습이 다르다 (2026-12-10)
 	if tex == null:
 		return
 	var f := float(facing) if facing != 0 else 1.0

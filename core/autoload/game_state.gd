@@ -1709,6 +1709,7 @@ func save_dict() -> Dictionary:
 		"copies": copies,
 		"copies_v": COPIES_VERSION,
 		"weapon_copies": weapon_copies,
+		"weapon_copies_v": 2,  # 2 = 장비 단계표 1·10·40·100 (2026-12-10)
 		"weapon_equipped": weapon_equipped,
 		"pkg_buys": pkg_buys,
 		"gacha_pick": gacha_pick,
@@ -1816,10 +1817,14 @@ func load_game(path := save_path()) -> void:
 			copies = _copies_from_keycaps(data.get("keycaps", {}))
 		weapon_copies = {}
 		var wc: Variant = data.get("weapon_copies", {})
+		var wc_old := int(data.get("weapon_copies_v", 1)) < 2  # 예전 단계표(1·4·10·25) — 단계·진행 비율 그대로 옮긴다
 		if wc is Dictionary:
 			for k in wc:
 				if str(k) in _WPN.IDS:
-					weapon_copies[str(k)] = clampi(int(wc[k]), 0, _WPN.copies_max())
+					var n := int(wc[k])
+					if wc_old:
+						n = _WPN.convert_old(n)
+					weapon_copies[str(k)] = clampi(n, 0, _WPN.copies_max())
 		weapon_equipped = str(data.get("weapon_equipped", ""))
 		if not weapon_equipped in _WPN.IDS:
 			weapon_equipped = ""

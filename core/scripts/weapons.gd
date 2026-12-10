@@ -14,21 +14,26 @@ extends RefCounted
 ##   수류탄: 포물선으로 던져 닿은 곳 3×3 을 부순다 — 업그레이드로 범위가 넓어지고 앉아 있는 폭탄을 미리 터뜨린다
 ## 나머지(이름·사거리·근접 길이·각도·모으는 수·뽑기 값·확률, 새 3종의 단계 수치)는 작업자 제안값이다 — 바꾸면 문서도 같이 고친다.
 
+const UiKit := preload("res://core/scripts/ui_kit.gd")
+
 ## 무기 id 순서 = 화면 순서.
 const IDS: Array[String] = ["claw", "yarn", "paw", "hook", "drill", "nade"]
 
 ## 모든 무기 같은 쿨타임 (초) — 원더 지정. 판이 시작될 때는 바로 쓸 수 있다.
 const COOLDOWN := 10.0
 
-## 단계 1~4. 단계마다 새로 모아야 하는 개수 [얻음(1단계), 2, 3, 4단계] — 냥이 모으기처럼
-## 같은 무기가 또 나오면 저절로 오른다. 만렙 = 1 + 4 + 10 + 25 = 40개.
-const LV_COPIES: Array[int] = [1, 4, 10, 25]
+## 단계 1~4. 단계마다 새로 모아야 하는 카드 수 [얻음(1단계), 2, 3, 4단계] — 2026-12-10 원더 "장비도 캐릭터와
+## 동일한 시스템": 냥이 모으기(GameState.GRADE_COPIES)와 같은 1 · 10 · 40 · 100. 같은 장비가 또 나오면 저절로 오른다.
+## 만렙 = 151장. 예전 [1, 4, 10, 25] 저장은 GameState 가 불러올 때 단계·진행 비율 그대로 옮긴다(WPN_COPIES_VERSION).
+const LV_COPIES: Array[int] = [1, 10, 40, 100]
+const LV_OLD: Array[int] = [1, 4, 10, 25]  # 2026-12-10 전 저장 변환용
 const LV_MAX := 4
 
-## 무기 뽑기 — 골드. 만렙 무기는 빠지고 남은 무기끼리 균등.
-const GACHA_PRICE := 100
+## 장비 뽑기 — 골드. 만렙 장비는 빠지고 남은 장비끼리 균등. 값은 냥이 일반 뽑기와 같게(2026-12-10 제안 —
+## 모을 카드가 40장 → 151장으로 늘어 예전 100 / 10장 900 이면 장비 하나 만렙에 1만 골드가 넘었다).
+const GACHA_PRICE := 30
 const GACHA_BULK := 10
-const GACHA_BULK_PRICE := 900
+const GACHA_BULK_PRICE := 250
 
 ## 단계별 수치 (index = 단계 - 1).
 ##   claw 직선: 냥이 위로 shots 발을 잇달아 쏜다. 한 발에 블록 1칸 — 앞 발이 부순 칸 다음 칸을
@@ -72,6 +77,30 @@ const KIND_KEY := {"claw": "WPN_KIND_LINE", "yarn": "WPN_KIND_FAN", "paw": "WPN_
 		"hook": "WPN_KIND_MOVE", "drill": "WPN_KIND_ESCAPE", "nade": "WPN_KIND_AREA"}
 const ICON := {"claw": "wpn_claw.png", "yarn": "wpn_yarn.png", "paw": "wpn_paw.png",
 		"hook": "wpn_hook.png", "drill": "wpn_drill.png", "nade": "wpn_nade.png"}
+## 단계마다 모습이 바뀐다 (2026-12-10 원더 "등급이 올라가면 모습도 함께 업그레이드") — 1단계 = ICON,
+## 2~4단계 = wpn_<id>_<단계>.png (shared/assets/ui/, 힉스필드 — weapons.md 9절). 그림이 없으면 1단계 그림.
+static func icon(id: String, lv: int) -> String:
+	if lv >= 2:
+		return "wpn_%s_%d.png" % [id, clampi(lv, 2, LV_MAX)]
+	return str(ICON.get(id, ""))
+
+
+## 장비 설명 (2026-12-10 원더 "간단한 말과 실제 사용 영상") — 한 줄 쓰는 법 번역 키 + 실제 게임 녹화 그림띠
+## (CLIP_DIR/wpn_clip_<id>.webp — CLIP_COLS 칸씩 줄을 지어 CLIP_FRAMES 칸, tests/weapon_clips.gd 가 만든다).
+const HOWTO_KEY := {"claw": "WPN_HOWTO_CLAW", "yarn": "WPN_HOWTO_YARN", "paw": "WPN_HOWTO_PAW",
+		"hook": "WPN_HOWTO_HOOK", "drill": "WPN_HOWTO_DRILL", "nade": "WPN_HOWTO_NADE"}
+const CLIP_DIR := "res://shared/assets/ui/clips/"
+const CLIP_FRAMES := 32
+const CLIP_COLS := 8  # 그림띠 한 줄 칸 수 (32칸 = 8 × 4)
+const CLIP_FPS := 12.0
+## 단계 그림 텍스처 — 단계 그림이 아직 없으면 1단계 그림.
+static func icon_tex(id: String, lv: int) -> Texture2D:
+	var t: Texture2D = UiKit.tex(icon(id, lv))
+	return t if t != null else UiKit.tex(str(ICON.get(id, "")))
+
+
+static func clip_path(id: String) -> String:
+	return CLIP_DIR + "wpn_clip_%s.webp" % id
 ## 리플레이·연출 기록에 쓰는 번호 (wfx 의 첫 칸)
 const CODE := {"claw": 0, "yarn": 1, "paw": 2, "hook": 3, "drill": 4, "nade": 5}
 
@@ -94,6 +123,23 @@ static func level_of(count: int) -> int:
 		left -= need
 		lv += 1
 	return lv
+
+
+## 예전 단계표(LV_OLD)로 모은 수 → 지금 표에서 같은 단계 · 같은 진행 비율이 되는 수.
+static func convert_old(count: int) -> int:
+	var left := count
+	var lv := 0
+	for need in LV_OLD:
+		if left < need:
+			break
+		left -= need
+		lv += 1
+	var out := 0
+	for i in lv:
+		out += LV_COPIES[i]
+	if lv < LV_MAX and left > 0:
+		out += int(floor(float(left) / LV_OLD[lv] * LV_COPIES[lv]))
+	return out
 
 
 static func copies_max() -> int:

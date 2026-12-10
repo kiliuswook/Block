@@ -27,9 +27,15 @@ func _ready() -> void:
 
 
 func _test_tables() -> void:
-	_check(Weapons.level_of(0) == 0 and Weapons.level_of(1) == 1 and Weapons.level_of(5) == 2
-			and Weapons.level_of(Weapons.copies_max()) == Weapons.LV_MAX and Weapons.LV_MAX == 4, "levels: 0/1/5/max=4")
-	_check(Weapons.progress(2) == [1, 4], "progress: 2 copies = 1/4 toward Lv2")
+	# 냥이와 같은 단계표 1·10·40·100 (2026-12-10 원더: 장비도 캐릭터와 같은 시스템)
+	_check(Weapons.LV_COPIES == [1, 10, 40, 100] and Weapons.copies_max() == 151, "levels: same table as cats")
+	_check(Weapons.level_of(0) == 0 and Weapons.level_of(1) == 1 and Weapons.level_of(10) == 1 and Weapons.level_of(11) == 2
+			and Weapons.level_of(Weapons.copies_max()) == Weapons.LV_MAX and Weapons.LV_MAX == 4, "levels: 0/1/10/11/max=4")
+	_check(Weapons.progress(2) == [1, 10], "progress: 2 copies = 1/10 toward grade 2")
+	# 예전 저장(1·4·10·25)은 같은 단계 · 같은 진행 비율로
+	_check(Weapons.convert_old(0) == 0 and Weapons.convert_old(1) == 1 and Weapons.convert_old(5) == 11
+			and Weapons.convert_old(3) == 6 and Weapons.convert_old(40) == 151, "old save: same grade + ratio")
+	_check(Weapons.icon("claw", 1) == "wpn_claw.png" and Weapons.icon("claw", 3) == "wpn_claw_3.png", "icon: per grade")
 	# 원더 세부안: 직선 1→4발 · 부채꼴 2→5발 · 근접 길이·각도 증가
 	_check(Weapons.stat("claw", "shots", 1) == 1 and Weapons.stat("claw", "shots", 4) == 4, "claw: 1 → 4 shots")
 	_check(Weapons.stat("yarn", "rays", 1) == 2 and Weapons.stat("yarn", "rays", 4) == 5, "yarn: 2 → 5 shots")
@@ -53,8 +59,8 @@ func _test_tables() -> void:
 func _test_gacha() -> void:
 	GameState.weapon_copies = {}
 	GameState.weapon_equipped = ""
-	GameState.gold = 50
-	_check(GameState.draw_weapons(1).is_empty() and GameState.gold == 50, "gacha: not enough gold")
+	GameState.gold = Weapons.GACHA_PRICE - 1
+	_check(GameState.draw_weapons(1).is_empty() and GameState.gold == Weapons.GACHA_PRICE - 1, "gacha: not enough gold")
 	GameState.gold = 100000
 	var got := GameState.draw_weapons(10)
 	_check(got.size() == 10 and GameState.gold == 100000 - Weapons.GACHA_BULK_PRICE, "gacha: 10 pulls charged")

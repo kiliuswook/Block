@@ -1,9 +1,14 @@
 extends Node
-## 아이템 탭 무기 화면만 따로 찍는다 (로비 전체가 다른 작업으로 열리지 않을 때) — 1080×1920.
+## 장비 탭 화면만 따로 찍는다 (로비 전체가 다른 작업으로 열리지 않을 때) — 로비와 같은 900×1600 뷰포트(UI 1.2배).
 ## 실행: godot --path . res://tests/weapon_panel_shot.tscn -- --bm-test --mobile → .tmp_shots/weapons/panel_*.png
 
 const OUT := "E:/WonderWheel/Games/CatTris/dev/.tmp_shots/weapons"
 const Weapons := preload("res://core/scripts/weapons.gd")
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
+
+
+func _enter_tree() -> void:
+	ScreenFit.use_zoom(self, ScreenFit.UI_ZOOM)
 
 
 func _ready() -> void:
@@ -14,15 +19,29 @@ func _ready() -> void:
 	GameState.weapon_equipped = "hook"
 	GameState.gold = 5000
 	var p: Control = load("res://mobile/ui/weapon_panel.gd").new()
-	p.content_top = 330.0
-	p.content_bottom = 1700.0
+	p.content_top = 280.0  # 로비 갈래 줄 아래 (title_mobile._sub_rect().end.y + 24 쯤)
+	p.content_bottom = 1430.0
 	add_child(p)
 	await get_tree().create_timer(0.4).timeout
 	_shot("panel_items")
 	var lst: ScrollContainer = p.get("_list")
-	lst.scroll_vertical = 2000
+	lst.scroll_vertical = 2400
 	await get_tree().create_timer(0.3).timeout
 	_shot("panel_items_scrolled")
+	# 다른 장비 · 못 연 단계 보기 · 사용 영상 몇 칸
+	lst.scroll_vertical = 0
+	p.set("_view", "drill")
+	p.set("_stage", 3)
+	p.refresh()
+	await get_tree().create_timer(0.3).timeout
+	_shot("panel_drill_stage3")
+	p.set("_view", "nade")
+	p.set("_stage", 2)
+	p.refresh()
+	lst.scroll_vertical = 520
+	for i in 3:
+		await get_tree().create_timer(0.7).timeout
+		_shot("panel_nade_clip_%d" % i)
 	p.set_sub(1)
 	await get_tree().create_timer(0.3).timeout
 	_shot("panel_gacha")

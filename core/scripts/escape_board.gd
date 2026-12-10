@@ -4924,7 +4924,7 @@ func _draw_drill_fx(a: Vector2, b: Vector2, age: float) -> void:
 	var dir := (b - a).normalized() if a != b else Vector2.DOWN
 	var head := a.lerp(b, k) + Vector2(sin(age * 90.0), cos(age * 77.0)) * 2.5
 	draw_line(a, head, Color(0.35, 0.25, 0.2, 0.35 * fade), CELL * 0.55)
-	var tex := UiKit.tex("wpn_drill.png")
+	var tex := Weapons.icon_tex("drill", weapon_lv if held_weapon == "drill" else 1)
 	var sz := CELL * 1.0
 	if tex != null:
 		draw_set_transform(head, dir.angle(), Vector2(1.0, 1.0 if dir.x >= 0.0 else -1.0))
@@ -4941,7 +4941,7 @@ func _draw_nade_fx(a: Vector2, b: Vector2, age: float, t_hit: float) -> void:
 		return
 	var f := signf(b.x - a.x) if b.x != a.x else 1.0
 	var at := nade_pos(a, f, age)
-	var tex := UiKit.tex("wpn_nade.png")
+	var tex := Weapons.icon_tex("nade", weapon_lv if held_weapon == "nade" else 1)
 	var sz := CELL * 0.8
 	if tex != null:
 		draw_set_transform(at, age * 12.0 * f, Vector2.ONE)
