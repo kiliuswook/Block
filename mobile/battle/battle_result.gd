@@ -412,6 +412,11 @@ func _draw_pay(base: Transform2D, box: Rect2) -> void:
 			0.0, box.get_center()) * Transform2D(0.0, Vector2.ONE, 0.0, -box.get_center()))
 	UiKit.text(self, tr("HUD_EARNED").format({"gold": UiKit.commas(int(round(g * k)))}),
 			Vector2(box.position.x + 90.0, cy + 13.0), 34, UiKit.GOLD_DEEP, true)
+	if bool(pay.get("vip", false)):  # VIP 골드·경험치 2배 (2026-12-10 원더) — 숫자 다음 보라 알약
+		var gx := box.position.x + 90.0 + UiKit.text_width(tr("HUD_EARNED").format({"gold": UiKit.commas(g)}),
+				34, true) + 14.0
+		UiKit.pill(self, tr("BM_VIP") + " ×2", Vector2(gx, cy - 19.0), 38.0, 22, UiKit.WHITE, UiKit.PURPLE,
+				true, 12.0)
 	var xl := tr("HUD_XP_EARNED").format({"xp": int(round(int(pay.get("xp", 0)) * k))})
 	var lv: Array = pay.get("levels", [])
 	if not lv.is_empty() and k >= 1.0:
