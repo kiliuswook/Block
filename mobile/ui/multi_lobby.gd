@@ -3,8 +3,8 @@ extends Control
 ## 각 모드의 설명과 보상정보는 아이콘버튼으로 빼서 팝업으로"). docs/systems/lobby.md 10절.
 ## 위에서부터: [순위](멀티 순위 하나 — 대전·협동 트로피) · 내 트로피 카드(대전·협동이 함께 쓰는 점수·등급) ·
 ## 이번 주 대전 냥이 카드(주간 보상 냥이) · 모드 카드 두 장 [냥이 대전 | 냥이 협동] — 카드마다 그림 · 이름 · 한 줄 ·
-## 설명(ⓘ)·보상(선물) 아이콘 버튼 · 시작 버튼. 설명·보상은 title_mobile 이 팝업(multi_mode_info.gd ·
-## battle_reward_info.gd — 대전·협동 같은 보상)으로 연다. 가로(Play PC)는 두 열: 왼쪽 트로피·냥이, 오른쪽 모드 카드.
+## 설명(ⓘ) 아이콘 버튼 · 시작 버튼 · 위 줄 [보상][순위]. 설명·보상은 title_mobile 이 팝업(multi_mode_info.gd ·
+## battle_reward_info.gd — 대전·협동 같은 보상)으로 연다. 보상은 대전·협동이 같아 버튼 하나(2026-12-10 원더). 가로(Play PC)는 두 열: 왼쪽 트로피·냥이, 오른쪽 모드 카드.
 ## class_name 없음 — preload.
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
@@ -17,7 +17,7 @@ signal battle_pressed()  # [대전 시작] → 매칭 대기 화면
 signal coop_pressed()  # [같이 오르기 시작] → 협동 판
 signal rank_pressed()  # [순위] → 멀티 순위 팝업 (battle_rank_view.gd)
 signal info_pressed(mode: String)  # 모드 설명 아이콘 — "battle" · "coop"
-signal reward_pressed(mode: String)  # 모드 보상 아이콘 — "battle" · "coop"
+signal reward_pressed(mode: String)  # 위 줄 [보상] — 대전·협동 같은 보상이라 늘 "multi" (2026-12-10 원더 "보상버튼을 하나로 합쳐줘")
 
 const W := 960.0  # 내용 폭 (1080 기준 양옆 60)
 const TROPHY_H := 240.0
@@ -39,6 +39,8 @@ const WIDE_MODE_GAP := 30.0
 const WIDE_GAP := 80.0
 const WIDE_H := WIDE_CAT_Y + CAT_H
 const RANK_BTN := Rect2(W - 240.0, 0.0, 240.0, 72.0)  # 가로: 위 줄 오른쪽 (내용 좌표)
+const REWARD_W := 200.0  # [보상] — [순위] 왼쪽, 사이 16
+const REWARD_BTN := Rect2(W - 240.0 - 16.0 - REWARD_W, 0.0, REWARD_W, 72.0)
 const MODES: Array = ["battle", "coop"]
 
 var view := Vector2(1080.0, 1920.0)
@@ -54,7 +56,8 @@ var bottom := 0.0  # 아래 탭 바 윗변
 var rank_btn: Button
 var start_btns: Array = []  # [대전 시작, 같이 오르기 시작]
 var info_btns: Array = []
-var reward_btns: Array = []
+var reward_btn: Button
+var reward_btns: Array = []  # 예전 이름 (테스트) — [reward_btn] 하나
 ## 예전 이름(테스트·title_mobile 이 대전 시작 버튼을 찾는다)
 var start_btn: Button
 
@@ -71,6 +74,21 @@ func _ready() -> void:
 		Sfx.play("click")
 		rank_pressed.emit())
 	add_child(rank_btn)
+	reward_btn = Button.new()
+	reward_btn.name = "MultiReward"
+	reward_btn.text = "   " + tr("CHAR_REWARD")  # 왼쪽에 선물 그림
+	reward_btn.focus_mode = Control.FOCUS_NONE
+	UiKit.btn_yellow(reward_btn, 28)
+	reward_btn.pressed.connect(func() -> void:
+		Sfx.play("click")
+		reward_pressed.emit("multi"))
+	reward_btn.draw.connect(func() -> void:
+		var d := reward_btn.size.y * 0.66
+		var dy := 4.0 if reward_btn.is_pressed() else 0.0
+		UiKit.draw_tex(reward_btn, "gift.png", Rect2(Vector2(16.0, (reward_btn.size.y - d) / 2.0 - 4.0 + dy),
+				Vector2(d, d))))
+	add_child(reward_btn)
+	reward_btns = [reward_btn]
 	for i in MODES.size():
 		var mode: String = MODES[i]
 		var b := Button.new()
@@ -86,7 +104,6 @@ func _ready() -> void:
 		add_child(b)
 		start_btns.append(b)
 		info_btns.append(_icon_btn(mode + "Info", "art_info.png", func() -> void: info_pressed.emit(mode)))
-		reward_btns.append(_icon_btn(mode + "Reward", "gift.png", func() -> void: reward_pressed.emit(mode)))
 	start_btn = start_btns[0]
 	resized.connect(_place)
 	_place()
@@ -177,15 +194,18 @@ func _place() -> void:
 	_lay()
 	if _wide():
 		_put(rank_btn, RANK_BTN, 28)
+		_put(reward_btn, REWARD_BTN, 28)
 	else:  # 업적 알약과 같은 줄, 오른쪽 끝을 알약 왼쪽 끝(52)과 같게 (코인·캔 알약은 2026-12-10부터 위 바 안)
 		rank_btn.position = Vector2(view.x - 52.0 - RANK_W, top)
 		rank_btn.size = Vector2(RANK_W, ROW_H)
 		rank_btn.add_theme_font_size_override("font_size", 28)
+		reward_btn.position = Vector2(rank_btn.position.x - 16.0 - REWARD_W, top)
+		reward_btn.size = Vector2(REWARD_W, ROW_H)
+		reward_btn.add_theme_font_size_override("font_size", 28)
 	for i in MODES.size():
 		var m := mode_rect(i)
 		_put(start_btns[i], Rect2(m.position.x + 24.0, m.end.y - START_H - 26.0, m.size.x - 48.0, START_H), 44)
 		_put(info_btns[i], Rect2(m.position.x + 18.0, m.position.y + 18.0, ICON, ICON), 0)
-		_put(reward_btns[i], Rect2(m.end.x - 18.0 - ICON, m.position.y + 18.0, ICON, ICON), 0)
 
 
 func refresh() -> void:
