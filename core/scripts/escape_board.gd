@@ -269,6 +269,12 @@ var no_float := false
 ## 냥이 공중 동작 (2026-12-09 원더, docs/systems/air_moves.md): 벽 붙기 · 반대편 벽 점프(같은 벽은
 ## 착지 전 한 번) · 공중 이단 점프. 모바일 규칙 판(세로·Play PC·대전)에서 main.gd가 켠다 — PC는 예전 그대로.
 var air_moves := false
+## 앉은 블록 고정 (2026-12-10 원더 "이미 바닥에 닿은 블록들은 아래 블록이 부셔져도 내려오지 않게"):
+## 한 번 바닥·쌓인 블록에 닿아 앉은 블록은 아래 칸이 무기·폭탄·번개·줄 지우기로 사라져도 그 자리에 떠 있다 —
+## `_unsupported_cells()`가 늘 비고, 앉은(LANDED) 덩어리도 다시 떨어지지 않는다(대시로 밀려 난 것만 떨어진다).
+## 아직 떨어지는 블록·그 위에 얹힌 방해 칸은 그대로 함께 내려온다. 모바일 규칙 판(세로·Play PC·대전·협동)에서
+## main.gd가 켠다 — PC는 예전 그대로. docs/systems/pin_landed.md
+var pin_landed := false
 ## 피버타임 없음 (2026-12-07 원더 "무한모드에 피버타임을 제거"). 모바일 규칙 판(세로·Play PC)에서
 ## main.gd가 켠다 — 게이지가 차지 않으니 발동도 코인 비도 암반도 없다. PC(스팀·웹 가로)는 그대로.
 var no_fever := false
@@ -1532,8 +1538,9 @@ func _step_loose(delta: float) -> void:
 				if _resolve_loose_overlap(i) or not playing:
 					return
 		elif e.s == PieceState.LANDED:
-			if not _loose_blocked(i, Vector2i(0, 1)):
+			if not _loose_blocked(i, Vector2i(0, 1)) and (not pin_landed or e.get("shoved", false)):
 				# Shoved off a ledge (or the floor cleared): fall again.
+				# 앉은 블록 고정 판은 아래가 사라져도 그대로 — 대시로 밀려 난 것만 다시 떨어진다.
 				e.s = PieceState.FALLING
 				e.ft = 0.0
 				e.f0 = e.p.y
@@ -1602,6 +1609,7 @@ func _shove_loose(dir: int, max_cells: int) -> bool:
 	var cells := 0
 	while cells < max_cells and not _loose_blocked(target, Vector2i(dir, 0)):
 		e.p += Vector2i(dir, 0)
+		e["shoved"] = true  # 밀려 난 블록은 앉은 블록 고정을 벗어난다 (_step_loose)
 		moved = true
 		cells += 1
 		if _resolve_loose_overlap(target) or not playing:
@@ -2921,6 +2929,8 @@ func _grid_components() -> Array:
 ## 지금 받쳐 주는 것이 없는 칸들 (바닥에 닿았거나, 받쳐진 덩어리 위에 얹힌
 ## 덩어리는 제외). 지지는 덩어리를 타고 위로 번진다.
 func _unsupported_cells() -> Dictionary:
+	if pin_landed:
+		return {}  # 앉은 블록 고정 — 격자에 박힌 칸은 모두 한 번 앉은 칸이다
 	var comps := _grid_components()
 	var owner := {}
 	for i in comps.size():

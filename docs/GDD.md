@@ -72,7 +72,7 @@
 | 빠른 낙하 | 낙하 키를 누르고 있으면 낙하 간격 ÷ `SOFT_DROP_FACTOR`=4 |
 | 하드드롭 | 낙하 키를 `DROP_DOUBLE_TAP`=0.3초 안에 두 번 → 방금 놓은 블록을 바닥까지 (놓기 잠금 중에도 통한다) |
 | 락 | 착지 후 `LOCK_GRACE`=0.7초 동안 밀 수 있고 그 뒤 격자에 박힌다 |
-| 줄 클리어 | 스테이지: 줄 단위로 통째 내림 / 무한: 줄만 비우고 받침을 잃은 덩어리만 내려앉음(`_settle_grid()`) |
+| 줄 클리어 | 스테이지: 줄 단위로 통째 내림 / 무한: 줄만 비우고 받침을 잃은 덩어리만 내려앉음(`_settle_grid()`) — **모바일(대전·협동)은 2026-12-10부터 내려앉지 않는다**(앉은 블록 고정, [systems/pin_landed.md](systems/pin_landed.md)) |
 | 홀드 | 없음 (`hold_piece` 입력 액션은 정의만 있고 `escape_board.gd`가 읽지 않는다) |
 | 깔림 | 블록과 겹치면 아래→좌우 순으로 밀려나고, 밀려날 곳이 없으면 사망 (`CRUSH_MARGIN`=6px 여유) |
 
@@ -732,6 +732,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 조작 버튼 배치 (위치·크기 편집) | [`systems/touch_layout.md`](systems/touch_layout.md) | 작성 |
 | 회전·내리기 없음 · 블록 조작 없음 (무작위 자리·방향, 2026-12-09) | [`systems/no_spin.md`](systems/no_spin.md) | 작성 |
 | 블록 아웃 — 새 블록이 내려올 자리가 없으면 즉시 끝 (대전·협동, 2026-12-10) | [`systems/topout.md`](systems/topout.md) | 작성 |
+| 앉은 블록 고정 — 바닥에 닿은 블록은 아래가 부서져도 안 내려옴 (대전·협동, 2026-12-10) | [`systems/pin_landed.md`](systems/pin_landed.md) | 작성 |
 | 턴 규칙 (모바일 기본: 블록 차례 → 냥이 차례) | [`systems/turn_rules.md`](systems/turn_rules.md) | 작성 |
 | 두 모드 공통 적용 지침 (스테이지 ↔ 무한, 시스템·연출은 기본 둘 다) | [`systems/mode_parity.md`](systems/mode_parity.md) | 작성 |
 | 간편 규칙 (모바일 A안: 자동 낙하·머리 받기) | [`systems/simple_rules.md`](systems/simple_rules.md) | 작성 |

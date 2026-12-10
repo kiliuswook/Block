@@ -277,6 +277,7 @@ func _rules_now() -> Dictionary:
 		"turn": (GameState.rules == GameState.RULES_TURN or aim) and phone,
 		"no_float": phone,  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
 		"air_moves": phone,  # 모바일: 벽 붙기·반대편 벽 점프·이단 점프 (2026-12-09, docs/systems/air_moves.md)
+		"pin_landed": phone,  # 모바일: 앉은 블록은 아래가 부서져도 내려오지 않는다 (2026-12-10, docs/systems/pin_landed.md)
 		"no_fever": phone,  # 모바일 무한: 피버타임 없음 (2026-12-07)
 		"clear_floors": phone,  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
 		"no_spin": GameState.no_spin_rules and phone,  # 회전·내리기 없음, 블록은 무작위 회전으로 나온다 (2026-12-09, docs/systems/no_spin.md)
