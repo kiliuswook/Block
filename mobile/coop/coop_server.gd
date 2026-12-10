@@ -33,3 +33,24 @@ static func submit(floors: int, place: int) -> void:
 	var d: Variant = res.get("data")
 	if _ok(res) and d is Dictionary and (d as Dictionary).has("trophy"):
 		Store.sync_server(int(d.trophy))
+
+
+# --- 실매칭 줄 (2026-12-10, server/supabase/ops/coop_match.sql) — 모양은 대전 줄(battle_server)과 같다 ---------
+
+
+const CoopRules := preload("res://mobile/coop/coop_rules.gd")
+
+
+static func join(nick: String, cat: String) -> bool:
+	return _ok(await _call("coop_queue_join", {"p_name": nick, "p_cat": cat, "p_ver": CoopRules.PROTO}))
+
+
+static func leave() -> void:
+	await _call("coop_queue_leave", {})
+
+
+## {"waiting", "near"} · 판 정보(battle_match_info) · {"gone": true} · 실패면 {}.
+static func poll() -> Dictionary:
+	var res := await _call("coop_queue_poll", {})
+	var d: Variant = res.get("data")
+	return d if _ok(res) and d is Dictionary else {}

@@ -693,3 +693,7 @@ COOP_LAST_LIFE,Last life! Next fall = out,마지막 목숨! 또 쓰러지면 탈
 COOP_LAST,Last life,마지막,[Łàşţ łïƒé ———————]
 COOP_OUT_WAIT,Your rank is locked in,내 순위가 정해졌어요,[Ÿôüř řàńķ ïş łôçķéð ïń —————————————————]
 COOP_OUT_TOAST,{name} is out · #{rank},{name} 탈락 · {rank}위,[{name} ïş ôüţ · #{rank} ——————————————————]
+COOP_SEARCHING,Finding teammates...,함께 오를 동료를 찾는 중...,[Ƒïńðïńğ ţéàɱɱàţéş... ————————————————]
+COOP_MATCHED,Team ready!,동료가 모였어요!,[Ţéàɱ řéàðÿ! ————————]
+COOP_NET_WAIT,Connecting to teammates...,동료와 연결하는 중...,[Çôńńéçţïńğ ţô ţéàɱɱàţéş... ————————————————————]
+COOP_NET_LEFT,{name} left — an AI cat takes over,{name} 님이 나갔어요 — AI 냥이가 이어받아요,[{name} łéƒţ — àń ÅÏ çàţ ţàķéş ôṽéř ———————————————————————————]

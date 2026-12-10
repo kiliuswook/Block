@@ -15,6 +15,15 @@ const CAT := preload("res://mobile/coop/coop_cat.gd")
 
 signal cat_down(seat: int)
 signal cat_up(seat: int)
+## 온라인 판에서 따라가는 기기의 내 냥이가 판을 건드렸다 (블록 깨기·밀기) — coop_online 이 방장에게 보낸다.
+signal net_request(e: Dictionary)
+
+## 온라인 판 역할 (2026-12-10, docs/systems/coop.md 6절): 0 혼자(오프라인) · 1 방장(판을 굴리고 기록을 보낸다) ·
+## 2 따라감(판은 꼭두각시 — 방장 기록을 받아 그리고, 내 냥이 몸만 여기서 움직인다).
+const NET_OFF := 0
+const NET_HOST := 1
+const NET_FOLLOW := 2
+var net_role := NET_OFF
 
 var cats: Array = []  # 자리 순서 (coop_cat)
 var me: Player  # 내 냥이 ($Player) — player 는 판정 동안 다른 냥이로 바뀔 수 있다
@@ -90,6 +99,9 @@ func _record_best() -> int:
 
 
 func _rec_begin() -> void:
+	if net_role == NET_HOST:
+		super()  # 온라인 방장: 판 기록이 곧 동료에게 보내는 판 흐름이다 (coop_online._stream)
+		return
 	var was := puppet
 	puppet = true
 	super()
@@ -128,8 +140,8 @@ func view_cat() -> Player:
 
 ## 쓰러진 냥이를 그 자리에서 뺀다 (깔림·용암·폭탄). 모두 쓰러지면 판이 끝난다.
 func _kill_cat(c: Player, force := false) -> void:
-	if not c.alive:
-		return
+	if not c.alive or net_role == NET_FOLLOW:
+		return  # 따라가는 기기는 쓰러짐을 정하지 않는다 — 방장의 "dn" 을 받아 net_down
 	if float(c.get("invuln")) > 0.0 and not force:
 		return
 	c.die()
@@ -145,13 +157,7 @@ func _kill_cat(c: Player, force := false) -> void:
 		c.set("revive_left", INF)
 	_spawn_dust(c.position, 12, 1.0)
 	_spawn_shards(c.position, Color("f4e3c8"), 6, 1.0)
-	if c == me:
-		shake(SHAKE_MAX)
-		GameState.haptic(1.0, 0.45)
-		Sfx.play("death")
-	else:
-		shake(3.0)
-		Sfx.play("death", 1.25, -9.0)
+	_down_fx(c)
 	cat_down.emit(int(c.get("seat")))
 	if trace:
 		print("   [coop] t=%.1f seat %d down at y=%.0f lava=%.0f floor=%d" % [run_time, int(c.get("seat")),
@@ -183,13 +189,13 @@ func _revive_cat(c: Player) -> void:
 	_shove_player_out_of_grid()
 	_swap -= 1
 	player = keep
-	rings.append([c.position, 0.0, CELL * 1.4, Color(1.0, 0.92, 0.5)])
-	_spawn_dust(c.position, 10, 0.8)
-	Sfx.play("record", 1.1, -4.0 if c == me else -10.0)
+	_up_fx(c)
 	cat_up.emit(int(c.get("seat")))
 
 
 func _tick_revives(delta: float) -> void:
+	if net_role == NET_FOLLOW:
+		return
 	for c: Player in cats:
 		if not c.alive and not bool(c.get("out")):
 			var left := float(c.get("revive_left")) - delta
@@ -361,3 +367,105 @@ func _update_endless(delta: float) -> void:
 	if lead != null:
 		_track_height(lead.rect().end.y)
 	_tick_revives(delta)
+
+
+# --- 온라인 판 (2026-12-10, docs/systems/coop.md 6절) ---------------------------
+
+
+## 쓰러짐 연출 — 판 기록(동료에게 가는 소리)에는 넣지 않는다: 동료 기기는 "dn" 을 받아 저마다 낸다
+## (자기 냥이면 크게, 남이면 작게).
+func _down_fx(c: Player) -> void:
+	var sink: Callable = Sfx.rec_sink
+	Sfx.rec_sink = Callable()
+	if c == me:
+		shake(SHAKE_MAX)
+		GameState.haptic(1.0, 0.45)
+		Sfx.play("death")
+	else:
+		shake(3.0)
+		Sfx.play("death", 1.25, -9.0)
+	Sfx.rec_sink = sink
+
+
+func _up_fx(c: Player) -> void:
+	var sink: Callable = Sfx.rec_sink
+	Sfx.rec_sink = Callable()
+	rings.append([c.position, 0.0, CELL * 1.4, Color(1.0, 0.92, 0.5), true])  # 끝 표시 = 기록하지 않음
+	_spawn_dust(c.position, 10, 0.8)
+	Sfx.play("record", 1.1, -4.0 if c == me else -10.0)
+	Sfx.rec_sink = sink
+
+
+## 따라가는 기기: 방장이 알린 쓰러짐. out = 탈락(그때 순위 place).
+func net_down(seat: int, out: bool, place: int, left: int) -> void:
+	if seat < 0 or seat >= cats.size():
+		return
+	var c: Player = cats[seat]
+	if seat < revives.size():
+		revives[seat] = left
+	if out:
+		out_place[seat] = place
+		c.set("out", true)
+		c.set("revive_left", INF)
+	else:
+		c.set("revive_left", CoopRules.REVIVE_TIME)
+	if not c.alive:
+		return
+	c.die()
+	downs += 1
+	_spawn_dust(c.position, 12, 1.0)
+	_spawn_shards(c.position, Color("f4e3c8"), 6, 1.0)
+	_down_fx(c)
+	cat_down.emit(seat)
+
+
+## 따라가는 기기: 방장이 알린 부활 (자리 at 에서, 무적).
+func net_up(seat: int, at: Vector2) -> void:
+	if seat < 0 or seat >= cats.size():
+		return
+	var c: Player = cats[seat]
+	c.respawn(at)
+	c.visible = true
+	c.velocity.y = CoopRules.REVIVE_POP
+	c.set("invuln", CoopRules.INVULN_TIME)
+	c.set("revive_left", 0.0)
+	_up_fx(c)
+	cat_up.emit(seat)
+
+
+## 따라가는 기기: 방장 판에서 블록이 내 냥이 자리에 들어왔다 — 내 냥이를 비켜 세운다(쓰러짐은 방장이 정한다).
+func net_unstick_me() -> void:
+	if me == null or not me.alive:
+		return
+	var keep := player
+	player = me
+	_swap += 1
+	_shove_player_out_of_grid()
+	_swap -= 1
+	player = keep
+
+
+## 따라가는 기기의 내 냥이가 블록을 깼다 — 여기서 먼저 깨 보이고(예측) 방장에게 같은 일을 부탁한다.
+func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
+	var hit := super(r, one_hit)
+	if hit and net_role == NET_FOLLOW and _swap == 0:
+		net_request.emit({"k": "brk", "r": [r.position.x, r.position.y, r.size.x, r.size.y], "o": one_hit})
+	return hit
+
+
+func shove_piece(dir: int, max_cells: int = COLS) -> bool:
+	var moved := super(dir, max_cells)
+	if moved and net_role == NET_FOLLOW and _swap == 0:
+		net_request.emit({"k": "shv", "d": dir, "m": max_cells})
+	return moved
+
+
+## 방장: 동료 냥이 c 를 판정 대상으로 잠깐 바꿔 끼우고 f 를 돌린다 (동료가 부탁한 블록 깨기·밀기·무기).
+func as_cat(c: Player, f: Callable) -> Variant:
+	var keep := player
+	player = c
+	_swap += 1
+	var r: Variant = f.call()
+	_swap -= 1
+	player = keep
+	return r

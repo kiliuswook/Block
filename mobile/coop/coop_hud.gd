@@ -16,6 +16,7 @@ var board: Node  # coop_board
 var strip := Rect2()  # 팀 줄 자리 (화면 좌표)
 var center := Vector2()  # 우물 가운데 (화면 좌표) — 3·2·1 · 부활 카운트
 var count := 0.0  # 남은 3·2·1 (0 = 끝)
+var waiting := false  # 온라인 판: 동료와 연결하는 중 (방장의 시작 신호 전, 2026-12-10)
 var toast_y := 0.0  # 알림 띠 가운데 y (우물 위쪽)
 var _toasts: Array = []  # [{text, t}] — 위에서부터 쌓인다
 const TOAST_TIME := 2.4
@@ -69,6 +70,11 @@ func _draw() -> void:
 	if board == null:
 		return
 	_draw_strip()
+	if waiting:
+		var dots := ".".repeat(1 + int(Time.get_ticks_msec() / 400) % 3)
+		UiKit.text(self, tr("COOP_NET_WAIT").trim_suffix("...") + dots, center + Vector2(0.0, 40.0), 44,
+				UiKit.WHITE, true, 1, size.x - 80.0)
+		return
 	if count > 0.0:
 		var n := int(ceil(count))
 		UiKit.text(self, str(n), center + Vector2(0.0, 70.0), 220, UiKit.WHITE, true, 1)

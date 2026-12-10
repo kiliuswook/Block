@@ -1,0 +1,141 @@
+extends Node
+## 온라인 협동 실연결 시험 (2026-12-10, docs/systems/coop.md 6절) — PC 에서 Godot 를 여러 개 띄워 WebRTC 로 잇는다.
+## 연결 정보는 서버 대신 폴더로(battle_signal.gd dir 통로), 판 정보는 직접 만든다(match id "test-" — 결과를 내지 않는다).
+## 한 프로세스 = 한 사람. 진짜 협동 판(coop_main.tscn)을 띄우고 내 냥이는 AI 손으로 움직인다.
+## 판 모습(격자 해시)을 판 시간마다 적어 --out 에 JSON 으로 남긴다 — tools/coop_net_test.py 가 방장과 견준다.
+##   godot --headless --path . res://tests/coop_net_peer.tscn -- --seat=0 --humans=2 --dir=<빈 폴더>
+##       --seed=4242 --out=<파일> [--quit-at=20] [--time=45]
+## class_name 없음.
+
+const CoopRules := preload("res://mobile/coop/coop_rules.gd")
+const SIGNAL := preload("res://mobile/battle/battle_signal.gd")
+const SCENE := "res://mobile/coop/coop_main.tscn"
+
+var seat := 0
+var humans := 2
+var dir := ""
+var seed_value := 4242
+var out := ""
+var quit_at := -1.0
+var run_for := 45.0
+var shots: Array = []  # 이 초들에 화면을 찍는다 (--shot=8,14 — 창을 띄운 시험만)
+var _t := 0.0
+var _w := 0.0
+var _last_rt := -1
+var _hist := {}  # 판 시간(ms) -> 격자 해시
+var _main: Node
+
+
+func _ready() -> void:
+	for a: String in OS.get_cmdline_user_args():
+		var v := a.get_slice("=", 1)
+		if a.begins_with("--seat="):
+			seat = v.to_int()
+		elif a.begins_with("--humans="):
+			humans = v.to_int()
+		elif a.begins_with("--dir="):
+			dir = v
+		elif a.begins_with("--seed="):
+			seed_value = v.to_int()
+		elif a.begins_with("--out="):
+			out = v
+		elif a.begins_with("--quit-at="):
+			quit_at = v.to_float()
+		elif a.begins_with("--time="):
+			run_for = v.to_float()
+		elif a.begins_with("--shot="):
+			for x in v.split(","):
+				shots.append(x.to_float())
+	GameState.nickname = "peer%d" % seat
+	var ids: Array = []
+	var names: Array = []
+	var cats: Array = []
+	var trs: Array = []
+	for s in humans:
+		ids.append("00000000-0000-0000-0000-00000000000%d" % (s + 1))
+		names.append("peer%d" % s)
+		cats.append("cream")
+		trs.append(1000 + s * 50)
+	var ai: Array = []
+	for k in CoopRules.PLAYERS - humans:
+		ai.append(1000)
+	var info := {"match": "test-%d" % seed_value, "seed": seed_value, "seat": seat, "ids": ids,
+			"names": names, "cats": cats, "trophies": trs, "ai": ai}
+	Engine.set_meta("coop_setup", CoopRules.online_setup(info))
+	var sig: RefCounted = SIGNAL.new()
+	sig.dir = dir
+	sig.match_id = "test-%d" % seed_value
+	Engine.set_meta("coop_test_signal", sig)
+	_open.call_deferred()
+
+
+func _open() -> void:
+	_main = (load(SCENE) as PackedScene).instantiate()
+	get_tree().root.add_child(_main)
+	get_tree().current_scene = _main
+	var b: Node = _main.board
+	b.me.set("ai", true)  # 손 = AI (내 기기에서 내 냥이를 모는 것은 그대로)
+	b.trace = true
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _main == null or not is_instance_valid(_main):
+		return
+	var b: Node = _main.board
+	var o: Node = _main.online
+	if o == null:
+		return
+	var rt := int(round(b.run_time * 1000.0))
+	if rt != _last_rt and o.started:
+		_last_rt = rt
+		_hist[rt] = _grid_hash(b)
+	if quit_at > 0.0 and _t >= quit_at:
+		_write("killed")
+		get_tree().quit()  # "quit" 를 보내지 않고 사라진다 (앱이 죽은 것처럼)
+		return
+	if not shots.is_empty() and _t >= float(shots[0]):
+		var at := float(shots.pop_front())
+		var img := get_viewport().get_texture().get_image()
+		if img != null and out != "":
+			img.save_png(out.replace(".json", "_%d.png" % int(at)))
+	_w += delta
+	if _w >= 1.0:
+		_w = 0.0
+		_write("run")
+	if _t >= run_for or (o.started and not b.playing and _t > 8.0):
+		_write("done")
+		get_tree().quit()
+
+
+func _grid_hash(b: Node) -> int:
+	var keys: Array = b.grid.keys()
+	keys.sort()
+	var s := ""
+	for c: Vector2i in keys:
+		var t := str(b.grid[c])
+		s += "%d,%d,%s;" % [c.x, c.y, "G" if t == "S" else t]  # 가시 블록은 판 흐름에서 방해 블록 칸 값으로 온다
+	return s.hash()
+
+
+func _write(state: String) -> void:
+	if out == "" or _main == null:
+		return
+	var b: Node = _main.board
+	var o: Node = _main.online
+	var cats: Array = []
+	for c: Player in b.cats:
+		cats.append({"seat": c.get("seat"), "ai": c.get("ai"), "remote": c.get("remote"), "alive": c.alive,
+				"out": c.get("out"), "life": c.get("life"), "x": int(c.position.x), "y": int(c.position.y)})
+	var up: Array = []
+	for s in o.humans:
+		if s != o.my_seat and o.net != null and o.net.is_up(s):
+			up.append(s)
+	var d := {"state": state, "seat": o.my_seat, "host": o.host_seat, "role": b.net_role, "started": o.started,
+			"playing": b.playing, "t": snappedf(_t, 0.1), "run_time": snappedf(b.run_time, 0.1),
+			"cells": b.grid.size(), "best": b.best_height, "lava": int(b.lava_y), "downs": b.downs,
+			"out_place": b.out_place, "up": up, "gone": o._gone.keys(), "cats": cats, "hist": _hist}
+	var f := FileAccess.open(out, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(d))
+		f.close()

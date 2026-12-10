@@ -87,3 +87,48 @@ static func offline_setup(seed_value := -1) -> Dictionary:
 		players.append({"nick": TranslationServer.translate("BATTLE_AI_NICK").format(
 				{"n": rng.randi_range(10, 99)}), "cat": cat, "ai": true, "me": false})
 	return {"seed": seed_value if seed_value >= 0 else rng.randi_range(1, 1 << 30), "players": players}
+
+
+## 온라인 협동 판 규칙 버전 (2026-12-10) — 매칭 줄(coop_queue_join p_ver)과 연결 인사("hi")에 실린다.
+## 같은 버전끼리만 한 판에 잡힌다. 판 동기화 메시지·규칙을 바꾸면 올린다.
+const PROTO := 1
+
+
+## 서버 판 정보 → 협동 판 설정 (2026-12-10). **자리 순서 그대로** — 사람은 서버가 준 자리 0..h-1, 빈자리는 그 뒤
+## AI(이름·냥이는 판 씨앗으로 정해 모두가 같다). 판 동기화가 자리 번호로 냥이를 맞추므로 모두가 같은 순서여야 한다.
+## info = {"match", "seed", "seat", "ids", "names", "cats", "trophies", "ai"}
+static func online_setup(info: Dictionary) -> Dictionary:
+	var seat := int(info.get("seat", 0))
+	var ids: Array = Array(info.get("ids", []))
+	var names: Array = Array(info.get("names", []))
+	var cats: Array = Array(info.get("cats", []))
+	var trs: Array = Array(info.get("trophies", []))
+	var sd := int(info.get("seed", 1))
+	var players: Array = []
+	var taken: Array = []
+	for s in ids.size():
+		var c := str(cats[s]) if s < cats.size() else "cream"
+		if s == seat:
+			c = GameState.selected_cat
+		elif not GameState.has_cat(c):
+			c = "cream"
+		taken.append(c)
+		var nick := str(names[s]) if s < names.size() else ""
+		if s == seat:
+			nick = GameState.nickname
+		players.append({"id": str(ids[s]), "nick": nick, "cat": c,
+				"trophy": int(trs[s]) if s < trs.size() else 1000, "ai": false, "me": s == seat})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = sd * 7919 + 23
+	var pool: Array = []
+	for c: Dictionary in GameState.design_cats():
+		if not (str(c.id) in taken):
+			pool.append(str(c.id))
+	var ai_t: Array = Array(info.get("ai", []))
+	for k in range(ids.size(), PLAYERS):
+		var c := "cream" if pool.is_empty() else str(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+		var t := int(ai_t[k - ids.size()]) if k - ids.size() < ai_t.size() else 1000
+		players.append({"id": "ai%d" % k, "nick": TranslationServer.translate("BATTLE_AI_NICK").format(
+				{"n": rng.randi_range(10, 99)}), "cat": c, "trophy": t, "ai": true, "me": false})
+	return {"seed": sd, "players": players,
+			"net": {"match": str(info.get("match", "")), "seat": seat, "ids": ids}}

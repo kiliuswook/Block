@@ -184,8 +184,8 @@ func _style_round(b: Button) -> void:
 
 
 func _layout() -> void:
-	if not is_instance_valid(_card):
-		return
+	if not is_instance_valid(_card) or not is_inside_tree():
+		return  # 씬을 떠나는 중 (지갑 신호는 autoload 가 보낸다 — 2026-12-10 협동 판 끝에서 오류가 찍혔다)
 	var vp := ScreenFit.ui_size(self)
 	offset.x = ScreenFit.ui_left  # PC 가로 로비: 왼쪽 레일만큼 (타이틀 UI 층과 같이)
 	# 세로 배치 규칙 — PC용 Google Play Games 가로 로비(ScreenFit.landscape)도 같은 규칙을 쓴다

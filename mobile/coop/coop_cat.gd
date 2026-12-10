@@ -13,6 +13,16 @@ var ai := false
 var invuln := 0.0  # 남은 무적 시간 (초)
 var revive_left := 0.0  # 쓰러진 뒤 부활까지 남은 시간 (초)
 var out := false  # 부활을 다 쓰고 탈락했다 (coop_board.out_place)
+## 온라인 판 (2026-12-10, coop.md 6절): 다른 기기가 모는 냥이 — 사람 동료, 또는 방장이 모는 AI(내가 방장이 아닐 때).
+## 물리를 돌리지 않고 받은 자리(net_apply)를 부드럽게 따라간다. 쓰러짐·부활은 방장이 알린다.
+var remote := false
+var life := 0  # 몇 번째 삶인가 (판 시작 1, 부활할 때마다 +1) — 쓰러지기 전에 보낸 늦은 자리 알림을 버린다
+var _net_pos := Vector2.ZERO
+var _net_vel := Vector2.ZERO
+var _net_age := 0.0  # 마지막으로 받은 뒤 흐른 초
+var _net_has := false
+const NET_EXTRAP := 0.25  # 받은 속도로 이만큼까지만 앞질러 그린다 (초)
+const NET_SNAP := 160.0  # 이만큼 넘게 벌어지면 미끄러지지 않고 바로 옮긴다 (px)
 
 # --- AI 입력 ---------------------------------------------------------------
 var _ax := 0.0
@@ -57,15 +67,43 @@ func _axis() -> float:
 
 func _sfx(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 	if mine:
-		super(sound, pitch, vol_db)  # 동료 냥이의 점프·대시 소리는 내지 않는다 (판이 시끄러워진다)
+		# 동료 냥이의 점프·대시 소리는 내지 않는다 (판이 시끄러워진다). 온라인 방장의 판 기록(=동료에게 가는
+		# 소리)에도 넣지 않는다 — 동료 기기는 내 냥이 소리를 내지 않는다.
+		var sink: Callable = Sfx.rec_sink
+		Sfx.rec_sink = Callable()
+		super(sound, pitch, vol_db)
+		Sfx.rec_sink = sink
+
+
+func respawn(pos: Vector2) -> void:
+	super(pos)
+	life += 1
 
 
 func _physics_process(delta: float) -> void:
 	invuln = maxf(invuln - delta, 0.0)
+	if remote:
+		_remote_step(delta)
+		return
+	if board.puppet:
+		# 온라인 판의 따라가는 기기: 판은 방장이 굴리고(꼭두각시) 내 냥이 몸만 여기서 움직인다.
+		if mine and alive:
+			if ai and board.playing and not board.is_paused:
+				_brain(delta)  # 시험(tests/coop_net_peer): 내 냥이를 AI 손으로
+			board.puppet = false
+			super(delta)
+			board.puppet = true
+		_jump_now = false
+		_blink()
+		return
 	if ai and alive and board.playing and not board.is_paused:
 		_brain(delta)
 	super(delta)
 	_jump_now = false  # 막 누름은 한 프레임만
+	_blink()
+
+
+func _blink() -> void:
 	if invuln > 0.0:
 		modulate.a = 0.45 + 0.55 * absf(sin(invuln * 14.0))
 	elif modulate.a < 1.0:
@@ -221,3 +259,62 @@ func _pick_target(col: int, feet_row: int) -> void:
 			best_row = s
 	_target_x = (float(best_x) + 0.5) * cell
 	_target_row = best_row
+
+
+# --- 온라인: 받은 자리 따라가기 (2026-12-10) ----------------------------------
+
+
+const NF_FLOOR := 1
+const NF_DASH := 2
+const NF_DASH_R := 4
+const NF_FLOAT := 8
+const NF_CLING_L := 16
+const NF_CLING_R := 32
+const NF_FACE_L := 64
+
+
+## 이 냥이 상태 한 줄 — [x, y, vx, vy, 깃발, 부풀기 0~255]. 내 냥이(또는 방장의 AI)가 보낸다.
+func net_state() -> Array:
+	var f := 0
+	f |= NF_FLOOR if on_floor else 0
+	f |= NF_DASH if dash_timer > 0.0 else 0
+	f |= NF_DASH_R if dash_dir > 0 else 0
+	f |= NF_FLOAT if floating else 0
+	f |= NF_CLING_L if cling_side < 0 else (NF_CLING_R if cling_side > 0 else 0)
+	f |= NF_FACE_L if facing < 0 else 0
+	return [int(round(position.x)), int(round(position.y)), int(round(velocity.x)), int(round(velocity.y)), f,
+			int(puff * 255.0)]
+
+
+func net_apply(a: Array) -> void:
+	if a.size() < 6:
+		return
+	var p := Vector2(float(a[0]), float(a[1]))
+	if not _net_has or position.distance_to(p) > NET_SNAP:
+		position = p
+	_net_has = true
+	_net_pos = p
+	_net_vel = Vector2(float(a[2]), float(a[3]))
+	_net_age = 0.0
+	var f := int(a[4])
+	var floor_now := f & NF_FLOOR != 0
+	if floor_now and not on_floor:
+		squash_timer = SQUASH_TIME
+	on_floor = floor_now
+	if f & NF_DASH != 0:
+		dash_timer = maxf(dash_timer, DASH_TIME * 0.6)
+		dash_dir = 1 if f & NF_DASH_R != 0 else -1
+	floating = f & NF_FLOAT != 0
+	cling_side = -1 if f & NF_CLING_L != 0 else (1 if f & NF_CLING_R != 0 else 0)
+	facing = -1 if f & NF_FACE_L != 0 else 1
+	puff = float(a[5]) / 255.0
+
+
+func _remote_step(delta: float) -> void:
+	_net_age += delta
+	if alive and _net_has:
+		var want := _net_pos + _net_vel * minf(_net_age, NET_EXTRAP)
+		position = position.lerp(want, clampf(delta * 14.0, 0.0, 1.0))
+		velocity = _net_vel
+	puppet_step(delta, false)
+	_blink()

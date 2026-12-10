@@ -10,6 +10,8 @@ extends Node
 const Rules := preload("res://mobile/battle/battle_rules.gd")
 const Store := preload("res://mobile/battle/trophy_store.gd")
 const Server := preload("res://mobile/battle/battle_server.gd")
+const CoopServer := preload("res://mobile/coop/coop_server.gd")  # 협동 줄 (2026-12-10, coop.md 6절)
+const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 
 const POLL_STEP := 1.0  # 대기열 물어보기 간격
 const POLL_FAILS := 3  # 이만큼 거듭 실패하면 오프라인으로
@@ -30,6 +32,8 @@ var _run := 0  # 찾기 회차 — 취소 뒤 늦게 온 답을 버린다
 var _fake_time := Rules.MATCH_FAKE_TIME
 ## 시험용: 참이면 서버를 보지 않는다
 var force_offline := false
+## 협동 판 매칭 (2026-12-10): 줄은 coop_queue, 판 설정은 자리 순서 그대로(CoopRules.online_setup)
+var coop := false
 
 
 func start(fake_time := Rules.MATCH_FAKE_TIME) -> void:
@@ -60,7 +64,7 @@ func cancel() -> void:
 	_run += 1
 	if online:
 		online = false
-		Server.leave()
+		_leave()
 
 
 ## 서버 대전을 할 수 있는가: 서버 설정이 있고, 이 기기에서 WebRTC 를 쓸 수 있다.
@@ -78,7 +82,12 @@ func _online(run: int) -> void:
 	await Server.pull_trophy()
 	if run != _run:
 		return
-	if not await Server.join(GameState.nickname, GameState.selected_cat):
+	var joined := false
+	if coop:
+		joined = await CoopServer.join(GameState.nickname, GameState.selected_cat)
+	else:
+		joined = await Server.join(GameState.nickname, GameState.selected_cat)
+	if not joined:
 		if run == _run:
 			_start_offline()
 		return
@@ -87,7 +96,11 @@ func _online(run: int) -> void:
 		await get_tree().create_timer(POLL_STEP).timeout
 		if run != _run or not searching:
 			return
-		var r := await Server.poll()
+		var r: Dictionary = {}
+		if coop:
+			r = await CoopServer.poll()
+		else:
+			r = await Server.poll()
 		if run != _run or not searching:
 			return
 		if r.has("match"):
@@ -98,13 +111,20 @@ func _online(run: int) -> void:
 		else:
 			fails = 0
 		if fails >= POLL_FAILS or waited >= ONLINE_GIVE_UP:
-			Server.leave()
+			_leave()
 			_start_offline()
 			return
 
 
+func _leave() -> void:
+	if coop:
+		CoopServer.leave()
+	else:
+		Server.leave()
+
+
 func _on_online_match(info: Dictionary) -> void:
-	_setup = online_setup(info, GameState.nickname, GameState.selected_cat)
+	_setup = CoopRules.online_setup(info) if coop else online_setup(info, GameState.nickname, GameState.selected_cat)
 	_next = 1
 	_step = 0.25  # 이미 다 모였다 — 자리를 차례로 보여 준다
 	waited = 0.0

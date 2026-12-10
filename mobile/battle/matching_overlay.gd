@@ -15,6 +15,8 @@ const CARD_W := 900.0
 const CARD_H := 1080.0  # 2026-12-05: 취소 버튼이 아래 자리 줄과 겹쳐 80 늘림
 
 var go_scene := true  # 테스트·캡처는 끈다
+var coop := false  # 협동 판 매칭 (2026-12-10) — 동료를 찾고 협동 판(coop_main.tscn)으로 간다
+const COOP_SCENE := "res://mobile/coop/coop_main.tscn"
 var mm: Node
 var slots: Array = [{}, {}, {}, {}]
 var _t := 0.0
@@ -50,6 +52,7 @@ func open(fake_time := Rules.MATCH_FAKE_TIME) -> void:
 	_done = -1.0
 	visible = true
 	_cancel.visible = true
+	mm.coop = coop
 	mm.start(fake_time)
 
 
@@ -68,8 +71,12 @@ func _on_matched(setup: Dictionary) -> void:
 	var tw := create_tween()
 	tw.tween_interval(0.7)
 	tw.tween_callback(func() -> void:
-		Engine.set_meta("battle_setup", setup)
-		get_tree().change_scene_to_file(SCENE))
+		if coop:
+			Engine.set_meta("coop_setup", setup)
+			get_tree().change_scene_to_file(COOP_SCENE)
+		else:
+			Engine.set_meta("battle_setup", setup)
+			get_tree().change_scene_to_file(SCENE))
 
 
 func card() -> Rect2:
@@ -97,6 +104,8 @@ func _draw() -> void:
 	draw_set_transform(c.position, 0.0, Vector2(s, s))
 	UiKit.round_rect(self, Rect2(0.0, 0.0, CARD_W, CARD_H), UiKit.WHITE, 44)
 	var title := tr("BATTLE_MATCHED") if _done >= 0.0 else tr("BATTLE_SEARCHING")
+	if coop:
+		title = tr("COOP_MATCHED") if _done >= 0.0 else tr("COOP_SEARCHING")
 	UiKit.center_text(self, title, 110.0, CARD_W - 80.0, 60, UiKit.BROWN, 40.0, true)
 	var sub := tr("BATTLE_SEARCH_SUB").format({"t": Rules.clock(_t)})
 	UiKit.center_text(self, sub, 168.0, CARD_W - 80.0, 30, UiKit.MUTED, 40.0, true)

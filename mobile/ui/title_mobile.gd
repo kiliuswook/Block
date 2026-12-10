@@ -266,6 +266,9 @@ func _restore() -> void:
 				if Engine.has_meta("battle_rematch"):  # 네트워크 대전 [다시 대전] — 곧바로 다시 찾는다
 					Engine.remove_meta("battle_rematch")
 					_open_matching.call_deferred()
+				elif Engine.has_meta("coop_rematch"):  # 협동 [다시 도전] — 동료를 곧바로 다시 찾는다 (2026-12-10)
+					Engine.remove_meta("coop_rematch")
+					_open_matching.call_deferred(true)
 		return_tab = -1
 		return
 	if str(r.page) == "splash":
@@ -880,13 +883,14 @@ func _wpn_open() -> bool:
 	return _wpn != null and _wpn.visible and _wpn.content_top < 0.0
 
 
-## [같이 오르기 시작] — 협동 판으로 (나 + AI 3, mobile/coop/coop_main.gd). 판이 끝나면 협동 탭으로 돌아온다.
+## [같이 오르기 시작] — 동료 찾기(실매칭, 10초 안에 안 차면 빈자리는 AI — 2026-12-10 원더 "협동모드도 멀티플레이로
+## 매칭") → 협동 판(mobile/coop/coop_main.gd). 판이 끝나면 멀티 탭으로 돌아온다.
 func _start_coop() -> void:
 	Sfx.play("click")
 	if Engine.has_meta("coop_setup"):
 		Engine.remove_meta("coop_setup")
 	set_return_kind("coop")
-	get_tree().change_scene_to_file(COOP_SCENE)
+	_open_matching(true)
 
 
 ## 탭 i 로 (animate = 미끄러져). 위를 덮은 페이지가 있으면 그것부터 닫혀 있어야 한다.
@@ -1096,12 +1100,13 @@ func _pull_battle_trophy() -> void:
 
 
 ## [대전 시작] — 매칭 대기 화면 (실매칭, 못 하면 빈자리를 AI 로 채우는 연출 뒤 대전 판).
-func _open_matching() -> void:
+func _open_matching(coop := false) -> void:
 	if _matching == null:
 		_matching = MATCHING.new()
 		_matching.name = "Matching"
 		$UI.add_child(_matching)
 	$UI.move_child(_matching, -1)
+	_matching.coop = coop
 	_matching.open()
 
 
