@@ -201,10 +201,10 @@ func _vip_left_text() -> String:
 ## 다음 줄이 시작하는 y.
 func _build_pack_row(y: float, w: float, row: Array, ph: float) -> float:
 	var rh := UiKit.card_row_h(ph)
-	var cells := UiKit.card_cells(Rect2(0.0, y, w, rh), row.size(), maxf(GAP, UiKit.CARD_GAP))
+	var cells := UiKit.card_cells(Rect2(0.0, y, w, rh), row.size(), _cell_gap())
 	for i in row.size():
 		_build_pack(cells[i], Bm.PACKS[row[i]])
-	return y + rh + GAP
+	return y + rh + _cell_gap()
 
 
 ## 캔 팩 한 장.
@@ -273,7 +273,7 @@ func _build_gold(y: float) -> float:
 	var w := _body.size.x
 	var rh := UiKit.card_row_h(360.0)
 	var cells := UiKit.card_cells(Rect2(0.0, y, w, rh), Bm.EXCHANGES.size(),
-			maxf(GAP, UiKit.CARD_GAP))
+			_cell_gap())
 	for i in Bm.EXCHANGES.size():
 		var pair: Array = Bm.EXCHANGES[i]
 		var r: Rect2 = cells[i]
@@ -310,3 +310,8 @@ func _build_gold(y: float) -> float:
 		_body.add_child(b)
 	_text_label(Rect2(0.0, y + rh + 12.0, w, 70.0), tr("BM_EXCHANGE_HINT"), 20, UiKit.MUTED, false, true)
 	return y + rh + 12.0 + 70.0 + 10.0
+
+
+## 한 줄에 나란한 카드 사이 틈(짓는 좌표). 화면에서 CARD_GAP 아래로 줄지 않게 하위 페이지가 배율을 반영한다.
+func _cell_gap() -> float:
+	return maxf(GAP, UiKit.CARD_GAP)

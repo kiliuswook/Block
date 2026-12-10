@@ -1,0 +1,122 @@
+extends Node
+## 상점 주간 패키지 회귀 테스트 — docs/systems/package.md
+## 실행: godot --headless --path . res://tests/test_packages.tscn -- --mobile → ALL TESTS PASSED
+
+const Packages := preload("res://core/scripts/packages.gd")
+const Weapons := preload("res://core/scripts/weapons.gd")
+
+var failures := 0
+
+
+func _ready() -> void:
+	GameState.save_enabled = false
+	GameState.reset_all()
+	GameState.pkg_buys = {}
+	_test_rotation()
+	_test_pools()
+	_test_buy(Packages.KIND_CAT)
+	_test_buy(Packages.KIND_GEAR)
+	_test_bm()
+	if failures == 0:
+		print("ALL TESTS PASSED")
+	else:
+		print("FAILED: %d" % failures)
+	get_tree().quit(failures)
+
+
+func _test_rotation() -> void:
+	var w := Packages.ANCHOR_WEEK
+	# 기준 주 = 2026-12-07(월) 0시 KST 가 든 주 (Ranks.week_id 와 같은 셈)
+	var mon := Time.get_unix_time_from_datetime_string("2026-12-07T00:00:00") - 9 * 3600
+	_check((mon - Ranks.WEEK_ANCHOR) / Ranks.WEEK_LEN == w, "rotation: anchor = 2026-12-07 week")
+	_check(Packages.cat_at(w) == Packages.CATS[0] and Packages.cat_at(w + 1) == Packages.CATS[1]
+			and Packages.cat_at(w + Packages.CATS.size()) == Packages.CATS[0], "rotation: cats weekly")
+	_check(Packages.gear_at(w + 1) == Packages.GEARS[1] and Packages.gear_at(w + 3) == Packages.GEARS[0],
+			"rotation: gears weekly")
+	_check(GameState.package_item(Packages.KIND_CAT) != GameState.package_item(Packages.KIND_CAT, 1),
+			"rotation: next week differs")
+	for id in Packages.CATS:
+		_check(GameState.has_cat(id) and GameState.is_package_cat(id) and not GameState.is_later_cat(id),
+				"%s: package cat, released" % id)
+
+
+func _test_pools() -> void:
+	var gacha: Array = []
+	for c in GameState.gacha_cats():
+		gacha.append(str(c.id))
+	var picks: Array = []
+	for wk in range(Packages.ANCHOR_WEEK - 30, Packages.ANCHOR_WEEK + 30):
+		picks.append(GameState.pickup_cat_at(wk))
+	for id in Packages.CATS:
+		_check(not id in gacha and not id in GameState.gacha_pool(GameState.GACHA_RANDOM)
+				and not id in GameState.gacha_pool(GameState.GACHA_PICK), "%s: not in gacha" % id)
+		_check(not id in picks and not GameState.can_pick_gacha(id), "%s: never pickup / pick" % id)
+		_check(not id in GameState.BATTLE_CATS, "%s: not a battle cat" % id)
+		var shown := false
+		for c in GameState.all_cats():
+			shown = shown or str(c.id) == id
+		_check(shown, "%s: shown in character list" % id)
+	for r: Dictionary in Achv.CHAINS:
+		for rw: Dictionary in r.rewards:
+			_check(not str(rw.get("cat", "")) in Packages.CATS, "achv %s: no package cat reward" % r.id)
+	for id in Packages.GEARS:
+		_check(not id in GameState.weapon_pool() and not id in GameState.gacha_gears(), "%s: not in gear gacha" % id)
+	GameState.gold = 10000000
+	GameState.weapon_copies = {}
+	for i in 30:
+		for g in GameState.draw_weapons(10):
+			_check(not str(g.id) in Packages.GEARS, "gear gacha never gives package gear")
+	GameState.weapon_copies = {}
+	# 1순위 냥이의 이번 주 픽업은 바뀌지 않는다 (패키지 냥이는 예전에도 미출시라 빠져 있었다)
+	_check(GameState.pickup_rotation().size() == GameState.gacha_cats().size(), "pickup rotation = gacha cats")
+
+
+func _test_buy(kind: String) -> void:
+	var id := GameState.package_item(kind)
+	var top: int = GameState.package_grade(kind, id)[1]
+	_check(int(GameState.package_grade(kind, id)[0]) == 0, "%s: starts locked" % kind)
+	var grades: Array = []
+	for i in Packages.BUY_MAX:
+		_check(GameState.package_next_grade(kind) == i + 2, "%s: buy %d → grade %d" % [kind, i + 1, i + 2])
+		var got := GameState.grant_package(kind)
+		grades.append(int(GameState.package_grade(kind, id)[0]))
+		_check(int(got.get("grade", 0)) == i + 2 and bool(got.get("fresh", false)) == (i == 0), "%s: grant %d" % [kind, i + 1])
+	_check(grades == [2, 3, top] and top == 4, "%s: 3 buys = max grade (%s)" % [kind, grades])
+	_check(GameState.package_next_grade(kind) == -1 and GameState.grant_package(kind).is_empty()
+			and GameState.package_buys(id) == Packages.BUY_MAX, "%s: no 4th buy" % kind)
+	if kind == Packages.KIND_GEAR:
+		_check(GameState.equipped_weapon() == id, "gear: first package gear equipped when bare-handed")
+	# 게임 초기화로도 산 단계는 남는다
+	GameState.reset_all()
+	_check(int(GameState.package_grade(kind, id)[0]) == top and GameState.package_buys(id) == Packages.BUY_MAX,
+			"%s: kept after reset" % kind)
+	# 세이브로 옮겨도(클라우드) 산 횟수·단계가 남는다
+	var d := GameState.save_dict()
+	_check(int((d.pkg_buys as Dictionary).get(id, 0)) == Packages.BUY_MAX, "%s: saved" % kind)
+
+
+func _test_bm() -> void:
+	GameState.pkg_buys = {}
+	GameState.reset_all()
+	var gear := GameState.package_item(Packages.KIND_GEAR)
+	# 뽑기로 먼저 모은 장비(예전 세이브)도 살 때마다 한 단계는 오른다
+	var lv3 := 0
+	for i in 3:
+		lv3 += Weapons.LV_COPIES[i]
+	GameState.weapon_copies = {gear: lv3}
+	_check(GameState.package_next_grade(Packages.KIND_GEAR) == 4, "pre-owned Lv3 gear: buy → Lv4")
+	_check(Bm.PRODUCTS.has(Packages.SKU_CAT) and Bm.PRODUCTS.has(Packages.SKU_GEAR), "bm: products listed")
+	var gold := GameState.gold
+	Bm._grant(Packages.SKU_GEAR)
+	_check(GameState.weapon_level(gear) == 4 and GameState.gold == gold + int(Bm.PRODUCTS[Packages.SKU_GEAR].gold),
+			"bm grant: gear up + gold bonus")
+	var cans := GameState.cans
+	Bm._grant(Packages.SKU_CAT)
+	_check(GameState.cat_grade(GameState.package_item(Packages.KIND_CAT)) == 2
+			and GameState.cans == cans + int(Bm.PRODUCTS[Packages.SKU_CAT].cans), "bm grant: cat grade 2 + cans")
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL: ", what)

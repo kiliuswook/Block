@@ -1076,11 +1076,15 @@ const CHARS: Dictionary = {
 ## 이 목록을 고치면 python tools/build_excludes.py 를 돌린다 — 여기 있는 냥이 그림은 모바일 빌드에 넣지 않는다
 ## (docs/systems/build_size.md 2.1절).
 const LATER_CHARS: Array[String] = [
-	"char07", "char09", "char12", "char14", "char15", "char16", "char18", "char19",
-	"char20", "char21", "char23", "char25", "char29", "char30", "char31", "char32",
+	"char07", "char12", "char14", "char15", "char18", "char19",
+	"char20", "char23", "char25", "char29", "char30", "char31", "char32",
 	"char35", "char36", "char37", "char39", "char40", "char41", "char42", "char43",
-	"char45", "char46", "char47", "char48", "char49", "char50"
+	"char45", "char46", "char47", "char48", "char49"
 ]
+## 상점 주간 패키지로만 파는 냥이(3순위 4종 — 코스모·음메·버섯·별지기, 2026-12-10 원더 "패키지 상품은 다른 경로로
+## 획득 불가"). 미출시 목록에서는 빠져 캐릭터 목록·빌드 그림에 들어가지만, 뽑기·픽업·선택 뽑기 풀에서는 늘 빠진다
+## (GameState.is_package_cat). 순서·주 계산은 core/scripts/packages.gd, 규칙은 docs/systems/package.md.
+const PACKAGE_CHARS: Array[String] = ["char09", "char16", "char21", "char50"]
 
 const TIER_MAX := 3
 

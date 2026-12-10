@@ -1410,6 +1410,9 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	if GameState.is_battle_cat(id):  # 대전 보상 냥이 — 판 왼쪽 위 알약 (battle.md 10절)
 		UiKit.pill(ci, tr("CHAR_BATTLE_PILL"), plate.position + Vector2(8.0, 8.0) * k, 30.0 * k,
 				int(18.0 * k), UiKit.WHITE, UiKit.ORANGE_DEEP, true, 9.0 * k)
+	elif GameState.is_package_cat(id):  # 상점 주간 패키지 전용 냥이 (package.md)
+		UiKit.pill(ci, tr("CHAR_PKG_PILL"), plate.position + Vector2(8.0, 8.0) * k, 30.0 * k,
+				int(18.0 * k), UiKit.WHITE, UiKit.PURPLE_DEEP, true, 9.0 * k)
 	if chosen:
 		UiKit.check_badge(ci, corner, 15.0 * k, Color("272727"))
 	elif not unlocked:
@@ -1467,6 +1470,9 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 	if GameState.is_battle_cat(id):  # 대전 보상 냥이 — 판 왼쪽 위 알약 (battle.md 10절)
 		UiKit.pill(ci, tr("CHAR_BATTLE_PILL"), plate.position + Vector2(8.0, 8.0) * k, 30.0 * k,
 				int(18.0 * k), UiKit.WHITE, UiKit.ORANGE_DEEP, true, 9.0 * k)
+	elif GameState.is_package_cat(id):  # 상점 주간 패키지 전용 냥이 (package.md)
+		UiKit.pill(ci, tr("CHAR_PKG_PILL"), plate.position + Vector2(8.0, 8.0) * k, 30.0 * k,
+				int(18.0 * k), UiKit.WHITE, UiKit.PURPLE_DEEP, true, 9.0 * k)
 	if chosen:
 		UiKit.check_badge(ci, corner, 15.0 * k, Color("272727"))
 	elif not unlocked:

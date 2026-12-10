@@ -16,6 +16,10 @@ const VIP_FACE := Color("7448f0")
 const VIP_FACE_LIGHT := Color("9a6bff")
 const VIP_DEEP := Color("4425a8")
 const VIP_GOLD := Color("ffd84a")
+## 주간 패키지 카드 (docs/systems/package.md) — 면 높이. 두 장이 한 줄에 선다.
+const PKG_H := 540.0
+const Packages := preload("res://core/scripts/packages.gd")
+const Weapons := preload("res://core/scripts/weapons.gd")
 
 var _bg: Control
 var _scroll: ScrollContainer
@@ -196,6 +200,8 @@ func _rebuild() -> void:
 	elif Bm.iap_on():  # VIP 가 맨 위 대표 상품 — 절 제목 없이 큰 카드 한 장
 		_build_vip_hero(Rect2(0.0, y + 4.0, w, VIP_H))
 		y += 4.0 + VIP_H + GAP + 4.0
+	if Bm.iap_on():  # 이번 주 패키지 — VIP 바로 아래 (2026-12-10 원더)
+		y = _build_packages(y)
 	if Bm.ads_on() or Bm.vip_on():
 		y = _build_daily(_section(y, "SHOP_SEC_FREE"))
 	if Bm.iap_on():
@@ -384,3 +390,122 @@ func _spark(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 	for i in 8:
 		pts.append(c + Vector2.from_angle(i * PI / 4.0) * (r if i % 2 == 0 else r * 0.28))
 	ci.draw_colored_polygon(pts, col)
+
+
+# --- 주간 패키지 (docs/systems/package.md) ----------------------------------------------
+
+
+## 절 제목(오른쪽에 남은 기간) + 냥이·장비 패키지 두 장 + 안내 한 줄. 다음 내용이 시작하는 y.
+func _build_packages(y: float) -> float:
+	var w := _body.size.x
+	var top := _section(y, "SHOP_SEC_PKG")
+	var left := GameState.pickup_left_sec()
+	var t := tr("SHOP_PKG_LEFT").format({"d": left / 86400, "h": (left % 86400) / 3600})
+	_plate(Rect2(w * 0.5, y, w * 0.5 - 4.0, SEC_H - 10.0), func(ci: Control) -> void:
+		UiKit.text(ci, t, Vector2(ci.size.x, ci.size.y / 2.0 + 9.0), 24, UiKit.RED_DEEP, true, 2,
+				ci.size.x))
+	var rh := UiKit.card_row_h(PKG_H)
+	var cells := UiKit.card_cells(Rect2(0.0, top, w, rh), 2, _cell_gap())
+	_build_package(cells[0], Packages.KIND_CAT)
+	_build_package(cells[1], Packages.KIND_GEAR)
+	var hy := top + rh + 8.0
+	_text_label(Rect2(0.0, hy, w, 40.0), tr("SHOP_PKG_HINT"), 20, UiKit.MUTED, false, true)
+	return hy + 40.0 + GAP
+
+
+## 패키지 한 장 — 이름 · 그림 판(사면 될 단계의 모습, 왼쪽 위 `패키지 전용`) · 대상 이름 · 오를 단계 ·
+## 덤 · 구매 n/3 칸 셋 · 가격 버튼(다 사면 `최대 단계 완료`). 다음 주 대상은 판 아래 작은 글자.
+func _build_package(r: Rect2, kind: String) -> void:
+	var sku := Packages.sku_of(kind)
+	var p: Dictionary = Bm.PRODUCTS[sku]
+	var id := GameState.package_item(kind)
+	var nxt := GameState.package_item(kind, 1)
+	var cat := kind == Packages.KIND_CAT
+	var g: Array = GameState.package_grade(kind, id)
+	var to := GameState.package_next_grade(kind)
+	var buys := GameState.package_buys(id)
+	var name_of := func(x: String) -> String:
+		return tr(str(GameState.get_cat(x).name)) if cat else tr(str(Weapons.NAME_KEY[x]))
+	UiKit.mark_card(_plate(r, func(ci: Control) -> void:
+		var w := ci.size.x
+		UiKit.round_rect_outline(ci, Rect2(Vector2.ZERO, ci.size), UiKit.WHITE, 16, 3, UiKit.PANEL_LINE)
+		UiKit.text(ci, tr(str(p.name)), Vector2(w / 2.0, 42.0), 28, UiKit.BROWN, true, 1, w - 28.0)
+		# 그림 판 — 사면 될 단계(다 샀으면 지금 단계)의 모습
+		var art := Rect2(16.0, 62.0, w - 32.0, 206.0)
+		UiKit.round_rect(ci, art, UiKit.LAVENDER if cat else UiKit.CARD_SKY, 18)
+		var show := to if to > 0 else maxi(int(g[0]), 1)
+		if cat:
+			var body := minf(art.size.y / 1.9, art.size.x / 1.6)
+			Player.paint_cat(ci, Vector2(art.get_center().x, art.end.y - body * 0.62), body, 0.0, true,
+					false, GameState.cat_skin(id, show - 1))
+		else:
+			var tex := UiKit.tex(str(Weapons.ICON[id]))
+			if tex != null:
+				var s2 := art.size.y - 36.0
+				ci.draw_texture_rect(tex, Rect2(art.get_center() - Vector2(s2, s2) / 2.0, Vector2(s2, s2)), false)
+		UiKit.pill(ci, tr("PKG_ONLY"), art.position + Vector2(10.0, 10.0), 34.0, 18, UiKit.WHITE,
+				UiKit.PURPLE_DEEP, true, 12.0)
+		# 대상 이름 · 오를 단계 · 덤
+		UiKit.text(ci, name_of.call(id), Vector2(w / 2.0, 308.0), 30, UiKit.TEXT, true, 1, w - 28.0)
+		var gain := tr("PKG_DONE")
+		if to > 0:
+			var first := int(g[0]) == 0
+			if cat:
+				gain = tr("PKG_GET_GRADE" if first else "PKG_TO_GRADE").format({"g": to})
+			else:
+				gain = tr("PKG_GET_LV" if first else "PKG_TO_LV").format({"g": to})
+		UiKit.text(ci, gain, Vector2(w / 2.0, 346.0), 24, UiKit.PURPLE_DEEP if to > 0 else UiKit.GOLD_DEEP,
+				true, 1, w - 28.0)
+		var bonus := tr("PKG_BONUS_CANS").format({"n": int(p.cans)}) if int(p.cans) > 0 				else tr("PKG_BONUS_GOLD").format({"n": UiKit.commas(int(p.get("gold", 0)))})
+		UiKit.text(ci, bonus, Vector2(w / 2.0, 378.0), 20, UiKit.MUTED, false, 1, w - 28.0)
+		# 구매 n/3 — 칸 셋
+		var label := tr("PKG_BUYS").format({"n": buys, "m": Packages.BUY_MAX})
+		var lw := UiKit.text_width(label, 20, true)
+		var pip := 22.0
+		var gap := 8.0
+		var total := lw + 12.0 + Packages.BUY_MAX * pip + (Packages.BUY_MAX - 1) * gap
+		var x := (w - total) / 2.0
+		UiKit.text(ci, label, Vector2(x, 418.0), 20, UiKit.TEXT, true)
+		x += lw + 12.0
+		for i in Packages.BUY_MAX:
+			UiKit.round_rect(ci, Rect2(x, 400.0, pip, pip), UiKit.GOLD if i < buys else Color("e1e7ee"), 6)
+			x += pip + gap
+		UiKit.text(ci, tr("PKG_NEXT").format({"n": "", "name": name_of.call(nxt)}),
+				Vector2(w / 2.0, ci.size.y - 92.0), 18, UiKit.MUTED, false, 1, w - 28.0)))
+	var at := Rect2(r.position.x + 18.0, r.end.y - 72.0, r.size.x - 36.0, 54.0)
+	if to < 0:
+		var b := _buy_button(at, "")
+		b.text = tr("PKG_DONE")
+		b.disabled = true
+	else:
+		_buy_button(at, sku)
+
+
+
+## 패키지는 무엇이 몇 단계가 됐는지 알려 준다. 나머지 상품은 충전 팝업과 같다.
+func _on_buy(sku: String) -> void:
+	var kind := Packages.kind_of(sku)
+	if kind == "":
+		super(sku)
+		return
+	Sfx.play("click")
+	Bm.last_package = {}
+	var ok: bool = await Bm.buy(sku)
+	if not ok:
+		_say(Bm.fail_text(false), true)
+		return
+	var got: Dictionary = Bm.last_package
+	if got.is_empty():
+		_say(tr("BM_GOT_CANS").format({"n": int(Bm.PRODUCTS[sku].cans)}))
+		return
+	var id := str(got.id)
+	if kind == Packages.KIND_CAT:
+		_say(tr("PKG_GOT_CAT").format({"name": tr(str(GameState.get_cat(id).name)), "g": int(got.grade)}))
+	else:
+		_say(tr("PKG_GOT_GEAR").format({"name": tr(str(Weapons.NAME_KEY[id])), "g": int(got.grade)}))
+
+
+## 상점은 본문을 _k 배로 줄여 그리므로, 줄어든 뒤에도 화면에서 CARD_GAP 이상이 되게 짓는 틈을 늘린다
+## (2026-12-10 — 예전엔 0.86배로 12 px 가 되어 간격 검사에 걸렸다).
+func _cell_gap() -> float:
+	return ceilf(maxf(GAP, UiKit.CARD_GAP) / minf(_k, 1.0))

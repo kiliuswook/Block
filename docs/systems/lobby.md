@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-10 (3차: 멀티 탭 보상 버튼 하나 — 원더 "대전, 협동모드는 랭킹과 보상이 같아. 보상버튼을 하나로 합쳐줘", 10절 · 2차: 원더 "재화버튼은 가장 상단에 고정, + 버튼 제거, 설정은 하단탭 오른쪽 끝" — 코인·캔 알약은 프로필 카드와 같은 맨 윗줄, [+] 없음, 톱니는 아래 탭 바 오른쪽 끝, 1절 · 협동 시작 = 매칭) · 2026-12-09 (3차: 협동 카드 선물 아이콘도 대전과 같은 `멀티 보상` 팝업 · 아래 탭 = 상점 · 멀티 · 캐릭터 · 아이템 — 2차 원더 "멀티 플레이에 대전/협동을 탭으로 나누지 말고 하나로 합쳐줘": 멀티 탭은 갈래 줄 없는 한 화면, 모드 카드 두 장 + 설명·보상 아이콘 팝업, 순위 하나(트로피), 10·11·12절) |
+| 최종 수정일 | 2026-12-10 (4차: 원더 "아이템 명칭은 장비로 변경" — 아래 탭 `장비`, 갈래 `[장비 관리 \| 장비 뽑기]`, 7절 · 3차: 멀티 탭 보상 버튼 하나 — 원더 "대전, 협동모드는 랭킹과 보상이 같아. 보상버튼을 하나로 합쳐줘", 10절 · 2차: 원더 "재화버튼은 가장 상단에 고정, + 버튼 제거, 설정은 하단탭 오른쪽 끝" — 코인·캔 알약은 프로필 카드와 같은 맨 윗줄, [+] 없음, 톱니는 아래 탭 바 오른쪽 끝, 1절 · 협동 시작 = 매칭) · 2026-12-09 (3차: 협동 카드 선물 아이콘도 대전과 같은 `멀티 보상` 팝업 · 아래 탭 = 상점 · 멀티 · 캐릭터 · 아이템 — 2차 원더 "멀티 플레이에 대전/협동을 탭으로 나누지 말고 하나로 합쳐줘": 멀티 탭은 갈래 줄 없는 한 화면, 모드 카드 두 장 + 설명·보상 아이콘 팝업, 순위 하나(트로피), 10·11·12절) |
 | 게임 버전 | 0.1.0 |
 | 적용 | 모바일 세로 타이틀만 (`mobile/ui/title_mobile.gd`). PC·가로(태블릿 웹)는 예전 메뉴 그대로 |
 | 코드 | `mobile/ui/title_mobile.gd`(조립·흐름) · `mobile/ui/lobby_pager.gd`(넘기기) · `mobile/ui/lobby_tabs.gd`(탭 바) · `mobile/ui/sub_tabs.gd`(캐릭터·아이템 탭 갈래 줄) · `mobile/ui/multi_lobby.gd`(멀티 탭 한 화면 — 대전·협동 카드, 10절) · `mobile/ui/multi_mode_info.gd`(모드 설명 팝업) · `mobile/battle/battle_reward_info.gd`(멀티 보상 팝업 — 대전·협동 같은 보상) · `mobile/battle/battle_rank_view.gd`(멀티 순위 팝업) · `mobile/ui/weapon_panel.gd`(아이템 탭, [weapons.md](weapons.md)) · `core/scripts/drag_scroll.gd`(`yield_horizontal`) · `mobile/ui/shop_page.gd`(`lobby_top`/`lobby_bottom`) |
@@ -31,7 +31,7 @@
 | 상점 | 0 | 상점 페이지(`shop_page.gd`) — 제목·뒤로가기 없이 위 바 아래 14 ~ 탭 바 위 24 | 빨간 쇼핑백에서 크림 냥이가 내다봄 (`tab_shop.png`) | 오늘 무료 캔을 아직 안 받았다 (`Bm.offered(DAILY_CAN)`) |
 | 멀티 | 1 | 갈래 줄 **[대전 \| 협동]** (처음 갈래 = 대전) · 갈래 줄 아래 왼쪽 업적 알약. 대전 = **대전 진입 화면**(이번 주 대전 냥이 · 내 트로피·등급 · `대전 시작` · `순위`(대전 랭킹) · `보상 정보`, 10절) · 협동 = **협동 진입 화면**(우리 팀 최고 기록 · 트로피(대전과 함께) · 이번 주 협동 순위 · `같이 오르기 시작` · `순위`(협동 랭킹) · 규칙 · 팀 보상표, 11절) | 트로피를 사이에 두고 마주 본 치즈·까망 냥이 (`tab_battle.png`) | 없음 |
 | 캐릭터 | 2 | 갈래 줄 **[캐릭터 \| 캐릭터 뽑기]** — 캐릭터 = 예전 캐릭터 페이지(타일은 보기만, `대표 캐릭터 설정`으로 플레이 캐릭터, [character_select.md](character_select.md)) · 캐릭터 뽑기 = 예전 뽑기 탭(일반 \| 선택 뽑기, [gacha.md](gacha.md)) — 12절 | 치즈 냥이 + 뒤에 크림·까망 (`tab_chars.png`) | 지금 무료 뽑기를 할 수 있다 (`Bm.free_gacha_ready()`) — 갈래 줄의 `캐릭터 뽑기`에도 같은 점 |
-| 아이템 | 3 | 갈래 줄 **[아이템 관리 \| 아이템 뽑기]** — 무기 카드(정보·단계·`장착`) · 무기 뽑기 — 12절, [weapons.md](weapons.md) 7절 | 발바닥 무기들이 든 빨간 보물 상자 (`tab_items.png`) | 없음 |
+| 장비 (예전 아이템) | 3 | 갈래 줄 **[장비 관리 \| 장비 뽑기]** — 무기 카드(정보·단계·`장착`) · 무기 뽑기 — 12절, [weapons.md](weapons.md) 7절 | 발바닥 무기들이 든 빨간 보물 상자 (`tab_items.png`) | 없음 |
 
 - **처음 탭 = 멀티(대전 갈래)**(`TAB_HOME`). 스플래시를 넘기면 멀티 탭. **판을 마치고 돌아오면 그 판의 갈래** — 대전 판 → 멀티 탭 대전 갈래(`battle_main` 이 `set_return_kind("battle")`), 협동 판 → 멀티 탭 협동 갈래(`_start_coop()` 이 `set_return_kind("coop")` → `return_play_sub`). 판 중 저장(이어하기)도 갈래를 담는다(`play_sub`). 2026-12-09 플레이 탭을 없애며 대전을 첫 탭으로 정했다(Claude 제안, 원더 확인 전).
 - **앱을 켜면 인트로 영상(30초, 터치로 건너뛰기) → 스플래시** (2026-12-06, [intro.md](intro.md) 0절). 영상도 앱을 켤 때 한 번뿐이다.
@@ -116,9 +116,9 @@
 | `LOBBY_TAB_MULTI` | 멀티 (탭 이름) | Multi |
 | `LOBBY_SUB_BATTLE` · `LOBBY_SUB_COOP` | 대전 · 협동 (멀티 탭 갈래) | Battle · Co-op |
 | `LOBBY_TAB_BATTLE` · `LOBBY_TAB_COOP` | (탭 이름으로는 더 안 쓴다) | |
-| `LOBBY_TAB_CHARS` · `LOBBY_TAB_ITEMS` | 캐릭터 · 아이템 | Characters · Items |
+| `LOBBY_TAB_CHARS` · `LOBBY_TAB_ITEMS` | 캐릭터 · 장비 (2026-12-10, 예전 아이템) | Characters · Gear |
 | `LOBBY_SUB_CHARS` · `LOBBY_SUB_CHAR_GACHA` | 캐릭터 · 캐릭터 뽑기 | Characters · Character Gacha |
-| `LOBBY_SUB_ITEMS` · `LOBBY_SUB_ITEM_GACHA` | 아이템 관리 · 아이템 뽑기 | My Items · Item Gacha |
+| `LOBBY_SUB_ITEMS` · `LOBBY_SUB_ITEM_GACHA` | 장비 관리 · 장비 뽑기 | My Gear · Gear Draw |
 | `MENU_PLAY` · `LOBBY_TAB_GACHA` | (탭 이름으로는 더 안 쓴다) | |
 | `LOBBY_QUIT_ASK` | 게임을 종료할까요? | Quit the game? |
 | `MENU_QUIT` · `UI_CANCEL` | 종료 · 취소 | Quit · Cancel |

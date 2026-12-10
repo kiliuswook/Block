@@ -10,6 +10,7 @@ const CustomCat := preload("res://core/scripts/custom_cat.gd")
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const BmTest := preload("res://platform/bm_test.gd")
 const DevRun := preload("res://platform/dev_run.gd")
+const Packages := preload("res://core/scripts/packages.gd")
 
 # --- 보상형 광고 자리 ---
 const GOLD2X := "gold2x"
@@ -43,6 +44,9 @@ const PRODUCTS := {
 	STARTER: {"name": "BM_STARTER", "krw": 3300, "cans": 40, "gold": 3000},
 	VIP: {"name": "BM_VIP", "krw": 4900, "cans": 50},
 	VIP_FIRST: {"name": "BM_VIP", "krw": 2450, "cans": 50},
+	# 주간 패키지 (docs/systems/package.md) — 이번 주 냥이·장비를 한 단계 + 덤. 대상마다 3번까지.
+	Packages.SKU_CAT: {"name": "BM_PKG_CAT", "krw": 5900, "cans": 20},
+	Packages.SKU_GEAR: {"name": "BM_PKG_GEAR", "krw": 3300, "cans": 0, "gold": 2000},
 }
 const STARTER_DAYS := 7
 ## 스타터 팩의 라면 세트 — 히든 파츠 A 줄(a01~a03) 전부.
@@ -53,6 +57,7 @@ const EXCHANGES := [[10, 800], [50, 4500]]
 var debug_day := ""  # 테스트용 — 오늘 날짜를 바꿔 끼운다
 var debug_now := -1  # 테스트용 — 지금 시각(유닉스 초)을 바꿔 끼운다
 var busy := false  # 광고·결제가 진행 중 (겹쳐 누르기 방지)
+var last_package := {}  # 마지막으로 준 패키지 {"id", "grade", "fresh"} — 상점이 결과 문구에 쓴다
 
 # --- 하루 플레이 횟수 (2026-12-07 원더: "일반·무한 각 하루 3번, VIP 무제한, 광고 보면 3회 더, 랭크 무제한") ---
 const PLAYS_PER_DAY := 3  # 모드마다 하루 기본 판 수
@@ -387,6 +392,9 @@ func on_sale(sku: String) -> bool:
 		return not vip_active() and sku == vip_sku()  # 이용 중에는 못 산다 (기간이 끝나면 다시)
 	if sku == STARTER:
 		return not GameState.starter_bought and starter_days_left() > 0
+	var kind := Packages.kind_of(sku)
+	if kind != "":
+		return GameState.package_next_grade(kind) > 0
 	return true
 
 
@@ -430,6 +438,10 @@ func _grant(sku: String) -> void:
 		GameState.starter_bought = true
 		GameState.gold += int(p.gold)  # 산 골드는 누적 획득(업적)에 넣지 않는다
 		grant_starter_parts()
+	elif Packages.kind_of(sku) != "":
+		# 산 주가 지나 지급이 늦어져도(결제 중 앱이 꺼짐) 지금 주의 대상에 준다. 더 살 수 없는 대상이면 덤만.
+		last_package = GameState.grant_package(Packages.kind_of(sku))
+		GameState.gold += int(p.get("gold", 0))
 	GameState.add_cans(int(p.cans))
 
 

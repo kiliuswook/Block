@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-07 |
+| 최종 수정일 | 2026-12-10 (미출시 26종) |
 | 게임 버전 | 0.1.0 (Play 코드 5 · iOS 빌드 6 다음 빌드부터 적용) |
 
 앱(안드로이드·iOS)과 모바일 웹(`m/`)의 용량을 관리하는 **지침**이다. 그림·냥이·폴더를 더하거나 빌드를 올리기 전에 2절 점검을 돌린다. 앱을 켤 때 보이는 첫 화면도 여기 적는다. PC(가로·스팀·웹 루트) 프리셋은 바꾸지 않았다.
@@ -40,7 +40,7 @@ python tools/image_budget.py --check     # 그림 .import 가 용량 규칙대�
 
 ### 2.1 출시 전 냥이는 업로드하지 않는다 (2026-12-07 원더)
 
-- `CustomCat.LATER_CHARS`(지금 30종) 의 그림 — 완성 렌더 `shared/assets/cats/charNN_*`, 회색 `cats/gray/charNN_*`, 파츠 `cats/parts/charNN/*` — 은 모바일 프리셋(`WebMobile`·`Mobile`·`PlayStore`·`iOS`)의 `exclude_filter` 로 빌드에서 뺀다. 필터 줄은 `tools/build_excludes.py` 가 `LATER_CHARS` 를 읽어 만든다. 손으로 고치지 않는다.
+- `CustomCat.LATER_CHARS`(지금 26종 — 2026-12-10 3순위 4종이 패키지 냥이로 출시돼 빠졌다) 의 그림 — 완성 렌더 `shared/assets/cats/charNN_*`, 회색 `cats/gray/charNN_*`, 파츠 `cats/parts/charNN/*` — 은 모바일 프리셋(`WebMobile`·`Mobile`·`PlayStore`·`iOS`)의 `exclude_filter` 로 빌드에서 뺀다. 필터 줄은 `tools/build_excludes.py` 가 `LATER_CHARS` 를 읽어 만든다. 손으로 고치지 않는다.
 - 게임 쪽은 이미 미출시 냥이를 목록·뽑기·꾸미기 재료·대표 냥이에서 빼므로 그림이 없어도 화면에 나오지 않는다. 그림을 읽는 `CatSprite._load()` 는 파일이 없으면 null 을 돌려준다.
 - 업적 보상 냥이(`Achv` 의 `{"cat": …}`)와 대전 냥이(`GameState.BATTLE_CATS`)는 출시 냥이여야 한다. 미출시 냥이를 넣으면 그림 없이 보상이 나간다.
 - 데이터(CATS·CHARS·번역)와 원본(`리소스/`)은 그대로 두므로 출시는 `LATER_CHARS` 에서 지우고 스크립트를 돌리는 것으로 끝난다.

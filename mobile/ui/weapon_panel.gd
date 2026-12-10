@@ -303,6 +303,8 @@ func _draw_card(ci: Control, id: String) -> void:
 	var nw := UiKit.text(ci, tr(str(Weapons.NAME_KEY[id])), Vector2(x, 62.0), 38, UiKit.TEXT, true, 0, tw - 300.0)
 	var kx := x + nw + 14.0
 	kx += UiKit.pill(ci, tr(str(Weapons.KIND_KEY[id])), Vector2(kx, 28.0), 42.0, 24, UiKit.WHITE, UiKit.CYAN_DEEP) + 10.0
+	if GameState.is_package_gear(id):  # 상점 주간 패키지로만 얻는 장비 (docs/systems/package.md)
+		kx += UiKit.pill(ci, tr("WPN_PKG_PILL"), Vector2(kx, 28.0), 42.0, 24, UiKit.WHITE, UiKit.ORANGE_DEEP) + 10.0
 	if lv > 0:
 		UiKit.pill(ci, "Lv %d" % lv, Vector2(kx, 28.0), 42.0, 26, UiKit.WHITE,
 				UiKit.GOLD_DEEP if lv >= Weapons.LV_MAX else UiKit.PURPLE_DEEP)
@@ -312,7 +314,8 @@ func _draw_card(ci: Control, id: String) -> void:
 	var bar_w := tw - 250.0
 	var by := h - 56.0
 	if lv <= 0:
-		UiKit.text(ci, tr("WPN_LOCKED"), Vector2(x, by + 22.0), 28, UiKit.MUTED, true, 0, bar_w)
+		UiKit.text(ci, tr("WPN_PKG_LOCKED" if GameState.is_package_gear(id) else "WPN_LOCKED"),
+				Vector2(x, by + 22.0), 28, UiKit.MUTED, true, 0, bar_w)
 	elif lv >= Weapons.LV_MAX:
 		UiKit.text(ci, tr("WPN_MAX"), Vector2(x, by + 22.0), 30, UiKit.GOLD_DEEP, true, 0, bar_w)
 	else:
@@ -339,12 +342,13 @@ func _draw_gacha() -> void:
 	UiKit.text(ci, line, Vector2(w / 2.0, 118.0), 26, UiKit.RED if _msg != "" else UiKit.MUTED, false, 1, w - 80.0)
 	# 무기 그림 셋 — 뽑기에 들어 있는 것만 진하게
 	var pool := GameState.weapon_pool()
-	for i in Weapons.IDS.size():
-		var id: String = Weapons.IDS[i]
+	var gears := GameState.gacha_gears()  # 패키지 전용 장비는 뽑기에 없다 (package.md)
+	for i in gears.size():
+		var id: String = gears[i]
 		var t := UiKit.tex(str(Weapons.ICON[id]))
 		if t == null:
 			continue
-		var c := Vector2(w / 2.0 + (i - (Weapons.IDS.size() - 1) / 2.0) * 74.0, 152.0)
+		var c := Vector2(w / 2.0 + (i - (gears.size() - 1) / 2.0) * 74.0, 152.0)
 		ci.draw_texture_rect(t, Rect2(c - Vector2(30.0, 30.0), Vector2(60.0, 60.0)), false,
 				Color.WHITE if id in pool else Color(1, 1, 1, 0.3))
 
@@ -363,12 +367,13 @@ func _draw_gacha_big(ci: Control) -> void:
 	var room := btn_top - 170.0
 	# 한 줄 3칸 — 무기 6종이면 두 줄 (2026-12-09)
 	var per := 3
-	var lines := ceili(float(Weapons.IDS.size()) / per)
+	var gears := GameState.gacha_gears()  # 패키지 전용 장비는 뽑기에 없다 (package.md)
+	var lines := ceili(float(gears.size()) / per)
 	var row_h := room / lines
 	var cell := minf(minf(230.0, (w - 100.0) / 3.0 - 20.0), row_h - 100.0)
 	var step := (w - 80.0) / 3.0
-	for i in Weapons.IDS.size():
-		var id: String = Weapons.IDS[i]
+	for i in gears.size():
+		var id: String = gears[i]
 		var cx := 40.0 + step * (i % per + 0.5)
 		var cy := 170.0 + row_h * floori(float(i) / per) + (row_h - cell - 90.0) / 2.0
 		var r := Rect2(cx - cell / 2.0, cy, cell, cell)

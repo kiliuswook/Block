@@ -54,7 +54,7 @@ func _test_pool() -> void:
 		_check(not id in pool, "pool: 모바일 일반 뽑기에 %s 없음" % id)
 		_check(GameState.gacha_odds(id, GameState.GACHA_RANDOM) == 0.0, "odds: 모바일 확률표에 %s 0" % id)
 		_check(not GameState.can_pick_gacha(id), "pool: %s 는 뽑기 대상 아님" % id)
-	_check(pool.size() == GameState.design_cats().size() - GameState.BATTLE_CATS.size(),
+	_check(pool.size() == _gacha_design().size() - GameState.BATTLE_CATS.size(),
 			"pool: 모바일 풀 = 출시 냥이 - 대전 냥이 (%d)" % pool.size())
 	var sum := 0.0
 	for id: String in pool:
@@ -62,7 +62,7 @@ func _test_pool() -> void:
 	_check(absf(sum - 1.0) < 0.0001, "odds: 모바일 일반 뽑기 확률 합 100%")
 	GameState.mobile_override = 0
 	var pc := GameState.gacha_pool(GameState.GACHA_RANDOM)
-	_check(pc.size() == GameState.design_cats().size(), "pool: PC 풀은 출시 냥이 전부")
+	_check(pc.size() == _gacha_design().size(), "pool: PC 풀은 출시 냥이 전부")
 	for id: String in GameState.BATTLE_CATS:
 		_check(id in pc, "pool: PC 풀에 %s 그대로" % id)
 
@@ -70,7 +70,7 @@ func _test_pool() -> void:
 ## 예전(대전 냥이를 나누기 전) 픽업 순서 — game_state.gd 의 옛 pickup_rotation() 그대로.
 func _old_rotation() -> Array[String]:
 	var ids: Array[String] = []
-	for cat in GameState.design_cats():
+	for cat in _gacha_design():
 		ids.append(str(cat.id))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = GameState.PICKUP_SEED
@@ -98,7 +98,7 @@ func _test_pickup() -> void:
 		seen[id] = true
 		if id in GameState.BATTLE_CATS:
 			_check(false, "pickup: 모바일 %d 주 픽업이 대전 냥이 %s" % [w, id])
-	_check(seen.size() == GameState.design_cats().size() - GameState.BATTLE_CATS.size(),
+	_check(seen.size() == _gacha_design().size() - GameState.BATTLE_CATS.size(),
 			"pickup: 모바일 새 순서는 뽑기 냥이 %d종을 다 돈다" % seen.size())
 	print("  info: 이번 주(%d) 픽업 %s → 다음 주 %s" % [split - 1,
 			GameState.pickup_cat_at(split - 1), GameState.pickup_cat_at(split)])
@@ -217,3 +217,12 @@ func _check(cond: bool, label: String) -> void:
 	else:
 		failures += 1
 		print("  FAIL: %s" % label)
+
+
+## 출시 디자인 냥이 중 패키지 전용 냥이를 뺀 것 — 뽑기·픽업이 쓰는 냥이 (패키지 냥이는 예전에도 미출시라 빠져 있었다).
+func _gacha_design() -> Array:
+	var out: Array = []
+	for cat in GameState.design_cats():
+		if not GameState.is_package_cat(str(cat.id)):
+			out.append(cat)
+	return out

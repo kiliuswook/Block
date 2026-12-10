@@ -328,6 +328,9 @@ var cloud_rev: int = 0
 ## 냥이 무기 (2026-12-09 원더, docs/systems/weapons.md) — 뽑아서 모은 개수 {무기 id: n}와 장착한 무기 ("" = 맨손).
 var weapon_copies: Dictionary = {}
 var weapon_equipped: String = ""
+## 상점 주간 패키지를 산 횟수 {냥이 id 또는 장비 id: n} (최대 Packages.BUY_MAX, docs/systems/package.md).
+## 결제 기록이라 게임 초기화로 지우지 않고, 클라우드 세이브와는 큰 값으로 합친다.
+var pkg_buys: Dictionary = {}
 var copies: Dictionary = {}  # 뽑아서 모은 냥이 마리 수: {cat id: n} (free 냥이의 공짜 한 마리는 빼고)
 ## 선택 뽑기에 걸어 둔 냥이 id들 (최대 GACHA_PICK_SIZE) — 뽑기 화면에서 유지된다.
 var gacha_pick: Array = []
@@ -563,6 +566,7 @@ func reset_all() -> void:
 	free_gacha_at = 0
 	if starter_bought:
 		Bm.grant_starter_parts()
+	apply_package_grades()  # 산 패키지 단계는 남긴다 (결제 기록 pkg_buys 도 지우지 않는다)
 	save_game()
 
 
@@ -814,9 +818,101 @@ func equip_weapon(id: String) -> bool:
 func weapon_pool() -> Array[String]:
 	var out: Array[String] = []
 	for id in _WPN.IDS:
-		if weapon_level(id) < _WPN.LV_MAX:
+		if weapon_level(id) < _WPN.LV_MAX and not is_package_gear(id):
 			out.append(id)
 	return out
+
+
+## 장비 뽑기에 들어가는 장비 전부 (만렙 여부와 상관없이) — 패키지 전용 장비를 뺀 것.
+func gacha_gears() -> Array[String]:
+	var out: Array[String] = []
+	for id in _WPN.IDS:
+		if not is_package_gear(id):
+			out.append(id)
+	return out
+
+
+# --- 상점 주간 패키지 (docs/systems/package.md) -------------------------------------
+
+const _PKG := preload("res://core/scripts/packages.gd")
+
+
+## 패키지로만 파는 냥이인가 — 뽑기·픽업·선택 뽑기 풀에서 늘 빠진다.
+func is_package_cat(id: String) -> bool:
+	return str(get_cat(id).get("char", "")) in CustomCat.PACKAGE_CHARS
+
+
+## 패키지로만 파는 장비인가 — 장비 뽑기 풀에서 늘 빠진다.
+func is_package_gear(id: String) -> bool:
+	return id in _PKG.GEARS
+
+
+## 이번 주(week_offset 0)·다음 주(1) 패키지 대상 id. kind = Packages.KIND_CAT / KIND_GEAR.
+func package_item(kind: String, week_offset := 0) -> String:
+	var week := Ranks.week_id() + week_offset
+	return _PKG.cat_at(week) if kind == _PKG.KIND_CAT else _PKG.gear_at(week)
+
+
+func package_buys(id: String) -> int:
+	return clampi(int(pkg_buys.get(id, 0)), 0, _PKG.BUY_MAX)
+
+
+## 그 대상의 지금 단계와 최대 단계 [지금, 최대] (냥이 0~4 · 장비 0~4).
+func package_grade(kind: String, id: String) -> Array:
+	if kind == _PKG.KIND_CAT:
+		return [cat_grade(id), GRADE_MAX]
+	return [weapon_level(id), _WPN.LV_MAX]
+
+
+## 지금 사면 오를 단계 (더 살 수 없으면 -1).
+func package_next_grade(kind: String) -> int:
+	var id := package_item(kind)
+	var g := package_grade(kind, id)
+	var n := package_buys(id)
+	if n >= _PKG.BUY_MAX or int(g[0]) >= int(g[1]):
+		return -1
+	return _PKG.target_grade(n + 1, int(g[0]), int(g[1]))
+
+
+## 결제가 확정된 패키지 하나를 준다 — 이번 주 대상을 한 단계(1번째는 획득+2단계) 올린다.
+## 반환 {"id", "grade", "fresh"} (줄 것이 없으면 빈 사전 — 그래도 덤 재화는 Bm 이 준다).
+func grant_package(kind: String) -> Dictionary:
+	var id := package_item(kind)
+	var to := package_next_grade(kind)
+	if to < 0:
+		return {}
+	var fresh := int(package_grade(kind, id)[0]) == 0
+	pkg_buys[id] = package_buys(id) + 1
+	_set_package_grade(kind, id, to)
+	if kind == _PKG.KIND_GEAR and fresh and equipped_weapon() == "":
+		weapon_equipped = id
+	save_game()
+	if kind == _PKG.KIND_CAT:
+		EventBus.cat_collected.emit(id, cat_copies(id))
+	return {"id": id, "grade": to, "fresh": fresh}
+
+
+## 대상을 적어도 grade 단계로 (모은 수를 그 단계 첫머리까지 채운다, 이미 높으면 그대로).
+func _set_package_grade(kind: String, id: String, grade: int) -> void:
+	if kind == _PKG.KIND_CAT:
+		copies[id] = maxi(int(copies.get(id, 0)), copies_for(id, grade))
+		return
+	var need := 0
+	for i in clampi(grade, 0, _WPN.LV_MAX):
+		need += _WPN.LV_COPIES[i]
+	weapon_copies[id] = maxi(int(weapon_copies.get(id, 0)), need)
+
+
+## 산 횟수만큼의 단계를 다시 맞춘다 — 게임 초기화 뒤·세이브를 읽은 뒤 (산 것은 사라지지 않는다).
+func apply_package_grades() -> void:
+	for id in pkg_buys:
+		var n := package_buys(str(id))
+		if n <= 0:
+			continue
+		var kind := _PKG.KIND_GEAR if str(id) in _PKG.GEARS else _PKG.KIND_CAT
+		if kind == _PKG.KIND_CAT and not has_cat(str(id)):
+			continue
+		_set_package_grade(kind, str(id), mini(n + 1, int(package_grade(kind, str(id))[1])))
 
 
 func weapon_capacity() -> int:
@@ -920,6 +1016,8 @@ func pickup_rotation(week := -1) -> Array[String]:
 	for cat in design_cats():
 		if split and str(cat.id) in BATTLE_CATS:
 			continue
+		if is_package_cat(str(cat.id)):
+			continue  # 패키지 전용 냥이는 픽업에 서지 않는다 (예전에도 미출시라 빠져 있었다 — 순서 그대로)
 		ids.append(str(cat.id))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = PICKUP_SEED
@@ -978,7 +1076,7 @@ func battle_cat_at(week: int) -> String:
 func gacha_cats() -> Array:
 	var out: Array = []
 	for cat in design_cats():
-		if not is_battle_cat(str(cat.id)):
+		if not is_battle_cat(str(cat.id)) and not is_package_cat(str(cat.id)):
 			out.append(cat)
 	return out
 
@@ -1086,7 +1184,8 @@ func gacha_capacity(mode: int = GACHA_RANDOM) -> int:
 
 ## 뽑기에 나올 수 있는 냥이인가 — 만렙(4단계)이면 빠진다.
 func can_pick_gacha(id: String) -> bool:
-	return cat_grade(id) < GRADE_MAX and not is_later_cat(id) and not is_battle_cat(id)
+	return cat_grade(id) < GRADE_MAX and not is_later_cat(id) and not is_battle_cat(id) \
+			and not is_package_cat(id)
 
 
 ## 골드 선택 뽑기를 돌리려면 걸어 둬야 하는 냥이 수. 고를 수 있는 냥이가
@@ -1611,6 +1710,7 @@ func save_dict() -> Dictionary:
 		"copies_v": COPIES_VERSION,
 		"weapon_copies": weapon_copies,
 		"weapon_equipped": weapon_equipped,
+		"pkg_buys": pkg_buys,
 		"gacha_pick": gacha_pick,
 		"gacha_can_pick": gacha_can_pick,
 		"cat_custom": cat_custom,
@@ -1802,6 +1902,11 @@ func load_game(path := save_path()) -> void:
 			vip_until = until
 		vip_buys = maxi(vip_buys, int(data.get("vip_buys", 0)))
 		starter_bought = bool(data.get("starter_bought", false)) or starter_bought
+		var pkgb: Variant = data.get("pkg_buys", {})
+		if pkgb is Dictionary:
+			for k in pkgb:
+				pkg_buys[str(k)] = maxi(int(pkg_buys.get(str(k), 0)), clampi(int(pkgb[k]), 0, _PKG.BUY_MAX))
+			apply_package_grades()
 		var firsts: Variant = data.get("iap_first", [])
 		if firsts is Array:
 			for sku in firsts:
