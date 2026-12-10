@@ -127,12 +127,7 @@ func _run_all() -> void:
 		_skip_ahead(i, 70.0)
 		i.board.track_timer = i.board.turn_time() - 2.3, 30)
 	_battle_meta()
-	# 처음 쓰러짐 = 부활 카운트다운 (2026-12-10, 한 판 1번)
-	await _shot(B, "battle_revive", func(i: Node) -> void:
-		await get_tree().process_frame
-		_skip_ahead(i, 70.0)
-		i.board._kill_player(), 40)
-	_battle_meta()
+	# 부활 카운트다운 화면은 2026-12-10 부활을 없애며 뺐다 (Rules.REVIVES 0)
 	await _shot(B, "battle_spectate", func(i: Node) -> void:
 		await get_tree().process_frame
 		_skip_ahead(i, 70.0)

@@ -392,15 +392,9 @@ func _test_board_garbage() -> void:
 	# ④ 맞기: 숨을 곳도 부순 칸도 없으면 깔린다
 	full_bar.call()
 	await drop.call()
-	var downs := events.filter(func(e: Dictionary) -> bool: return e.get("k") == "down")
-	_check("board: first crush is a down, not out — revive left (2026-12-10)", downs.size() == 1 and board.can_revive())
-	var lava0: float = board.lava_y
-	_check("board: revive stands the cat up again", board.revive() and board.playing and board.player.alive
-			and board.revived and board.bar.is_empty() and board.lava_y >= lava0
-			and events.any(func(e: Dictionary) -> bool: return e.get("k") == "rv"))
-	_check("board: no second revive", not board.can_revive())
-	full_bar.call()
-	await drop.call()
+	# 부활 없음 (2026-12-10 원더 "대전모드에서 1회 부활은 제거해줘") — 처음 깔리면 바로 탈락
+	_check("board: no revive in battle (Rules.REVIVES 0)", Rules.REVIVES == 0 and not board.can_revive()
+			and not events.any(func(e: Dictionary) -> bool: return e.get("k") == "down"))
 	var die := events.filter(func(e: Dictionary) -> bool: return e.get("k") == "die")
 	_check("board: bar crushed the exposed cat (why %s)" % (str(die[0].why) if die.size() > 0 else "-"),
 			not board.playing and die.size() == 1 and str(die[0].why) == "bar")
