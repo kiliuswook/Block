@@ -330,6 +330,12 @@ var land_timer := 0.0
 var level := 1
 var total_lines := 0
 var run_time := 0.0  # seconds of active play this run — drives the speed creep
+## 판 난이도 앞당김 (2026-12-10 원더 "4인 평균 점수로 난이도 자동 조절") — 대전·협동이 판 참가자 평균 트로피로
+## 정한다(BattleRules.head_floors, docs/systems/match_difficulty.md). 난이도 곡선(용암·폭탄·방해 요소)은 층수를
+## diff_floor() = 화면 층수 + diff_head 로 읽고, 시간 곡선(블록 간격 pace)은 판 시간 + diff_head × DIFF_HEAD_SEC 로 읽는다.
+## 화면 층수·기록·공격(층 오르기)은 그대로다. 0 = 앞당김 없음 (PC·혼자 판).
+var diff_head := 0
+const DIFF_HEAD_SEC := 5.0  # 앞당긴 1층 = 판 시간 5초 (대전 용암의 시간 바닥 TIME_FLOORS 0.2층/초와 같은 비율)
 # Classic (arcade B-type): `level` is the board number. These track its line
 # goal and the shutter sequence that closes it out.
 enum Shutter { NONE, CLOSING, HOLD, OPENING }
@@ -1214,7 +1220,12 @@ func cat_turn() -> bool:
 
 ## 턴 규칙의 난이도 단계: 플레이 시간 PACE_STEP_TIME초마다 +1 (스테이지·무한 공통).
 func pace() -> int:
-	return mini(int(run_time / PACE_STEP_TIME), PACE_MAX)
+	return mini(int((run_time + diff_head * DIFF_HEAD_SEC) / PACE_STEP_TIME), PACE_MAX)
+
+
+## 난이도 곡선이 읽는 층 — 화면 층수 + 판 난이도 앞당김(diff_head).
+func diff_floor() -> int:
+	return best_height + diff_head
 
 
 ## 블록 차례 제한 시간 (0 = 제한 없음). 스테이지·무한 모두 플레이 시간(pace)으로만 줄어든다.
@@ -2152,12 +2163,12 @@ func _bomb_clock() -> bool:
 func _bomb_step(delta: float) -> void:
 	if not _bomb_clock():
 		return
-	if best_height < BOMB_FIRST_FLOOR:
+	if diff_floor() < BOMB_FIRST_FLOOR:
 		bomb_t = BOMB_FIRST_DELAY
 	else:
 		bomb_t -= delta
 		if bomb_t <= 0.0:
-			bomb_t = bomb_gap(best_height) * bomb_gap_scale
+			bomb_t = bomb_gap(diff_floor()) * bomb_gap_scale
 			if bomb_drops.size() + bomb_fuse.size() < BOMB_MAX:
 				_bomb_spawn()
 	var i := 0
@@ -3482,7 +3493,7 @@ func _classic_frames() -> float:
 
 func _lava_speed() -> float:
 	if clear_floors:  # 모바일 규칙 (세로·Play PC) — 화면 층수로 곡선을 읽는다
-		return lava_curve_speed(lava_curve_m, best_height)
+		return lava_curve_speed(lava_curve_m, diff_floor())
 	return minf(LAVA_SPEED_BASE + (_difficulty() - 1) * LAVA_SPEED_STEP, LAVA_SPEED_MAX)
 
 

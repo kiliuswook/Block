@@ -57,6 +57,7 @@ func _ready() -> void:
 	battle.setup(_setup)
 	var b := $Board
 	b.seed_value = int(_setup.get("seed", 1))
+	b.diff_head = battle.head  # 판 평균 트로피로 난이도 앞당김 (docs/systems/match_difficulty.md)
 	b.take_garbage = func(mx: int) -> Array: return battle.take(0, mx)
 	b.on_clear = func(n: int) -> void: battle.report_clear(0, n)
 	b.on_climb = func(n: int) -> void: battle.report_attack(0, n)

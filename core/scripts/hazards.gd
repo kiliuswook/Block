@@ -71,7 +71,7 @@ func step(delta: float) -> void:
 	if board == null or not _clock():
 		queue_redraw()
 		return
-	var f := board.best_height
+	var f := board.diff_floor()  # 판 난이도 앞당김 포함 (docs/systems/match_difficulty.md)
 	gap_t = maxf(gap_t - delta, 0.0)
 	spike_t = _tick(spike_t, delta, f, SPIKE_FIRST_FLOOR, SPIKE_CURVE, _spawn_spike)
 	bolt_t = _tick(bolt_t, delta, f, BOLT_FIRST_FLOOR, BOLT_CURVE, _spawn_bolt)

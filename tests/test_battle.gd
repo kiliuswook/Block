@@ -27,6 +27,7 @@ func _ready() -> void:
 	GameState.no_spin_rules = false
 	_test_rules()
 	_test_trophy()
+	_test_head()
 	_test_ai_match()
 	_test_garbage_flow()
 	_test_offline_setup()
@@ -84,6 +85,33 @@ func _test_trophy() -> void:
 	_check("trophy: bronze win not halved (1st +30)", Rules.trophy_delta(1000, 1, br) == 30)
 	_check("trophy: never below 0", Rules.trophy_delta(5, 4, br) == -5)
 	_check("trophy: adj clamped at +10", Rules.trophy_delta(1200, 1, [[2400, false]]) == 40)
+
+
+## 판 평균 트로피로 난이도 앞당김 (docs/systems/match_difficulty.md).
+func _test_head() -> void:
+	_check("head: avg <= 1000 -> 0", Rules.head_floors(800.0) == 0 and Rules.head_floors(1000.0) == 0)
+	_check("head: 1600 -> 10, 2000 -> 17, 2400 -> 23", Rules.head_floors(1600.0) == 10
+			and Rules.head_floors(2000.0) == 17 and Rules.head_floors(2400.0) == 23)
+	_check("head: capped at %d" % Rules.HEAD_MAX, Rules.head_floors(9000.0) == Rules.HEAD_MAX)
+	_check("head: avg of 4 players", is_equal_approx(Rules.avg_trophy(
+			[{"trophy": 1000}, {"trophy": 1400}, {"trophy": 1800}, {"trophy": 2200}]), 1600.0))
+	_check("head: missing trophy uses fallback", is_equal_approx(Rules.avg_trophy([{}, {"trophy": 2000}], 1500.0), 1750.0))
+	_check("head: lava with head = lava at floor+head", Rules.lava_speed(5, 0.0, 10) == Rules.lava_speed(15, 0.0))
+	_check("head: no head = old lava", Rules.lava_speed(5, 30.0, 0) == Rules.lava_speed(5, 30.0))
+	_check("head: 25 floors = 125 s -> bar gaps 1 at start",
+			Rules.bar_gaps(0.0 + Rules.head_time(25)) == 1 and Rules.bar_gaps(0.0 + Rules.head_time(0)) == 3)
+	var m := _match_of_ais(7)  # 평균 1450 -> 8층
+	var ok_ai := true
+	for ai: RefCounted in m.ais:
+		if ai != null and int(ai.head) != m.head:
+			ok_ai = false
+	_check("head: match head %d from avg 1450, AIs share it" % m.head, m.head == 8 and ok_ai)
+	var a: RefCounted = m.ais[0]
+	a.clock = 0.0
+	var p0: int = a.pace()
+	a.head = 0
+	_check("head: ai pace moves ahead (%d vs %d)" % [p0, a.pace()], p0 == 2 and a.pace() == 0)
+	m.queue_free()
 
 
 func _match_of_ais(seed_value: int) -> Node:
@@ -436,6 +464,11 @@ func _test_store() -> void:
 ## AI 넷의 판 스트림을 받는 쪽 검사기에 그대로 넣으면 하나도 버리지 않아야 한다 (정직한 판).
 func _test_verify_ai() -> void:
 	var m := _match_of_ais(4242)
+	# 검사기 시험은 판 길이(놓은 블록 수)가 있어야 한다 — 판 난이도 앞당김(평균 1450 → 8층)은 끄고 예전 흐름으로 본다.
+	m.head = 0
+	for ai: RefCounted in m.ais:
+		if ai != null:
+			ai.head = 0
 	var v: RefCounted = Verify.new(4242)
 	var mirrors := {}
 	var n := {"places": 0, "atks": 0}  # 람다 안에서 바꾸려면 사전 (숫자는 값으로 잡힌다)

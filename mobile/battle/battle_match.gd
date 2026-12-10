@@ -22,6 +22,8 @@ var clock := 0.0
 var running := false
 var ended := false
 var seed_value := 1
+## 판 난이도 앞당김 (층) — 판 참가자 평균 트로피로 정한다(Rules.head_floors). 모든 판(나·AI·상대 기기)이 같은 값.
+var head := 0
 ## 네트워크 판에서 내가 판 방장이 아니다 — 시간 끝·마지막 생존 판정과 순위는 방장이 정해 보낸다
 ## (battle_online.gd 가 finish_with() 로 넣는다). 방장이 사라져 늦어지면 FOLLOW_GRACE 뒤 스스로 끝낸다.
 var follower := false
@@ -40,10 +42,8 @@ func setup(s: Dictionary) -> void:
 	ais.clear()
 	pending.clear()
 	var players: Array = s.get("players", [])
-	var avg := 0.0
-	for p: Dictionary in players:
-		avg += float(p.get("trophy", Rules.TROPHY_START))
-	avg /= maxf(1.0, float(players.size()))
+	var avg := Rules.avg_trophy(players)
+	head = Rules.head_floors(avg)
 	for i in players.size():
 		var p: Dictionary = players[i]
 		var f := Feed.new()
@@ -66,6 +66,7 @@ func setup(s: Dictionary) -> void:
 			ai.pending_rows = func() -> int: return pending_rows(idx)
 			ai.on_die = func(_why: String) -> void: report_death(idx)
 			var skill := clampf(Rules.ai_skill(avg) + float(p.get("skill_jitter", 0.0)), 0.1, 0.97)
+			ai.head = head
 			ai.setup(seed_value, seed_value * 97 + i * 13, skill)
 		ais.append(ai)
 

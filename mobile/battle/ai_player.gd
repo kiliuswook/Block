@@ -35,6 +35,8 @@ var feed: Feed
 var skill := 0.5
 ## 판 시간 (초) — 경기가 넣어 준다. 난이도 단계(pace)가 이것으로 정해진다.
 var clock := 0.0
+## 판 난이도 앞당김 (층, Rules.head_floors) — 사람 판의 diff_head 와 같은 값. 경기가 넣어 준다.
+var head := 0
 ## 받은 방해 막대를 꺼낸다: func(max) -> [[개수, 안 씀], ...]
 var take_garbage: Callable
 ## 받을 방해 막대가 몇 개 남았나: func() -> int
@@ -122,7 +124,7 @@ func floors() -> int:
 
 
 func pace() -> int:
-	return mini(int(clock / 20.0), 10)
+	return mini(int((clock + Rules.head_time(head)) / 20.0), 10)
 
 
 func turn_time() -> float:
@@ -485,7 +487,7 @@ func _bar_step(delta: float) -> void:
 	if _bar.is_empty():
 		_bar_wait = maxf(_bar_wait - delta, 0.0)
 		if _bar_wait <= 0.0 and pending_rows.is_valid() and int(pending_rows.call()) > 0 				and take_garbage.is_valid() and not (take_garbage.call(1) as Array).is_empty():
-			var gaps := Rules.bar_gap_cols(Rules.bar_gaps(clock), _rng)
+			var gaps := Rules.bar_gap_cols(Rules.bar_gaps(clock + Rules.head_time(head)), _rng)
 			_bar = {"y": _bar_top(), "s": 0, "t": 0.0, "v": 0.0, "holes": gaps}
 			_plan_t = lerpf(0.9, 0.25, skill)  # 알아채는 시간
 			if _rng.randf() < 0.4 * (1.0 - skill):
@@ -603,7 +605,7 @@ func _bar_shoot() -> void:
 ## 0.6배(escape_board LAVA_BLOCK_RATE). 냥이 아래 LAVA_MAX_GAP 보다 멀어지지 않고, 발이 잠기면 진다.
 func _tick_lava(delta: float) -> void:
 	var rate := EscapeBoard.LAVA_BLOCK_RATE if (_state == THINK and not no_spin) else 1.0
-	_lava -= Rules.lava_speed(floors(), clock) / 64.0 * rate * delta
+	_lava -= Rules.lava_speed(floors(), clock, head) / 64.0 * rate * delta
 	_lava = minf(_lava, _cy + LAVA_MAX_GAP)
 	if _cy + HALF > _lava:
 		_die("lava")
@@ -638,12 +640,12 @@ func _prune() -> void:
 ## 냥이 열 ± BOMB_REACH 의 쌓인 블록 위에 폭탄이 앉고 BOMB_FUSE 초 뒤 3×3 을 부순다. AI 냥이는 휘말려도 죽지 않는다
 ## (사람 판도 튕기기만 한다). 낙하·예고 연출은 없다 — 미니 판에는 앉은 폭탄(종류 8)과 부서진 칸만 보인다.
 func _bomb_step(delta: float) -> void:
-	if floors() < EscapeBoard.BOMB_FIRST_FLOOR:
+	if floors() + head < EscapeBoard.BOMB_FIRST_FLOOR:
 		_bomb_t = EscapeBoard.BOMB_FIRST_DELAY
 	else:
 		_bomb_t -= delta
 		if _bomb_t <= 0.0:
-			var f := floors()
+			var f := floors() + head
 			var last: Array = EscapeBoard.BOMB_CURVE[-1]
 			_bomb_t = EscapeBoard.lava_curve_speed(EscapeBoard.BOMB_CURVE, f) if f < int(last[0]) else float(last[1])
 			if _bomb_fuse.size() < EscapeBoard.BOMB_MAX:
@@ -682,7 +684,7 @@ func _haz_hit() -> float:
 
 func _haz_step(delta: float) -> void:
 	var H := EscapeBoard.HAZARDS
-	var f := floors()
+	var f := floors() + head  # 판 난이도 앞당김 포함 (사람 판 hazards.gd 와 같다)
 	var kinds := [[H.SPIKE_FIRST_FLOOR, H.SPIKE_CURVE, "spike"], [H.BOLT_FIRST_FLOOR, H.BOLT_CURVE, "bolt"],
 			[H.FIRE_FIRST_FLOOR, H.FIRE_CURVE, "fire"]]
 	for i in kinds.size():

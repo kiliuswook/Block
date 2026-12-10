@@ -10,8 +10,9 @@ const PLAYERS := 4
 ## 5 = 2026-12-09 방해 = 뿌요뿌요식 방해 막대(층을 오르면 다른 모든 사람에게 가로 한 줄 막대가 떨어진다),
 ## 6 = 2026-12-09 막대 칸이 하나씩 떨어져 쌓인다 · 피할 빈 칸이 판 시간에 따라 줄어든다,
 ## 7 = 2026-12-10 부활 1번(스트림 "down"·"rv"),
-## 8 = 2026-12-10 부활 없앰(REVIVES 0 — 7 과 섞이면 한쪽만 부활하므로 올렸다).
-const PROTO := 8
+## 8 = 2026-12-10 부활 없앰(REVIVES 0 — 7 과 섞이면 한쪽만 부활하므로 올렸다),
+## 9 = 2026-12-10 판 평균 트로피로 난이도 앞당김(head_floors — 모두 같은 값을 써야 한다).
+const PROTO := 9
 ## 부활 (2026-12-10 원더 "대전모드에 부활 1회 기회를 주도록 해줘") — 한 판에 REVIVES 번, 쓰러지면 REVIVE_WAIT 초 뒤
 ## 그 자리에서 저절로 일어난다(머리 위 블록·막대·방해 요소를 치우고 용암을 밀어낸다 — escape_board.revive()).
 ## 기다리는 동안은 탈락이 아니다. 부활을 쓴 뒤 또 쓰러지면 탈락. 2초는 Claude 제안값(협동은 3초).
@@ -42,7 +43,7 @@ const GAP_STEPS := [[0.0, 3], [60.0, 2], [120.0, 1], [180.0, 0]]
 const BAR_GAP := 1.0  # 받을 막대가 여럿이면 앞 막대가 다 쌓인 뒤 이 간격으로 하나씩 (초)
 
 
-## 판 시간 t 초에 받는 막대의 빈 칸 수.
+## 판 시간 t 초에 받는 막대의 빈 칸 수 (판 난이도 앞당김은 부르는 쪽이 t 에 head_time 을 더한다).
 static func bar_gaps(t: float) -> int:
 	var n := 0
 	for st: Array in GAP_STEPS:
@@ -104,10 +105,41 @@ static func climb_send(from_floors: int, to_floors: int) -> int:
 	return maxi(b - a, 0) * CLIMB_SEND
 
 
-## 대전 용암 속도 (px/초) — 혼자 하는 무한의 계단 곡선을 max(층수, 판 시간 × TIME_FLOORS) 로 읽는다.
-static func lava_speed(floors: int, clock: float) -> float:
-	var f := maxi(floors, int(clock * TIME_FLOORS))
+## 대전 용암 속도 (px/초) — 혼자 하는 무한의 계단 곡선을 max(층수, 판 시간 × TIME_FLOORS) + head 로 읽는다.
+static func lava_speed(floors: int, clock: float, head := 0) -> float:
+	var f := maxi(floors, int(clock * TIME_FLOORS)) + head
 	return EscapeBoard.lava_curve_speed(EscapeBoard.LAVA_CURVE_M, f) * LAVA_RATE
+
+
+## --- 판 난이도 앞당김 (2026-12-10 원더 "4인 유저들의 평균 점수를 기준으로 게임 난이도가 자동 조절") ---
+## 판 참가자(사람·AI 모두, 대전·협동 같은 식)의 평균 트로피가 높을수록 판이 이미 몇 층 오른 것처럼 출발한다.
+## 앞당긴 층(head)만큼 용암·폭탄·방해 요소(가시·번개·불덩이) 곡선을 더 높은 층으로 읽고, 판 시간 곡선(블록 간격·
+## 방해 막대 빈 칸)은 head × HEAD_SEC 초 지난 것처럼 읽는다. 화면 층수·기록·트로피 계산은 그대로.
+## 값은 Claude 제안값 — docs/systems/match_difficulty.md.
+const HEAD_FROM := 1000.0  # 이 평균 이하는 앞당김 없음 (첫 트로피 TROPHY_START)
+const HEAD_PER := 60.0  # 평균이 이만큼 오를 때마다 1층
+const HEAD_MAX := 25  # 최대 앞당김 (평균 2500)
+const HEAD_SEC := EscapeBoard.DIFF_HEAD_SEC  # 앞당긴 1층 = 판 시간 5초
+
+
+## 판 참가자 평균 트로피. players = setup 의 players ([{"trophy"...}]); 트로피가 없는 자리는 fallback.
+static func avg_trophy(players: Array, fallback := float(TROPHY_START)) -> float:
+	if players.is_empty():
+		return fallback
+	var sum := 0.0
+	for p: Dictionary in players:
+		sum += float(p.get("trophy", fallback))
+	return sum / float(players.size())
+
+
+## 평균 트로피 → 앞당길 층 수 (1000 이하 0 · 1240 4 · 1600 10 · 2000 17 · 2400 23 · 2500↑ 25).
+static func head_floors(avg: float) -> int:
+	return clampi(int(round((avg - HEAD_FROM) / HEAD_PER)), 0, HEAD_MAX)
+
+
+## 앞당긴 층 → 판 시간 (초).
+static func head_time(head: int) -> float:
+	return float(head) * HEAD_SEC
 
 
 static func tier_index(trophy: int) -> int:

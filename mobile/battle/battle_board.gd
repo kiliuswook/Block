@@ -157,7 +157,7 @@ func _pay_climb() -> void:
 
 ## 용암 속도 — 혼자 하는 무한의 계단 곡선을 max(층수, 판 시간 × TIME_FLOORS) 로 (battle.md 1절).
 func _lava_speed() -> float:
-	return Rules.lava_speed(best_height, match_t)
+	return Rules.lava_speed(best_height, match_t, diff_head)
 
 
 ## 무한 카메라는 그대로, 가로 자리만 대전 배치(cam_x)로.
@@ -387,7 +387,7 @@ func _bar_begin() -> void:
 	var got: Array = take_garbage.call(1) if take_garbage.is_valid() else []
 	if got.is_empty():
 		return
-	var gaps := Rules.bar_gap_cols(Rules.bar_gaps(match_t), _gap_rng)
+	var gaps := Rules.bar_gap_cols(Rules.bar_gaps(match_t + Rules.head_time(diff_head)), _gap_rng)
 	bar = {"y": _bar_top_row(), "s": BAR_WARN_S, "t": 0.0, "v": 0.0, "gaps": gaps, "holes": gaps.duplicate()}
 	garbage_got += 1
 	Sfx.play("error", 0.7)
