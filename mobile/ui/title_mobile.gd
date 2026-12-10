@@ -60,6 +60,7 @@ const BATTLE_STORE := preload("res://mobile/battle/trophy_store.gd")
 const INTRO_VIDEO := preload("res://mobile/ui/intro_video.gd")
 const DevRun := preload("res://platform/dev_run.gd")
 const TOP_H := 176.0  # 위 고정 바 높이 (안전 여백 아래) — Lv 카드(40~158) + 18
+const TOP_ROW2_AIR := 16.0  # 아랫줄 재화 알약 아랫변 ↔ 위 바 아랫변 (2026-12-10)
 const LOBBY_DROP := 2.0  # 페이지 본문이 위 바 바로 아래(PAGE_HEAD_H + 이 값)에서 시작
 const BAR_BLUE := Color("2f86bd")
 const BAR_BLUE_DEEP := Color("256f9f")
@@ -359,7 +360,10 @@ func _portrait() -> bool:
 
 ## 위 고정 바가 끝나는 y (페이지 본문은 이 아래).
 func _lobby_top() -> float:
-	return sa.x + TOP_H
+	var t := sa.x + TOP_H
+	if _user_hud != null and _user_hud.row2_bottom() > 0.0:
+		t = maxf(t, _user_hud.row2_bottom() + TOP_ROW2_AIR)  # 아랫줄 코인·캔 알약까지 바 안에
+	return t
 
 
 ## 아래 탭 바가 시작하는 y.
@@ -388,7 +392,7 @@ func _bar_cut() -> float:
 func _page_drop() -> float:
 	if _lobby and not _core_drop:
 		# 캐릭터·뽑기 본문은 갈래 줄(캐릭터 | 캐릭터 뽑기) 아래에서 시작한다
-		return sa.x + LOBBY_DROP + (SUB_DROP_GACHA if _gacha_building else SUB_DROP_CHARS)
+		return sa.x + LOBBY_DROP + (SUB_DROP_GACHA if _gacha_building else SUB_DROP_CHARS) 				+ _lobby_top() - sa.x - TOP_H  # 위 바가 아랫줄 재화 알약만큼 길어진 몫
 	return super()
 
 
@@ -615,6 +619,14 @@ func _refresh_rank_list() -> void:
 			{"mode": tr("MODE_CLASSIC" if _rank_mode == "classic" else "MODE_ENDLESS")})
 	head.clip_text = true
 	_rank_board.show_board(_rank_mode, _rank_weekly)
+
+
+## 톱니 자리를 HUD 를 지을 때 바로 비워 둔다 — 재화 알약이 아랫줄로 가는지가 정해져야 위 바 높이(_lobby_top)가
+## 캐릭터 페이지를 짓기 전에 맞는다 (2026-12-10).
+func _build_user_hud() -> void:
+	super()
+	_user_hud.row2_top = sa.x + 40.0 + (118.0 - GEAR_SIZE) / 2.0 - 3.0 + GEAR_SIZE + 10.0  # 톱니 아래 10
+	_user_hud.reserve_right = GEAR_SIZE + 14.0
 
 
 ## 위 바 톱니(설정) + 대전 탭 왼쪽 위 업적 알약.

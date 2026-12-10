@@ -27,7 +27,7 @@ const HERO := 190.0
 const ICON := 84.0  # 설명·보상 아이콘 버튼
 const START_H := 116.0
 ## 세로 배치 (2026-12-09 원더 "UI 간격이 맞지 않는다" — docs/art/ui_spacing.md): 카드 사이 = 아래 테 + AIR + 위 테
-## (UiKit.card_rim()), 줄 첫 카드 위·옆도 테만큼 비운다. [순위]는 트로피 카드 오른쪽 위(2026-12-10).
+## (UiKit.card_rim()), 줄 첫 카드 위·옆도 테만큼 비운다. [순위]는 업적 알약과 같은 줄(화면 좌표, 줄이지 않음).
 const AIR := 28.0  # 카드 테 바깥끼리 틈
 const ROW_H := 72.0  # 위 줄(업적 알약 · 순위) 높이 — title_mobile 의 알약과 같다
 const RANK_W := 240.0
@@ -177,10 +177,10 @@ func _place() -> void:
 	_lay()
 	if _wide():
 		_put(rank_btn, RANK_BTN, 28)
-	else:
-		# 트로피 카드 오른쪽 위 (2026-12-10 원더 아이폰 화면: 업적 알약 줄 오른쪽은 로비 UI 1.2배 뒤로
-		# 두 줄로 내려온 코인·캔 알약 자리라 [순위]가 그 밑에 가려 노란 아랫단만 비쳤다)
-		_put(rank_btn, Rect2(W - 40.0 - RANK_W, trophy_y + 28.0, RANK_W, ROW_H), 28)
+	else:  # 업적 알약과 같은 줄, 오른쪽 끝을 알약 왼쪽 끝(52)과 같게 (코인·캔 알약은 2026-12-10부터 위 바 안)
+		rank_btn.position = Vector2(view.x - 52.0 - RANK_W, top)
+		rank_btn.size = Vector2(RANK_W, ROW_H)
+		rank_btn.add_theme_font_size_override("font_size", 28)
 	for i in MODES.size():
 		var m := mode_rect(i)
 		_put(start_btns[i], Rect2(m.position.x + 24.0, m.end.y - START_H - 26.0, m.size.x - 48.0, START_H), 44)

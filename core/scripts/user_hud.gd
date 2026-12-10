@@ -51,6 +51,20 @@ var header := "menu":
 		header = v
 		_layout()
 ## 세로 타이틀 메뉴: 오른쪽 끝에 설정 톱니가 서서, 재화 알약은 이만큼 왼쪽에서 끝난다.
+var _row2 := false  # 지갑이 Lv 카드 아랫줄로 내려갔다
+## 세로 로비: 아랫줄 지갑의 윗변(뷰포트 y). 0 이하면 Lv 카드 아래. title_mobile 이 톱니 바로 아래로 준다 —
+## 지갑은 Lv 카드 오른쪽에 서므로 카드 아랫변까지 내려갈 필요가 없다(위 바가 그만큼 덜 길어진다).
+var row2_top := 0.0
+
+
+## 세로 로비: 아랫줄로 내려간 지갑 알약의 아랫변(뷰포트 y). 한 줄이면 0 — 위 바가 이만큼 내려와 알약을 품는다
+## (2026-12-10 원더 "상단 재화 ui 위치 조절": 바 밖으로 삐져나와 상점 카드·업적 알약 줄과 겹쳤다).
+func row2_bottom() -> float:
+	if not _row2 or not _wallet.visible:
+		return 0.0
+	return _wallet.position.y + PILL_H
+
+
 var reserve_right := 0.0:
 	set(v):
 		reserve_right = v
@@ -225,10 +239,13 @@ func _layout() -> void:
 				_card_hit.size = _card.size
 				_gear.position = Vector2(w - 16.0 - 38.0, 16.0)
 		var one_row := _wallet.position.x >= _card.position.x + w + 12.0
+		_row2 = not one_row and header == "menu" and _placed == Vector2.INF
 		if not one_row:
 			_wallet.position = Vector2(vp.x - MARGIN.x + 28.0 - pw, top + CARD.y + 10.0)
 			if header == "menu" and reserve_right > 0.0:
 				_wallet.position.y += 6.0  # 톱니 두께 아래로
+			if header == "menu" and row2_top > 0.0 and _wallet.position.x >= _card.position.x + w + 12.0:
+				_wallet.position.y = row2_top
 		if header == "page" and not one_row:
 			# 같은 줄 오른쪽 끝에 `뒤로가기`가 선다 — 그 왼쪽에서 멈춘다(덮으면 못 누른다).
 			_wallet.position.x = maxf(8.0, vp.x - MARGIN.x - BACK_W - 12.0 - pw)
