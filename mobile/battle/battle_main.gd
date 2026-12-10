@@ -101,6 +101,7 @@ func _layout_portrait() -> void:
 	board.simple = true
 	board.no_float = true
 	board.weapons = true  # 대전에서도 무기 스킬 (2026-12-09 원더) — 부순 칸은 격자 바뀜으로 상대 거울에 간다, docs/systems/weapons.md 6절
+	board.kind_hits = true  # 사망 판정 봐주기 — 살짝 걸친 깔림·폭탄은 산다 (docs/systems/kind_hits.md)
 	board.air_moves = true  # 벽 붙기·벽 점프·이단 점프 — 휴대폰 판과 같다 (docs/systems/air_moves.md)
 	board.no_spin = GameState.no_spin_rules  # 회전·내리기 없음 — 휴대폰 판과 같다 (docs/systems/no_spin.md)
 	super()

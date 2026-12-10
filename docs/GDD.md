@@ -732,6 +732,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 조작 버튼 배치 (위치·크기 편집) | [`systems/touch_layout.md`](systems/touch_layout.md) | 작성 |
 | 회전·내리기 없음 · 블록 조작 없음 (무작위 자리·방향, 2026-12-09) | [`systems/no_spin.md`](systems/no_spin.md) | 작성 |
 | 블록 아웃 — 새 블록이 내려올 자리가 없으면 즉시 끝 (대전·협동, 2026-12-10) | [`systems/topout.md`](systems/topout.md) | 작성 |
+| 사망 판정 봐주기 — 살짝 걸친 블록 깔림·폭탄은 산다 (대전·협동, 2026-12-10) | [`systems/kind_hits.md`](systems/kind_hits.md) | 작성 |
 | 앉은 블록 고정 — 바닥에 닿은 블록은 아래가 부서져도 안 내려옴 (대전·협동, 2026-12-10) | [`systems/pin_landed.md`](systems/pin_landed.md) | 작성 |
 | 턴 규칙 (모바일 기본: 블록 차례 → 냥이 차례) | [`systems/turn_rules.md`](systems/turn_rules.md) | 작성 |
 | 두 모드 공통 적용 지침 (스테이지 ↔ 무한, 시스템·연출은 기본 둘 다) | [`systems/mode_parity.md`](systems/mode_parity.md) | 작성 |

@@ -666,7 +666,9 @@ func _bomb_step(delta: float) -> void:
 				_grid.erase(c + Vector2i(dx, dy))
 		# 3×3 안에 냥이가 있으면 즉사 (2026-12-09 원더 "폭탄이 터지면 즉시 사망처리") — 사람처럼 3초 동안 비키는 것은
 		# 실력 확률로 흉내 낸다.
-		if absf(_cx - (c.x + 0.5)) < 1.5 + HALF and absf(_cy - (c.y + 0.5)) < 1.5 + HALF and _rng.randf() < _haz_hit():
+		# 사람 판처럼 몸 가장자리(KIND_BOMB)만 걸치면 산다 (2026-12-10 사망 판정 봐주기).
+		var reach := 1.5 + HALF - EscapeBoard.KIND_BOMB / EscapeBoard.CELL
+		if absf(_cx - (c.x + 0.5)) < reach and absf(_cy - (c.y + 0.5)) < reach and _rng.randf() < _haz_hit():
 			hit = true
 	_send_grid()
 	if hit:

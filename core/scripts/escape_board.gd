@@ -79,6 +79,11 @@ const FALL_INTERVAL_BASE := 0.26
 const FALL_INTERVAL_MIN := 0.1
 const LINE_SCORES := [0, 100, 300, 500, 800]
 const CRUSH_MARGIN := 6.0
+## 사망 판정 봐주기 (2026-12-10 원더 "사망 판정을 너프 — 폭탄이 터지거나 블록에 깔리는 경우 살짝 걸쳤을 때는
+## 봐주도록", docs/systems/kind_hits.md). 모바일 규칙 판(kind_hits)만. 냥이 몸 50px 의 가장자리 이만큼은
+## 걸쳐도 죽지 않는다 — 몸 안쪽(가운데 18px·22px 네모)에 닿아야 죽는다. 값은 제안값.
+const KIND_CRUSH := 16.0  # 블록·방해 칸에 깔림 — 밀어낼 곳이 없어도 이만큼 덜 겹쳤으면 산다
+const KIND_BOMB := 14.0  # 폭탄 3×3 — 예전엔 한 픽셀만 걸쳐도 즉사
 const SOFT_DROP_FACTOR := 4.0
 const DROP_DOUBLE_TAP := 0.3
 const BREAK_SCORE := 20
@@ -274,6 +279,8 @@ var no_float := false
 ## 냥이 공중 동작 (2026-12-09 원더, docs/systems/air_moves.md): 벽 붙기 · 반대편 벽 점프(같은 벽은
 ## 착지 전 한 번) · 공중 이단 점프. 모바일 규칙 판(세로·Play PC·대전)에서 main.gd가 켠다 — PC는 예전 그대로.
 var air_moves := false
+## 사망 판정 봐주기 (KIND_CRUSH·KIND_BOMB) — 모바일 규칙 판(세로·Play PC·대전·협동)에서 main.gd가 켠다. PC는 예전 그대로.
+var kind_hits := false
 ## 앉은 블록 고정 (2026-12-10 원더 "이미 바닥에 닿은 블록들은 아래 블록이 부셔져도 내려오지 않게"):
 ## 한 번 바닥·쌓인 블록에 닿아 앉은 블록은 아래 칸이 무기·폭탄·번개·줄 지우기로 사라져도 그 자리에 떠 있다 —
 ## `_unsupported_cells()`가 늘 비고, 앉은(LANDED) 덩어리도 다시 떨어지지 않는다(대시로 밀려 난 것만 떨어진다).
@@ -1791,8 +1798,24 @@ func _resolve_overlap_cells(piece_cells: Array) -> bool:
 			player.velocity.y = maxf(player.velocity.y, CELL / _fall_interval())
 			player.on_floor = false
 		return false
+	if kind_hits and not _deep_overlap(overlapping, full):
+		return false  # 살짝 걸쳤다 — 봐준다. 깊이 파고들면(머리 위로 내려오는 블록) 그때 깔린다
 	_kill_player()
 	return true
+
+
+## 겹친 칸이 냥이 몸 안쪽(가장자리 KIND_CRUSH 를 뺀 네모)까지 들어왔나.
+func _deep_overlap(rects: Array, body: Rect2) -> bool:
+	var core := body.grow(-KIND_CRUSH)
+	for r: Rect2 in rects:
+		if r.intersects(core):
+			return true
+	return false
+
+
+## 깔림 판정에 쓰는 몸 여백 — 봐주기 판은 KIND_CRUSH (대전 방해 칸 등이 쓴다).
+func crush_margin() -> float:
+	return KIND_CRUSH if kind_hits else CRUSH_MARGIN
 
 
 func _lock_piece() -> void:
@@ -2280,8 +2303,8 @@ func _bomb_explode(c: Vector2i) -> void:
 	var area := Rect2(Vector2(c - Vector2i(1, 1)) * CELL, Vector2(3.0, 3.0) * CELL)
 	if BOMB_CAT == "kill":
 		for p: Player in hazard_targets():
-			if area.intersects(p.rect()):
-				hazard_kill(p, "bomb")
+			if area.intersects(p.rect().grow(-KIND_BOMB if kind_hits else 0.0)):
+				hazard_kill(p, "bomb")  # 봐주기 판은 몸 가장자리만 걸치면 산다
 		if not playing:
 			_bomb_rec()
 			return
@@ -3026,6 +3049,8 @@ func _settle_grid() -> int:
 func _free_player_from_grid() -> bool:
 	if _shove_player_out_of_grid():
 		return true
+	if kind_hits and not rect_hits_solid(player.rect().grow(-KIND_CRUSH)):
+		return true  # 몸 가장자리만 박혔다 — 봐준다 (사망 판정 봐주기)
 	_kill_player()
 	return false
 

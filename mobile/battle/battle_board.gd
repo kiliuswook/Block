@@ -338,7 +338,7 @@ func _ride_rect(r: Dictionary) -> Rect2:
 func _ride_hits_cat() -> bool:
 	if player == null or not player.alive:
 		return false
-	var pr := player.rect().grow(-CRUSH_MARGIN)
+	var pr := player.rect().grow(-crush_margin())  # 봐주기: 몸 가장자리만 걸치면 산다
 	for r: Dictionary in ride:
 		if pr.intersects(_ride_rect(r)):
 			return true
@@ -408,7 +408,7 @@ func _bar_top_row() -> float:
 func _bar_hits_cat(landed: Array) -> bool:
 	if player == null or not player.alive:
 		return false
-	var r := player.rect().grow(-CRUSH_MARGIN)
+	var r := player.rect().grow(-crush_margin())  # 봐주기: 몸 가장자리만 걸치면 산다
 	var stop := {}
 	for c: Vector2i in landed:
 		stop[c.x] = c.y
