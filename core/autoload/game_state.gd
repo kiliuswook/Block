@@ -865,46 +865,67 @@ func package_grade(kind: String, id: String) -> Array:
 	return [weapon_level(id), _WPN.LV_MAX]
 
 
-## 지금 사면 오를 단계 (더 살 수 없으면 -1).
-func package_next_grade(kind: String) -> int:
+## 그 대상의 지금 카드 수와 최대 단계까지 필요한 카드 수 [지금, 최대] (냥이·장비 모두 최대 151).
+func package_cards(kind: String, id: String) -> Array:
+	if kind == _PKG.KIND_CAT:
+		return [cat_copies(id), copies_max()]
+	return [int(weapon_copies.get(id, 0)), _WPN.copies_max()]
+
+
+## 카드 count 장일 때의 단계.
+func _package_grade_at(kind: String, count: int) -> int:
+	if kind == _PKG.KIND_GEAR:
+		return _WPN.level_of(count)
+	var grade := 0
+	for need in GRADE_COPIES:
+		if count < need:
+			break
+		count -= need
+		grade += 1
+	return grade
+
+
+## 지금 사면 받는 카드 장수 (최대 단계를 넘는 몫은 빼고). 더 살 수 없으면 -1.
+func package_next_cards(kind: String) -> int:
 	var id := package_item(kind)
-	var g := package_grade(kind, id)
+	var c := package_cards(kind, id)
 	var n := package_buys(id)
-	if n >= _PKG.BUY_MAX or int(g[0]) >= int(g[1]):
+	if n >= _PKG.BUY_MAX or int(c[0]) >= int(c[1]):
 		return -1
-	return _PKG.target_grade(n + 1, int(g[0]), int(g[1]))
+	return mini(_PKG.cards_at(n + 1), int(c[1]) - int(c[0]))
 
 
-## 결제가 확정된 패키지 하나를 준다 — 이번 주 대상을 한 단계(1번째는 획득+2단계) 올린다.
-## 반환 {"id", "grade", "fresh"} (줄 것이 없으면 빈 사전 — 그래도 덤 재화는 Bm 이 준다).
+## 지금 사면 카드를 받은 뒤의 단계 (더 살 수 없으면 -1). 이미 모은 카드에 따라 달라진다.
+func package_next_grade(kind: String) -> int:
+	var give := package_next_cards(kind)
+	if give < 0:
+		return -1
+	return _package_grade_at(kind, int(package_cards(kind, package_item(kind))[0]) + give)
+
+
+## 결제가 확정된 패키지 하나를 준다 — 이번 주 대상 카드를 1번째 11장 · 2번째 40장 · 3번째 100장.
+## 반환 {"id", "cards", "grade", "fresh"} (줄 것이 없으면 빈 사전 — 그래도 덤 재화는 Bm 이 준다).
 func grant_package(kind: String) -> Dictionary:
 	var id := package_item(kind)
-	var to := package_next_grade(kind)
-	if to < 0:
+	var give := package_next_cards(kind)
+	if give < 0:
 		return {}
 	var fresh := int(package_grade(kind, id)[0]) == 0
 	pkg_buys[id] = package_buys(id) + 1
-	_set_package_grade(kind, id, to)
+	if kind == _PKG.KIND_CAT:
+		copies[id] = maxi(0, int(copies.get(id, 0))) + give
+	else:
+		weapon_copies[id] = int(weapon_copies.get(id, 0)) + give
 	if kind == _PKG.KIND_GEAR and fresh and equipped_weapon() == "":
 		weapon_equipped = id
 	save_game()
 	if kind == _PKG.KIND_CAT:
 		EventBus.cat_collected.emit(id, cat_copies(id))
-	return {"id": id, "grade": to, "fresh": fresh}
+	return {"id": id, "cards": give, "grade": int(package_grade(kind, id)[0]), "fresh": fresh}
 
 
-## 대상을 적어도 grade 단계로 (모은 수를 그 단계 첫머리까지 채운다, 이미 높으면 그대로).
-func _set_package_grade(kind: String, id: String, grade: int) -> void:
-	if kind == _PKG.KIND_CAT:
-		copies[id] = maxi(int(copies.get(id, 0)), copies_for(id, grade))
-		return
-	var need := 0
-	for i in clampi(grade, 0, _WPN.LV_MAX):
-		need += _WPN.LV_COPIES[i]
-	weapon_copies[id] = maxi(int(weapon_copies.get(id, 0)), need)
-
-
-## 산 횟수만큼의 단계를 다시 맞춘다 — 게임 초기화 뒤·세이브를 읽은 뒤 (산 것은 사라지지 않는다).
+## 산 횟수만큼의 카드를 다시 맞춘다 — 게임 초기화 뒤·세이브를 읽은 뒤 (산 것은 사라지지 않는다).
+## 적어도 산 카드 합계(11·51·151장)는 갖고 있게 한다(이미 많으면 그대로).
 func apply_package_grades() -> void:
 	for id in pkg_buys:
 		var n := package_buys(str(id))
@@ -913,7 +934,11 @@ func apply_package_grades() -> void:
 		var kind := _PKG.KIND_GEAR if str(id) in _PKG.GEARS else _PKG.KIND_CAT
 		if kind == _PKG.KIND_CAT and not has_cat(str(id)):
 			continue
-		_set_package_grade(kind, str(id), mini(n + 1, int(package_grade(kind, str(id))[1])))
+		var want := _PKG.cards_total(n)
+		if kind == _PKG.KIND_CAT:
+			copies[id] = maxi(int(copies.get(id, 0)), want - free_copies(str(id)))
+		else:
+			weapon_copies[id] = maxi(int(weapon_copies.get(id, 0)), want)
 
 
 func weapon_capacity() -> int:

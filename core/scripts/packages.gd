@@ -45,7 +45,21 @@ static func sku_of(kind: String) -> String:
 	return SKU_CAT if kind == KIND_CAT else SKU_GEAR
 
 
-## 산 횟수 n(1~3)째에 도달하는 단계 — 1번째 2단계, 2번째 3단계, 3번째 4단계(최대).
-## 이미 그 단계 이상이면 지금 단계 + 1 (뽑기로 먼저 모아 둔 장비도 살 때마다 한 단계는 오른다).
-static func target_grade(buys_after: int, now_grade: int, top: int) -> int:
-	return mini(maxi(buys_after + 1, now_grade + 1), top)
+## 한 번 살 때 주는 카드 장수 — 1번째 11장, 2번째 40장, 3번째 100장 (2026-12-10 밤 원더 "카드를 몇 장 주는지
+## 표시, 이미 모은 카드가 있을 수 있으니 단순히 2단계라고 하면 안 된다"). 합 151장 = 0장에서 최대 단계에 필요한 수
+## (냥이 GRADE_COPIES·장비 LV_COPIES 모두 1·10·40·100) — 그래서 3번 사면 늘 최대 단계가 된다.
+## 이미 모은 카드가 있으면 그만큼 일찍 최대에 닿고, 최대를 넘는 카드는 주지 않는다.
+const CARDS: Array[int] = [11, 40, 100]
+
+
+## 산 횟수 n(1~3)째에 주는 카드 장수.
+static func cards_at(buys_after: int) -> int:
+	return CARDS[clampi(buys_after, 1, CARDS.size()) - 1]
+
+
+## 처음 n번 산 카드 합계 (게임 초기화 뒤 되돌려 줄 몫).
+static func cards_total(buys: int) -> int:
+	var t := 0
+	for i in clampi(buys, 0, CARDS.size()):
+		t += CARDS[i]
+	return t

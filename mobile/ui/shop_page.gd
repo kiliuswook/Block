@@ -448,13 +448,11 @@ func _build_package(r: Rect2, kind: String) -> void:
 					UiKit.PURPLE_DEEP, true, 12.0)
 		# 대상 이름 · 오를 단계 · 덤
 		UiKit.text(ci, name_of.call(id), Vector2(w / 2.0, 308.0), 30, UiKit.TEXT, true, 1, w - 28.0)
+		# 카드 몇 장을 주는지 + 받은 뒤 실제 단계 (이미 모은 카드에 따라 다르다 — 2026-12-10 밤 원더)
 		var gain := tr("PKG_DONE")
 		if to > 0:
-			var first := int(g[0]) == 0
-			if cat:
-				gain = tr("PKG_GET_GRADE" if first else "PKG_TO_GRADE").format({"g": to})
-			else:
-				gain = tr("PKG_GET_LV" if first else "PKG_TO_LV").format({"g": to})
+			var give := GameState.package_next_cards(kind)
+			gain = tr("PKG_CARDS_UP" if to > int(g[0]) else "PKG_CARDS").format({"n": give, "g": to})
 		UiKit.text(ci, gain, Vector2(w / 2.0, 346.0), 24, UiKit.PURPLE_DEEP if to > 0 else UiKit.GOLD_DEEP,
 				true, 1, w - 28.0)
 		var bonus := tr("PKG_BONUS_CANS").format({"n": int(p.cans)}) if int(p.cans) > 0 				else tr("PKG_BONUS_GOLD").format({"n": UiKit.commas(int(p.get("gold", 0)))})
@@ -501,9 +499,11 @@ func _on_buy(sku: String) -> void:
 		return
 	var id := str(got.id)
 	if kind == Packages.KIND_CAT:
-		_say(tr("PKG_GOT_CAT").format({"name": tr(str(GameState.get_cat(id).name)), "g": int(got.grade)}))
+		_say(tr("PKG_GOT_CAT").format({"name": tr(str(GameState.get_cat(id).name)), "n": int(got.cards),
+				"g": int(got.grade)}))
 	else:
-		_say(tr("PKG_GOT_GEAR").format({"name": tr(str(Weapons.NAME_KEY[id])), "g": int(got.grade)}))
+		_say(tr("PKG_GOT_GEAR").format({"name": tr(str(Weapons.NAME_KEY[id])), "n": int(got.cards),
+				"g": int(got.grade)}))
 
 
 ## 상점은 본문을 _k 배로 줄여 그리므로, 줄어든 뒤에도 화면에서 CARD_GAP 이상이 되게 짓는 틈을 늘린다

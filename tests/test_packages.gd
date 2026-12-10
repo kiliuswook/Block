@@ -82,10 +82,14 @@ func _test_buy(kind: String) -> void:
 	_check(int(GameState.package_grade(kind, id)[0]) == 0, "%s: starts locked" % kind)
 	var grades: Array = []
 	for i in Packages.BUY_MAX:
+		# 0장에서 사면 11·40·100장 → 2·3·4단계
+		_check(GameState.package_next_cards(kind) == Packages.CARDS[i], "%s: buy %d gives %d cards" % [kind, i + 1, Packages.CARDS[i]])
 		_check(GameState.package_next_grade(kind) == i + 2, "%s: buy %d → grade %d" % [kind, i + 1, i + 2])
 		var got := GameState.grant_package(kind)
 		grades.append(int(GameState.package_grade(kind, id)[0]))
-		_check(int(got.get("grade", 0)) == i + 2 and bool(got.get("fresh", false)) == (i == 0), "%s: grant %d" % [kind, i + 1])
+		_check(int(got.get("cards", 0)) == Packages.CARDS[i] and int(got.get("grade", 0)) == i + 2
+				and bool(got.get("fresh", false)) == (i == 0), "%s: grant %d" % [kind, i + 1])
+		_check(int(GameState.package_cards(kind, id)[0]) == Packages.cards_total(i + 1), "%s: cards after %d" % [kind, i + 1])
 	_check(grades == [2, 3, top] and top == 4, "%s: 3 buys = max grade (%s)" % [kind, grades])
 	_check(GameState.package_next_grade(kind) == -1 and GameState.grant_package(kind).is_empty()
 			and GameState.package_buys(id) == Packages.BUY_MAX, "%s: no 4th buy" % kind)
@@ -104,16 +108,20 @@ func _test_bm() -> void:
 	GameState.pkg_buys = {}
 	GameState.reset_all()
 	var gear := GameState.package_item(Packages.KIND_GEAR)
-	# 뽑기로 먼저 모은 장비(예전 세이브)도 살 때마다 한 단계는 오른다
+	# 뽑기로 먼저 모은 장비: 카드 장수는 그대로 주고, 단계는 모은 카드에 따라 정해진다
 	var lv3 := 0
 	for i in 3:
 		lv3 += Weapons.LV_COPIES[i]
-	GameState.weapon_copies = {gear: lv3}
-	_check(GameState.package_next_grade(Packages.KIND_GEAR) == 4, "pre-owned Lv3 gear: buy → Lv4")
+	GameState.weapon_copies = {gear: lv3}  # 51장 = 3단계 시작
+	_check(GameState.package_next_cards(Packages.KIND_GEAR) == 11 and GameState.package_next_grade(Packages.KIND_GEAR) == 3,
+			"pre-owned 51 cards: buy 1 = 11 cards, still grade 3")
+	GameState.weapon_copies = {gear: 145}
+	_check(GameState.package_next_cards(Packages.KIND_GEAR) == 6 and GameState.package_next_grade(Packages.KIND_GEAR) == 4,
+			"near max: only the missing 6 cards")
 	_check(Bm.PRODUCTS.has(Packages.SKU_CAT) and Bm.PRODUCTS.has(Packages.SKU_GEAR), "bm: products listed")
 	var gold := GameState.gold
 	Bm._grant(Packages.SKU_GEAR)
-	_check(GameState.weapon_level(gear) == 4 and GameState.gold == gold + int(Bm.PRODUCTS[Packages.SKU_GEAR].gold),
+	_check(GameState.weapon_level(gear) == 4 and int(GameState.weapon_copies[gear]) == Weapons.copies_max() and GameState.gold == gold + int(Bm.PRODUCTS[Packages.SKU_GEAR].gold),
 			"bm grant: gear up + gold bonus")
 	var cans := GameState.cans
 	Bm._grant(Packages.SKU_CAT)
