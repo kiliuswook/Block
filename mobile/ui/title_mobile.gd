@@ -625,7 +625,8 @@ func _refresh_rank_list() -> void:
 ## 캐릭터 페이지를 짓기 전에 맞는다 (2026-12-10).
 func _build_user_hud() -> void:
 	super()
-	_user_hud.row2_top = sa.x + 40.0 + (118.0 - GEAR_SIZE) / 2.0 - 3.0 + GEAR_SIZE + 10.0  # 톱니 아래 10
+	if not _rail():
+		return  # 세로 로비: 톱니는 아래 탭 바 오른쪽 끝(2026-12-10) — 위 줄은 Lv 카드 · 재화 알약만
 	_user_hud.reserve_right = GEAR_SIZE + 14.0
 
 
@@ -661,7 +662,7 @@ func _build_corner_buttons() -> void:
 		_settings.open())
 	$UI.add_child(_gear_btn)
 	_menu_nodes.append(_gear_btn)
-	if _user_hud != null:
+	if _user_hud != null and _rail():
 		_user_hud.reserve_right = GEAR_SIZE + 14.0  # 재화 알약이 톱니 왼쪽에서 끝나게
 	_achv_btn = Button.new()
 	_achv_btn.name = "AchvPill"
@@ -805,7 +806,8 @@ func _build_lobby() -> void:
 	_topbar.draw.connect(_draw_topbar)
 	$UI.add_child(_topbar)
 	$UI.move_child(_topbar, _pager.get_index() + 1)
-	_reparent(_gear_btn, _topbar)
+	if _rail():
+		_reparent(_gear_btn, _topbar)
 	# 아래 탭 바
 	_tabs = LOBBY_RAIL.new() if _rail() else LOBBY_TABS.new()
 	_tabs.name = "TabBar"
@@ -824,6 +826,11 @@ func _build_lobby() -> void:
 	else:
 		_tabs.position = Vector2(0.0, _lobby_bottom())
 		_tabs.size = Vector2(vw, LOBBY_TABS.BAR_H + sa.y)
+		# 설정 톱니 = 아래 탭 바 오른쪽 끝 (2026-12-10 원더 "설정은 하단탭 오른쪽 끝으로 이동해줘") — 넘기는 페이지가 아니라 누르면 설정이 열린다
+		_tabs.end_w = GEAR_SIZE + 24.0
+		_reparent(_gear_btn, _tabs)
+		_gear_btn.position = Vector2(vw - _tabs.end_w + (_tabs.end_w - GEAR_SIZE) / 2.0 - 6.0,
+				(LOBBY_TABS.BAR_H - GEAR_SIZE) / 2.0)
 	_tabs.tab_pressed.connect(func(i: int) -> void: _lobby_goto(i))
 	Bm.changed.connect(_tabs.queue_redraw)
 	for n: Control in [_pager, _topbar, _tabs]:

@@ -28,6 +28,7 @@ var at := 2.0  # 강조 위치 (페이지 단위, 소수 = 넘기는 중)
 var badge: Callable = func(_kind: String) -> bool: return false
 var draw_icon: Callable
 var bottom_inset := 0.0
+var end_w := 0.0  # 오른쪽 끝에 비워 두는 폭 — 설정 톱니 자리 (title_mobile 이 버튼을 앉힌다, 2026-12-10)
 
 var _down := -1
 
@@ -45,9 +46,10 @@ func tab_rect(i: int) -> Rect2:
 		ws.append(w)
 		total += w
 	var x := 0.0
+	var span := size.x - end_w
 	for k in i:
-		x += ws[k] / total * size.x
-	return Rect2(x, 0.0, ws[i] / total * size.x, BAR_H)
+		x += ws[k] / total * span
+	return Rect2(x, 0.0, ws[i] / total * span, BAR_H)
 
 
 func _gui_input(event: InputEvent) -> void:

@@ -32,6 +32,9 @@ const PILL_H := 88.0  # 블록 스킨 알약 — 안쪽 여백(PILL_PAD)을 두�
 const PILL_PAD := Vector2(10.0, 5.0)
 const PILL_PAD_TOP := 10.0  # 위만 더 (2026-12-06 원더 "위쪽 여백 더") — 아이콘·[+]·숫자 칸이 면 아래쪽으로 내려앉는다
 const PILL_GAP := 8.0
+## 재화 알약 [+] — 2026-12-10 원더 "재화의 + 버튼 제거해서 공간확보": 꺼 둔다(누르던 자리 = 상점은 아래 탭으로 간다).
+## 켜면 예전처럼 알약 오른쪽 끝에 [+] 가 서고 plus_pressed 를 보낸다.
+const SHOW_PLUS := false
 const LAYER := 5  # UI(1)·터치(2)·팝업(3)보다 위
 
 ## 세로 화면 인게임처럼 좌상단이 이미 쓰이는 화면은 오른쪽으로 붙인다.
@@ -259,6 +262,8 @@ func _layout() -> void:
 	_plus_gold.position = ps.position
 	_plus_can.size = ps.size
 	_plus_can.position = ps.position + Vector2(pw - gw, 0.0)
+	_plus_gold.visible = SHOW_PLUS
+	_plus_can.visible = SHOW_PLUS
 	_card.queue_redraw()
 	_wallet.queue_redraw()
 
@@ -295,7 +300,7 @@ func _icon_rect(r: Rect2, icon: String) -> Rect2:
 
 ## 알약 하나의 폭: 7 + 아이콘 60 + 8 + 숫자 + 8 + [+] 56 + 7 (블록 스킨은 양옆 여백만큼 더).
 func _pill_w(num: String) -> float:
-	var w := 7.0 + 60.0 + 8.0 + UiKit.text_width(num, 28, true) + 8.0 + 56.0 + 7.0
+	var w := 7.0 + 60.0 + 8.0 + UiKit.text_width(num, 28, true) + 8.0 + (56.0 if SHOW_PLUS else 6.0) + 7.0
 	return w + (PILL_PAD.x * 2.0 + 8.0 if _block() else 0.0)
 
 
