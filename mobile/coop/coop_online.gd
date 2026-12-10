@@ -497,7 +497,10 @@ func _haz_apply(hz: Dictionary) -> void:
 	h.spike_life.clear()
 	var sl: Array = hz.get("sl", [])
 	for j in range(0, sl.size() - 2, 3):
-		h.spike_life[Vector2i(int(sl[j]), int(sl[j + 1]))] = float(sl[j + 2]) / 1000.0
+		var c := Vector2i(int(sl[j]), int(sl[j + 1]))
+		h.spike_life[c] = float(sl[j + 2]) / 1000.0
+		if board.grid.has(c):
+			board.grid[c] = h.SPIKE  # 판 흐름은 가시 칸을 방해 블록(G)으로 접어 보낸다 — 가시로 되돌린다
 	h.queue_redraw()
 
 

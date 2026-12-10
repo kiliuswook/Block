@@ -16,6 +16,7 @@ const SPIKE := "S"
 const SPIKE_FIRST_FLOOR := 15
 const SPIKE_CURVE := [[15, 22.0], [60, 16.0], [120, 11.0], [200, 8.0]]
 const SPIKE_WARN := 1.0
+const SPIKE_HANG := 1.5  # 예고 동안 매달린 자리 — 화면 맨 위에서 칸 수 (2026-12-10)
 const SPIKE_FALL := 7.0  # 칸/초
 const SPIKE_LIFE := 8.0  # 앉은 뒤 이만큼 지나면 부서진다 (초)
 const SPIKE_MAX := 2
@@ -160,7 +161,7 @@ func _spawn_spike() -> bool:
 			cols.append(x)
 	if cols.is_empty():
 		return false
-	spike_drops.append([int(cols[randi() % cols.size()]), board._view_top_y() - board.CELL, SPIKE_WARN])
+	spike_drops.append([int(cols[randi() % cols.size()]), _spike_hang_y(), SPIKE_WARN])
 	counts.spike += 1
 	Sfx.play("fuse", 0.6)
 	return true
@@ -172,9 +173,17 @@ func _step_spikes(delta: float) -> void:
 	while i < spike_drops.size():
 		var e: Array = spike_drops[i]
 		if float(e[2]) > 0.0:
+			# 예고 동안 가시 블록 자체가 화면 맨 위 그 열에 매달려 있다가 그 자리에서 떨어진다
+			# (2026-12-10 원더 "갑자기 바뀌니깐 대응을 못하겠어 — 생성부터 가시 상태로 내려오도록":
+			# 예전엔 예고 그림이 화면 안쪽에서 깜빡이다 사라지고 화면 밖 위에서 새로 떨어졌다)
 			e[2] = maxf(float(e[2]) - delta, 0.0)
-			if float(e[2]) <= 0.0:
-				e[1] = board._view_top_y() - cell
+			e[1] = _spike_hang_y()
+			var hr := Rect2(Vector2(float(e[0]) * cell, float(e[1])), Vector2(cell, cell))
+			for p: Player in board.hazard_targets():
+				if hr.grow(-cell * 0.12).intersects(p.rect()):
+					board.hazard_kill(p, "spike")  # 매달린 가시도 닿으면 즉사 (떨어지는 것과 같다)
+			if not board.playing:
+				return
 			i += 1
 			continue
 		var x := int(e[0])
@@ -377,9 +386,10 @@ func _draw() -> void:
 			var bottom := minf(vb, float(_top_row(int(e[0]))) * cell)
 			draw_rect(Rect2(Vector2(x, vt), Vector2(cell, maxf(bottom - vt, cell))), Color(0.75, 0.35, 1.0, 0.10 + 0.14 * blink))
 			draw_rect(Rect2(Vector2(x, vt), Vector2(cell, maxf(bottom - vt, cell))), Color(0.8, 0.45, 1.0, 0.35 + 0.4 * blink), false, 3.0)
-			var at := Vector2(x + cell * 0.5, vt + cell * 2.8)
-			_paint(spike_tex, _spike_rect(Rect2(at - Vector2(cell, cell) * 0.5, Vector2(cell, cell))), 0.6 + 0.4 * blink, Color(0.42, 0.24, 0.55), true)
-			_mark("!", at + Vector2(0.0, cell * 1.2))
+			var hang := Rect2(Vector2(x, float(e[1])), Vector2(cell, cell))
+			var wob := Vector2(sin(t * 40.0) * cell * 0.04, 0.0)  # 곧 떨어진다 — 살짝 떤다
+			_paint(spike_tex, _spike_rect(Rect2(hang.position + wob, hang.size)), 1.0, Color(0.42, 0.24, 0.55), true)
+			_mark("!", hang.get_center() + Vector2(0.0, cell * 1.3))
 		else:
 			_paint(spike_tex, _spike_rect(Rect2(Vector2(x, float(e[1])), Vector2(cell, cell))), 1.0, Color(0.42, 0.24, 0.55), true)
 	# 번개
@@ -424,6 +434,11 @@ func _draw() -> void:
 			_mark("!", edge + Vector2(dir * cell * 1.1, 0.0))
 		else:
 			_paint_fire(fire_tex, Vector2(float(e[3]), cy), dir, 1.0)
+
+
+## 예고 중인 가시 블록이 매달리는 높이 — 화면 맨 위 한 칸 아래(위 계기판에 덜 가리게).
+func _spike_hang_y() -> float:
+	return board._view_top_y() + float(board.CELL) * SPIKE_HANG
 
 
 func _spike_rect(cell_rect: Rect2) -> Rect2:
