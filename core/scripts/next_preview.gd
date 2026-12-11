@@ -5,6 +5,9 @@ const UiKit := preload("res://core/scripts/ui_kit.gd")
 const MINI := 40.0
 const POP_TIME := 0.28  # 새 블록이 들어왔을 때 튀는 시간
 
+## 판 가장자리 ↔ 블록 여백(양쪽 합). 좁은 판(세로 협동의 우물 옆 띠)은 줄여서 블록을 키운다.
+var pad := 30.0
+
 var next_type := ""
 ## 다음 블록이 나올 회전판을 알려 주는 판 (main.gd 가 물린다 — no_spin 판은 무작위 방향이다)
 var board: Node = null
@@ -50,7 +53,7 @@ func _draw() -> void:
 		minc = minc.min(c)
 		maxc = maxc.max(c)
 	var span := Vector2(maxc - minc + Vector2i.ONE)
-	var mini := minf(MINI, minf((size.x - 30.0) / span.x, (size.y - 30.0) / span.y))
+	var mini := minf(MINI, minf((size.x - pad) / span.x, (size.y - pad) / span.y))
 	var origin := size / 2.0 - span * mini / 2.0 - Vector2(minc) * mini
 	var color: Color = Board.COLORS[next_type]
 	var grow := 1.0 + 0.18 * ease(_pop, 0.4)

@@ -150,6 +150,11 @@ func _record_best() -> int:
 	return CoopRules.best()
 
 
+## 우물 속 최고 층 점선 — 협동 판은 층수를 보이지 않는다 (원더 2026-12-11, docs/systems/mobile_layout.md 2.1절).
+func _draw_record_line(_w: float) -> void:
+	pass
+
+
 func _rec_begin() -> void:
 	if net_role == NET_HOST:
 		super()  # 온라인 방장: 판 기록이 곧 동료에게 보내는 판 흐름이다 (coop_online._stream)
