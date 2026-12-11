@@ -704,6 +704,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 무한의 계단 폭탄 (방해 요소) | [`systems/endless_bomb.md`](systems/endless_bomb.md) | 작성 (2026-12-08), 12-09 간격·즉사 |
 | 판 방해 요소 (가시 블록·번개·불덩이) | [`systems/hazards.md`](systems/hazards.md) | 작성 (2026-12-09) |
 | 판 난이도 앞당김 (대전·협동, 4인 평균 트로피로 출발 난이도) | [`systems/match_difficulty.md`](systems/match_difficulty.md) | 작성 (2026-12-10) |
+| 냥이 서바이벌 AI 실력 (트로피에 맞춘 AI·버팀) | [`systems/coop_ai.md`](systems/coop_ai.md) | 작성 (2026-12-11) |
 | 무한의 계단 (용암 그림·피버) | `systems/mode_endless.md` | 미작성 |
 | 재화·경제 (현행: 골드 + 캔) | `systems/economy.md` | 미작성 (기존 economy.md는 폐기 설계) |
 | 상점 (모바일, 재화 [+]) | [`systems/shop.md`](systems/shop.md) | 작성 |

@@ -37,6 +37,13 @@ var trace := false  # 시험: 쓰러질 때마다 한 줄 찍는다
 var _swap := 0  # >0 = 지금 player 가 판정 대상 냥이로 바뀌어 있다
 var _top_force := NAN  # 폭탄 예고를 선두 화면 위에서 떨어뜨릴 때 쓴다
 var _wipe := false  # 판 전체 쓰러짐 처리 중 — 탈락 순위를 매기지 않는다
+## 쓰러진 까닭 (시험·AI 시뮬레이션용, coop_ai.md): 자리 → crush·lava·jam·bomb·bolt·fire·spike·wipe.
+## 쓰러뜨리는 쪽이 _kill_cat 바로 앞에 kill_why 를 적는다(안 적으면 crush = 떨어지는 블록에 깔림).
+var down_why := {}
+var kill_why := ""
+var ai_skills: Array = []  # 자리마다 AI 실력 (set_ai_skill)
+var ai_seed := 0
+var ai_saved := 0  # 이 판에 AI 가 버틴 횟수 (시험)
 
 
 ## 판을 열기 전에 자리를 깐다. players[i] = {nick, cat, ai, me}.
@@ -68,8 +75,48 @@ func setup_team(players: Array) -> void:
 		cats.append(c)
 
 
+## AI 실력 (coop_ai.md) — coop_main 이 판 평균 트로피로 부른다. players[i].skill 이 있으면 그 값(시험).
+## 모든 기기가 같은 씨앗으로 같은 값을 낸다(방장이 바뀌어도 AI 가 같게 움직인다).
+func set_ai_skill(avg_trophy: float, seed_value: int, players: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 131 + 7
+	var base := CoopRules.ai_skill(avg_trophy)
+	ai_skills.clear()
+	for i in cats.size():
+		var s := clampf(base + rng.randf_range(-CoopRules.AI_SPREAD, CoopRules.AI_SPREAD), 0.0, 1.0)
+		if i < players.size() and (players[i] as Dictionary).has("skill"):
+			s = float(players[i].skill)
+		ai_skills.append(s)
+		cats[i].set("skill", s)
+	ai_seed = seed_value
+
+
+## 버팀 — 실력 높은 AI 가 쓰러질 일을 한 번 넘긴다 (CoopRules.AI_SAVES_*). 깔렸으면 비켜 세운다.
+func _ai_save(c: Player) -> bool:
+	if _wipe or not bool(c.get("ai")):
+		return false
+	if float(c.get("shield")) > 0.0:
+		return true
+	if int(c.get("saves")) <= 0:
+		return false
+	c.set("saves", int(c.get("saves")) - 1)
+	c.set("shield", CoopRules.AI_SHIELD)
+	as_cat(c, func() -> Variant: return _shove_player_out_of_grid())
+	c.velocity.y = minf(c.velocity.y, CoopRules.REVIVE_POP * 0.6)
+	ai_saved += 1
+	kill_why = ""
+	return true
+
+
 func start_game() -> void:
 	downs = 0
+	down_why = {}
+	ai_saved = 0
+	var srng := RandomNumberGenerator.new()
+	srng.seed = ai_seed * 977 + 3
+	for c: Player in cats:
+		c.set("saves", CoopRules.ai_saves(float(c.get("skill")), srng))
+		c.set("shield", 0.0)
 	watch = -1
 	_wipe = false
 	out_place.clear()
@@ -151,9 +198,13 @@ func _kill_cat(c: Player, force := false) -> void:
 		return  # 판이 이미 끝났다(같은 순간 앞 냥이가 탈락해 1마리만 남았다) — 남은 냥이가 1위
 	if float(c.get("invuln")) > 0.0 and not force:
 		return
+	if not force and _ai_save(c):
+		return
 	c.die()
 	downs += 1
 	var seat := int(c.get("seat"))
+	down_why[seat] = "wipe" if _wipe else (kill_why if kill_why != "" else "crush")
+	kill_why = ""
 	if _wipe:
 		# 판 전체가 한꺼번에 끝났다 — 남은 냥이끼리는 높이 오른 순(CoopRules.final_place)
 		c.set("revive_left", INF)
@@ -348,8 +399,10 @@ func hazard_targets() -> Array:
 	return cats.filter(func(c: Player) -> bool: return c.alive)
 
 
-func hazard_kill(p: Player, _why: String) -> void:
+func hazard_kill(p: Player, why: String) -> void:
+	kill_why = why
 	_kill_cat(p)
+	kill_why = ""
 
 
 ## 용암·카메라·층수 — 혼자 판의 _update_endless 를 냥이 여럿으로.
@@ -368,12 +421,14 @@ func _update_endless(delta: float) -> void:
 		lava_y = minf(lava_y, lead.position.y + LAVA_MAX_GAP)
 	for c: Player in by_height(cats):
 		if c.alive and c.rect().end.y > lava_y:
-			if float(c.get("invuln")) > 0.0:
-				# 갓 부활한 냥이는 용암 위로 밀어 올린다
+			if float(c.get("invuln")) <= 0.0 and float(c.get("shield")) <= 0.0:
+				kill_why = "lava"
+				_kill_cat(c)
+				kill_why = ""
+			if c.alive:
+				# 갓 부활한 냥이·버틴 AI 는 용암 위로 밀어 올린다
 				c.position.y = lava_y - Player.SIZE / 2.0 - 1.0
 				c.velocity.y = minf(c.velocity.y, CoopRules.REVIVE_POP)
-			else:
-				_kill_cat(c)
 	if not playing:
 		return
 	lead = leader()
@@ -632,7 +687,9 @@ func _jam_crush(c: Player) -> void:
 	shake(6.0)
 	if trace:
 		print("   [coop] seat %d 방해 막대에 깔림" % int(c.get("seat")))
+	kill_why = "jam"
 	_kill_cat(c)
+	kill_why = ""
 
 
 ## 쌓인 칸에 몸이 걸친 냥이는 밀어낸다 (못 밀면 깔림).

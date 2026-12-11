@@ -115,7 +115,8 @@ static func offline_setup(seed_value := -1) -> Dictionary:
 ## 같은 버전끼리만 한 판에 잡힌다. 판 동기화 메시지·규칙을 바꾸면 올린다.
 ## 2 = 2026-12-10 판 평균 트로피로 난이도 앞당김(모두 같은 앞당김을 써야 한다).
 ## 3 = 2026-12-11 부활 없음 · 방해 막대("st" 의 "jb") — 2 와 섞이면 한쪽만 부활하고 막대가 안 보인다.
-const PROTO := 3
+## 4 = 2026-12-11 AI 실력·버팀(coop_ai.md) — 방장이 바뀌면 이어받은 기기의 AI 가 같은 실력으로 움직여야 한다.
+const PROTO := 4
 
 
 ## 서버 판 정보 → 협동 판 설정 (2026-12-10). **자리 순서 그대로** — 사람은 서버가 준 자리 0..h-1, 빈자리는 그 뒤
@@ -156,3 +157,37 @@ static func online_setup(info: Dictionary) -> Dictionary:
 				{"n": rng.randi_range(10, 99)}), "cat": c, "trophy": t, "ai": true, "me": false})
 	return {"seed": sd, "players": players,
 			"net": {"match": str(info.get("match", "")), "seat": seat, "ids": ids}}
+
+
+# --- AI 실력 (2026-12-11 원더 "골드까지 왔는데 너무 쉽다 · 초반엔 AI 가 점수 밸런스를 잡아 줘야") — docs/systems/coop_ai.md ---
+## 판 평균 트로피(혼자 판 = 내 트로피) → AI 실력 0~1. 점 사이는 곧게 잇는다 (제안값).
+## 실력은 머리(coop_cat.gd _tune: 생각 간격·실수·위험 알아채기·오를 곳 고르기)와 버팀(AI_SAVES)을 함께 움직인다.
+const AI_SKILL_CURVE := [[800, 0.15], [1000, 0.3], [1200, 0.45], [1600, 0.75], [2000, 0.9], [2400, 1.0]]
+const AI_SPREAD := 0.06  # 자리마다 실력을 이만큼 흔든다 (넷이 똑같이 움직이지 않게)
+
+
+static func ai_skill(avg_trophy: float) -> float:
+	var c: Array = AI_SKILL_CURVE
+	if avg_trophy <= float(c[0][0]):
+		return float(c[0][1])
+	for i in range(1, c.size()):
+		if avg_trophy <= float(c[i][0]):
+			var t := (avg_trophy - float(c[i - 1][0])) / (float(c[i][0]) - float(c[i - 1][0]))
+			return lerpf(float(c[i - 1][1]), float(c[i][1]), t)
+	return float(c[-1][1])
+
+
+## 버팀 (숨은 목숨) — 우물은 운이 커서 머리만으로는 실력 차가 덜 난다. 실력이 높은 AI 는 쓰러질 일을
+## 판마다 몇 번 버틴다: 깔리면 비켜 서고 용암에 닿으면 위로 튀어 오르며, 그 뒤 AI_SHIELD 초 동안 다시 쓰러지지 않는다
+## (깜빡이지 않는다). 사람 냥이는 버팀이 없다. 끄려면 AI_SAVES_ON = false.
+const AI_SAVES_ON := true
+const AI_SAVES_FROM := 0.35  # 이 실력부터 버팀이 생긴다
+const AI_SAVES_PER := 5.0  # 실력 0.1 마다 버팀 0.5번 (끝수는 확률)
+const AI_SHIELD := 1.0  # 버틴 뒤 다시 쓰러지지 않는 시간 (초)
+
+
+static func ai_saves(skill: float, rng: RandomNumberGenerator) -> int:
+	if not AI_SAVES_ON:
+		return 0
+	var x := maxf(skill - AI_SAVES_FROM, 0.0) * AI_SAVES_PER
+	return int(x) + (1 if rng.randf() < x - floorf(x) else 0)

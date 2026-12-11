@@ -38,8 +38,10 @@ func _ready() -> void:
 	$Board.setup_team(_setup.get("players", []))
 	# 판 평균 트로피로 난이도 앞당김 (대전과 같은 식, docs/systems/match_difficulty.md). 혼자 판은 AI 동료가
 	# 내 트로피라(서버 coop_delta 와 같은 가정) 평균 = 내 트로피, 온라인 판은 서버가 준 자리별 트로피.
-	$Board.diff_head = CoopRules.BattleRules.head_floors(
-			CoopRules.BattleRules.avg_trophy(_setup.get("players", []), float(TrophyStore.trophy())))
+	var avg := CoopRules.BattleRules.avg_trophy(_setup.get("players", []), float(TrophyStore.trophy()))
+	$Board.diff_head = CoopRules.BattleRules.head_floors(avg)
+	# AI 실력도 같은 평균으로 (docs/systems/coop_ai.md) — 혼자 판이면 내 트로피에 맞춘 AI 다
+	$Board.set_ai_skill(avg, int(_setup.get("seed", 1)), _setup.get("players", []))
 	if _setup.has("net"):
 		# 판을 열기 전에 방장을 정해 둔다 — 방장 판만 기록(=동료에게 보내는 판 흐름)을 켜고 연다.
 		online = ONLINE.new()
