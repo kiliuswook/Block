@@ -95,6 +95,9 @@ static func zoomed(design: Vector2i) -> Vector2i:
 ## 가로 판(PC·Play PC)이면 아무것도 안 한다. 시험 캡처처럼 창이 이미 세로 판이면 그 비율 갈래(넓은 판)를 지킨다.
 static func use_zoom(node: Node, z: float) -> void:
 	zoom = z
+	# ui_kit 은 여기를 preload 하는 스크립트들과 얽혀 있어 실행 때 불러온다.
+	var uk: GDScript = load("res://core/scripts/ui_kit.gd")
+	uk.text_k = 1.0
 	if landscape:
 		zoom = GAME_ZOOM  # 가로 판은 배율을 쓰지 않는다
 		return
@@ -105,6 +108,7 @@ static func use_zoom(node: Node, z: float) -> void:
 	if cur.y <= cur.x:
 		zoom = GAME_ZOOM
 		return
+	uk.text_k = uk.TEXT_ZOOM  # 모바일 세로: 글자 ×1.2 (2026-12-11)
 	var wide := win.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_KEEP
 	var base := zoomed(DESIGN_WIDE if wide else DESIGN)
 	if cur != base:

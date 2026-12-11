@@ -159,8 +159,7 @@ func _draw() -> void:
 	var top := _bar.position.y - 30.0
 	# REPLAY 띠
 	var tag := tr("REPLAY_TAG")
-	var f: Font = UiKit.font_bold()
-	var tw: float = f.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 36.0
+	var tw: float = UiKit.text_width(tag, 30, true) + 36.0
 	var tag_r := Rect2(_bar.position.x, top - 58.0, tw, 50.0)
 	UiKit.round_rect(self, tag_r, UiKit.RED, 25)
 	UiKit.text(self, tag, Vector2(tag_r.get_center().x, tag_r.end.y - 14.0), 30, UiKit.WHITE, true, 1)

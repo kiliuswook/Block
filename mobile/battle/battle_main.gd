@@ -352,7 +352,7 @@ func _revive_countdown() -> void:
 		_revive_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_revive_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_revive_label.add_theme_font_override("font", UiKit.font_extra())
-		_revive_label.add_theme_font_size_override("font_size", 64)
+		_revive_label.add_theme_font_size_override("font_size", UiKit.fs(64))
 		_revive_label.add_theme_color_override("font_color", Color.WHITE)
 		_revive_label.add_theme_color_override("font_outline_color", UiKit.INK)
 		_revive_label.add_theme_constant_override("outline_size", 16)

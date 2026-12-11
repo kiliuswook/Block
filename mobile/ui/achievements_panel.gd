@@ -84,7 +84,7 @@ func _ready() -> void:
 	head.size = Vector2(_vw - 606.0, 62.0)
 	head.clip_text = true
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.add_theme_font_size_override("font_size", 46)
+	head.add_theme_font_size_override("font_size", UiKit.fs(46))
 	head.add_theme_color_override("font_color", UiKit.INK)
 	add_child(head)
 	var back := Button.new()
@@ -98,13 +98,13 @@ func _ready() -> void:
 		close())
 	add_child(back)
 	_count = Label.new()
-	_count.position = Vector2(MARGIN, 112.0 + drop)
+	_count.position = Vector2(MARGIN, 114.0 + drop)
 	_count.size = Vector2(_vw - MARGIN * 2.0, 36.0)
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_count.add_theme_font_size_override("font_size", 24)
+	_count.add_theme_font_size_override("font_size", UiKit.fs(24))
 	_count.add_theme_color_override("font_color", UiKit.GOLD_DEEP)
 	add_child(_count)
-	var top := 176.0 + drop
+	var top := 192.0 + drop  # 글자 배율 1.2 뒤 소제목이 첫 카드 테에 닿지 않게 (2026-12-11)
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(MARGIN, top)
 	scroll.size = Vector2(_vw - MARGIN * 2.0, _vh - top - MARGIN - safe.y)

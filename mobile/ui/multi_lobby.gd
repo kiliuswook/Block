@@ -187,7 +187,7 @@ func _put(b: Control, r: Rect2, font: int) -> void:
 	b.position = c.position + r.position * s
 	b.size = r.size * s
 	if font > 0:
-		b.add_theme_font_size_override("font_size", int(font * s))
+		b.add_theme_font_size_override("font_size", UiKit.fs(int(font * s)))
 	b.queue_redraw()
 
 
@@ -201,10 +201,10 @@ func _place() -> void:
 	else:  # 업적 알약과 같은 줄, 오른쪽 끝을 알약 왼쪽 끝(52)과 같게 (코인·캔 알약은 2026-12-10부터 위 바 안)
 		rank_btn.position = Vector2(view.x - 52.0 - RANK_W, top)
 		rank_btn.size = Vector2(RANK_W, ROW_H)
-		rank_btn.add_theme_font_size_override("font_size", 28)
+		rank_btn.add_theme_font_size_override("font_size", UiKit.fs(28))
 		reward_btn.position = Vector2(rank_btn.position.x - 16.0 - REWARD_W, top)
 		reward_btn.size = Vector2(REWARD_W, ROW_H)
-		reward_btn.add_theme_font_size_override("font_size", 28)
+		reward_btn.add_theme_font_size_override("font_size", UiKit.fs(28))
 	for i in MODES.size():
 		var m := mode_rect(i)
 		_put(start_btns[i], Rect2(m.position.x + 24.0, m.end.y - START_H - 26.0, m.size.x - 48.0, START_H), 44)

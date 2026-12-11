@@ -103,7 +103,7 @@ func _ready() -> void:
 	head.size = Vector2(_vw - 606.0, 62.0)
 	head.clip_text = true
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.add_theme_font_size_override("font_size", 46)
+	head.add_theme_font_size_override("font_size", UiKit.fs(46))
 	head.add_theme_color_override("font_color", UiKit.INK)
 	add_child(head)
 	head.visible = not lobby
@@ -616,7 +616,7 @@ func _draw_detail() -> void:
 		ey += 42.0 + 14.0
 	# 보는 단계의 효과 (남는 줄만큼)
 	ci.draw_multiline_string(UiKit.font(), Vector2(ix, ey + 26.0), Weapons.effect_text(id, _stage),
-			HORIZONTAL_ALIGNMENT_LEFT, iw, 26, maxi(1, int((POP_PLATE - ey - 4.0) / 34.0)), UiKit.MUTED)
+			HORIZONTAL_ALIGNMENT_LEFT, iw, UiKit.fs(26), maxi(1, int((POP_PLATE - ey - 4.0) / UiKit.fs(34))), UiKit.MUTED)
 	_draw_prog(ci, Rect2(0.0, _pop_prog_y(), ci.size.x, POP_PROG_H), id)
 	_draw_howto(ci, _pop_howto_y())
 
@@ -701,7 +701,7 @@ func _draw_howto(ci: Control, y: float) -> void:
 	var tw := ci.size.x - tx
 	UiKit.text(ci, tr("WPN_HOWTO_TITLE"), Vector2(tx, y + 32.0), 30, Color("2e1d00"), true, 0, tw)
 	ci.draw_multiline_string(UiKit.font(), Vector2(tx, y + 32.0 + 40.0), tr(str(Weapons.HOWTO_KEY[_view])),
-			HORIZONTAL_ALIGNMENT_LEFT, tw, 24, int((POP_CLIP_H - 50.0) / 30.0), UiKit.TEXT)
+			HORIZONTAL_ALIGNMENT_LEFT, tw, UiKit.fs(24), int((POP_CLIP_H - 50.0) / UiKit.fs(30)), UiKit.TEXT)
 
 
 ## 위 `장착 장비` 줄: 노란 타일 · 장비 그림 · `장착 장비` · 이름 + 단계 별 · 모은 카드 막대. 업그레이드할 수 있으면

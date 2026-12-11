@@ -74,7 +74,7 @@ func _card_size() -> Vector2:
 func _set_title(s: String) -> void:
 	_head.text = s
 	_head.add_theme_font_size_override("font_size",
-			UiKit.fit_size(UiKit.font_bold(), s, _head.size.x, 46))
+			UiKit.fs(UiKit.fit_size(UiKit.font_bold(), s, _head.size.x, 46)))
 
 
 func _show() -> void:
@@ -135,7 +135,14 @@ func _text_label(r: Rect2, s: String, size_px: int, col: Color, bold := false,
 ## 여러 줄 문구가 칸에 들어가는 글자 크기 (긴 번역).
 func _fit_lines(s: String, box: Vector2, size_px: int, bold: bool) -> int:
 	var f := UiKit.font_bold() if bold else UiKit.font()
-	while size_px > 12 and f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT,
-			box.x, size_px).y > box.y:
+	while size_px > 12 and _label_h(f, s, box.x, UiKit.fs(size_px)) > box.y:  # 그릴 크기(모바일 ×1.2)로 잰다
 		size_px -= 1
 	return size_px
+
+
+## Label 이 실제로 쓰는 높이 — 줄 수 × 폰트 높이(폴백 글꼴 포함) + 줄 사이 3.
+## get_multiline_string_size 의 높이는 이보다 작아, 칸에 맞춘 줄이 clip_text 로 통째로 사라졌다 (2026-12-11).
+func _label_h(f: Font, s: String, w: float, fs: int) -> float:
+	var one := f.get_multiline_string_size("가", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).y
+	var lines := maxi(1, roundi(f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, w, fs).y / maxf(1.0, one)))
+	return lines * f.get_height(fs) + (lines - 1) * 3.0

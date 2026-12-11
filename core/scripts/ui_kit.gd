@@ -94,6 +94,18 @@ const GLYPHS := {
 }
 
 static var _tex_cache: Dictionary = {}
+
+## 모바일 세로 글자 배율 — 2026-12-11 원더 "텍스트 크기를 지금보다 20% 키워줘".
+## `ScreenFit.use_zoom()` 이 세로 판이면 TEXT_ZOOM, 가로(PC) 판이면 1.0 으로 둔다.
+## 글자 크기는 모두 `fs()` 를 거친다(label · text · 버튼 · text_width · fit_size).
+## 자세한 값은 docs/systems/mobile_layout.md 1절.
+const TEXT_ZOOM := 1.2
+static var text_k := 1.0
+
+
+## 디자인 글자 크기 → 실제로 그릴 크기 (모바일 세로 ×1.2).
+static func fs(size: int) -> int:
+	return size if text_k == 1.0 else int(round(size * text_k))
 static var _bold: Font
 static var _heavy: Font
 static var _extra: Font
@@ -547,8 +559,9 @@ static func font_black() -> Font:
 static func text(ci: CanvasItem, s: String, at: Vector2, size: int, col: Color,
 		bold := false, align := 0, width := 0.0) -> float:
 	var f := font_bold() if bold else font()
+	size = fs(size)
 	if width > 0.0:
-		size = fit_size(f, s, width, size)
+		size = _fit_raw(f, s, width, size)
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var x := at.x
 	if align == 1:
@@ -571,12 +584,12 @@ static func _audit_text(ci: CanvasItem, s: String, f: Font, base: Vector2, w: fl
 
 static func text_width(s: String, size: int, bold := false) -> float:
 	var f := font_bold() if bold else font()
-	return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(size)).x
 
 
 ## Label을 디자인 톤으로 (크기 · 색 · 굵기).
 static func label(l: Label, size: int, col: Color = TEXT, bold := false) -> void:
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", fs(size))
 	l.add_theme_color_override("font_color", col)
 	if bold:
 		l.add_theme_font_override("font", font_bold())
@@ -624,7 +637,7 @@ static func style_button(b: Button, face: Color, deep: Color, text_col: Color,
 		border: int = BORDER, bevel: int = BEVEL) -> void:
 	# 번역이 길어져도 버튼이 밖으로 자라지 않게 한다 (/i18n 철칙 5).
 	b.clip_text = true
-	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_font_size_override("font_size", fs(font_size))
 	if bold:
 		b.add_theme_font_override("font", font_bold())
 	else:
@@ -767,7 +780,7 @@ static func btn_chip(b: Button, active: bool, font_size: int = 20) -> void:
 static func btn_tab(b: Button, active: bool, col: Color = YELLOW, font_size: int = 30,
 		radius: int = 16, top_only := true) -> void:
 	b.clip_text = true
-	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_font_size_override("font_size", fs(font_size))
 	b.add_theme_font_override("font", font_bold())
 	# 피그마 탭: 켜진 노랑·연하늘(누적 랭킹) 탭은 검정 글자, 빨강 탭은 흰 글자, 꺼진 회색 탭은 흰 75%.
 	var text_col := Color.BLACK if active and (col == YELLOW or col == RANK_BLUE) 			else (WHITE if active else Color(1, 1, 1, 0.75))
@@ -1147,7 +1160,7 @@ static func block_text_width(s: String, cell: float, gap: float = 0.0) -> float:
 static func center_text(ci: CanvasItem, s: String, at_y: float, width: float,
 		size: int, col: Color, x0: float = 0.0, bold := false) -> float:
 	var f := font_bold() if bold else font()
-	size = fit_size(f, s, width, size)
+	size = _fit_raw(f, s, width, fs(size))
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	ci.draw_string(f, Vector2(x0 + (width - w) / 2.0, at_y), s,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
@@ -1160,7 +1173,7 @@ static func center_text_outlined(ci: CanvasItem, s: String, at_y: float,
 		width: float, size: int, col: Color, x0: float = 0.0,
 		outline: int = 8, fnt: Font = null) -> void:
 	var f := fnt if fnt != null else font_bold()
-	size = fit_size(f, s, width, size)
+	size = _fit_raw(f, s, width, fs(size))
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var at := Vector2(x0 + (width - w) / 2.0, at_y)
 	ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
@@ -1172,8 +1185,18 @@ static func center_text_outlined(ci: CanvasItem, s: String, at_y: float,
 ## 주어진 폭에 들어가는 가장 큰 글자 크기 (최소 min_size까지 줄인다).
 ## _draw()로 직접 그리는 텍스트는 자동 축소가 없으므로, 번역이 길어질 수 있는
 ## 문구는 반드시 이걸 거쳐서 그린다. (/i18n 철칙 5)
+## 돌려주는 값은 **디자인 크기**다 — 그 크기를 `fs()` 로 키워 그려도 폭에 들어간다.
+## 그래서 결과를 `label()`·`text()`·버튼에 넘기거나, 직접 그릴 때는 `fs()` 를 씌운다.
 static func fit_size(f: Font, s: String, width: float, size: int,
 		min_size: int = 11) -> int:
+	while size > min_size and f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT,
+			-1, fs(size)).x > width:
+		size -= 1
+	return size
+
+
+## 이미 실제 크기인 글자를 폭에 맞춘다 (fs 를 다시 씌우지 않는다).
+static func _fit_raw(f: Font, s: String, width: float, size: int, min_size: int = 11) -> int:
 	while size > min_size and f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT,
 			-1, size).x > width:
 		size -= 1

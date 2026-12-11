@@ -154,7 +154,7 @@ func _tab_face(r: Rect2, on: float) -> Rect2:
 ## 흰 글자 + 잉크 테 (어두운 바 위의 비활성 탭 이름).
 func _outlined(s: String, at: Vector2, fs: int, width: float) -> void:
 	var f := UiKit.font_bold()
-	fs = UiKit.fit_size(f, s, width, fs)
+	fs = UiKit.fs(UiKit.fit_size(f, s, width, fs))  # 모바일 글자 배율
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var p := Vector2(at.x - w / 2.0, at.y)
 	draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, UiKit.INK)

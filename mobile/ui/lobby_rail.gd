@@ -118,7 +118,7 @@ func _plate(r: Rect2) -> Rect2:
 
 func _outlined(s: String, p: Vector2, fs: int, width: float) -> void:
 	var f := UiKit.font_bold()
-	fs = UiKit.fit_size(f, s, width, fs)
+	fs = UiKit.fs(UiKit.fit_size(f, s, width, fs))  # 모바일 글자 배율
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var q := Vector2(p.x - w / 2.0, p.y)
 	draw_string_outline(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, UiKit.INK)

@@ -271,7 +271,7 @@ func _build_vip_hero(r: Rect2) -> void:
 		_crown(ci, Vector2(86.0, 82.0), 112.0)
 		# VIP
 		var f := UiKit.font_black()
-		var nfs := UiKit.fit_size(f, tr(str(p.name)), w - 160.0 - 250.0, 92)  # 긴 번역
+		var nfs := UiKit.fs(UiKit.fit_size(f, tr(str(p.name)), w - 160.0 - 250.0, 92))  # 긴 번역
 		var at := Vector2(160.0, 118.0)
 		ci.draw_string_outline(f, at + Vector2(0.0, 5.0), tr(str(p.name)),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, 14, UiKit.INK)
@@ -289,7 +289,7 @@ func _build_vip_hero(r: Rect2) -> void:
 		UiKit.pill(ci, tag, Vector2(w - 24.0 - tw, 22.0), 46.0, fs, UiKit.WHITE, UiKit.RED, true,
 				18.0, 3)
 		var ratio := tr("BM_VIP_RATIO").format({"x": Bm.vip_ratio_text(sku)})
-		var rfs := UiKit.fit_size(UiKit.font_black(), ratio, 300.0, 44)
+		var rfs := UiKit.fs(UiKit.fit_size(UiKit.font_black(), ratio, 300.0, 44))
 		var rw := f.get_string_size(ratio, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x + 44.0
 		var chip := Rect2(w - 24.0 - rw, 78.0, rw, 68.0)
 		UiKit.round_rect(ci, Rect2(chip.position + Vector2(0.0, 6.0), chip.size), UiKit.INK, 34)
@@ -303,7 +303,7 @@ func _build_vip_hero(r: Rect2) -> void:
 		ci.draw_rect(Rect2(box.position.x + hw - 1.5, box.position.y + 22.0, 3.0, box.size.y - 44.0),
 				Color(1, 1, 1, 0.25))
 		var total := tr("BM_VIP_TOTAL").format({"n": Bm.vip_total_cans()})
-		var tfs := UiKit.fit_size(f, total, hw - 110.0, 50)
+		var tfs := UiKit.fs(UiKit.fit_size(f, total, hw - 110.0, 50))
 		var tw2 := f.get_string_size(total, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x
 		var tx := box.position.x + (hw - tw2 - 66.0) / 2.0
 		UiKit.can_icon(ci, Vector2(tx + 28.0, box.position.y + 64.0), 62.0)
@@ -313,7 +313,7 @@ func _build_vip_hero(r: Rect2) -> void:
 				"m": Bm.VIP_DAILY_CANS, "d": Bm.VIP_DAYS + 1}), box.position.y + 134.0, hw - 32.0,
 				24, Color(1, 1, 1, 0.8), box.position.x + 16.0, true)
 		var worth := tr("BM_VIP_WORTH").format({"p": "₩" + UiKit.commas(Bm.vip_worth_krw())})
-		var wfs := UiKit.fit_size(f, worth, hw - 40.0, 50)
+		var wfs := UiKit.fs(UiKit.fit_size(f, worth, hw - 40.0, 50))
 		var ww := f.get_string_size(worth, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs).x
 		ci.draw_string(f, Vector2(box.position.x + hw + (hw - ww) / 2.0, box.position.y + 82.0),
 				worth, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs, VIP_GOLD)

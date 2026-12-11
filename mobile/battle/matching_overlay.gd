@@ -141,7 +141,7 @@ func _draw() -> void:
 		# 등급 그림(A안 트로피 컵, 2026-12-05) 40 px 을 점수 글자 왼쪽에 붙여 한 줄로 가운데 둔다
 		var tex := UiKit.tex(Rules.tier_image(Rules.tier_index(tr_n)))
 		var ic := 40.0 if tex != null else 0.0
-		var tw := minf(UiKit.font_bold().get_string_size(tl, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x,
+		var tw := minf(UiKit.text_width(tl, 26, true),
 				sw - 40.0 - ic)
 		var lx := r.get_center().x - (tw + ic + 6.0) / 2.0
 		if tex != null:

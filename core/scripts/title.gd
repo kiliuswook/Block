@@ -1139,7 +1139,7 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	count.size = Vector2(qty - arrow * 2.0, face_h + 7.0)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UiKit.label(count, 30, INK)
+	UiKit.label(count, 26, INK)  # 칸 높이 60 안 — 글자 배율 뒤 31 (2026-12-11)
 	col.add_child(count)
 	var inc := _gacha_step_btn("", Rect2(qx + qty - arrow, SHOP_STEP_Y, arrow, face_h),
 			[0, 16, 16, 0], "ic_step_r.svg")
@@ -1393,10 +1393,11 @@ func _draw_gacha_draw_btn(ci: Control, mode: int) -> void:
 	var price_s := UiKit.commas(price)
 	var icon_w := 38.0 if cans_mode else 32.0
 	var pill_w := 8.0 + icon_w + 8.0 + UiKit.text_width(price_s, 24, true) + 12.0
-	var lw := UiKit.font_heavy().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x  # 피그마 7 Bold
+	var lfs := UiKit.fs(26)  # 피그마 7 Bold
+	var lw := UiKit.font_heavy().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs).x
 	var x := (w - (lw + 8.0 + pill_w)) / 2.0
 	ci.draw_string(UiKit.font_heavy(), Vector2(x, cy + 9.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			26, INK)
+			lfs, INK)
 	var pill := Rect2(x + lw + 8.0, cy - 20.0, pill_w, 40.0)
 	UiKit.round_rect(ci, pill, Color(0, 0, 0, 0.6), 20)
 	var ic := pill.position + Vector2(8.0 + icon_w / 2.0, 20.0)
@@ -1597,14 +1598,16 @@ func _draw_gacha_picked_row(ci: Control, can_mode: bool) -> void:
 	var num := str(picked)
 	var fb := UiKit.font_bold()
 	var fk := UiKit.font_black()
-	var lw := fb.get_string_size(left, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-	var nw := fk.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-	var rw := fb.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+	var cfs := UiKit.fs(20)
+	var lw := fb.get_string_size(left, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x
+	var nw := fk.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x
+	var rw := fb.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x
 	var x := (w - lw - nw - rw) / 2.0
-	ci.draw_string(fb, Vector2(x, 27.0), left, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.BLACK)
-	ci.draw_string(fk, Vector2(x + lw, 27.0), num, HORIZONTAL_ALIGNMENT_LEFT, -1, 20,
+	var cy0 := 20.0 + cfs * 0.36
+	ci.draw_string(fb, Vector2(x, cy0), left, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs, Color.BLACK)
+	ci.draw_string(fk, Vector2(x + lw, cy0), num, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs,
 			Color.BLACK)
-	ci.draw_string(fb, Vector2(x + lw + nw, 27.0), right, HORIZONTAL_ALIGNMENT_LEFT, -1, 20,
+	ci.draw_string(fb, Vector2(x + lw + nw, cy0), right, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs,
 			Color.BLACK)
 	var gap := 10.0
 	var cw := (w - gap * (GameState.GACHA_PICK_SIZE - 1)) / GameState.GACHA_PICK_SIZE
@@ -2297,7 +2300,7 @@ func _draw_result_cat(ci: CanvasItem, base: Vector2, i: int, hit: Dictionary, op
 		return
 	var s := _ease_out_back(u) * (1.0 + 0.06 * sin(_pull_t * 8.0))
 	var txt := tr("SHOP_PICKUP_HIT")
-	var fs := 30
+	var fs := UiKit.fs(30)
 	var tw := UiKit.font_extra().get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 36.0
 	# 알약은 아래통 위에 붙인다 — 머리 위에 띄우면 윗줄은 트레이 밖으로 잘리고 아랫줄은 윗줄 캡슐을 가린다.
 	var mid_y := bowl_y + 107.23 + 52.0
@@ -3073,7 +3076,7 @@ func _build_nick_pop() -> void:
 	_nick_edit.max_length = 12
 	_nick_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_nick_edit.placeholder_text = tr("NICK_PLACEHOLDER")
-	_nick_edit.add_theme_font_size_override("font_size", 22)
+	_nick_edit.add_theme_font_size_override("font_size", UiKit.fs(22))
 	body.add_child(_nick_edit)
 	_nick_hint = Label.new()
 	_nick_hint.position = Vector2(0.0, 45.0)
@@ -3808,7 +3811,7 @@ func _draw_char_detail(ci: Control) -> void:
 	if tag != "":
 		UiKit.pill(ci, tag, Vector2(info.position.x + nw + 12.0, base - 32.0), 38.0, tag_fs,
 				Color("2e1d00"), Color("fff2c1"), true, 20.0, 3, Color("97832a"))
-	var dfs := 28 if up else 22
+	var dfs := UiKit.fs(28 if up else 22)
 	ci.draw_multiline_string(UiKit.font(), Vector2(info.position.x, base + dfs + 18.0),
 			tr("%s_DESC" % str(cat.name)), HORIZONTAL_ALIGNMENT_LEFT, info.size.x, dfs,
 			5 if up else 3, Color.BLACK if unlocked else Color(0, 0, 0, 0.5))
@@ -4029,7 +4032,7 @@ func _build_toast() -> void:
 	_toast.position = Vector2((vw - 1000.0) / 2.0, vh - 125.0 - sa.y)
 	_toast.size = Vector2(1000.0, 40.0)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.add_theme_font_size_override("font_size", 24)
+	_toast.add_theme_font_size_override("font_size", UiKit.fs(24))
 	_toast.add_theme_font_override("font", UiKit.font_bold())
 	_toast.add_theme_color_override("font_outline_color", INK)
 	_toast.add_theme_constant_override("outline_size", 8)

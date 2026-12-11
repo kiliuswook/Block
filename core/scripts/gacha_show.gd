@@ -1054,12 +1054,12 @@ func _draw_caption(ci: Control, c: Vector2, d: float) -> void:
 			n = int(pr[0])
 			need = maxi(1, int(pr[1]))
 		var bw := minf(460.0, size.x - 200.0)
-		var bar := Rect2(c.x - bw / 2.0, y + 54.0, bw, 34.0)
-		UiKit.round_rect_outline(ci, bar, Color(1, 1, 1, a), 17, 4, Color(UiKit.INK, a))
+		var bar := Rect2(c.x - bw / 2.0, y + 50.0, bw, 42.0)  # 글자 배율 1.2 뒤 숫자가 막대 안에 (2026-12-11)
+		UiKit.round_rect_outline(ci, bar, Color(1, 1, 1, a), 21, 4, Color(UiKit.INK, a))
 		var fill := bar.grow(-6.0)
 		fill.size.x = maxf(22.0, fill.size.x * lerpf(maxf(0.0, n - 1), n, a) / need)
-		UiKit.round_rect(ci, fill, Color(UiKit.GREEN, a), 11)
-		UiKit.text(ci, "%d / %d" % [n, need], Vector2(c.x, bar.get_center().y + 8.0), 22,
+		UiKit.round_rect(ci, fill, Color(UiKit.GREEN, a), 15)
+		UiKit.text(ci, "%d / %d" % [n, need], Vector2(c.x, bar.get_center().y + 9.0), 22,
 				Color(UiKit.INK, a), true, 1)
 	if t > 1.4:
 		UiKit.text(ci, tr("SHOP_GACHA_CONTINUE"), Vector2(c.x, minf(y + 152.0, size.y - 30.0)),
@@ -1074,7 +1074,7 @@ static func _hit_id(hit: Dictionary) -> String:
 ## 잉크 테를 두른 흰 글자 한 줄 (화면 폭을 넘으면 줄인다).
 func _title(ci: CanvasItem, s: String, y: float, fs: int, col: Color) -> void:
 	var f := UiKit.font_extra()
-	fs = UiKit.fit_size(f, s, size.x - 120.0, fs)
+	fs = UiKit.fs(UiKit.fit_size(f, s, size.x - 120.0, fs))
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var p := Vector2((size.x - w) / 2.0, y)
 	ci.draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(fs * 0.28),

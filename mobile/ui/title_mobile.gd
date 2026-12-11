@@ -1998,7 +1998,7 @@ func _build_first_nick() -> void:
 	_first_nick_edit.add_theme_color_override("font_placeholder_color", Color("b5b5b5"))
 	_first_nick_edit.add_theme_color_override("caret_color", UiKit.BTN_TEXT)
 	_first_nick_edit.add_theme_font_override("font", UiKit.font_bold())
-	_first_nick_edit.add_theme_font_size_override("font_size", 30)
+	_first_nick_edit.add_theme_font_size_override("font_size", UiKit.fs(30))
 	_first_nick_edit.max_length = FIRST_NICK_MAX
 	_first_nick_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_first_nick_edit.placeholder_text = tr("FIRST_NICK_PLACEHOLDER")

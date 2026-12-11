@@ -108,7 +108,7 @@ func _ready() -> void:
 	# 마지막으로 고른 파츠 한 줄 (희귀도 색 / 잠금 안내).
 	_flavor_lbl = Label.new()
 	_flavor_lbl.clip_text = true
-	_flavor_lbl.add_theme_font_size_override("font_size", 22 if _up else 17)
+	_flavor_lbl.add_theme_font_size_override("font_size", UiKit.fs(22 if _up else 17))
 	add_child(_flavor_lbl)
 	_bar = HBoxContainer.new()
 	_bar.add_theme_constant_override("separation", 14)
@@ -274,7 +274,7 @@ func _add_row(label: String, i: int, _group: Dictionary) -> void:
 	name_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	name_lbl.add_theme_font_size_override("font_size", 24)
+	name_lbl.add_theme_font_size_override("font_size", UiKit.fs(24))
 	name_lbl.clip_text = true
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(name_lbl)
@@ -593,7 +593,7 @@ func _ask_label(fs: int, col: Color) -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_font_size_override("font_size", UiKit.fs(fs))
 	l.add_theme_color_override("font_color", col)
 	_ask.add_child(l)
 	return l

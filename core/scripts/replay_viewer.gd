@@ -5,6 +5,7 @@ extends Control
 ## Built in code, viewport-relative — serves landscape and portrait alike.
 
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
+const UiKit := preload("res://core/scripts/ui_kit.gd")
 const CREAM := Color("f4e3c8")
 const STRIDE := 8
 const STEP := 0.1  # seconds per recorded frame
@@ -46,7 +47,7 @@ func _ready() -> void:
 	_info.position = Vector2(0.0, 24.0 + safe.x)
 	_info.size = Vector2(vp.x, 40.0)
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_info.add_theme_font_size_override("font_size", 26)
+	_info.add_theme_font_size_override("font_size", UiKit.fs(26))
 	_info.add_theme_color_override("font_color", CREAM)
 	_info.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	_info.add_theme_constant_override("outline_size", 8)
@@ -86,7 +87,7 @@ func _bar_button(text: String, pos: Vector2, w: float) -> Button:
 	b.text = text
 	b.position = pos
 	b.size = Vector2(w, 60.0)
-	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_font_size_override("font_size", UiKit.fs(24))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	add_child(b)
 	return b

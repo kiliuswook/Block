@@ -317,7 +317,7 @@ func _build_dropdown(page: Control, label_key: String, ctrl_w: float,
 	for st in ["normal", "hover", "pressed"]:
 		value.add_theme_stylebox_override(st, sb)
 	value.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	value.add_theme_font_size_override("font_size", 36)
+	value.add_theme_font_size_override("font_size", UiKit.fs(36))
 	value.add_theme_font_override("font", UiKit.font_bold())
 	value.add_theme_color_override("font_color", UiKit.TEXT)
 	value.add_theme_color_override("font_hover_color", UiKit.TEXT)
@@ -925,7 +925,7 @@ func _open_list(anchor: Button, labels: Array, cur: int, on_pick: Callable) -> v
 			isb.bg_color = Color("ffe58a") if on else (Color("ededed") if st != "normal" 					else Color(1, 1, 1, 0))
 			b.add_theme_stylebox_override(st, isb)
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		b.add_theme_font_size_override("font_size", 30)
+		b.add_theme_font_size_override("font_size", UiKit.fs(30))
 		b.add_theme_font_override("font", UiKit.font_bold())
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 			b.add_theme_color_override(c, UiKit.TEXT)
