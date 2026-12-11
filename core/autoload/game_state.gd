@@ -331,6 +331,8 @@ var cloud_rev: int = 0
 ## 냥이 무기 (2026-12-09 원더, docs/systems/weapons.md) — 뽑아서 모은 개수 {무기 id: n}와 장착한 무기 ("" = 맨손).
 var weapon_copies: Dictionary = {}
 var weapon_equipped: String = ""
+## 유저가 직접 올린 장비 단계 {id: 1~4} (2026-12-11 원더 "장비도 캐릭터 화면처럼" — cat_levels 와 같은 규칙).
+var weapon_levels: Dictionary = {}
 ## 상점 주간 패키지를 산 횟수 {냥이 id 또는 장비 id: n} (최대 Packages.BUY_MAX, docs/systems/package.md).
 ## 결제 기록이라 게임 초기화로 지우지 않고, 클라우드 세이브와는 큰 값으로 합친다.
 var pkg_buys: Dictionary = {}
@@ -560,6 +562,7 @@ func reset_all() -> void:
 	cat_levels = {}
 	weapon_copies = {}
 	weapon_equipped = ""
+	weapon_levels = {}
 	gacha_pick = []
 	gacha_can_pick = ""
 	cat_custom = {}
@@ -851,9 +854,60 @@ func add_copy(cat_id: String, save := true) -> void:
 const _WPN := preload("res://core/scripts/weapons.gd")
 
 
-## 무기 단계 1~5 (0 = 없음).
+## 장비 단계 1~4 (0 = 없음). 카드를 모아도 업그레이드 버튼을 눌러야 오른다(2026-12-11) — 단계를 박은 적이
+## 없는 장비(옛 세이브)는 예전처럼 모은 수만큼.
 func weapon_level(id: String) -> int:
+	var ready := weapon_level_ready(id)
+	if ready <= 0:
+		return 0
+	if not weapon_levels.has(id):
+		return ready
+	return clampi(int(weapon_levels[id]), 1, ready)
+
+
+## 모은 카드로 갈 수 있는 장비 단계 0~4.
+func weapon_level_ready(id: String) -> int:
 	return _WPN.level_of(int(weapon_copies.get(id, 0)))
+
+
+## 이번 단계에서 모은 카드 [모은 수, 필요 수] — 업그레이드를 미루면 모은 수가 필요 수보다 클 수 있다. 만렙 [0, 0].
+func weapon_progress(id: String) -> Array:
+	var lv := weapon_level(id)
+	if lv >= _WPN.LV_MAX:
+		return [0, 0]
+	var have := int(weapon_copies.get(id, 0))
+	for i in lv:
+		have -= _WPN.LV_COPIES[i]
+	return [maxi(0, have), _WPN.LV_COPIES[lv]]
+
+
+func can_upgrade_weapon(id: String) -> bool:
+	var lv := weapon_level(id)
+	return lv > 0 and lv < _WPN.LV_MAX and weapon_level_ready(id) > lv
+
+
+## 업그레이드할 수 있는 장비 수 — 장비 탭 알림 점.
+func upgradable_weapons() -> int:
+	var n := 0
+	for id in _WPN.IDS:
+		if can_upgrade_weapon(id):
+			n += 1
+	return n
+
+
+## 장비 한 단계 올리기 (유저가 누른 업그레이드 버튼, 비용 없음). 올렸으면 참.
+func upgrade_weapon(id: String) -> bool:
+	if not can_upgrade_weapon(id):
+		return false
+	weapon_levels[id] = weapon_level(id) + 1
+	save_game()
+	return true
+
+
+## 장비 카드가 들어오기 직전에 부른다 — 지금 단계를 박아 들어온 카드가 단계를 저절로 올리지 않게.
+func _pin_weapon(id: String) -> void:
+	if not weapon_levels.has(id):
+		weapon_levels[id] = weapon_level_ready(id)
 
 
 ## 판에 들고 나갈 무기 — 장착했고 갖고 있으면 그 id, 아니면 "".
@@ -874,7 +928,7 @@ func equip_weapon(id: String) -> bool:
 func weapon_pool() -> Array[String]:
 	var out: Array[String] = []
 	for id in _WPN.IDS:
-		if weapon_level(id) < _WPN.LV_MAX and not is_package_gear(id):
+		if int(weapon_copies.get(id, 0)) < _WPN.copies_max() and not is_package_gear(id):
 			out.append(id)
 	return out
 
@@ -919,7 +973,7 @@ func package_grade(kind: String, id: String) -> Array:
 	if kind == _PKG.KIND_CAT:
 		# 냥이는 카드로 갈 수 있는 단계다(2026-12-11 직접 업그레이드 — 실제 단계는 캐릭터 화면에서 올린다)
 		return [cat_grade_ready(id), GRADE_MAX]
-	return [weapon_level(id), _WPN.LV_MAX]
+	return [weapon_level_ready(id), _WPN.LV_MAX]  # 카드로 갈 수 있는 단계 (실제 단계는 장비 화면에서 올린다)
 
 
 ## 그 대상의 지금 카드 수와 최대 단계까지 필요한 카드 수 [지금, 최대] (냥이·장비 모두 최대 151).
@@ -973,6 +1027,7 @@ func grant_package(kind: String) -> Dictionary:
 		_pin_level(id)
 		copies[id] = maxi(0, int(copies.get(id, 0))) + give
 	else:
+		_pin_weapon(id)
 		weapon_copies[id] = int(weapon_copies.get(id, 0)) + give
 	if kind == _PKG.KIND_GEAR and fresh and equipped_weapon() == "":
 		weapon_equipped = id
@@ -997,6 +1052,7 @@ func apply_package_grades() -> void:
 			_pin_level(str(id))
 			copies[id] = maxi(int(copies.get(id, 0)), want - free_copies(str(id)))
 		else:
+			_pin_weapon(str(id))
 			weapon_copies[id] = maxi(int(weapon_copies.get(id, 0)), want)
 
 
@@ -1023,6 +1079,7 @@ func draw_weapons(n: int, free := false) -> Array:
 			break
 		var id: String = pool[randi() % pool.size()]
 		var before := weapon_level(id)
+		_pin_weapon(id)
 		weapon_copies[id] = int(weapon_copies.get(id, 0)) + 1
 		var after := weapon_level(id)
 		out.append({"id": id, "fresh": before == 0, "lv_up": after > before and before > 0, "lv": after})
@@ -1797,6 +1854,7 @@ func save_dict() -> Dictionary:
 		"weapon_copies": weapon_copies,
 		"weapon_copies_v": 2,  # 2 = 장비 단계표 1·10·40·100 (2026-12-10)
 		"weapon_equipped": weapon_equipped,
+		"weapon_levels": weapon_levels,
 		"pkg_buys": pkg_buys,
 		"gacha_pick": gacha_pick,
 		"gacha_can_pick": gacha_can_pick,
@@ -1917,6 +1975,12 @@ func load_game(path := save_path()) -> void:
 					if wc_old:
 						n = _WPN.convert_old(n)
 					weapon_copies[str(k)] = clampi(n, 0, _WPN.copies_max())
+		weapon_levels = {}
+		var wl: Variant = data.get("weapon_levels", {})
+		if wl is Dictionary:
+			for k in wl:
+				if str(k) in _WPN.IDS:
+					weapon_levels[str(k)] = clampi(int(wl[k]), 0, _WPN.LV_MAX)
 		weapon_equipped = str(data.get("weapon_equipped", ""))
 		if not weapon_equipped in _WPN.IDS:
 			weapon_equipped = ""

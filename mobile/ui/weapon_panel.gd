@@ -1,12 +1,12 @@
 extends Control
 ## 모바일 장비 화면 (class_name 없음 — preload/new 로 쓴다). 명세: docs/systems/weapons.md 7절
 ##
-## 2026-12-10 원더 "장비도 캐릭터와 같은 시스템 · 비슷한 디자인 · 설명은 간단한 말 + 실제 사용 영상":
-## 캐릭터 페이지(docs/systems/character_select.md)와 같은 짜임으로 한 장을 위아래로 넘긴다.
-##   ① 상세 카드 — 큰 그림 판(보고 있는 단계 모습) · 이름 · 종류/패키지/단계 알약 · 그 단계 효과 ·
-##      [장착]/장착 중 · 모은 카드 게이지, 그 아래 1~4단계 버튼(단계 그림, 못 연 단계는 회색 + 자물쇠)
-##   ② 사용 방법 카드 — 실제 판을 녹화한 짧은 영상(그림 띠 shared/assets/ui/clips/, tests/weapon_clips.gd) + 한두 줄 설명
-##   ③ 전체 장비 카드 — 보유 n/m + 3열 카드(그림 · 이름 · 별 4개 · 게이지), 누르면 ①②가 그 장비로 바뀐다
+## 2026-12-10 원더 "장비도 캐릭터와 같은 시스템 · 비슷한 디자인 · 설명은 간단한 말 + 실제 사용 영상",
+## 2026-12-11 원더 "장비도 캐릭터 화면처럼" — 캐릭터 화면(docs/systems/character_select.md)과 같은 짜임:
+##   위 `장착 장비` 한 줄 → 목록 [보유 장비] 3열 카드 → [아직 못 얻은 장비] 회색 카드
+##   카드를 누르면 장비 정보 팝업: 큰 그림(보는 단계 모습) · 이름 · 종류/패키지/단계/장착 알약 · 그 단계 효과 ·
+##   1~4단계 버튼 · 모은 카드 게이지 · 사용 영상(그림 띠 shared/assets/ui/clips/, tests/weapon_clips.gd) + 설명 ·
+##   [장착] [업그레이드]. 단계는 업그레이드 버튼으로만 오른다(GameState.upgrade_weapon, 비용 없음).
 ## 간격은 docs/art/ui_spacing.md — 카드 자리는 UiKit.card_rim() + AIR 로 계산한다.
 ## 판정·지급은 GameState(draw_weapons·equip_weapon)가 하고 여기는 그리고 부를 뿐이다.
 ##
@@ -22,16 +22,30 @@ const HEAD_DROP := 118.0  # 좌상단 유저 HUD 아래에서 헤더 시작 (업
 const MARGIN := 20.0  # 화면 옆 끝 ↔ 카드 테 (ui_spacing.md 2절)
 const AIR := 26.0  # 카드 테 바깥끼리 틈 (ui_spacing.md 2절 AIR 24~28)
 const PAD := 24.0  # 카드 면 안쪽 여백
-const PLATE := 250.0  # 상세 카드 큰 그림 판
-const STAGE_H := 170.0  # 1~4단계 버튼 높이 (캐릭터 CHAR_STAGE_H_V 와 같다)
-const STAGE_GAP := 12.0
-const CLIP_W := 360.0  # 사용 영상 칸 (4:3)
-const TILE_H := 300.0  # 전체 장비 카드 한 칸
+const STAGE_GAP := 14.0
+const TILE_H := 300.0  # 장비 카드 한 칸
+const REP_H := 188.0  # 위 `장착 장비` 줄 (캐릭터 화면 REP_H 와 같다)
+const REP_AIR := 26.0
+const SEC_H := 76.0  # 구역 머리줄
+const SEC_GAP := 30.0
+## 장비 정보 팝업 (PC 크기로 짓고 통째로 키운다 — 타이틀 _make_overlay). 몸 폭 = POP_W - 80.
+const POP_W := 800.0
+const POP_PLATE := 280.0  # 큰 그림 한 변
+const POP_STAGE_H := 150.0
+const POP_PROG_H := 92.0
+const POP_CLIP_H := 210.0  # 사용 영상 (4:3 → 폭 280)
+const POP_BTN_H := 100.0
+const POP_AIR := 30.0  # 블록 버튼 입술 ↔ 위 내용 (ui_spacing 26 이상)
+const POP_H := 150.0 + POP_PLATE + 22.0 + POP_STAGE_H + POP_AIR + POP_PROG_H + POP_AIR + POP_CLIP_H + POP_AIR + POP_BTN_H
 const TILE_GAP := 16.0
 const GACHA_H := 300.0
 const RESULT_CELL := 150.0
 
 signal closed
+signal upgraded(text: String)  # 장비를 한 단계 올렸다 — 타이틀이 토스트·탭 알림 점을 갱신한다
+
+## 팝업을 지어 주는 함수 (타이틀 _make_overlay: (제목, 닫기, 크기, ✕) → 메타 body/card 를 단 루트).
+var overlay_maker: Callable
 
 ## 로비 탭으로 지을 때 — 내용이 시작하는 y · 끝나는 y (화면 좌표). 음수면 예전 전체 화면 페이지.
 var content_top := -1.0
@@ -47,13 +61,18 @@ var _vh := 0.0
 var _safe := Vector2.ZERO
 var _view := ""  # 펼쳐 보는 장비
 var _stage := 1  # 펼쳐 보는 단계 (1~4)
-var _list: ScrollContainer  # 장비 페이지 (넘치면 끌어 넘긴다)
-var _detail: Control
-var _howto: Control
-var _grid: Control
+var _card: Control  # 장비 페이지 흰 카드
+var _rep: Button  # 위 `장착 장비` 줄
+var _list: ScrollContainer  # 목록 (넘치면 끌어 넘긴다)
+var _heads: Array[Control] = []  # [보유 머리줄, 못 얻은 머리줄]
+var _grids: Array[GridContainer] = []  # [보유 격자, 못 얻은 격자]
+var _tiles_by: Dictionary = {}  # id → 칸
+var _pop: Control  # 장비 정보 팝업 루트
+var _detail: Control  # 팝업 몸 (그림·글·게이지·영상)
 var _stage_btns: Array[Control] = []
 var _tiles: Array[Control] = []
 var _equip_btn: Button
+var _upg_btn: Button
 var _clip_t := 0.0
 var _clip_tex: Texture2D
 var _clip_id := ""
@@ -140,91 +159,268 @@ func _ready() -> void:
 		set_sub(sub)
 
 
-## 장비 페이지 — 세 카드를 위에서부터 쌓아 넘기는 목록에 담는다 (ui_spacing.md 3절 규칙 1).
+## 장비 페이지 (2026-12-11 원더 "장비도 캐릭터 화면처럼"): 흰 카드 한 장 =
+##   위 `장착 장비` 한 줄(REP_H) → 한 스크롤 목록 [보유 장비 n / m] 격자 → [아직 못 얻은 장비 k] 회색 격자.
+##   칸을 누르면 장비 정보 팝업(큰 그림 · 이름 · 효과 · 1~4단계 · 모은 카드 · 사용 영상 · [장착] [업그레이드]).
 func _build_page(top: float, bottom: float) -> void:
 	var rim := UiKit.card_rim()
 	var fw := _vw - MARGIN * 2.0 - rim[0] - rim[2]  # 카드 면 폭
-	var detail_h := PAD + PLATE + 18.0 + STAGE_H + PAD
-	var howto_h := PAD + 44.0 + 14.0 + CLIP_W * 0.75 + PAD
-	var tile_w := (fw - PAD * 2.0 - TILE_GAP * 2.0) / 3.0
-	var rows := ceili(Weapons.IDS.size() / 3.0)
-	var grid_h := PAD + 44.0 + 16.0 + rows * TILE_H + (rows - 1) * TILE_GAP + PAD
-	var hs := [detail_h, howto_h, grid_h]
-	var total := 0.0
-	for h: float in hs:
-		total += rim[1] + h + rim[3] + AIR
-	total -= AIR
+	_card = Control.new()
+	_card.name = "GearCard"
+	_card.position = Vector2(MARGIN + rim[0], top + rim[1])
+	_card.size = Vector2(fw, bottom - top - rim[1] - rim[3])
+	_card.mouse_filter = Control.MOUSE_FILTER_PASS
+	_card.draw.connect(func() -> void: _skin_card(_card))
+	add_child(_card)
+	UiKit.mark_card(_card)
+	_rep = _hit_btn(_card, Rect2(PAD, PAD, fw - PAD * 2.0, REP_H))
+	_rep.name = "GearRep"
+	_rep.draw.connect(func() -> void: _draw_rep(_rep))
+	_rep.pressed.connect(func() -> void:
+		var id := GameState.equipped_weapon()
+		if id == "":
+			return
+		Sfx.play("click")
+		_open_pop(id))
 	_list = ScrollContainer.new()
 	_list.name = "GearPage"
-	# 넘기는 판은 화면 양옆을 반 여백씩 안으로 — 카드 테(MARGIN)는 그 안에 다 들어온다
-	_list.position = Vector2(MARGIN * 0.5, top)
-	_list.size = Vector2(_vw - MARGIN, bottom - top)
+	var ly := PAD + REP_H + REP_AIR
+	_list.position = Vector2(PAD * 0.5, ly)
+	_list.size = Vector2(fw - PAD, _card.size.y - ly - PAD * 0.5)
 	_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_list.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if total <= _list.size.y \
-			else ScrollContainer.SCROLL_MODE_AUTO
-	add_child(_list)
-	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(_list.size.x, total)
-	holder.mouse_filter = Control.MOUSE_FILTER_PASS
-	_list.add_child(holder)
-	var y := 0.0
-	var cards: Array[Control] = []
-	for i in 3:
-		var c := Control.new()
-		c.position = Vector2(MARGIN * 0.5 + rim[0], y + rim[1])
-		c.size = Vector2(fw, hs[i])
-		c.mouse_filter = Control.MOUSE_FILTER_PASS
-		holder.add_child(c)
-		UiKit.mark_card(c)
-		cards.append(c)
-		y += rim[1] + hs[i] + rim[3] + AIR
-	_detail = cards[0]
+	_list.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_card.add_child(_list)
+	var box := VBoxContainer.new()
+	box.name = "GearList"
+	box.custom_minimum_size = Vector2(_list.size.x, 0.0)
+	box.add_theme_constant_override("separation", 0)
+	_list.add_child(box)
+	var inner := _list.size.x - PAD  # 칸 줄 폭 (양옆 PAD/2 — 고른 칸 테가 들어갈 자리)
+	var tile_w := floorf((inner - TILE_GAP * 2.0) / 3.0)
+	_heads.clear()
+	_grids.clear()
+	for locked: bool in [false, true]:
+		var h := Control.new()
+		h.custom_minimum_size = Vector2(0.0, SEC_H + (SEC_GAP if locked else 0.0))
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.draw.connect(func() -> void: _draw_sec_head(h, locked))
+		box.add_child(h)
+		_heads.append(h)
+		var row := MarginContainer.new()
+		row.add_theme_constant_override("margin_left", int(PAD * 0.5))
+		row.add_theme_constant_override("margin_right", int(PAD * 0.5))
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		box.add_child(row)
+		var g := GridContainer.new()
+		g.columns = 3
+		g.add_theme_constant_override("h_separation", int(TILE_GAP))
+		g.add_theme_constant_override("v_separation", int(TILE_GAP))
+		g.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(g)
+		_grids.append(g)
+	var foot := Control.new()
+	foot.custom_minimum_size = Vector2(0.0, 28.0)
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(foot)
+	for id: String in Weapons.IDS:
+		var t := Button.new()
+		t.flat = true
+		t.focus_mode = Control.FOCUS_NONE
+		t.custom_minimum_size = Vector2(tile_w, TILE_H)
+		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+			t.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		t.mouse_filter = Control.MOUSE_FILTER_PASS
+		t.draw.connect(func() -> void: _draw_tile(t, id))
+		t.pressed.connect(func() -> void:
+			Sfx.play("click")
+			_open_pop(id))
+		_tiles_by[id] = t
+		_tiles.append(t)
+		_grids[0].add_child(t)
+	_sort_tiles()
+	_build_pop()
+
+
+## 장비 정보 팝업 — 타이틀의 _make_overlay(overlay_maker)로 짓는다(딤 · 흰 카드 · 제목 · ✕ · 유저 HUD 숨김까지
+## 캐릭터 정보 팝업과 같다). 없으면(단독 실행) 같은 꼴을 여기서 짓는다.
+func _build_pop() -> void:
+	var sz := Vector2(POP_W, POP_H)
+	if overlay_maker.is_valid():
+		_pop = overlay_maker.call(tr("WPN_INFO_TITLE"), close_pop, sz, true)
+	else:
+		_pop = _own_overlay(sz)
+	_pop.name = "GearInfoPop"
+	var body: Control = _pop.get_meta("body")
+	_detail = Control.new()
 	_detail.name = "GearDetail"
+	_detail.size = body.size
+	_detail.mouse_filter = Control.MOUSE_FILTER_PASS
 	_detail.draw.connect(_draw_detail)
-	_howto = cards[1]
-	_howto.name = "GearHowto"
-	_howto.draw.connect(_draw_howto)
-	_grid = cards[2]
-	_grid.name = "GearGrid"
-	_grid.draw.connect(_draw_grid_card)
-	# 장착 버튼 — 큰 그림 판 오른쪽, 게이지 위
-	var ix := PAD + PLATE + 28.0
-	_equip_btn = Button.new()
-	_equip_btn.focus_mode = Control.FOCUS_NONE
-	_equip_btn.position = Vector2(ix, PAD + PLATE - 78.0 - 14.0 - 72.0)
-	_equip_btn.size = Vector2(fw - ix - PAD, 72.0)
-	_equip_btn.text = tr("WPN_EQUIP")
-	UiKit.btn_primary(_equip_btn, 30)
-	_equip_btn.pressed.connect(func() -> void:
-		Sfx.play("click")
-		GameState.equip_weapon(_view)
-		refresh())
-	_detail.add_child(_equip_btn)
+	body.add_child(_detail)
+	var bw := body.size.x
 	# 1~4단계 버튼
-	var sw := (fw - PAD * 2.0 - STAGE_GAP * (Weapons.LV_MAX - 1)) / Weapons.LV_MAX
+	var sw := (bw - STAGE_GAP * (Weapons.LV_MAX - 1)) / Weapons.LV_MAX
 	for i in Weapons.LV_MAX:
 		var lvl := i + 1
-		var b := _hit_btn(_detail, Rect2(PAD + i * (sw + STAGE_GAP), PAD + PLATE + 18.0, sw, STAGE_H))
+		var b := _hit_btn(_detail, Rect2(i * (sw + STAGE_GAP), POP_PLATE + 22.0, sw, POP_STAGE_H))
 		b.draw.connect(func() -> void: _draw_stage_btn(b, lvl))
 		b.pressed.connect(func() -> void:
 			Sfx.play("click")
 			_stage = lvl
 			refresh())
 		_stage_btns.append(b)
-	# 전체 장비 칸
-	for i in Weapons.IDS.size():
-		var id: String = Weapons.IDS[i]
-		var r := Rect2(PAD + (i % 3) * (tile_w + TILE_GAP), PAD + 44.0 + 16.0 + floori(i / 3.0) * (TILE_H + TILE_GAP),
-				tile_w, TILE_H)
-		var t := _hit_btn(_grid, r)
-		t.draw.connect(func() -> void: _draw_tile(t, id))
-		t.pressed.connect(func() -> void:
-			Sfx.play("click")
-			_view = id
-			_stage = clampi(GameState.weapon_level(id), 1, Weapons.LV_MAX)
-			_list.scroll_vertical = 0  # 펼친 장비가 보이게 맨 위로
-			refresh())
-		_tiles.append(t)
+	var by := _pop_btn_y()
+	var hw := (bw - 20.0) / 2.0
+	_equip_btn = Button.new()
+	_equip_btn.name = "GearEquip"
+	_equip_btn.focus_mode = Control.FOCUS_NONE
+	_equip_btn.position = Vector2(0.0, by)
+	_equip_btn.size = Vector2(hw, POP_BTN_H)
+	_equip_btn.pressed.connect(func() -> void:
+		Sfx.play("click")
+		GameState.equip_weapon(_view)
+		refresh())
+	_detail.add_child(_equip_btn)
+	_upg_btn = Button.new()
+	_upg_btn.name = "GearUpgrade"
+	_upg_btn.focus_mode = Control.FOCUS_NONE
+	_upg_btn.position = Vector2(hw + 20.0, by)
+	_upg_btn.size = Vector2(hw, POP_BTN_H)
+	_upg_btn.pressed.connect(_do_upgrade)
+	_upg_btn.draw.connect(func() -> void:  # 글자 왼쪽에 업그레이드 그림 (캐릭터 팝업과 같다)
+		if not _upg_btn.disabled:
+			var d := _upg_btn.size.y * 0.6
+			var tw := UiKit.text_width(_upg_btn.text, 32, true)
+			var cx := maxf(14.0 + d / 2.0, _upg_btn.size.x / 2.0 - tw / 2.0 - 10.0 - d / 2.0)
+			UiKit.art_icon(_upg_btn, "art_upgrade.png",
+					Vector2(cx, _upg_btn.size.y * 0.46 + (5.0 if _upg_btn.is_pressed() else 0.0)), d))
+	_detail.add_child(_upg_btn)
+
+
+func _pop_prog_y() -> float:
+	return POP_PLATE + 22.0 + POP_STAGE_H + POP_AIR
+
+
+func _pop_howto_y() -> float:
+	return _pop_prog_y() + POP_PROG_H + POP_AIR
+
+
+func _pop_btn_y() -> float:
+	return _pop_howto_y() + POP_CLIP_H + POP_AIR
+
+
+## overlay_maker 가 없을 때 쓰는 같은 꼴 팝업 (딤 · 흰 카드 · 제목 · ✕, 메타 body/card).
+func _own_overlay(sz: Vector2) -> Control:
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.size = Vector2(_vw, _vh)
+	root.visible = false
+	add_child(root)
+	var dim := Button.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = UiKit.DIM
+	for st in ["normal", "hover", "pressed", "focus"]:
+		dim.add_theme_stylebox_override(st, sb)
+	dim.pressed.connect(close_pop)
+	root.add_child(dim)
+	var card := Panel.new()
+	card.position = ((Vector2(_vw, _vh) - sz) / 2.0).floor()
+	card.size = sz
+	card.add_theme_stylebox_override("panel", UiKit.card_box(UiKit.WHITE, 20))
+	root.add_child(card)
+	var head := Label.new()
+	head.text = tr("WPN_INFO_TITLE")
+	head.position = Vector2(0.0, 28.0)
+	head.size = Vector2(sz.x, 64.0)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.label(head, 50, UiKit.BROWN, true)
+	card.add_child(head)
+	var body := Control.new()
+	body.position = Vector2(40.0, 110.0)
+	body.size = Vector2(sz.x - 80.0, sz.y - 150.0)
+	card.add_child(body)
+	root.set_meta("body", body)
+	root.set_meta("card", card)
+	return root
+
+
+## 보유 칸은 위 격자(장착 → 업그레이드 가능 → 단계 높은 순 → 원래 순서), 못 얻은 칸은 아래 격자(원래 순서).
+func _sort_tiles() -> void:
+	if _grids.size() < 2:
+		return
+	var owned: Array[String] = []
+	var locked: Array[String] = []
+	for id: String in Weapons.IDS:
+		if GameState.weapon_level(id) > 0:
+			owned.append(id)
+		else:
+			locked.append(id)
+	var eq := GameState.equipped_weapon()
+	owned.sort_custom(func(a: String, b: String) -> bool:
+		var ka := [0 if a == eq else 1, 0 if GameState.can_upgrade_weapon(a) else 1, -GameState.weapon_level(a),
+				Weapons.IDS.find(a)]
+		var kb := [0 if b == eq else 1, 0 if GameState.can_upgrade_weapon(b) else 1, -GameState.weapon_level(b),
+				Weapons.IDS.find(b)]
+		for i in ka.size():
+			if ka[i] != kb[i]:
+				return ka[i] < kb[i]
+		return false)
+	for k in 2:
+		var ids: Array[String] = owned if k == 0 else locked
+		var g: GridContainer = _grids[k]
+		for i in ids.size():
+			var t: Control = _tiles_by[ids[i]]
+			if t.get_parent() != g:
+				t.get_parent().remove_child(t)
+				g.add_child(t)
+			g.move_child(t, i)
+	_heads[0].visible = not owned.is_empty()
+	_grids[0].get_parent().visible = not owned.is_empty()
+	_heads[1].visible = not locked.is_empty()
+	_grids[1].get_parent().visible = not locked.is_empty()
+	for h in _heads:
+		h.queue_redraw()
+
+
+func _open_pop(id: String) -> void:
+	_view = id
+	_stage = clampi(GameState.weapon_level(id), 1, Weapons.LV_MAX)
+	_clip_id = ""
+	if _pop.get_parent() != null:
+		_pop.get_parent().move_child(_pop, -1)
+	_pop.visible = true
+	refresh()
+
+
+func close_pop() -> void:
+	if _pop == null or not _pop.visible:
+		return
+	_pop.visible = false
+	refresh()
+
+
+## 장비 정보 팝업이 떠 있나 (로비에서 Esc·뒤로가 먼저 닫는다).
+func pop_open() -> bool:
+	return _pop != null and _pop.visible
+
+
+## [업그레이드] — 다음 단계 몫을 다 모았을 때만 눌린다. 비용 없음 (GameState.upgrade_weapon).
+func _do_upgrade() -> void:
+	var id := _view
+	if not GameState.upgrade_weapon(id):
+		Sfx.play("error")
+		return
+	Sfx.play("record")
+	var lv := GameState.weapon_level(id)
+	_stage = lv
+	Achv.check()
+	upgraded.emit(tr("CHAR_UPGRADE_DONE").format({"name": tr(str(Weapons.NAME_KEY[id])), "n": lv}))
+	refresh()
+	var c: Control = _pop.get_meta("card")
+	var s := c.scale
+	c.scale = s * 1.05
+	create_tween().tween_property(c, "scale", s, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## 그림만 그리는 누름 칸 — 끌어 넘기기는 drag_scroll 이 맡는다.
@@ -245,8 +441,8 @@ func set_sub(i: int) -> void:
 	sub = i
 	if content_top < 0.0:
 		return
-	if _list != null:
-		_list.visible = i == 0
+	if _card != null:
+		_card.visible = i == 0
 	_gacha.visible = i == 1 and not gacha_outside
 	refresh()
 
@@ -293,6 +489,9 @@ func open() -> void:
 
 
 func close() -> void:
+	if pop_open():  # 정보 팝업이 먼저 닫힌다
+		close_pop()
+		return
 	if content_top >= 0.0:  # 로비 탭은 닫히지 않는다 — 결과 층만
 		_result.visible = false
 		return
@@ -307,8 +506,22 @@ func result_open() -> bool:
 
 
 func refresh() -> void:
-	_equip_btn.visible = GameState.weapon_level(_view) > 0 and GameState.equipped_weapon() != _view
-	for c: Control in [_detail, _howto, _grid]:
+	var lv := GameState.weapon_level(_view)
+	var equipped := lv > 0 and GameState.equipped_weapon() == _view
+	_equip_btn.visible = lv > 0
+	_equip_btn.disabled = equipped
+	_equip_btn.text = tr("WPN_EQUIPPED") if equipped else tr("WPN_EQUIP")
+	UiKit.btn_yellow(_equip_btn, 30)
+	var ready := GameState.can_upgrade_weapon(_view)
+	_upg_btn.visible = lv > 0
+	_upg_btn.disabled = not ready
+	_upg_btn.text = tr("CHAR_UPGRADE_MAX") if lv >= Weapons.LV_MAX else tr("CHAR_UPGRADE")
+	if ready:
+		UiKit.btn_primary(_upg_btn, 32)
+	else:
+		UiKit.btn_normal(_upg_btn, 30)
+	_sort_tiles()
+	for c: Control in [_detail, _card, _rep, _upg_btn]:
 		c.queue_redraw()
 	for b in _stage_btns:
 		b.queue_redraw()
@@ -331,9 +544,9 @@ func _process(delta: float) -> void:
 	if _result.visible:
 		_got_t += delta
 		_result.queue_redraw()
-	if _list != null and _list.is_visible_in_tree():  # 사용 영상 — 그림 띠를 CLIP_FPS 로 돌린다
+	if pop_open():  # 사용 영상 — 그림 띠를 CLIP_FPS 로 돌린다
 		_clip_t += delta
-		_howto.queue_redraw()
+		_detail.queue_redraw()
 
 
 func _draw() -> void:
@@ -372,69 +585,76 @@ func _tile(ci: CanvasItem, name: String, r: Rect2, fallback: Color) -> Rect2:
 	return r
 
 
-## ① 상세 카드: 큰 그림 판 · 이름 · 알약 · 효과 · 모은 카드 게이지 (장착 버튼·단계 버튼은 노드).
+## 장비 정보 팝업 몸: 큰 그림 | 이름 · 알약 · 효과 → (1~4단계 버튼) → 모은 카드 게이지 → 사용 영상 + 설명 →
+## ([장착] [업그레이드] 버튼).
 func _draw_detail() -> void:
 	var ci := _detail
-	_skin_card(ci)
 	var id := _view
+	if id == "":
+		return
 	var lv := GameState.weapon_level(id)
 	var reached := lv >= _stage
-	var plate := Rect2(PAD, PAD, PLATE, PLATE)
+	var plate := Rect2(0.0, 0.0, POP_PLATE, POP_PLATE)
 	var face := _tile(ci, "tile_yellow" if reached else "tile_gray", plate,
 			Color("fff3c4") if reached else Color("e9eef4"))
 	var art := minf(face.size.x, face.size.y) - 24.0
 	_gear_art(ci, id, _stage, Rect2(face.get_center() - Vector2(art, art) / 2.0, Vector2(art, art)), true)
 	var ix := plate.end.x + 28.0
-	var iw := ci.size.x - ix - PAD
-	# 이름 · 알약 줄 (종류 · 패키지 · 보는 단계)
-	UiKit.text(ci, tr(str(Weapons.NAME_KEY[id])), Vector2(ix, PAD + 40.0), 40, Color("2e1d00"), true, 0, iw)
-	var py := PAD + 58.0
+	var iw := ci.size.x - ix
+	# 이름 · 알약 줄 (종류 · 패키지 · 보는 단계 · 장착 중)
+	UiKit.text(ci, tr(str(Weapons.NAME_KEY[id])), Vector2(ix, 44.0), 44, Color("2e1d00"), true, 0, iw)
+	var py := 66.0
 	var kx := ix
-	kx += UiKit.pill(ci, tr(str(Weapons.KIND_KEY[id])), Vector2(kx, py), 40.0, 22, UiKit.WHITE, UiKit.CYAN_DEEP) + 8.0
+	kx += UiKit.pill(ci, tr(str(Weapons.KIND_KEY[id])), Vector2(kx, py), 42.0, 23, UiKit.WHITE, UiKit.CYAN_DEEP) + 8.0
 	if GameState.is_package_gear(id):  # 상점 주간 패키지로만 얻는 장비 (docs/systems/package.md)
-		kx += UiKit.pill(ci, tr("WPN_PKG_PILL"), Vector2(kx, py), 40.0, 22, UiKit.WHITE, UiKit.ORANGE_DEEP) + 8.0
-	UiKit.pill(ci, tr("CHAR_REWARD_STEP").format({"n": _stage}), Vector2(kx, py), 40.0, 22,
-			UiKit.WHITE, UiKit.GOLD_DEEP if _stage >= Weapons.LV_MAX else UiKit.PURPLE_DEEP)
-	# 보는 단계의 효과 (두 줄까지)
-	var eb := _equip_btn.position.y if _equip_btn.visible else PAD + PLATE - 78.0
-	ci.draw_multiline_string(UiKit.font(), Vector2(ix, py + 40.0 + 34.0), Weapons.effect_text(id, _stage),
-			HORIZONTAL_ALIGNMENT_LEFT, iw, 24, maxi(1, int((eb - py - 40.0 - 16.0) / 32.0)), UiKit.MUTED)
+		kx += UiKit.pill(ci, tr("WPN_PKG_PILL"), Vector2(kx, py), 42.0, 23, UiKit.WHITE, UiKit.ORANGE_DEEP) + 8.0
+	kx += UiKit.pill(ci, tr("CHAR_REWARD_STEP").format({"n": _stage}), Vector2(kx, py), 42.0, 23,
+			UiKit.WHITE, UiKit.GOLD_DEEP if _stage >= Weapons.LV_MAX else UiKit.PURPLE_DEEP) + 8.0
+	var ey := py + 42.0 + 14.0
 	if lv > 0 and GameState.equipped_weapon() == id:
-		var t := tr("WPN_EQUIPPED")
-		UiKit.pill(ci, t, Vector2(ix + iw - UiKit.text_width(t, 26, true) - 28.0, _equip_btn.position.y + 8.0), 56.0, 26,
-				UiKit.WHITE, UiKit.GREEN_DEEP)
-	_draw_prog(ci, Rect2(ix, PAD + PLATE - 78.0, iw, 78.0), id)
+		UiKit.pill(ci, tr("WPN_EQUIPPED"), Vector2(ix, ey), 42.0, 23, UiKit.WHITE, UiKit.GREEN_DEEP)
+		ey += 42.0 + 14.0
+	# 보는 단계의 효과 (남는 줄만큼)
+	ci.draw_multiline_string(UiKit.font(), Vector2(ix, ey + 26.0), Weapons.effect_text(id, _stage),
+			HORIZONTAL_ALIGNMENT_LEFT, iw, 26, maxi(1, int((POP_PLATE - ey - 4.0) / 34.0)), UiKit.MUTED)
+	_draw_prog(ci, Rect2(0.0, _pop_prog_y(), ci.size.x, POP_PROG_H), id)
+	_draw_howto(ci, _pop_howto_y())
 
 
-## 모은 카드 게이지 — 캐릭터 `모은 냥이` 칸(_draw_char_prog)과 같은 모양.
+## 모은 카드 게이지 — 캐릭터 팝업 `모은 냥이` 칸과 같은 모양. 업그레이드를 미뤄 더 모았으면 n 이 필요 수보다 크다.
 func _draw_prog(ci: Control, r: Rect2, id: String) -> void:
 	if UiKit.jelly_on():
-		UiKit.draw_jelly(ci, "btn_white", r, false, 26.0)
-		r = UiKit.skin_face("btn_white", r, false, 26.0)
+		UiKit.draw_jelly(ci, "btn_white", r, false, 30.0)
+		r = UiKit.skin_face("btn_white", r, false, 30.0)
 	else:
 		UiKit.round_rect_outline(ci, r, UiKit.WHITE, 16, 3, UiKit.INK)
-	var pad := 14.0
+	var pad := 18.0
 	var w := r.size.x - pad * 2.0
 	var lv := GameState.weapon_level(id)
-	var by := r.position.y + 6.0 + 20.0
 	if lv >= Weapons.LV_MAX:
-		UiKit.text(ci, tr("WPN_COPIES_MAX"), Vector2(r.get_center().x, r.get_center().y + 8.0), 22, UiKit.GOLD_DEEP, true, 1, w)
+		UiKit.text(ci, tr("WPN_COPIES_MAX"), r.get_center() + Vector2(0.0, 9.0), 26, UiKit.GOLD_DEEP, true, 1, w)
 		return
-	var p := Weapons.progress(int(GameState.weapon_copies.get(id, 0)))
+	var p := GameState.weapon_progress(id)
 	var have := int(p[0])
 	var need := maxi(int(p[1]), 1)
-	var hint := tr("WPN_COPIES_NEXT").format({"left": need - have, "grade": lv + 1})
-	if lv <= 0:
+	var ready := GameState.can_upgrade_weapon(id)
+	var hint := tr("WPN_COPIES_NEXT").format({"left": maxi(0, need - have), "grade": lv + 1})
+	if ready:
+		hint = tr("CHAR_UPGRADE_READY")
+	elif lv <= 0:
 		hint = tr("WPN_PKG_LOCKED" if GameState.is_package_gear(id) else "WPN_LOCKED")
-	var lw := UiKit.text(ci, tr("WPN_COPIES_LABEL"), Vector2(r.position.x + pad, by), 20, UiKit.INK, true, 0, w * 0.34)
-	var cw := UiKit.text(ci, "%d / %d" % [have, need], Vector2(r.position.x + pad + lw + 8.0, by), 20, UiKit.INK, true)
-	UiKit.text(ci, hint, Vector2(r.end.x - pad, by), 16, UiKit.MUTED, false, 2, w - lw - cw - 24.0)
-	var bh := minf(16.0, r.end.y - by - 10.0)
+	var by := r.position.y + 6.0 + 22.0
+	var lw := UiKit.text(ci, tr("WPN_COPIES_LABEL"), Vector2(r.position.x + pad, by), 26, UiKit.INK, true, 0, w * 0.4)
+	var cw := UiKit.text(ci, "%d / %d" % [have, need], Vector2(r.position.x + pad + lw + 12.0, by), 26,
+			UiKit.GREEN_DEEP if ready else UiKit.INK, true)
+	UiKit.text(ci, hint, Vector2(r.end.x - pad, by), 21, UiKit.GREEN_DEEP if ready else UiKit.MUTED, ready, 2,
+			w - lw - cw - 30.0)
+	var bh := minf(22.0, r.end.y - by - 12.0)
 	var bar := Rect2(r.position.x + pad, r.end.y - 6.0 - bh, w, bh)
 	if UiKit.jelly_on():
-		UiKit.draw_jelly_bar(ci, bar, float(have) / need)
+		UiKit.draw_jelly_bar(ci, bar, minf(1.0, float(have) / need))
 	else:
-		UiKit.progress_bar(ci, bar, float(have) / need, UiKit.PURPLE)
+		UiKit.progress_bar(ci, bar, minf(1.0, float(have) / need), UiKit.PURPLE)
 
 
 ## 단계 버튼: 그 단계 그림 + `n단계`. 보는 단계는 파란 블록 테, 못 연 단계는 회색 + 자물쇠.
@@ -457,12 +677,9 @@ func _draw_stage_btn(ci: Control, lvl: int) -> void:
 		UiKit.select_rim_end(ci)
 
 
-## ② 사용 방법: 실제 판 녹화(그림 띠) + 짧은 설명.
-func _draw_howto() -> void:
-	var ci := _howto
-	_skin_card(ci)
-	UiKit.text(ci, tr("WPN_HOWTO_TITLE"), Vector2(PAD, PAD + 34.0), 30, Color("2e1d00"), true)
-	var cr := Rect2(PAD, PAD + 44.0 + 14.0, CLIP_W, CLIP_W * 0.75)
+## 사용 방법 (팝업 안): 실제 판 녹화(그림 띠) + 제목 · 짧은 설명.
+func _draw_howto(ci: Control, y: float) -> void:
+	var cr := Rect2(4.0, y + 4.0, POP_CLIP_H * 4.0 / 3.0 - 8.0, POP_CLIP_H - 8.0)
 	UiKit.round_rect(ci, cr.grow(4.0), UiKit.INK, 20)
 	UiKit.round_rect(ci, cr, UiKit.NAVY, 16)
 	if _clip_id != _view:
@@ -480,29 +697,82 @@ func _draw_howto() -> void:
 	else:
 		var a := cr.size.y * 0.6
 		_gear_art(ci, _view, 1, Rect2(cr.get_center() - Vector2(a, a) / 2.0, Vector2(a, a)), true)
-	var tx := cr.end.x + 24.0
-	var tw := ci.size.x - tx - PAD
-	ci.draw_multiline_string(UiKit.font(), Vector2(tx, cr.position.y + 30.0), tr(str(Weapons.HOWTO_KEY[_view])),
-			HORIZONTAL_ALIGNMENT_LEFT, tw, 24, 7, UiKit.TEXT)
+	var tx := POP_PLATE + 28.0
+	var tw := ci.size.x - tx
+	UiKit.text(ci, tr("WPN_HOWTO_TITLE"), Vector2(tx, y + 32.0), 30, Color("2e1d00"), true, 0, tw)
+	ci.draw_multiline_string(UiKit.font(), Vector2(tx, y + 32.0 + 40.0), tr(str(Weapons.HOWTO_KEY[_view])),
+			HORIZONTAL_ALIGNMENT_LEFT, tw, 24, int((POP_CLIP_H - 50.0) / 30.0), UiKit.TEXT)
 
 
-## ③ 전체 장비: 머리줄(보유 n/m)만 — 칸은 각자 그린다.
-func _draw_grid_card() -> void:
-	var ci := _grid
-	_skin_card(ci)
+## 위 `장착 장비` 줄: 노란 타일 · 장비 그림 · `장착 장비` · 이름 + 단계 별 · 모은 카드 막대. 업그레이드할 수 있으면
+## 오른쪽 끝에 업그레이드 그림. 맨손이면 회색 줄 + 안내.
+func _draw_rep(ci: Button) -> void:
+	var id := GameState.equipped_weapon()
+	var r := Rect2(Vector2(0.0, 4.0 if ci.is_pressed() and id != "" else 0.0), ci.size)
+	var tile := "tile_yellow" if id != "" else "tile_gray"
+	var f := r.grow(-14.0)
+	if UiKit.jelly_on():
+		UiKit.draw_jelly(ci, tile, r, false, 34.0)
+		if UiKit.rimmed():
+			f = UiKit.skin_face(tile, r, false, 34.0).grow(-6.0)
+	else:
+		UiKit.round_rect_outline(ci, r, Color("fff8d6") if id != "" else Color("eceff3"), 24, 5,
+				Color("ffb800") if id != "" else Color("c4ccd6"))
+	if id == "":
+		UiKit.text(ci, tr("WPN_REP_NONE"), Vector2(f.get_center().x, f.get_center().y - 6.0), 32, UiKit.BROWN, true, 1,
+				f.size.x - 20.0)
+		UiKit.text(ci, tr("WPN_REP_HINT"), Vector2(f.get_center().x, f.get_center().y + 36.0), 24, UiKit.MUTED, false, 1,
+				f.size.x - 20.0)
+		return
+	var lv := GameState.weapon_level(id)
+	var cs := f.size.y
+	_gear_art(ci, id, lv, Rect2(f.position.x + 6.0, f.position.y, cs, cs).grow(-8.0), true)
+	var x := f.position.x + cs + 26.0
+	var ready := GameState.can_upgrade_weapon(id)
+	var icon_d := 86.0
+	var right := f.end.x - (icon_d + 12.0 if ready else 8.0)
+	var tw := right - x
+	var y := f.position.y + 28.0
+	UiKit.text(ci, tr("WPN_REP"), Vector2(x, y), 24, Color("8a6a12"), true, 0, tw)
+	y += 52.0
+	var sr := 13.0
+	var stars_w := Weapons.LV_MAX * (sr * 2.0 + 8.0)
+	var nw := UiKit.text(ci, tr(str(Weapons.NAME_KEY[id])), Vector2(x, y), 42, UiKit.BROWN, true, 0, tw - stars_w - 16.0)
+	for i in Weapons.LV_MAX:
+		_star(ci, Vector2(x + nw + 16.0 + sr + i * (sr * 2.0 + 8.0), y - 15.0), sr, i < lv)
+	var maxed := lv >= Weapons.LV_MAX
+	var p := GameState.weapon_progress(id)
+	var prog := tr("WPN_COPIES_MAX") if maxed else "%d / %d" % [int(p[0]), int(p[1])]
+	var pw := UiKit.text_width(prog, 24, true)
+	var bar := Rect2(x, f.end.y - 24.0, maxf(40.0, tw - pw - 14.0), 22.0)
+	UiKit.progress_bar(ci, bar, 1.0 if maxed else minf(1.0, float(p[0]) / maxf(1.0, float(p[1]))), UiKit.GREEN)
+	UiKit.text(ci, prog, Vector2(bar.end.x + 12.0, bar.end.y - 2.0), 24, UiKit.GREEN_DEEP if ready else UiKit.TEXT, true)
+	if ready:
+		UiKit.art_icon(ci, "art_upgrade.png", Vector2(f.end.x - icon_d / 2.0 - 4.0, f.get_center().y), icon_d)
+
+
+## 구역 머리줄 — `보유 장비` + 파란 알약 `n / m`, `아직 못 얻은 장비` + 회색 알약 `k` (캐릭터 화면과 같다).
+func _draw_sec_head(ci: Control, locked: bool) -> void:
 	var owned := 0
 	for id in Weapons.IDS:
 		owned += 1 if GameState.weapon_level(id) > 0 else 0
-	var w := UiKit.text(ci, tr("WPN_ALL"), Vector2(PAD, PAD + 34.0), 30, Color("2e1d00"), true)
-	UiKit.text(ci, tr("CHAR_ALL_OWNED").format({"n": owned, "m": Weapons.IDS.size()}),
-			Vector2(PAD + w + 16.0, PAD + 34.0), 26, Color("7d7d7d"))
+	var total := Weapons.IDS.size()
+	var y := ci.size.y - 24.0
+	var title := tr("WPN_SEC_LOCKED") if locked else tr("WPN_SEC_OWNED")
+	var w := UiKit.text(ci, title, Vector2(PAD * 0.5 + 4.0, y), 32, Color("6b7480") if locked else UiKit.BROWN, true)
+	var pill := str(total - owned) if locked else "%d / %d" % [owned, total]
+	UiKit.pill(ci, pill, Vector2(PAD * 0.5 + w + 18.0, y - 31.0), 40.0, 23, UiKit.WHITE,
+			Color("9aa3ad") if locked else Color("2f86bd"), true, 16.0)
+	if locked:  # 구역 사이 가는 선
+		ci.draw_line(Vector2(PAD * 0.5 + 4.0, 10.0), Vector2(ci.size.x - PAD * 0.5 - 4.0, 10.0), Color(UiKit.INK, 0.12), 2.0)
 
 
-## 전체 장비 한 칸 — 캐릭터 칸(title_mobile._draw_tile_jelly)과 같은 짜임: 그림 · 이름 · 별 4 · 게이지.
+## 장비 한 칸 — 캐릭터 칸과 같은 짜임: 그림 · 이름 · 별 4 · 게이지. 업그레이드를 기다리면 게이지가 차고
+## 왼쪽 끝에 업그레이드 그림.
 func _draw_tile(ci: Control, id: String) -> void:
 	var lv := GameState.weapon_level(id)
 	var have := lv > 0
-	var viewing := id == _view
+	var viewing := id == _view and pop_open()
 	var equipped := have and GameState.equipped_weapon() == id
 	var r := Rect2(Vector2.ZERO, ci.size)
 	if viewing:
@@ -531,16 +801,24 @@ func _draw_tile(ci: Control, id: String) -> void:
 	for i in Weapons.LV_MAX:
 		_star(ci, Vector2(sx + i * step, star_y), sr, i < lv)
 	var maxed := lv >= Weapons.LV_MAX
-	var p := Weapons.progress(int(GameState.weapon_copies.get(id, 0)))
-	var prog := "MAX" if maxed else "%d/%d" % [int(p[0]), int(p[1])]
+	var ready := GameState.can_upgrade_weapon(id)
+	var p := GameState.weapon_progress(id)
+	var prog := "MAX" if maxed else "%d/%d" % [int(p[0]), maxi(1, int(p[1]))]
+	if not have:
+		prog = "0/1"
 	var pw := UiKit.text_width("100/100", 16, true)
-	var gauge := Rect2(f.position.x + 12.0, gy, f.size.x - 24.0 - pw - 6.0, 16.0)
-	var ratio := 1.0 if maxed else float(p[0]) / maxf(float(p[1]), 1.0)
+	var gx := f.position.x + 12.0
+	if ready:  # 업그레이드 기다림 — 게이지 왼쪽 끝에 업그레이드 그림
+		UiKit.art_icon(ci, "art_upgrade.png", Vector2(gx + 13.0, gy + 8.0), 30.0)
+		gx += 30.0
+	var gauge := Rect2(gx, gy, f.end.x - 12.0 - pw - 6.0 - gx, 16.0)
+	var ratio := 1.0 if maxed or ready else minf(1.0, float(p[0]) / maxf(float(p[1]), 1.0))
 	if UiKit.jelly_on():
 		UiKit.draw_jelly_bar(ci, gauge, ratio if have else 0.0)
 	else:
 		UiKit.progress_bar(ci, gauge, ratio if have else 0.0, UiKit.GREEN)
-	UiKit.text(ci, prog, Vector2(f.end.x - 10.0, gy + 14.0), 16, Color("5b6472") if have else Color("9aa1b5"), true, 2)
+	UiKit.text(ci, prog, Vector2(f.end.x - 10.0, gy + 14.0), 16,
+			UiKit.GREEN_DEEP if ready else (Color("5b6472") if have else Color("9aa1b5")), true, 2)
 	if viewing:
 		UiKit.select_rim_end(ci)
 

@@ -121,8 +121,8 @@ func _test_bm() -> void:
 	_check(Bm.PRODUCTS.has(Packages.SKU_CAT) and Bm.PRODUCTS.has(Packages.SKU_GEAR), "bm: products listed")
 	var gold := GameState.gold
 	Bm._grant(Packages.SKU_GEAR)
-	_check(GameState.weapon_level(gear) == 4 and int(GameState.weapon_copies[gear]) == Weapons.copies_max() and GameState.gold == gold + int(Bm.PRODUCTS[Packages.SKU_GEAR].gold),
-			"bm grant: gear up + gold bonus")
+	_check(GameState.weapon_level_ready(gear) == 4 and int(GameState.weapon_copies[gear]) == Weapons.copies_max() and GameState.gold == gold + int(Bm.PRODUCTS[Packages.SKU_GEAR].gold),
+			"bm grant: gear cards to max (manual upgrade) + gold bonus")
 	var cans := GameState.cans
 	Bm._grant(Packages.SKU_CAT)
 	# 냥이 단계는 캐릭터 화면에서 직접 올린다(2026-12-11) — 카드는 2단계 몫, 지금 단계는 합류한 1단계

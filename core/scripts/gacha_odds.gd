@@ -182,7 +182,7 @@ func _draw_gear_tile(ci: Control, id: String) -> void:
 		UiKit.text(ci, tr("ODDS_CAT_NEW"), Vector2(pill.get_center().x, pill.end.y - 6.0), 17,
 				UiKit.BROWN, true, 1, pill.size.x - 8.0)
 	else:
-		var pr := Weapons.progress(int(GameState.weapon_copies.get(id, 0)))
-		UiKit.text(ci, tr("ODDS_GEAR_LEFT").format({"left": int(pr[1]) - int(pr[0]),
+		var pr := GameState.weapon_progress(id)
+		UiKit.text(ci, tr("ODDS_GEAR_LEFT").format({"left": maxi(0, int(pr[1]) - int(pr[0])),
 				"grade": lv + 1}), Vector2(sz.x / 2.0, name_y + line_h), 18,
 				UiKit.MUTED, false, 1, sz.x - 16.0)

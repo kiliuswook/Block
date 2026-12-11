@@ -58,6 +58,7 @@ func _test_tables() -> void:
 
 func _test_gacha() -> void:
 	GameState.weapon_copies = {}
+	GameState.weapon_levels = {}
 	GameState.weapon_equipped = ""
 	GameState.gold = Weapons.GACHA_PRICE - 1
 	_check(GameState.draw_weapons(1).is_empty() and GameState.gold == Weapons.GACHA_PRICE - 1, "gacha: not enough gold")
@@ -92,6 +93,7 @@ func _new_board(mode: int, wid: String, lv: int) -> void:
 		board.queue_free()
 	GameState.mode = mode
 	GameState.weapon_copies = {}
+	GameState.weapon_levels = {}  # 단계를 박지 않은 장비 = 모은 카드만큼 (직접 업그레이드는 test 밖)
 	if wid != "":
 		var n := 0
 		for i in lv:

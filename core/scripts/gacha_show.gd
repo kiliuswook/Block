@@ -1050,7 +1050,7 @@ func _draw_caption(ci: Control, c: Vector2, d: float) -> void:
 		var n := GameState.copies_have(id)
 		var need := maxi(1, GameState.copies_need(id))
 		if gear:
-			var pr := Weapons.progress(int(GameState.weapon_copies.get(id, 0)))
+			var pr := GameState.weapon_progress(id)
 			n = int(pr[0])
 			need = maxi(1, int(pr[1]))
 		var bw := minf(460.0, size.x - 200.0)

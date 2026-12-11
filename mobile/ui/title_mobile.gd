@@ -111,6 +111,7 @@ func _ready() -> void:
 	$UI.add_child(_achv)
 	if not _lobby:  # 로비에서는 아이템 탭이 짓는다 (_build_lobby)
 		_wpn = WEAPON_PANEL.new()
+		_wire_wpn()
 		$UI.add_child(_wpn)
 	if _wpn_btn != null and _wpn != null:  # 알약은 super()(_build_menu)에서 먼저 섰다 — 닫히면 장착 그림을 다시 그린다
 		_wpn.closed.connect(func() -> void: _wpn_face.queue_redraw())
@@ -794,9 +795,11 @@ func _build_lobby() -> void:
 	_wpn.content_top = _sub_rect().end.y + 24.0
 	_wpn.content_bottom = _page_bottom()
 	_wpn.gacha_outside = true  # 장비 뽑기 = 캐릭터 뽑기와 같은 카드 (2026-12-11 원더)
+	_wire_wpn()
 	items_slot.add_child(_wpn)
 	_build_gear_gacha(items_slot)
 	_item_sub = _make_sub_tabs([tr("LOBBY_SUB_ITEMS"), tr("LOBBY_SUB_ITEM_GACHA")], items_slot)
+	_item_sub.badge = func(k: int) -> bool: return k == 0 and GameState.upgradable_weapons() > 0
 	_item_sub.picked.connect(func(k: int) -> void:
 		Sfx.play("click")
 		_set_item_sub(k))
@@ -902,6 +905,23 @@ func _set_item_sub(k: int) -> void:
 func _on_gear_pulled() -> void:
 	if _wpn != null:
 		_wpn.refresh()
+	if _tabs != null:
+		_tabs.queue_redraw()
+	if _item_sub != null:
+		_item_sub.queue_redraw()
+
+
+## 장비 화면 잇기 (2026-12-11): 정보 팝업은 타이틀 팝업 틀(_make_overlay — 딤·✕·유저 HUD 숨김)로 짓고,
+## 업그레이드하면 토스트 · 탭 알림 점을 갱신한다.
+func _wire_wpn() -> void:
+	_wpn.overlay_maker = _make_overlay
+	_wpn.upgraded.connect(func(text: String) -> void:
+		_show_toast(text, GOLD_COL)
+		_raise(_toast)
+		if _tabs != null:
+			_tabs.queue_redraw()
+		if _item_sub != null:
+			_item_sub.queue_redraw())
 
 
 ## 캐릭터 탭 갈래 — 0 캐릭터(도감·대표 캐릭터) · 1 캐릭터 뽑기.
@@ -1207,7 +1227,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if esc:
 			_achv.close()
 		return
-	if _wpn_open() or (_wpn != null and _wpn.result_open()):
+	if _wpn_open() or (_wpn != null and (_wpn.result_open() or _wpn.pop_open())):
 		if esc:
 			_wpn.close()
 		return
@@ -1248,6 +1268,8 @@ func tab_badge(kind: String) -> bool:
 			return Bm.free_gacha_ready() or GameState.upgradable_cats() > 0
 		"shop":
 			return Bm.offered(Bm.DAILY_CAN)
+		"items":  # 업그레이드할 수 있는 장비가 있다 (2026-12-11)
+			return GameState.upgradable_weapons() > 0
 	return false
 
 

@@ -2604,7 +2604,7 @@ func _gear_toast(hit: Dictionary, _pull: Array) -> Array:
 		var line := tr("GEAR_GOT_NEW").format({"name": nm}) if int(hit.lv) <= 1 \
 				else tr("CHAR_STAGE_UP").format({"name": nm, "grade": int(hit.lv)})
 		return [line, CREAM]
-	var pr := Weapons.progress(int(GameState.weapon_copies.get(id, 0)))
+	var pr := GameState.weapon_progress(id)
 	var prog := tr("WPN_MAX") if int(pr[1]) <= 0 else "%d/%d" % [pr[0], pr[1]]
 	return [tr("SHOP_GEAR_GOT").format({"name": nm, "prog": prog}), GOLD_COL]
 

@@ -141,6 +141,15 @@ func _run_all() -> void:
 	await _shot(T, "items", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_ITEMS, false))
+	# 장비 정보 팝업 — 보유 장비 / 못 얻은 장비 (2026-12-11)
+	await _shot(T, "gear_pop", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_ITEMS, false)
+			i._wpn._open_pop("claw"))
+	await _shot(T, "gear_pop_locked", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_ITEMS, false)
+			i._wpn._open_pop("drill"))
 	# 장비 뽑기 — 캐릭터 뽑기와 같은 카드 · 결과 트레이 (2026-12-11)
 	var wcopies: Dictionary = GameState.weapon_copies.duplicate(true)
 	await _shot(T, "gear_gacha", func(i: Node) -> void:
