@@ -260,7 +260,9 @@ func _test_title_menu() -> void:
 				t._item_sub.picked.emit(k)
 				await _frames(2)
 				var shown := Rect2()
-				for c in t._wpn.get_children():
+				# 장비 뽑기(갈래 1)는 타이틀이 지은 뽑기 카드 _gear_page 다 (2026-12-11)
+				var kids: Array = t._wpn.get_children() + t._gear_page.get_children()
+				for c in kids:
 					if c is Control and (c as Control).is_visible_in_tree() and c != t._wpn._result:
 						var cr := (c as Control).get_global_rect()
 						shown = cr if shown.size == Vector2.ZERO else shown.merge(cr)

@@ -37,6 +37,9 @@ signal closed
 var content_top := -1.0
 var content_bottom := 0.0
 var sub := 0  # 로비 탭: 0 장비 · 1 장비 뽑기
+## 참이면 장비 뽑기 판을 이 화면이 아니라 타이틀(title.gd `_build_gear_gacha`)이 따로 세운다 —
+## 캐릭터 뽑기와 같은 카드·연출 (2026-12-11 원더). 갈래 1 에서도 이 화면의 옛 뽑기 판은 숨는다.
+var gacha_outside := false
 const GACHA_H_TAB := 760.0  # 로비 `장비 뽑기` 판 높이 (화면이 낮으면 줄인다)
 
 var _vw := 0.0
@@ -244,7 +247,7 @@ func set_sub(i: int) -> void:
 		return
 	if _list != null:
 		_list.visible = i == 0
-	_gacha.visible = i == 1
+	_gacha.visible = i == 1 and not gacha_outside
 	refresh()
 
 

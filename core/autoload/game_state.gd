@@ -264,6 +264,9 @@ const BATTLE_SPLIT_WEEK := 2970
 const GACHA_RANDOM := 0
 const GACHA_PICK := 1
 const GACHA_CAN := 2
+## 장비 뽑기 — 냥이 뽑기와 같은 화면·연출을 쓰려고 붙인 열 번호 (2026-12-11 원더). 풀·값은
+## 냥이 뽑기 함수(gacha_pool 등)가 아니라 draw_weapons · Weapons.price 가 맡는다 (title.gd 가 가른다).
+const GACHA_GEAR := 3
 
 ## 캔 뽑기 값 (장당 1캔, 10연차는 한 캔 깎아 준다).
 ## [없앤 열의 값 — 쓰는 곳 없음]

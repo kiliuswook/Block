@@ -18,6 +18,7 @@ const MODE_DEMO := preload("res://core/scripts/mode_demo.gd")
 const TitleLogo := preload("res://core/scripts/title_logo.gd")
 const GachaMachine := preload("res://core/scripts/gacha_machine.gd")
 const GachaShow := preload("res://core/scripts/gacha_show.gd")
+const Weapons := preload("res://core/scripts/weapons.gd")
 ## [개발용 · 출시 빌드에서 제거] 업적·리더보드를 눈으로 확인하는 임시 패널.
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const DRAG_SCROLL := preload("res://core/scripts/drag_scroll.gd")
@@ -74,7 +75,7 @@ const SHOP_PICK_PANEL_H := 375.2  # 선택 열의 기계 판 높이 (아래는 �
 const SHOP_TAB_H := 84.0  # 세로 화면의 열 탭
 ## 기계 판 안 기계 그림 자리 (판 좌표, 피그마 값). 통 속 캡슐은 gacha_machine.gd 가 그린다.
 const GACHA_MACHINE_RECT := [Rect2(136.5, 64.0, 270.0, 431.0), Rect2(136.0, 31.0, 270.0, 442.0),
-		Rect2(136.5, 62.0, 270.0, 435.0)]
+		Rect2(136.5, 62.0, 270.0, 435.0), Rect2(136.5, 62.0, 270.0, 435.0)]  # 4번째 = 장비 뽑기(보라 기계)
 ## 뽑기 결과 연출 타이밍 (초) — 닫힌 캡슐이 하나씩 떨어져 트레이에 앉고(STEP 간격, FALL),
 ## 다 앉으면 HOLD 뒤에 OPEN_STEP 간격으로 차례로 열린다(OPEN).
 const CAPSULE_STEP := 0.07
@@ -145,7 +146,8 @@ var _open_times: Array[float] = []  # 캡슐마다 열리기 시작하는 시각
 var _fin_seen := 0  # 마지막 캡슐 연출에서 낸 소리 (1 떠오름 · 2~4 덜컹)
 var _fall_seen := 0
 var _pull_toast: Array = []  # 연출이 끝난 뒤에 띄울 한 줄 [문구, 색]
-var _gacha_n: Array[int] = [1, 1, 1]  # 열마다 뽑을 개수 [랜덤, 선택, 캔]
+var _gacha_n: Array[int] = [1, 1, 1, 1]  # 열마다 뽑을 개수 [랜덤, 선택, 캔, 장비]
+var _gear_page: Control  # 장비 뽑기 판 (모바일 장비 탭, _build_gear_gacha — 2026-12-11)
 var _gacha_tab := 0  # 세로 화면에서 펼친 열
 ## 상점에 서는 뽑기 열 수 — 일반·선택 (고급 캔 뽑기는 2026-12-03에 뺐다).
 const GACHA_COLS := 2
@@ -1029,6 +1031,8 @@ func _set_gacha_tab(i: int) -> void:
 	for j in _gacha_tabs.size():
 		UiKit.btn_tab(_gacha_tabs[j], j == i, UiKit.YELLOW, 28, 16, false)
 	for c: Dictionary in _gacha_cols:
+		if int(c.mode) == GameState.GACHA_GEAR:
+			continue  # 장비 열은 장비 탭 판에 따로 산다
 		(c.col as Control).visible = _gacha_tabs.is_empty() or int(c.mode) == i
 
 
@@ -1067,8 +1071,12 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	machine.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	machine.draw.connect(func() -> void: _draw_machine(machine, mode))
 	panel.add_child(machine)
-	_gacha_machines.append(machine)
-	_gacha_rigs.append(GachaMachine.new(mode))
+	# 열 번호(mode) 자리에 넣는다 — 장비 열(3)은 캔 열(2) 없이 지어지므로 append 로는 자리가 어긋난다.
+	if _gacha_machines.size() <= mode:
+		_gacha_machines.resize(mode + 1)
+		_gacha_rigs.resize(mode + 1)
+	_gacha_machines[mode] = machine
+	_gacha_rigs[mode] = GachaMachine.new(mode)
 	if mode == GameState.GACHA_CAN:
 		# 피그마 고급 열에는 고르기 줄이 없다 — 기계 판을 누르면 유니크 냥이를 고른다.
 		var pick_b := Button.new()
@@ -1141,7 +1149,7 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	var max_b := _gacha_step_btn(tr("SHOP_GACHA_MAX"),
 			Rect2(qx + qty + 8.0, SHOP_STEP_Y, side, face_h), [0, 16, 16, 0])
 	max_b.pressed.connect(func() -> void:
-		_set_gacha_count(idx, GameState.gacha_max_draws(mode)))
+		_set_gacha_count(idx, _gacha_max_draws(mode)))
 	col.add_child(max_b)
 	steps.append(max_b)
 	# 뽑기 버튼 (피그마 btn_option) — 글자와 값 알약은 얼굴 Control이 직접 그린다.
@@ -1161,8 +1169,9 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	draw_b.add_child(face)
 	# 확률 보기 — 기계 판 왼쪽 위. 일반 뽑기는 "포함 냥이"(그림 격자, 2026-12-07).
 	var odds_b := Button.new()
-	var cats_list := mode == GameState.GACHA_RANDOM
-	odds_b.text = tr("ODDS_BTN_CATS" if cats_list else "ODDS_BTN")
+	var cats_list := mode == GameState.GACHA_RANDOM or mode == GameState.GACHA_GEAR
+	odds_b.text = tr("ODDS_BTN_GEARS" if mode == GameState.GACHA_GEAR
+			else ("ODDS_BTN_CATS" if cats_list else "ODDS_BTN"))
 	odds_b.position = area.position + Vector2(14.0, 14.0)
 	odds_b.size = Vector2(140.0 if cats_list else 104.0, 48.0)
 	odds_b.focus_mode = Control.FOCUS_NONE
@@ -1371,14 +1380,14 @@ func _draw_gacha_week(ci: Control) -> void:
 func _draw_gacha_draw_btn(ci: Control, mode: int) -> void:
 	var cans_mode := GameState.gacha_uses_cans(mode)  # 선택 뽑기는 캔으로 산다
 	var n: int = _gacha_n[mode]
-	var price: int = GameState.gacha_price(n, mode)
+	var price: int = _gacha_price(n, mode)
 	var w := ci.size.x
 	var cy := ci.size.y / 2.0
 	if _gacha_sold_out(mode):
 		UiKit.text(ci, tr("SHOP_GACHA_SOLD_OUT"), Vector2(w / 2.0, cy + 9.0), 26,
 				UiKit.WHITE, true, 1, w - 40.0)
 		return
-	var label := tr(["SHOP_GACHA_RANDOM", "SHOP_GACHA_PICK", "SHOP_GACHA_CAN"][mode])
+	var label := tr(["SHOP_GACHA_RANDOM", "SHOP_GACHA_PICK", "SHOP_GACHA_CAN", "WPN_GACHA"][mode])
 	var purse: int = GameState.cans if cans_mode else GameState.gold
 	var ok := purse >= price
 	var price_s := UiKit.commas(price)
@@ -1723,6 +1732,9 @@ func _toggle_gacha_pick(id: String) -> void:
 
 ## 캡슐 뽑기 (mode = GACHA_RANDOM/PICK/CAN, 개수는 그 열의 스테퍼 값).
 func _on_gacha(mode: int) -> void:
+	if mode == GameState.GACHA_GEAR:
+		_on_gear_gacha()
+		return
 	if mode == GameState.GACHA_CAN and GameState.gacha_can_pick == "":
 		# 고급 열에는 고르기 버튼이 없다(피그마) — 바로 유니크 냥이 고르기를 연다.
 		Sfx.play("error")
@@ -1766,6 +1778,11 @@ func _play_pull(pull: Array, mode: int) -> void:
 	_unlock_at = 0
 	var announced := false
 	for hit: Dictionary in pull:
+		if hit.has("gear"):
+			if not announced:
+				_pull_toast = _gear_toast(hit if hit.grade_up else pull[-1], pull)
+				announced = true
+			continue
 		if not hit.grade_up:
 			continue
 		var id := str(hit.cat)
@@ -1785,6 +1802,8 @@ func _play_pull(pull: Array, mode: int) -> void:
 	_refresh_gacha()
 	_refresh_currency()
 	_refresh_tiles()
+	if mode == GameState.GACHA_GEAR:
+		_on_gear_pulled()
 	# 재화·냥이는 이미 저장됐다 — 여기부터는 보여 주기만 한다 (언제 건너뛰어도 안전).
 	var m: Control = _gacha_machines[mode]
 	var to := _gacha_show.get_global_transform().affine_inverse() * m.get_global_transform()
@@ -2262,6 +2281,13 @@ func _draw_result_cat(ci: CanvasItem, base: Vector2, i: int, hit: Dictionary, op
 	var grow := _ease_out_back(clampf(tt / 0.32, 0.0, 1.0))
 	var hop := sin(clampf(tt / (0.6 if pickup else 0.45), 0.0, 1.0) * PI) * (90.0 if pickup else 48.0)
 	var d := body * lerpf(0.45, 1.0, grow)
+	if hit.has("gear"):  # 장비 — 단계 그림을 아래통 위에 세운다 (냥이와 같은 크기)
+		var tex := Weapons.icon_tex(str(hit.gear), int(hit.lv))
+		var side := d * 1.45
+		if tex != null:
+			ci.draw_texture_rect(tex, Rect2(cx - side / 2.0, feet - side - hop + side * 0.08,
+					side, side), false)
+		return
 	Player.paint_cat(ci, Vector2(cx, feet - d * CAT_DOWN - hop), d, 0.0, true, tt < 0.6,
 			GameState.cat_skin(str(hit.cat)))
 	if not pickup:
@@ -2467,11 +2493,12 @@ func _process(delta: float) -> void:
 		_unlock_t += delta
 		_unlock_face.queue_redraw()
 		_unlock_cat.queue_redraw()
-	if _gacha == null or not _gacha.visible:
+	if _gacha == null or not (_gacha.visible or (_gear_page != null and _gear_page.is_visible_in_tree())
+			or _pull_anim or (_gacha_show != null and _gacha_show.visible)):
 		return
 	_update_gacha_hover()
 	for i in _gacha_rigs.size():
-		if _gacha_rigs[i].step(delta):
+		if _gacha_rigs[i] != null and _gacha_rigs[i].step(delta):
 			_gacha_machines[i].queue_redraw()
 	# 연출 중에 _pull_t 를 앞당기면(캡처·테스트) 연출을 건너뛰고 결과 트레이로 간다.
 	if _gacha_show.visible:
@@ -2488,12 +2515,103 @@ func _process(delta: float) -> void:
 
 
 func _gacha_sold_out(mode: int) -> bool:
+	if mode == GameState.GACHA_GEAR:
+		return GameState.weapon_capacity() <= 0
 	return GameState.gacha_capacity(mode) <= 0
 
 
 func _gacha_cap(mode: int) -> int:
+	if mode == GameState.GACHA_GEAR:
+		return clampi(GameState.weapon_capacity(), 1, Weapons.GACHA_BULK)
 	return clampi(GameState.gacha_capacity(mode), 1,
 			GameState.GACHA_MAX)
+
+
+## n장 값 — 장비 뽑기는 Weapons.price (냥이 일반 뽑기와 같은 30 / 10장 250).
+func _gacha_price(n: int, mode: int) -> int:
+	if mode == GameState.GACHA_GEAR:
+		return Weapons.price(clampi(n, 1, Weapons.GACHA_BULK))
+	return GameState.gacha_price(n, mode)
+
+
+## "최대" — 지금 골드로 살 수 있는 장수 (남은 자리를 넘지 않는다).
+func _gacha_max_draws(mode: int) -> int:
+	if mode != GameState.GACHA_GEAR:
+		return GameState.gacha_max_draws(mode)
+	for n in range(_gacha_cap(mode), 1, -1):
+		if Weapons.price(n) <= GameState.gold:
+			return n
+	return 1
+
+
+# --- 장비 뽑기 (2026-12-11 원더 "장비 뽑기도 캐릭터와 동일한 뽑기 UI/UX") -----------
+## 냥이 뽑기 열과 같은 카드(_build_gacha_col)를 장비 탭에 하나 세운다 — 보라 기계 · 포함 장비 ·
+## 개수 스테퍼 · 초록 뽑기 버튼 · 기계 연출(GachaShow) · 결과 트레이까지 냥이 뽑기와 같다.
+## 캡슐에서 냥이 대신 장비 그림이 나온다. 자리·크기는 캐릭터 뽑기 카드와 같게(같은 세로 위치).
+
+
+## parent = 장비 탭 슬롯. 반환 = 판 (갈래 `장비 뽑기`일 때만 보인다).
+func _build_gear_gacha(parent: Control) -> Control:
+	_gear_page = Control.new()
+	_gear_page.name = "GearGacha"
+	_gear_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gear_page.position = _gacha.position
+	_gear_page.size = _gacha.size
+	parent.add_child(_gear_page)
+	var ref: Control = null
+	var mid := 0.0  # 냥이 뽑기 열들의 가운데 (가로 PC용 Play 게임즈는 열이 둘 — 그 사이에 한 장)
+	var cols := 0
+	for c: Dictionary in _gacha_cols:
+		if int(c.mode) == GameState.GACHA_GEAR:
+			continue
+		var col: Control = c.col
+		if ref == null:
+			ref = col
+		mid += col.position.x + col.size.x * col.scale.x / 2.0
+		cols += 1
+	var at := ref.position if ref != null else Vector2((vw - SHOP_COL.x) / 2.0, PAGE_HEAD_H)
+	var s := ref.scale.x if ref != null else 1.0
+	if cols > 0:
+		at.x = mid / cols - SHOP_COL.x * s / 2.0
+	_build_gacha_col(_gear_page, GameState.GACHA_GEAR, at, s)
+	_refresh_gacha()
+	return _gear_page
+
+
+func _on_gear_gacha() -> void:
+	if GameState.weapon_capacity() <= 0:
+		Sfx.play("error")
+		_show_toast(tr("WPN_ALL_MAX"), Color(1.0, 0.55, 0.5))
+		return
+	var got := GameState.draw_weapons(_gacha_n[GameState.GACHA_GEAR])
+	if got.is_empty():
+		Sfx.play("error")
+		_show_toast(tr("SHOP_NO_GOLD"), Color(1.0, 0.55, 0.5))
+		return
+	# 냥이 뽑기 결과와 같은 꼴로 — 처음 얻음·단계 오름이 grade_up(금빛·맨 뒤에서 열림)이다.
+	var pull: Array = []
+	for g: Dictionary in got:
+		pull.append({"cat": "", "gear": str(g.id), "lv": int(g.lv), "fresh": bool(g.fresh),
+				"grade_up": bool(g.fresh) or bool(g.lv_up)})
+	_play_pull(pull, GameState.GACHA_GEAR)
+
+
+## 연출이 끝난 뒤 한 줄 — 단계가 오른 장비가 있으면 그것, 아니면 마지막 장비의 모은 수.
+func _gear_toast(hit: Dictionary, _pull: Array) -> Array:
+	var id := str(hit.gear)
+	var nm := tr(str(Weapons.NAME_KEY[id]))
+	if bool(hit.grade_up):
+		var line := tr("GEAR_GOT_NEW").format({"name": nm}) if int(hit.lv) <= 1 \
+				else tr("CHAR_STAGE_UP").format({"name": nm, "grade": int(hit.lv)})
+		return [line, CREAM]
+	var pr := Weapons.progress(int(GameState.weapon_copies.get(id, 0)))
+	var prog := tr("WPN_MAX") if int(pr[1]) <= 0 else "%d/%d" % [pr[0], pr[1]]
+	return [tr("SHOP_GEAR_GOT").format({"name": nm, "prog": prog}), GOLD_COL]
+
+
+## 장비를 뽑았다 — 모바일 장비 화면이 새 단계를 다시 그린다 (title_mobile.gd 가 덮어쓴다).
+func _on_gear_pulled() -> void:
+	pass
 
 
 func _refresh_gacha() -> void:

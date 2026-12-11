@@ -7,7 +7,8 @@ extends "res://core/scripts/bm_popup.gd"
 
 const ROW_H := 62.0
 const ROWS := 8
-const NAMES := ["SHOP_GACHA_RANDOM", "SHOP_GACHA_PICK", "SHOP_GACHA_CAN"]
+const NAMES := ["SHOP_GACHA_RANDOM", "SHOP_GACHA_PICK", "SHOP_GACHA_CAN", "WPN_GACHA"]
+const Weapons := preload("res://core/scripts/weapons.gd")
 # 포함 냥이 격자 (일반 뽑기)
 const GRID_GAP := 14.0
 const GRID_TOP := 96.0
@@ -30,6 +31,10 @@ func _ready() -> void:
 
 func open(mode: int) -> void:
 	_clear_body()
+	if mode == GameState.GACHA_GEAR:
+		_open_gears()
+		_show()
+		return
 	_set_title(tr("ODDS_CATS_TITLE" if mode == GameState.GACHA_RANDOM else "ODDS_TITLE"))
 	var w := _body.size.x
 	var pool := GameState.gacha_pool(mode)
@@ -128,4 +133,56 @@ func _draw_cat_tile(ci: Control, id: String) -> void:
 	else:
 		UiKit.text(ci, tr("ODDS_COPIES").format({"left": GameState.copies_to_next(id),
 				"grade": grade + 1}), Vector2(sz.x / 2.0, name_y + line_h - 2.0), 15,
+				UiKit.MUTED, false, 1, sz.x - 16.0)
+
+
+## 장비 뽑기 — 포함 장비를 그림 카드 격자로 (냥이 일반 뽑기의 "포함 냥이"와 같은 꼴, 2026-12-11).
+## 풀은 실제 뽑기와 같은 GameState.weapon_pool() — 최고 단계 장비는 빠지고 나머지는 같은 확률.
+func _open_gears() -> void:
+	_set_title(tr("ODDS_GEARS_TITLE"))
+	var w := _body.size.x
+	var pool := GameState.weapon_pool()
+	var n := pool.size()
+	_text_label(Rect2(0.0, -6.0, w, 46.0), tr(NAMES[GameState.GACHA_GEAR]), 26, UiKit.TEXT, true, true)
+	if n == 0:
+		_text_label(Rect2(0.0, 220.0, w, 120.0), tr("WPN_ALL_MAX"), 26, UiKit.MUTED, true, true)
+		return
+	_text_label(Rect2(0.0, 42.0, w, 46.0), tr("ODDS_GEARS_SUMMARY").format(
+			{"n": n, "p": String.num(100.0 / n, 2)}), 24, UiKit.TEXT, false, true)
+	var cols := 3
+	var rows := ceili(float(n) / cols)
+	var tw := (w - GRID_GAP * (cols - 1)) / cols
+	var th := minf(TILE_H_MAX * 1.5, (_body.size.y - GRID_TOP - NOTE_H - GRID_GAP * (rows - 1)) / rows)
+	for i in n:
+		var id := pool[i]
+		var r := Rect2((i % cols) * (tw + GRID_GAP), GRID_TOP + (i / cols) * (th + GRID_GAP), tw, th)
+		_plate(r, func(ci: Control) -> void: _draw_gear_tile(ci, id))
+	var note_y := GRID_TOP + rows * th + (rows - 1) * GRID_GAP + 10.0
+	_text_label(Rect2(0.0, note_y, w, _body.size.y - note_y), tr("ODDS_GEAR_NOTE"), 19,
+			UiKit.MUTED, false, true)
+
+
+## 장비 카드 하나 — 지금 단계 그림 · 이름 · 다음 단계까지 (없는 장비는 NEW 알약).
+func _draw_gear_tile(ci: Control, id: String) -> void:
+	var sz := ci.size
+	UiKit.round_rect(ci, Rect2(Vector2.ZERO, sz), UiKit.PANEL, 16)
+	var name_h := 38.0
+	var line_h := 28.0
+	var lv := GameState.weapon_level(id)
+	var side := minf(sz.x - 28.0, sz.y - 22.0 - name_h - line_h)
+	var tex := Weapons.icon_tex(id, maxi(lv, 1))
+	if tex != null:
+		ci.draw_texture_rect(tex, Rect2((sz.x - side) / 2.0, 10.0, side, side), false)
+	var name_y := 10.0 + side + name_h - 6.0
+	UiKit.text(ci, tr(str(Weapons.NAME_KEY[id])), Vector2(sz.x / 2.0, name_y), 24,
+			UiKit.TEXT, true, 1, sz.x - 16.0)
+	if lv == 0:
+		var pill := Rect2(sz.x / 2.0 - 38.0, name_y + 6.0, 76.0, 26.0)
+		UiKit.round_rect(ci, pill, UiKit.YELLOW, 13)
+		UiKit.text(ci, tr("ODDS_CAT_NEW"), Vector2(pill.get_center().x, pill.end.y - 6.0), 17,
+				UiKit.BROWN, true, 1, pill.size.x - 8.0)
+	else:
+		var pr := Weapons.progress(int(GameState.weapon_copies.get(id, 0)))
+		UiKit.text(ci, tr("ODDS_GEAR_LEFT").format({"left": int(pr[1]) - int(pr[0]),
+				"grade": lv + 1}), Vector2(sz.x / 2.0, name_y + line_h), 18,
 				UiKit.MUTED, false, 1, sz.x - 16.0)

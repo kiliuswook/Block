@@ -280,7 +280,7 @@ func _restore() -> void:
 		_set_gacha_tab(int(r.gacha))
 		_set_char_sub(int(r.get("sub", 0)))
 		if _wpn != null:
-			_wpn.set_sub(int(r.get("item_sub", 0)))
+			_set_item_sub(int(r.get("item_sub", 0)))
 		if GameState.is_unlocked(str(r.cat)):
 			_char_view = str(r.cat)
 			_refresh_char_page()
@@ -792,12 +792,14 @@ func _build_lobby() -> void:
 	_wpn.name = "ItemsPage"
 	_wpn.content_top = _sub_rect().end.y + 24.0
 	_wpn.content_bottom = _page_bottom()
+	_wpn.gacha_outside = true  # 장비 뽑기 = 캐릭터 뽑기와 같은 카드 (2026-12-11 원더)
 	items_slot.add_child(_wpn)
+	_build_gear_gacha(items_slot)
 	_item_sub = _make_sub_tabs([tr("LOBBY_SUB_ITEMS"), tr("LOBBY_SUB_ITEM_GACHA")], items_slot)
 	_item_sub.picked.connect(func(k: int) -> void:
 		Sfx.play("click")
-		_item_sub.set_at(k)
-		_wpn.set_sub(k))
+		_set_item_sub(k))
+	_set_item_sub(0)
 	# 위 고정 바 (HUD 카드 · 재화는 user_hud 층이 그 위에 그린다) + 톱니
 	_topbar = Control.new()
 	_topbar.name = "TopBar"
@@ -883,6 +885,24 @@ func _refresh_play_sub() -> void:
 	_achv_btn.queue_redraw()
 
 
+## 장비 탭 갈래 — 0 장비 관리(무기 화면) · 1 장비 뽑기(타이틀이 지은 뽑기 카드, _build_gear_gacha).
+func _set_item_sub(k: int) -> void:
+	k = clampi(k, 0, 1)
+	if _item_sub != null:
+		_item_sub.set_at(k)
+	_wpn.set_sub(k)
+	if _gear_page != null:
+		_gear_page.visible = k == 1
+		if k == 1:
+			_refresh_gacha()
+
+
+## 장비를 뽑았다 — 장비 관리 화면(단계·장착)을 다시 그린다.
+func _on_gear_pulled() -> void:
+	if _wpn != null:
+		_wpn.refresh()
+
+
 ## 캐릭터 탭 갈래 — 0 캐릭터(도감·대표 캐릭터) · 1 캐릭터 뽑기.
 func _set_char_sub(i: int) -> void:
 	_char_sub_at = clampi(i, 0, 1)
@@ -946,6 +966,8 @@ func _on_lobby_page(i: int) -> void:
 			_char_sub.queue_redraw()
 		TAB_ITEMS:
 			_wpn.refresh()
+			if _wpn.sub == 1:
+				_refresh_gacha()
 	_tabs.queue_redraw()
 
 

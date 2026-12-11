@@ -13,6 +13,7 @@ signal finished
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const Machine := preload("res://core/scripts/gacha_machine.gd")
 const VideoCover := preload("res://core/scripts/video_cover.gd")
+const Weapons := preload("res://core/scripts/weapons.gd")
 
 enum { IN, COIN, CRANK, INTRO, DROP, LAUNCH, WAIT, SHAKE, OPEN, VIDEO }
 
@@ -55,9 +56,10 @@ const VIDEO_WHITE := 0.45  # 영상 끝 흰 화면이 걷히는 시간
 const VIDEO_CUES := [[0.45, "gold", 1.0], [1.5, "crank", 1.0], [1.85, "impact", 1.0],
 		[3.0, "lock", 1.1], [4.3, "crank", 1.4]]
 
-## 기계별 배경 [바탕, 빛살] — 랜덤 하늘 · 선택 산호 · 캔 보라, 등급이 오르면 금빛.
+## 기계별 배경 [바탕, 빛살] — 랜덤 하늘 · 선택 산호 · 캔 보라 · 장비 보라(캔 기계 그림을 쓴다),
+## 등급이 오르면 금빛.
 const BG := [[Color("4fc3f7"), Color("8bdcff")], [Color("ff7b7d"), Color("ffa9a6")],
-		[Color("8a63e8"), Color("ab8bf6")]]
+		[Color("8a63e8"), Color("ab8bf6")], [Color("8a63e8"), Color("ab8bf6")]]
 const BG_GOLD := [Color("ffbe2e"), Color("ffdf7a")]
 const CONFETTI := [Color("ff5355"), Color("ffe040"), Color("a8e63a"), Color("5cc4ea"),
 		Color("fd699e"), Color("ffffff")]
@@ -591,7 +593,7 @@ func _land_d() -> float:
 
 func cap_color(i: int) -> String:
 	if single():  # 한 장은 뽑을 때마다 다른 색 — 등급이 오르면 금빛
-		i = 6 if lucky() else absi(str(pull[0].cat).hash())
+		i = 6 if lucky() else absi(_hit_id(pull[0]).hash())
 	return Machine.CAP_COLORS[i % Machine.CAP_COLORS.size()]
 
 
@@ -929,6 +931,13 @@ func _draw_cat(ci: Control) -> void:
 	var c := _hero_c() + Vector2(0.0, -d * 0.06 - hop)
 	ci.draw_set_transform(c + Vector2(0.0, body * 0.5), 0.0,
 			Vector2(1.0 + squash, 1.0 - squash))
+	if pull[0].has("gear"):  # 장비 뽑기 — 냥이 자리에 그 장비의 단계 그림
+		var tex := Weapons.icon_tex(str(pull[0].gear), int(pull[0].lv))
+		var side := body * 1.5
+		if tex != null:
+			ci.draw_texture_rect(tex, Rect2(-side / 2.0, -side * 0.92, side, side), false)
+		ci.draw_set_transform(Vector2.ZERO)
+		return
 	Player.paint_cat(ci, Vector2(0.0, -body * 0.5), body, 0.0, true, t < 0.9,
 			GameState.cat_skin(str(pull[0].cat)))
 	ci.draw_set_transform(Vector2.ZERO)
@@ -1014,8 +1023,9 @@ func _draw_caption(ci: Control, c: Vector2, d: float) -> void:
 	if u <= 0.0:
 		return
 	var hit: Dictionary = pull[0]
-	var id := str(hit.cat)
-	var nm := tr(str(GameState.get_cat(id).name))
+	var gear := hit.has("gear")
+	var id := _hit_id(hit)
+	var nm := tr(str(Weapons.NAME_KEY[id])) if gear else tr(str(GameState.get_cat(id).name))
 	var y := c.y + d * 0.60 + 118.0
 	_title(ci, nm, y - (1.0 - _back(u)) * 30.0, 64, Color(1, 1, 1, u))
 	if bool(hit.get("pickup", false)):
@@ -1031,14 +1041,18 @@ func _draw_caption(ci: Control, c: Vector2, d: float) -> void:
 					txt, HORIZONTAL_ALIGNMENT_CENTER, pill.size.x, int(44 * ps), UiKit.INK)
 	var a := clampf((t - 0.85) / 0.25, 0.0, 1.0)
 	if bool(hit.grade_up):
-		var g := GameState.cat_grade(id)
-		var line := tr("CHAR_RECRUITED").format({"name": nm}) if g <= 1 \
+		var g := int(hit.lv) if gear else GameState.cat_grade(id)
+		var line := tr("GEAR_GOT_NEW" if gear else "CHAR_RECRUITED").format({"name": nm}) if g <= 1 \
 				else tr("CHAR_STAGE_UP").format({"name": nm, "grade": g})
 		_title(ci, line, y + 84.0, 38, Color(1.0, 0.97, 0.75, a))
 	else:
 		# 다음 단계까지 모은 수 — 방금 한 마리가 막대에 차오른다. (만렙이 되면 grade_up 쪽으로 간다.)
 		var n := GameState.copies_have(id)
 		var need := maxi(1, GameState.copies_need(id))
+		if gear:
+			var pr := Weapons.progress(int(GameState.weapon_copies.get(id, 0)))
+			n = int(pr[0])
+			need = maxi(1, int(pr[1]))
 		var bw := minf(460.0, size.x - 200.0)
 		var bar := Rect2(c.x - bw / 2.0, y + 54.0, bw, 34.0)
 		UiKit.round_rect_outline(ci, bar, Color(1, 1, 1, a), 17, 4, Color(UiKit.INK, a))
@@ -1050,6 +1064,11 @@ func _draw_caption(ci: Control, c: Vector2, d: float) -> void:
 	if t > 1.4:
 		UiKit.text(ci, tr("SHOP_GACHA_CONTINUE"), Vector2(c.x, minf(y + 152.0, size.y - 30.0)),
 				24, Color(1, 1, 1, 0.65 + 0.35 * sin(_clock * 5.0)), true, 1)
+
+
+## 캡슐 속 id — 냥이 뽑기는 냥이 id, 장비 뽑기는 장비 id.
+static func _hit_id(hit: Dictionary) -> String:
+	return str(hit.gear) if hit.has("gear") else str(hit.cat)
 
 
 ## 잉크 테를 두른 흰 글자 한 줄 (화면 폭을 넘으면 줄인다).

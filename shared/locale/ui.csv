@@ -476,6 +476,13 @@ ODDS_BTN_CATS,Cats,포함 냥이,[Çàţş ———]
 ODDS_CATS_SUMMARY,"One of these {n} cats, each 1/{n} ({p}%)",이 중 한 마리가 나와요 · {n}종 모두 1/{n} ({p}%),"[Ôńé ôƒ ţĥéşé {n} çàţş, éàçĥ 1/{n} ({p}%) ————————————————————————————————]"
 ODDS_CAT_NEW,NEW,NEW,[ŃÉŴ ——]
 ODDS_CATS_TITLE,Cats inside,포함 냥이,[Çàţş ïńşïðé ————————]
+ODDS_BTN_GEARS,Gear,포함 장비,[Ğéàř ———]
+ODDS_GEARS_TITLE,Gear inside,포함 장비,[Ğéàř ïńşïðé ————————]
+ODDS_GEARS_SUMMARY,"One of these {n} gear, each 1/{n} ({p}%)",이 중 하나가 나와요 · {n}종 모두 1/{n} ({p}%),"[Ôńé ôƒ ţĥéşé {n} ğéàř, éàçĥ 1/{n} ({p}%) ————————————————————————————————]"
+ODDS_GEAR_LEFT,{left} more for Stage {grade},{grade}단계까지 {left}장,[{left} ɱôřé ƒôř Şţàğé {grade} ———————————————————————]
+GEAR_GOT_NEW,{name} acquired!,{name} 획득!,[{name} àçɋüïřéð! ————————————]
+SHOP_GEAR_GOT,{name} +1  ({prog}),{name} +1장  ({prog}),[{name} +1  ({prog}) ———————————————]
+ODDS_GEAR_NOTE,"Every capsule holds one gear card. Gear at the top stage leave the pool. When drawing several at once, the odds are recalculated for every capsule.",캡슐 하나에 장비 카드 한 장이 들어 있습니다. 최고 단계가 된 장비는 캡슐에서 빠집니다. 여러 장을 뽑으면 한 장마다 다시 계산합니다.,"[Éṽéřÿ çàþşüłé ĥôłðş ôńé ğéàř çàřð. Ğéàř àţ ţĥé ţôþ şţàğé łéàṽé ţĥé þôôł. Ŵĥéń ðřàŵïńğ şéṽéřàł àţ ôńçé, ţĥé ôððş àřé řéçàłçüłàţéð ƒôř éṽéřÿ çàþşüłé. —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————]"
 SET_ACCOUNT,Account,계정,[Åççôüńţ —————]
 SET_ACCOUNT_GUEST,Guest (this device only),게스트 (이 기기에만 저장),[Ğüéşţ (ţĥïş ðéṽïçé ôńłÿ) ———————————————————]
 SET_ACCOUNT_GOOGLE,Google,구글,[Ğôôğłé ————]
