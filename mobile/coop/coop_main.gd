@@ -7,7 +7,7 @@ extends "res://core/scripts/main.gd"
 
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const COOP_HUD := preload("res://mobile/coop/coop_hud.gd")
-const CoopServer := preload("res://mobile/coop/coop_server.gd")  # 협동 판 트로피 (docs/systems/coop.md 8절)
+const CoopLedger := preload("res://mobile/coop/coop_ledger.gd")  # 결과 올리기·끝을 못 본 판 (coop.md 6.5절)
 const TrophyStore := preload("res://mobile/battle/trophy_store.gd")  # 대전과 함께 쓰는 트로피
 const BattleReward := preload("res://mobile/battle/battle_reward.gd")
 const SCENE := "res://mobile/coop/coop_main.tscn"
@@ -24,6 +24,8 @@ var cat_downs: Array = []  # 자리마다 쓰러진 횟수
 var _gave_up := false  # 포기하기로 끝냈다 — 판 순위 4위
 var online: Node  # coop_online.gd — 매칭으로 잡힌 판만 (없으면 혼자 + AI)
 var result: Control  # battle_result.gd — 대전과 같은 결과창 + 등장 연출
+var _net_out := false  # 연결 문제로 판에서 빠졌다 (coop.md 6.5절) — 그 순간 탈락 순위로 끝낸다
+const NET_OUT_WAIT := 2.2  # 빠진 뒤 결과창까지 — 알림 띠를 읽을 시간
 
 
 func _ready() -> void:
@@ -48,6 +50,10 @@ func _ready() -> void:
 		online.begin(self, $Board, _setup, sig)
 		online.go.connect(_on_net_go)
 		online.seat_left.connect(_on_seat_left)
+		online.net_out.connect(_on_net_out)
+		online.net_alone.connect(func() -> void:
+			if coop != null:
+				coop.toast(tr("COOP_NET_ALONE")))
 	super()
 	var layer := CanvasLayer.new()
 	layer.layer = 3
@@ -78,6 +84,9 @@ func _ready() -> void:
 func _on_net_go() -> void:
 	if coop != null:
 		coop.waiting = false
+	if online != null and online.humans > 1 and not online.out:
+		# 사람과 함께하는 판 — 앱을 꺼서 끝을 못 보면 다음 로비에서 꼴찌로 정산 (coop.md 6.5절)
+		CoopLedger.begin_match(online.match_id, _mates())
 	_begin_countdown()
 
 
@@ -248,6 +257,11 @@ func _rebuild_hud_groups() -> void:
 func _process(delta: float) -> void:
 	super(delta)
 	_track_peaks()
+	if online != null and coop != null:
+		# 연결 표시 (2026-12-11): 소식이 끊긴 자리 · 방장의 판 흐름이 끊김
+		var live: bool = board.playing and not _coop_done and not online.out
+		coop.lag = online.lag_seats() if live else []
+		coop.net_note = tr("COOP_NET_SLOW") if live and online.host_lagging() else ""
 	if board.is_paused and board.playing and not board.puppet and board.cam != null:
 		# 3·2·1 · 연결 기다림 동안에도 카메라는 내 냥이에 맞춘다 (판이 멈춰 있어 _update_endless 가 돌지 않는다)
 		var keep: Player = board.player
@@ -265,7 +279,7 @@ func _on_cat_down(seat: int) -> void:
 	if seat >= 0 and seat < cat_downs.size():
 		cat_downs[seat] = int(cat_downs[seat]) + 1
 	# 탈락 알림 띠 — 나 말고 동료가 탈락했을 때 (내 것은 가운데 상자가 보여 준다)
-	if coop != null and board.out_place.has(seat) and seat < board.cats.size():
+	if coop != null and not _net_out and board.out_place.has(seat) and seat < board.cats.size():
 		var c: Player = board.cats[seat]
 		if c != board.me and board.standing_count() > 1:
 			coop.toast(tr("COOP_OUT_TOAST").format({"name": str(c.get("nick")),
@@ -327,7 +341,30 @@ func _on_game_over() -> void:
 	if _coop_done:
 		return
 	_coop_done = true
-	_finish_coop()
+	_finish_coop(NET_OUT_WAIT if _net_out else 0.9)
+
+
+## 연결 문제로 판에서 빠졌다 (앱이 오래 뒤에 있었다 · 다른 기기가 내 자리를 AI 로 바꿨다).
+## 그 순간 탈락으로 친다 — 내 순위 = 그때 남아 있던 인원(쓰러지는 것과 같다, ⚠ 제안). 이미 탈락했으면 그 순위 그대로.
+## 남은 냥이도 여기 판에서는 함께 끝내 결과창을 연다 (다른 기기의 판은 AI 가 내 자리를 맡아 계속된다).
+func _on_net_out() -> void:
+	if _coop_done or not board.playing:
+		return
+	_net_out = true
+	board.net_role = board.NET_OFF
+	board.puppet = false
+	var me: Player = board.me
+	var place: int = board.standing_count()
+	if me != null and board.out_place.has(int(me.get("seat"))):
+		place = int(board.out_place[int(me.get("seat"))])
+	if coop != null:
+		coop.toast(tr("COOP_NET_OUT").format({"rank": place}))
+	if me != null and me.alive:
+		board._kill_cat(me, true)
+	if board.playing:
+		for c: Player in board.cats:
+			if c.alive:
+				board._kill_cat(c, true)
 
 
 ## 정산 — 팀 기록(층) → 보상. 혼자 판의 기록·랭킹·리플레이는 건드리지 않는다.
@@ -342,7 +379,8 @@ func _finish_coop(wait := 0.9) -> void:
 	var trophy := CoopRules.trophy_delta(trophy_before, place, _mates())
 	if trophy != 0:
 		TrophyStore.add(trophy)
-	CoopServer.submit(floors, place)  # 서버가 꺼져 있으면(시험·스팀) 아무것도 하지 않는다
+	CoopLedger.end_match()  # 판 끝을 봤다 — 꼴찌 정산 기록을 지운다
+	CoopLedger.submit(floors, place)  # 못 올리면 남겨 두고 로비에서 다시 (서버가 꺼져 있으면 아무것도 하지 않는다)
 	# 보상은 대전과 같다 (2026-12-09 원더 "대전, 협동 모두 같은 보상을 받도록 — 캐릭터"): 판 순위별 이번 주 대전
 	# 냥이 카드(1위 2장 · 2위 1장, 주 30장까지 — 대전과 함께 센다). 판 수도 이번 주 멀티 판 수에 들어간다.
 	var cards := BattleReward.award_match(place, false)

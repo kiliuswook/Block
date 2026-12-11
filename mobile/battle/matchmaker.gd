@@ -12,6 +12,7 @@ const Store := preload("res://mobile/battle/trophy_store.gd")
 const Server := preload("res://mobile/battle/battle_server.gd")
 const CoopServer := preload("res://mobile/coop/coop_server.gd")  # 협동 줄 (2026-12-10, coop.md 6절)
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
+const CoopLedger := preload("res://mobile/coop/coop_ledger.gd")  # 못 올린 판 결과 먼저 올리기 (2026-12-11)
 
 const POLL_STEP := 1.0  # 대기열 물어보기 간격
 const POLL_FAILS := 3  # 이만큼 거듭 실패하면 오프라인으로
@@ -34,6 +35,10 @@ var _fake_time := Rules.MATCH_FAKE_TIME
 var force_offline := false
 ## 협동 판 매칭 (2026-12-10): 줄은 coop_queue, 판 설정은 자리 순서 그대로(CoopRules.online_setup)
 var coop := false
+## 서버에 붙으려다 못 해서 AI 판으로 바꿨다 — 대기 화면이 안내 한 줄을 띄운다 (2026-12-11, coop.md 6.5절)
+var fell_back := false
+const AWAY_RESTART := 6.0  # 찾는 중에 앱이 이만큼 넘게 뒤에 있었으면 줄에 다시 선다 (그사이 잡힌 판은 이미 시작됐다)
+var _paused_at := -1.0
 
 
 func start(fake_time := Rules.MATCH_FAKE_TIME) -> void:
@@ -41,6 +46,7 @@ func start(fake_time := Rules.MATCH_FAKE_TIME) -> void:
 	_fake_time = fake_time
 	waited = 0.0
 	searching = true
+	fell_back = false
 	online = not force_offline and can_go_online()
 	if online:
 		var me := _me(Store.trophy())
@@ -51,6 +57,8 @@ func start(fake_time := Rules.MATCH_FAKE_TIME) -> void:
 
 
 func _start_offline() -> void:
+	if online:
+		fell_back = true  # 서버에 붙으려다 실패해 AI 판으로
 	online = false
 	_setup = offline_setup(Store.trophy())
 	_next = 1
@@ -79,6 +87,9 @@ static func can_go_online() -> bool:
 
 
 func _online(run: int) -> void:
+	await CoopLedger.flush()  # 못 올린 결과·끝을 못 본 판부터 서버에 맞춘다 — 트로피 범위가 바르게
+	if run != _run:
+		return
 	await Server.pull_trophy()
 	if run != _run:
 		return
@@ -130,6 +141,18 @@ func _on_online_match(info: Dictionary) -> void:
 	waited = 0.0
 	online = false  # 대기열에서는 이미 빠졌다
 	slot_filled.emit(0, _setup.players[0])
+
+
+## 찾는 중에 앱이 오래 뒤에 있다 돌아오면 다시 찾는다 — 그사이 잡혔던 판은 다른 사람들이 이미 AI 와 시작했다.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_paused_at = Time.get_ticks_msec() / 1000.0
+	elif what == NOTIFICATION_APPLICATION_RESUMED and _paused_at >= 0.0:
+		var away := Time.get_ticks_msec() / 1000.0 - _paused_at
+		_paused_at = -1.0
+		if searching and online and away >= AWAY_RESTART:
+			cancel()
+			start(_fake_time)
 
 
 func _process(delta: float) -> void:

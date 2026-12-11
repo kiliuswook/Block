@@ -17,6 +17,7 @@ ap.add_argument("--seed", type=int, default=4242)
 ap.add_argument("--time", type=float, default=45.0)
 ap.add_argument("--kill-host", type=float, default=-1.0, help="0번(첫 방장)이 이 초에 사라진다")
 ap.add_argument("--kill", default="", help="자리:초 — 그 사람이 그 초에 사라진다")
+ap.add_argument("--pause", default="", help="자리:초:길이 — 그 사람 앱이 그 초에 그 길이만큼 뒤로 간다 (2026-12-11)")
 ap.add_argument("--window", action="store_true", help="창을 띄운다 (기본은 headless)")
 ap.add_argument("--shot", default="", help="창 시험: 이 초들에 화면을 찍는다 (예: 6,12)")
 a = ap.parse_args()
@@ -42,6 +43,8 @@ for s in range(a.humans):
             "--out=" + os.path.join(work, "peer%d.json" % s).replace("\\", "/")]
     if a.shot:
         args.append("--shot=" + a.shot)
+    if a.pause and int(a.pause.split(":")[0]) == s:
+        args.append("--pause=" + ":".join(a.pause.split(":")[1:]))
     if s in kills:
         args.append("--quit-at=%g" % kills[s])
     env = dict(os.environ, APPDATA=appdata)
@@ -70,6 +73,7 @@ for s, d in reports.items():
     print("seat %d: state=%s role=%s host=%s started=%s playing=%s t=%s run=%s cells=%s best=%s lava=%s downs=%s out=%s up=%s gone=%s"
           % (s, d["state"], d["role"], d["host"], d["started"], d["playing"], d["t"], d["run_time"], d["cells"],
              d["best"], d["lava"], d["downs"], d["out_place"], d["up"], d["gone"]))
+    print("    net_out=%s my_place=%s" % (d.get("net_out"), d.get("my_place")))
     for c in d["cats"]:
         print("    seat=%s ai=%-5s remote=%-5s alive=%-5s out=%-5s life=%s at=(%s,%s)"
               % (c["seat"], c["ai"], c["remote"], c["alive"], c["out"], c["life"], c["x"], c["y"]))

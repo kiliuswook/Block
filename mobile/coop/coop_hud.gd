@@ -19,6 +19,9 @@ var count := 0.0  # 남은 3·2·1 (0 = 끝)
 var waiting := false  # 온라인 판: 동료와 연결하는 중 (방장의 시작 신호 전, 2026-12-10)
 var toast_y := 0.0  # 알림 띠 가운데 y (우물 위쪽)
 var _toasts: Array = []  # [{text, t}] — 위에서부터 쌓인다
+## 연결 표시 (2026-12-11, coop.md 6.5절) — coop_main 이 매 프레임 넣는다
+var lag: Array = []  # 소식이 끊긴 자리 — 팀 줄 상태 칸에 '연결 확인 중'
+var net_note := ""  # 우물 위 알림 띠 자리에 머무는 한 줄 (방장의 판 흐름이 끊겼을 때 '연결이 불안정해요')
 const TOAST_TIME := 2.4
 const PAD := 12.0  # 팀 줄 칸 안쪽 여백
 const PIP := 34.0  # 남은 부활 그림 한 칸
@@ -113,11 +116,18 @@ func _lives(seat: int) -> int:
 
 
 func _draw_toasts() -> void:
-	for i in _toasts.size():
-		var t: Dictionary = _toasts[i]
+	var rows: Array = _toasts.duplicate()
+	if net_note != "":
+		rows.append({"text": net_note, "t": 0.5, "stay": true})  # 사라지지 않는 띠 — 알림 띠 줄 맨 아래
+	for i in rows.size():
+		var t: Dictionary = rows[i]
 		var a := clampf(minf(float(t.t) / 0.15, (TOAST_TIME - float(t.t)) / 0.4), 0.0, 1.0)
-		var w := minf(UiKit.text_width(str(t.text), 32, true) + 64.0, size.x - 80.0)
-		var r := Rect2(Vector2(size.x * 0.5 - w * 0.5, toast_y - 32.0 + i * 76.0), Vector2(w, 64.0))
+		if bool(t.get("stay", false)):
+			a = 0.75 + 0.25 * sin(Time.get_ticks_msec() / 160.0)  # 천천히 깜빡여 '지금 상태' 임을 보인다
+		# 폭은 화면 기준 — 이 Control 의 size 는 CanvasLayer 아래에서 0 으로 남을 때가 있어 띠가 왼쪽 밖으로 나갔다 (2026-12-11)
+		var vw := get_viewport_rect().size.x
+		var w := minf(UiKit.text_width(str(t.text), 32, true) + 64.0, vw - 80.0)
+		var r := Rect2(Vector2(vw * 0.5 - w * 0.5, toast_y - 32.0 + i * 76.0), Vector2(w, 64.0))
 		var sb := _dim_box().duplicate() as StyleBoxFlat
 		sb.bg_color.a *= a
 		sb.set_corner_radius_all(32)
@@ -193,6 +203,9 @@ func _draw_strip() -> void:
 			UiKit.progress_bar(self, Rect2(tx, row.position.y + 8.0, maxf(tw - sw - 10.0, 20.0), 14.0), frac,
 					UiKit.ORANGE)
 			UiKit.text(self, sec, Vector2(row.end.x, row.position.y + 23.0), 22, UiKit.ORANGE_DEEP, true, 2, sw + 4.0)
+		elif seat in lag:
+			# 그 사람 기기에서 소식이 끊겼다 (2026-12-11) — LOST_AFTER 가 지나면 AI 가 이어받는다
+			UiKit.text(self, tr("COOP_NET_LAG"), Vector2(tx, row.position.y + 23.0), 22, UiKit.ORANGE_DEEP, true, 0, tw)
 		elif CoopRules.MAX_REVIVES <= 0:
 			# 부활 없는 판(2026-12-11) — 살아 있으면 '버티는 중'
 			UiKit.text(self, tr("COOP_ALIVE"), Vector2(tx, row.position.y + 23.0), 22, UiKit.GREEN_DEEP, true, 0, tw)

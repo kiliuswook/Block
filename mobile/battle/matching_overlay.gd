@@ -108,7 +108,12 @@ func _draw() -> void:
 		title = tr("COOP_MATCHED") if _done >= 0.0 else tr("COOP_SEARCHING")
 	UiKit.center_text(self, title, 110.0, CARD_W - 80.0, 60, UiKit.BROWN, 40.0, true)
 	var sub := tr("BATTLE_SEARCH_SUB").format({"t": Rules.clock(_t)})
-	UiKit.center_text(self, sub, 168.0, CARD_W - 80.0, 30, UiKit.MUTED, 40.0, true)
+	var sub_col := UiKit.MUTED
+	if mm.fell_back:
+		# 서버에 못 붙어 AI 와 시작한다 (2026-12-11, coop.md 6.5절) — 같은 줄·같은 크기
+		sub = tr("MATCH_OFFLINE_NOTE")
+		sub_col = UiKit.ORANGE_DEEP
+	UiKit.center_text(self, sub, 168.0, CARD_W - 80.0, 30, sub_col, 40.0, true)
 	# 네 자리 — 2 × 2
 	var sw := (CARD_W - 120.0) / 2.0
 	var sh := 300.0

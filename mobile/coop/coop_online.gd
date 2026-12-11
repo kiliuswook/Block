@@ -20,6 +20,11 @@ const RC := EscapeBoard.Rc
 
 signal go()  # 판 시작 (모두 3·2·1 을 센다)
 signal seat_left(seat: int)  # 사람이 나가 AI 가 이어받았다 (알림 띠)
+## 내가 판에서 빠졌다 — 앱이 AWAY_OUT 넘게 뒤에 있었거나, 다른 기기가 내 자리를 AI 로 바꿨다 (2026-12-11, coop.md 6.5절).
+## 받는 쪽(coop_main)은 그 순간 탈락으로 판을 끝낸다.
+signal net_out()
+## 다른 사람과 한꺼번에 다 끊겼다 — 여기 판은 AI 동료와 이어서 한다 (2026-12-11)
+signal net_alone()
 
 const CONNECT_WAIT := 10.0  # 이만큼 지나도 안 이어진 사람은 놓고 시작한다 (그 자리는 AI)
 const GO_WAIT := 16.0  # 방장의 "go" 를 이만큼 못 받으면 방장을 다시 정한다
@@ -28,6 +33,9 @@ const HI_STEP := 1.0  # 판 규칙 버전 인사("hi") 간격 (시작 전)
 const CAT_STEP := 0.05  # 내 냥이 자리 보내기 간격 (초)
 const LAVA_EASE := 10.0  # 받은 용암 높이로 부드럽게 따라가는 빠르기
 const WF_WAIT := 1.0  # 무기 부탁의 답을 기다리는 최대 시간 (그동안 다시 못 쓴다)
+## 네트워크 문제 대응 (2026-12-11 원더 "멀티 플레이 네트워크 이슈상황 대응", coop.md 6.5절) — ⚠ 제안값
+const LAG_WARN := 2.0  # 한 사람에게서 이만큼 소식이 없으면 '연결 불안정' 표시 (방장이면 우물 위 알림)
+const AWAY_OUT := 6.0  # 앱이 이만큼 넘게 뒤에 있다 돌아오면 판에서 빠진다 (다른 기기가 LOST_AFTER 에 AI 로 바꾸기 전에 끊는다)
 
 var main: Node  # coop_main.gd
 var board: Node  # coop_board.gd
@@ -48,6 +56,10 @@ var _full_next := true  # 다음 "st" 는 격자 전체 (받는 쪽이 비우고
 var _lava_to := NAN
 var _wf_wait := 0.0
 var _left := false
+var _paused_at := -1.0  # 앱이 뒤로 간 때 (실제 초, -1 = 앞에 있다)
+var _away := {}  # 자리 -> true (그 사람이 앱을 뒤로 보냈다고 알렸다 "pz")
+var _quiet := false  # 한꺼번에 다 끊겼을 때 — 자리마다 알림 띠를 띄우지 않는다
+var out := false  # 내가 판에서 빠졌다 (net_out)
 var trace := OS.get_cmdline_user_args().has("--net-log")  # 시험: 연결·방장·시작을 한 줄씩 찍는다
 
 
@@ -126,9 +138,24 @@ func _process(delta: float) -> void:
 	if not board.playing:
 		return
 	var now := _now()
+	var up_before := 0
+	var silent: Array = []
 	for s in humans:
-		if s != my_seat and not _gone.has(s) and now - float(_heard.get(s, now)) > LOST_AFTER:
+		if s == my_seat or _gone.has(s):
+			continue
+		up_before += 1
+		if now - float(_heard.get(s, now)) > LOST_AFTER:
+			silent.append(s)
+	if not silent.is_empty():
+		# 남은 사람 모두가 한꺼번에 조용해졌다 = 끊긴 쪽은 아마 나 — 자리마다 띠 대신 한 번만 알린다
+		var alone := silent.size() == up_before
+		_quiet = alone
+		for s: int in silent:
 			_drop_seat(s)
+		_quiet = false
+		if alone:
+			_log("alone")
+			net_alone.emit()
 	# 내 냥이 자리 — 모두에게 (빠른 길)
 	_cat_t += delta
 	var me: Player = board.me
@@ -249,10 +276,60 @@ func _to_ai(s: int, tell: bool) -> void:
 		return
 	c.set("ai", true)
 	_apply_roles()
-	if tell:
+	if tell and not _quiet:
 		seat_left.emit(s)
 		if is_host():
 			_send({"k": "ai", "s": s})
+
+
+## 판에 이어진 사람 중 지금 소식이 끊긴 자리 (LAG_WARN 넘게 조용함 · 앱을 뒤로 보냄). 팀 줄 '연결 확인 중' 표시.
+func lag_seats() -> Array:
+	var out_seats: Array = []
+	if not started or _left:
+		return out_seats
+	var now := _now()
+	for s in humans:
+		if s == my_seat or _gone.has(s):
+			continue
+		if _away.has(s) or now - float(_heard.get(s, now)) > LAG_WARN:
+			out_seats.append(s)
+	return out_seats
+
+
+## 방장의 판 흐름이 끊겼다 (따라가는 기기 — 우물이 멈춰 보인다). 우물 위 '연결이 불안정해요'.
+func host_lagging() -> bool:
+	return not is_host() and host_seat in lag_seats()
+
+
+## 판에서 빠진다 — 연결을 닫고 알린다. 다시 들어오기(재접속)는 없다 (⚠ 제안).
+func _go_out(why: String) -> void:
+	if out or _left:
+		return
+	_log("out: " + why)
+	out = true
+	leave()
+	net_out.emit()
+
+
+## 앱이 뒤로 간다 / 돌아온다 (홈 버튼·전화·앱 전환). 웹은 탭을 가려도 판이 계속 돌아 따로 보지 않는다.
+func _notification(what: int) -> void:
+	if not started or _left or board == null:
+		return
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_paused_at = _now()
+		_send({"k": "pz"})  # 다른 기기가 기다리지 않고 바로 '연결 확인 중'을 띄우게
+	elif what == NOTIFICATION_APPLICATION_RESUMED and _paused_at >= 0.0:
+		var away := _now() - _paused_at
+		_paused_at = -1.0
+		_log("resumed after %.1fs" % away)
+		if away >= AWAY_OUT and board.playing:
+			_go_out("away %.1fs" % away)
+			return
+		var now := _now()
+		for s in humans:
+			_heard[s] = now  # 멈춰 있던 동안의 공백으로 남을 끊지 않는다 (밀린 메시지는 곧 들어온다)
+		_full_next = true  # 방장이면 다음 판 흐름에 격자 전체를 실어 어긋남을 바로잡는다
+		_send({"k": "bk"})
 
 
 ## 판을 떠난다 — 남은 사람에게 알리고 닫는다.
@@ -612,6 +689,12 @@ func _on_received(from_seat: int, e: Dictionary) -> void:
 		return
 	_heard[from_seat] = _now()
 	var k := str(e.get("k", ""))
+	if k == "pz":
+		_away[from_seat] = true
+		return
+	_away.erase(from_seat)
+	if k == "bk":
+		return
 	if k != "s" and k != "st":
 		_log("got %s from %d" % [k, from_seat])
 	match k:
@@ -651,7 +734,10 @@ func _on_received(from_seat: int, e: Dictionary) -> void:
 				board._team_over()
 		"ai":
 			var s := int(e.get("s", -1))
-			if s != my_seat and s >= 0:
+			if s == my_seat:
+				if started and board.playing:
+					_go_out("replaced")  # 다른 기기에서는 이미 내 자리를 AI 가 맡았다 — 두 판으로 갈라지지 않게 빠진다
+			elif s >= 0:
 				_gone[s] = true
 				_to_ai(s, true)
 		"quit":

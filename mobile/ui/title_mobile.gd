@@ -1156,6 +1156,8 @@ func _claim_battle_rank() -> void:
 
 ## 서버 트로피를 받아 대전 탭 카드를 맞춘다 (서버 대전을 할 수 있을 때만 — 아니면 기기 값 그대로).
 func _pull_battle_trophy() -> void:
+	# 못 올린 서바이벌 결과·끝을 못 본 판(앱이 꺼짐)부터 정산·서버에 올린다 (2026-12-11, coop.md 6.5절)
+	await preload("res://mobile/coop/coop_ledger.gd").flush()
 	await BATTLE_SERVER.pull_trophy()
 	if is_instance_valid(_battle):
 		_battle.refresh()

@@ -25,14 +25,16 @@ static func _ok(res: Dictionary) -> bool:
 
 ## 판 끝 — 팀 기록(층)과 팀 안 내 순위를 올린다. 서버가 트로피(대전과 함께 쓰는 battle_trophies)를 올리거나 내리고
 ## 돌려준다 → 기기 트로피를 서버 값에 맞춘다. 이번 주 협동 최고 층도 서버에 남는다(기록용).
-static func submit(floors: int, place: int) -> void:
+## 돌려주는 값 = HTTP 코드(0 = 연결 실패) — coop_ledger.gd 가 보고 다시 보낼지 정한다 (2026-12-11).
+static func submit(floors: int, place: int) -> int:
 	if not available():
-		return
+		return 0
 	var res := await _call("coop_submit", {"p_floors": maxi(floors, 0), "p_place": clampi(place, 1, 4),
 			"p_name": GameState.display_name(), "p_cat": GameState.selected_cat})
 	var d: Variant = res.get("data")
 	if _ok(res) and d is Dictionary and (d as Dictionary).has("trophy"):
 		Store.sync_server(int(d.trophy))
+	return int(res.get("code", 0))
 
 
 # --- 실매칭 줄 (2026-12-10, server/supabase/ops/coop_match.sql) — 모양은 대전 줄(battle_server)과 같다 ---------

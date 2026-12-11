@@ -18,6 +18,8 @@ var seed_value := 4242
 var out := ""
 var quit_at := -1.0
 var run_for := 45.0
+var pause_at := -1.0  # --pause=8:7 — 8초에 앱이 뒤로 간 것처럼 7초 동안 프로세스를 통째로 멈춘다 (2026-12-11)
+var pause_for := 0.0
 var shots: Array = []  # 이 초들에 화면을 찍는다 (--shot=8,14 — 창을 띄운 시험만)
 var _t := 0.0
 var _w := 0.0
@@ -43,6 +45,9 @@ func _ready() -> void:
 			quit_at = v.to_float()
 		elif a.begins_with("--time="):
 			run_for = v.to_float()
+		elif a.begins_with("--pause="):
+			pause_at = v.get_slice(":", 0).to_float()
+			pause_for = v.get_slice(":", 1).to_float()
 		elif a.begins_with("--shot="):
 			for x in v.split(","):
 				shots.append(x.to_float())
@@ -90,6 +95,11 @@ func _process(delta: float) -> void:
 	if rt != _last_rt and o.started:
 		_last_rt = rt
 		_hist[rt] = _grid_hash(b)
+	if pause_at > 0.0 and _t >= pause_at:
+		pause_at = -1.0
+		o._notification(NOTIFICATION_APPLICATION_PAUSED)
+		OS.delay_msec(int(pause_for * 1000.0))  # 휴대폰이 앱을 멈춘 것처럼 — 아무것도 돌지 않는다
+		o._notification(NOTIFICATION_APPLICATION_RESUMED)
 	if quit_at > 0.0 and _t >= quit_at:
 		_write("killed")
 		get_tree().quit()  # "quit" 를 보내지 않고 사라진다 (앱이 죽은 것처럼)
@@ -134,7 +144,7 @@ func _write(state: String) -> void:
 	var d := {"state": state, "seat": o.my_seat, "host": o.host_seat, "role": b.net_role, "started": o.started,
 			"playing": b.playing, "t": snappedf(_t, 0.1), "run_time": snappedf(b.run_time, 0.1),
 			"cells": b.grid.size(), "best": b.best_height, "lava": int(b.lava_y), "downs": b.downs,
-			"out_place": b.out_place, "up": up, "gone": o._gone.keys(), "cats": cats, "hist": _hist}
+			"out_place": b.out_place, "net_out": o.out, "my_place": _main.my_place() if not b.playing else 0, "up": up, "gone": o._gone.keys(), "cats": cats, "hist": _hist}
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
