@@ -281,8 +281,11 @@ func _scan() -> void:
 			for e: Array in hz.fires:
 				_fires.append(int(e[0]))
 		if _sees():
-			for e: Array in hz.spike_drops:
-				_spikes.append(int(e[0]))
+			# 가시 블록은 일반 블록 순서로 나온다(2026-12-11) — 떠 있는 가시 블록이 덮는 열
+			for cells: Array in hz._spike_pieces():
+				for c: Vector2i in cells:
+					if not _spikes.has(c.x):
+						_spikes.append(c.x)
 
 
 func _sees() -> bool:

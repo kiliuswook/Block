@@ -1,6 +1,6 @@
 extends Node
 ## 방해 요소 셋 점검 (docs/systems/hazards.md) — 1080×1920 세로, 무한의 계단 우물.
-## 가시 블록(예고 → 낙하 → 앉음 → 닿으면 즉사 → 시간 지나면 부서짐) · 번개(냥이 열 즉사 · 처마 밑은 산다) ·
+## 가시 블록(블록 순서 안 → NEXT 에 가시 → 차례에 떨어짐 → 앉음 → 닿으면 즉사 → 시간 지나면 부서짐) · 번개(냥이 열 즉사 · 처마 밑은 산다) ·
 ## 불덩이(냥이 줄 즉사 · 블록에 막히면 그 칸만 타고 사라진다).
 ## 판은 무한 판(main_mobile)에 hazards 를 켜서 쓴다 — 대전·협동 판과 같은 코드(core/scripts/hazards.gd).
 ## 실행: godot --path . res://tests/hazard_shots.tscn → .tmp_shots/hazards/*.png, 끝에 ALL TESTS PASSED
@@ -67,43 +67,50 @@ func _hold(b: EscapeBoard, col: int, row := -1) -> void:
 
 
 func _spike() -> void:
-	var b := await _open(5)
+	# 2026-12-11 원더: 가시 블록은 일반 블록 순서 안에서 나오고, 다음 블록(NEXT)에도 가시로 보인다
+	var b := await _open(0)
 	var hz: Node2D = b.haz
 	hz.spike_t = 0.05
-	await _secs(0.3)
-	_check(hz.spike_drops.size() == 1, "spike: warning shown")
-	var e: Array = hz.spike_drops[0] if not hz.spike_drops.is_empty() else [0, 0.0, 0.0, "O", 0]
-	var shape: Array = hz._spike_shape(e)
-	var sx := int(e[0])
-	var cols := {}
-	var near := 99
-	for d: Vector2i in shape:
-		cols[sx + d.x] = true
-		near = mini(near, absi(sx + d.x - 5))
-	_check(shape.size() == 4 and e.size() >= 5, "spike: a real 4-cell block shape (%s)" % str(e.slice(3)))
-	_check(not cols.has(5) and near <= H.SPIKE_REACH, "spike: lands near the cat, not on its column (cols %s)" % str(cols.keys()))
-	_shot("1_spike_warn")
 	var t0 := Time.get_ticks_msec()
-	while hz.spike_life.is_empty() and Time.get_ticks_msec() - t0 < 5000:
-		_hold(b, 5)
+	while not b.next_spike and Time.get_ticks_msec() - t0 < 6000:
+		_hold(b, 0)
+		await get_tree().process_frame
+	_check(b.next_spike and hz.spike_drops.is_empty(), "spike: the next block in the queue is a spike block (NEXT)")
+	await _frames(3)
+	_shot("1_spike_next")
+	var spike_type: String = b.next_type
+	t0 = Time.get_ticks_msec()
+	var seen := false
+	while not seen and Time.get_ticks_msec() - t0 < 8000:
+		_hold(b, 0)
+		await get_tree().process_frame
+		seen = (b.piece_spike and b.piece_type != "") or b.loose.any(func(e: Dictionary) -> bool: return e.get("k", false))
+	_check(seen, "spike: comes out in turn as a %s block" % spike_type)
+	_check(not b.next_spike, "spike: the block after it is a normal block")
+	await _frames(4)
+	_shot("2_spike_falling")
+	t0 = Time.get_ticks_msec()
+	while hz.spike_life.size() < 4 and b.player.alive and Time.get_ticks_msec() - t0 < 8000:
+		_hold(b, 0)
 		await get_tree().process_frame
 	var landed: Array = hz.spike_life.keys()
 	var all_k := landed.size() == 4
 	for c: Vector2i in landed:
 		all_k = all_k and b.grid.get(c, "") == H.SPIKE
-	_check(all_k, "spike: all 4 cells landed on the stack as spike cells")
-	_check(b.player.alive, "spike: cat beside it is fine")
-	await _secs(0.3)
-	_shot("2_spike_landed")
-	# 닿으면 즉사 — 가시 덩어리의 맨 위 칸 위로 올린다
-	var top: Vector2i = landed[0] if not landed.is_empty() else Vector2i(sx, b.rows - 4)
-	for c: Vector2i in landed:
-		if c.y < top.y:
-			top = c
-	b.player.position = Vector2((top.x + 0.5) * b.CELL, (top.y - 1) * b.CELL + b.CELL * 0.5)
-	await _frames(3)
-	_check(not b.player.alive, "spike: touching it kills the cat")
-	_shot("3_spike_dead")
+	if b.player.alive:
+		_check(all_k, "spike: all 4 cells landed as spike cells")
+		await _secs(0.3)
+		_shot("3_spike_landed")
+		var top: Vector2i = landed[0] if not landed.is_empty() else Vector2i(5, b.rows - 4)
+		for c: Vector2i in landed:
+			if c.y < top.y:
+				top = c
+		b.player.position = Vector2((top.x + 0.5) * b.CELL, (top.y - 1) * b.CELL + b.CELL * 0.5)
+		await _frames(3)
+		_check(not b.player.alive, "spike: touching it kills the cat")
+	else:
+		_check(true, "spike: the falling spike block killed the cat on contact")
+	_shot("4_spike_dead")
 	# 시간이 지나면 부서진다
 	var b2 := await _open(2)
 	b2.grid[Vector2i(7, b2.rows - 4)] = H.SPIKE

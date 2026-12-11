@@ -255,6 +255,10 @@ var ore := {}  # Vector2i -> true; 금이 박힌 칸 (grid와 나란히 간다)
 # `_settle_grid()`에 통째로 떨어져 애써 벌어 준 높이가 날아간다.
 var anchor := {}  # Vector2i -> true (grid·cracked·ore와 나란히 옮겨 다닌다)
 var piece_ore := -1  # 지금 떨어지는 블록에서 금이 박힌 칸 번호 (-1 = 없음)
+## 가시 블록 (docs/systems/hazards.md ①, 2026-12-11) — 일반 블록 순서 안에 섞여 나오는 가시 테트로미노.
+## next_spike = NEXT 판의 블록이 가시, piece_spike = 지금 매달린 블록이 가시. 놓으면 loose 항목 "k".
+var piece_spike := false
+var next_spike := false
 var ore_gold := 0  # 이 판에 골드 블록으로 번 골드
 var ore_fx: Array = []  # [중심 좌표, 경과 시간, 값] — 금이 튀는 연출
 var bag: Array = []
@@ -548,6 +552,8 @@ func start_game() -> void:
 	ore_fx.clear()
 	ore_gold = 0
 	piece_ore = -1
+	piece_spike = false
+	next_spike = false
 	bag.clear()
 	next_type = ""
 	level = 1
@@ -1485,7 +1491,8 @@ func _detach_piece() -> void:
 		return  # the previous piece still fills this lane — try again next frame
 	loose.append({"t": piece_type, "r": piece_rot, "p": piece_pos,
 			"s": PieceState.FALLING, "ft": 0.0, "lt": 0.0, "o": piece_ore,
-			"f0": piece_pos.y})
+			"f0": piece_pos.y, "k": piece_spike})
+	piece_spike = false
 	if _resolve_loose_overlap(loose.size() - 1) or not playing:
 		return
 	if simple or no_spin:
@@ -1580,7 +1587,7 @@ func _step_loose(delta: float) -> void:
 				# 턴 규칙은 밀 수단(대시)이 없어 닿는 즉시 박는다 — 냥이 차례가 곧바로 끝난다.
 				if e.lt >= (0.0 if turn else LOCK_GRACE):
 					loose.remove_at(i)
-					_merge_piece(e.t, e.r, e.p, int(e.get("o", -1)))
+					_merge_piece(e.t, e.r, e.p, int(e.get("o", -1)), bool(e.get("k", false)))
 					if not playing:
 						return
 					continue
@@ -1838,7 +1845,9 @@ func crush_margin() -> float:
 
 
 func _lock_piece() -> void:
-	if _merge_piece(piece_type, piece_rot, piece_pos, piece_ore):
+	var spike := piece_spike
+	piece_spike = false
+	if _merge_piece(piece_type, piece_rot, piece_pos, piece_ore, spike):
 		_spawn_piece()
 
 
@@ -1846,12 +1855,12 @@ func _lock_piece() -> void:
 ## Serves both the active piece and detached (loose) endless pieces. Returns
 ## false when the game ended — or a rescue already spawned the next piece —
 ## and the caller must not spawn another.
-func _merge_piece(t: String, r: int, pos: Vector2i, ore_idx := -1) -> bool:
+func _merge_piece(t: String, r: int, pos: Vector2i, ore_idx := -1, spike := false) -> bool:
 	var overflow := false
 	var cells := _cells(t, r, pos)
 	for i in cells.size():
 		var c: Vector2i = cells[i]
-		grid[c] = t
+		grid[c] = HAZARDS.SPIKE if spike else t  # 가시 블록은 앉으면 네 칸 모두 가시 칸 (hazards.gd 가 시간을 잰다)
 		cracked.erase(c)
 		if i == ore_idx:
 			ore[c] = true
@@ -3160,13 +3169,18 @@ func _spawn_piece() -> void:
 	piece_type = next_type
 	# 회전·내리기 없는 판: NEXT 에 보이던 방향 그대로 나온다 (그 밖의 판은 늘 0).
 	piece_rot = next_rot if no_spin and piece_type != "O" else 0
+	piece_spike = next_spike
 	next_type = _draw_from_bag()
 	next_rot = _roll_rot(next_type)
+	# 가시 차례면 방금 뽑은 블록이 가시 블록 — NEXT 판부터 가시 모습으로 보인다 (hazards.take_spike)
+	next_spike = hazards and haz != null and haz.take_spike()
 	EventBus.next_piece_changed.emit(next_type)
 	piece_pos = Vector2i(clampi(int(player.position.x / CELL) - 2, 0, COLS - 4), _spawn_row())
 	piece_state = PieceState.TRACKING
 	# 금은 블록 네 칸 중 한 곳에 박힌다 — 회전해도 같은 칸을 따라간다(_try_rotate).
-	piece_ore = randi() % Board.SHAPES[piece_type][0].size() if randf() < ORE_CHANCE else -1
+	piece_ore = randi() % Board.SHAPES[piece_type][0].size() if randf() < ORE_CHANCE and not piece_spike else -1
+	if piece_spike:
+		Sfx.play("fuse", 0.6)  # 가시 블록이 판에 들어온다
 	track_timer = 0.0
 	hover_t = 0.0
 	drop_t = 0.0

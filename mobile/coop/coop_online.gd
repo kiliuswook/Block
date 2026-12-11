@@ -362,7 +362,8 @@ func _stream() -> void:
 	var lo: Array = []
 	for e: Dictionary in b.loose:
 		var p: Vector2i = e.p
-		lo.append([str(e.t), int(e.r), p.x, p.y, int(e.s), int(e.get("o", -1)), int(float(e.get("lt", 0.0)) * 1000.0)])
+		lo.append([str(e.t), int(e.r), p.x, p.y, int(e.s), int(e.get("o", -1)), int(float(e.get("lt", 0.0)) * 1000.0),
+				1 if e.get("k", false) else 0])
 	var g: Array = []
 	for e: Dictionary in b.rec_events:
 		g.append({"a": e.get("a", PackedInt32Array()), "d": e.get("d", PackedInt32Array())})
@@ -400,8 +401,9 @@ func _haz_pack(h: Node) -> Dictionary:
 	var life := []
 	for c: Vector2i in h.spike_life:
 		life.append_array([c.x, c.y, int(float(h.spike_life[c]) * 1000.0)])
+	# 가시 블록은 블록 순서 안에 있다 — 매달린 블록·NEXT 가 가시인지 실어 보낸다 (2026-12-11, PROTO 6)
 	return {"sd": h.spike_drops.duplicate(true), "sl": life, "bo": h.bolts.duplicate(true),
-			"fi": h.fires.duplicate(true)}
+			"fi": h.fires.duplicate(true), "ps": 1 if board.piece_spike else 0, "ns": 1 if board.next_spike else 0}
 
 
 func _on_cat_down(seat: int) -> void:
@@ -535,7 +537,7 @@ func _apply_st(e: Dictionary) -> void:
 	for l: Array in e.get("lo", []):
 		b.loose.append({"t": str(l[0]), "r": int(l[1]), "p": Vector2i(int(l[2]), int(l[3])),
 				"s": int(l[4]) as EscapeBoard.PieceState, "ft": 0.0, "lt": float(l[6]) / 1000.0,
-				"o": int(l[5]), "f0": int(l[3])})
+				"o": int(l[5]), "f0": int(l[3]), "k": l.size() > 7 and int(l[7]) != 0})
 	for fx: Array in e.get("fx", []):
 		_fire(fx)
 	var rv: Array = e.get("rv", [])
@@ -574,6 +576,11 @@ func _haz_apply(hz: Dictionary) -> void:
 	h.spike_drops = (hz.get("sd", []) as Array).duplicate(true)
 	h.bolts = (hz.get("bo", []) as Array).duplicate(true)
 	h.fires = (hz.get("fi", []) as Array).duplicate(true)
+	board.piece_spike = int(hz.get("ps", 0)) != 0
+	var ns := int(hz.get("ns", 0)) != 0
+	if ns != board.next_spike:
+		board.next_spike = ns
+		EventBus.next_piece_changed.emit(board.next_type)  # NEXT 판을 가시 모습으로 다시 그린다
 	h.spike_life.clear()
 	var sl: Array = hz.get("sl", [])
 	for j in range(0, sl.size() - 2, 3):

@@ -58,10 +58,17 @@ func _draw() -> void:
 	var color: Color = Board.COLORS[next_type]
 	var grow := 1.0 + 0.18 * ease(_pop, 0.4)
 	draw_set_transform(size / 2.0, 0.0, Vector2(grow, grow))
+	# 가시 블록(docs/systems/hazards.md ①)이면 판과 같은 가시 그림으로 — 다음 블록이 가시인 줄 미리 안다
+	var spike := board != null and is_instance_valid(board) and bool(board.get("next_spike"))
+	var spike_tex: Texture2D = UiKit.tex("art_spike.png") if spike else null
 	for c in cells:
 		var p: Vector2 = origin + Vector2(c) * mini - size / 2.0
-		UiKit.block(self, Rect2(p + Vector2(2.0, 2.0), Vector2.ONE * (mini - 4.0)),
-				color, 3.0)
+		if spike_tex != null:
+			var s := Vector2.ONE * mini / 0.72  # hazards.SPIKE_ART — 몸통이 칸에 딱 맞게
+			draw_texture_rect(spike_tex, Rect2(p + Vector2.ONE * mini * 0.5 - s * 0.5, s), false)
+		else:
+			UiKit.block(self, Rect2(p + Vector2(2.0, 2.0), Vector2.ONE * (mini - 4.0)),
+					color, 3.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _pop > 0.0:
 		UiKit.round_rect(self, Rect2(Vector2.ZERO, size), Color(1.0, 1.0, 0.95, 0.25 * _pop), 16)
