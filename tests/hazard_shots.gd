@@ -72,20 +72,35 @@ func _spike() -> void:
 	hz.spike_t = 0.05
 	await _secs(0.3)
 	_check(hz.spike_drops.size() == 1, "spike: warning shown")
-	var sx := int(hz.spike_drops[0][0]) if not hz.spike_drops.is_empty() else -1
-	_check(sx != 5 and absi(sx - 5) <= H.SPIKE_REACH, "spike: lands near the cat, not on its column (col %d)" % sx)
+	var e: Array = hz.spike_drops[0] if not hz.spike_drops.is_empty() else [0, 0.0, 0.0, "O", 0]
+	var shape: Array = hz._spike_shape(e)
+	var sx := int(e[0])
+	var cols := {}
+	var near := 99
+	for d: Vector2i in shape:
+		cols[sx + d.x] = true
+		near = mini(near, absi(sx + d.x - 5))
+	_check(shape.size() == 4 and e.size() >= 5, "spike: a real 4-cell block shape (%s)" % str(e.slice(3)))
+	_check(not cols.has(5) and near <= H.SPIKE_REACH, "spike: lands near the cat, not on its column (cols %s)" % str(cols.keys()))
 	_shot("1_spike_warn")
 	var t0 := Time.get_ticks_msec()
 	while hz.spike_life.is_empty() and Time.get_ticks_msec() - t0 < 5000:
 		_hold(b, 5)
 		await get_tree().process_frame
-	var c := Vector2i(sx, b.rows - 4)
-	_check(b.grid.get(c, "") == H.SPIKE, "spike: landed on the stack as a grid cell")
+	var landed: Array = hz.spike_life.keys()
+	var all_k := landed.size() == 4
+	for c: Vector2i in landed:
+		all_k = all_k and b.grid.get(c, "") == H.SPIKE
+	_check(all_k, "spike: all 4 cells landed on the stack as spike cells")
 	_check(b.player.alive, "spike: cat beside it is fine")
 	await _secs(0.3)
 	_shot("2_spike_landed")
-	# 닿으면 즉사 — 가시 블록 위로 올린다
-	b.player.position = Vector2((sx + 0.5) * b.CELL, (c.y - 1) * b.CELL + b.CELL * 0.5)
+	# 닿으면 즉사 — 가시 덩어리의 맨 위 칸 위로 올린다
+	var top: Vector2i = landed[0] if not landed.is_empty() else Vector2i(sx, b.rows - 4)
+	for c: Vector2i in landed:
+		if c.y < top.y:
+			top = c
+	b.player.position = Vector2((top.x + 0.5) * b.CELL, (top.y - 1) * b.CELL + b.CELL * 0.5)
 	await _frames(3)
 	_check(not b.player.alive, "spike: touching it kills the cat")
 	_shot("3_spike_dead")

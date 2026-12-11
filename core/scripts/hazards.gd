@@ -2,7 +2,8 @@ extends Node2D
 ## 판 방해 요소 셋 (2026-12-09 원더 "폭탄 블록 같은 방해요소 2~3가지 추가로 기획 후 적용") —
 ## docs/systems/hazards.md. 폭탄(escape_board "무한 폭탄")과 따로 돈다. 판(EscapeBoard)의 자식 노드로
 ## 붙어 판 좌표에 그린다. 대전(battle_board)·협동(coop_board)만 켠다(`board.hazards`) — PC·스테이지는 없음.
-##   ① 가시 블록 (SPIKE "S") — 예고 뒤 혼자 떨어져 쌓인 블록 위에 앉는 격자 칸. 닿으면 즉사(떨어지는 중에도).
+##   ① 가시 블록 (SPIKE "K") — 예고 뒤 혼자 떨어져 쌓인 블록 위에 앉는 테트로미노 모양(4칸) 가시 덩어리.
+##      닿으면 즉사(떨어지는 중에도). 2026-12-11 원더 "1*1 이 아니라 실제 블록 모양으로".
 ##      SPIKE_LIFE 초 뒤 부서져 사라진다. 줄로 지우거나 무기·폭탄·번개로 부술 수 있다.
 ##   ② 번개 — 냥이 열에 예고 뒤 내리친다. 그 열의 맨 위 블록 윗면까지 있는 냥이는 즉사, 맨 위 블록 하나는 부서진다.
 ##      블록 지붕(처마) 밑에 있으면 산다.
@@ -19,8 +20,8 @@ const SPIKE_WARN := 1.0
 const SPIKE_HANG := 1.5  # 예고 동안 매달린 자리 — 화면 맨 위에서 칸 수 (2026-12-10)
 const SPIKE_FALL := 7.0  # 칸/초
 const SPIKE_LIFE := 8.0  # 앉은 뒤 이만큼 지나면 부서진다 (초)
-const SPIKE_MAX := 2
-const SPIKE_REACH := 2  # 냥이 열 ± 이 칸 (냥이가 선 열은 뺀다)
+const SPIKE_MAX := 2  # 판에 한꺼번에 있는 가시 덩어리 수 (떨어지는 것 포함)
+const SPIKE_REACH := 2  # 덩어리의 가장 가까운 열이 냥이 열 ± 이 칸 안 (냥이가 선 열은 덮지 않는다)
 const SPIKE_ART := 0.72  # art_spike.png 에서 몸통이 차지하는 폭 — 몸통이 칸에 딱 맞게 그린다
 const BOLT_FIRST_FLOOR := 25
 const BOLT_CURVE := [[25, 20.0], [80, 14.0], [150, 10.0], [200, 8.0]]
@@ -38,7 +39,7 @@ var spike_t := FIRST_DELAY
 var bolt_t := FIRST_DELAY
 var fire_t := FIRST_DELAY
 var gap_t := 0.0
-var spike_drops: Array = []  # [열, 윗변 y(px), 남은 예고 초]
+var spike_drops: Array = []  # [왼쪽 열, 윗변 y(px), 남은 예고 초, 블록 종류("I"…"L"), 회전]
 var spike_life := {}  # Vector2i -> 남은 초
 var bolts: Array = []  # [열, 남은 예고 초, 친 뒤 흐른 초(-1 = 아직), 멈춘 y(px)]
 var fires: Array = []  # [줄, 방향(+1 = 왼쪽에서), 남은 예고 초, 가운데 x(px)]
@@ -144,7 +145,7 @@ func _settle() -> void:
 
 
 func _spawn_spike() -> bool:
-	if spike_drops.size() + spike_life.size() >= SPIKE_MAX:
+	if spike_drops.size() + _spike_groups() >= SPIKE_MAX:
 		return false
 	var p := _target()
 	if p == null:
@@ -152,19 +153,63 @@ func _spawn_spike() -> bool:
 	var col := _col_of(p)
 	var busy := board._bomb_busy_cols()
 	for e: Array in spike_drops:
-		busy[int(e[0])] = true
+		for d: Vector2i in _spike_shape(e):
+			busy[int(e[0]) + d.x] = true
 	for e: Array in board.bomb_drops:
 		busy[int(e[0])] = true
-	var cols: Array = []
-	for x in range(maxi(col - SPIKE_REACH, 0), mini(col + SPIKE_REACH, board.COLS - 1) + 1):
-		if x != col and not busy.has(x):
-			cols.append(x)
-	if cols.is_empty():
-		return false
-	spike_drops.append([int(cols[randi() % cols.size()]), _spike_hang_y(), SPIKE_WARN])
-	counts.spike += 1
-	Sfx.play("fuse", 0.6)
-	return true
+	# 실제 블록(테트로미노) 모양 — 종류·회전은 무작위, 냥이가 선 열은 덮지 않고 가장 가까운 열이 ±REACH 안
+	var types: Array = Board.PIECES.duplicate()
+	types.shuffle()
+	for t: String in types:
+		var rot := randi() % 4
+		var cells := _shape(t, rot)
+		var w := 0
+		for d: Vector2i in cells:
+			w = maxi(w, d.x + 1)
+		var spots: Array = []
+		for ax in range(0, board.COLS - w + 1):
+			var ok := true
+			var near := 99
+			for d: Vector2i in cells:
+				var x := ax + d.x
+				if x == col or busy.has(x):
+					ok = false
+					break
+				near = mini(near, absi(x - col))
+			if ok and near <= SPIKE_REACH:
+				spots.append(ax)
+		if spots.is_empty():
+			continue
+		spike_drops.append([int(spots[randi() % spots.size()]), _spike_hang_y(), SPIKE_WARN, t, rot])
+		counts.spike += 1
+		Sfx.play("fuse", 0.6)
+		return true
+	return false
+
+
+## 판에 앉아 있는 가시 덩어리 수 (칸 수를 4로 나눠 어림한다 — 부서지거나 지워진 칸이 있어도 덩어리 하나로).
+func _spike_groups() -> int:
+	return (spike_life.size() + 3) / 4
+
+
+## 블록 종류·회전의 네 칸을 왼쪽 위 (0, 0) 기준으로 당겨 놓는다.
+static func _shape(t: String, rot: int) -> Array:
+	var raw: Array = Board.SHAPES.get(t, Board.SHAPES["O"])[posmod(rot, 4)]
+	var mx := 99
+	var my := 99
+	for d: Vector2i in raw:
+		mx = mini(mx, d.x)
+		my = mini(my, d.y)
+	var out: Array = []
+	for d: Vector2i in raw:
+		out.append(Vector2i(d.x - mx, d.y - my))
+	return out
+
+
+func _spike_shape(e: Array) -> Array:
+	if e.size() < 5:
+		return [Vector2i.ZERO]  # 옛 판 흐름(한 칸)
+	return _shape(str(e[3]), int(e[4]))
 
 
 func _step_spikes(delta: float) -> void:
@@ -172,47 +217,50 @@ func _step_spikes(delta: float) -> void:
 	var i := 0
 	while i < spike_drops.size():
 		var e: Array = spike_drops[i]
+		var shape := _spike_shape(e)
+		var ax := int(e[0])
 		if float(e[2]) > 0.0:
 			# 예고 동안 가시 블록 자체가 화면 맨 위 그 열에 매달려 있다가 그 자리에서 떨어진다
 			# (2026-12-10 원더 "갑자기 바뀌니깐 대응을 못하겠어 — 생성부터 가시 상태로 내려오도록":
 			# 예전엔 예고 그림이 화면 안쪽에서 깜빡이다 사라지고 화면 밖 위에서 새로 떨어졌다)
 			e[2] = maxf(float(e[2]) - delta, 0.0)
 			e[1] = _spike_hang_y()
-			var hr := Rect2(Vector2(float(e[0]) * cell, float(e[1])), Vector2(cell, cell))
-			for p: Player in board.hazard_targets():
-				if hr.grow(-cell * 0.12).intersects(p.rect()):
-					board.hazard_kill(p, "spike")  # 매달린 가시도 닿으면 즉사 (떨어지는 것과 같다)
+			_spike_touch(ax, float(e[1]), shape)  # 매달린 가시도 닿으면 즉사 (떨어지는 것과 같다)
 			if not board.playing:
 				return
 			i += 1
 			continue
-		var x := int(e[0])
-		var y := float(e[1]) + SPIKE_FALL * cell * delta
-		var top := _top_row(x)
-		# 위에서 막 쌓인 칸 속이면 그 위로
-		var land_y := float(top - 1) * cell
-		for c: Vector2i in board.grid:
-			if c.x == x and float(c.y) * cell >= float(e[1]) - 0.5 and float(c.y) * cell < land_y + cell:
-				land_y = minf(land_y, float(c.y - 1) * cell)
-		e[1] = minf(y, land_y)
-		var r := Rect2(Vector2(x * cell, float(e[1])), Vector2(cell, cell))
-		for p: Player in board.hazard_targets():
-			if r.grow(-cell * 0.12).intersects(p.rect()):
-				board.hazard_kill(p, "spike")
+		var oy := float(e[1])
+		# 덩어리째 떨어진다 — 네 칸 중 가장 먼저 닿는 칸에서 멈춘다(위에서 막 쌓인 칸 속이면 그 위로)
+		var land_y := INF
+		for d: Vector2i in shape:
+			var x := ax + d.x
+			var first := board.rows
+			for c: Vector2i in board.grid:
+				if c.x == x and c.y < first and float(c.y) * cell >= oy + d.y * cell - 0.5:
+					first = c.y
+			land_y = minf(land_y, float(first - 1 - d.y) * cell)
+		e[1] = minf(oy + SPIKE_FALL * cell * delta, land_y)
+		_spike_touch(ax, float(e[1]), shape)
 		if not board.playing:
 			return
 		if float(e[1]) >= land_y:
-			var c := Vector2i(x, int(round(land_y / cell)))
-			if board._cells_hit_loose([c], -1):
+			var row := int(round(land_y / cell))
+			var put: Array = []
+			for d: Vector2i in shape:
+				put.append(Vector2i(ax + d.x, row + d.y))
+			if board._cells_hit_loose(put, -1):
 				i += 1
 				continue  # 놓은 블록이 지나는 중 — 비킬 때까지
 			spike_drops.remove_at(i)
-			board.grid[c] = SPIKE
-			board.cracked.erase(c)
-			board.ore.erase(c)
-			spike_life[c] = SPIKE_LIFE
-			board.shake(3.0)
-			board._spawn_dust(Vector2(r.get_center().x, r.end.y), 4, 0.5)
+			for c: Vector2i in put:
+				board.grid[c] = SPIKE
+				board.cracked.erase(c)
+				board.ore.erase(c)
+				spike_life[c] = SPIKE_LIFE
+			var mid := Vector2((ax + 1.0) * cell, (row + 2.0) * cell)
+			board.shake(4.0)
+			board._spawn_dust(mid, 6, 0.7)
 			Sfx.play("land", 0.8)
 			continue
 		i += 1
@@ -240,6 +288,18 @@ func _step_spikes(delta: float) -> void:
 			_break(c)
 		Sfx.play("break", 0.8)
 		_settle()
+
+
+## 매달리거나 떨어지는 가시 덩어리의 칸에 닿은 냥이는 즉사.
+func _spike_touch(ax: int, oy: float, shape: Array) -> void:
+	var cell := float(board.CELL)
+	for d: Vector2i in shape:
+		var hr := Rect2(Vector2((ax + d.x) * cell, oy + d.y * cell), Vector2(cell, cell)).grow(-cell * 0.12)
+		for p: Player in board.hazard_targets():
+			if hr.intersects(p.rect()):
+				board.hazard_kill(p, "spike")
+		if not board.playing:
+			return
 
 
 # --- ② 번개 ----------------------------------------------------------------------
@@ -381,17 +441,32 @@ func _draw() -> void:
 		_paint(spike_tex, _spike_rect(rr), a, Color(0.42, 0.24, 0.55), true)
 	# 가시 예고·낙하
 	for e: Array in spike_drops:
-		var x := float(e[0]) * cell
+		var shape := _spike_shape(e)
+		var ax := int(e[0])
+		var oy := float(e[1])
 		if float(e[2]) > 0.0:
-			var bottom := minf(vb, float(_top_row(int(e[0]))) * cell)
-			draw_rect(Rect2(Vector2(x, vt), Vector2(cell, maxf(bottom - vt, cell))), Color(0.75, 0.35, 1.0, 0.10 + 0.14 * blink))
-			draw_rect(Rect2(Vector2(x, vt), Vector2(cell, maxf(bottom - vt, cell))), Color(0.8, 0.45, 1.0, 0.35 + 0.4 * blink), false, 3.0)
-			var hang := Rect2(Vector2(x, float(e[1])), Vector2(cell, cell))
+			var cols := {}
+			var low := 0
+			for d: Vector2i in shape:
+				cols[ax + d.x] = true
+				low = maxi(low, d.y)
+			for x: int in cols:
+				var bottom := minf(vb, float(_top_row(x)) * cell)
+				var band := Rect2(Vector2(x * cell, vt), Vector2(cell, maxf(bottom - vt, cell)))
+				draw_rect(band, Color(0.75, 0.35, 1.0, 0.10 + 0.14 * blink))
+				draw_rect(band, Color(0.8, 0.45, 1.0, 0.35 + 0.4 * blink), false, 3.0)
 			var wob := Vector2(sin(t * 40.0) * cell * 0.04, 0.0)  # 곧 떨어진다 — 살짝 떤다
-			_paint(spike_tex, _spike_rect(Rect2(hang.position + wob, hang.size)), 1.0, Color(0.42, 0.24, 0.55), true)
-			_mark("!", hang.get_center() + Vector2(0.0, cell * 1.3))
+			for d: Vector2i in shape:
+				var r := Rect2(Vector2((ax + d.x) * cell, oy + d.y * cell) + wob, Vector2(cell, cell))
+				_paint(spike_tex, _spike_rect(r), 1.0, Color(0.42, 0.24, 0.55), true)
+			var w := 0
+			for d: Vector2i in shape:
+				w = maxi(w, d.x + 1)
+			_mark("!", Vector2((ax + w * 0.5) * cell, oy + (low + 1) * cell + cell * 0.8))
 		else:
-			_paint(spike_tex, _spike_rect(Rect2(Vector2(x, float(e[1])), Vector2(cell, cell))), 1.0, Color(0.42, 0.24, 0.55), true)
+			for d: Vector2i in shape:
+				var r := Rect2(Vector2((ax + d.x) * cell, oy + d.y * cell), Vector2(cell, cell))
+				_paint(spike_tex, _spike_rect(r), 1.0, Color(0.42, 0.24, 0.55), true)
 	# 번개
 	var cloud := UiKit.tex("art_bolt.png")
 	for e: Array in bolts:

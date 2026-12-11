@@ -139,7 +139,7 @@ AI 동료 셋(1단계)의 실험값(부활 2번·3초): 10~20층, 20~50초 (`tes
 
 ## 6. 온라인 (2단계, 2026-12-10)
 
-원더 "협동모드도 멀티플레이로 매칭되어야해". 대전의 WebRTC 4인 메시(`mobile/battle/battle_net.gd`·`battle_signal.gd`, 연결 신호는 Supabase RPC)를 그대로 쓴다. 게임 서버는 없다(P2P). 프로토콜 번호 `CoopRules.PROTO` = 4(2026-12-11 AI 실력·버팀 — [coop_ai.md](coop_ai.md), 3 = 같은 날 부활 없음 · 방해 막대 `jb`, 2 = 2026-12-10 판 난이도 앞당김, 1 = 첫 온라인 — 다르면 같은 판에 묶이지 않고, 연결 뒤 `hi` 에서도 끊는다).
+원더 "협동모드도 멀티플레이로 매칭되어야해". 대전의 WebRTC 4인 메시(`mobile/battle/battle_net.gd`·`battle_signal.gd`, 연결 신호는 Supabase RPC)를 그대로 쓴다. 게임 서버는 없다(P2P). 프로토콜 번호 `CoopRules.PROTO` = 5(2026-12-11 가시 블록이 테트로미노 모양 — [hazards.md](hazards.md) ①, 4 = 같은 날 AI 실력·버팀 — [coop_ai.md](coop_ai.md), 3 = 같은 날 부활 없음 · 방해 막대 `jb`, 2 = 2026-12-10 판 난이도 앞당김, 1 = 첫 온라인 — 다르면 같은 판에 묶이지 않고, 연결 뒤 `hi` 에서도 끊는다).
 
 ### 6.1 매칭
 
