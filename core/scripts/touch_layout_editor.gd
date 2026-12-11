@@ -67,8 +67,8 @@ func _ready() -> void:
 func _build() -> void:
 	var deck := DECK.new() as Control
 	add_child(deck)
-	deck.position = Vector2(0.0, _vp.y - TouchLayout.DECK_H - _safe.y)
-	deck.size = Vector2(_vp.x, TouchLayout.DECK_H + _safe.y)
+	deck.position = Vector2(0.0, _vp.y - TouchLayout.deck_h() - _safe.y)
+	deck.size = Vector2(_vp.x, TouchLayout.deck_h() + _safe.y)
 	for n: String in TouchLayout.nodes():
 		var c: Control
 		if n == "MovePad":
@@ -165,7 +165,7 @@ func _build_card() -> void:
 	_card.size = Vector2(cw, y)
 	_card.position = Vector2((_vp.x - cw) / 2.0, _safe.x + CARD_TOP)
 	# 카드와 덱 사이 = 게임 우물 자리 (버튼이 넘어갈 수 없는 곳)
-	var deck_top := _vp.y - TouchLayout.DECK_H - _safe.y
+	var deck_top := _vp.y - TouchLayout.deck_h() - _safe.y
 	_well = Rect2(60.0, _card.position.y + y + 30.0, _vp.x - 120.0,
 			maxf(0.0, deck_top - 30.0 - (_card.position.y + y + 30.0)))
 

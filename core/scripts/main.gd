@@ -1220,7 +1220,7 @@ func _layout_portrait() -> void:
 	if vp.y <= vp.x:
 		return
 	_safe = ScreenFit.safe(self)
-	_deck_h = PORTRAIT_DECK_H + _safe.y
+	_deck_h = TouchLayout.deck_h() + _safe.y  # 회전 없는 판은 낮은 덱 (touch_layout.gd DECK_H_NO_SPIN)
 	var frame := EscapeBoard.FRAME_OUT
 	var pit_h := EscapeBoard.PIT_ROWS * EscapeBoard.CELL
 	var pit_w := EscapeBoard.COLS * EscapeBoard.CELL

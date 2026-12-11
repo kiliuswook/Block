@@ -429,6 +429,9 @@ var puppet := false
 ## (터치 덱 높이 · 스테이지 우물과 같은 배율. 0이면 `_fit_zoom()`의 기본 규칙).
 var portrait_deck := 520.0
 var portrait_zoom := 0.0
+## 세로 화면에서 냥이가 서는 높이 = 쓸 수 있는 높이(덱 윗선까지)의 이 비율. 협동은 우물을 키운 만큼
+## 냥이를 조금 아래에 세워 머리 위 줄 수를 예전만큼 남긴다 (2026-12-11, coop_main.gd COOP_CAT_AT).
+var portrait_cat_at := 1.0 / 1.5
 var base_pos := Vector2.ZERO  # 흔들림의 기준 자리 — main.gd `_fit_board()`가 물려 준다
 var shake_amt := 0.0
 var shake_t := 0.0
@@ -1067,7 +1070,8 @@ func _follow_cam(delta: float) -> void:
 	var vp := get_viewport_rect().size
 	var usable := vp.y - portrait_deck + 30.0 if vp.y > vp.x else vp.y
 	# 화면 픽셀 거리를 카메라 줌으로 나눠 월드 거리로 바꾼다 — 줌이 1이 아니다.
-	var cam_offset := (usable / 1.5 - vp.y / 2.0) / view_zoom  # cat screen y = usable * 2/3
+	var at := portrait_cat_at if vp.y > vp.x else 1.0 / 1.5
+	var cam_offset := (usable * at - vp.y / 2.0) / view_zoom  # cat screen y = usable * 2/3 (세로는 portrait_cat_at)
 	# Camera floor: at run start the bedrock floor *and the lava under it* sit
 	# just above the screen bottom (landscape) / the touch zone (portrait) —
 	# the lava has to be on screen from the first second.

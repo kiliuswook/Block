@@ -128,10 +128,121 @@ func _place_coop_hud() -> void:
 	if coop == null:
 		return
 	var vp := get_viewport_rect().size
-	var top := vp.y - _deck_h - 112.0
-	coop.strip = Rect2(24.0, top, vp.x - 48.0, 96.0)
-	coop.center = Vector2(vp.x * 0.5, (board.portrait_top + top) * 0.5)
+	var deck_top := vp.y - _deck_h
+	coop.strip = Rect2(SIDE, deck_top + STRIP_AIR, vp.x - SIDE * 2.0, STRIP_H)
+	coop.center = Vector2(vp.x * 0.5, (board.portrait_top + deck_top) * 0.5)
 	coop.toast_y = board.portrait_top + 60.0
+
+
+# --- 세로 배치: 플레이 영역 넓히기 (2026-12-11 원더 "게임 플레이 화면 공간을 조금 더 확보") ---------
+# 위: 계기판을 한 줄(⏸ · NEXT · 지금 층 · 최고 층)로 몰아 우물이 화면 폭을 쓴다 — 예전 side 배치는
+#     왼쪽 NEXT 카드 · 오른쪽 기록 카드가 우물 옆을 막아 우물 폭이 590 px 였다.
+#     협동에 뜻이 없는 SCORE · LINES 는 뺐다(판 순위는 층수·탈락 순서로 정한다).
+# 아래: 덱은 버튼 한 줄 높이(touch_layout.gd DECK_H_NO_SPIN) + 그 위 팀 줄. 팀 줄은 덱 위에 앉아
+#     더는 우물 아랫부분을 가리지 않는다.
+# 값은 docs/systems/mobile_layout.md 2.1절, 간격은 docs/art/ui_spacing.md.
+const SIDE := 24.0  # 화면 옆 여백
+const BAR_Y := 12.0  # 화면 위(안전 여백 아래) ↔ 계기판 줄
+const BAR_H := 176.0  # 계기판 카드 높이 (블록 테는 카드 안에 그린다 — main._draw_hud_cards)
+const BAR_GAP := 22.0  # 카드 사이 (블록 테 옆 두께가 rect 밖으로 조금 나온다)
+const WELL_GAP := 12.0  # 계기판 줄 ↔ 우물 위 끝
+const STRIP_H := 96.0  # 팀 줄 칸 높이 (coop_hud.gd)
+const STRIP_AIR := 16.0  # 덱 윗선 ↔ 팀 줄
+const STRIP_ZONE := STRIP_AIR + STRIP_H + 8.0  # 덱에 더하는 높이 (팀 줄 아래 8 + 버튼 칸 EDGE)
+const COOP_MAX_ZOOM := 1.2  # 우물 배율 상한 — 칸 77 px (예전 59 px). 더 키우면 한 화면에 보이는 줄이 줄어든다
+const COOP_CAT_AT := 0.72  # 냥이가 서는 높이(덱 윗선까지의 비율) — 머리 위로 보이는 줄을 예전만큼 남긴다
+
+
+func _layout_portrait() -> void:
+	super()
+	var vp := get_viewport_rect().size
+	if vp.y <= vp.x:
+		return
+	# 덱 = 버튼 한 줄 + 팀 줄
+	_deck_h += STRIP_ZONE
+	board.portrait_deck = _deck_h
+	var deck := $TouchControls.get_node_or_null("Deck") as Control
+	if deck != null:
+		deck.position = Vector2(0.0, vp.y - _deck_h)
+		deck.size = Vector2(vp.x, _deck_h)
+		deck.queue_redraw()
+	_place_skip_button()
+	milestone_label.offset_bottom = -_deck_h - 120.0
+	# 우물: 계기판 줄 아래 ~ 덱 위, 화면 폭에 맞춘 배율 (상한 COOP_MAX_ZOOM)
+	var frame := EscapeBoard.FRAME_OUT
+	var top := _safe.x + BAR_Y + BAR_H + WELL_GAP
+	var fit := (vp.x - SIDE * 2.0 - frame * 2.0) / (EscapeBoard.COLS * EscapeBoard.CELL)
+	_p_strip = false
+	_p_scale = minf(fit, COOP_MAX_ZOOM)
+	board.portrait_top = top
+	board.portrait_zoom = _p_scale
+	board.portrait_cat_at = COOP_CAT_AT
+	_layout_coop_bar()
+	_place_coop_hud()
+
+
+## 계기판 한 줄의 카드 자리 [NEXT, 지금 층, 최고 층] — ⏸ 오른쪽부터 화면 끝까지.
+func _coop_bar_rects() -> Array:
+	var vp := get_viewport_rect().size
+	var y := _safe.x + BAR_Y
+	var menu := $TouchControls.get_node_or_null("MenuButton") as Control
+	var x := SIDE + (menu.size.x if menu != null else 96.0) + BAR_GAP
+	var w := vp.x - SIDE - x - BAR_GAP * 2.0
+	var a := roundf(w * 0.28)
+	var b := roundf(w * 0.40)
+	return [Rect2(x, y, a, BAR_H), Rect2(x + a + BAR_GAP, y, b, BAR_H),
+			Rect2(x + a + b + BAR_GAP * 2.0, y, w - a - b, BAR_H)]
+
+
+func _layout_coop_bar() -> void:
+	var r := _coop_bar_rects()
+	var menu := $TouchControls.get_node_or_null("MenuButton") as Control
+	if menu != null:
+		menu.position = Vector2(SIDE, (r[0] as Rect2).get_center().y - menu.size.y / 2.0 + 8.0)
+	var head := 46.0  # 카드 위 블록 테(귀) 아래 — 소제목 자리
+	var foot := 30.0  # 카드 아래 테
+	var nx: Rect2 = r[0]
+	var next_title: Label = $UI/NextTitle
+	var next_prev: Control = $UI/NextPreview
+	# NEXT 판이 카드 안을 다 쓴다 — 소제목까지 넣으면 판이 낮아져 블록이 콩알만 해졌다(남색 판 = 다음 블록).
+	next_title.visible = false
+	next_prev.position = nx.position + Vector2(22.0, head - 12.0)
+	next_prev.size = Vector2(nx.size.x - 44.0, nx.size.y - head + 12.0 - foot)
+	next_prev.queue_redraw()
+	var big: Rect2 = r[1]
+	height_title.position = big.position + Vector2(0.0, head - 10.0)
+	height_title.size = Vector2(big.size.x, 26.0)
+	height_label.add_theme_font_size_override("font_size", 72)
+	_set_height_label(Rect2(big.position + Vector2(0.0, head + 16.0),
+			Vector2(big.size.x, big.size.y - head - 16.0 - foot)))
+	var st: Rect2 = r[2]
+	best_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	best_title.position = st.position + Vector2(12.0, head - 10.0)
+	best_title.size = Vector2(st.size.x - 24.0, 26.0)
+	best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	best_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	best_label.clip_text = true
+	best_label.position = st.position + Vector2(12.0, head + 16.0)
+	best_label.size = Vector2(st.size.x - 24.0, st.size.y - head - 16.0 - foot)
+	best_label.add_theme_font_size_override("font_size", UiKit.fit_size(best_label.get_theme_font("font"),
+			best_label.text, best_label.size.x, 44, 24))
+	record_label.visible = false  # 기록 갱신 줄 — 협동 판은 최고 층 숫자가 대신한다
+	for c: Control in [score_title, score_label, level_title, level_label, lines_title, lines_label]:
+		c.visible = false
+	if goal_meter != null:
+		goal_meter.visible = false
+	if fever_meter != null:
+		fever_meter.visible = false
+
+
+func _rebuild_hud_groups() -> void:
+	var vp := get_viewport_rect().size
+	if vp.y <= vp.x:
+		super()
+		return
+	hud_groups = []
+	for r: Rect2 in _coop_bar_rects():
+		hud_groups.append({"nodes": [], "rect": r})
 
 
 func _process(delta: float) -> void:
@@ -322,3 +433,11 @@ func _give_up() -> void:
 		for c: Player in board.cats:
 			if c.alive:
 				board._kill_cat(c, true)
+
+
+## 기록 갱신 — 협동은 위 줄 최고 층 숫자만 밝힌다 (기록 갱신 줄은 자리가 없다, 예전엔 우물 위에 떴다).
+func _show_new_record() -> void:
+	super()
+	var vp := get_viewport_rect().size
+	if vp.y > vp.x:
+		record_label.visible = false

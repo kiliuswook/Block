@@ -9,6 +9,9 @@ extends RefCounted
 
 const DESIGN := Vector2(1080.0, 1920.0)  # main.gd PORTRAIT_DESIGN
 const DECK_H := 520.0  # main.gd PORTRAIT_DECK_H — 버튼이 설 수 있는 높이 (안전 여백 위)
+## 회전·내리기 없는 판(GameState.no_spin_rules — 지금 모바일 판 전부)은 버튼이 이동 패드·점프·스킬 셋뿐이라
+## 아래 한 줄에 다 서므로 덱을 낮춰 그만큼 우물을 넓힌다 (2026-12-11 원더 "플레이 영역을 최대한 확보").
+const DECK_H_NO_SPIN := 350.0
 const NODES := ["MovePad", "RotateButton", "DropButton", "JumpButton", "SkillButton"]
 ## 기본 버튼 방식의 설계 좌표 [x, y, 폭, 높이] — MovePad는 왼쪽, 나머지는 오른쪽 끝에 붙는다.
 const DEFAULT := {
@@ -18,6 +21,8 @@ const DEFAULT := {
 	"JumpButton": [790, 1595, 250, 250],
 	"SkillButton": [590, 1440, 180, 180],  # 무기 스킬 (2026-12-09, docs/systems/weapons.md) — 점프 왼쪽 위
 }
+## 회전·내리기 없는 판: 스킬은 이동 패드와 점프 사이 아래 줄 (덱이 낮다 — DECK_H_NO_SPIN).
+const DEFAULT_NO_SPIN := {"SkillButton": [578, 1652, 180, 180]}
 ## 회전·낙하 버튼이 있는 판에서는 그 자리가 차 있어 스킬을 점프 바로 위로 올린다.
 const DEFAULT_SPIN := {"SkillButton": [835, 1405, 170, 170]}
 ## 편집 화면에 서는 버튼 — 회전·내리기 없음(GameState.no_spin_rules)이면 이동 패드·점프 둘뿐이다.
@@ -32,14 +37,21 @@ const SCALE_MAX := 1.4
 const EDGE := 8.0  # 덱 가장자리에서 띄우는 여백
 
 
+## 덱 높이 (안전 여백 위) — 판 규칙에 따라 다르다.
+static func deck_h() -> float:
+	return DECK_H_NO_SPIN if GameState.no_spin_rules else DECK_H
+
+
 ## 버튼이 설 수 있는 칸 — 덱에서 아래 안전 여백(홈 인디케이터)을 뺀 곳.
 static func deck_rect(vp: Vector2, safe: Vector2) -> Rect2:
-	return Rect2(0.0, vp.y - safe.y - DECK_H, vp.x, DECK_H)
+	return Rect2(0.0, vp.y - safe.y - deck_h(), vp.x, deck_h())
 
 
 static func _def(node: String) -> Array:
 	if not GameState.no_spin_rules and DEFAULT_SPIN.has(node):
 		return DEFAULT_SPIN[node]
+	if GameState.no_spin_rules and DEFAULT_NO_SPIN.has(node):
+		return DEFAULT_NO_SPIN[node]
 	return DEFAULT[node]
 
 

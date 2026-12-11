@@ -294,7 +294,7 @@ func _anchor_cam_y() -> float:
 		return cam.position.y if cam else 0.0
 	var vp := get_viewport_rect().size
 	var usable := vp.y - portrait_deck + 30.0 if vp.y > vp.x else vp.y
-	var cam_offset := (usable / 1.5 - vp.y / 2.0) / view_zoom
+	var cam_offset := (usable * (portrait_cat_at if vp.y > vp.x else 1.0 / 1.5) - vp.y / 2.0) / view_zoom
 	var cam_floor := rows * CELL + LAVA_START_OFFSET + CELL * 0.6 \
 			- (_view_bottom_sy() - vp.y / 2.0) / view_zoom
 	return minf(lead.position.y - cam_offset, cam_floor)
