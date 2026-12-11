@@ -124,6 +124,8 @@ func _one_run(r: int) -> void:
 	_check(mp >= 1 and mp <= CoopRules.PLAYERS, "내 판 순위 %d" % mp)
 	_check(revive_ok, "쓰러진 뒤 %.0f초에 부활" % CoopRules.REVIVE_TIME)
 	_check(b.best_height > 0, "층수 기록 %d" % b.best_height)
+	if r == 0:
+		_hard_jam(b)
 	await get_tree().create_timer(2.5).timeout
 	var pop: Control = inst.get_node("PopupLayer/CoopResult")  # 대전과 같은 결과창 (2026-12-10)
 	_check(pop.visible, "결과창이 떴다")
@@ -135,6 +137,30 @@ func _one_run(r: int) -> void:
 	inst.queue_free()
 	for i in 3:
 		await get_tree().process_frame
+
+
+## 방해 막대 블록은 냥이가 못 부수고 폭탄으로만 부서진다 (2026-12-11 원더).
+func _hard_jam(b: Node) -> void:
+	_check(bool(b.hard_jam), "서바이벌 판은 hard_jam 켬")
+	var c := Vector2i(-1, -1)
+	for y in range(4, int(b.rows) - 2):
+		for x in range(1, EscapeBoard.COLS - 1):
+			var q := Vector2i(x, y)
+			if not b.grid.has(q) and not b.grid.has(q + Vector2i.UP) and not b.grid.has(q + Vector2i.RIGHT):
+				c = q
+				break
+		if c.x >= 0:
+			break
+	b.grid[c] = EscapeBoard.GARBAGE
+	_check(not b.break_cell_in_rect(b._cell_rect(c), true) and b.grid.has(c), "머리 받기로 방해 블록이 안 부서진다")
+	b._weapon_land(c)
+	_check(b.grid.has(c), "무기로도 방해 블록이 안 부서진다")
+	b.grid[c + Vector2i.RIGHT] = "T"
+	b._weapon_land(c + Vector2i.RIGHT)
+	_check(not b.grid.has(c + Vector2i.RIGHT), "보통 블록은 무기로 부서진다")
+	b.grid[c + Vector2i.UP] = EscapeBoard.BOMB
+	b._bomb_explode(c + Vector2i.UP)
+	_check(not b.grid.has(c), "폭탄으로는 방해 블록이 부서진다")
 
 
 func _shot(name: String) -> void:

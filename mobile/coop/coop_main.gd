@@ -122,6 +122,7 @@ func _rules_now() -> Dictionary:
 	r.bombs = true
 	r.hazards = true  # 가시 블록·번개·불덩이 (2026-12-09, docs/systems/hazards.md)
 	r.weapons = true
+	r.hard_jam = true  # 방해 막대 블록은 냥이가 못 부순다 — 폭탄으로만 (2026-12-11 원더)
 	return r
 
 

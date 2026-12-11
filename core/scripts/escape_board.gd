@@ -281,6 +281,10 @@ var no_float := false
 var air_moves := false
 ## 사망 판정 봐주기 (KIND_CRUSH·KIND_BOMB) — 모바일 규칙 판(세로·Play PC·대전·협동)에서 main.gd가 켠다. PC는 예전 그대로.
 var kind_hits := false
+## 단단한 방해 블록 (2026-12-11 원더 "뿌요뿌요식 방해로 떨어진 블록은 고양이가 부딪혀서 파괴되지 않아, 단 폭탄으로 부셔져"):
+## 켜면 방해 막대가 쌓인 칸(`GARBAGE`)은 냥이의 머리 받기·대시·무기(수류탄 포함)로 부서지지 않고, 판의 폭탄·번개·불덩이·줄 지우기로만 사라진다.
+## 서바이벌·대전 판(coop_main·battle_main)이 켠다 — PC 스테이지 방해 줄은 예전 그대로. docs/systems/coop.md 1.1절
+var hard_jam := false
 ## 앉은 블록 고정 (2026-12-10 원더 "이미 바닥에 닿은 블록들은 아래 블록이 부셔져도 내려오지 않게"):
 ## 한 번 바닥·쌓인 블록에 닿아 앉은 블록은 아래 칸이 무기·폭탄·번개·줄 지우기로 사라져도 그 자리에 떠 있다 —
 ## `_unsupported_cells()`가 늘 비고, 앉은(LANDED) 덩어리도 다시 떨어지지 않는다(대시로 밀려 난 것만 떨어진다).
@@ -3084,6 +3088,11 @@ func _shove_player_out_of_grid() -> bool:
 	return false
 
 
+## 냥이가 못 부수는 방해 블록 칸인가 (`hard_jam`).
+func jam_hard(c: Vector2i) -> bool:
+	return hard_jam and str(grid.get(c, "")) == GARBAGE
+
+
 ## Destroys the single locked block nearest the probe rect's center
 ## (jump head-bump / dash impact). Always breaks at most one block.
 ## one_hit = 금 간 단계 없이 바로 깬다 (간편 규칙의 머리 받기).
@@ -3105,8 +3114,8 @@ func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
 					best = c
 	if best.x < 0:
 		return false
-	if anchor.has(best) or str(grid[best]) == BOMB:
-		# 피버 암반·폭탄은 머리 받기·대시로 부서지지 않는다 — 둔탁하게 튕길 뿐.
+	if anchor.has(best) or str(grid[best]) == BOMB or jam_hard(best):
+		# 피버 암반·폭탄·단단한 방해 블록은 머리 받기·대시로 부서지지 않는다 — 둔탁하게 튕길 뿐.
 		shake(2.0)
 		Sfx.play("land")
 		return false
@@ -4737,9 +4746,9 @@ func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
 		var target: Variant = null
 		if grid.has(c) and not seen.has(c):
 			seen[c] = true
-			if anchor.has(c) or str(grid[c]) == BOMB:
+			if anchor.has(c) or str(grid[c]) == BOMB or jam_hard(c):
 				stop = d
-				break  # 암반·폭탄은 막는다
+				break  # 암반·폭탄·단단한 방해 블록은 막는다
 			target = c
 		elif not grid.has(c):
 			for e: Dictionary in loose:
@@ -4794,7 +4803,7 @@ func _weapon_paw(o: Vector2, f: float, lv: int) -> void:
 			return false
 		return absf(mid.angle_to(v)) <= arc * 0.5 + 0.05
 	for c: Vector2i in grid.keys():
-		if inside.call(c):
+		if inside.call(c) and not jam_hard(c):
 			weapon_hits.append([PAW_WINDUP, c])
 	for e: Dictionary in loose:
 		for c: Vector2i in _loose_cells(e):
@@ -4950,8 +4959,8 @@ func _weapon_land(target: Variant) -> void:
 		return
 	if target is Vector2i:
 		var c: Vector2i = target
-		if not grid.has(c) or anchor.has(c) or str(grid[c]) == BOMB:
-			return
+		if not grid.has(c) or anchor.has(c) or str(grid[c]) == BOMB or jam_hard(c):
+			return  # 수류탄 폭발도 여기로 온다 — 단단한 방해 블록은 남는다
 		_break_fx_at(c, _cell_color(grid[c]))
 		break_fx.append([c, 0.0])
 		if ore.has(c):
