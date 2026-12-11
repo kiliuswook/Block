@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-09 (멀티 탭 설명 아이콘 `art_info.png` 추가) |
+| 최종 수정일 | 2026-12-11 (캐릭터 업그레이드 아이콘 `art_upgrade.png` 추가) |
 | 게임 버전 | 0.1.0 |
 | 상태 | **지금 쓰는 스킨**(모바일 세로). 2026-12-07 E안 토이([ui_toy.md](ui_toy.md))를 잠깐 적용했다가 같은 날 원더 "UI 아트를 이전 아트(블록컨셉)로 다시, 버튼 위 블록 모양 홈은 제거" 로 되돌렸다 — **버튼 위 돌기는 그리지 않는다**(2절). 토이는 `--skin=toy` 로 보관. 젤리 스킨([ui_jelly.md](ui_jelly.md))은 그대로 보관돼 있고 실행 인자로 바꿔 볼 수 있다. PC 가로는 예전 평면 도형 그대로 |
 | 고른 시안 | [ui_style_mockups.md](ui_style_mockups.md)의 D안 (원더 2026-12-04: "젤리는 킵해두고 4번 블록 시안으로 다시") |
@@ -209,6 +209,14 @@
 | `art_info.png`(256) | 멀티 탭 모드 카드 왼쪽 위 ? 버튼 → 모드 설명 팝업 (`multi_lobby.gd` `_icon_btn`). 오른쪽 위 보상 버튼은 원래 있던 `gift.png` |
 
 고양이 귀 달린 파란 둥근 배지 + 흰 물음표. 힉스필드 `gpt_image_2_5` · 1:1 · medium · 같은 냥이 참고 그림(media c1b617a3-…) + 같은 꼬리 프롬프트, 2장(책 시안은 안 씀), **1크레딧**. 원본·job id·프롬프트: `E:\WonderWheel\Games\CatTris\art_src\info_icon_hf_20261209\prompts.md`, 다시 만들기 `python make.py <dev>/shared/assets/ui` 뒤 `--import`. 기록은 [lobby.md](../systems/lobby.md) 10절에도.
+
+### 캐릭터 업그레이드 아이콘 (2026-12-11)
+
+| 파일 | 쓰는 곳 |
+|---|---|
+| `art_upgrade.png`(256) | 캐릭터 정보 창 `업그레이드` 버튼 · 업그레이드 기다리는 카드의 게이지 왼쪽 끝 · 대표 캐릭터 줄 오른쪽 (`title_mobile.gd`) |
+
+고양이 귀 달린 초록 둥근 배지 + 흰 위 화살표. 힉스필드 `gpt_image_2_5` · 1:1 · medium · 같은 냥이 참고 그림(media c1b617a3-…) + 같은 꼬리 프롬프트, 2장(검은 발바닥 시안 B 는 안 씀), **1크레딧**(579.86 → 578.86). 원본·job id·프롬프트: `E:\WonderWheel\Games\CatTris\art_src\upgrade_icon_hf_20261211\prompts.md`, 다시 만들기 `python make.py <dev>/shared/assets/ui` 뒤 `--import` → `tools/image_budget.py` → `--import`. 기록은 [character_select.md](../systems/character_select.md)에도.
 
 ## 5. 확인
 

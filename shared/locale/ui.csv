@@ -756,3 +756,10 @@ WPN_HOWTO_NADE,"Tap the skill button to lob a grenade in an arc.
 Blocks around where it lands blow up together.","스킬 버튼을 누르면 바라보는 쪽으로 수류탄을 던져요.
 떨어진 자리 둘레의 블록이 한 번에 터져요.","[Ţàþ ţĥé şķïłł ƀüţţôń ţô łôƀ à ğřéńàðé ïń àń àřç. ——————————————————————————————————————]
 [Ɓłôçķş àřôüńð ŵĥéřé ïţ łàńðş ƀłôŵ üþ ţôğéţĥéř. ————————————————————————————————————]"
+CHAR_INFO_TITLE,Cat info,냥이 정보,[Çàţ ïńƒô ——————]
+CHAR_SEC_OWNED,My cats,보유 냥이,[Ṁÿ çàţş —————]
+CHAR_SEC_LOCKED,Not met yet,아직 못 만난 냥이,[Ńôţ ɱéţ ÿéţ ————————]
+CHAR_UPGRADE,Upgrade,업그레이드,[Üþğřàðé —————]
+CHAR_UPGRADE_MAX,Top stage,최고 단계,[Ţôþ şţàğé ———————]
+CHAR_UPGRADE_READY,Ready to upgrade!,업그레이드할 수 있어요!,[Řéàðÿ ţô üþğřàðé! —————————————]
+CHAR_UPGRADE_DONE,{name} reached Stage {n}!,{name} {n}단계 달성!,[{name} řéàçĥéð Şţàğé {n}! ————————————————————]

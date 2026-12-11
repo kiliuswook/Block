@@ -335,6 +335,10 @@ var weapon_equipped: String = ""
 ## 결제 기록이라 게임 초기화로 지우지 않고, 클라우드 세이브와는 큰 값으로 합친다.
 var pkg_buys: Dictionary = {}
 var copies: Dictionary = {}  # 뽑아서 모은 냥이 마리 수: {cat id: n} (free 냥이의 공짜 한 마리는 빼고)
+## 유저가 직접 올린 단계 {cat id: 1~4} (2026-12-11 원더 "업그레이드는 자동이 아닌 유저가 직접").
+## 키가 없는 냥이는 모은 수만큼의 단계(예전 자동 승급 그대로 — 옛 세이브·테스트가 copies 만 넣은 경우).
+## 카드가 들어오는 길(add_copy · 패키지)이 들어오기 **전** 단계를 여기에 박아, 그 뒤로는 업그레이드 버튼으로만 오른다.
+var cat_levels: Dictionary = {}
 ## 선택 뽑기에 걸어 둔 냥이 id들 (최대 GACHA_PICK_SIZE) — 뽑기 화면에서 유지된다.
 var gacha_pick: Array = []
 ## [없앰] 캔 뽑기에 걸어 두던 유니크 냥이 — 늘 "" (세이브 호환용 자리).
@@ -553,6 +557,7 @@ func reset_all() -> void:
 	weekly_claimed = 0
 	season = {}
 	copies = {}
+	cat_levels = {}
 	weapon_copies = {}
 	weapon_equipped = ""
 	gacha_pick = []
@@ -738,7 +743,19 @@ func copies_max() -> int:
 
 
 ## 캐릭터 단계 0~4. 0 = 잠김, 1 = 합류(기본 파츠), 4 = 파츠 만렙.
+## 첫 한 마리가 들어오면 1단계(합류)는 저절로 되고, 2단계부터는 유저가 `upgrade_cat()`으로 올린다
+## (2026-12-11 원더). 늘 `cat_grade_ready()` 이하다.
 func cat_grade(id: String) -> int:
+	var ready := cat_grade_ready(id)
+	if ready <= 0:
+		return 0
+	if not cat_levels.has(id):
+		return ready  # 단계를 박은 적이 없다 — 예전처럼 모은 수만큼 (옛 세이브)
+	return clampi(int(cat_levels[id]), 1, ready)
+
+
+## 모은 마리 수로 오를 수 있는 단계 0~4 (업그레이드 버튼을 다 누르면 되는 단계).
+func cat_grade_ready(id: String) -> int:
 	var left := cat_copies(id)
 	var grade := 0
 	for need in GRADE_COPIES:
@@ -749,14 +766,49 @@ func cat_grade(id: String) -> int:
 	return grade
 
 
+## 지금 업그레이드 버튼을 누를 수 있나 (다음 단계 몫을 다 모았다).
+func can_upgrade_cat(id: String) -> bool:
+	return cat_grade(id) >= 1 and cat_grade_ready(id) > cat_grade(id)
+
+
+## 업그레이드 가능한 냥이 수 — 캐릭터 탭 알림 점.
+func upgradable_cats() -> int:
+	var n := 0
+	for cat in design_cats():
+		if can_upgrade_cat(str(cat.id)):
+			n += 1
+	return n
+
+
+## 한 단계 올린다 (유저가 누른 업그레이드 버튼). 올렸으면 참. 비용은 없다 — 모은 냥이 수가 조건이다.
+func upgrade_cat(id: String) -> bool:
+	if not can_upgrade_cat(id):
+		return false
+	cat_levels[id] = cat_grade(id) + 1
+	save_game()
+	return true
+
+
+## 카드가 들어오기 직전에 부른다 — 지금 단계를 박아 두어 들어온 카드가 단계를 저절로 올리지 않게.
+func _pin_level(id: String) -> void:
+	if not cat_levels.has(id):
+		cat_levels[id] = cat_grade_ready(id)
+
+
 ## 다음 단계로 가는 데 필요한 마리 수 (만렙이면 0).
 func copies_need(id: String) -> int:
 	var grade := cat_grade(id)
 	return 0 if grade >= GRADE_MAX else GRADE_COPIES[grade]
 
 
-## 이번 단계에서 모은 마리 수 (0 ~ copies_need - 1) — 진행 바 표시용. 만렙이면 0.
+## 이번 단계에서 모은 마리 수 (0 ~ copies_need) — 진행 바 표시용. 만렙이면 0.
+## 업그레이드를 미뤄 더 모았어도 copies_need 에서 멈춘다(막대가 넘치지 않게) — 넘친 수는 copies_have_raw.
 func copies_have(id: String) -> int:
+	return mini(copies_have_raw(id), copies_need(id))
+
+
+## 이번 단계에서 모은 마리 수 (업그레이드를 미루면 필요 수보다 클 수 있다, 예: 24/10).
+func copies_have_raw(id: String) -> int:
 	var grade := cat_grade(id)
 	if grade >= GRADE_MAX:
 		return 0
@@ -766,9 +818,9 @@ func copies_have(id: String) -> int:
 	return have
 
 
-## 다음 단계까지 더 모아야 하는 마리 수. 만렙이면 0.
+## 다음 단계까지 더 모아야 하는 마리 수. 만렙·업그레이드 가능이면 0.
 func copies_to_next(id: String) -> int:
-	return copies_need(id) - copies_have(id)
+	return maxi(0, copies_need(id) - copies_have_raw(id))
 
 
 ## 만렙까지 남은 마리 수 — 이 냥이가 캡슐에서 더 나올 수 있는 횟수.
@@ -787,6 +839,7 @@ func copies_for(id: String, grade: int, extra := 0) -> int:
 ## 냥이 한 마리를 적립한다. 여러 장을 한꺼번에 뽑을 때는 save=false로 넘기고
 ## 마지막에 한 번만 저장한다.
 func add_copy(cat_id: String, save := true) -> void:
+	_pin_level(cat_id)
 	copies[cat_id] = int(copies.get(cat_id, 0)) + 1
 	if save:
 		save_game()
@@ -864,7 +917,8 @@ func package_buys(id: String) -> int:
 ## 그 대상의 지금 단계와 최대 단계 [지금, 최대] (냥이 0~4 · 장비 0~4).
 func package_grade(kind: String, id: String) -> Array:
 	if kind == _PKG.KIND_CAT:
-		return [cat_grade(id), GRADE_MAX]
+		# 냥이는 카드로 갈 수 있는 단계다(2026-12-11 직접 업그레이드 — 실제 단계는 캐릭터 화면에서 올린다)
+		return [cat_grade_ready(id), GRADE_MAX]
 	return [weapon_level(id), _WPN.LV_MAX]
 
 
@@ -916,6 +970,7 @@ func grant_package(kind: String) -> Dictionary:
 	var fresh := int(package_grade(kind, id)[0]) == 0
 	pkg_buys[id] = package_buys(id) + 1
 	if kind == _PKG.KIND_CAT:
+		_pin_level(id)
 		copies[id] = maxi(0, int(copies.get(id, 0))) + give
 	else:
 		weapon_copies[id] = int(weapon_copies.get(id, 0)) + give
@@ -939,6 +994,7 @@ func apply_package_grades() -> void:
 			continue
 		var want := _PKG.cards_total(n)
 		if kind == _PKG.KIND_CAT:
+			_pin_level(str(id))
 			copies[id] = maxi(int(copies.get(id, 0)), want - free_copies(str(id)))
 		else:
 			weapon_copies[id] = maxi(int(weapon_copies.get(id, 0)), want)
@@ -1190,7 +1246,7 @@ func gacha_pool(mode: int = GACHA_RANDOM) -> Array[String]:
 	if mode == GACHA_PICK:
 		# 픽업 냥이를 다 모았으면 이번 주 선택 뽑기는 닫힌다 (빈 풀).
 		var pick := pickup_cat()
-		if pick == "" or cat_grade(pick) >= GRADE_MAX:
+		if pick == "" or copies_left(pick) <= 0:
 			return pool
 		pool.append(pick)
 		for id in gacha_pool(GACHA_RANDOM):
@@ -1198,7 +1254,7 @@ func gacha_pool(mode: int = GACHA_RANDOM) -> Array[String]:
 				pool.append(id)
 		return pool
 	for cat in gacha_cats():
-		if cat_grade(str(cat.id)) < GRADE_MAX:
+		if copies_left(str(cat.id)) > 0:  # 단계가 아니라 모은 수 — 업그레이드를 미뤄도 다 모으면 빠진다
 			pool.append(str(cat.id))
 	return pool
 
@@ -1213,7 +1269,7 @@ func gacha_capacity(mode: int = GACHA_RANDOM) -> int:
 
 ## 뽑기에 나올 수 있는 냥이인가 — 만렙(4단계)이면 빠진다.
 func can_pick_gacha(id: String) -> bool:
-	return cat_grade(id) < GRADE_MAX and not is_later_cat(id) and not is_battle_cat(id) \
+	return copies_left(id) > 0 and not is_later_cat(id) and not is_battle_cat(id) \
 			and not is_package_cat(id)
 
 
@@ -1737,6 +1793,7 @@ func save_dict() -> Dictionary:
 		"weekly_claimed": weekly_claimed,
 		"copies": copies,
 		"copies_v": COPIES_VERSION,
+		"cat_levels": cat_levels,
 		"weapon_copies": weapon_copies,
 		"weapon_copies_v": 2,  # 2 = 장비 단계표 1·10·40·100 (2026-12-10)
 		"weapon_equipped": weapon_equipped,
@@ -1844,6 +1901,12 @@ func load_game(path := save_path()) -> void:
 				copies = _copies_doubled(copies)
 		else:
 			copies = _copies_from_keycaps(data.get("keycaps", {}))
+		cat_levels = {}
+		var lv: Variant = data.get("cat_levels", {})
+		if lv is Dictionary:
+			for k in lv:
+				if has_cat(str(k)) and not is_custom_cat(str(k)):
+					cat_levels[str(k)] = clampi(int(lv[k]), 0, GRADE_MAX)
 		weapon_copies = {}
 		var wc: Variant = data.get("weapon_copies", {})
 		var wc_old := int(data.get("weapon_copies_v", 1)) < 2  # 예전 단계표(1·4·10·25) — 단계·진행 비율 그대로 옮긴다

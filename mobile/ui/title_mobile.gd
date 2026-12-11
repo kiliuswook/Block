@@ -781,7 +781,8 @@ func _build_lobby() -> void:
 	(_gacha.get_meta("back") as Control).visible = false
 	_refresh_gacha()
 	_char_sub = _make_sub_tabs([tr("LOBBY_SUB_CHARS"), tr("LOBBY_SUB_CHAR_GACHA")], chars_slot)
-	_char_sub.badge = func(k: int) -> bool: return k == 1 and Bm.free_gacha_ready()
+	_char_sub.badge = func(k: int) -> bool:
+		return (k == 1 and Bm.free_gacha_ready()) or (k == 0 and GameState.upgradable_cats() > 0)
 	_char_sub.picked.connect(func(k: int) -> void:
 		Sfx.play("click")
 		_set_char_sub(k))
@@ -1215,6 +1216,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			if esc:
 				n.visible = false
 			return
+	if _char_pop != null and _char_pop.visible:  # 냥이 정보 팝업 (대표 설정 확인 창이 그 위에 뜬다)
+		if esc:
+			_close_char_pop()
+		return
 	for o: Control in _overlays:  # 충전·확률 팝업은 스스로 닫힌다
 		if is_instance_valid(o) and o.visible:
 			return
@@ -1239,7 +1244,8 @@ func _refresh_free_btn() -> void:
 func tab_badge(kind: String) -> bool:
 	match kind:
 		"chars":
-			return Bm.free_gacha_ready()  # 캐릭터 뽑기 무료 — 횟수가 남았고 30분 텀이 끝났다
+			# 캐릭터 뽑기 무료 — 횟수가 남았고 30분 텀이 끝났다 / 업그레이드할 수 있는 냥이가 있다 (2026-12-11)
+			return Bm.free_gacha_ready() or GameState.upgradable_cats() > 0
 		"shop":
 			return Bm.offered(Bm.DAILY_CAN)
 	return false
@@ -1380,6 +1386,8 @@ func _draw_char_grid_card(ci: Control) -> void:
 	if not _lobby:
 		super(ci)
 		return
+	if _coll():
+		return  # 머리줄은 목록 안 구역 머리(_draw_sec_head)가 맡는다
 	var cats := GameState.design_cats()
 	var owned := 0
 	for cat: Dictionary in cats:
@@ -1401,7 +1409,8 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	var k := ts.x / 227.0
 	var id := str(cat.id)
 	var unlocked: bool = GameState.is_unlocked(id)
-	var viewing := id == _char_view
+	# 목록이 두 구역인 화면은 정보 팝업이 떠 있을 때만 고른 카드 테를 두른다 (닫으면 목록이 깨끗하게)
+	var viewing := id == _char_view and (not _coll() or (_char_pop != null and _char_pop.visible))
 	var chosen := _is_chosen(id)
 	var card := Rect2(0.0, 0.0, ts.x, ts.y - 5.0)
 	if UiKit.jelly_on():
@@ -1458,7 +1467,7 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	var maxed := grade >= top
 	var need := 1 if maxed else GameState.copies_need(id)
 	var ring := 1 if maxed else GameState.copies_have(id)
-	var prog := "MAX" if maxed else "%d/%d" % [ring, need]
+	var prog := "MAX" if maxed else "%d/%d" % [GameState.copies_have_raw(id), need]
 	var pfs := int(17.0 * k)
 	var pw := UiKit.text_width("50/50", pfs, true)
 	var gy := card.end.y - 15.0 * k - 12.0 * k
@@ -1514,14 +1523,23 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 	var maxed := grade >= top
 	var need := 1 if maxed else GameState.copies_need(id)
 	var ring := 1 if maxed else GameState.copies_have(id)
-	var prog := "MAX" if maxed else "%d/%d" % [ring, need]
+	var prog := "MAX" if maxed else "%d/%d" % [GameState.copies_have_raw(id), need]
 	var pfs := int(17.0 * k)
 	var pw := UiKit.text_width("50/50", pfs, true)
 	var gy := card.end.y - 20.0 * k - 16.0 * k
 	var gauge := Rect2(16.0 * k, gy, ts.x - 32.0 * k - pw - 6.0 * k, 18.0 * k)
-	UiKit.draw_jelly_bar(ci, gauge, float(ring) / need if unlocked else 0.0)
+	var ready := GameState.can_upgrade_cat(id)
+	if ready:
+		# 업그레이드할 수 있다 — 꽉 찬 초록 막대 + 왼쪽 끝 업그레이드 그림 (2026-12-11, 누르면 정보 팝업에서 올린다)
+		gauge.position.x += 14.0 * k
+		gauge.size.x -= 14.0 * k
+		UiKit.draw_jelly_bar(ci, gauge, 1.0)
+		if not UiKit.art_icon(ci, "art_upgrade.png", Vector2(gauge.position.x, gauge.get_center().y), 40.0 * k):
+			ci.draw_circle(Vector2(gauge.position.x, gauge.get_center().y), 14.0 * k, UiKit.GREEN_DEEP)
+	else:
+		UiKit.draw_jelly_bar(ci, gauge, float(ring) / need if unlocked else 0.0)
 	UiKit.text(ci, prog, Vector2(ts.x - 15.0 * k, gy + 15.0 * k), pfs,
-			Color("5b6472") if unlocked else Color("9aa1b5"), true, 2)
+			UiKit.GREEN_DEEP if ready else (Color("5b6472") if unlocked else Color("9aa1b5")), true, 2)
 
 
 func _draw_star(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
@@ -1531,6 +1549,367 @@ func _draw_star(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 	for i in 10:
 		pts.append(c + Vector2.from_angle(-PI / 2.0 + i * PI / 5.0) * (r if i % 2 == 0 else r * 0.5))
 	ci.draw_colored_polygon(pts, col)
+
+
+# --- 캐릭터 탭: 보유 / 못 만난 냥이 목록 + 정보 팝업 (세로 로비, 2026-12-11 원더) -----------
+## 원더 2026-12-11 "선택된 캐릭터 정보가 상단의 반 이상을 차지 · 목록이 답답 · 보유와 못 뽑은 캐릭터를
+## 다른 영역에 · 업그레이드는 유저가 직접 · 클래시로얄 참고" — 화면 구성만 참고했다(그림·디자인은 우리 것).
+##   위: 대표 캐릭터 한 줄(REP_H) — 누르면 그 냥이 정보 팝업
+##   아래: 한 스크롤 목록 = [보유 냥이 n / m] 카드 격자 → [아직 못 만난 냥이 k] 회색 카드 격자
+##   카드를 누르면 정보 팝업(core 의 상세 칸 _char_left 를 팝업 안으로 옮겨 쓴다): 큰 그림 · 이름 · 소개 ·
+##   1~4단계 · 모은 냥이 게이지 · [대표 캐릭터 설정] [업그레이드]
+## 문서: docs/systems/character_select.md, 간격: docs/art/ui_spacing.md.
+const REP_H := 188.0  # 대표 캐릭터 줄 (타일 그림 rect)
+const REP_AIR := 26.0  # 대표 줄 아래 ↔ 목록 (ui_spacing AIR)
+const SEC_H := 76.0  # 구역 머리줄
+const SEC_GAP := 30.0  # 못 만난 냥이 구역 위 더 띄우기
+const POP_W := 800.0  # 정보 팝업 (팝업은 PC 크기로 짓고 통째로 키운다 — _make_overlay)
+const POP_H := 950.0
+const POP_PLATE := 330.0  # 팝업 큰 그림 한 변
+const POP_AIR := 34.0  # 블록 버튼 입술 ↔ 위 내용 (ui_spacing 26 이상)
+const POP_BTN_H := 100.0
+const POP_KEYS_H := 96.0
+var _char_rep: Button  # 대표 캐릭터 줄
+var _char_pop: Control  # 냥이 정보 팝업
+var _char_upg: Button  # 업그레이드
+var _char_locked_grid: GridContainer  # 못 만난 냥이 격자
+var _char_heads: Array[Control] = []  # [보유 머리, 못 만난 머리]
+
+
+## 목록 두 구역 + 팝업 배치를 쓰나 — 세로 로비만 (PC용 Google Play Games 가로는 예전 그대로).
+func _coll() -> bool:
+	return _lobby and vh > vw
+
+
+func _build_character_page() -> void:
+	super()
+	if _coll():
+		_build_char_collection()
+
+
+func _build_char_collection() -> void:
+	var card := _char_grid_card
+	var side := CHAR_RIGHT_PAD + 16.0  # core 세로 스크롤 왼쪽 끝과 맞춘다
+	_char_rep = Button.new()
+	_char_rep.name = "CharRep"
+	_clear_button(_char_rep)
+	_char_rep.position = Vector2(side, CHAR_RIGHT_PAD + 6.0)
+	_char_rep.size = Vector2(card.size.x - side * 2.0, REP_H)
+	_char_rep.draw.connect(func() -> void: _draw_char_rep(_char_rep))
+	_char_rep.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_char_view = GameState.selected_cat
+		_open_char_pop())
+	card.add_child(_char_rep)
+	var top := _char_rep.position.y + REP_H + REP_AIR
+	_char_scroll.position.y = top
+	_char_scroll.size.y = card.size.y - top - CHAR_RIGHT_PAD
+	# 목록: 머리줄 · 보유 격자 · 머리줄 · 못 만난 격자 (한 스크롤)
+	var list := VBoxContainer.new()
+	list.name = "CharList"
+	list.add_theme_constant_override("separation", 0)
+	_char_scroll.remove_child(_char_grid)
+	_char_scroll.add_child(list)
+	_char_heads.clear()
+	for locked: bool in [false, true]:
+		var h := Control.new()
+		h.custom_minimum_size = Vector2(0.0, SEC_H + (SEC_GAP if locked else 0.0))
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.draw.connect(func() -> void: _draw_sec_head(h, locked))
+		_char_heads.append(h)
+		list.add_child(h)
+		if not locked:
+			list.add_child(_char_grid)
+	_char_locked_grid = GridContainer.new()
+	_char_locked_grid.name = "LockedGrid"
+	_char_locked_grid.columns = _char_grid.columns
+	_char_locked_grid.add_theme_constant_override("h_separation", int(TILE_GAP))
+	_char_locked_grid.add_theme_constant_override("v_separation", int(TILE_GAP))
+	list.add_child(_char_locked_grid)
+	var foot := Control.new()
+	foot.custom_minimum_size = Vector2(0.0, 28.0)
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	list.add_child(foot)
+	# 정보 팝업 — core 의 상세 칸(큰 그림·단계·대표 설정·게이지)을 그대로 옮겨 담는다.
+	_char_pop = _make_overlay(tr("CHAR_INFO_TITLE"), _close_char_pop, Vector2(POP_W, POP_H), true)
+	_char_pop.name = "CharInfoPop"
+	var body: Control = _char_pop.get_meta("body")
+	_char_left.get_parent().remove_child(_char_left)
+	body.add_child(_char_left)
+	_char_left.position = Vector2.ZERO
+	var lay := _char_detail_layout()
+	_char_upg = Button.new()
+	_char_upg.name = "CharUpgrade"
+	_char_upg.position = (lay.upg as Rect2).position
+	_char_upg.size = (lay.upg as Rect2).size
+	_char_upg.pressed.connect(_do_char_upgrade)
+	_char_upg.draw.connect(func() -> void:  # 버튼 왼쪽에 업그레이드 그림
+		if not _char_upg.disabled:  # 글자 왼쪽에 붙인다 (글자는 가운데 그대로)
+			var d := _char_upg.size.y * 0.6
+			var tw := UiKit.text_width(_char_upg.text, 32, true)
+			var cx := maxf(14.0 + d / 2.0, _char_upg.size.x / 2.0 - tw / 2.0 - 10.0 - d / 2.0)
+			UiKit.art_icon(_char_upg, "art_upgrade.png",
+					Vector2(cx, _char_upg.size.y * 0.46 + (5.0 if _char_upg.is_pressed() else 0.0)), d))
+	_char_left.add_child(_char_upg)
+	_build_char_tiles()
+	_layout_char_body()
+
+
+## 팝업 안 상세 칸 크기 / 목록 카드 = 본문 전체.
+func _char_left_rect(tab := -1) -> Rect2:
+	if _coll() and (_char_tab if tab < 0 else tab) == 0:
+		return Rect2(Vector2.ZERO, Vector2(POP_W - 80.0, POP_H - 150.0))
+	return super(tab)
+
+
+func _char_grid_rect(tab := -1) -> Rect2:
+	if _coll() and (_char_tab if tab < 0 else tab) == 0:
+		return Rect2(Vector2.ZERO, _char_body_rect().size)
+	return super(tab)
+
+
+## 팝업 배치: 위 큰 그림 | 이름·소개 → 1~4단계 → 모은 냥이 게이지 → [대표 캐릭터 설정][업그레이드].
+func _char_detail_layout() -> Dictionary:
+	if not _coll():
+		return super()
+	var size := _char_left_rect(0).size
+	var n: int = GameState.GRADE_MAX
+	var gap := 14.0
+	var plate := Rect2(0.0, 0.0, POP_PLATE, POP_PLATE)
+	var info := Rect2(POP_PLATE + 28.0, 0.0, size.x - POP_PLATE - 28.0, POP_PLATE)
+	var sw := (size.x - gap * (n - 1)) / n
+	var stages: Array[Rect2] = []
+	for i in n:
+		stages.append(Rect2(i * (sw + gap), plate.end.y + 22.0, sw, CHAR_STAGE_H_V))
+	var keys := Rect2(0.0, plate.end.y + 22.0 + CHAR_STAGE_H_V + POP_AIR, size.x, POP_KEYS_H)
+	var by := keys.end.y + POP_AIR
+	var bw := (size.x - 20.0) / 2.0
+	return {"plate": plate, "stages": stages, "info": info, "keys": keys,
+			"star": Rect2(0.0, by, bw, POP_BTN_H), "upg": Rect2(bw + 20.0, by, bw, POP_BTN_H)}
+
+
+## 타일을 두 구역으로 나눠 담는다 — 가진 냥이는 위 격자, 못 만난 냥이는 아래 격자 (냥이 순서 그대로).
+func _build_char_tiles() -> void:
+	if _char_locked_grid != null:
+		for c in _char_locked_grid.get_children():
+			_char_locked_grid.remove_child(c)
+			c.queue_free()
+	super()
+	_sort_char_tiles()
+
+
+## 합류한 냥이를 아래 구역에서 위 구역으로 (뽑기·대전·패키지로 새로 만났을 때). 바뀐 것이 없으면 그대로.
+func _sort_char_tiles() -> void:
+	if _char_locked_grid == null:
+		return
+	var wrong := false
+	for id: String in _tiles:
+		var b: Control = _tiles[id]
+		if GameState.is_custom_cat(id):
+			continue
+		var want: Control = _char_grid if GameState.is_unlocked(id) else _char_locked_grid
+		if b.get_parent() != want:
+			wrong = true
+			break
+	if wrong:
+		for id: String in _tiles:
+			if GameState.is_custom_cat(id):
+				continue
+			var b: Control = _tiles[id]
+			b.get_parent().remove_child(b)
+			(_char_grid if GameState.is_unlocked(id) else _char_locked_grid).add_child(b)
+	_char_heads[1].visible = _char_locked_grid.get_child_count() > 0
+	for h in _char_heads:
+		h.queue_redraw()
+
+
+func _refresh_char_page() -> void:
+	super()
+	if _chars == null or not _coll() or _char_upg == null:
+		return
+	_sort_char_tiles()
+	var id := _char_view
+	var unlocked := GameState.is_unlocked(id)
+	var maxed := GameState.cat_grade(id) >= GameState.GRADE_MAX
+	var ready := GameState.can_upgrade_cat(id)
+	_char_upg.visible = unlocked
+	_char_upg.disabled = not ready
+	_char_upg.text = tr("CHAR_UPGRADE_MAX") if maxed else tr("CHAR_UPGRADE")
+	_char_upg.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if ready:
+		UiKit.btn_primary(_char_upg, 32)
+	else:
+		UiKit.btn_normal(_char_upg, 30)
+	# 대표 버튼은 core 가 노랑으로 칠한다 — 글자만 크게
+	UiKit.btn_yellow(_char_star, 30)
+	_char_upg.queue_redraw()
+	_char_rep.queue_redraw()
+	for h in _char_heads:
+		h.queue_redraw()
+
+
+func _refresh_tiles() -> void:
+	super()
+	if _char_rep != null:
+		_char_rep.queue_redraw()
+	for h in _char_heads:
+		h.queue_redraw()
+
+
+## 카드 누르기 = 그 냥이 정보 팝업 (세로 로비). 예전처럼 보기만 하고 플레이 캐릭터는 바꾸지 않는다.
+func _on_tile_pressed(cat: Dictionary) -> void:
+	super(cat)
+	if _coll():
+		_open_char_pop()
+
+
+func _open_char_pop() -> void:
+	if _char_pop == null:
+		return
+	_char_stage_for = ""  # 지금 단계 그림부터 보인다
+	_raise(_char_pop)
+	_char_pop.visible = true
+	_refresh_char_page()
+	_sync_hud()
+
+
+func _close_char_pop() -> void:
+	if _char_pop == null:
+		return
+	_char_pop.visible = false
+	_refresh_tiles()
+	_sync_hud()
+
+
+## [업그레이드] — 다음 단계 몫을 다 모았을 때만 눌린다. 비용 없음(모은 냥이 수가 조건), GameState.upgrade_cat.
+func _do_char_upgrade() -> void:
+	var id := _char_view
+	if not GameState.upgrade_cat(id):
+		Sfx.play("error")
+		return
+	Sfx.play("record")
+	var g := GameState.cat_grade(id)
+	_char_stage = g
+	Achv.check()
+	_show_toast(tr("CHAR_UPGRADE_DONE").format({"name": tr(str(GameState.get_cat(id).name)), "n": g}),
+			GOLD_COL)
+	_raise(_toast)  # 팝업 딤 위로
+	_refresh_currency()
+	_refresh_char_page()
+	_refresh_tiles()
+	if _tabs != null:
+		_tabs.queue_redraw()
+	if _char_sub != null:
+		_char_sub.queue_redraw()
+	# 팝업 카드가 한 번 통 튄다
+	var c: Control = _char_pop.get_meta("card")
+	var s := c.scale
+	c.scale = s * 1.05
+	create_tween().tween_property(c, "scale", s, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## 대표 캐릭터 줄: 노란 타일 위 냥이 · `대표 캐릭터` · 이름 · 단계 별 · 모은 냥이 막대. 업그레이드할 수 있으면
+## 오른쪽에 업그레이드 그림.
+func _draw_char_rep(ci: Button) -> void:
+	var id := GameState.selected_cat
+	var cat := GameState.get_cat(id)
+	var r := Rect2(Vector2(0.0, 4.0 if ci.is_pressed() else 0.0), ci.size)
+	var f := r.grow(-14.0)
+	if UiKit.jelly_on():
+		UiKit.draw_jelly(ci, "tile_yellow", r, false, 34.0)
+		if UiKit.rimmed():
+			f = UiKit.skin_face("tile_yellow", r, false, 34.0).grow(-6.0)
+	else:
+		UiKit.round_rect_outline(ci, r, Color("fff8d6"), 24, 5, Color("ffb800"))
+	var cs := f.size.y
+	var fit := _fit_cat(Rect2(f.position.x + 6.0, f.position.y, cs, cs))
+	Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false, GameState.cat_skin(id))
+	var x := f.position.x + cs + 26.0
+	var ready := GameState.can_upgrade_cat(id)
+	var icon_d := 86.0
+	var right := f.end.x - (icon_d + 12.0 if ready else 8.0)
+	var tw := right - x
+	# 세 줄: `대표 캐릭터` · 이름 + 단계 별 · 막대 (안쪽 면 위·아래 여백 안에서)
+	var y := f.position.y + 28.0
+	UiKit.text(ci, tr("CHAR_FEATURE_TAG"), Vector2(x, y), 24, Color("8a6a12"), true, 0, tw)
+	y += 52.0
+	var sr := 13.0
+	var stars_w := GameState.GRADE_MAX * (sr * 2.0 + 8.0)
+	var nw := UiKit.text(ci, tr(str(cat.name)), Vector2(x, y), 42, UiKit.BROWN, true, 0, tw - stars_w - 16.0)
+	var grade := GameState.cat_grade(id)
+	for i in GameState.GRADE_MAX:
+		_draw_star(ci, Vector2(x + nw + 16.0 + sr + i * (sr * 2.0 + 8.0), y - 15.0), sr,
+				Color("ffb800") if i < grade else Color(1, 1, 1, 0.8))
+	var maxed := grade >= GameState.GRADE_MAX
+	var need := GameState.copies_need(id)
+	var prog := tr("CHAR_COPIES_MAX") if maxed else "%d / %d" % [GameState.copies_have_raw(id), need]
+	var pfs := 24
+	var pw := UiKit.text_width(prog, pfs, true)
+	var bar := Rect2(x, f.end.y - 24.0, maxf(40.0, tw - pw - 14.0), 22.0)
+	UiKit.progress_bar(ci, bar, 1.0 if maxed else float(GameState.copies_have(id)) / maxf(1.0, need),
+			UiKit.GREEN)
+	UiKit.text(ci, prog, Vector2(bar.end.x + 12.0, bar.end.y - 2.0), pfs,
+			UiKit.GREEN_DEEP if ready else UiKit.TEXT, true)
+	if ready:
+		UiKit.art_icon(ci, "art_upgrade.png", Vector2(f.end.x - icon_d / 2.0 - 4.0, f.get_center().y), icon_d)
+
+
+## 구역 머리줄 — `보유 냥이` + 파란 알약 `n / m`, `아직 못 만난 냥이` + 회색 알약 `k`.
+func _draw_sec_head(ci: Control, locked: bool) -> void:
+	var cats := GameState.design_cats()
+	var owned := 0
+	for cat: Dictionary in cats:
+		owned += 1 if GameState.is_unlocked(str(cat.id)) else 0
+	var y := ci.size.y - 24.0
+	var title := tr("CHAR_SEC_LOCKED") if locked else tr("CHAR_SEC_OWNED")
+	var w := UiKit.text(ci, title, Vector2(4.0, y), 32, Color("6b7480") if locked else UiKit.BROWN, true)
+	var pill := str(cats.size() - owned) if locked else "%d / %d" % [owned, cats.size()]
+	UiKit.pill(ci, pill, Vector2(w + 18.0, y - 31.0), 40.0, 23, UiKit.WHITE,
+			Color("9aa3ad") if locked else BAR_BLUE, true, 16.0)
+	if locked:  # 구역 사이 가는 선 (간단한 것 — 도형)
+		ci.draw_line(Vector2(4.0, 10.0), Vector2(ci.size.x - 4.0, 10.0), Color(UiKit.INK, 0.12), 2.0)
+
+
+## 모은 냥이 게이지 (팝업): 윗줄 `모은 냥이 n / 필요` + 오른쪽 안내, 아랫줄 막대. 업그레이드를 미뤄
+## 더 모았으면 n 이 필요 수보다 크다(예: 24 / 10) — 그때 안내는 `업그레이드할 수 있어요!`.
+func _draw_char_prog(ci: Control) -> void:
+	if not _coll():
+		super(ci)
+		return
+	var id := _char_view
+	var r := Rect2(Vector2.ZERO, ci.size)
+	if UiKit.jelly_on():
+		UiKit.draw_jelly(ci, "btn_white", r, false, 30.0)
+		r = UiKit.skin_face("btn_white", r, false, 30.0)
+	else:
+		UiKit.round_rect_outline(ci, r, UiKit.WHITE, 16, 3, UiKit.INK)
+	var grade := GameState.cat_grade(id)
+	var pad := 18.0
+	var w := r.size.x - pad * 2.0
+	if grade >= GameState.GRADE_MAX:
+		UiKit.text(ci, tr("CHAR_COPIES_MAX"), r.get_center() + Vector2(0.0, 9.0), 26, UiKit.INK, true, 1, w)
+		return
+	var raw := GameState.copies_have_raw(id)
+	var need := maxi(1, GameState.copies_need(id))
+	var ready := GameState.can_upgrade_cat(id)
+	var hint := tr("CHAR_COPIES_NEXT").format({"left": need - raw, "grade": grade + 1})
+	if ready:
+		hint = tr("CHAR_UPGRADE_READY")
+	elif grade == 0:
+		hint = tr("CHAR_COPIES_LOCKED")
+		if GameState.is_battle_cat(id):
+			hint = tr("CHAR_COPIES_BATTLE")
+		elif GameState.is_package_cat(id):
+			hint = tr("CHAR_COPIES_PKG")
+	var by := r.position.y + 6.0 + 22.0
+	var lw := UiKit.text(ci, tr("CHAR_COPIES_LABEL"), Vector2(r.position.x + pad, by), 26, UiKit.INK, true,
+			0, w * 0.4)
+	var cw := UiKit.text(ci, "%d / %d" % [raw, need], Vector2(r.position.x + pad + lw + 12.0, by), 26,
+			UiKit.GREEN_DEEP if ready else UiKit.INK, true)
+	UiKit.text(ci, hint, Vector2(r.end.x - pad, by), 21, UiKit.GREEN_DEEP if ready else UiKit.MUTED,
+			ready, 2, w - lw - cw - 30.0)
+	var bh := minf(22.0, r.end.y - by - 12.0)
+	UiKit.draw_jelly_bar(ci, Rect2(r.position.x + pad, r.end.y - 6.0 - bh, w, bh), minf(1.0, float(raw) / need))
 
 
 # --- 첫 닉네임 (처음 시작한 유저) ------------------------------------------------------
