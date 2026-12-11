@@ -309,6 +309,7 @@ func _stream() -> void:
 			"full": _full_next}
 	if b.haz != null:
 		pkt["hz"] = _haz_pack(b.haz)
+	pkt["jb"] = b.jam_pack()  # 방해 막대·떨어지는 방해 칸 (2026-12-11, PROTO 3)
 	_full_next = false
 	b.rec_frames = PackedInt32Array()
 	b.rec_events = []
@@ -478,6 +479,8 @@ func _apply_st(e: Dictionary) -> void:
 			c.call("net_apply", ent.slice(5))
 	if e.has("hz"):
 		_haz_apply(e.hz)
+	if e.has("jb"):
+		b.jam_apply(e.jb)
 	if grid_moved:
 		b.net_unstick_me()
 

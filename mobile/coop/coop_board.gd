@@ -4,9 +4,11 @@ extends EscapeBoard
 ##  - 냥이가 여럿이다(cats, 자리 순서). 내 냥이는 원래의 $Player 다(스크립트만 coop_cat.gd).
 ##  - 판의 기준은 "선두"(살아 있는 냥이 중 가장 높은 냥이)다 — 블록이 나오는 줄, 화면 위 넘침,
 ##    용암이 따라붙는 거리, 층수 기록. 카메라만 내 냥이(쓰러졌으면 보는 동료)를 따라간다.
-##  - 쓰러지면 그 냥이만 빠지고 REVIVE_TIME 뒤 선두 곁에서 부활한다(INVULN_TIME 무적). 부활은 MAX_REVIVES 번까지 —
-##    그다음 쓰러지면 탈락하고 그때 남은 인원이 그 냥이의 순위다(out_place). 탈락하지 않은 냥이가 1마리만
-##    남거나, 살아 있는 냥이가 0이 되는 순간 판이 끝난다(EventBus.game_over). (2026-12-09 원더)
+##  - 쓰러지면 그 냥이는 탈락하고 그때 남은 인원이 그 냥이의 순위다(out_place). 탈락하지 않은 냥이가 1마리만
+##    남거나, 살아 있는 냥이가 0이 되는 순간 판이 끝난다(EventBus.game_over). (2026-12-09 원더 · 2026-12-11 부활 없앰 —
+##    MAX_REVIVES 가 1 이상이면 예전처럼 REVIVE_TIME 뒤 선두 곁에서 부활한다)
+##  - 판 전체가 한꺼번에 끝나면(블록 아웃·넘침) 그때 남은 냥이는 탈락 순위를 받지 않는다 — 높이 오른 순(final_place).
+##  - 뿌요뿌요식 방해 막대(2026-12-11 원더): 대전과 같은 막대가 이 우물에 한 번씩 떨어진다 — 아래 "방해 막대" 절.
 ## 판 코드(escape_board)는 player 하나만 다루므로, 냥이마다 따로 봐야 하는 판정
 ## (깔림·격자에 묻힘·용암)은 player 를 그 냥이로 잠깐 바꿔 끼워 원래 함수를 그대로 돌린다(_swap).
 
@@ -34,6 +36,7 @@ var out_place := {}  # 탈락한 자리 → 판 순위 (먼저 탈락할수록 �
 var trace := false  # 시험: 쓰러질 때마다 한 줄 찍는다
 var _swap := 0  # >0 = 지금 player 가 판정 대상 냥이로 바뀌어 있다
 var _top_force := NAN  # 폭탄 예고를 선두 화면 위에서 떨어뜨릴 때 쓴다
+var _wipe := false  # 판 전체 쓰러짐 처리 중 — 탈락 순위를 매기지 않는다
 
 
 ## 판을 열기 전에 자리를 깐다. players[i] = {nick, cat, ai, me}.
@@ -68,7 +71,9 @@ func setup_team(players: Array) -> void:
 func start_game() -> void:
 	downs = 0
 	watch = -1
+	_wipe = false
 	out_place.clear()
+	_jam_reset()
 	revives.clear()
 	for i in cats.size():
 		revives.append(CoopRules.MAX_REVIVES)
@@ -142,12 +147,17 @@ func view_cat() -> Player:
 func _kill_cat(c: Player, force := false) -> void:
 	if not c.alive or net_role == NET_FOLLOW:
 		return  # 따라가는 기기는 쓰러짐을 정하지 않는다 — 방장의 "dn" 을 받아 net_down
+	if not playing:
+		return  # 판이 이미 끝났다(같은 순간 앞 냥이가 탈락해 1마리만 남았다) — 남은 냥이가 1위
 	if float(c.get("invuln")) > 0.0 and not force:
 		return
 	c.die()
 	downs += 1
 	var seat := int(c.get("seat"))
-	if seat >= 0 and seat < revives.size() and int(revives[seat]) > 0:
+	if _wipe:
+		# 판 전체가 한꺼번에 끝났다 — 남은 냥이끼리는 높이 오른 순(CoopRules.final_place)
+		c.set("revive_left", INF)
+	elif seat >= 0 and seat < revives.size() and int(revives[seat]) > 0:
 		revives[seat] = int(revives[seat]) - 1
 		c.set("revive_left", CoopRules.REVIVE_TIME)
 	else:
@@ -225,9 +235,11 @@ func _kill_player() -> void:
 			tops.append(top)
 		print("   piece %s pos=%s spawn_row=%d tops=%s loose=%d lead_y=%.0f" % [piece_type, piece_pos,
 				_spawn_row(), tops, loose.size(), leader().position.y if leader() else -1.0])
+	_wipe = true
 	for c: Player in cats.duplicate():
 		if c.alive:
 			_kill_cat(c, true)
+	_wipe = false
 
 
 func _resolve_overlap_cells(piece_cells: Array) -> bool:
@@ -354,7 +366,7 @@ func _update_endless(delta: float) -> void:
 	var lead := leader()
 	if lead != null:
 		lava_y = minf(lava_y, lead.position.y + LAVA_MAX_GAP)
-	for c: Player in cats.duplicate():
+	for c: Player in by_height(cats):
 		if c.alive and c.rect().end.y > lava_y:
 			if float(c.get("invuln")) > 0.0:
 				# 갓 부활한 냥이는 용암 위로 밀어 올린다
@@ -470,3 +482,412 @@ func as_cat(c: Player, f: Callable) -> Variant:
 	_swap -= 1
 	player = keep
 	return r
+
+
+# --- 방해 막대 (뿌요뿌요식, 2026-12-11 원더 "이전 대전모드처럼 뿌요뿌요식 방해가 한번씩") ----------------
+# 대전 판(battle_board.gd)의 막대를 우물 하나·냥이 여럿으로 옮긴 것이다. 같은 점: 우물 폭 가로 한 줄이 경고(BAR_WARN)
+# 뒤 하늘에서 떨어지고, 칸은 중간에 부서지지 않고 칸마다 따로 제 열의 블록·바닥까지 떨어져 방해 블록("G")으로
+# 쌓인다(떨어지는 블록 위에 멈춘 칸은 ride 로 같이 내려간다). 피할 빈 칸은 판 시간이 갈수록 줄어 마지막엔 꽉 찬다
+# (BattleRules.GAP_STEPS). 다른 점: 막대는 보내는 사람 없이 이 우물에 한 번씩(CoopRules.JAM_*) 나오고,
+# 맞은 냥이만 탈락한다(막대는 계속 떨어진다). 판을 굴리는 쪽(혼자·방장)만 돌리고, 따라가는 기기는 "st" 의 "jb" 로 받는다.
+# docs/systems/coop.md 1.1절.
+
+const BR := CoopRules.BattleRules
+const JAM_WARN_S := 0
+const JAM_FALL_S := 1
+const JAM_COLOR := EscapeBoard.GARBAGE_COLOR
+
+## 지금 막대 — {} = 없음. {"y": 윗줄(칸, 실수), "v": 속도(칸/초), "s": 경고/떨어짐, "t": 그 상태로 흐른 초,
+## "gaps": {열: true} 처음부터 빈 칸, "holes": {열: true} 지금 떨어지고 있지 않은 열}.
+var bar := {}
+## 떨어지는 블록 위에 멈춘 방해 칸 {"x", "y"(실수), "v"} — battle_board 의 ride 와 같다.
+var ride: Array = []
+var jam_t := 0.0  # 판 시간 (빈 칸 수 · 첫 막대)
+var jam_count := 0  # 이 판에 나온 막대 수
+var _jam_since := 0.0  # 앞 막대가 나온 뒤 흐른 초
+var _jam_floor := 0  # 앞 막대가 나올 때의 선두 층수
+var _gap_rng := RandomNumberGenerator.new()
+
+
+func _jam_reset() -> void:
+	bar = {}
+	ride = []
+	jam_t = 0.0
+	jam_count = 0
+	_jam_since = 0.0
+	_jam_floor = 0
+	_gap_rng.randomize()
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if not playing or is_paused or net_role == NET_FOLLOW:
+		return
+	jam_t += delta
+	if hitstop <= 0.0:
+		_ride_step(delta)
+		_jam_step(delta)
+	if not bar.is_empty() or not ride.is_empty():
+		queue_redraw()
+
+
+## 다음 막대를 낼 때인가 — 판 시작 JAM_FIRST 초부터, 앞 막대 뒤 선두 JAM_FLOORS 층 또는 JAM_EVERY 초.
+func jam_due() -> bool:
+	if jam_t < CoopRules.JAM_FIRST:
+		return false
+	if jam_count == 0:
+		return true
+	return best_height - _jam_floor >= CoopRules.JAM_FLOORS or _jam_since >= CoopRules.JAM_EVERY
+
+
+func _jam_step(delta: float) -> void:
+	if bar.is_empty():
+		_jam_since += delta
+		if jam_due():
+			_jam_begin()
+		return
+	bar.t = float(bar.t) + delta
+	match int(bar.s):
+		JAM_WARN_S:
+			bar.y = _jam_top_row()  # 경고 동안은 선두 화면 맨 위(또는 가장 높은 블록 위)에 붙어 있다
+			if float(bar.t) >= BR.BAR_WARN:
+				bar.s = JAM_FALL_S
+				bar.t = 0.0
+				bar.v = BR.BAR_V0
+				Sfx.play("harddrop", 0.8)
+		JAM_FALL_S:
+			_jam_fall(delta)
+
+
+func _jam_begin() -> void:
+	var gaps := BR.bar_gap_cols(CoopRules.jam_gaps(jam_t + BR.head_time(diff_head)), _gap_rng)
+	bar = {"y": _jam_top_row(), "s": JAM_WARN_S, "t": 0.0, "v": 0.0, "gaps": gaps, "holes": gaps.duplicate()}
+	jam_count += 1
+	_jam_since = 0.0
+	_jam_floor = best_height
+	Sfx.play("error", 0.7)
+	GameState.haptic(0.35, 0.12)
+
+
+## 막대가 나오는 줄 — 선두 화면 맨 위 한 칸 위, 그보다 높이 솟은 블록이 있으면 그 위.
+func _jam_top_row() -> float:
+	var vp := get_viewport_rect().size
+	var sy := portrait_top if (portrait_top > 0.0 and vp.y > vp.x) else 16.0
+	var top_y := _anchor_cam_y() + (sy - vp.y * 0.5) / maxf(view_zoom, 0.05)
+	var top := int(floor(top_y / CELL)) - 1
+	for c: Vector2i in grid:
+		top = mini(top, c.y - 1)
+	return float(top)
+
+
+## 칸마다 따로 떨어진다 — 열마다 받칠 것에 닿으면 방해 블록으로 쌓이고, 떨어지는 칸에 닿은 냥이는 깔려 탈락.
+func _jam_fall(delta: float) -> void:
+	var y0 := float(bar.y)
+	bar.v = minf(float(bar.v) + BR.BAR_G * delta, BR.BAR_VMAX)
+	var ny := y0 + float(bar.v) * delta
+	var landed: Array = []
+	for x in jam_cells():
+		var land := _jam_land_row(x, int(floor(y0)), -1)
+		if ny >= float(land) - 0.001:
+			landed.append(Vector2i(x, land))
+	bar.y = ny
+	var stop := {}
+	for c: Vector2i in landed:
+		stop[c.x] = c.y
+	var hit: Array = []
+	for x in jam_cells():
+		var y := float(stop[x]) if stop.has(x) else float(bar.y)
+		var r := Rect2(x * CELL, y * CELL, CELL, CELL)
+		for c: Player in _jam_victims(r):
+			if not hit.has(c):
+				hit.append(c)
+	for c: Player in by_height(hit):
+		_jam_crush(c)
+	if not landed.is_empty():
+		for c: Vector2i in landed:
+			bar.holes[c.x] = true
+			var below := c + Vector2i(0, 1)
+			if below.y < rows and not grid.has(below):
+				ride.append({"x": c.x, "y": float(c.y), "v": 0.0})  # 떨어지는 블록·방해 칸 위 — 같이 내려간다
+			else:
+				grid[c] = GARBAGE
+		_impact(landed, JAM_COLOR, 0.7)
+		Sfx.play("land", 0.9)
+		_jam_unstick()
+	if jam_cells().is_empty():
+		bar = {}
+
+
+## 막대 칸 r 에 몸이 닿은 살아 있는 냥이들 (봐주기: 몸 가장자리만 걸치면 산다 — crush_margin).
+func _jam_victims(r: Rect2) -> Array:
+	var out: Array = []
+	for c: Player in cats:
+		if c.alive and float(c.get("invuln")) <= 0.0 and c.rect().grow(-crush_margin()).intersects(r):
+			out.append(c)
+	return out
+
+
+func _jam_crush(c: Player) -> void:
+	_spawn_shards(c.position, JAM_COLOR, 5, 1.0)
+	shake(6.0)
+	if trace:
+		print("   [coop] seat %d 방해 막대에 깔림" % int(c.get("seat")))
+	_kill_cat(c)
+
+
+## 쌓인 칸에 몸이 걸친 냥이는 밀어낸다 (못 밀면 깔림).
+func _jam_unstick() -> void:
+	for c: Player in cats.duplicate():
+		if c.alive and playing and rect_hits_solid(c.rect().grow(-CRUSH_MARGIN)):
+			as_cat(c, func() -> Variant: return _free_player_from_grid())
+
+
+## x 열에서 from 줄부터 내려가 칸이 멈출 줄 (skip = 빼고 볼 ride 번호).
+func _jam_land_row(x: int, from: int, skip: int) -> int:
+	var r := from
+	while r + 1 < rows and not grid.has(Vector2i(x, r + 1)) and not _cells_hit_loose([Vector2i(x, r + 1)], -1) \
+			and _ride_index(Vector2i(x, r + 1), skip) < 0:
+		r += 1
+	return r
+
+
+## 지금 막대의 칸 (뚫린 칸 빼고).
+func jam_cells() -> Array:
+	var out: Array = []
+	if bar.is_empty():
+		return out
+	for x in COLS:
+		if not (bar.holes as Dictionary).has(x):
+			out.append(x)
+	return out
+
+
+## AI 동료: x 열 row 줄에 서 있으면 지금 막대에 깔리나 (빈 칸 열이거나 머리 위에 블록이 있으면 안전).
+func jam_threat(x: int, row: int) -> bool:
+	if bar.is_empty() or (bar.holes as Dictionary).has(x):
+		return false
+	for y in range(int(floor(float(bar.y))) + 1, row):
+		if grid.has(Vector2i(x, y)):
+			return false
+	return true
+
+
+## c 칸을 차지한 방해 칸 번호 (-1 = 없음). 떨어지는 중이면 걸친 두 줄 다 차지한다.
+func _ride_index(c: Vector2i, skip := -1) -> int:
+	for i in ride.size():
+		if i == skip or int(ride[i].x) != c.x:
+			continue
+		var y := float(ride[i].y)
+		if c.y == int(floor(y + 0.001)) or c.y == int(ceil(y - 0.001)):
+			return i
+	return -1
+
+
+## 받침(떨어지는 블록·방해 칸)이 내려가면 같이 내려가고, 없어지면 다시 떨어지고, 바닥·박힌 블록에 닿으면 "G".
+func _ride_step(delta: float) -> void:
+	if ride.is_empty():
+		return
+	ride.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.y) > float(b.y))
+	var moved := false
+	var to_grid: Array = []
+	for i in ride.size():
+		var r: Dictionary = ride[i]
+		var x := int(r.x)
+		if float(r.v) > 0.0:
+			var land := _jam_land_row(x, int(floor(float(r.y) + 0.001)), i)
+			r.v = minf(float(r.v) + BR.BAR_G * delta, BR.BAR_VMAX)
+			var ny := float(r.y) + float(r.v) * delta
+			if ny >= float(land) - 0.001:
+				r.y = float(land)
+				r.v = 0.0
+			else:
+				r.y = ny
+			moved = true
+			continue
+		var row := int(round(float(r.y)))
+		var below := Vector2i(x, row + 1)
+		if below.y >= rows or grid.has(below):
+			to_grid.append(i)
+		elif _cells_hit_loose([below], -1) or _ride_index(below, i) >= 0:
+			pass  # 받침 위에 그대로
+		elif _cells_hit_loose([below + Vector2i(0, 1)], -1) or _ride_index(below + Vector2i(0, 1), i) >= 0:
+			r.y = float(row + 1)  # 받침이 한 칸 내려갔다 — 같이 내려간다
+			moved = true
+		else:
+			r.v = BR.BAR_V0  # 받침이 없어졌다 — 다시 떨어진다
+	if not to_grid.is_empty():
+		var cells: Array = []
+		for k in range(to_grid.size() - 1, -1, -1):
+			var r: Dictionary = ride[to_grid[k]]
+			var c := Vector2i(int(r.x), int(round(float(r.y))))
+			grid[c] = GARBAGE
+			cells.append(c)
+			ride.remove_at(to_grid[k])
+		_impact(cells, JAM_COLOR, 0.4)
+		_jam_unstick()
+	if moved:
+		var hit: Array = []
+		for r: Dictionary in ride:
+			for c: Player in _jam_victims(_ride_rect(r)):
+				if not hit.has(c):
+					hit.append(c)
+		for c: Player in by_height(hit):
+			_jam_crush(c)
+
+
+## 같은 순간 쓰러지는 냥이들의 차례 — 낮은 냥이부터(먼저 탈락 = 아래 순위). 2026-12-11 부활이 없어져
+## 한 프레임에 여럿이 탈락할 수 있다(용암·막대): 자리 번호 순이면 순위가 제멋대로였다.
+static func by_height(list: Array) -> Array:
+	var out := list.duplicate()
+	out.sort_custom(func(a: Player, b: Player) -> bool: return a.position.y > b.position.y)
+	return out
+
+
+func _ride_rect(r: Dictionary) -> Rect2:
+	return Rect2(float(r.x) * CELL, float(r.y) * CELL, CELL, CELL)
+
+
+## 떨어지는 블록이 방해 칸에 막힌다 (위에서 내려오는 블록이 그 위에 앉는다).
+func _loose_blocked(i: int, dir: Vector2i) -> bool:
+	if super(i, dir):
+		return true
+	if ride.is_empty():
+		return false
+	var e: Dictionary = loose[i]
+	for c: Vector2i in _cells(e.t, e.r, e.p + dir):
+		if _ride_index(c) >= 0:
+			return true
+	return false
+
+
+## 냥이에게도 단단하다 — 밟고 설 수 있다.
+func rect_hits_solid(r: Rect2) -> bool:
+	if super(r):
+		return true
+	for e: Dictionary in ride:
+		if r.intersects(_ride_rect(e)):
+			return true
+	return false
+
+
+## 폭탄 3×3 안의 방해 칸도 부서진다.
+func _bomb_explode(c: Vector2i) -> void:
+	super(c)
+	for i in range(ride.size() - 1, -1, -1):
+		var q := Vector2i(int(ride[i].x), int(round(float(ride[i].y))))
+		if absi(q.x - c.x) <= 1 and absi(q.y - c.y) <= 1:
+			_spawn_shards(_cell_rect(q).get_center(), JAM_COLOR, 3, 1.4)
+			ride.remove_at(i)
+
+
+# 무기 — 날아가는 막대(경고·떨어짐)도 맞는다. 맞은 칸은 뚫리고, 그 아래 냥이는 안전하다 (대전과 같다).
+func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
+	var tr: Array = super(o, dir, reach, want)
+	if bar.is_empty():
+		return tr
+	dir = dir.normalized()
+	var top := float(bar.y) * CELL
+	var d := Player.SIZE * 0.45
+	var stop := float(tr[1])
+	while d <= stop:
+		var p := o + dir * d
+		if p.y >= top and p.y < top + CELL and p.x >= 0.0 and p.x < COLS * CELL:
+			var col := int(floor(p.x / CELL))
+			if not (bar.holes as Dictionary).has(col):
+				var hits: Array = tr[0]
+				hits.append([d, {"bar": col}])
+				hits.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+				while hits.size() > want:
+					hits.pop_back()
+				return [hits, stop if hits.size() < want else float(hits.back()[0])]
+		d += CELL * 0.2
+	return tr
+
+
+func _weapon_paw(o: Vector2, f: float, lv: int) -> void:
+	super(o, f, lv)
+	if bar.is_empty():
+		return
+	var r := Weapons.stat("paw", "reach", lv) / 10.0 * CELL
+	var arc := deg_to_rad(float(Weapons.stat("paw", "arc", lv)))
+	var t := deg_to_rad(Weapons.PAW_TILT)
+	var mid := Vector2(f * cos(t), -sin(t))
+	for x in COLS:
+		var v := Vector2((x + 0.5) * CELL, (float(bar.y) + 0.5) * CELL) - o
+		if v.length() <= r and absf(mid.angle_to(v)) <= arc * 0.5 + 0.05:
+			weapon_hits.append([PAW_WINDUP, {"bar": x}])
+
+
+func _weapon_land(target: Variant) -> void:
+	if target is Dictionary and (target as Dictionary).has("bar"):
+		if bar.is_empty():
+			return
+		var col := int(target.bar)
+		if (bar.holes as Dictionary).has(col):
+			return
+		bar.holes[col] = true
+		var c := Vector2i(col, int(floor(float(bar.y))))
+		_spawn_shards(_cell_rect(c).get_center() + Vector2(0.0, fposmod(float(bar.y), 1.0) * CELL), JAM_COLOR, 4, 1.2)
+		weapon_breaks += 1
+		Sfx.play("break", 1.1)
+		if jam_cells().is_empty():
+			bar = {}
+		return
+	super(target)
+
+
+func _draw() -> void:
+	super()
+	for r: Dictionary in ride:
+		paint_block(self, Vector2(float(r.x) * CELL, float(r.y) * CELL), CELL, JAM_COLOR)
+	if bar.is_empty():
+		return
+	var y := float(bar.y) * CELL
+	if int(bar.s) == JAM_WARN_S:
+		# 경고: 칸이 떨어질 열마다 빨간 띠(빈 칸 열은 비워 둔다 — 숨을 곳) + 화면 맨 위의 막대가 깜빡인다
+		var blink := 0.5 + 0.5 * sin(float(bar.t) * TAU * 3.0)
+		var top := _view_top_y()
+		var bottom := _view_bottom_y()
+		for x in COLS:
+			if not (bar.holes as Dictionary).has(x):
+				draw_rect(Rect2(x * CELL, top, CELL, bottom - top), Color(1.0, 0.25, 0.2, 0.08 + 0.08 * blink))
+		for x in COLS:
+			if not (bar.holes as Dictionary).has(x):
+				paint_block(self, Vector2(x * CELL, maxf(y, top - CELL * 0.35)), CELL,
+						JAM_COLOR.lerp(Color("ff5a4e"), blink * 0.6))
+		return
+	for x in COLS:
+		if not (bar.holes as Dictionary).has(x):
+			paint_block(self, Vector2(x * CELL, y), CELL, JAM_COLOR)
+
+
+## 온라인 방장 → 따라가는 기기 (coop_online "st" 의 "jb").
+func jam_pack() -> Dictionary:
+	var hb := 0
+	if not bar.is_empty():
+		for x: int in bar.holes:
+			hb |= 1 << x
+	var rd: Array = []
+	for r: Dictionary in ride:
+		rd.append_array([int(r.x), snappedf(float(r.y), 0.01)])
+	return {"b": [] if bar.is_empty() else [snappedf(float(bar.y), 0.01), int(bar.s), snappedf(float(bar.t), 0.01), hb],
+			"r": rd}
+
+
+func jam_apply(jb: Dictionary) -> void:
+	var b: Array = jb.get("b", [])
+	if b.size() >= 4:
+		var holes := {}
+		for x in COLS:
+			if int(b[3]) & (1 << x):
+				holes[x] = true
+		if bar.is_empty():
+			GameState.haptic(0.35, 0.12)  # 소리는 방장 판 흐름(fx "sf")으로 온다
+		bar = {"y": float(b[0]), "s": int(b[1]), "t": float(b[2]), "v": 0.0, "gaps": {}, "holes": holes}
+	else:
+		bar = {}
+	ride = []
+	var rd: Array = jb.get("r", [])
+	for j in range(0, rd.size() - 1, 2):
+		ride.append({"x": int(rd[j]), "y": float(rd[j + 1]), "v": 0.0})
+	queue_redraw()

@@ -212,10 +212,17 @@ func _brain(delta: float) -> void:
 
 
 func _danger_over(x: int, feet_row: int) -> bool:
+	if _jam_threat(x, feet_row):
+		return true
 	for c: Vector2i in _falling_cells():
 		if c.x == x and c.y <= feet_row and c.y >= feet_row - DANGER_ROWS:
 			return true
 	return false
+
+
+## 방해 막대(coop_board "방해 막대" 절)가 이 열 row 줄에 선 냥이를 깔까.
+func _jam_threat(x: int, row: int) -> bool:
+	return board.has_method("jam_threat") and bool(board.call("jam_threat", x, row))
 
 
 func _pick_target(col: int, feet_row: int) -> void:
@@ -252,6 +259,8 @@ func _pick_target(col: int, feet_row: int) -> void:
 				score -= 9.0
 		if s >= lava_row - 1:
 			score -= 60.0
+		if _jam_threat(x, s):
+			score -= 80.0  # 방해 막대가 떨어질 열 — 빈 칸 열·처마 밑으로 (2026-12-11)
 		score += _rng.randf_range(0.0, 3.0)  # 동료마다 조금씩 다른 곳으로
 		if score > best:
 			best = score

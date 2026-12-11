@@ -74,6 +74,8 @@ func _one_run(r: int) -> void:
 	var down_at := {}
 	var shot_me := false
 	var mid_shot := false
+	var jam_warn_shot := false
+	var jam_fall_shot := false
 	while b.playing and t < 900.0:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
@@ -90,6 +92,13 @@ func _one_run(r: int) -> void:
 				down_at.erase(s)
 		if "--film" in OS.get_cmdline_user_args() and int(t * 60.0) % 300 == 0:
 			await _shot("coop_film_%d_%03d" % [r, int(t)])
+		# 방해 막대 (2026-12-11): 경고 1초쯤 · 떨어지는 중을 한 장씩
+		if _shots and not jam_warn_shot and not b.bar.is_empty() and int(b.bar.s) == 0 and float(b.bar.t) > 1.0:
+			jam_warn_shot = true
+			await _shot("coop_jam_warn_%d" % r)
+		if _shots and not jam_fall_shot and not b.bar.is_empty() and int(b.bar.s) == 1 and float(b.bar.t) > 0.25:
+			jam_fall_shot = true
+			await _shot("coop_jam_fall_%d" % r)
 		if _shots and not mid_shot and b.best_height >= 15:
 			mid_shot = true
 			await _shot("coop_play_%d" % r)

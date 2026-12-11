@@ -41,7 +41,10 @@ const WIDE_H := WIDE_CAT_Y + CAT_H
 const RANK_BTN := Rect2(W - 240.0, 0.0, 240.0, 72.0)  # 가로: 위 줄 오른쪽 (내용 좌표)
 const REWARD_W := 200.0  # [보상] — [순위] 왼쪽, 사이 16
 const REWARD_BTN := Rect2(W - 240.0 - 16.0 - REWARD_W, 0.0, REWARD_W, 72.0)
-const MODES: Array = ["battle", "coop"]
+## 대전 잠시 끔 (2026-12-11 원더 "기존 대전 모드는 잠시 제거하고 협동 모드만 플레이 가능하도록") — 코드는 그대로 두고
+## 로비 입구만 뺀다. true 로 돌리면 모드 카드 두 장 [냥이 대전 | 냥이 협동] 이 돌아온다. 하나면 카드가 내용 폭을 다 쓴다.
+const BATTLE_ON := false
+var MODES: Array = ["battle", "coop"] if BATTLE_ON else ["coop"]  # 상수 식에 조건을 못 써서 var
 
 var view := Vector2(1080.0, 1920.0)
 ## 이번 배치 (내용 좌표) — _lay() 가 테 두께로 낸다
@@ -131,7 +134,7 @@ func _lay() -> void:
 		trophy_y = WIDE_TROPHY_Y
 		cat_y = WIDE_CAT_Y
 		mode_gap = WIDE_MODE_GAP
-		mode_w = (W - mode_gap) / 2.0
+		mode_w = (W - mode_gap * (MODES.size() - 1)) / float(MODES.size())
 		H = WIDE_H
 		return
 	var rim := UiKit.card_rim()
@@ -139,7 +142,7 @@ func _lay() -> void:
 	cat_y = trophy_y + TROPHY_H + rim[3] + AIR + rim[1]
 	mode_y = cat_y + CAT_H + rim[3] + AIR + rim[1]
 	mode_gap = rim[2] + AIR + rim[0]
-	mode_w = (W - mode_gap) / 2.0
+	mode_w = (W - mode_gap * (MODES.size() - 1)) / float(MODES.size())
 	H = mode_y + MODE_H + rim[3]
 
 
@@ -329,8 +332,9 @@ func _draw_trophy() -> void:
 		note = tr("BATTLE_TIER_NEXT").format({"n": int(span[1]) - t})
 	UiKit.progress_bar(self, bar, k, Rules.tier_color(t))
 	UiKit.text(self, note, Vector2(x, card.position.y + 222.0), 26, UiKit.MUTED, true, 0, 330.0)
-	UiKit.text(self, tr("MULTI_TROPHY_SHARED"), Vector2(W - 50.0, card.position.y + 222.0), 22, UiKit.MUTED,
-			true, 2, 300.0)
+	if BATTLE_ON:  # 대전을 끈 동안은 '대전·협동이 함께 써요' 를 띄우지 않는다
+		UiKit.text(self, tr("MULTI_TROPHY_SHARED"), Vector2(W - 50.0, card.position.y + 222.0), 22, UiKit.MUTED,
+				true, 2, 300.0)
 
 
 ## 등급 그림(A안 트로피 컵, 2026-12-05) — 반지름 r 원 자리를 채운다. 그림이 없으면 예전 코드 메달.

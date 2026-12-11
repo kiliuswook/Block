@@ -42,8 +42,11 @@ func _draw_rows(ci: Control) -> void:
 	else:
 		rows = [
 			["coop_team.png", tr("COOP_RULE_TEAM").format({"n": CoopRules.PLAYERS}), tr("COOP_RULE_TEAM_DESC")],
+			# 2026-12-11 부활 없앰 → 부활 줄 대신 방해 막대 줄 (MAX_REVIVES 를 되살리면 예전 줄)
 			["coop_revive.png", tr("COOP_RULE_REVIVE").format({"n": int(CoopRules.REVIVE_TIME),
-					"max": CoopRules.MAX_REVIVES}), tr("COOP_RULE_REVIVE_DESC").format({"n": int(CoopRules.INVULN_TIME)})],
+					"max": CoopRules.MAX_REVIVES}), tr("COOP_RULE_REVIVE_DESC").format({"n": int(CoopRules.INVULN_TIME)})]
+					if CoopRules.MAX_REVIVES > 0 else
+					["art_bedrock.png", tr("COOP_RULE_JAM"), tr("COOP_RULE_JAM_DESC")],
 			["ghost_cat.png", tr("COOP_RULE_END"), tr("COOP_RULE_END_DESC")],
 		]
 	var rh := ci.size.y / rows.size()

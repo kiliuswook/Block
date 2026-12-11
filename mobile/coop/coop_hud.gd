@@ -193,6 +193,9 @@ func _draw_strip() -> void:
 			UiKit.progress_bar(self, Rect2(tx, row.position.y + 8.0, maxf(tw - sw - 10.0, 20.0), 14.0), frac,
 					UiKit.ORANGE)
 			UiKit.text(self, sec, Vector2(row.end.x, row.position.y + 23.0), 22, UiKit.ORANGE_DEEP, true, 2, sw + 4.0)
+		elif CoopRules.MAX_REVIVES <= 0:
+			# 부활 없는 판(2026-12-11) — 살아 있으면 '버티는 중'
+			UiKit.text(self, tr("COOP_ALIVE"), Vector2(tx, row.position.y + 23.0), 22, UiKit.GREEN_DEEP, true, 0, tw)
 		else:
 			# 남은 부활 = 하트 그림(art_heart, 고양이 귀 + 천사 고리) (쓴 것은 흐리게). 다 쓰면 '마지막'
 			var lives := _lives(seat)
