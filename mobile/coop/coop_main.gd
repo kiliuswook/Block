@@ -24,6 +24,8 @@ var cat_downs: Array = []  # 자리마다 쓰러진 횟수
 var _gave_up := false  # 포기하기로 끝냈다 — 판 순위 4위
 var online: Node  # coop_online.gd — 매칭으로 잡힌 판만 (없으면 혼자 + AI)
 var result: Control  # battle_result.gd — 대전과 같은 결과창 + 등장 연출
+var see_btn: Button  # 탈락 뒤 관전 중 [결과 보기] — 판 끝을 기다리지 않고 결과창으로 (2026-12-11 원더)
+var _left_early := false  # [결과 보기]로 먼저 나왔다 — 남은 판은 여기서 멈춘다
 var _net_out := false  # 연결 문제로 판에서 빠졌다 (coop.md 6.5절) — 그 순간 탈락 순위로 끝낸다
 const NET_OUT_WAIT := 2.2  # 빠진 뒤 결과창까지 — 알림 띠를 읽을 시간
 
@@ -63,6 +65,15 @@ func _ready() -> void:
 	coop = COOP_HUD.new()
 	coop.board = board
 	layer.add_child(coop)
+	see_btn = Button.new()
+	see_btn.name = "SeeResult"
+	see_btn.text = tr("BATTLE_SEE_RESULT")
+	UiKit.btn_cta(see_btn, 34)
+	see_btn.visible = false
+	see_btn.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_see_result())
+	layer.add_child(see_btn)
 	_place_coop_hud()
 	get_viewport().size_changed.connect(_place_coop_hud)
 	board.cat_down.connect(_on_cat_down)
@@ -144,6 +155,10 @@ func _place_coop_hud() -> void:
 	coop.strip = Rect2(SIDE, deck_top + STRIP_AIR, vp.x - SIDE * 2.0, STRIP_H)
 	coop.center = Vector2(vp.x * 0.5, (board.portrait_top + deck_top) * 0.5)
 	coop.toast_y = board.portrait_top + 60.0
+	if see_btn != null:
+		# 탈락 상자(가운데 위 160·아래 140, coop_hud._draw) 바로 아래 — 틈 28
+		see_btn.size = Vector2(320.0, 100.0)
+		see_btn.position = Vector2(coop.center.x - 160.0, coop.center.y + 140.0 + 28.0)
 
 
 # --- 세로 배치: 플레이 영역 넓히기 (2026-12-11 원더 "게임 플레이 화면 공간을 조금 더 확보") ---------
@@ -247,6 +262,8 @@ func _rebuild_hud_groups() -> void:
 func _process(delta: float) -> void:
 	super(delta)
 	_track_peaks()
+	if see_btn != null:
+		see_btn.visible = can_see_result()
 	if online != null and coop != null:
 		# 연결 표시 (2026-12-11): 소식이 끊긴 자리 · 방장의 판 흐름이 끊김
 		var live: bool = board.playing and not _coop_done and not online.out
@@ -327,6 +344,30 @@ func _watch(seat: int) -> void:
 # --- 판 끝 -----------------------------------------------------------------
 
 
+## 내 냥이가 탈락했고 판은 아직 돈다 — [결과 보기]를 띄운다.
+func can_see_result() -> bool:
+	var me: Player = board.me
+	return me != null and board.playing and not _coop_done and not _net_out \
+			and board.out_place.has(int(me.get("seat")))
+
+
+## [결과 보기] (2026-12-11 원더 "먼저 탈락되고 플레이 지켜보는 중에 결과화면으로 나갈 수 있게"):
+## 내 순위는 탈락 때 이미 정해졌으니 판 끝을 기다리지 않고 정산·결과창을 연다. 온라인이면 판을 떠난다
+## (남은 기기는 내 자리를 '나갔다'로 받는다 — 이미 탈락한 냥이라 판은 그대로, 방장이었으면 다음 사람이 잇는다).
+## 여기 판은 그 자리에서 멈춘다. 남은 냥이의 순위는 그 순간 높이로 매긴 잠정 순위다.
+func _see_result() -> void:
+	if not can_see_result():
+		return
+	_left_early = true
+	if online != null:
+		online.leave()
+		board.net_role = board.NET_OFF
+		board.puppet = false
+	board.is_paused = true
+	_coop_done = true
+	_finish_coop(0.0)
+
+
 func _on_game_over() -> void:
 	if _coop_done:
 		return
@@ -388,7 +429,7 @@ func _finish_coop(wait := 0.9) -> void:
 	var tw := create_tween()
 	tw.tween_interval(wait)
 	tw.tween_callback(func() -> void:
-		if not board.playing:
+		if not board.playing or _left_early:
 			coop.visible = false  # 팀 줄이 결과창 위로 올라오지 않게
 			result.size = get_viewport_rect().size
 			result.open(rows, place, trophy_before, trophy, cards, pay,
@@ -417,6 +458,16 @@ func result_rows(my := -1) -> Array:
 		else:
 			r.rank = i + 1
 		out.append(r)
+	if _left_early:
+		# [결과 보기]로 먼저 나옴 — 아직 버티는 냥이는 그 순간 높이 순으로 1위부터 잠정 순위(같은 층이면 자리 순)
+		var live: Array = []
+		for r: RefCounted in out:
+			if not board.out_place.has(int(str(r.id).trim_prefix("seat"))):
+				live.append(r)
+		live.sort_custom(func(a: RefCounted, b: RefCounted) -> bool:
+			return a.floors > b.floors if a.floors != b.floors else str(a.id) < str(b.id))
+		for k in live.size():
+			live[k].rank = k + 1
 	out.sort_custom(func(a: RefCounted, b: RefCounted) -> bool: return a.rank < b.rank)
 	return out
 

@@ -38,6 +38,7 @@ func _ready() -> void:
 	for r in runs:
 		seed(seed0 + r)
 		await _one_run(r)
+	await _see_result_run()
 	print("ALL TESTS PASSED" if _fails == 0 else "TESTS FAILED: %d" % _fails)
 	get_tree().quit()
 
@@ -161,6 +162,40 @@ func _hard_jam(b: Node) -> void:
 	b.grid[c + Vector2i.UP] = EscapeBoard.BOMB
 	b._bomb_explode(c + Vector2i.UP)
 	_check(not b.grid.has(c), "폭탄으로는 방해 블록이 부서진다")
+
+
+## 먼저 탈락 → 관전 중 [결과 보기] (2026-12-11 원더): 판 끝을 기다리지 않고 결과창, 내 순위 = 탈락 순위.
+func _see_result_run() -> void:
+	print("[coop] see result early")
+	var inst: Node = (load("res://mobile/coop/coop_main.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	var b: Node = inst.get_node("Board")
+	await get_tree().process_frame
+	var t := 0.0
+	while b.is_paused and t < 10.0:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	await get_tree().create_timer(1.0).timeout
+	var btn: Button = inst.see_btn
+	_check(not btn.visible, "살아 있을 땐 [결과 보기]가 없다")
+	b._kill_cat(b.me, true)
+	await get_tree().create_timer(0.6).timeout
+	_check(b.playing and btn.visible, "탈락 뒤 판이 도는 동안 [결과 보기]가 보인다")
+	var mine := int(b.out_place.get(int(b.me.get("seat")), 0))
+	if _shots:
+		await _shot("coop_watch_result_btn")
+	btn.pressed.emit()
+	await get_tree().create_timer(0.8).timeout
+	var pop: Control = inst.get_node("PopupLayer/CoopResult")
+	_check(pop.visible and b.is_paused, "누르면 바로 결과창 · 판은 멈춤")
+	_check(mine == CoopRules.PLAYERS and int(pop.my_rank) == mine, "결과창 순위 = 탈락 순위 %d" % mine)
+	_check(not btn.visible, "결과창에서는 버튼이 숨는다")
+	pop.skip()
+	if _shots:
+		await _shot("coop_watch_result")
+	inst.queue_free()
+	for i in 3:
+		await get_tree().process_frame
 
 
 func _shot(name: String) -> void:
