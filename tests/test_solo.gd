@@ -1,0 +1,393 @@
+extends Node
+## 싱글 무한모드 회귀 + 난이도 시뮬레이션 (docs/systems/solo_endless.md).
+##   godot --headless --fixed-fps 60 --path . res://tests/test_solo.tscn -- --mobile [--runs=6] [--cap=900] [--skills=0.2,0.6,1.0] [--shots]
+## 확인: 혼자 · 층이 오를수록 빨라짐 · 방해 요소 첫 바퀴는 하나씩 · 쓰러지면 끝 · 최고 층수만 남고 보상은 없음 ·
+## 주간 보드에 안 올림 · 되살아나기 스위치 · 순위 창 · 로비 버튼. --runs 는 AI 실력마다 몇 층에서 끝나는지 잰다.
+
+const SoloRules := preload("res://mobile/coop/solo_rules.gd")
+const SoloRecord := preload("res://mobile/coop/solo_record.gd")
+const CoopRules := preload("res://mobile/coop/coop_rules.gd")
+const TrophyStore := preload("res://mobile/battle/trophy_store.gd")
+const UiAudit := preload("res://tests/ui_audit.gd")
+const SCENE := "res://mobile/coop/coop_main.tscn"
+
+var _fails := 0
+var _shots := false
+var _cap := 600.0
+var _skill := 0.2
+var _trace := false
+var _sim_only := false  # 난이도만 잰다
+var _skills: Array = [0.2, 0.6, 1.0]
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("  ok   " if ok else "  FAIL ") + what)
+	if not ok:
+		_fails += 1
+
+
+func _ready() -> void:
+	var runs := 6
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--runs="):
+			runs = int(a.get_slice("=", 1))
+		elif a.begins_with("--cap="):
+			_cap = float(a.get_slice("=", 1))
+		elif a == "--trace":
+			_trace = true
+		elif a == "--sim-only":
+			_sim_only = true
+		elif a.begins_with("--skills="):
+			_skills = Array(a.get_slice("=", 1).split(",")).map(func(x: String) -> float: return float(x))
+		elif a == "--shots":
+			_shots = true
+	var w := get_window()
+	w.content_scale_size = Vector2i(1080, 1920)
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	w.size = Vector2i(540, 960)
+	await get_tree().process_frame
+	Sfx.live_mute = true
+	if not _sim_only:
+		_curves()
+		await _no_reward_run()
+		await _hazard_order()
+		SoloRules.revive = true
+		await _revive_run()
+		if not _shots:  # 창에서는 실제 시간이 걸린다
+			await _revive_sim()
+		SoloRules.revive = false
+		await _rank_view()
+	for sk: float in _skills:
+		var floors: Array = []
+		for r in runs:
+			floors.append(await _life(sk, r))
+		if runs > 0:
+			floors.sort()
+			print("  skill %.1f floors %s median %d" % [sk, floors, floors[runs / 2]])
+	await _flow()
+	print("ALL TESTS PASSED" if _fails == 0 else "TESTS FAILED: %d" % _fails)
+	get_tree().quit()
+
+
+func _state() -> Array:
+	return [GameState.gold, GameState.cans, GameState.xp, GameState.games_played, GameState.lines_total,
+			GameState.height_total, GameState.best_height, GameState.weekly_value("single"), GameState.weekly_value("endless"), TrophyStore.trophy(), CoopRules.best(),
+			GameState.copies.duplicate(true), GameState.achv.duplicate()]
+
+
+func _open(setup: Dictionary) -> Node:
+	Engine.set_meta("coop_setup", setup)
+	var inst: Node = (load(SCENE) as PackedScene).instantiate()
+	add_child(inst)
+	await get_tree().process_frame
+	return inst
+
+
+func _wait(sec: float) -> void:
+	for i in int(sec * 60.0):
+		await get_tree().physics_frame
+
+
+func _no_reward_run() -> void:
+	print("[solo] no reward")
+	GameState.season.erase(SoloRecord.MODE)
+	var before := _state()
+	var inst: Node = await _open(SoloRules.setup())
+	var b: Node = inst.get_node("Board")
+	_check(inst.solo and b.cats.size() == 1 and b.me == b.player, "혼자 하는 판")
+	_check(b.haz_manual and b.diff_head == 0, "방해 요소는 차례표로만 · 앞당김 없음")
+	_check(inst.coop.strip.size.x <= 0.0, "팀 줄 없음")
+	_check(inst._best_floor() >= 0 and not inst._can_suspend(), "저장해 두고 나가기 없음")
+	await _wait(1.0)
+	if _shots:
+		await _shot("count")
+	await _wait(4.0)
+	b.me.set("ai", true)
+	var t := 0.0
+	var ore := false
+	while b.playing and t < 60.0:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		ore = ore or b.piece_ore >= 0 or not b.ore.is_empty()
+		if _shots and is_equal_approx(snappedf(t, 0.01), 40.0):
+			await _shot("play")
+	if b.playing:
+		b.run_time = 600.0
+		b._solo_pace()
+		_check(is_equal_approx(b.spawn_gap(), SoloRules.at(SoloRules.GAP, b.best_height)), "블록 간격은 시간이 아니라 층으로")
+		b.run_time = t
+	_check(not ore, "금 블록 없음")
+	if b.playing:
+		if _shots:
+			inst.settings_panel.open(false)
+			inst.settings_panel._ask_give_up()
+			await _wait(0.5)
+			await _shot("give_up")
+		inst._give_up()
+	await _wait(2.5)
+	_check(not b.playing and inst.death_popup.visible and not inst.result.visible, "판이 끝나면 싱글 결과창")
+	var top: int = b.best_height
+	_check(top > 0 and SoloRecord.best() == top, "최고 층수가 남는다 (%d층)" % top)
+	_check(not SoloRecord.note(top - 1) and SoloRecord.best() == top, "낮은 기록은 덮지 않는다")
+	if _shots:
+		await _shot("result")
+	var after := _state()
+	_check(before == after, "골드·캔·경험치·트로피·카드·기록·업적 값이 그대로 %s" % ["" if before == after else str([before, after])])
+	inst.queue_free()
+	await _wait(0.1)
+
+
+## 방해 요소가 20초부터 20초마다 하나씩, 정한 순서로 나오고 둘이 겹치지 않는다 (맞아도 죽지 않게 해 두고 본다).
+func _hazard_order() -> void:
+	print("[solo] hazards one by one")
+	seed(7)
+	var inst: Node = await _open(SoloRules.setup())
+	EventBus.game_over.disconnect(inst._on_game_over)
+	var b: Node = inst.get_node("Board")
+	b.lava_curve_m = [[0, 0.0], [100, 0.0]]
+	var seen: Array = []
+	var most := 0
+	var n := 0
+	while b.playing and b.jam_t < 150.0:
+		b.me.set("invuln", 1.0)
+		if b.jam_t > 5.0 and b.grid.size() > 60:  # 판이 넘치지 않게 비운다
+			for c: Vector2i in b.grid.keys():
+				if c.y < b.rows - 3 and not b.bomb_fuse.has(c) and str(b.grid[c]) != "K":
+					b.grid.erase(c)
+		await get_tree().physics_frame
+		var h: Node2D = b._haz_node()
+		most = maxi(most, int(not b.bar.is_empty()) + int(not b.bomb_drops.is_empty() or not b.bomb_fuse.is_empty())
+				+ int(h.spike_pending or h._spike_live() > 0) + int(not h.bolts.is_empty()) + int(not h.fires.is_empty()))
+		if b.solo_n > n:
+			n = b.solo_n
+			seen.append([_kind_now(b), snappedf(b.jam_t, 0.1)])
+			if _shots:
+				for k in 5:
+					await _wait(1.5 if seen[-1][0] == "spike" else 0.6)
+					await _shot("haz_%d_%s_%d" % [n, seen[-1][0], k])
+	var kinds := seen.map(func(e: Array) -> String: return e[0])
+	print("   ", seen, " end ", snappedf(b.jam_t, 0.1), " ", b.down_why)
+	_check(kinds.slice(0, 5) == SoloRules.HAZ and kinds.size() >= 6, "첫 바퀴: 막대 → 폭탄 → 가시 → 번개 → 불덩이, 그 뒤로도 나온다")
+	_check(not seen.is_empty() and absf(float(seen[0][1]) - 20.0) < 0.5, "첫 방해 요소는 20초")
+	_check(most == 1, "한 번에 한 가지만 (최대 %d)" % most)
+	b.playing = false
+	inst.queue_free()
+	await _wait(0.1)
+
+
+## 쓰러지면 정산·결과창 없이 쓰러짐 창이 뜨고, [다시 살아나기]로 이어지고, [그만하기]로 끝난다. 까닭마다 한 번씩.
+func _revive_run() -> void:
+	print("[solo] down popup + revive")
+	seed(11)
+	var before := _state()
+	var inst: Node = await _open(SoloRules.setup())
+	var b: Node = inst.get_node("Board")
+	b.me.set("invuln", 99.0)
+	await _wait(12.0)
+	for why: String in ["crush", "lava", "jam", "bomb", "spike", "bolt", "fire", "wipe"]:
+		b.me.set("invuln", 0.0)
+		b.bomb_drops.append([0, -2000.0, 0.5])
+		b.grid[Vector2i(9, b.rows - 4)] = "K"
+		b.grid[Vector2i(8, b.rows - 4)] = "B"
+		var at: float = b.run_time
+		match why:
+			"wipe":
+				for x in b.COLS:  # 우물을 꼭대기까지 채운다
+					for y in range(b._endless_top_row() - 1, b.rows):
+						if x != 4:
+							b.grid[Vector2i(x, y)] = "T"
+				b._top_out()
+			"lava":
+				b.lava_y = b.me.position.y - 10.0
+				await _wait(0.1)
+			_:
+				b.hazard_kill(b.me, why)
+		var down: bool = not b.playing and not b.me.alive
+		await _wait(0.3)
+		if _shots and why == "crush":
+			await _shot("dead")
+		await _wait(1.2)
+		var pop: bool = inst.solo_down.visible and not inst.death_popup.visible and not inst.result.visible
+		var text: String = inst.solo_down._why.text
+		if _shots:
+			await _shot("down_%s" % why)
+			UiAudit.begin()
+			UiAudit.redraw_all(inst)
+			await RenderingServer.frame_post_draw
+			var found := UiAudit.analyze(inst, get_viewport().get_visible_rect().size)
+			UiAudit.end()
+			_check(found.is_empty(), "쓰러짐 창 겹침·간격 0건 %s" % [found.map(func(f: Dictionary) -> String: return f.msg)])
+		inst.solo_down.revive_btn.pressed.emit()
+		var up: bool = b.playing and b.me.alive and not b.is_paused and not inst.solo_down.visible
+		var clean: bool = b.bar.is_empty() and b.bomb_drops.is_empty() and not b.grid.values().has("K") \
+				and not b.grid.values().has("B")
+		if _shots and why == "wipe":
+			await _wait(0.4)
+			await _shot("revived")
+		await _wait(2.5)
+		_check(down and pop and up and clean and b.playing and b.me.alive and b.run_time > at + 2.0,
+				"%s: 쓰러짐 창(%s) → 되살아나 이어짐 %s" % [why, text, [down, pop, up, clean, b.playing, b.down_why]])
+	b.hazard_kill(b.me, "fire")
+	b.me.set("invuln", 0.0)
+	b.hazard_kill(b.me, "fire")
+	await _wait(1.5)
+	inst.solo_down.quit_btn.pressed.emit()
+	await _wait(0.6)
+	_check(inst.death_popup.visible and not inst.solo_down.visible, "[그만하기] → 결과창")
+	_check(before == _state(), "되살아나도 보상·업적 값은 그대로")
+	_check(inst.solo_floor >= 0 and inst.solo_floor <= b.best_height, "순위 층은 처음 쓰러질 때까지 (%d / %d층)" % [inst.solo_floor, b.best_height])
+	inst.queue_free()
+	await _wait(0.1)
+
+
+## 서투른 AI 를 5분 동안 쓰러질 때마다 되살린다 — 되살아나자마자 또 쓰러지는 일(3초 안)이 없어야 하고, 방해 요소를 모두 만난다.
+func _revive_sim() -> void:
+	for r in 3:
+		seed(300 + r)
+		var st := SoloRules.setup()
+		st.players[0]["skill"] = _skill
+		var inst: Node = await _open(st)
+		var b: Node = inst.get_node("Board")
+		b.me.set("ai", true)
+		var ups := 0
+		var last := 0.0
+		var short := 0
+		var whys := {}
+		var guard := 0
+		while b.run_time < 300.0 and guard < 60 * 900:
+			guard += 1
+			await get_tree().physics_frame
+			if inst.solo_down.visible:
+				if ups > 0 and b.run_time - last < 3.0:
+					short += 1
+				var why := str(b.down_why.get(0, ""))
+				whys[why] = int(whys.get(why, 0)) + 1
+				ups += 1
+				last = b.run_time
+				inst.solo_down.revive_btn.pressed.emit()
+		_check(b.run_time >= 300.0 and short == 0 and b.solo_n >= 5,
+				"5분 %d: 되살아난 수 %d %s · 방해 요소 %d번 · 3초 안에 또 쓰러짐 %d · %d층"
+				% [r, ups, whys, b.solo_n, short, b.best_height])
+		b.playing = false
+		inst.queue_free()
+		await _wait(0.1)
+
+
+## AI 하나가 쓰러질 때까지 오른 층.
+func _life(sk: float, r: int) -> int:
+	seed(100 + r)
+	var st := SoloRules.setup()
+	st.players[0]["skill"] = sk
+	var inst: Node = await _open(st)
+	EventBus.game_over.disconnect(inst._on_game_over)  # 재는 판이라 기록을 남기지 않는다
+	var b: Node = inst.get_node("Board")
+	b.me.set("ai", true)
+	var tr_t := 0.0
+	while b.playing and b.run_time < _cap:
+		await get_tree().physics_frame
+		if _trace and b.run_time >= tr_t:
+			tr_t += 5.0
+			var surf := EscapeBoard.col_surface(b.grid, -100000, b.rows, b.COLS)
+			var cat_row := int(floor(b.me.position.y / b.CELL))
+			var rel: Array = Array(surf).map(func(x: int) -> int: return cat_row - x)
+			print("     %3.0fs 층 %d 냥이 줄 %d · 열 높이(냥이 기준) %s · 나오는 줄 +%d" % [b.run_time, b.best_height, b.rows - cat_row, rel, cat_row - b._endless_top_row()])
+	var f: int = b.best_height
+	print("   skill %.1f run %d: %d층 %.0f초 haz %d %s%s" % [sk, r, f, b.run_time, b.solo_n, b.down_why,
+			" (시간 끝)" if b.playing else ""])
+	if _shots or _sim_only:
+		await _shot("life_%.1f_%d" % [sk, r])
+	b.playing = false
+	inst.queue_free()
+	await _wait(0.1)
+	return f
+
+
+## 곡선: 층이 오르면 늘 빨라지거나 그대로다.
+func _curves() -> void:
+	var ok := true
+	for f in 260:
+		ok = ok and SoloRules.at(SoloRules.GAP, f + 1) <= SoloRules.at(SoloRules.GAP, f) \
+				and SoloRules.at(SoloRules.FALL, f + 1) <= SoloRules.at(SoloRules.FALL, f) \
+				and SoloRules.at(SoloRules.HAZ_EVERY, f + 1) <= SoloRules.at(SoloRules.HAZ_EVERY, f) \
+				and EscapeBoard.lava_curve_speed(SoloRules.LAVA, f + 1) > EscapeBoard.lava_curve_speed(SoloRules.LAVA, f) \
+				and SoloRules.jam_gaps(f + 1) <= SoloRules.jam_gaps(f) and SoloRules.jam_gaps(f) >= 1
+	_check(ok, "층이 오를수록 간격·낙하·용암·방해 요소가 어려워진다 (막대 빈 칸은 늘 1칸 이상)")
+
+
+## 지금 막 나온 방해 요소의 종류 (판에 보이는 것으로 안다).
+func _kind_now(b: Node) -> String:
+	var h: Node2D = b._haz_node()
+	if not b.bar.is_empty():
+		return "jam"
+	if not b.bomb_drops.is_empty():
+		return "bomb"
+	if not h.bolts.is_empty():
+		return "bolt"
+	if not h.fires.is_empty():
+		return "fire"
+	return "spike"
+
+
+## 순위 창 — 상위권 + 내 주변, 내 순위 없음, 실패.
+func _rank_view() -> void:
+	print("[solo] rank view")
+	var v: Control = (load("res://mobile/ui/solo_rank_view.gd") as GDScript).new()
+	add_child(v)
+	var rows: Array = []
+	for r: int in range(1, 11) + range(27, 48):
+		rows.append({"rank": r, "id": "u%d" % r, "name": "냥이-%d" % (2000 + r), "cat": "cream", "floors": 180 - r * 3})
+	v.open_with({"total": 1234, "me": {"rank": 37, "floors": 69}, "rows": rows})
+	await _wait(0.6)
+	_check(v.visible and v._list.get_child_count() == rows.size() + 1, "상위 10명 + 내 주변, 사이에 ⋯ 한 줄")
+	if _shots:
+		await _audit_shot(v, "rank")
+	v.open_with({"total": 0, "me": {"rank": 0, "floors": 0}, "rows": []})
+	await _wait(0.3)
+	_check(v._empty.visible and v._empty.text == tr("SOLO_RANK_EMPTY"), "아무도 없으면 안내 글")
+	if _shots:
+		await _audit_shot(v, "rank_empty")
+	v.queue_free()
+
+
+func _audit_shot(n: Node, name: String) -> void:
+	await _shot(name)
+	if DisplayServer.get_name() == "headless":
+		return
+	UiAudit.begin()
+	UiAudit.redraw_all(n)
+	await RenderingServer.frame_post_draw
+	var found := UiAudit.analyze(n, get_viewport().get_visible_rect().size)
+	UiAudit.end()
+	_check(found.is_empty(), "%s 겹침·간격 0건 %s" % [name, found.map(func(f: Dictionary) -> String: return f.msg)])
+
+
+## 로비 [싱글 무한모드] → 판 → [다시 도전] → [타이틀로]. 씬이 실제로 바뀌므로 이 노드를 루트로 옮겨 둔다.
+func _flow() -> void:
+	print("[solo] flow")
+	var tree := get_tree()
+	tree.current_scene = null
+	var title: Node = (load("res://mobile/ui/title_mobile.tscn") as PackedScene).instantiate()
+	tree.root.add_child(title)
+	tree.current_scene = title
+	await _wait(0.5)
+	title._dismiss_splash()
+	title._battle.solo_btn.pressed.emit()
+	await _wait(0.5)
+	var s: Node = tree.current_scene
+	_check(s != null and s.get("solo") == true, "[싱글 무한모드] → 매칭 없이 바로 싱글 판")
+	s.death_popup.restart_pressed.emit()
+	await _wait(0.5)
+	var s2: Node = tree.current_scene
+	_check(s2 != null and s2 != s and s2.get("solo") == true, "[다시 도전] → 새 싱글 판")
+	s2.death_popup.title_pressed.emit()
+	await _wait(1.0)
+	var s3: Node = tree.current_scene
+	_check(s3 != null and s3.get("solo") == null, "[타이틀로] → 판에서 나간다")
+
+
+func _shot(name: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.tmp_shots/solo"))
+	get_viewport().get_texture().get_image().save_png("res://.tmp_shots/solo/m_%s.png" % name)

@@ -9,6 +9,7 @@ extends Control
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
+const SoloRecord := preload("res://mobile/coop/solo_record.gd")
 
 signal seat_pressed(seat: int)
 
@@ -16,7 +17,8 @@ var board: Node  # coop_board
 var strip := Rect2()  # 팀 줄 자리 (화면 좌표)
 var center := Vector2()  # 우물 가운데 (화면 좌표) — 3·2·1 · 부활 카운트
 var count := 0.0  # 남은 3·2·1 (0 = 끝)
-var count_text := "COOP_TOGETHER"  # 3·2·1 아래 한 줄 (연습 모드는 다른 말)
+var count_text := "COOP_TOGETHER"  # 3·2·1 아래 한 줄 (싱글 무한모드는 다른 말)
+var floor_rect := Rect2()  # 싱글 무한모드: 지금 층 · 최고 층 판 (비면 안 그린다)
 var waiting := false  # 온라인 판: 동료와 연결하는 중 (방장의 시작 신호 전, 2026-12-10)
 var toast_y := 0.0  # 알림 띠 가운데 y (우물 위쪽)
 var _toasts: Array = []  # [{text, t}] — 위에서부터 쌓인다
@@ -74,6 +76,8 @@ func _draw() -> void:
 	if board == null:
 		return
 	_draw_strip()
+	if floor_rect.size.x > 0.0:
+		_draw_floor()
 	if waiting:
 		var dots := ".".repeat(1 + int(Time.get_ticks_msec() / 400) % 3)
 		UiKit.text(self, tr("COOP_NET_WAIT").trim_suffix("...") + dots, center + Vector2(0.0, 40.0), 44,
@@ -86,7 +90,7 @@ func _draw() -> void:
 		return
 	_draw_toasts()
 	var me: Player = board.me
-	if me != null and not me.alive and board.playing and not board.practice:
+	if me != null and not me.alive and board.playing and not board.solo:
 		# 한 줄씩 위에서 아래로: 제목 · 큰 숫자 · 남은 부활 · 동료를 보는 중 (줄 사이 20)
 		var box := Rect2(center + Vector2(-300.0, -160.0), Vector2(600.0, 300.0))
 		draw_style_box(_dim_box(), box)
@@ -158,6 +162,17 @@ func _slot_box(down: bool) -> StyleBoxFlat:
 		_card_down = _card.duplicate()
 		_card_down.bg_color = Color(0.82, 0.84, 0.88, 0.94)
 	return _card_down if down else _card
+
+
+## 지금 층(큰 글자)과 그 아래 최고 층 — NEXT 와 같은 남색 판.
+func _draw_floor() -> void:
+	var r := floor_rect
+	UiKit.round_rect_outline(self, r, UiKit.NAVY, 16, 4, UiKit.INK)
+	var best := maxi(SoloRecord.best(), board.best_height)
+	UiKit.text(self, tr("HUD_FLOOR").format({"n": board.best_height}), Vector2(r.get_center().x, r.position.y + 58.0),
+			34, UiKit.WHITE, true, 1, r.size.x - 16.0)
+	UiKit.text(self, tr("SOLO_HUD_BEST").format({"n": best}), Vector2(r.get_center().x, r.end.y - 24.0), 20,
+			UiKit.YELLOW, true, 1, r.size.x - 12.0)
 
 
 func _draw_strip() -> void:

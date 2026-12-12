@@ -136,8 +136,8 @@ func _blink() -> void:
 
 
 func _draw() -> void:
-	if not alive and not board.practice:
-		return  # 연습 모드는 쓰러진 모습(X 눈)을 보여 준다. 그 밖에 쓰러진 냥이는 숨는다 — 부활 카운트는 화면 위 팀 줄이 보여 준다
+	if not alive and not board.solo:
+		return  # 싱글 무한모드는 쓰러진 모습(X 눈)을 보여 준다. 그 밖에 쓰러진 냥이는 숨는다 — 부활 카운트는 화면 위 팀 줄이 보여 준다
 	super()
 	if not mine and nick != "":
 		_draw_tag()

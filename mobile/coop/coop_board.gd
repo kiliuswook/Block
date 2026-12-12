@@ -46,21 +46,27 @@ var ai_seed := 0
 var ai_saved := 0  # 이 판에 AI 가 버틴 횟수 (시험)
 
 
-## 연습 모드 — 느리고 고르게, 방해 요소는 시간에 따라 하나씩 (docs/systems/practice.md). 판을 열기 전에 coop_main 이 부른다.
+## 싱글 무한모드 — 쉽게 시작해 오른 층만큼 빨라진다 (docs/systems/solo_endless.md). 판을 열기 전에 coop_main 이 부른다.
+const SoloRules := preload("res://mobile/coop/solo_rules.gd")
 var jam_on := true
-var practice := false
+var solo := false
 const SPIKE_CELL := HAZARDS.SPIKE
-var practice_n := 0  # 지금까지 낸 방해 요소 수
-var practice_t := 0.0  # 다음 방해 요소까지 (초)
-func set_practice() -> void:
-	practice = true
+var solo_n := 0  # 지금까지 낸 방해 요소 수
+var solo_t := 0.0  # 다음 방해 요소까지 (초)
+func set_solo() -> void:
+	solo = true
 	haz_manual = true
 	jam_on = false
 	no_ore = true
 	low_cols = true
-	fixed_gap = CoopRules.PRACTICE_GAP
-	fixed_fall = CoopRules.PRACTICE_FALL
-	lava_curve_m = CoopRules.PRACTICE_LAVA
+	lava_curve_m = SoloRules.LAVA
+	_solo_pace()
+
+
+## 블록 간격·낙하는 시간이 아니라 오른 층으로 정한다.
+func _solo_pace() -> void:
+	fixed_gap = SoloRules.at(SoloRules.GAP, best_height)
+	fixed_fall = SoloRules.at(SoloRules.FALL, best_height)
 
 
 ## 판을 열기 전에 자리를 깐다. players[i] = {nick, cat, ai, me}.
@@ -591,8 +597,8 @@ func _jam_reset() -> void:
 	ride = []
 	jam_t = 0.0
 	jam_count = 0
-	practice_n = 0
-	practice_t = CoopRules.PRACTICE_HAZ_FIRST
+	solo_n = 0
+	solo_t = SoloRules.HAZ_FIRST
 	_jam_since = 0.0
 	_jam_floor = 0
 	_gap_rng.randomize()
@@ -600,7 +606,7 @@ func _jam_reset() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
-	if practice and not playing and not is_paused:
+	if solo and not playing and not is_paused:
 		_update_shake(delta)  # 쓰러진 뒤 창이 뜰 때까지 파편·먼지·흔들림은 마저 흐른다
 		_age_fx(delta)
 		queue_redraw()
@@ -610,20 +616,24 @@ func _process(delta: float) -> void:
 	if hitstop <= 0.0:
 		_ride_step(delta)
 		_jam_step(delta)
-		if practice and playing:
-			_practice_step(delta)
+		if solo and playing:
+			_solo_step(delta)
 	if not bar.is_empty() or not ride.is_empty():
 		queue_redraw()
 
 
-## 연습 모드: PRACTICE_HAZ 순서대로 하나씩 낸다. 앞 것이 아직 남아 있으면 끝날 때까지 기다려 둘이 겹치지 않는다.
-func _practice_step(delta: float) -> void:
-	practice_t = maxf(practice_t - delta, 0.0)
-	if practice_t > 0.0 or _hazard_busy():
+## 싱글 무한모드: 방해 요소 첫 바퀴는 HAZ 순서대로, 그다음은 무작위. HAZ_OVERLAP_FLOOR 층 아래에서는 앞 것이
+## 사라질 때까지 기다려 둘이 겹치지 않는다.
+func _solo_step(delta: float) -> void:
+	_solo_pace()
+	solo_t = maxf(solo_t - delta, 0.0)
+	if solo_t > 0.0 or (best_height < SoloRules.HAZ_OVERLAP_FLOOR and _hazard_busy()):
 		return
-	var kind: String = CoopRules.PRACTICE_HAZ[practice_n % CoopRules.PRACTICE_HAZ.size()]
+	var kind: String = SoloRules.HAZ[solo_n if solo_n < SoloRules.HAZ.size() else _gap_rng.randi() % SoloRules.HAZ.size()]
 	match kind:
 		"jam":
+			if not bar.is_empty():
+				return
 			_jam_begin()
 		"bomb":
 			_bomb_spawn()
@@ -632,14 +642,14 @@ func _practice_step(delta: float) -> void:
 		_:
 			if not _haz_node().spawn_now(kind):
 				return
-	practice_n += 1
-	practice_t = CoopRules.PRACTICE_HAZ_EVERY
+	solo_n += 1
+	solo_t = SoloRules.at(SoloRules.HAZ_EVERY, best_height)
 
 
-## 연습 모드: 쓰러진 냥이를 그 자리에서 다시 세운다 — 몇 번이든, 블록 아웃이어도.
+## 싱글 무한모드: 쓰러진 냥이를 그 자리에서 다시 세운다 — 몇 번이든, 블록 아웃이어도.
 ## 치우는 범위(머리 위 블록·용암 밀어내기)는 혼자 판 부활(escape_board.revive)과 같고, 방해 요소도 모두 거둔다.
-func practice_revive() -> bool:
-	if not practice or playing or me == null or me.alive:
+func solo_revive() -> bool:
+	if not solo or playing or me == null or me.alive:
 		return false
 	bar = {}
 	ride = []
@@ -650,7 +660,7 @@ func practice_revive() -> bool:
 	bomb_fuse.clear()
 	_haz_node().reset()
 	next_spike = false
-	practice_t = maxf(practice_t, CoopRules.PRACTICE_HAZ_REST)
+	solo_t = maxf(solo_t, SoloRules.HAZ_REST)
 	revived = false
 	topped_out = false
 	_wipe = false
@@ -705,7 +715,8 @@ func _jam_step(delta: float) -> void:
 
 
 func _jam_begin() -> void:
-	var gaps := BR.bar_gap_cols(CoopRules.jam_gaps(jam_t + BR.head_time(diff_head)), _gap_rng)
+	var gap_n := SoloRules.jam_gaps(best_height) if solo else CoopRules.jam_gaps(jam_t + BR.head_time(diff_head))
+	var gaps := BR.bar_gap_cols(gap_n, _gap_rng)
 	bar = {"y": _jam_top_row(), "s": JAM_WARN_S, "t": 0.0, "v": 0.0, "gaps": gaps, "holes": gaps.duplicate()}
 	jam_count += 1
 	_jam_since = 0.0

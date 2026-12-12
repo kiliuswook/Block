@@ -343,11 +343,11 @@ var run_time := 0.0  # seconds of active play this run — drives the speed cree
 ## diff_floor() = 화면 층수 + diff_head 로 읽고, 시간 곡선(블록 간격 pace)은 판 시간 + diff_head × DIFF_HEAD_SEC 로 읽는다.
 ## 화면 층수·기록·공격(층 오르기)은 그대로다. 0 = 앞당김 없음 (PC·혼자 판).
 var diff_head := 0
-## 연습 모드(2026-12-12 원더 "난이도 엄청 쉬운 연습모드", docs/systems/practice.md) 스위치 — 0/거짓이면 예전 그대로.
+## 싱글 무한모드(2026-12-12 원더, docs/systems/solo_endless.md) 스위치 — 0/거짓이면 예전 그대로.
 var fixed_gap := 0.0  # > 0 이면 블록 간격이 시간이 지나도 이 값(초)
 var fixed_fall := 0.0  # > 0 이면 한 칸 낙하 간격이 늘 이 값(초)
 var low_cols := false  # 블록이 낮은 쪽에만 떨어져 바닥이 고르게 차오른다 (한쪽 탑·블록 아웃이 드물다)
-var haz_manual := false  # 폭탄·가시·번개·불덩이가 층수로 저절로 나오지 않는다 — 판이 직접 낸다 (연습 모드)
+var haz_manual := false  # 폭탄·가시·번개·불덩이가 층수로 저절로 나오지 않는다 — 판이 직접 낸다 (싱글 무한모드)
 var no_ore := false  # 금 블록이 나오지 않는다 (보상 없는 판)
 const DIFF_HEAD_SEC := 5.0  # 앞당긴 1층 = 판 시간 5초 (대전 용암의 시간 바닥 TIME_FLOORS 0.2층/초와 같은 비율)
 # Classic (arcade B-type): `level` is the board number. These track its line
@@ -3330,7 +3330,7 @@ func _random_col() -> int:
 	var surf := col_surface(grid, piece_pos.y, rows, COLS)
 	var shape: Array = Board.SHAPES[piece_type][piece_rot]
 	if low_cols:
-		# 연습: 낮은 쪽 절반 자리에서만 고른다 (줄이 클수록 아래 — 도형 밑 가장 높은 열끼리 견준다)
+		# 싱글: 낮은 쪽 절반 자리에서만 고른다 (줄이 클수록 아래 — 도형 밑 가장 높은 열끼리 견준다)
 		var top_of := func(x: int) -> int:
 			var t: int = rows
 			for c: Vector2i in shape:

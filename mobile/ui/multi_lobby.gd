@@ -12,10 +12,12 @@ const Rules := preload("res://mobile/battle/battle_rules.gd")
 const Store := preload("res://mobile/battle/trophy_store.gd")
 const Reward := preload("res://mobile/battle/battle_reward.gd")
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
+const SoloRecord := preload("res://mobile/coop/solo_record.gd")
 
 signal battle_pressed()  # [대전 시작] → 매칭 대기 화면
 signal coop_pressed()  # [같이 오르기 시작] → 협동 판
-signal practice_pressed()  # [연습 모드] → 매칭 없이 혼자 하는 쉬운 판 (2026-12-12 원더, docs/systems/practice.md)
+signal solo_pressed()  # 싱글 무한모드 카드 [시작] → 매칭 없이 혼자 하는 판 (2026-12-12 원더, docs/systems/solo_endless.md)
+signal solo_rank_pressed()  # 싱글 무한모드 카드 [순위] → 최고 층수 순위 팝업 (solo_rank_view.gd)
 signal rank_pressed()  # [순위] → 멀티 순위 팝업 (battle_rank_view.gd)
 signal info_pressed(mode: String)  # 모드 설명 아이콘 — "battle" · "coop"
 signal reward_pressed(mode: String)  # 위 줄 [보상] — 대전·협동 같은 보상이라 늘 "multi" (2026-12-10 원더 "보상버튼을 하나로 합쳐줘")
@@ -23,12 +25,12 @@ signal reward_pressed(mode: String)  # 위 줄 [보상] — 대전·협동 같�
 const W := 960.0  # 내용 폭 (1080 기준 양옆 60)
 const TROPHY_H := 240.0
 const CAT_H := 270.0
-const MODE_H := 560.0
 const HERO := 190.0
 const ICON := 84.0  # 설명·보상 아이콘 버튼
 const START_H := 116.0
-const PRACTICE_W := 290.0  # 서바이벌 카드: [연습 모드] + [버티기 시작] 한 줄
-const BTN_GAP := 24.0
+const SOLO_H := 190.0  # 싱글 무한모드 카드 (서바이벌 카드 아래)
+const SOLO_BTN := Vector2(190.0, 104.0)  # 그 안 [순위] [시작]
+const BTN_GAP := 20.0
 ## 세로 배치 (2026-12-09 원더 "UI 간격이 맞지 않는다" — docs/art/ui_spacing.md): 카드 사이 = 아래 테 + AIR + 위 테
 ## (UiKit.card_rim()), 줄 첫 카드 위·옆도 테만큼 비운다. [순위]는 업적 알약과 같은 줄(화면 좌표, 줄이지 않음).
 const AIR := 28.0  # 카드 테 바깥끼리 틈
@@ -49,11 +51,15 @@ const REWARD_BTN := Rect2(W - 240.0 - 16.0 - REWARD_W, 0.0, REWARD_W, 72.0)
 const BATTLE_ON := false
 var MODES: Array = ["battle", "coop"] if BATTLE_ON else ["coop"]  # 상수 식에 조건을 못 써서 var
 
+## 모드 카드 높이 — 한 장이면 그림을 왼쪽에 두는 낮은 카드(2026-12-12, 아래 싱글 카드 자리), 두 장이면 예전 세로 카드.
+var MODE_H := 560.0 if BATTLE_ON else 390.0
+
 var view := Vector2(1080.0, 1920.0)
 ## 이번 배치 (내용 좌표) — _lay() 가 테 두께로 낸다
 var trophy_y := 0.0
 var cat_y := 0.0
 var mode_y := 0.0
+var solo_y := 0.0
 var mode_w := 0.0
 var mode_gap := 0.0
 var H := 0.0  # 내용 전체 높이 — 화면이 낮으면 통째로 줄인다
@@ -62,7 +68,8 @@ var bottom := 0.0  # 아래 탭 바 윗변
 var rank_btn: Button
 var start_btns: Array = []  # [대전 시작, 같이 오르기 시작]
 var info_btns: Array = []
-var practice_btn: Button
+var solo_btn: Button
+var solo_rank_btn: Button
 var reward_btn: Button
 var reward_btns: Array = []  # 예전 이름 (테스트) — [reward_btn] 하나
 ## 예전 이름(테스트·title_mobile 이 대전 시작 버튼을 찾는다)
@@ -111,15 +118,24 @@ func _ready() -> void:
 		add_child(b)
 		start_btns.append(b)
 		info_btns.append(_icon_btn(mode + "Info", "art_info.png", func() -> void: info_pressed.emit(mode)))
-	practice_btn = Button.new()
-	practice_btn.name = "PracticeStart"
-	practice_btn.text = tr("PRACTICE_BTN")
-	practice_btn.focus_mode = Control.FOCUS_NONE
-	UiKit.btn_cta(practice_btn, 34)
-	practice_btn.pressed.connect(func() -> void:
+	solo_btn = Button.new()
+	solo_btn.name = "SoloStart"
+	solo_btn.text = tr("SOLO_START")
+	solo_btn.focus_mode = Control.FOCUS_NONE
+	UiKit.btn_play(solo_btn, 36)
+	solo_btn.pressed.connect(func() -> void:
 		Sfx.play("click")
-		practice_pressed.emit())
-	add_child(practice_btn)
+		solo_pressed.emit())
+	add_child(solo_btn)
+	solo_rank_btn = Button.new()
+	solo_rank_btn.name = "SoloRank"
+	solo_rank_btn.text = tr("MULTI_RANK_BTN")
+	solo_rank_btn.focus_mode = Control.FOCUS_NONE
+	UiKit.btn_yellow(solo_rank_btn, 30)
+	solo_rank_btn.pressed.connect(func() -> void:
+		Sfx.play("click")
+		solo_rank_pressed.emit())
+	add_child(solo_rank_btn)
 	start_btn = start_btns[0]
 	resized.connect(_place)
 	_place()
@@ -156,7 +172,8 @@ func _lay() -> void:
 	mode_y = cat_y + CAT_H + rim[3] + AIR + rim[1]
 	mode_gap = rim[2] + AIR + rim[0]
 	mode_w = (W - mode_gap * (MODES.size() - 1)) / float(MODES.size())
-	H = mode_y + MODE_H + rim[3]
+	solo_y = mode_y + MODE_H + rim[3] + AIR + rim[1]
+	H = solo_y + SOLO_H + rim[3]
 
 
 ## 내용이 차지하는 자리 (테스트가 두 바 사이인지 본다). 세로는 위 줄 아래에서 시작하고, 남는 높이는
@@ -190,8 +207,22 @@ func _scale() -> float:
 func mode_rect(i: int) -> Rect2:
 	var x := i * (mode_w + mode_gap)
 	if _wide():
-		return Rect2(W + WIDE_GAP + x, (WIDE_H - MODE_H) / 2.0, mode_w, MODE_H)
+		return Rect2(W + WIDE_GAP + x, (WIDE_H - MODE_H - _wide_solo()) / 2.0, mode_w, MODE_H)
 	return Rect2(x, mode_y, mode_w, MODE_H)
+
+
+## 가로: 모드 카드 아래 싱글 카드가 차지하는 높이 (틈 + 카드).
+func _wide_solo() -> float:
+	var rim := UiKit.card_rim()
+	return rim[3] + AIR + rim[1] + SOLO_H
+
+
+## 싱글 무한모드 카드 (내용 좌표).
+func solo_rect() -> Rect2:
+	if _wide():
+		var m := mode_rect(0)
+		return Rect2(W + WIDE_GAP, m.end.y + _wide_solo() - SOLO_H, W, SOLO_H)
+	return Rect2(0.0, solo_y, W, SOLO_H)
 
 
 func _put(b: Control, r: Rect2, font: int) -> void:
@@ -221,12 +252,13 @@ func _place() -> void:
 	for i in MODES.size():
 		var m := mode_rect(i)
 		var row := Rect2(m.position.x + 24.0, m.end.y - START_H - 26.0, m.size.x - 48.0, START_H)
-		if MODES[i] == "coop":  # 왼쪽 작은 흰 버튼 = 연습, 나머지 폭 = 시작
-			var pw := minf(PRACTICE_W, row.size.x * 0.4)
-			_put(practice_btn, Rect2(row.position, Vector2(pw, row.size.y)), 34)
-			row = Rect2(row.position.x + pw + BTN_GAP, row.position.y, row.size.x - pw - BTN_GAP, row.size.y)
 		_put(start_btns[i], row, 44)
-		_put(info_btns[i], Rect2(m.position.x + 18.0, m.position.y + 18.0, ICON, ICON), 0)
+		var ix := m.position.x + 18.0 if BATTLE_ON else m.end.x - 18.0 - ICON
+		_put(info_btns[i], Rect2(ix, m.position.y + 18.0, ICON, ICON), 0)
+	var s := solo_rect()
+	var by := s.position.y + (SOLO_H - SOLO_BTN.y) / 2.0
+	_put(solo_btn, Rect2(Vector2(s.end.x - 24.0 - SOLO_BTN.x, by), SOLO_BTN), 36)
+	_put(solo_rank_btn, Rect2(Vector2(s.end.x - 24.0 - SOLO_BTN.x * 2.0 - BTN_GAP, by), SOLO_BTN), 30)
 
 
 func refresh() -> void:
@@ -244,6 +276,7 @@ func _draw() -> void:
 	_draw_battle_cat()
 	for i in MODES.size():
 		_draw_mode(i)
+	_draw_solo()
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -257,6 +290,9 @@ func _draw_mode(i: int) -> void:
 	var m := mode_rect(i)
 	var battle: bool = MODES[i] == "battle"
 	_card(m)
+	if not BATTLE_ON:
+		_draw_mode_low(m)
+		return
 	var cx := m.get_center().x
 	UiKit.draw_tex(self, "battle_hero.png" if battle else "coop_hero.png",
 			Rect2(cx - HERO / 2.0, m.position.y + 20.0, HERO, HERO))
@@ -271,6 +307,33 @@ func _draw_mode(i: int) -> void:
 	else:
 		note = tr("COOP_LOBBY_BEST").format({"n": CoopRules.best()})
 	UiKit.text(self, note, Vector2(cx, m.position.y + 364.0), 24, col, true, 1, m.size.x - 30.0)
+
+
+## 낮은 모드 카드 (서바이벌 한 장): 왼쪽 그림 · 오른쪽 이름 · 한 줄 · 최고 기록, 아래 시작 버튼.
+func _draw_mode_low(m: Rect2) -> void:
+	UiKit.draw_tex(self, "coop_hero.png", Rect2(m.position + Vector2(50.0, 26.0), Vector2(HERO, HERO)))
+	var x := m.position.x + 280.0
+	var y := m.position.y
+	var w := m.end.x - x - 24.0
+	UiKit.text(self, tr("COOP_TITLE"), Vector2(x, y + 90.0), 46, UiKit.TEXT, true, 0, w - ICON)
+	UiKit.text(self, tr("MULTI_COOP_LINE"), Vector2(x, y + 144.0), 24, UiKit.MUTED, false, 0, w)
+	UiKit.text(self, tr("COOP_LOBBY_BEST").format({"n": CoopRules.best()}), Vector2(x, y + 194.0), 24, UiKit.MUTED,
+			true, 0, w)
+
+
+## 싱글 무한모드 카드: 내 냥이 · 이름 · 최고 기록 · [순위][시작].
+func _draw_solo() -> void:
+	var r := solo_rect()
+	_card(r)
+	var plate := Rect2(r.position + Vector2(14.0, 14.0), Vector2(SOLO_H - 28.0, SOLO_H - 28.0))
+	UiKit.round_rect(self, plate, UiKit.CARD_SKY, 28)
+	_paint_fit(plate.grow(-10.0), GameState.selected_cat)
+	var x := plate.end.x + 24.0
+	var w := r.end.x - 24.0 - SOLO_BTN.x * 2.0 - BTN_GAP * 2.0 - x
+	var best := SoloRecord.best()
+	UiKit.text(self, tr("SOLO_TITLE"), Vector2(x, r.position.y + 88.0), 38, UiKit.TEXT, true, 0, w)
+	UiKit.text(self, tr("COOP_LOBBY_BEST").format({"n": best}) if best > 0 else tr("SOLO_LOBBY_NONE"),
+			Vector2(x, r.position.y + 138.0), 24, UiKit.MUTED, true, 0, w)
 
 
 ## 이번 주 대전 냥이 카드: 큰 얼굴 · `이번 주 대전 냥이` · 이름 · 모은 수/다음 단계 막대 · 이번 주 카드 n/30

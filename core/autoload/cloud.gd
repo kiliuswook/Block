@@ -381,14 +381,27 @@ func to_entries(rows: Variant) -> Array:
 
 ## 기록 제출 (upsert — 같은 (나, 모드, 주차) 행 하나를 갱신한다).
 ## 서버 트리거가 이전 값보다 낮은 제출을 무시하므로 keep-best는 서버가 지킨다.
-func submit_score(mode_key: String, week: int, value: int, with_replay := false) -> void:
+func submit_score(mode_key: String, week: int, value: int, with_replay := false) -> bool:
 	if value <= 0:
-		return
+		return false
 	if not await ensure_auth():
-		return
+		return false
 	var body := JSON.stringify([score_row(mode_key, week, value, with_replay)])
-	await _api(HTTPClient.METHOD_POST, "/rest/v1/scores", body,
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/scores", body,
 			PackedStringArray(["Prefer: resolution=merge-duplicates"]))
+	var code := int(res.get("code", 0))
+	return code >= 200 and code < 300
+
+
+## 싱글 무한모드 최고 층수 순위 — 상위 top 명 + 내 위아래 near 명 (docs/systems/solo_endless.md). 실패면 {}.
+func fetch_solo_board(top: int, near: int) -> Dictionary:
+	if not await ensure_auth():
+		return {}
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/solo_rank_board",
+			JSON.stringify({"p_top": top, "p_near": near}))
+	var code := int(res.get("code", 0))
+	var d: Variant = res.get("data")
+	return d if code >= 200 and code < 300 and d is Dictionary else {}
 
 
 func fetch_board(mode_key: String, week: int, count: int) -> Array:

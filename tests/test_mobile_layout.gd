@@ -240,7 +240,7 @@ func _test_title_menu() -> void:
 			var mp: Rect2 = ml.content_rect()
 			_check(tag + ": multi page between the bars (%s)" % mp, body.grow(1.0).encloses(mp)
 					and mp.size.x <= vp.x)
-			var btns: Array = [ml.rank_btn, ml.practice_btn] + ml.start_btns + ml.info_btns + ml.reward_btns
+			var btns: Array = [ml.rank_btn, ml.solo_btn, ml.solo_rank_btn] + ml.start_btns + ml.info_btns + ml.reward_btns
 			for i in btns.size():
 				var bi: Rect2 = (btns[i] as Control).get_global_rect()
 				_check("%s: multi button %s between the bars, clear of achv" % [tag, (btns[i] as Node).name],

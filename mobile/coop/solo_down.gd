@@ -1,6 +1,6 @@
 extends Control
-## 연습 모드 쓰러짐 창 — 쓰러졌다는 것과 까닭을 보여 주고, [다시 살아나기]로 그 자리에서 이어 한다.
-## 몇 번이든 되살아난다. 광고·횟수·시간 제한 없음 (2026-12-12 원더, docs/systems/practice.md 1.2절).
+## 싱글 무한모드 쓰러짐 창 — 쓰러졌다는 것과 까닭을 보여 주고, [다시 살아나기]로 그 자리에서 이어 한다.
+## SoloRules.revive 를 켰을 때만 쓴다(지금은 꺼짐 — 쓰러지면 판이 끝난다). 몇 번이든 되살아난다. 광고·횟수·시간 제한 없음 (2026-12-12 원더, docs/systems/solo_endless.md 1.2절).
 ## 부활은 coop_main 이 맡고 여기는 화면만 그린다. (class_name 없음 — preload)
 
 signal revive_pressed
@@ -9,9 +9,9 @@ signal quit_pressed
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 
 ## 쓰러진 까닭(coop_board.down_why) → 글. 모르는 까닭은 깔림.
-const WHY := {"crush": "PRACTICE_DOWN_CRUSH", "lava": "PRACTICE_DOWN_LAVA", "wipe": "PRACTICE_DOWN_TOP",
-		"jam": "PRACTICE_DOWN_JAM", "bomb": "PRACTICE_DOWN_BOMB", "spike": "PRACTICE_DOWN_SPIKE",
-		"bolt": "PRACTICE_DOWN_BOLT", "fire": "PRACTICE_DOWN_FIRE"}
+const WHY := {"crush": "SOLO_DOWN_CRUSH", "lava": "SOLO_DOWN_LAVA", "wipe": "SOLO_DOWN_TOP",
+		"jam": "SOLO_DOWN_JAM", "bomb": "SOLO_DOWN_BOMB", "spike": "SOLO_DOWN_SPIKE",
+		"bolt": "SOLO_DOWN_BOLT", "fire": "SOLO_DOWN_FIRE"}
 const GHOST := 220.0  # 유령 냥이 그림 크기
 const BTN_AIR := 26.0  # 글 ↔ 버튼 (docs/art/ui_spacing.md 2절)
 
@@ -74,7 +74,7 @@ func _ready() -> void:
 	UiKit.btn_card(quit_btn, UiKit.GRAY_DEEP, 32)
 	quit_btn.pressed.connect(func() -> void: _pick(quit_pressed))
 	row.add_child(quit_btn)
-	revive_btn = _button("PRACTICE_REVIVE", 1.7)
+	revive_btn = _button("SOLO_REVIVE", 1.7)
 	UiKit.btn_primary(revive_btn, 38)
 	revive_btn.pressed.connect(func() -> void: _pick(revive_pressed))
 	row.add_child(revive_btn)

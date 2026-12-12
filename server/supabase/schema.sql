@@ -29,7 +29,7 @@ $$;
 -- ---------------------------------------------------------------------------
 create table if not exists public.scores (
 	user_id    uuid not null references auth.users(id) on delete cascade,
-	mode       text not null check (mode in ('endless', 'classic')),
+	mode       text not null check (mode in ('endless', 'classic', 'single')),
 	week_id    int  not null,
 	value      int  not null check (value >= 0),
 	name       text not null default '',
@@ -58,7 +58,11 @@ begin
 		raise exception 'bad week_id %', new.week_id;
 	end if;
 
-	if new.mode = 'endless' and new.value > 5000 then
+	-- 'single' = 싱글 무한모드 최고 층수 (2026-12-12) — 시즌 보드만. 주간 보드에 들어가면 주간 상금이 나간다.
+	if new.mode = 'single' and new.week_id <> -1 then
+		raise exception 'single has no weekly board';
+	end if;
+	if new.mode in ('endless', 'single') and new.value > 5000 then
 		raise exception 'value out of range';
 	elsif new.mode = 'classic' and new.value > 100000000 then
 		raise exception 'value out of range';
@@ -1511,3 +1515,45 @@ begin
 end $$;
 
 -- 확인: select proname from pg_proc where proname like 'coop_queue_%';  → 3줄
+
+-- ---------------------------------------------------------------------------
+-- 싱글 무한모드 최고 층수 순위 (2026-12-12, docs/systems/solo_endless.md) — ops/solo_rank.sql 과 같다.
+-- 기록은 scores 의 mode = 'single' · week_id = -1 행. 시즌 초기화(ops/reset_season_ranking.sql)에 함께 비워진다.
+-- ---------------------------------------------------------------------------
+-- 상위 p_top 명 + 내 위아래 p_near 명만 돌려준다. 같은 층이면 먼저 세운 사람이 위.
+--   {"total","me":{"rank","floors"},"rows":[{"rank","id","name","cat","floors"}, ...]}
+create or replace function public.solo_rank_board(p_top int default 10, p_near int default 10)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+	top_n int := greatest(1, least(coalesce(p_top, 10), 50));
+	near  int := greatest(0, least(coalesce(p_near, 10), 20));
+	me    uuid := auth.uid();
+	out   jsonb;
+begin
+	if me is null then
+		raise exception 'not signed in';
+	end if;
+	with ranked as (
+		select user_id, value, name, cat,
+			row_number() over (order by value desc, updated_at asc, user_id) as rnk
+		from public.scores where mode = 'single' and week_id = -1 and value > 0
+	), mine as (
+		select coalesce((select r.rnk from ranked r where r.user_id = me), 0) as rnk,
+			coalesce((select r.value from ranked r where r.user_id = me), 0) as floors
+	)
+	select jsonb_build_object(
+		'total', (select count(*) from ranked),
+		'me', (select jsonb_build_object('rank', m.rnk, 'floors', m.floors) from mine m),
+		'rows', coalesce((
+			select jsonb_agg(jsonb_build_object('rank', r.rnk, 'id', r.user_id, 'floors', r.value,
+					'name', coalesce(nullif(p.name, ''), r.name), 'cat', coalesce(nullif(p.cat, ''), r.cat))
+				order by r.rnk)
+			from ranked r
+			cross join mine m
+			left join public.profiles p on p.user_id = r.user_id
+			where r.rnk <= top_n or (m.rnk > 0 and abs(r.rnk - m.rnk) <= near)), '[]'::jsonb))
+	into out;
+	return out;
+end $$;
+revoke execute on function public.solo_rank_board(int, int) from public, anon;
+grant execute on function public.solo_rank_board(int, int) to authenticated;

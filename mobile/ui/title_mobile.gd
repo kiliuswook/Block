@@ -16,6 +16,8 @@ const SHOP_PAGE := preload("res://mobile/ui/shop_page.gd")
 const LOBBY_PAGER := preload("res://mobile/ui/lobby_pager.gd")
 const LOBBY_TABS := preload("res://mobile/ui/lobby_tabs.gd")
 const LOBBY_RAIL := preload("res://mobile/ui/lobby_rail.gd")
+const SOLO_RANK := preload("res://mobile/ui/solo_rank_view.gd")
+const SoloRecord := preload("res://mobile/coop/solo_record.gd")
 const MODE_INFO := preload("res://mobile/ui/multi_mode_info.gd")
 const COOP_SCENE := "res://mobile/coop/coop_main.tscn"
 
@@ -734,7 +736,7 @@ func _build_lobby() -> void:
 	play_slot.add_child(_battle)
 	_battle.battle_pressed.connect(_open_matching)
 	_battle.coop_pressed.connect(_start_coop)
-	_battle.practice_pressed.connect(_start_practice)
+	_battle.solo_pressed.connect(_start_solo)
 	# 설명 팝업(모드마다 내용) · 보상 팝업(대전·협동 같은 보상 — battle_reward_info 하나) — 다른 BM 팝업과 같은 층
 	var mode_info := MODE_INFO.new()
 	mode_info.name = "MultiModeInfo"
@@ -755,6 +757,16 @@ func _build_lobby() -> void:
 	rank_view.profile_pressed.connect(func(entry: Dictionary) -> void:
 		if _profile != null:
 			_profile.open_user(entry))
+	# 싱글 무한모드 최고 층수 순위 (solo_endless.md 2절)
+	var solo_rank := SOLO_RANK.new()
+	solo_rank.name = "SoloRankView"
+	$UI.add_child(solo_rank)
+	_overlays.append(solo_rank)
+	_battle.solo_rank_pressed.connect(solo_rank.open)
+	solo_rank.profile_pressed.connect(func(entry: Dictionary) -> void:
+		if _profile != null:
+			_profile.open_user(entry))
+	SoloRecord.submit()  # 지난 판에 못 올린 기록
 	_flow_bgs.append(_battle)
 	_reparent(_achv_btn, play_slot)
 	_achv_btn.position = Vector2(52.0, _lobby_top() + PILL_GAP + 14.0)
@@ -911,10 +923,10 @@ func _start_coop() -> void:
 	_open_matching(true)
 
 
-## [연습 모드] — 매칭·하루 판 수 없이 바로 혼자 하는 쉬운 판 (docs/systems/practice.md). 끝나면 멀티 탭.
-func _start_practice() -> void:
+## [싱글 무한모드] — 매칭·하루 판 수 없이 바로 혼자 하는 판 (docs/systems/solo_endless.md). 끝나면 멀티 탭.
+func _start_solo() -> void:
 	set_return_kind("coop")
-	Engine.set_meta("coop_setup", (load("res://mobile/coop/coop_rules.gd") as GDScript).call("practice_setup"))
+	Engine.set_meta("coop_setup", (load("res://mobile/coop/solo_rules.gd") as GDScript).call("setup"))
 	get_tree().change_scene_to_file(COOP_SCENE)
 
 

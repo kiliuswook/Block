@@ -86,7 +86,7 @@ func step(delta: float) -> void:
 	queue_redraw()
 
 
-## 종류를 골라 지금 하나 낸다 ("spike" · "bolt" · "fire", 연습 모드). 낼 수 없으면 false.
+## 종류를 골라 지금 하나 낸다 ("spike" · "bolt" · "fire", 싱글 무한모드). 낼 수 없으면 false.
 func spawn_now(kind: String) -> bool:
 	match kind:
 		"spike": return _spawn_spike()
