@@ -724,6 +724,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 저장·클라우드 | `systems/save.md` | 미작성 |
 | 계정 로그인 (구글·애플)·기록 동기화 | [`systems/account.md`](systems/account.md) | 작성 |
 | 캐릭터 변경 화면 | [`systems/character_select.md`](systems/character_select.md) | 작성 |
+| 업그레이드 연출 (냥이·장비) | [`systems/upgrade_show.md`](systems/upgrade_show.md) | 작성 |
 | 모바일 로비 (위 고정 바 · 아래 탭 · 좌우 넘기기 · 뒤로가기) | [`systems/lobby.md`](systems/lobby.md) | 작성 |
 | 4인 대전 (규칙·방해 줄·트로피·AI·상대 판 스트림·서버 초안) | [`systems/battle.md`](systems/battle.md) | 작성 (3단계 실매칭·WebRTC 운영 서버 적용, 2026-12-05) |
 | 모바일 타이틀 메인 메뉴 (냥이 누르기·톱니·업적 알약 — 그림 카드는 로비 탭으로 바뀜) | [`systems/title_menu.md`](systems/title_menu.md) | 작성 |

@@ -42,7 +42,7 @@ const GACHA_H := 300.0
 const RESULT_CELL := 150.0
 
 signal closed
-signal upgraded(text: String)  # 장비를 한 단계 올렸다 — 타이틀이 토스트·탭 알림 점을 갱신한다
+signal upgraded(id: String, lv: int)  # 장비를 한 단계 올렸다 — 타이틀이 업그레이드 연출을 띄우고 탭 알림 점을 갱신한다
 
 ## 팝업을 지어 주는 함수 (타이틀 _make_overlay: (제목, 닫기, 크기, ✕) → 메타 body/card 를 단 루트).
 var overlay_maker: Callable
@@ -411,16 +411,11 @@ func _do_upgrade() -> void:
 	if not GameState.upgrade_weapon(id):
 		Sfx.play("error")
 		return
-	Sfx.play("record")
 	var lv := GameState.weapon_level(id)
 	_stage = lv
 	Achv.check()
-	upgraded.emit(tr("CHAR_UPGRADE_DONE").format({"name": tr(str(Weapons.NAME_KEY[id])), "n": lv}))
 	refresh()
-	var c: Control = _pop.get_meta("card")
-	var s := c.scale
-	c.scale = s * 1.05
-	create_tween().tween_property(c, "scale", s, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	upgraded.emit(id, lv)
 
 
 ## 그림만 그리는 누름 칸 — 끌어 넘기기는 drag_scroll 이 맡는다.

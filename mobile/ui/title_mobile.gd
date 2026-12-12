@@ -9,6 +9,7 @@ const BootScript := preload("res://core/scripts/boot.gd")
 ## 업적 화면은 모바일에만 있다 — 스팀은 오버레이가 그 일을 한다.
 const ACHV_PANEL := preload("res://mobile/ui/achievements_panel.gd")
 const WEAPON_PANEL := preload("res://mobile/ui/weapon_panel.gd")  # 냥이 무기 (docs/systems/weapons.md)
+const UPGRADE_SHOW := preload("res://mobile/ui/upgrade_show.gd")
 const RANK_BOARD := preload("res://mobile/ui/rank_board.gd")
 const PROFILE_POPUP := preload("res://mobile/ui/profile_popup.gd")
 const SHOP_PAGE := preload("res://mobile/ui/shop_page.gd")
@@ -912,13 +913,24 @@ func _on_gear_pulled() -> void:
 		_item_sub.queue_redraw()
 
 
+## 업그레이드 연출 (2026-12-12 원더) — 냥이·장비가 같은 화면(upgrade_show.gd)을 쓴다. 정보 팝업 위에 뜨고,
+## 닫히면 이미 새 단계로 바뀐 팝업이 보인다.
+func _play_upgrade(kind: String, id: String, lv: int) -> void:
+	if _upg_show == null:
+		_upg_show = UPGRADE_SHOW.new()
+		_upg_show.name = "UpgradeShow"
+		$UI.add_child(_upg_show)
+		_overlays.append(_upg_show)
+	_raise(_upg_show)
+	_upg_show.play(kind, id, lv)
+
+
 ## 장비 화면 잇기 (2026-12-11): 정보 팝업은 타이틀 팝업 틀(_make_overlay — 딤·✕·유저 HUD 숨김)로 짓고,
-## 업그레이드하면 토스트 · 탭 알림 점을 갱신한다.
+## 업그레이드하면 연출을 띄우고 탭 알림 점을 갱신한다.
 func _wire_wpn() -> void:
 	_wpn.overlay_maker = _make_overlay
-	_wpn.upgraded.connect(func(text: String) -> void:
-		_show_toast(text, GOLD_COL)
-		_raise(_toast)
+	_wpn.upgraded.connect(func(id: String, lv: int) -> void:
+		_play_upgrade("gear", id, lv)
 		if _tabs != null:
 			_tabs.queue_redraw()
 		if _item_sub != null:
@@ -1222,6 +1234,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var esc: bool = event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_ESCAPE
+	if _upg_show != null and _upg_show.visible:  # 업그레이드 연출이 맨 위
+		if esc or event.is_action_pressed("ui_accept"):
+			_upg_show.tap()
+		return
 	# core가 뽑기 탭보다 먼저 보는 것들은 core에 맡긴다.
 	for n: Control in [_dev, _settings, _nick_pop, _gacha_show, _unlock_pop, _gacha_result,
 			_gacha_can_ui, _gacha_pick_ui]:
@@ -1604,6 +1620,7 @@ const POP_KEYS_H := 96.0
 var _char_rep: Button  # 대표 캐릭터 줄
 var _char_pop: Control  # 냥이 정보 팝업
 var _char_upg: Button  # 업그레이드
+var _upg_show: Control  # 업그레이드 연출 (냥이·장비 공용, 처음 쓸 때 짓는다)
 var _char_locked_grid: GridContainer  # 못 만난 냥이 격자
 var _char_heads: Array[Control] = []  # [보유 머리, 못 만난 머리]
 
@@ -1819,13 +1836,10 @@ func _do_char_upgrade() -> void:
 	if not GameState.upgrade_cat(id):
 		Sfx.play("error")
 		return
-	Sfx.play("record")
 	var g := GameState.cat_grade(id)
 	_char_stage = g
 	Achv.check()
-	_show_toast(tr("CHAR_UPGRADE_DONE").format({"name": tr(str(GameState.get_cat(id).name)), "n": g}),
-			GOLD_COL)
-	_raise(_toast)  # 팝업 딤 위로
+	_play_upgrade("cat", id, g)
 	_refresh_currency()
 	_refresh_char_page()
 	_refresh_tiles()
@@ -1833,11 +1847,6 @@ func _do_char_upgrade() -> void:
 		_tabs.queue_redraw()
 	if _char_sub != null:
 		_char_sub.queue_redraw()
-	# 팝업 카드가 한 번 통 튄다
-	var c: Control = _char_pop.get_meta("card")
-	var s := c.scale
-	c.scale = s * 1.05
-	create_tween().tween_property(c, "scale", s, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## 대표 캐릭터 줄: 노란 타일 위 냥이 · `대표 캐릭터` · 이름 · 단계 별 · 모은 냥이 막대. 업그레이드할 수 있으면

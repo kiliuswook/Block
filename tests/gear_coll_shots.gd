@@ -93,6 +93,7 @@ func _run(tag: String) -> void:
 	await _snap("pop_ready", tag)
 	_check(w.pop_open() and not w._upg_btn.disabled, "업그레이드 가능한 장비 팝업의 버튼이 살아 있다")
 	w._upg_btn.pressed.emit()
+	await _show_steps(t, tag)
 	await _snap("pop_upgraded", tag)
 	_check(GameState.weapon_level("claw") == 3, "버튼으로 3단계")
 	_check(w._upg_btn.disabled, "다음 몫이 모자라면 버튼이 꺼진다")
@@ -117,6 +118,26 @@ func _run(tag: String) -> void:
 	GameState.mobile_override = -1
 	t.queue_free()
 	await _wait()
+
+
+## 업그레이드 연출: 모으기 → 번쩍 → 다 보임 → 누르면 닫힘 (2026-12-12).
+func _show_steps(t: Node, tag: String) -> void:
+	var u: Control = t._upg_show
+	_check(u != null and u.visible, "업그레이드 연출이 뜬다")
+	u.set_process(false)
+	var at := 0.0
+	for step: Array in [["charge", 0.62], ["boom", 1.3], ["star", 1.72], ["done", 2.9]]:
+		while at < float(step[1]):
+			u._process(0.02)
+			at += 0.02
+		await _snap("fx_" + str(step[0]), tag)
+	u.t = u.T_CHARGE + 0.1
+	u.tap()
+	_check(u.visible, "번쩍 직후 연타로는 닫히지 않는다")
+	u.t = u.T_CHARGE + u.SHOW_LOCK + 0.1
+	u.tap()
+	_check(not u.visible, "누르면 닫힌다")
+	u.set_process(true)
 
 
 func _wait() -> void:
