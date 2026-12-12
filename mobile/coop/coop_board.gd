@@ -46,9 +46,14 @@ var ai_seed := 0
 var ai_saved := 0  # 이 판에 AI 가 버틴 횟수 (시험)
 
 
-## 연습 모드 — 방해 막대 없이 느리고 고르게 (docs/systems/practice.md). 판을 열기 전에 coop_main 이 부른다.
+## 연습 모드 — 느리고 고르게, 방해 요소는 시간에 따라 하나씩 (docs/systems/practice.md). 판을 열기 전에 coop_main 이 부른다.
 var jam_on := true
+var practice := false
+var practice_n := 0  # 지금까지 낸 방해 요소 수
+var practice_t := 0.0  # 다음 방해 요소까지 (초)
 func set_practice() -> void:
+	practice = true
+	haz_manual = true
 	jam_on = false
 	no_ore = true
 	low_cols = true
@@ -585,6 +590,8 @@ func _jam_reset() -> void:
 	ride = []
 	jam_t = 0.0
 	jam_count = 0
+	practice_n = 0
+	practice_t = CoopRules.PRACTICE_HAZ_FIRST
 	_jam_since = 0.0
 	_jam_floor = 0
 	_gap_rng.randomize()
@@ -598,8 +605,38 @@ func _process(delta: float) -> void:
 	if hitstop <= 0.0:
 		_ride_step(delta)
 		_jam_step(delta)
+		if practice and playing:
+			_practice_step(delta)
 	if not bar.is_empty() or not ride.is_empty():
 		queue_redraw()
+
+
+## 연습 모드: PRACTICE_HAZ 순서대로 하나씩 낸다. 앞 것이 아직 남아 있으면 끝날 때까지 기다려 둘이 겹치지 않는다.
+func _practice_step(delta: float) -> void:
+	practice_t = maxf(practice_t - delta, 0.0)
+	if practice_t > 0.0 or _hazard_busy():
+		return
+	var kind: String = CoopRules.PRACTICE_HAZ[practice_n % CoopRules.PRACTICE_HAZ.size()]
+	match kind:
+		"jam":
+			_jam_begin()
+		"bomb":
+			_bomb_spawn()
+			if bomb_drops.is_empty():
+				return
+		_:
+			if not _haz_node().spawn_now(kind):
+				return
+	practice_n += 1
+	practice_t = CoopRules.PRACTICE_HAZ_EVERY
+
+
+## 방해 요소가 하나라도 판에 남아 있는가 (예고·낙하·앉은 가시·심지 포함).
+func _hazard_busy() -> bool:
+	if not bar.is_empty() or not bomb_drops.is_empty() or not bomb_fuse.is_empty():
+		return true
+	var h := _haz_node()
+	return h.spike_pending or h._spike_live() > 0 or not h.bolts.is_empty() or not h.fires.is_empty()
 
 
 ## 다음 막대를 낼 때인가 — 판 시작 JAM_FIRST 초부터, 앞 막대 뒤 선두 JAM_FLOORS 층 또는 JAM_EVERY 초.

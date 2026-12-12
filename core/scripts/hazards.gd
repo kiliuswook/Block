@@ -74,15 +74,25 @@ func step(delta: float) -> void:
 		return
 	var f := board.diff_floor()  # 판 난이도 앞당김 포함 (docs/systems/match_difficulty.md)
 	gap_t = maxf(gap_t - delta, 0.0)
-	spike_t = _tick(spike_t, delta, f, SPIKE_FIRST_FLOOR, SPIKE_CURVE, _spawn_spike)
-	bolt_t = _tick(bolt_t, delta, f, BOLT_FIRST_FLOOR, BOLT_CURVE, _spawn_bolt)
-	fire_t = _tick(fire_t, delta, f, FIRE_FIRST_FLOOR, FIRE_CURVE, _spawn_fire)
+	if not board.haz_manual:
+		spike_t = _tick(spike_t, delta, f, SPIKE_FIRST_FLOOR, SPIKE_CURVE, _spawn_spike)
+		bolt_t = _tick(bolt_t, delta, f, BOLT_FIRST_FLOOR, BOLT_CURVE, _spawn_bolt)
+		fire_t = _tick(fire_t, delta, f, FIRE_FIRST_FLOOR, FIRE_CURVE, _spawn_fire)
 	_step_spikes(delta)
 	if board.playing:
 		_step_bolts(delta)
 	if board.playing:
 		_step_fires(delta)
 	queue_redraw()
+
+
+## 종류를 골라 지금 하나 낸다 ("spike" · "bolt" · "fire", 연습 모드). 낼 수 없으면 false.
+func spawn_now(kind: String) -> bool:
+	match kind:
+		"spike": return _spawn_spike()
+		"bolt": return _spawn_bolt()
+		"fire": return _spawn_fire()
+	return false
 
 
 ## 다음까지 남은 시간을 줄이고, 다 되면 낸다 (다른 예고와 붙으면 잠깐 미룬다).

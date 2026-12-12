@@ -347,6 +347,7 @@ var diff_head := 0
 var fixed_gap := 0.0  # > 0 이면 블록 간격이 시간이 지나도 이 값(초)
 var fixed_fall := 0.0  # > 0 이면 한 칸 낙하 간격이 늘 이 값(초)
 var low_cols := false  # 블록이 낮은 쪽에만 떨어져 바닥이 고르게 차오른다 (한쪽 탑·블록 아웃이 드물다)
+var haz_manual := false  # 폭탄·가시·번개·불덩이가 층수로 저절로 나오지 않는다 — 판이 직접 낸다 (연습 모드)
 var no_ore := false  # 금 블록이 나오지 않는다 (보상 없는 판)
 const DIFF_HEAD_SEC := 5.0  # 앞당긴 1층 = 판 시간 5초 (대전 용암의 시간 바닥 TIME_FLOORS 0.2층/초와 같은 비율)
 # Classic (arcade B-type): `level` is the board number. These track its line
@@ -2185,7 +2186,9 @@ func _bomb_clock() -> bool:
 func _bomb_step(delta: float) -> void:
 	if not _bomb_clock():
 		return
-	if diff_floor() < BOMB_FIRST_FLOOR:
+	if haz_manual:
+		pass
+	elif diff_floor() < BOMB_FIRST_FLOOR:
 		bomb_t = BOMB_FIRST_DELAY
 	else:
 		bomb_t -= delta

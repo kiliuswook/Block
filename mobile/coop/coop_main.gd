@@ -143,8 +143,8 @@ func _rules_now() -> Dictionary:
 	r.no_fever = true
 	r.clear_floors = true
 	r.no_spin = true
-	r.bombs = not practice
-	r.hazards = not practice  # 가시 블록·번개·불덩이 (2026-12-09, docs/systems/hazards.md)
+	r.bombs = true
+	r.hazards = true  # 연습 모드는 시간에 따라 하나씩 (coop_board._practice_step) · 가시 블록·번개·불덩이 (2026-12-09, docs/systems/hazards.md)
 	r.weapons = true
 	r.hard_jam = true  # 방해 막대 블록은 냥이가 못 부순다 — 폭탄으로만 (2026-12-11 원더)
 	return r

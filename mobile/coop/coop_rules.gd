@@ -112,11 +112,15 @@ static func offline_setup(seed_value := -1) -> Dictionary:
 
 
 # --- 연습 모드 (2026-12-12 원더 "난이도 엄청 쉬운 연습모드를 추가해줘 · 1인으로 혼자 해 · 보상은 없어") — docs/systems/practice.md ---
-## 서바이벌과 같은 우물·조작을 혼자. 방해 막대·폭탄·가시·번개·불덩이 없음, 시간이 지나도 빨라지지 않는다.
+## 서바이벌과 같은 우물·조작을 혼자. 시간이 지나도 빨라지지 않는다. 방해 요소는 시간에 따라 하나씩
+## 차례로 겪어 본다 (2026-12-12 원더 "방해 요소들도 경험을 해보게 하는게 의도야").
 ## 숫자는 Claude 제안값 — tests/test_practice.tscn 이 버티는 시간을 서바이벌 값과 견준다.
 const PRACTICE_GAP := 4.0  # 블록 간격 (초, 고정) — 서바이벌은 2.0 → 0.8
 const PRACTICE_FALL := 0.45  # 한 칸 낙하 (초, 고정) — 서바이벌은 0.26 → 0.12
 const PRACTICE_LAVA := [[0, 3.0], [50, 5.0], [100, 7.0]]  # 용암 [층, px/초] — 서바이벌은 12 → 80
+const PRACTICE_HAZ := ["jam", "bomb", "spike", "bolt", "fire"]  # 나오는 순서 (서바이벌에서 만나는 순서) — 다 돌면 처음부터
+const PRACTICE_HAZ_FIRST := 20.0  # 첫 방해 요소까지 (초)
+const PRACTICE_HAZ_EVERY := 20.0  # 그다음부터 간격 (초) — 100초면 다섯 가지를 다 만난다
 
 
 ## 연습 판 설정 — 나 하나.

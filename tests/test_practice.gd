@@ -2,7 +2,7 @@ extends Node
 ## 연습 모드 회귀 + 난이도 시뮬레이션 (docs/systems/practice.md).
 ##   godot --headless --fixed-fps 60 --path . res://tests/test_practice.tscn -- [--runs=6] [--cap=600] [--skill=0.2] [--shots]
 ## 같은 서투른 AI 하나로 연습 판과 "서바이벌 규칙을 혼자" 를 돌려 버틴 시간을 견준다.
-## 확인: 혼자 · 방해 없음 · 보상/기록/업적 값 그대로 · 결과창 · 다시 도전 · 로비 버튼에서 바로 시작.
+## 확인: 혼자 · 방해 요소가 하나씩 차례로 · 보상/기록/업적 값 그대로 · 결과창 · 다시 도전 · 로비 버튼에서 바로 시작.
 
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const TrophyStore := preload("res://mobile/battle/trophy_store.gd")
@@ -38,6 +38,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	Sfx.live_mute = true
 	await _no_reward_run()
+	await _hazard_order()
 	var easy: Array = []
 	var hard: Array = []
 	for r in runs:
@@ -79,7 +80,7 @@ func _no_reward_run() -> void:
 	var inst: Node = await _open(CoopRules.practice_setup())
 	var b: Node = inst.get_node("Board")
 	_check(inst.practice and b.cats.size() == 1 and b.me == b.player, "혼자 하는 판")
-	_check(not b.bombs and not b.hazards and b.diff_head == 0, "폭탄·방해 요소·앞당김 없음")
+	_check(b.haz_manual and b.diff_head == 0, "방해 요소는 차례표로만 · 앞당김 없음")
 	_check(inst.coop.strip.size.x <= 0.0, "팀 줄 없음")
 	_check(inst._best_floor() >= 0 and not inst._can_suspend(), "저장해 두고 나가기 없음")
 	await _wait(1.0)
@@ -99,7 +100,7 @@ func _no_reward_run() -> void:
 	_check(is_equal_approx(b.spawn_gap(), CoopRules.PRACTICE_GAP) and is_equal_approx(b._fall_interval(),
 			CoopRules.PRACTICE_FALL), "시간이 지나도 블록이 빨라지지 않는다")
 	b.run_time = t
-	_check(b.jam_count == 0 and not ore, "방해 막대·금 블록 없음")
+	_check(not ore, "금 블록 없음")
 	if b.playing:
 		if _shots:
 			inst.settings_panel.open(false)
@@ -113,6 +114,44 @@ func _no_reward_run() -> void:
 		await _shot("result")
 	var after := _state()
 	_check(before == after, "골드·캔·경험치·트로피·카드·기록·업적 값이 그대로 %s" % ["" if before == after else str([before, after])])
+	inst.queue_free()
+	await _wait(0.1)
+
+
+## 방해 요소가 20초부터 20초마다 하나씩, 정한 순서로 나오고 둘이 겹치지 않는다 (맞아도 죽지 않게 해 두고 본다).
+func _hazard_order() -> void:
+	print("[practice] hazards one by one")
+	seed(7)
+	var inst: Node = await _open(CoopRules.practice_setup())
+	EventBus.game_over.disconnect(inst._on_game_over)
+	var b: Node = inst.get_node("Board")
+	b.lava_curve_m = [[0, 0.0], [100, 0.0]]
+	var seen: Array = []
+	var most := 0
+	var n := 0
+	while b.playing and b.jam_t < 150.0:
+		b.me.set("invuln", 1.0)
+		if b.jam_t > 5.0 and b.grid.size() > 60:  # 판이 넘치지 않게 비운다
+			for c: Vector2i in b.grid.keys():
+				if c.y < b.rows - 3 and not b.bomb_fuse.has(c) and str(b.grid[c]) != "K":
+					b.grid.erase(c)
+		await get_tree().physics_frame
+		var h: Node2D = b._haz_node()
+		most = maxi(most, int(not b.bar.is_empty()) + int(not b.bomb_drops.is_empty() or not b.bomb_fuse.is_empty())
+				+ int(h.spike_pending or h._spike_live() > 0) + int(not h.bolts.is_empty()) + int(not h.fires.is_empty()))
+		if b.practice_n > n:
+			n = b.practice_n
+			seen.append([CoopRules.PRACTICE_HAZ[(n - 1) % 5], snappedf(b.jam_t, 0.1)])
+			if _shots:
+				for k in 5:
+					await _wait(1.5 if seen[-1][0] == "spike" else 0.6)
+					await _shot("haz_%d_%s_%d" % [n, seen[-1][0], k])
+	var kinds := seen.map(func(e: Array) -> String: return e[0])
+	print("   ", seen, " end ", snappedf(b.jam_t, 0.1), " ", b.down_why)
+	_check(kinds.slice(0, 6) == ["jam", "bomb", "spike", "bolt", "fire", "jam"], "막대 → 폭탄 → 가시 → 번개 → 불덩이 → 다시 막대")
+	_check(not seen.is_empty() and absf(float(seen[0][1]) - 20.0) < 0.5, "첫 방해 요소는 20초")
+	_check(most == 1, "한 번에 한 가지만 (최대 %d)" % most)
+	b.playing = false
 	inst.queue_free()
 	await _wait(0.1)
 
@@ -132,7 +171,7 @@ func _life(easy: bool, r: int) -> float:
 	var life: float = b.run_time
 	if _shots:
 		await _shot("life_%s_%d" % ["easy" if easy else "hard", r])
-	print("   %s run %d: %.0fs floor %d %s%s" % ["practice" if easy else "survival", r, life, b.best_height, b.down_why,
+	print("   %s run %d: %.0fs floor %d haz %d %s%s" % ["practice" if easy else "survival", r, life, b.best_height, b.practice_n, b.down_why,
 			" topout" if b.topped_out else ""])
 	b.playing = false
 	inst.queue_free()
