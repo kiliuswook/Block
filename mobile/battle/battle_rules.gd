@@ -74,13 +74,13 @@ const RANK_DELTA := [0, 30, 10, -10, -25]  # 1~4위 기본 증감
 const ADJ_DIV := 25.0  # 보정 = (상대 평균 − 내 점수) ÷ 25
 const ADJ_MAX := 10
 const AI_SHARE := 0.5  # AI 상대 몫은 절반
-## 등급: [번역 키, 시작 점수, 메달 색]
+## 등급: [번역 키, 시작 점수, 색] — 평민 · 중수 · 고수 · 초인 · 신 (2026-12-12 원더)
 const TIERS: Array = [
-	["BATTLE_TIER_1", 0, Color("c98a55")],
-	["BATTLE_TIER_2", 1200, Color("cfd8e3")],
-	["BATTLE_TIER_3", 1600, Color("f5b400")],
-	["BATTLE_TIER_4", 2000, Color("5cc4ea")],
-	["BATTLE_TIER_5", 2400, Color("9b5de5")],
+	["BATTLE_TIER_1", 0, Color("b98a5a")],
+	["BATTLE_TIER_2", 1200, Color("4fb83a")],
+	["BATTLE_TIER_3", 1600, Color("e0483e")],
+	["BATTLE_TIER_4", 2000, Color("2f8bf0")],
+	["BATTLE_TIER_5", 2400, Color("f5b400")],
 ]
 
 ## 매칭 (실매칭이 붙으면 쓰는 값 — 지금은 연출만)
@@ -158,7 +158,7 @@ static func tier_color(trophy: int) -> Color:
 	return TIERS[tier_index(trophy)][2]
 
 
-## 등급 그림 파일 이름 (A안 트로피 컵, 원더 확정 2026-12-05 — shared/assets/ui/tier_1~5.png, UiKit.tex 로 읽는다).
+## 등급 그림 파일 이름 (냥이의 성장, 2026-12-12 — shared/assets/ui/tier_1~5.png, UiKit.tex 로 읽는다).
 static func tier_image(index: int) -> String:
 	return "tier_%d.png" % (clampi(index, 0, TIERS.size() - 1) + 1)
 
@@ -171,7 +171,7 @@ static func tier_span(trophy: int) -> Array:
 
 
 ## 트로피 증감. rank 1~4, opp = 상대들의 [트로피, AI인가] 목록.
-## 기본 + 보정(상대 평균 − 내 점수)/25 (±10) → AI 상대 몫은 절반 → 브론즈 감점 절반 → 0 아래 없음.
+## 기본 + 보정(상대 평균 − 내 점수)/25 (±10) → AI 상대 몫은 절반 → 평민 감점 절반 → 0 아래 없음.
 static func trophy_delta(mine: int, rank: int, opp: Array) -> int:
 	var base := int(RANK_DELTA[clampi(rank, 1, 4)])
 	var sum := 0.0

@@ -337,10 +337,10 @@ func _draw_trophy() -> void:
 	var c := Vector2(140.0, card.get_center().y)
 	_medal(c, 82.0, Rules.tier_index(t))
 	var x := 260.0
-	UiKit.text(self, tr(Rules.tier_key(t)), Vector2(x, card.position.y + 66.0), 40,
+	UiKit.text(self, tr(Rules.tier_key(t)), Vector2(x, card.position.y + 58.0), 40,
 			Rules.tier_color(t).darkened(0.4), true, 0, 400.0)
 	UiKit.text(self, tr("BATTLE_TROPHY_N").format({"n": UiKit.commas(t)}),
-			Vector2(x, card.position.y + 138.0), 64, UiKit.TEXT, true, 0, W - x - 40.0)
+			Vector2(x, card.position.y + 142.0), 64, UiKit.TEXT, true, 0, W - x - 40.0)
 	var span := Rules.tier_span(t)
 	var bar := Rect2(x, card.position.y + 164.0, W - x - 50.0, 26.0)
 	var k := 1.0
@@ -348,14 +348,14 @@ func _draw_trophy() -> void:
 	if int(span[1]) > 0:
 		k = clampf(float(t - int(span[0])) / float(int(span[1]) - int(span[0])), 0.0, 1.0)
 		note = tr("BATTLE_TIER_NEXT").format({"n": int(span[1]) - t})
-	UiKit.progress_bar(self, bar, k, Rules.tier_color(t))
+	UiKit.progress_bar(self, bar, k, UiKit.GREEN)  # 채움 그림이 초록이라 등급 색으로 물들이면 탁해진다
 	UiKit.text(self, note, Vector2(x, card.position.y + 222.0), 26, UiKit.MUTED, true, 0, 330.0)
 	if BATTLE_ON:  # 대전을 끈 동안은 '대전·협동이 함께 써요' 를 띄우지 않는다
 		UiKit.text(self, tr("MULTI_TROPHY_SHARED"), Vector2(W - 50.0, card.position.y + 222.0), 22, UiKit.MUTED,
 				true, 2, 300.0)
 
 
-## 등급 그림(A안 트로피 컵, 2026-12-05) — 반지름 r 원 자리를 채운다. 그림이 없으면 예전 코드 메달.
+## 등급 그림(냥이의 성장, 2026-12-12) — 반지름 r 원 자리를 채운다. 그림이 없으면 예전 코드 메달.
 func _medal(c: Vector2, r: float, index: int) -> void:
 	var tex := UiKit.tex(Rules.tier_image(index))
 	if tex != null:

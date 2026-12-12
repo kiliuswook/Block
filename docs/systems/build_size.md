@@ -53,7 +53,6 @@ python tools/image_budget.py --check     # 그림 .import 가 용량 규칙대�
 | 큰 그림 압축 | 원본 파일 **50 KB 이상**이면 손실 WebP, 품질 **0.9** (`compress/mode=1`, `compress/lossy_quality=0.9`) | 2배 확대로 나란히 봐도 차이가 안 보였다(냥이·뽑기 기계·물감 병·배경, 2026-12-07) |
 | 작은 그림 | 무손실 그대로 | 줄어드는 양이 적다 |
 | 대상 | `shared/assets`·`mobile/assets`·`mobile/ui`·`mobile/battle`·`core` 의 png·jpg·webp | 앱 아이콘(`mobile/icons`)·`addons/`(원더휠 로고는 밉맵을 실제로 쓴다)는 뺀다 |
-| 보류 | `shared/assets/ui/tier_1~5.png` | 다른 작업이 `.import` 를 고치는 중이라 손대지 않았다. 정리되면 스크립트의 `HOLD` 에서 지운다 |
 
 - `.import` 설정은 플랫폼마다 나눌 수 없어 PC 빌드에도 같이 적용된다(PC 는 2026-12-01 배포본에 멈춰 있어 다시 내보낼 때만 영향).
 - 화질이 문제 되는 그림이 생기면 스크립트에 예외 목록을 만들고 여기 적는다.
@@ -77,7 +76,7 @@ python tools/image_budget.py --check     # 그림 .import 가 용량 규칙대�
 ### 3.1 줄여 온 기록
 
 - 1차(2026-12-07): **밉맵 끔** — `shared/assets/cats/**`(냥이 완성 렌더·회색·파츠)와 `shared/assets/ui/`(캡슐·물감 병·로고 조각·뽑기 기계) 753장의 `.import` 를 `mipmaps/generate=false` 로. 2D 기본 텍스처 필터(선형)는 밉맵을 읽지 않아 켜 둔 밉맵은 용량만 차지했다. 끄기 전후로 `tests/char_select_shots.tscn` 을 찍어 비교했고, 가로 화면의 냥이 그림은 픽셀까지 같았다(움직이는 배경 무늬만 다름).
-   - 남겨 둔 것: `shared/assets/ui/tier_1~5.png`(대전 등급), `addons/wonderwheel_splash/textures/*`(원더휠 로고는 `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS` 로 실제로 밉맵을 쓴다).
+   - 남겨 둔 것: `addons/wonderwheel_splash/textures/*`(원더휠 로고는 `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS` 로 실제로 밉맵을 쓴다).
    - 지금은 `tools/image_budget.py` 가 이 규칙을 맞춘다(2.2절).
 - 1차: **게임이 읽지 않는 폴더를 빌드에서 뺌**(2.3절) — 모바일 프리셋(`WebMobile`·`Mobile`·`PlayStore`·`iOS`)의 `exclude_filter` 에 `리소스/*`(컨셉 시트·UI 시안 원본, 약 8.3 MB), `docs/*` 추가. 안드로이드·iOS 는 광고 플러그인의 예제·문서도 뺀다: `addons/admob/assets/*`, `addons/admob/gdscript/sample/*`, `addons/admob/csharp/*`, `addons/admob/docs/*`, `addons/admob/skills/*`(약 4 MB, 예제 음악·중국어 글꼴 포함. 광고 모의 화면은 에디터에서만 쓴다).
    - 코드가 `res://리소스/…` 나 `res://docs/…` 를 읽게 되면 이 필터를 먼저 고쳐야 한다.

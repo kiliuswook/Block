@@ -428,11 +428,11 @@ BATTLE_INFO_PLAYERS,4 players at once,4명이 동시에 대전,[4 þłàÿéřş
 BATTLE_INFO_PLAYERS_DESC,"Same blocks, same well. Last cat standing wins!","같은 블록, 같은 우물! 끝까지 남으면 1등!","[Şàɱé ƀłôçķş, şàɱé ŵéłł. Łàşţ çàţ şţàńðïńğ ŵïńş! —————————————————————————————————————]"
 BATTLE_INFO_TROPHY,Trophies and tiers,트로피 점수와 등급,[Ţřôþĥïéş àńð ţïéřş ——————————————]
 BATTLE_INFO_TROPHY_DESC,Battle and survival share trophies and one ranking. Weekly prizes by tier and for the top 50!,대전·서바이벌이 트로피와 순위를 함께 써요. 주 끝에 등급·랭킹 50위까지 보상!,[Ɓàţţłé àńð şüřṽïṽàł şĥàřé ţřôþĥïéş àńð ôńé řàńķïńğ. Ŵééķłÿ þřïżéş ƀÿ ţïéř àńð ƒôř ţĥé ţôþ 50! ——————————————————————————————————————————————————————————————————————————]
-BATTLE_TIER_1,Bronze,브론즈,[Ɓřôńżé ————]
-BATTLE_TIER_2,Silver,실버,[Şïłṽéř ————]
-BATTLE_TIER_3,Gold,골드,[Ğôłð ———]
-BATTLE_TIER_4,Diamond,다이아,[Ðïàɱôńð —————]
-BATTLE_TIER_5,Champion,챔피언,[Çĥàɱþïôń ——————]
+BATTLE_TIER_1,Commoner,평민,[Çôɱɱôńéř ——————]
+BATTLE_TIER_2,Adept,중수,[Åðéþţ ————]
+BATTLE_TIER_3,Master,고수,[Ṁàşţéř ————]
+BATTLE_TIER_4,Superhuman,초인,[Şüþéřĥüɱàń ————————]
+BATTLE_TIER_5,God,신,[Ğôð ——]
 BATTLE_INFO_ATTACK,Climb to drop a bar,층을 오르면 방해 막대,[Çłïɱƀ ţô ðřôþ à ƀàř ———————————————]
 BATTLE_INFO_ATTACK_DESC,"Every 5 floors, a full-width bar falls on every rival! Hide under a block or smash it with your skill.",5층을 오를 때마다 다른 모두에게 가로 한 줄 막대가 떨어져요! 블록 밑에 숨거나 스킬로 부수세요.,"[Éṽéřÿ 5 ƒłôôřş, à ƒüłł-ŵïðţĥ ƀàř ƒàłłş ôń éṽéřÿ řïṽàł! Ĥïðé üńðéř à ƀłôçķ ôř şɱàşĥ ïţ ŵïţĥ ÿôüř şķïłł. —————————————————————————————————————————————————————————————————————————————————]"
 BATTLE_START,Start battle,대전 시작,[Şţàřţ ƀàţţłé —————————]
@@ -524,8 +524,8 @@ BATTLE_CARDS_CAP,Weekly card limit reached,이번 주 판 카드를 다 받았�
 BATTLE_CARDS_MAXED,"Top stage, no cards",최고 단계라 카드가 없어요,"[Ţôþ şţàğé, ńô çàřðş ———————————————]"
 BATTLE_CARDS_JOIN,Joined the crew!,합류!,[Ĵôïńéð ţĥé çřéŵ! ————————————]
 BATTLE_CARDS_STAGE,Stage {grade}!,{grade}단계 달성!,[Şţàğé {grade}! ———————————]
-BATTLE_WEEK_PRIZE,Last week's {tier} reward: {n} {name} cards,지난주 {tier} 보상: {name} 카드 {n}장,[Łàşţ ŵééķ'ş {tier} řéŵàřð: {n} {name} çàřðş ——————————————————————————————————]
-BATTLE_WEEK_PRIZE_MAXED,Last week's {tier} reward: {name} is already at top stage,지난주 {tier} 보상: {name} 냥이가 최고 단계라 카드가 없어요,[Łàşţ ŵééķ'ş {tier} řéŵàřð: {name} ïş àłřéàðÿ àţ ţôþ şţàğé —————————————————————————————————————————————]
+BATTLE_WEEK_PRIZE,Last week's {tier} reward: {n} {name} cards,지난주 {tier} 등급 보상: {name} 카드 {n}장,[Łàşţ ŵééķ'ş {tier} řéŵàřð: {n} {name} çàřðş ——————————————————————————————————]
+BATTLE_WEEK_PRIZE_MAXED,Last week's {tier} reward: {name} is already at top stage,지난주 {tier} 등급 보상: {name} 냥이가 최고 단계라 카드가 없어요,[Łàşţ ŵééķ'ş {tier} řéŵàřð: {name} ïş àłřéàðÿ àţ ţôþ şţàğé —————————————————————————————————————————————]
 BATTLE_RANK_PRIZE,"Last week's battle rank #{rank}: {n} {name} cards, {cans} cans",지난주 대전 랭킹 {rank}위: {name} 카드 {n}장 · 캔 {cans}개,"[Łàşţ ŵééķ'ş ƀàţţłé řàńķ #{rank}: {n} {name} çàřðş, {cans} çàńş —————————————————————————————————————————————————]"
 BATTLE_RW_BTN,Rewards,보상 정보,[Řéŵàřðş —————]
 BATTLE_RW_TITLE,Multi Rewards,멀티 보상,[Ṁüłţï Řéŵàřðş ——————————]

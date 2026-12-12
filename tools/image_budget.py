@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCAN = ["shared/assets", "mobile/assets", "mobile/ui", "mobile/battle", "core"]
 SKIP = ["mobile/icons/", "addons/"]
 # 다른 작업이 고치는 중이라 건드리지 않는 파일(정리되면 지운다)
-HOLD: list[str] = [f"shared/assets/ui/tier_{n}.png" for n in range(1, 6)]
+HOLD: list[str] = []
 EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 BIG_BYTES = 50_000
 QUALITY = 0.9

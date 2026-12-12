@@ -158,7 +158,7 @@ func _test_rewards() -> void:
 	# 주 끝 등급 보상: 이 주 판 수 24 (≥10) → 다음 주 첫 roll 에 지난주 냥이로
 	var games := Reward.week_games(w)
 	_check(games >= Reward.TIER_MIN_GAMES, "settle: 이 주 판 수 %d" % games)
-	Store.debug_set(1650)  # 골드 등급
+	Store.debug_set(1650)  # 고수 등급
 	var before := GameState.cat_copies(cat)
 	var p := Reward.roll_week(w + 1)
 	_check(not p.is_empty() and str(p.cat) == cat and int(p.n) == 20 and int(p.tier) == 2,

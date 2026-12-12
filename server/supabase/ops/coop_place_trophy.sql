@@ -10,6 +10,6 @@ returns int language sql immutable as $$
 		array[coalesce(mine, 1000), coalesce(mine, 1000), coalesce(mine, 1000)], array[true, true, true]);
 $$;
 
--- 확인: 1000 트로피 1위 +15 · 4위 -6(브론즈 절반) · 1600 2위 +5
+-- 확인: 1000 트로피 1위 +15 · 4위 -6(평민 절반) · 1600 2위 +5
 select public.coop_delta(1000, 0, 1) as d_1000_p1, public.coop_delta(1000, 0, 4) as d_1000_p4,
 	public.coop_delta(1600, 0, 2) as d_1600_p2, public.coop_delta(1600, 0, 4) as d_1600_p4;

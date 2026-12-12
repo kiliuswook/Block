@@ -47,7 +47,7 @@ func _rules() -> void:
 	print("[coop] rules")
 	# 협동 트로피 = 판 순위별, 대전과 같은 식 (AI 동료 셋 — 서버 coop_delta 와 같은 값, ops/coop_place_trophy.sql 확인 쿼리)
 	_check(CoopRules.trophy_delta(1000, 1) == 15, "1000 · 1위 = +15")
-	_check(CoopRules.trophy_delta(1000, 4) == -6, "1000 · 4위 = -6 (브론즈 절반)")
+	_check(CoopRules.trophy_delta(1000, 4) == -6, "1000 · 4위 = -6 (평민 절반)")
 	_check(CoopRules.trophy_delta(1600, 2) == 5, "1600 · 2위 = +5")
 	_check(CoopRules.trophy_delta(1600, 4) == -13, "1600 · 4위 = -13")
 	_check(CoopRules.trophy_delta(3, 4) >= -3, "0 아래로 안 내려감")

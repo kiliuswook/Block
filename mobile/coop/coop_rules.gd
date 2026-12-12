@@ -40,7 +40,7 @@ const SAVE_PATH := "user://coop.cfg"
 
 ## 트로피 — 대전과 같은 트로피, 순위도 하나 (2026-12-09 원더 "협동모드에서도 트로피 점수 개념으로 … 순위별 트로피
 ## 보상"). 판 순위(탈락 순서)로 대전과 같은 식을 쓴다: BattleRules.trophy_delta(mine, place, opp) — 1~4위
-## 기본 [+30, +10, −10, −25] + 보정, AI 동료 몫 절반, 브론즈 감점 절반. 서버 coop_delta() 와 같아야 한다
+## 기본 [+30, +10, −10, −25] + 보정, AI 동료 몫 절반, 평민 감점 절반. 서버 coop_delta() 와 같아야 한다
 ## (server/supabase/ops/multi_rank.sql — 1단계 동료는 모두 AI 라 서버는 opp = 내 트로피 AI 셋으로 계산).
 const BattleRules := preload("res://mobile/battle/battle_rules.gd")
 

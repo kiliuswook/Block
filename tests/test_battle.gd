@@ -88,7 +88,7 @@ func _test_trophy() -> void:
 	# AI 셋 = 절반
 	var ai := [[1200, true], [1200, true], [1200, true]]
 	_check("trophy: all AI halves (1st +15)", Rules.trophy_delta(1200, 1, ai) == 15)
-	# 브론즈는 잃는 것만 절반
+	# 평민은 잃는 것만 절반
 	var br := [[1000, false], [1000, false], [1000, false]]
 	_check("trophy: bronze loss halved (4th -13)", Rules.trophy_delta(1000, 4, br) == -13)
 	_check("trophy: bronze win not halved (1st +30)", Rules.trophy_delta(1000, 1, br) == 30)
