@@ -76,11 +76,13 @@ func _open_after_ice() -> void:
 		got.done = true
 	fetch.call()
 	var t := 0.0
-	while not got.done and t < ICE_WAIT:
+	while not got.done and t < ICE_WAIT and mp != null:
 		await get_tree().process_frame
 		t += get_process_delta_time()
 	ice_servers = got.list if got.done else []
 	_opening = false
+	if mp == null:
+		return  # 기다리는 사이 판을 떠났다
 	_open_conns()
 
 
@@ -120,13 +122,18 @@ func _on_ice(media: String, index: int, name: String, s: int) -> void:
 func _process(delta: float) -> void:
 	if mp == null:
 		return
-	mp.poll()
-	while mp.get_available_packet_count() > 0:
-		var from := mp.get_packet_peer() - 1
-		var pkt := mp.get_packet()
+	# 받은 메시지·끊김을 처리하는 쪽이 그 자리에서 판을 떠나 close() 를 부를 수 있다(mp = null). 출시용 엔진은
+	# 빈 객체를 부르면 오류 대신 앱이 죽는다 — 메시지마다 아직 같은 연결인지 본다 (2026-12-12 판 끝 크래시).
+	var cur := mp
+	cur.poll()
+	while mp == cur and cur.get_available_packet_count() > 0:
+		var from := cur.get_packet_peer() - 1
+		var pkt := cur.get_packet()
 		var v: Variant = bytes_to_var(pkt)
 		if v is Dictionary and not kicked.has(from):
 			received.emit(from, v)
+	if mp == null:
+		return
 	if _since_all >= 0.0:
 		_since_all += delta
 	if signaler == null or _opening or (_since_all > POLL_AFTER):
@@ -140,6 +147,8 @@ func _process(delta: float) -> void:
 func _pull() -> void:
 	var msgs: Array = await signaler.poll()
 	for m: Array in msgs:
+		if mp == null:
+			return  # 기다리는 사이 · 앞 메시지("bye")를 처리하다 판을 떠났다
 		_apply(int(m[0]), str(m[1]), str(m[2]))
 
 
@@ -171,7 +180,7 @@ func _apply(s: int, kind: String, payload: String) -> void:
 
 
 func _check_all() -> void:
-	if _opening:
+	if _opening or mp == null:
 		return
 	for s: int in conns:
 		if mp.has_peer(s + 1) and (mp.get_peer(s + 1) as Dictionary).get("connected", false):
@@ -249,12 +258,28 @@ func up_count() -> int:
 	return n
 
 
-## 판을 떠난다 — 남은 사람에게 알리고 닫는다.
+## 판을 떠난다 — 남은 사람에게 알리고 닫는다. 받은 메시지를 처리하는 도중에도 불린다 — 진짜로 닫는 일은
+## 그 처리가 끝난 뒤로 미룬다(엔진이 사람 목록을 도는 중에 닫으면 안 된다).
 func close() -> void:
+	if mp == null:
+		return
 	if signaler != null:
 		for s: int in conns:
 			if not lost.has(s):
 				signaler.send(s, "bye", "")
-	if mp != null:
-		mp.close()
+	_shut.call_deferred(mp, conns.values())
 	mp = null
+
+
+static func _shut(p: WebRTCMultiplayerPeer, cs: Array) -> void:
+	p.close()
+	for c: WebRTCPeerConnection in cs:
+		c.close()
+
+
+## 씬이 사라질 때 열린 채로 남지 않게 (앱 종료 · 로비로).
+func _exit_tree() -> void:
+	if mp != null:
+		var p := mp
+		mp = null
+		_shut(p, conns.values())

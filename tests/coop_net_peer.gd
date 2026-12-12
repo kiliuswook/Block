@@ -4,7 +4,8 @@ extends Node
 ## 한 프로세스 = 한 사람. 진짜 협동 판(coop_main.tscn)을 띄우고 내 냥이는 AI 손으로 움직인다.
 ## 판 모습(격자 해시)을 판 시간마다 적어 --out 에 JSON 으로 남긴다 — tools/coop_net_test.py 가 방장과 견준다.
 ##   godot --headless --path . res://tests/coop_net_peer.tscn -- --seat=0 --humans=2 --dir=<빈 폴더>
-##       --seed=4242 --out=<파일> [--quit-at=20] [--time=45]
+##       --seed=4242 --out=<파일> [--quit-at=20] [--time=45] [--after=lobby:3]
+## --after = 판이 끝난 뒤 하는 일(2026-12-12 판 끝 크래시 시험): stay|lobby|again|see(탈락하면 [결과 보기]) : 끝난 뒤 초.
 ## class_name 없음.
 
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
@@ -20,6 +21,12 @@ var quit_at := -1.0
 var run_for := 45.0
 var pause_at := -1.0  # --pause=8:7 — 8초에 앱이 뒤로 간 것처럼 7초 동안 프로세스를 통째로 멈춘다 (2026-12-11)
 var pause_for := 0.0
+var after := ""  # 판 끝 뒤 하는 일 ("" = 바로 끈다)
+var after_s := 3.0
+var down_seat := -1  # --down=2:5 — 방장이 판 시간 5초에 2번 냥이를 탈락시킨다 (오래 관전하는 사람 시험, 2026-12-12)
+var down_at := 0.0
+var _ended := -1.0
+var _acted := false
 var shots: Array = []  # 이 초들에 화면을 찍는다 (--shot=8,14 — 창을 띄운 시험만)
 var _t := 0.0
 var _w := 0.0
@@ -48,6 +55,12 @@ func _ready() -> void:
 		elif a.begins_with("--pause="):
 			pause_at = v.get_slice(":", 0).to_float()
 			pause_for = v.get_slice(":", 1).to_float()
+		elif a.begins_with("--down="):
+			down_seat = v.get_slice(":", 0).to_int()
+			down_at = v.get_slice(":", 1).to_float()
+		elif a.begins_with("--after="):
+			after = v.get_slice(":", 0)
+			after_s = v.get_slice(":", 1).to_float()
 		elif a.begins_with("--shot="):
 			for x in v.split(","):
 				shots.append(x.to_float())
@@ -85,12 +98,18 @@ func _open() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _ended >= 0.0:
+		_tick_after(delta)
+		return
 	if _main == null or not is_instance_valid(_main):
 		return
 	var b: Node = _main.board
 	var o: Node = _main.online
 	if o == null:
 		return
+	if down_seat >= 0 and o.started and b.playing and o.is_host() and b.run_time >= down_at:
+		b._kill_cat(b.cats[down_seat], true)
+		down_seat = -1
 	var rt := int(round(b.run_time * 1000.0))
 	if rt != _last_rt and o.started:
 		_last_rt = rt
@@ -113,8 +132,36 @@ func _process(delta: float) -> void:
 	if _w >= 1.0:
 		_w = 0.0
 		_write("run")
+	if after == "see" and o.started and _main.can_see_result():
+		_write("done")
+		_ended = 0.0
+		_acted = true
+		print("[peer %d] see result" % seat)
+		_main.see_btn.pressed.emit()
+		return
+	if after != "" and o.started and not b.playing:
+		_write("done")
+		_ended = 0.0
+		print("[peer %d] match over" % seat)
+		return
 	if _t >= run_for or (o.started and not b.playing and _t > 8.0):
 		_write("done")
+		get_tree().quit()
+
+
+## 판이 끝난 뒤: 결과창을 두고 보다가 단추를 누르고, 로비에서 조금 더 돈 뒤 끈다.
+func _tick_after(delta: float) -> void:
+	_ended += delta
+	if not _acted and _ended >= after_s:
+		_acted = true
+		print("[peer %d] after: %s" % [seat, after])
+		match after:
+			"lobby":
+				_main._to_title()
+			"again":
+				_main._restart()
+	if _ended >= after_s + 8.0:
+		print("[peer %d] clean exit" % seat)
 		get_tree().quit()
 
 

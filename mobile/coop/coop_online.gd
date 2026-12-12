@@ -31,6 +31,7 @@ const GO_WAIT := 16.0  # 방장의 "go" 를 이만큼 못 받으면 방장을 �
 const LOST_AFTER := 10.0  # 이만큼 아무 메시지도 없으면 나간 것으로 친다
 const HI_STEP := 1.0  # 판 규칙 버전 인사("hi") 간격 (시작 전)
 const CAT_STEP := 0.05  # 내 냥이 자리 보내기 간격 (초)
+const ALIVE_STEP := 1.0  # 탈락해 관전하는 동안 '아직 있다'("bk") 보내기 간격 — LOST_AFTER 보다 훨씬 짧게
 const LAVA_EASE := 10.0  # 받은 용암 높이로 부드럽게 따라가는 빠르기
 const WF_WAIT := 1.0  # 무기 부탁의 답을 기다리는 최대 시간 (그동안 다시 못 쓴다)
 ## 네트워크 문제 대응 (2026-12-11 원더 "멀티 플레이 네트워크 이슈상황 대응", coop.md 6.5절) — ⚠ 제안값
@@ -52,6 +53,7 @@ var _gone := {}  # 자리 -> true (나간 사람 — AI 가 맡았다)
 var _ver := {}  # 자리 -> 받은 판 규칙 버전
 var _hi_t := 0.0
 var _cat_t := 0.0
+var _alive_t := 0.0
 var _full_next := true  # 다음 "st" 는 격자 전체 (받는 쪽이 비우고 넣는다)
 var _lava_to := NAN
 var _wf_wait := 0.0
@@ -162,6 +164,13 @@ func _process(delta: float) -> void:
 	if _cat_t >= CAT_STEP and me != null and me.alive:
 		_cat_t = 0.0
 		_send({"k": "s", "n": int(me.get("life")), "c": me.call("net_state")}, false)
+	# 쓰러진 냥이는 자리를 보내지 않는다 — 소식이 끊긴 사람으로 쳐서(LOST_AFTER) AI 로 바꾸고 판에서 내보내지 않게
+	# 관전 중에도 알린다 (2026-12-12: 사람 3명 판에서 먼저 탈락한 사람이 10초 뒤 쫓겨나며 앱이 죽던 원인).
+	# "bk" 는 예전 빌드도 받는 메시지라 판 규칙 버전(PROTO)은 그대로다.
+	_alive_t += delta
+	if _alive_t >= ALIVE_STEP and me != null and not me.alive:
+		_alive_t = 0.0
+		_send({"k": "bk"})
 	if is_host():
 		_stream()
 	else:
@@ -336,8 +345,8 @@ func _notification(what: int) -> void:
 func leave() -> void:
 	if _left:
 		return
+	_send({"k": "quit"})  # _left 보다 먼저 — _send 는 떠난 뒤에는 보내지 않는다
 	_left = true
-	_send({"k": "quit"})
 	if net != null:
 		net.close()
 

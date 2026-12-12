@@ -20,6 +20,9 @@ ap.add_argument("--kill", default="", help="자리:초 — 그 사람이 그 초
 ap.add_argument("--pause", default="", help="자리:초:길이 — 그 사람 앱이 그 초에 그 길이만큼 뒤로 간다 (2026-12-11)")
 ap.add_argument("--window", action="store_true", help="창을 띄운다 (기본은 headless)")
 ap.add_argument("--shot", default="", help="창 시험: 이 초들에 화면을 찍는다 (예: 6,12)")
+ap.add_argument("--down", default="", help="자리:초 — 방장이 판 시간 그 초에 그 냥이를 탈락시킨다 (10초 넘게 관전하는 사람 시험, 2026-12-12)")
+ap.add_argument("--after", default="", help="판 끝 뒤 사람마다 하는 일, 쉼표로: lobby:1,stay:6,again:3,see:5 (2026-12-12 판 끝 크래시 시험)")
+ap.add_argument("--godot", default=GODOT, help="다른 실행 파일 — 릴리스 템플릿으로 돌려 볼 때")
 a = ap.parse_args()
 
 kills = {}
@@ -36,7 +39,7 @@ procs = []
 for s in range(a.humans):
     appdata = os.path.join(work, "appdata%d" % s)
     os.makedirs(appdata)
-    args = [GODOT] + ([] if a.window else ["--headless"]) + ["--path", DEV,
+    args = [a.godot] + ([] if a.window else ["--headless"]) + ["--path", DEV,
             "res://tests/coop_net_peer.tscn", "--", "--mobile",
             "--seat=%d" % s, "--humans=%d" % a.humans, "--dir=" + sig.replace("\\", "/"),
             "--seed=%d" % a.seed, "--time=%g" % a.time, "--net-log",
@@ -45,6 +48,11 @@ for s in range(a.humans):
         args.append("--shot=" + a.shot)
     if a.pause and int(a.pause.split(":")[0]) == s:
         args.append("--pause=" + ":".join(a.pause.split(":")[1:]))
+    if a.down:
+        args.append("--down=" + a.down)
+    af = a.after.split(",") if a.after else []
+    if s < len(af):
+        args.append("--after=" + af[s])
     if s in kills:
         args.append("--quit-at=%g" % kills[s])
     env = dict(os.environ, APPDATA=appdata)
@@ -111,3 +119,7 @@ if host0:
         tot = max(same + diff, 1)
         print("seat %d grid vs host: same %d / %d (%.0f%%), no host sample %d" % (s, same, same + diff, 100.0 * same / tot, miss))
 print("logs:", work)
+for s, (p, _) in enumerate(procs):
+    text = open(os.path.join(work, "peer%d.log" % s), encoding="utf-8", errors="replace").read()
+    errs = [l for l in text.splitlines() if "SCRIPT ERROR" in l or l.startswith("ERROR")]
+    print("seat %d: exit=%s errors=%d %s" % (s, p.returncode, len(errs), sorted(set(errs))[:8]))
