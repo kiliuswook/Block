@@ -2,12 +2,12 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-11 (**가시 블록이 일반 블록 순서 안에서 나오고 NEXT 에도 가시로 보임**, ① · 협동 규칙 버전 6 · 가시 블록이 1칸이 아니라 실제 블록 모양 4칸 덩어리, ① · 협동 규칙 버전 5) · 2026-12-10 (대전·협동은 시작 층·간격을 층수 + 판 난이도 앞당김으로 읽는다 — [match_difficulty.md](match_difficulty.md) · 가시 칸 값 "S"→"K": 놓은 S 블록이 가시로 바뀌던 버그 고침 · 가시 블록은 예고부터 가시 모습으로 매달렸다 그 자리에서 떨어짐, ① 2번) · 2026-12-09 |
+| 최종 수정일 | 2026-12-12 (대전 판 `battle_board._merge_piece()` 도 가시 인자를 받음 — 어긋나 대전 판이 열리지 않던 오류 고침) · 2026-12-11 (**가시 블록이 일반 블록 순서 안에서 나오고 NEXT 에도 가시로 보임**, ① · 협동 규칙 버전 6 · 가시 블록이 1칸이 아니라 실제 블록 모양 4칸 덩어리, ① · 협동 규칙 버전 5) · 2026-12-10 (대전·협동은 시작 층·간격을 층수 + 판 난이도 앞당김으로 읽는다 — [match_difficulty.md](match_difficulty.md) · 가시 칸 값 "S"→"K": 놓은 S 블록이 가시로 바뀌던 버그 고침 · 가시 블록은 예고부터 가시 모습으로 매달렸다 그 자리에서 떨어짐, ① 2번) · 2026-12-09 |
 | 게임 버전 | 0.1.0 |
 | 적용 | 모바일 판만 — **4인 대전**(`battle_board.hazards = true`)·**협동**(`coop_main._rules_now()` 의 `hazards`). 스테이지·혼자 무한·스팀·웹 PC 는 없음(`EscapeBoard.hazards` 기본값 거짓) |
 | 요청 | 원더 2026-12-09: "폭탄 블록같은 방해요소가 2-3개 가지 추가로 기획 후 적용해줘. 폭탄 블록의 생성 시간은 지금보다 더 짧게, 폭탄이 터지면 즉시 사망처리." |
 | 코드 | `core/scripts/hazards.gd`(판의 자식 노드 `Hazards`, 판 좌표에 그린다) · 판 쪽 연결 `escape_board.gd` 의 `hazards`·`haz`·`_haz_node()`·`hazard_targets()`·`hazard_kill()` · 대전 `battle_board.hazard_kill()`(탈락 까닭) · 협동 `coop_board.hazard_targets()`/`hazard_kill()`(냥이 여럿) · 대전 AI `ai_player._haz_step()`·`_haz_hit()` |
-| 점검 | `res://tests/hazard_shots.tscn` → `ALL TESTS PASSED`(17개 — NEXT 가 가시·제 차례에 나옴·다음 블록은 보통·4칸 모두 가시 칸 포함) + `.tmp_shots/hazards/*.png` |
+| 점검 | `res://tests/hazard_shots.tscn` → `ALL TESTS PASSED`(17개 — NEXT 가 가시·제 차례에 나옴·다음 블록은 보통·4칸 모두 가시 칸 포함) + `.tmp_shots/hazards/*.png` · 대전 판은 `res://tests/test_battle.tscn` 의 "spike piece" 줄(가시 블록이 앉으면 4칸 모두 가시, 2026-12-12) |
 
 폭탄([endless_bomb.md](endless_bomb.md))과 같은 결의 방해 요소를 셋 더 넣었다. 셋 다 **판 안에서 저절로 나와 냥이를 노리고, 예고가 있고, 맞으면 즉사**한다. 다른 사람이 보내는 대전 방해 막대([battle.md](battle.md) 2절)와는 별개다. 방향이 서로 다르게 골랐다 — 폭탄은 범위(3×3), 가시는 발판(밟으면 안 되는 칸), 번개는 세로 한 열, 불덩이는 가로 한 줄.
 

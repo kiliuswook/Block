@@ -23,6 +23,14 @@ var _fails := 0
 
 func _ready() -> void:
 	await get_tree().process_frame
+	# 판 스크립트가 파싱 오류로 안 열리면 아래 판 시험이 중간에 끊겨 검사 없이 지나간다 — 여기서 실패로 끝낸다
+	# (2026-12-12: _merge_piece 시그니처가 어긋났는데 PASSED 로 끝났다)
+	var board_gd := load("res://mobile/battle/battle_board.gd") as GDScript
+	_check("board: battle_board.gd loads", board_gd != null and board_gd.can_instantiate())
+	if _fails > 0:
+		print("FAILED: %d" % _fails)
+		get_tree().quit(1)
+		return
 	# AI 실력 기준(줄 지우기·공격)은 회전이 있던 예전 조작에서 본다 — 회전 없는 AI 는 test_no_spin
 	GameState.no_spin_rules = false
 	_test_rules()
@@ -38,6 +46,7 @@ func _ready() -> void:
 	await _test_verify_board()
 	_test_verify_floors()
 	await _test_board_lines()
+	await _test_board_spike()
 	_test_proto()
 	_test_online_setup()
 	_test_ai_adopt()
@@ -543,6 +552,25 @@ func _test_board_lines() -> void:
 		if e.get("k") == "s":
 			last_s = e
 	_check("board: stream 's' floors include the cleared line", int(last_s.get("f", -1)) >= 1)
+	board.queue_free()
+	await get_tree().process_frame
+
+
+## 가시 블록(hazards.md ①)은 대전 판에서도 앉으면 네 칸 모두 가시 칸, 보통 블록은 제 종류 그대로.
+func _test_board_spike() -> void:
+	var board := _new_board(6)
+	board.start_game()
+	await get_tree().physics_frame
+	var spike: String = EscapeBoard.HAZARDS.SPIKE
+	board._merge_piece("O", 0, Vector2i(0, 17), -1, true)
+	board._merge_piece("O", 0, Vector2i(5, 17))
+	var spikes := 0
+	var normal := 0
+	for c: Vector2i in board.grid:
+		spikes += int(str(board.grid[c]) == spike)
+		normal += int(str(board.grid[c]) == "O")
+	_check("board: spike piece lands as 4 spike cells, normal piece stays (%d, %d)" % [spikes, normal],
+			spikes == 4 and normal == 4)
 	board.queue_free()
 	await get_tree().process_frame
 

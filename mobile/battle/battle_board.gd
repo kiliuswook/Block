@@ -117,10 +117,10 @@ func _spawn_piece() -> void:
 	piece_ore = -1
 
 
-func _merge_piece(t: String, r: int, pos: Vector2i, ore_idx := -1) -> bool:
+func _merge_piece(t: String, r: int, pos: Vector2i, _ore_idx := -1, spike := false) -> bool:
 	var before := total_lines
 	_cleared_now = 0
-	var ok := super(t, r, pos, -1)
+	var ok := super(t, r, pos, -1, spike)
 	placed += 1
 	stream.emit({"k": "place", "n": placed, "i": piece_no, "t": Feed.type_index(t), "r": r, "x": pos.x, "y": pos.y,
 			"c": total_lines - before})
