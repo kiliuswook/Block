@@ -158,7 +158,7 @@ static func tier_color(trophy: int) -> Color:
 	return TIERS[tier_index(trophy)][2]
 
 
-## 등급 그림 파일 이름 (냥이의 성장, 2026-12-12 — shared/assets/ui/tier_1~5.png, UiKit.tex 로 읽는다).
+## 등급 그림 파일 이름 (B안 머리 장비, 원더 확정 2026-12-12 — shared/assets/ui/tier_1~5.png, UiKit.tex 로 읽는다).
 static func tier_image(index: int) -> String:
 	return "tier_%d.png" % (clampi(index, 0, TIERS.size() - 1) + 1)
 

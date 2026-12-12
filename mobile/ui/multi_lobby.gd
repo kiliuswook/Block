@@ -418,7 +418,7 @@ func _draw_trophy() -> void:
 				true, 2, 300.0)
 
 
-## 등급 그림(냥이의 성장, 2026-12-12) — 반지름 r 원 자리를 채운다. 그림이 없으면 예전 코드 메달.
+## 등급 그림(B안 머리 장비, 2026-12-12) — 반지름 r 원 자리를 채운다. 그림이 없으면 예전 코드 메달.
 func _medal(c: Vector2, r: float, index: int) -> void:
 	var tex := UiKit.tex(Rules.tier_image(index))
 	if tex != null:
