@@ -15,11 +15,12 @@ const ONLINE := preload("res://mobile/coop/coop_online.gd")  # 온라인 판 (20
 const TITLE_MOBILE := "res://mobile/ui/title_mobile.gd"
 const SoloRules := preload("res://mobile/coop/solo_rules.gd")
 const SoloRecord := preload("res://mobile/coop/solo_record.gd")
+const SoloReward := preload("res://mobile/coop/solo_reward.gd")
 const SOLO_DOWN := preload("res://mobile/coop/solo_down.gd")  # 싱글 무한모드 쓰러짐 창 (solo_endless.md 1.2절)
 const RESULT := preload("res://mobile/battle/battle_result.gd")  # 결과창은 대전과 같은 것 (2026-12-10, result_fx.md)
 
 var coop: Control  # coop_hud.gd
-var solo := false  # 싱글 무한모드 — 혼자·쉽게 시작해 점점 어려움·최고 층수 순위·보상 없음 (2026-12-12 원더, docs/systems/solo_endless.md)
+var solo := false  # 싱글 무한모드 — 혼자·쉽게 시작해 점점 어려움·최고 층수 순위·소량 보상 (2026-12-12 원더, docs/systems/solo_endless.md)
 var solo_floor := -1  # 순위에 올릴 층 = 처음 쓰러질 때까지 오른 층 (-1 = 아직)
 var solo_down: Control  # solo_down.gd — 싱글 무한모드에서만
 var _setup := {}
@@ -432,6 +433,9 @@ func _finish_solo(wait := 0.9) -> void:
 		solo_floor = board.best_height
 	var record := SoloRecord.note(solo_floor)
 	SoloRecord.submit()  # 못 올리면 로비·순위 창에서 다시
+	var pay := SoloReward.pay(solo_floor)  # 소량 골드·경험치, 하루 상한 (solo_endless.md 3절)
+	if user_hud:
+		user_hud.hold(int(pay.gold_from), int(pay.xp_from))  # 연출이 끝날 때까지 판 전 값
 	var cols := [[tr("SOLO_STAT_FLOOR"), tr("HUD_FLOOR").format({"n": solo_floor})],
 			[tr("SOLO_STAT_BEST"), tr("HUD_FLOOR").format({"n": SoloRecord.best()})],
 			[tr("SOLO_STAT_TIME"), "%d:%02d" % [sec / 60, sec % 60]]]
@@ -439,7 +443,9 @@ func _finish_solo(wait := 0.9) -> void:
 	tw.tween_interval(wait)
 	tw.tween_callback(func() -> void:
 		coop.visible = false
-		death_popup.open("", record, "", tr("SOLO_RESULT_TITLE"), "", {}, cols))
+		if user_hud:
+			_reveal_user_hud()
+		death_popup.open("", record, tr("SOLO_REWARD_CAPPED") if pay.capped else "", tr("SOLO_RESULT_TITLE"), "", pay, cols))
 
 
 ## 연결 문제로 판에서 빠졌다 (앱이 오래 뒤에 있었다 · 다른 기기가 내 자리를 AI 로 바꿨다).

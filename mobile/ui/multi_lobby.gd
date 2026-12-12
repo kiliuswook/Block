@@ -1,5 +1,5 @@
 extends Control
-## 로비 `멀티` 탭 — 대전·협동을 한 화면에 (2026-12-09 원더 "멀티 플레이에 대전/협동을 탭으로 나누지 말고 하나로 합쳐줘.
+## 로비 `플레이` 탭(2026-12-12 이름 바꿈, 그전 `멀티`) — 대전·협동을 한 화면에 (2026-12-09 원더 "멀티 플레이에 대전/협동을 탭으로 나누지 말고 하나로 합쳐줘.
 ## 각 모드의 설명과 보상정보는 아이콘버튼으로 빼서 팝업으로"). docs/systems/lobby.md 10절.
 ## 위에서부터: [순위](멀티 순위 하나 — 대전·협동 트로피) · 내 트로피 카드(대전·협동이 함께 쓰는 점수·등급) ·
 ## 이번 주 대전 냥이 카드(주간 보상 냥이) · 모드 카드 두 장 [냥이 대전 | 냥이 협동] — 카드마다 그림 · 이름 · 한 줄 ·
@@ -12,6 +12,7 @@ const Rules := preload("res://mobile/battle/battle_rules.gd")
 const Store := preload("res://mobile/battle/trophy_store.gd")
 const Reward := preload("res://mobile/battle/battle_reward.gd")
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
+const SoloReward := preload("res://mobile/coop/solo_reward.gd")
 const SoloRecord := preload("res://mobile/coop/solo_record.gd")
 
 signal battle_pressed()  # [대전 시작] → 매칭 대기 화면
@@ -321,7 +322,7 @@ func _draw_mode_low(m: Rect2) -> void:
 			true, 0, w)
 
 
-## 싱글 무한모드 카드: 내 냥이 · 이름 · 최고 기록 · [순위][시작].
+## 싱글 무한모드 카드: 내 냥이 · 이름 · 최고 기록 · 오늘 받은 골드 · [순위][시작].
 func _draw_solo() -> void:
 	var r := solo_rect()
 	_card(r)
@@ -331,9 +332,11 @@ func _draw_solo() -> void:
 	var x := plate.end.x + 24.0
 	var w := r.end.x - 24.0 - SOLO_BTN.x * 2.0 - BTN_GAP * 2.0 - x
 	var best := SoloRecord.best()
-	UiKit.text(self, tr("SOLO_TITLE"), Vector2(x, r.position.y + 88.0), 38, UiKit.TEXT, true, 0, w)
+	UiKit.text(self, tr("SOLO_TITLE"), Vector2(x, r.position.y + 70.0), 38, UiKit.TEXT, true, 0, w)
 	UiKit.text(self, tr("COOP_LOBBY_BEST").format({"n": best}) if best > 0 else tr("SOLO_LOBBY_NONE"),
-			Vector2(x, r.position.y + 138.0), 24, UiKit.MUTED, true, 0, w)
+			Vector2(x, r.position.y + 114.0), 24, UiKit.MUTED, true, 0, w)
+	UiKit.text(self, tr("SOLO_LOBBY_GOLD").format({"n": SoloReward.today_gold(), "max": SoloReward.DAY_GOLD}),
+			Vector2(x, r.position.y + 154.0), 24, UiKit.MUTED, true, 0, w)
 
 
 ## 이번 주 대전 냥이 카드: 큰 얼굴 · `이번 주 대전 냥이` · 이름 · 모은 수/다음 단계 막대 · 이번 주 카드 n/30

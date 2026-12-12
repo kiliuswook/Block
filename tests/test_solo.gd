@@ -1,11 +1,12 @@
 extends Node
 ## 싱글 무한모드 회귀 + 난이도 시뮬레이션 (docs/systems/solo_endless.md).
 ##   godot --headless --fixed-fps 60 --path . res://tests/test_solo.tscn -- --mobile [--runs=6] [--cap=900] [--skills=0.2,0.6,1.0] [--shots]
-## 확인: 혼자 · 층이 오를수록 빨라짐 · 방해 요소 첫 바퀴는 하나씩 · 쓰러지면 끝 · 최고 층수만 남고 보상은 없음 ·
+## 확인: 혼자 · 층이 오를수록 빨라짐 · 방해 요소 첫 바퀴는 하나씩 · 쓰러지면 끝 · 최고 층수와 소량 골드·경험치(하루 상한)만 남음 ·
 ## 주간 보드에 안 올림 · 되살아나기 스위치 · 순위 창 · 로비 버튼. --runs 는 AI 실력마다 몇 층에서 끝나는지 잰다.
 
 const SoloRules := preload("res://mobile/coop/solo_rules.gd")
 const SoloRecord := preload("res://mobile/coop/solo_record.gd")
+const SoloReward := preload("res://mobile/coop/solo_reward.gd")
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const TrophyStore := preload("res://mobile/battle/trophy_store.gd")
 const UiAudit := preload("res://tests/ui_audit.gd")
@@ -83,9 +84,9 @@ func _ready() -> void:
 
 
 func _state() -> Array:
-	return [GameState.gold, GameState.cans, GameState.xp, GameState.games_played, GameState.lines_total,
+	return [GameState.cans, GameState.games_played, GameState.lines_total,
 			GameState.height_total, GameState.best_height, GameState.weekly_value("single"), GameState.weekly_value("endless"), TrophyStore.trophy(), CoopRules.best(),
-			GameState.copies.duplicate(true), GameState.achv.duplicate()]
+			GameState.copies.duplicate(true)]
 
 
 func _open(setup: Dictionary) -> Node:
@@ -104,6 +105,9 @@ func _wait(sec: float) -> void:
 func _no_reward_run() -> void:
 	print("[solo] no reward")
 	GameState.season.erase(SoloRecord.MODE)
+	GameState.play_counts = {}
+	var gold0: int = GameState.gold
+	var xp0: int = GameState.xp
 	var before := _state()
 	var inst: Node = await _open(SoloRules.setup())
 	var b: Node = inst.get_node("Board")
@@ -145,7 +149,10 @@ func _no_reward_run() -> void:
 	if _shots:
 		await _shot("result")
 	var after := _state()
-	_check(before == after, "골드·캔·경험치·트로피·카드·기록·업적 값이 그대로 %s" % ["" if before == after else str([before, after])])
+	_check(GameState.gold - gold0 >= SoloReward.gold_for(top) and GameState.xp - xp0 == SoloReward.xp_for(top)
+			and SoloReward.today_gold() == SoloReward.gold_for(top), "소량 보상: %d층 → 골드 %d · 경험치 %d" % [top, GameState.gold - gold0, GameState.xp - xp0])
+	_rewards()
+	_check(before == after, "캔·트로피·카드·다른 기록은 그대로 %s" % ["" if before == after else str([before, after])])
 	inst.queue_free()
 	await _wait(0.1)
 
@@ -186,6 +193,24 @@ func _hazard_order() -> void:
 	b.playing = false
 	inst.queue_free()
 	await _wait(0.1)
+
+
+## 보상 값: 층수에 비례 · 한 판 상한 · 하루 상한 · 다음 날 다시.
+func _rewards() -> void:
+	_check(SoloReward.gold_for(0) == 0 and SoloReward.gold_for(3) == 1 and SoloReward.gold_for(50) == 10
+			and SoloReward.gold_for(500) == SoloReward.GOLD_MAX and SoloReward.xp_for(500) == SoloReward.XP_MAX, "층수만큼 조금, 한 판 상한")
+	var day: String = Bm.debug_day
+	Bm.debug_day = "2031-01-01"
+	var sum := 0
+	var last := {}
+	for i in 12:
+		last = SoloReward.pay(200)
+		sum += int(last.gold)
+	_check(sum == SoloReward.DAY_GOLD * (2 if Bm.vip_on() else 1) and last.capped and int(last.xp) == 0, "하루 상한 뒤에는 0 (합 %d)" % sum)
+	Bm.debug_day = "2031-01-02"
+	_check(int(SoloReward.pay(50).base) == 10, "다음 날 다시 받는다")
+	Bm.debug_day = day
+	GameState.play_counts = {}
 
 
 ## 쓰러지면 정산·결과창 없이 쓰러짐 창이 뜨고, [다시 살아나기]로 이어지고, [그만하기]로 끝난다. 까닭마다 한 번씩.
@@ -247,7 +272,7 @@ func _revive_run() -> void:
 	inst.solo_down.quit_btn.pressed.emit()
 	await _wait(0.6)
 	_check(inst.death_popup.visible and not inst.solo_down.visible, "[그만하기] → 결과창")
-	_check(before == _state(), "되살아나도 보상·업적 값은 그대로")
+	_check(before == _state(), "되살아나도 캔·트로피·카드·다른 기록은 그대로")
 	_check(inst.solo_floor >= 0 and inst.solo_floor <= b.best_height, "순위 층은 처음 쓰러질 때까지 (%d / %d층)" % [inst.solo_floor, b.best_height])
 	inst.queue_free()
 	await _wait(0.1)

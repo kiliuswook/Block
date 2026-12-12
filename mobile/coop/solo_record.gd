@@ -2,7 +2,7 @@ extends RefCounted
 ## 싱글 무한모드 최고 층수와 순위 — docs/systems/solo_endless.md 2절.
 ## 기기 기록은 시즌 기록(GameState.season) 안 "single" 칸이라 클라우드 세이브·시즌 초기화를 그대로 따라간다.
 ## 서버는 scores 표의 mode = 'single', 시즌 보드(week_id = -1) 하나뿐이다. **주간 보드에는 올리지 않는다** —
-## 주간 보드는 settle_week() 가 골드·캔 상금을 주므로 "보상 없음" 이 깨진다.
+## 주간 보드는 settle_week() 가 골드·캔 상금을 주므로 "소량 보상" 이 깨진다.
 ## class_name 없음 — preload.
 
 const MODE := "single"
