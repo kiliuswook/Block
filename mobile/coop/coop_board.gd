@@ -46,6 +46,17 @@ var ai_seed := 0
 var ai_saved := 0  # 이 판에 AI 가 버틴 횟수 (시험)
 
 
+## 연습 모드 — 방해 막대 없이 느리고 고르게 (docs/systems/practice.md). 판을 열기 전에 coop_main 이 부른다.
+var jam_on := true
+func set_practice() -> void:
+	jam_on = false
+	no_ore = true
+	low_cols = true
+	fixed_gap = CoopRules.PRACTICE_GAP
+	fixed_fall = CoopRules.PRACTICE_FALL
+	lava_curve_m = CoopRules.PRACTICE_LAVA
+
+
 ## 판을 열기 전에 자리를 깐다. players[i] = {nick, cat, ai, me}.
 func setup_team(players: Array) -> void:
 	for c in cats:
@@ -593,7 +604,7 @@ func _process(delta: float) -> void:
 
 ## 다음 막대를 낼 때인가 — 판 시작 JAM_FIRST 초부터, 앞 막대 뒤 선두 JAM_FLOORS 층 또는 JAM_EVERY 초.
 func jam_due() -> bool:
-	if jam_t < CoopRules.JAM_FIRST:
+	if not jam_on or jam_t < CoopRules.JAM_FIRST:
 		return false
 	if jam_count == 0:
 		return true

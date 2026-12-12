@@ -15,6 +15,7 @@ const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 
 signal battle_pressed()  # [대전 시작] → 매칭 대기 화면
 signal coop_pressed()  # [같이 오르기 시작] → 협동 판
+signal practice_pressed()  # [연습 모드] → 매칭 없이 혼자 하는 쉬운 판 (2026-12-12 원더, docs/systems/practice.md)
 signal rank_pressed()  # [순위] → 멀티 순위 팝업 (battle_rank_view.gd)
 signal info_pressed(mode: String)  # 모드 설명 아이콘 — "battle" · "coop"
 signal reward_pressed(mode: String)  # 위 줄 [보상] — 대전·협동 같은 보상이라 늘 "multi" (2026-12-10 원더 "보상버튼을 하나로 합쳐줘")
@@ -26,6 +27,8 @@ const MODE_H := 560.0
 const HERO := 190.0
 const ICON := 84.0  # 설명·보상 아이콘 버튼
 const START_H := 116.0
+const PRACTICE_W := 290.0  # 서바이벌 카드: [연습 모드] + [버티기 시작] 한 줄
+const BTN_GAP := 24.0
 ## 세로 배치 (2026-12-09 원더 "UI 간격이 맞지 않는다" — docs/art/ui_spacing.md): 카드 사이 = 아래 테 + AIR + 위 테
 ## (UiKit.card_rim()), 줄 첫 카드 위·옆도 테만큼 비운다. [순위]는 업적 알약과 같은 줄(화면 좌표, 줄이지 않음).
 const AIR := 28.0  # 카드 테 바깥끼리 틈
@@ -59,6 +62,7 @@ var bottom := 0.0  # 아래 탭 바 윗변
 var rank_btn: Button
 var start_btns: Array = []  # [대전 시작, 같이 오르기 시작]
 var info_btns: Array = []
+var practice_btn: Button
 var reward_btn: Button
 var reward_btns: Array = []  # 예전 이름 (테스트) — [reward_btn] 하나
 ## 예전 이름(테스트·title_mobile 이 대전 시작 버튼을 찾는다)
@@ -107,6 +111,15 @@ func _ready() -> void:
 		add_child(b)
 		start_btns.append(b)
 		info_btns.append(_icon_btn(mode + "Info", "art_info.png", func() -> void: info_pressed.emit(mode)))
+	practice_btn = Button.new()
+	practice_btn.name = "PracticeStart"
+	practice_btn.text = tr("PRACTICE_BTN")
+	practice_btn.focus_mode = Control.FOCUS_NONE
+	UiKit.btn_cta(practice_btn, 34)
+	practice_btn.pressed.connect(func() -> void:
+		Sfx.play("click")
+		practice_pressed.emit())
+	add_child(practice_btn)
 	start_btn = start_btns[0]
 	resized.connect(_place)
 	_place()
@@ -207,7 +220,12 @@ func _place() -> void:
 		reward_btn.add_theme_font_size_override("font_size", UiKit.fs(28))
 	for i in MODES.size():
 		var m := mode_rect(i)
-		_put(start_btns[i], Rect2(m.position.x + 24.0, m.end.y - START_H - 26.0, m.size.x - 48.0, START_H), 44)
+		var row := Rect2(m.position.x + 24.0, m.end.y - START_H - 26.0, m.size.x - 48.0, START_H)
+		if MODES[i] == "coop":  # 왼쪽 작은 흰 버튼 = 연습, 나머지 폭 = 시작
+			var pw := minf(PRACTICE_W, row.size.x * 0.4)
+			_put(practice_btn, Rect2(row.position, Vector2(pw, row.size.y)), 34)
+			row = Rect2(row.position.x + pw + BTN_GAP, row.position.y, row.size.x - pw - BTN_GAP, row.size.y)
+		_put(start_btns[i], row, 44)
 		_put(info_btns[i], Rect2(m.position.x + 18.0, m.position.y + 18.0, ICON, ICON), 0)
 
 

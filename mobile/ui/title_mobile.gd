@@ -728,6 +728,7 @@ func _build_lobby() -> void:
 	play_slot.add_child(_battle)
 	_battle.battle_pressed.connect(_open_matching)
 	_battle.coop_pressed.connect(_start_coop)
+	_battle.practice_pressed.connect(_start_practice)
 	# 설명 팝업(모드마다 내용) · 보상 팝업(대전·협동 같은 보상 — battle_reward_info 하나) — 다른 BM 팝업과 같은 층
 	var mode_info := MODE_INFO.new()
 	mode_info.name = "MultiModeInfo"
@@ -951,6 +952,13 @@ func _start_coop() -> void:
 		Engine.remove_meta("coop_setup")
 	set_return_kind("coop")
 	_open_matching(true)
+
+
+## [연습 모드] — 매칭·하루 판 수 없이 바로 혼자 하는 쉬운 판 (docs/systems/practice.md). 끝나면 멀티 탭.
+func _start_practice() -> void:
+	set_return_kind("coop")
+	Engine.set_meta("coop_setup", (load("res://mobile/coop/coop_rules.gd") as GDScript).call("practice_setup"))
+	get_tree().change_scene_to_file(COOP_SCENE)
 
 
 ## 탭 i 로 (animate = 미끄러져). 위를 덮은 페이지가 있으면 그것부터 닫혀 있어야 한다.

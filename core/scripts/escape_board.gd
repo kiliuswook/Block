@@ -343,6 +343,11 @@ var run_time := 0.0  # seconds of active play this run — drives the speed cree
 ## diff_floor() = 화면 층수 + diff_head 로 읽고, 시간 곡선(블록 간격 pace)은 판 시간 + diff_head × DIFF_HEAD_SEC 로 읽는다.
 ## 화면 층수·기록·공격(층 오르기)은 그대로다. 0 = 앞당김 없음 (PC·혼자 판).
 var diff_head := 0
+## 연습 모드(2026-12-12 원더 "난이도 엄청 쉬운 연습모드", docs/systems/practice.md) 스위치 — 0/거짓이면 예전 그대로.
+var fixed_gap := 0.0  # > 0 이면 블록 간격이 시간이 지나도 이 값(초)
+var fixed_fall := 0.0  # > 0 이면 한 칸 낙하 간격이 늘 이 값(초)
+var low_cols := false  # 블록이 낮은 쪽에만 떨어져 바닥이 고르게 차오른다 (한쪽 탑·블록 아웃이 드물다)
+var no_ore := false  # 금 블록이 나오지 않는다 (보상 없는 판)
 const DIFF_HEAD_SEC := 5.0  # 앞당긴 1층 = 판 시간 5초 (대전 용암의 시간 바닥 TIME_FLOORS 0.2층/초와 같은 비율)
 # Classic (arcade B-type): `level` is the board number. These track its line
 # goal and the shutter sequence that closes it out.
@@ -3178,7 +3183,7 @@ func _spawn_piece() -> void:
 	piece_pos = Vector2i(clampi(int(player.position.x / CELL) - 2, 0, COLS - 4), _spawn_row())
 	piece_state = PieceState.TRACKING
 	# 금은 블록 네 칸 중 한 곳에 박힌다 — 회전해도 같은 칸을 따라간다(_try_rotate).
-	piece_ore = randi() % Board.SHAPES[piece_type][0].size() if randf() < ORE_CHANCE and not piece_spike else -1
+	piece_ore = randi() % Board.SHAPES[piece_type][0].size() if not no_ore and randf() < ORE_CHANCE and not piece_spike else -1
 	if piece_spike:
 		Sfx.play("fuse", 0.6)  # 가시 블록이 판에 들어온다
 	track_timer = 0.0
@@ -3298,6 +3303,8 @@ func _drop_held() -> bool:
 
 ## 냥이만 조작하는 판: 블록이 나오는 간격 (초). 플레이가 길어질수록 짧아진다.
 func spawn_gap() -> float:
+	if fixed_gap > 0.0:
+		return fixed_gap
 	return maxf(SPAWN_GAP_BASE * pow(SPAWN_GAP_RATE, pace()), SPAWN_GAP_MIN)
 
 
@@ -3317,9 +3324,18 @@ func _random_col() -> int:
 			ok.append(x)
 	if ok.is_empty():
 		return piece_pos.x
-	var pick: int = ok[randi() % ok.size()]
 	var surf := col_surface(grid, piece_pos.y, rows, COLS)
 	var shape: Array = Board.SHAPES[piece_type][piece_rot]
+	if low_cols:
+		# 연습: 낮은 쪽 절반 자리에서만 고른다 (줄이 클수록 아래 — 도형 밑 가장 높은 열끼리 견준다)
+		var top_of := func(x: int) -> int:
+			var t: int = rows
+			for c: Vector2i in shape:
+				t = mini(t, surf[c.x + x])
+			return t
+		ok.sort_custom(func(a: int, b: int) -> bool: return top_of.call(a) > top_of.call(b))
+		ok.resize(maxi((ok.size() + 1) / 2, 1))
+	var pick: int = ok[randi() % ok.size()]
 	if not makes_tower(shape, pick, surf):
 		return pick
 	var calm: Array[int] = []
@@ -3502,6 +3518,8 @@ func _track_time() -> float:
 
 
 func _fall_interval() -> float:
+	if fixed_fall > 0.0:
+		return fixed_fall
 	if turn:
 		return maxf(FALL_INTERVAL_BASE * pow(TURN_FALL_RATE, pace()), TURN_FALL_MIN)
 	if mode == Mode.CLASSIC:

@@ -16,6 +16,7 @@ const TITLE_MOBILE := "res://mobile/ui/title_mobile.gd"
 const RESULT := preload("res://mobile/battle/battle_result.gd")  # 결과창은 대전과 같은 것 (2026-12-10, result_fx.md)
 
 var coop: Control  # coop_hud.gd
+var practice := false  # 연습 모드 — 혼자·아주 쉬움·보상 없음 (2026-12-12 원더, docs/systems/practice.md)
 var _setup := {}
 var _count := 0.0
 var _coop_done := false
@@ -37,6 +38,7 @@ func _ready() -> void:
 		Engine.remove_meta("coop_setup")
 	if _setup.is_empty():
 		_setup = CoopRules.offline_setup()
+	practice = bool(_setup.get("practice", false))
 	$Board.setup_team(_setup.get("players", []))
 	# 판 평균 트로피로 난이도 앞당김 (대전과 같은 식, docs/systems/match_difficulty.md). 혼자 판은 AI 동료가
 	# 내 트로피라(서버 coop_delta 와 같은 가정) 평균 = 내 트로피, 온라인 판은 서버가 준 자리별 트로피.
@@ -44,6 +46,10 @@ func _ready() -> void:
 	$Board.diff_head = CoopRules.BattleRules.head_floors(avg)
 	# AI 실력도 같은 평균으로 (docs/systems/coop_ai.md) — 혼자 판이면 내 트로피에 맞춘 AI 다
 	$Board.set_ai_skill(avg, int(_setup.get("seed", 1)), _setup.get("players", []))
+	var played := GameState.games_played
+	if practice:
+		$Board.diff_head = 0  # 내 트로피가 높아도 늘 같은 쉬운 판
+		$Board.set_practice()
 	if _setup.has("net"):
 		# 판을 열기 전에 방장을 정해 둔다 — 방장 판만 기록(=동료에게 보내는 판 흐름)을 켜고 연다.
 		online = ONLINE.new()
@@ -59,11 +65,16 @@ func _ready() -> void:
 			if coop != null:
 				coop.toast(tr("COOP_NET_ALONE")))
 	super()
+	if practice:
+		GameState.games_played = played  # 업적 '플레이 횟수'에 넣지 않는다
+		settings_panel.give_up_body = "PRACTICE_GIVE_UP_BODY"
 	var layer := CanvasLayer.new()
 	layer.layer = 3
 	add_child(layer)
 	coop = COOP_HUD.new()
 	coop.board = board
+	if practice:
+		coop.count_text = "PRACTICE_START_LINE"
 	layer.add_child(coop)
 	see_btn = Button.new()
 	see_btn.name = "SeeResult"
@@ -132,8 +143,8 @@ func _rules_now() -> Dictionary:
 	r.no_fever = true
 	r.clear_floors = true
 	r.no_spin = true
-	r.bombs = true
-	r.hazards = true  # 가시 블록·번개·불덩이 (2026-12-09, docs/systems/hazards.md)
+	r.bombs = not practice
+	r.hazards = not practice  # 가시 블록·번개·불덩이 (2026-12-09, docs/systems/hazards.md)
 	r.weapons = true
 	r.hard_jam = true  # 방해 막대 블록은 냥이가 못 부순다 — 폭탄으로만 (2026-12-11 원더)
 	return r
@@ -152,7 +163,7 @@ func _place_coop_hud() -> void:
 		return
 	var vp := get_viewport_rect().size
 	var deck_top := vp.y - _deck_h
-	coop.strip = Rect2(SIDE, deck_top + STRIP_AIR, vp.x - SIDE * 2.0, STRIP_H)
+	coop.strip = Rect2() if practice else Rect2(SIDE, deck_top + STRIP_AIR, vp.x - SIDE * 2.0, STRIP_H)
 	coop.center = Vector2(vp.x * 0.5, (board.portrait_top + deck_top) * 0.5)
 	coop.toast_y = board.portrait_top + 60.0
 	if see_btn != null:
@@ -186,8 +197,9 @@ func _layout_portrait() -> void:
 	var vp := get_viewport_rect().size
 	if vp.y <= vp.x:
 		return
-	# 덱 = 버튼 한 줄 + 팀 줄
-	_deck_h += STRIP_ZONE
+	# 덱 = 버튼 한 줄 + 팀 줄 (연습 모드는 혼자라 팀 줄이 없다)
+	if not practice:
+		_deck_h += STRIP_ZONE
 	board.portrait_deck = _deck_h
 	var deck := $TouchControls.get_node_or_null("Deck") as Control
 	if deck != null:
@@ -372,7 +384,23 @@ func _on_game_over() -> void:
 	if _coop_done:
 		return
 	_coop_done = true
+	if practice:
+		_finish_practice()
+		return
 	_finish_coop(NET_OUT_WAIT if _net_out else 0.9)
+
+
+## 연습 판 끝 — 기록·트로피·카드·골드·경험치·업적·서버 어디에도 남기지 않고 이번 판 숫자만 보여 준다.
+func _finish_practice() -> void:
+	var sec := int(board.run_time)
+	var cols := [[tr("PRACTICE_STAT_FLOOR"), tr("HUD_FLOOR").format({"n": board.best_height})],
+			[tr("PRACTICE_STAT_TIME"), "%d:%02d" % [sec / 60, sec % 60]],
+			[tr("PRACTICE_STAT_LINES"), str(board.total_lines)]]
+	var tw := create_tween()
+	tw.tween_interval(0.9)
+	tw.tween_callback(func() -> void:
+		coop.visible = false
+		death_popup.open("", false, "", tr("PRACTICE_RESULT_TITLE"), "", {}, cols))
 
 
 ## 연결 문제로 판에서 빠졌다 (앱이 오래 뒤에 있었다 · 다른 기기가 내 자리를 AI 로 바꿨다).
@@ -484,6 +512,10 @@ func _mates() -> Array:
 
 
 func _restart() -> void:
+	if practice:  # 혼자라 매칭 없이 곧바로 새 연습 판
+		Engine.set_meta("coop_setup", CoopRules.practice_setup())
+		get_tree().change_scene_to_file(SCENE)
+		return
 	# [다시 도전] = 동료를 새로 찾는다 (2026-12-10 — 협동도 매칭). 로비 멀티 탭에서 곧바로 매칭을 연다.
 	GameState.save_game()
 	if online != null:
@@ -516,6 +548,8 @@ func _give_up() -> void:
 
 ## 기록 갱신 — 세로 협동은 층수를 보이지 않으므로 기록 갱신 줄도 띄우지 않는다 (결과창이 알린다).
 func _show_new_record() -> void:
+	if practice:
+		return
 	super()
 	var vp := get_viewport_rect().size
 	if vp.y > vp.x:

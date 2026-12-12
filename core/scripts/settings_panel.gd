@@ -613,10 +613,11 @@ func _build_pause_card() -> void:
 
 
 ## 포기하기는 판을 끝낸다 — 한 번 묻는다.
+var give_up_body := "SET_GIVE_UP_ASK_BODY"  # 정산이 없는 판(연습 모드)은 다른 안내 문구
 func _ask_give_up() -> void:
 	Sfx.play("click")
 	_close_list()
-	_ask(tr("SET_GIVE_UP_ASK_TITLE"), tr("SET_GIVE_UP_ASK_BODY"), tr("SET_GIVE_UP"), true,
+	_ask(tr("SET_GIVE_UP_ASK_TITLE"), tr(give_up_body), tr("SET_GIVE_UP"), true,
 			func() -> void: give_up_requested.emit())
 
 
