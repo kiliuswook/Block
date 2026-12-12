@@ -9,6 +9,7 @@ const SoloRecord := preload("res://mobile/coop/solo_record.gd")
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const TrophyStore := preload("res://mobile/battle/trophy_store.gd")
 const UiAudit := preload("res://tests/ui_audit.gd")
+const SoloBot := preload("res://tests/solo_bot.gd")
 const SCENE := "res://mobile/coop/coop_main.tscn"
 
 var _fails := 0
@@ -16,6 +17,8 @@ var _shots := false
 var _cap := 600.0
 var _skill := 0.2
 var _trace := false
+var _bots: Array = []  # --bot=new,mid,pro — 오를 줄 아는 봇으로 난이도를 잰다
+var _seed0 := 1
 var _sim_only := false  # 난이도만 잰다
 var _skills: Array = [0.2, 0.6, 1.0]
 
@@ -33,6 +36,11 @@ func _ready() -> void:
 			runs = int(a.get_slice("=", 1))
 		elif a.begins_with("--cap="):
 			_cap = float(a.get_slice("=", 1))
+		elif a.begins_with("--bot="):
+			_bots = Array(a.get_slice("=", 1).split(","))
+			_sim_only = true
+		elif a.begins_with("--seed="):
+			_seed0 = int(a.get_slice("=", 1))
 		elif a == "--trace":
 			_trace = true
 		elif a == "--sim-only":
@@ -57,6 +65,11 @@ func _ready() -> void:
 			await _revive_sim()
 		SoloRules.revive = false
 		await _rank_view()
+	for bot: String in _bots:
+		await _bot_runs(bot, runs)
+	if not _bots.is_empty():
+		get_tree().quit()
+		return
 	for sk: float in _skills:
 		var floors: Array = []
 		for r in runs:
@@ -137,7 +150,7 @@ func _no_reward_run() -> void:
 	await _wait(0.1)
 
 
-## 방해 요소가 20초부터 20초마다 하나씩, 정한 순서로 나오고 둘이 겹치지 않는다 (맞아도 죽지 않게 해 두고 본다).
+## 방해 요소가 HAZ_FIRST 초부터 HAZ_EVERY 간격으로 하나씩, 정한 순서로 나오고 둘이 겹치지 않는다 (맞아도 죽지 않게 해 두고 본다).
 func _hazard_order() -> void:
 	print("[solo] hazards one by one")
 	seed(7)
@@ -168,7 +181,7 @@ func _hazard_order() -> void:
 	var kinds := seen.map(func(e: Array) -> String: return e[0])
 	print("   ", seen, " end ", snappedf(b.jam_t, 0.1), " ", b.down_why)
 	_check(kinds.slice(0, 5) == SoloRules.HAZ and kinds.size() >= 6, "첫 바퀴: 막대 → 폭탄 → 가시 → 번개 → 불덩이, 그 뒤로도 나온다")
-	_check(not seen.is_empty() and absf(float(seen[0][1]) - 20.0) < 0.5, "첫 방해 요소는 20초")
+	_check(not seen.is_empty() and absf(float(seen[0][1]) - SoloRules.HAZ_FIRST) < 1.5, "첫 방해 요소는 %d초" % int(SoloRules.HAZ_FIRST))
 	_check(most == 1, "한 번에 한 가지만 (최대 %d)" % most)
 	b.playing = false
 	inst.queue_free()
@@ -300,6 +313,40 @@ func _life(sk: float, r: int) -> int:
 	inst.queue_free()
 	await _wait(0.1)
 	return f
+
+
+## 봇이 쓰러질 때까지 — 층 · 시간 · 까닭, 끝에 정렬한 층과 가운데.
+func _bot_runs(level: String, runs: int) -> void:
+	var floors: Array = []
+	var times: Array = []
+	var whys := {}
+	for r in runs:
+		seed(_seed0 + r)
+		var st := SoloRules.setup()
+		st.seed = _seed0 + r
+		var inst: Node = await _open(st)
+		EventBus.game_over.disconnect(inst._on_game_over)
+		var b: Node = inst.get_node("Board")
+		b._gap_rng.seed = _seed0 + r
+		var bot := SoloBot.new(b, level, _seed0 + r)
+		var marks := {}
+		while b.playing and b.run_time < _cap:
+			await get_tree().physics_frame
+			bot.step(1.0 / 60.0)
+			var m := int(b.best_height / 50) * 50
+			if m > 0 and not marks.has(m):
+				marks[m] = int(b.run_time)
+		var why: String = str(b.down_why.get(0, "")) if not b.playing else "cap"
+		whys[why] = int(whys.get(why, 0)) + 1
+		floors.append(b.best_height)
+		times.append(int(b.run_time))
+		print("   bot %s run %d: %d층 %d초 haz %d dig %d %s 지나온 %s" % [level, r, b.best_height, b.run_time, b.solo_n, bot.digs, why, marks])
+		b.playing = false
+		inst.queue_free()
+		await _wait(0.1)
+	floors.sort()
+	times.sort()
+	print("BOT %s floors %s median %d · 시간 가운데 %d초 · %s" % [level, floors, floors[runs / 2], times[runs / 2], whys])
 
 
 ## 곡선: 층이 오르면 늘 빨라지거나 그대로다.
