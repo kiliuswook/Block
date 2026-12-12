@@ -147,10 +147,7 @@ var _fin_seen := 0  # 마지막 캡슐 연출에서 낸 소리 (1 떠오름 · 2
 var _fall_seen := 0
 var _pull_toast: Array = []  # 연출이 끝난 뒤에 띄울 한 줄 [문구, 색]
 var _gacha_n: Array[int] = [1, 1, 1, 1]  # 열마다 뽑을 개수 [랜덤, 선택, 캔, 장비]
-var _gear_page: Control  # 장비 뽑기 판 (모바일 장비 탭, _build_gear_gacha — 2026-12-11)
 var _gacha_tab := 0  # 세로 화면에서 펼친 열
-## 상점에 서는 뽑기 열 수 — 일반·선택 (고급 캔 뽑기는 2026-12-03에 뺐다).
-const GACHA_COLS := 2
 var _gacha_week: Control  # 선택 열의 이번 주·다음 주 픽업 판
 var _gacha_tabs: Array[Button] = []
 var _gacha_tray: Control
@@ -976,14 +973,15 @@ func _build_gacha() -> void:
 		UiKit.label(head, UiKit.fit_size(UiKit.font_bold(), head.text, head.size.x, 54),
 				UiKit.BROWN, true)
 		_gacha.add_child(head)
-	var cols := GACHA_COLS
+	var modes := _gacha_modes()
+	var cols := modes.size()
 	var top := SHOP_TOP + _page_drop()
 	if vh > vw:
 		var tab_w := (vw - PAGE_MARGIN * 2.0 - 16.0 * (cols - 1)) / cols
 		top = PAGE_HEAD_H + _page_drop()
 		for i in cols:
 			var tab := Button.new()
-			tab.text = tr(["SHOP_GACHA_RANDOM", "SHOP_GACHA_PICK"][i])
+			tab.text = _gacha_tab_name(modes[i])
 			tab.position = Vector2(PAGE_MARGIN + i * (tab_w + 16.0), top)
 			tab.size = Vector2(tab_w, SHOP_TAB_H)
 			tab.pressed.connect(func() -> void:
@@ -1000,12 +998,12 @@ func _build_gacha() -> void:
 		top += SHOP_TAB_H + 50.0 + rim[1] * s
 		room = vh - sa.y - top - 40.0 - rim[3] * s
 		# 길쭉한 폰은 높이가 남는다 — 탭과 카드를 같이 내려 뽑기 버튼이 엄지 가까이 온다.
-		var drop := maxf(0.0, room - SHOP_COL.y * s) * 0.45
+		var drop := minf(maxf(0.0, room - SHOP_COL.y * s) * 0.45, 80.0)  # 위로 최대 80 (ui_spacing.md 3절 3)
 		top += drop
 		for tab in _gacha_tabs:
 			tab.position.y += drop
 		for i in cols:
-			_build_gacha_col(_gacha, i, Vector2((vw - SHOP_COL.x * s) / 2.0, top), s)
+			_build_gacha_col(_gacha, modes[i], Vector2((vw - SHOP_COL.x * s) / 2.0, top), s)
 		_set_gacha_tab(_gacha_tab)
 	else:
 		var row_w := SHOP_COL.x * cols + SHOP_COL_GAP * (cols - 1)
@@ -1014,7 +1012,7 @@ func _build_gacha() -> void:
 		var s := minf(1.0, minf((vw - 72.0) / row_w, (vh - sa.y - top - 40.0 - rim_b) / SHOP_COL.y))
 		var x0 := (vw - row_w * s) / 2.0
 		for i in cols:
-			_build_gacha_col(_gacha, i,
+			_build_gacha_col(_gacha, modes[i],
 					Vector2(x0 + i * (SHOP_COL.x + SHOP_COL_GAP) * s, top), s)
 	_build_gacha_result()
 	_build_unlock_pop()
@@ -1022,18 +1020,28 @@ func _build_gacha() -> void:
 	_refresh_gacha()
 
 
-## 세로 화면 — 탭을 누르면 그 열 카드만 보인다.
+## 뽑기 화면에 서는 열(GACHA_*)의 순서 — 모바일 로비는 장비 뽑기를 더한다 (title_mobile.gd, 2026-12-12).
+func _gacha_modes() -> Array[int]:
+	return [GameState.GACHA_RANDOM, GameState.GACHA_PICK]
+
+
+func _gacha_tab_name(mode: int) -> String:
+	return tr(["SHOP_GACHA_RANDOM", "SHOP_GACHA_PICK", "SHOP_GACHA_CAN", "WPN_GACHA"][mode])
+
+
+## 세로 화면 — 탭을 누르면 그 열 카드만 보인다 (i = _gacha_modes() 의 자리).
 func _set_gacha_tab(i: int) -> void:
-	i = clampi(i, 0, GACHA_COLS - 1)
+	var modes := _gacha_modes()
+	i = clampi(i, 0, modes.size() - 1)
 	if i != _gacha_tab:
-		_gacha_rigs[i].kick(0.45)
+		_gacha_rigs[modes[i]].kick(0.45)
 	_gacha_tab = i
 	for j in _gacha_tabs.size():
-		UiKit.btn_tab(_gacha_tabs[j], j == i, UiKit.YELLOW, 28, 16, false)
+		var t := _gacha_tabs[j]
+		UiKit.btn_tab(t, j == i, UiKit.YELLOW,
+				UiKit.fit_size(UiKit.font_bold(), t.text, t.size.x - 24.0, 28), 16, false)
 	for c: Dictionary in _gacha_cols:
-		if int(c.mode) == GameState.GACHA_GEAR:
-			continue  # 장비 열은 장비 탭 판에 따로 산다
-		(c.col as Control).visible = _gacha_tabs.is_empty() or int(c.mode) == i
+		(c.col as Control).visible = _gacha_tabs.is_empty() or int(c.mode) == modes[i]
 
 
 ## 열(카드) 하나 — 피그마 크기(SHOP_COL)로 짓고 `s`배로 줄이거나 키운다.
@@ -1387,7 +1395,7 @@ func _draw_gacha_draw_btn(ci: Control, mode: int) -> void:
 		UiKit.text(ci, tr("SHOP_GACHA_SOLD_OUT"), Vector2(w / 2.0, cy + 9.0), 26,
 				UiKit.WHITE, true, 1, w - 40.0)
 		return
-	var label := tr(["SHOP_GACHA_RANDOM", "SHOP_GACHA_PICK", "SHOP_GACHA_CAN", "WPN_GACHA"][mode])
+	var label := _gacha_tab_name(mode)
 	var purse: int = GameState.cans if cans_mode else GameState.gold
 	var ok := purse >= price
 	var price_s := UiKit.commas(price)
@@ -2496,7 +2504,7 @@ func _process(delta: float) -> void:
 		_unlock_t += delta
 		_unlock_face.queue_redraw()
 		_unlock_cat.queue_redraw()
-	if _gacha == null or not (_gacha.visible or (_gear_page != null and _gear_page.is_visible_in_tree())
+	if _gacha == null or not (_gacha.is_visible_in_tree()
 			or _pull_anim or (_gacha_show != null and _gacha_show.visible)):
 		return
 	_update_gacha_hover()
@@ -2548,37 +2556,9 @@ func _gacha_max_draws(mode: int) -> int:
 
 
 # --- 장비 뽑기 (2026-12-11 원더 "장비 뽑기도 캐릭터와 동일한 뽑기 UI/UX") -----------
-## 냥이 뽑기 열과 같은 카드(_build_gacha_col)를 장비 탭에 하나 세운다 — 보라 기계 · 포함 장비 ·
-## 개수 스테퍼 · 초록 뽑기 버튼 · 기계 연출(GachaShow) · 결과 트레이까지 냥이 뽑기와 같다.
-## 캡슐에서 냥이 대신 장비 그림이 나온다. 자리·크기는 캐릭터 뽑기 카드와 같게(같은 세로 위치).
-
-
-## parent = 장비 탭 슬롯. 반환 = 판 (갈래 `장비 뽑기`일 때만 보인다).
-func _build_gear_gacha(parent: Control) -> Control:
-	_gear_page = Control.new()
-	_gear_page.name = "GearGacha"
-	_gear_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_gear_page.position = _gacha.position
-	_gear_page.size = _gacha.size
-	parent.add_child(_gear_page)
-	var ref: Control = null
-	var mid := 0.0  # 냥이 뽑기 열들의 가운데 (가로 PC용 Play 게임즈는 열이 둘 — 그 사이에 한 장)
-	var cols := 0
-	for c: Dictionary in _gacha_cols:
-		if int(c.mode) == GameState.GACHA_GEAR:
-			continue
-		var col: Control = c.col
-		if ref == null:
-			ref = col
-		mid += col.position.x + col.size.x * col.scale.x / 2.0
-		cols += 1
-	var at := ref.position if ref != null else Vector2((vw - SHOP_COL.x) / 2.0, PAGE_HEAD_H)
-	var s := ref.scale.x if ref != null else 1.0
-	if cols > 0:
-		at.x = mid / cols - SHOP_COL.x * s / 2.0
-	_build_gacha_col(_gear_page, GameState.GACHA_GEAR, at, s)
-	_refresh_gacha()
-	return _gear_page
+## 냥이 뽑기 열과 같은 카드(_build_gacha_col)가 뽑기 탭의 한 열로 선다(_gacha_modes, 2026-12-12) — 보라 기계 ·
+## 포함 장비 · 개수 스테퍼 · 초록 뽑기 버튼 · 기계 연출(GachaShow) · 결과 트레이까지 냥이 뽑기와 같다.
+## 캡슐에서 냥이 대신 장비 그림이 나온다.
 
 
 func _on_gear_gacha() -> void:

@@ -1,6 +1,6 @@
 extends Node
 ## 모바일 로비 캡처 (docs/systems/lobby.md) — 네 화면비(폰 9:16 · 긴 폰 9:20 + 노치 · 태블릿 10:16 ·
-## 폴드 펼침) × 다섯 탭(상점 · 대전 · 협동 · 캐릭터 | 캐릭터 뽑기 · 아이템 | 아이템 뽑기) + 넘기는 중간 + 설정 · 모드 선택 · 종료 확인.
+## 폴드 펼침) × 다섯 탭(상점 · 뽑기[캐릭터|선택|장비] · 멀티 · 캐릭터 · 장비) + 넘기는 중간 + 설정 · 모드 선택 · 종료 확인.
 ## 실행: godot --path . res://tests/title_menu_shots.tscn
 ## → .tmp_shots/title_menu/<탭>_<가로>x<세로>.png, lobby_sheet_<가로>x<세로>.png, menu_sheet.png
 
@@ -25,17 +25,15 @@ func _ready() -> void:
 		await _fit(sz)
 		var tag := "%dx%d" % [sz.x, sz.y]
 		var row: Array[Image] = []
-		# 2026-12-09 탭 = 상점 · 멀티(대전·협동 한 화면) · 캐릭터(갈래 2) · 아이템(갈래 2)
-		var shots := [["shop_", 0, 0], ["battle_", 1, 0], ["chars_", 2, 0],
-				["chargacha_", 2, 1], ["items_", 3, 0], ["itemgacha_", 3, 1]]
+		# 2026-12-12 탭 = 상점 · 뽑기(열 3) · 멀티 · 캐릭터 · 장비
+		var shots := [["shop_", 0, 0], ["gacha_", 1, 0], ["gachapick_", 1, 1], ["geargacha_", 1, 2],
+				["battle_", 2, 0], ["chars_", 3, 0], ["items_", 4, 0]]
 		for sh: Array in shots:
 			var img := await _shot(str(sh[0]) + tag + tag_arg, func(i: Node) -> void:
 				i._dismiss_splash()
 				i._lobby_goto(int(sh[1]), false)
-				if int(sh[1]) == i.TAB_CHARS:
-					i._set_char_sub(int(sh[2]))
-				elif int(sh[1]) == i.TAB_ITEMS:
-					i._item_sub.picked.emit(int(sh[2])))
+				if int(sh[1]) == i.TAB_GACHA:
+					i._set_gacha_tab(int(sh[2])))
 			row.append(img)
 			if str(sh[0]) == "battle_":
 				menus.append(img)

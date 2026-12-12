@@ -16,7 +16,6 @@ const SHOP_PAGE := preload("res://mobile/ui/shop_page.gd")
 const LOBBY_PAGER := preload("res://mobile/ui/lobby_pager.gd")
 const LOBBY_TABS := preload("res://mobile/ui/lobby_tabs.gd")
 const LOBBY_RAIL := preload("res://mobile/ui/lobby_rail.gd")
-const SUB_TABS := preload("res://mobile/ui/sub_tabs.gd")
 const MODE_INFO := preload("res://mobile/ui/multi_mode_info.gd")
 const COOP_SCENE := "res://mobile/coop/coop_main.tscn"
 
@@ -37,19 +36,18 @@ var _shop: Control  # 상점 (로비 첫 탭 · 재화 [+])
 const TAB_SHOP := 0
 ## 멀티 — 갈래 줄 없이 한 화면(mobile/ui/multi_lobby.gd): 트로피 카드 · 이번 주 대전 냥이 · 모드 카드 [대전 | 협동]
 ## (설명·보상은 아이콘 → 팝업) · [순위] = 멀티 순위 하나(대전·협동 트로피, battle_rank_view.gd).
-const TAB_BATTLE := 1
+const TAB_BATTLE := 2
 const TAB_COOP := TAB_BATTLE  # 협동도 멀티 탭
-const TAB_CHARS := 2  # 캐릭터 | 캐릭터 뽑기 (갈래 줄)
-const TAB_ITEMS := 3  # 아이템 관리 | 아이템 뽑기 (갈래 줄, mobile/ui/weapon_panel.gd)
+const TAB_CHARS := 3
+const TAB_ITEMS := 4  # 장비 관리 (mobile/ui/weapon_panel.gd)
 const TAB_HOME := TAB_BATTLE  # 처음 · 뒤로가기가 돌아오는 탭 · 그 탭에서 뒤로 = 종료 확인
 const TAB_PLAY := TAB_HOME  # 예전 이름
-const TAB_GACHA := TAB_CHARS  # 냥이 뽑기는 캐릭터 탭 갈래 1
-const TAB_KINDS: Array[String] = ["shop", "battle", "chars", "items"]
-## 갈래 줄 자리 — 위 바 아래 SUB_GAP 부터 SUB_TABS.H. 캐릭터·뽑기 본문은 그만큼 내려 짓는다(_page_drop).
-const SUB_GAP := 16.0
-const SUB_W := 760.0
-const SUB_DROP_CHARS := 44.0  # 캐릭터 본문 (core 의 숨긴 캐릭터 탭 줄 CHAR_TAB_H 60 자리를 같이 쓴다)
-const SUB_DROP_GACHA := 104.0  # 뽑기 열 탭 (일반 | 선택)
+## 뽑기 — 캐릭터·장비 뽑기를 한 탭에 모았다 (2026-12-12 원더 "하단메뉴에 '뽑기' 탭을 추가하고 캐릭터, 장비 뽑기를
+## 합쳐줘"). 화면 안 열 탭 한 줄 [캐릭터 뽑기 | 선택 뽑기 | 장비 뽑기] = _gacha_modes().
+const TAB_GACHA := 1
+const TAB_KINDS: Array[String] = ["shop", "gacha", "battle", "chars", "items"]
+## 위 바 ↔ 탭 페이지 첫 줄(카드 테 · 뽑기 열 탭) — docs/art/ui_spacing.md 2절 (업적 알약 PILL_GAP 과 같다).
+const PAGE_AIR := 24.0
 const MULTI_LOBBY := preload("res://mobile/ui/multi_lobby.gd")
 const BATTLE_INFO := preload("res://mobile/battle/battle_reward_info.gd")
 const BATTLE_RANK := preload("res://mobile/battle/battle_rank_view.gd")
@@ -84,9 +82,6 @@ var _battle: Control  # 멀티 탭 (multi_lobby.gd — 대전·협동 한 화면
 var _matching: Control  # 매칭 대기 화면 — [대전 시작]을 처음 누를 때 짓는다
 var _topbar: Control
 var _mode_faces: Array[Control] = []
-var _char_sub: Control  # 캐릭터 탭 갈래 줄 (sub_tabs.gd)
-var _item_sub: Control  # 아이템 탭 갈래 줄
-var _char_sub_at := 0  # 0 캐릭터 · 1 캐릭터 뽑기
 var _gacha_building := false
 var _quit_pop: Control
 var _gear_btn: Button
@@ -203,8 +198,7 @@ func _process(delta: float) -> void:
 		elif _chars.visible:
 			page = "chars"
 	_resume = {"page": page, "seat": _pick_seat, "cat": _char_view, "gacha": _gacha_tab,
-			"tab": _pager.page if _pager != null else TAB_HOME, "sub": _char_sub_at,
-			"item_sub": _wpn.sub if _wpn != null else 0}
+			"tab": _pager.page if _pager != null else TAB_HOME}
 	get_tree().reload_current_scene()
 
 
@@ -280,9 +274,6 @@ func _restore() -> void:
 	if _lobby:
 		_lobby_goto(int(r.get("tab", TAB_HOME)), false)
 		_set_gacha_tab(int(r.gacha))
-		_set_char_sub(int(r.get("sub", 0)))
-		if _wpn != null:
-			_set_item_sub(int(r.get("item_sub", 0)))
 		if GameState.is_unlocked(str(r.cat)):
 			_char_view = str(r.cat)
 			_refresh_char_page()
@@ -393,8 +384,8 @@ func _bar_cut() -> float:
 
 func _page_drop() -> float:
 	if _lobby and not _core_drop:
-		# 캐릭터·뽑기 본문은 갈래 줄(캐릭터 | 캐릭터 뽑기) 아래에서 시작한다
-		return sa.x + LOBBY_DROP + (SUB_DROP_GACHA if _gacha_building else SUB_DROP_CHARS) 				+ _lobby_top() - sa.x - TOP_H  # 위 바가 아랫줄 재화 알약만큼 길어진 몫
+		# 뽑기 열 탭은 위 바 아래 PAGE_AIR 에서 시작한다 (캐릭터 본문 자리는 _char_body_rect)
+		return _lobby_top() + (PAGE_AIR - PAGE_HEAD_H if _gacha_building else LOBBY_DROP - TOP_H)
 	return super()
 
 
@@ -417,8 +408,8 @@ func _char_body_rect() -> Rect2:
 			r.position.x = side
 		r.position.y += rim[1]
 		r.size.y -= rim[1] + rim[3]
-		if _wide():  # 가로: 위 바 바로 아래부터 (탭 줄 자리가 없다) — 판이 낮아 미리보기가 눌리지 않게
-			var up := r.position.y - (_sub_rect().end.y + SUB_GAP + rim[1])
+		if _wide() or GameState.MYCAT_HIDDEN:  # 위 바 바로 아래부터 (탭 줄을 그리지 않는다)
+			var up := r.position.y - (_lobby_top() + PAGE_AIR + rim[1])
 			r.position.y -= up
 			r.size.y += up
 	return r
@@ -437,6 +428,20 @@ func _build_gacha() -> void:
 	for c in _gacha.get_children():
 		if c is Label and (c as Label).text == tr("GACHA_TITLE"):
 			(c as Label).visible = false
+
+
+## 로비 뽑기 탭의 열 — 캐릭터(골드) · 선택(캔) · 장비(골드) (2026-12-12 원더). 예전 세로 아닌 메뉴는 core 그대로.
+func _gacha_modes() -> Array[int]:
+	var m := super()
+	if _lobby:
+		m.append(GameState.GACHA_GEAR)
+	return m
+
+
+func _gacha_tab_name(mode: int) -> String:
+	if _lobby and mode == GameState.GACHA_RANDOM:
+		return tr("LOBBY_SUB_CHAR_GACHA")
+	return super(mode)
 
 
 func _build_toast() -> void:
@@ -768,7 +773,7 @@ func _build_lobby() -> void:
 		if n != null:
 			_reparent(n, hold)
 	play_slot.move_child(_achv_btn, -1)
-	# 2 캐릭터 — 갈래 줄 [캐릭터 | 캐릭터 뽑기]. 둘 다 core 가 지은 페이지를 옮겨 담는다.
+	# 3 캐릭터 · 1 뽑기 — core 가 지은 페이지를 옮겨 담는다.
 	var chars_slot: Control = _pager.slots[TAB_CHARS]
 	_reparent(_chars, chars_slot)
 	(_chars.get_meta("back") as Control).visible = false
@@ -780,32 +785,19 @@ func _build_lobby() -> void:
 		for t in _char_tabs:
 			t.visible = false
 	_soft_scrollbar(_char_scroll)
-	_reparent(_gacha, chars_slot)
+	_reparent(_gacha, _pager.slots[TAB_GACHA])
+	_gacha.visible = true
+	_odds.random_name = "LOBBY_SUB_CHAR_GACHA"  # 열 탭 이름과 같게
 	(_gacha.get_meta("back") as Control).visible = false
 	_refresh_gacha()
-	_char_sub = _make_sub_tabs([tr("LOBBY_SUB_CHARS"), tr("LOBBY_SUB_CHAR_GACHA")], chars_slot)
-	_char_sub.badge = func(k: int) -> bool:
-		return (k == 1 and Bm.free_gacha_ready()) or (k == 0 and GameState.upgradable_cats() > 0)
-	_char_sub.picked.connect(func(k: int) -> void:
-		Sfx.play("click")
-		_set_char_sub(k))
-	_set_char_sub(0)
-	# 3 아이템 — 갈래 줄 [아이템 관리 | 아이템 뽑기] (무기 화면을 탭 안에 짓는다, docs/systems/weapons.md 7절)
+	# 4 장비 — 무기 화면을 탭 안에 짓는다 (docs/systems/weapons.md 7절)
 	var items_slot: Control = _pager.slots[TAB_ITEMS]
 	_wpn = WEAPON_PANEL.new()
 	_wpn.name = "ItemsPage"
-	_wpn.content_top = _sub_rect().end.y + 24.0
+	_wpn.content_top = _lobby_top() + PAGE_AIR
 	_wpn.content_bottom = _page_bottom()
-	_wpn.gacha_outside = true  # 장비 뽑기 = 캐릭터 뽑기와 같은 카드 (2026-12-11 원더)
 	_wire_wpn()
 	items_slot.add_child(_wpn)
-	_build_gear_gacha(items_slot)
-	_item_sub = _make_sub_tabs([tr("LOBBY_SUB_ITEMS"), tr("LOBBY_SUB_ITEM_GACHA")], items_slot)
-	_item_sub.badge = func(k: int) -> bool: return k == 0 and GameState.upgradable_weapons() > 0
-	_item_sub.picked.connect(func(k: int) -> void:
-		Sfx.play("click")
-		_set_item_sub(k))
-	_set_item_sub(0)
 	# 위 고정 바 (HUD 카드 · 재화는 user_hud 층이 그 위에 그린다) + 톱니
 	_topbar = Control.new()
 	_topbar.name = "TopBar"
@@ -820,8 +812,8 @@ func _build_lobby() -> void:
 	_tabs = LOBBY_RAIL.new() if _rail() else LOBBY_TABS.new()
 	_tabs.name = "TabBar"
 	_tabs.kinds = TAB_KINDS
-	_tabs.labels.assign([tr("MENU_BTN_STORE"), tr("LOBBY_TAB_MULTI"), tr("LOBBY_TAB_CHARS"),
-			tr("LOBBY_TAB_ITEMS")])
+	_tabs.labels.assign([tr("MENU_BTN_STORE"), tr("LOBBY_TAB_GACHA"), tr("LOBBY_TAB_MULTI"),
+			tr("LOBBY_TAB_CHARS"), tr("LOBBY_TAB_ITEMS")])
 	_tabs.badge = tab_badge
 	_tabs.draw_icon = _draw_tab_icon
 	_tabs.bottom_inset = sa.y
@@ -862,23 +854,6 @@ func _draw_topbar() -> void:
 	_topbar.draw_rect(Rect2(0.0, h - 5.0, w, 5.0), UiKit.INK)
 
 
-## 캐릭터·아이템 탭 위쪽 갈래 줄 자리 (탭 슬롯 좌표) — 왼쪽에 붙인다. 재화 알약이 길어 아랫줄로 내려오면
-## 오른쪽 절반을 차지하므로(user_hud._layout) 그 자리를 비워 둔다.
-func _sub_rect() -> Rect2:
-	var w := clampf(vw * 0.5 - 52.0 - 12.0, 360.0, SUB_W)
-	return Rect2(52.0, _lobby_top() + SUB_GAP, w, SUB_TABS.H)
-
-
-func _make_sub_tabs(names: Array, slot: Control) -> Control:
-	var st: Control = SUB_TABS.new()
-	var r := _sub_rect()
-	st.position = r.position
-	st.size = r.size
-	slot.add_child(st)
-	st.setup(names)
-	return st
-
-
 ## 멀티 탭 화면의 윗변 — 위 바 아래 (갈래 줄이 없다. 업적 알약 · [순위] 줄이 화면 안 맨 위).
 func _play_top() -> float:
 	return _lobby_top() + PILL_GAP
@@ -891,26 +866,12 @@ func _refresh_play_sub() -> void:
 	_achv_btn.queue_redraw()
 
 
-## 장비 탭 갈래 — 0 장비 관리(무기 화면) · 1 장비 뽑기(타이틀이 지은 뽑기 카드, _build_gear_gacha).
-func _set_item_sub(k: int) -> void:
-	k = clampi(k, 0, 1)
-	if _item_sub != null:
-		_item_sub.set_at(k)
-	_wpn.set_sub(k)
-	if _gear_page != null:
-		_gear_page.visible = k == 1
-		if k == 1:
-			_refresh_gacha()
-
-
 ## 장비를 뽑았다 — 장비 관리 화면(단계·장착)을 다시 그린다.
 func _on_gear_pulled() -> void:
 	if _wpn != null:
 		_wpn.refresh()
 	if _tabs != null:
 		_tabs.queue_redraw()
-	if _item_sub != null:
-		_item_sub.queue_redraw()
 
 
 ## 업그레이드 연출 (2026-12-12 원더) — 냥이·장비가 같은 화면(upgrade_show.gd)을 쓴다. 정보 팝업 위에 뜨고,
@@ -932,23 +893,7 @@ func _wire_wpn() -> void:
 	_wpn.upgraded.connect(func(id: String, lv: int) -> void:
 		_play_upgrade("gear", id, lv)
 		if _tabs != null:
-			_tabs.queue_redraw()
-		if _item_sub != null:
-			_item_sub.queue_redraw())
-
-
-## 캐릭터 탭 갈래 — 0 캐릭터(도감·대표 캐릭터) · 1 캐릭터 뽑기.
-func _set_char_sub(i: int) -> void:
-	_char_sub_at = clampi(i, 0, 1)
-	if _char_sub == null:
-		return
-	_char_sub.set_at(_char_sub_at)
-	_chars.visible = _char_sub_at == 0
-	_gacha.visible = _char_sub_at == 1
-	if _char_sub_at == 0:
-		_refresh_char_page()
-	else:
-		_refresh_gacha()
+			_tabs.queue_redraw())
 
 
 ## 아이템 탭 말고 예전처럼 덮는 무기 화면이 떠 있나 (가로 태블릿 메뉴).
@@ -999,16 +944,12 @@ func _on_lobby_page(i: int) -> void:
 		TAB_BATTLE:
 			_refresh_play_sub()
 		TAB_CHARS:
-			if _char_sub_at == 0:
-				_char_view = _first_unlocked(GameState.selected_cat)
-				_refresh_char_page()
-			else:
-				_refresh_gacha()
-			_char_sub.queue_redraw()
+			_char_view = _first_unlocked(GameState.selected_cat)
+			_refresh_char_page()
+		TAB_GACHA:
+			_refresh_gacha()
 		TAB_ITEMS:
 			_wpn.refresh()
-			if _wpn.sub == 1:
-				_refresh_gacha()
 	_tabs.queue_redraw()
 
 
@@ -1071,7 +1012,6 @@ func _open_chars(seat := false) -> void:
 		super(seat)
 		return
 	super(true)
-	_set_char_sub(0)
 	_lobby_goto(TAB_CHARS)
 
 
@@ -1088,14 +1028,13 @@ func _open_gacha() -> void:
 		super()
 		return
 	_refresh_gacha()
-	_set_char_sub(1)
-	_lobby_goto(TAB_CHARS)
+	_lobby_goto(TAB_GACHA)
 
 
 func _close_gacha() -> void:
 	super()
 	if _lobby:
-		_gacha.visible = _char_sub_at == 1  # 탭은 남는다 — 팝업·연출만 닫힌다
+		_gacha.visible = true  # 탭은 남는다 — 팝업·연출만 닫힌다
 
 
 # --- 뒤로가기 (Esc · 안드로이드 뒤로) --------------------------------------------------
@@ -1279,8 +1218,6 @@ func _refresh_free_btn() -> void:
 	super()
 	if _tabs != null:
 		_tabs.queue_redraw()
-	if _char_sub != null:
-		_char_sub.queue_redraw()
 
 
 # --- 탭 그림 · 알림 점 --------------------------------------------------------------
@@ -1289,9 +1226,10 @@ func _refresh_free_btn() -> void:
 ## 알림 점 — 뽑기: 오늘 무료 뽑기가 남았다 / 상점: 오늘 무료 캔을 아직 안 받았다.
 func tab_badge(kind: String) -> bool:
 	match kind:
-		"chars":
-			# 캐릭터 뽑기 무료 — 횟수가 남았고 30분 텀이 끝났다 / 업그레이드할 수 있는 냥이가 있다 (2026-12-11)
-			return Bm.free_gacha_ready() or GameState.upgradable_cats() > 0
+		"gacha":  # 무료 뽑기 — 횟수가 남았고 30분 텀이 끝났다
+			return Bm.free_gacha_ready()
+		"chars":  # 업그레이드할 수 있는 냥이가 있다 (2026-12-11)
+			return GameState.upgradable_cats() > 0
 		"shop":
 			return Bm.offered(Bm.DAILY_CAN)
 		"items":  # 업그레이드할 수 있는 장비가 있다 (2026-12-11)
@@ -1845,8 +1783,6 @@ func _do_char_upgrade() -> void:
 	_refresh_tiles()
 	if _tabs != null:
 		_tabs.queue_redraw()
-	if _char_sub != null:
-		_char_sub.queue_redraw()
 
 
 ## 대표 캐릭터 줄: 노란 타일 위 냥이 · `대표 캐릭터` · 이름 · 단계 별 · 모은 냥이 막대. 업그레이드할 수 있으면

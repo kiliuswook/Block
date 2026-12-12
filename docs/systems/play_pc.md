@@ -76,7 +76,7 @@ x86_64 를 더하면 AAB 가 약 135MB → 164MB 로 커진다. 플레이는 기
 PC 에서만 켜지는 갈래이고, 휴대전화 세로와 스팀·웹 가로는 하나도 바뀌지 않는다. 스위치는 `ScreenFit.landscape`(`core/scripts/screen_fit.gd`) 하나다 — `Platform` 이 PC 를 감지하면 켠다.
 
 - **화면 기준**: `ScreenFit.LAND_BASE` = 1920×1080, 늘이기는 `expand`(넓은 모니터는 옆이 넓어진다). 안드로이드에서는 `DisplayServer.screen_set_orientation(SCREEN_SENSOR_LANDSCAPE)`.
-- **로비** (`mobile/ui/title_mobile.gd`): 휴대전화와 같은 5탭 로비(상점·캐릭터·플레이·대전·뽑기)를 가로로 편다. `_lobby`·`_portrait()` 가 가로 PC 에서도 참이고, 넓은 화면 배치는 `_wide()` 갈래다.
+- **로비** (`mobile/ui/title_mobile.gd`): 휴대전화와 같은 5탭 로비(상점·뽑기·멀티·캐릭터·장비)를 가로로 편다. `_lobby`·`_portrait()` 가 가로 PC 에서도 참이고, 넓은 화면 배치는 `_wide()` 갈래다.
   - 플레이 탭: 냥이는 왼쪽 절반 가운데(`_cat_size` 최대 420), 모드 카드 두 장은 오른쪽 절반(폭 `min(화면 폭/2 − 60, 920)`, 세로 가운데).
   - 캐릭터 탭: 가로 본문에 맞춘 상세 칸(`title.gd._char_detail_layout()` 의 가로 PC 갈래 — 단계 칸 높이 118, 버튼 62, 미리보기 옆에 이름·소개). 격자는 오른쪽.
   - 뽑기: 가로 배율에서 아래 탭 바만큼 높이를 뺀다. 상점: 배율 `_k` 를 1 이하로.

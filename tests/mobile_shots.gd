@@ -154,18 +154,18 @@ func _run_all() -> void:
 	var wcopies: Dictionary = GameState.weapon_copies.duplicate(true)
 	await _shot(T, "gear_gacha", func(i: Node) -> void:
 			i._dismiss_splash()
-			i._lobby_goto(i.TAB_ITEMS, false)
-			i._set_item_sub(1))
+			i._lobby_goto(i.TAB_GACHA, false)
+			i._set_gacha_tab(2))
 	await _shot(T, "gear_odds", func(i: Node) -> void:
 			i._dismiss_splash()
-			i._lobby_goto(i.TAB_ITEMS, false)
-			i._set_item_sub(1)
+			i._lobby_goto(i.TAB_GACHA, false)
+			i._set_gacha_tab(2)
 			i._odds.open(GameState.GACHA_GEAR))
 	GameState.gold = 9999
 	await _shot(T, "gear_gacha_result", func(i: Node) -> void:
 			i._dismiss_splash()
-			i._lobby_goto(i.TAB_ITEMS, false)
-			i._set_item_sub(1)
+			i._lobby_goto(i.TAB_GACHA, false)
+			i._set_gacha_tab(2)
 			i._gacha_n[GameState.GACHA_GEAR] = 10
 			i._on_gacha(GameState.GACHA_GEAR)
 			i._pull_t = 99.0
@@ -174,15 +174,15 @@ func _run_all() -> void:
 	# 한 장 — 기계 연출 끝의 열린 캡슐 (장비 그림 · 이름 · 모은 카드 막대)
 	await _shot(T, "gear_show_open", func(i: Node) -> void:
 			i._dismiss_splash()
-			i._lobby_goto(i.TAB_ITEMS, false)
-			i._set_item_sub(1)
+			i._lobby_goto(i.TAB_GACHA, false)
+			i._set_gacha_tab(2)
 			i._gacha_n[GameState.GACHA_GEAR] = 1
 			i._on_gacha(GameState.GACHA_GEAR)
 			i._gacha_show.skip(), 110)
 	await _shot(T, "gear_show_crank", func(i: Node) -> void:
 			i._dismiss_splash()
-			i._lobby_goto(i.TAB_ITEMS, false)
-			i._set_item_sub(1)
+			i._lobby_goto(i.TAB_GACHA, false)
+			i._set_gacha_tab(2)
 			i._gacha_show.force_intro = 0
 			i._gacha_n[GameState.GACHA_GEAR] = 1
 			i._on_gacha(GameState.GACHA_GEAR), 70)

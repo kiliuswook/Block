@@ -14,6 +14,9 @@ var _fail := 0
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
 	_check("--bm-test" in OS.get_cmdline_user_args(), "run with -- --bm-test (sandboxed save)")
+	if _fail > 0:  # 실제 저장 파일에 골드·장비를 쓰게 되므로 여기서 멈춘다 (2026-12-12)
+		get_tree().quit(1)
+		return
 	GameState.touch_scheme = GameState.TOUCH_BUTTONS
 	GameState.touch_layout = {}
 	Sfx.live_mute = true
@@ -198,24 +201,25 @@ func _title() -> void:
 	if t.get("_splash"):
 		t._set_splash(false)
 	await _secs(0.3)
-	# 2026-12-09 무기는 로비 `아이템` 탭 (관리 | 뽑기 갈래) — 예전 플레이 탭 알약은 없다.
+	# 2026-12-09 무기는 로비 `아이템` 탭 (뽑기는 `뽑기` 탭, 2026-12-12) — 예전 플레이 탭 알약은 없다.
 	t._lobby_goto(t.TAB_ITEMS, false)
 	await _secs(0.3)
 	_check(t._wpn != null and t._wpn.is_visible_in_tree(), "lobby: items tab shows the weapon page")
 	_shot("title_items")
-	t._item_sub.picked.emit(1)
+	t._lobby_goto(t.TAB_GACHA, false)
+	t._set_gacha_tab(2)
 	await _secs(0.3)
 	_shot("panel")
-	t._wpn._pull(10)
+	t._gacha_n[GameState.GACHA_GEAR] = 10
+	t._on_gacha(GameState.GACHA_GEAR)
+	t._pull_t = 99.0
 	await _secs(1.4)
-	_check(t._wpn._result.visible, "panel: result shown after 10 pulls")
+	_check(t._gacha_result.visible, "panel: result shown after 10 pulls")
 	_check(GameState.gold == 5000 - Weapons.GACHA_BULK_PRICE, "panel: 10 pulls cost %d" % Weapons.GACHA_BULK_PRICE)
 	_shot("panel_result")
-	t._wpn._result.visible = false
-	t._wpn.refresh()
+	t._close_gacha()
 	await _frames(3)
 	_shot("panel_after")
-	t._wpn.close()
 	await _frames(3)
 	t.queue_free()
 	await _frames(4)

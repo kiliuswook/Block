@@ -9,6 +9,7 @@ const ROW_H := 62.0
 const ROWS := 8
 const NAMES := ["SHOP_GACHA_RANDOM", "SHOP_GACHA_PICK", "SHOP_GACHA_CAN", "WPN_GACHA"]
 const Weapons := preload("res://core/scripts/weapons.gd")
+var random_name := NAMES[0]  # 일반 뽑기 이름 키 — 모바일 로비는 `캐릭터 뽑기` (title_mobile.gd)
 # 포함 냥이 격자 (일반 뽑기)
 const GRID_GAP := 14.0
 const GRID_TOP := 96.0
@@ -39,7 +40,7 @@ func open(mode: int) -> void:
 	var w := _body.size.x
 	var pool := GameState.gacha_pool(mode)
 	var n := pool.size()
-	_text_label(Rect2(0.0, -6.0, w, 46.0), tr(NAMES[mode]), 26, UiKit.TEXT, true, true)
+	_text_label(Rect2(0.0, -6.0, w, 46.0), tr(random_name if mode == GameState.GACHA_RANDOM else NAMES[mode]), 26, UiKit.TEXT, true, true)
 	if n == 0:
 		_text_label(Rect2(0.0, 220.0, w, 120.0), tr("ODDS_EMPTY"), 26, UiKit.MUTED, true, true)
 		_show()

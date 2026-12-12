@@ -19,7 +19,7 @@ func _ready() -> void:
 	GameState.weapon_equipped = "hook"
 	GameState.gold = 5000
 	var p: Control = load("res://mobile/ui/weapon_panel.gd").new()
-	p.content_top = 280.0  # 로비 갈래 줄 아래 (title_mobile._sub_rect().end.y + 24 쯤)
+	p.content_top = 200.0  # 로비 위 바 아래 (title_mobile PAGE_AIR)
 	p.content_bottom = 1430.0
 	add_child(p)
 	await get_tree().create_timer(0.4).timeout
@@ -42,9 +42,6 @@ func _ready() -> void:
 	for i in 3:
 		await get_tree().create_timer(0.7).timeout
 		_shot("panel_nade_clip_%d" % i)
-	p.set_sub(1)
-	await get_tree().create_timer(0.3).timeout
-	_shot("panel_gacha")
 	GameState.weapon_copies = {}
 	GameState.weapon_equipped = ""
 	GameState.save_game()

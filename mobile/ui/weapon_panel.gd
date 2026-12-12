@@ -11,8 +11,7 @@ extends Control
 ## 판정·지급은 GameState(draw_weapons·equip_weapon)가 하고 여기는 그리고 부를 뿐이다.
 ##
 ## 로비 `장비` 탭 (docs/systems/lobby.md 11절): `content_top` 을 주고 지으면 제목·뒤로가기 없이
-## 탭 페이지가 된다. 갈래 줄(`장비 관리 | 장비 뽑기`, title_mobile 이 위에 얹는다)이 `set_sub()` 로
-## 장비 페이지(0)와 큰 뽑기 판(1)을 갈아 보인다.
+## 탭 페이지가 된다. 장비 뽑기는 로비 `뽑기` 탭에 있다(2026-12-12) — 아래 뽑기 판은 전체 화면 페이지에서만 선다.
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
@@ -50,11 +49,6 @@ var overlay_maker: Callable
 ## 로비 탭으로 지을 때 — 내용이 시작하는 y · 끝나는 y (화면 좌표). 음수면 예전 전체 화면 페이지.
 var content_top := -1.0
 var content_bottom := 0.0
-var sub := 0  # 로비 탭: 0 장비 · 1 장비 뽑기
-## 참이면 장비 뽑기 판을 이 화면이 아니라 타이틀(title.gd `_build_gear_gacha`)이 따로 세운다 —
-## 캐릭터 뽑기와 같은 카드·연출 (2026-12-11 원더). 갈래 1 에서도 이 화면의 옛 뽑기 판은 숨는다.
-var gacha_outside := false
-const GACHA_H_TAB := 760.0  # 로비 `장비 뽑기` 판 높이 (화면이 낮으면 줄인다)
 
 var _vw := 0.0
 var _vh := 0.0
@@ -129,17 +123,15 @@ func _ready() -> void:
 	_gacha = Control.new()
 	_gacha.position = Vector2(MARGIN + 20.0, bottom + 20.0)
 	_gacha.size = Vector2(w - 40.0, GACHA_H)
-	if lobby:  # 갈래 1 — 페이지 자리에 크게
-		_gacha.position = Vector2(MARGIN + 20.0, content_top)
-		_gacha.size = Vector2(w - 40.0, minf(GACHA_H_TAB, content_bottom - content_top - 20.0))
+	_gacha.visible = not lobby  # 로비의 장비 뽑기 = 뽑기 탭 (title.gd _build_gacha_col)
 	_gacha.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gacha.draw.connect(_draw_gacha)
 	add_child(_gacha)
 	var gw := _gacha.size.x
 	var gh := _gacha.size.y
-	var bh := 110.0 if lobby else 96.0
-	_b1 = _pull_btn(1, Vector2(40.0, gh - bh - 24.0 - (12.0 if lobby else 0.0)), Vector2(gw / 2.0 - 60.0, bh))
-	_b10 = _pull_btn(Weapons.GACHA_BULK, Vector2(gw / 2.0 + 20.0, gh - bh - 24.0 - (12.0 if lobby else 0.0)),
+	var bh := 96.0
+	_b1 = _pull_btn(1, Vector2(40.0, gh - bh - 24.0), Vector2(gw / 2.0 - 60.0, bh))
+	_b10 = _pull_btn(Weapons.GACHA_BULK, Vector2(gw / 2.0 + 20.0, gh - bh - 24.0),
 			Vector2(gw / 2.0 - 60.0, bh))
 	# 결과 층 (누르면 닫힌다)
 	_result = Control.new()
@@ -156,7 +148,7 @@ func _ready() -> void:
 	add_child(_result)
 	if lobby:
 		visible = true
-		set_sub(sub)
+		refresh()
 
 
 ## 장비 페이지 (2026-12-11 원더 "장비도 캐릭터 화면처럼"): 흰 카드 한 장 =
@@ -429,17 +421,6 @@ func _hit_btn(parent: Control, r: Rect2) -> Button:
 		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	parent.add_child(b)
 	return b
-
-
-## 로비 탭 갈래 — 0 무기 카드 · 1 무기 뽑기.
-func set_sub(i: int) -> void:
-	sub = i
-	if content_top < 0.0:
-		return
-	if _card != null:
-		_card.visible = i == 0
-	_gacha.visible = i == 1 and not gacha_outside
-	refresh()
 
 
 func _pull_btn(n: int, at: Vector2, sz: Vector2) -> Button:
@@ -830,9 +811,6 @@ func _star(ci: CanvasItem, c: Vector2, r: float, on: bool) -> void:
 func _draw_gacha() -> void:
 	var ci := _gacha
 	var w := ci.size.x
-	if ci.size.y > GACHA_H + 50.0:
-		_draw_gacha_big(ci)
-		return
 	_card_box(ci, Rect2(Vector2.ZERO, Vector2(w, GACHA_H - 8.0)), UiKit.BLUE_DEEP, UiKit.WHITE)
 	UiKit.text(ci, tr("WPN_GACHA"), Vector2(w / 2.0, 64.0), 40, UiKit.BROWN, true, 1, w - 80.0)
 	var line := _msg if _msg != "" else (tr("WPN_ALL_MAX") if GameState.weapon_capacity() <= 0
@@ -849,42 +827,6 @@ func _draw_gacha() -> void:
 		var c := Vector2(w / 2.0 + (i - (gears.size() - 1) / 2.0) * 74.0, 152.0)
 		ci.draw_texture_rect(t, Rect2(c - Vector2(30.0, 30.0), Vector2(60.0, 60.0)), false,
 				Color.WHITE if id in pool else Color(1, 1, 1, 0.3))
-
-
-## 로비 `아이템 뽑기` 판 — 제목 · 확률 한 줄 · 무기 셋을 크게(이름 · Lv, 뽑기에 든 것만 진하게) · [1회][10회].
-func _draw_gacha_big(ci: Control) -> void:
-	var w := ci.size.x
-	var h := ci.size.y
-	_card_box(ci, Rect2(Vector2.ZERO, Vector2(w, h - 8.0)), UiKit.BLUE_DEEP, UiKit.WHITE)
-	UiKit.text(ci, tr("WPN_GACHA"), Vector2(w / 2.0, 78.0), 48, UiKit.BROWN, true, 1, w - 80.0)
-	var line := _msg if _msg != "" else (tr("WPN_ALL_MAX") if GameState.weapon_capacity() <= 0
-			else tr("WPN_RATE").format({"n": GameState.weapon_pool().size()}))
-	UiKit.text(ci, line, Vector2(w / 2.0, 136.0), 28, UiKit.RED if _msg != "" else UiKit.MUTED, false, 1, w - 80.0)
-	var pool := GameState.weapon_pool()
-	var btn_top := _b1.position.y if _b1 != null else h - 150.0
-	var room := btn_top - 170.0
-	# 한 줄 3칸 — 뽑기에 드는 장비만 (패키지 전용 장비는 빠진다, 2026-12-10)
-	var gears := GameState.gacha_gears()
-	var per := 3
-	var lines := maxi(1, ceili(float(gears.size()) / per))
-	var row_h := room / lines
-	var cell := minf(minf(230.0, (w - 100.0) / 3.0 - 20.0), row_h - 100.0)
-	var step := (w - 80.0) / 3.0
-	for i in gears.size():
-		var id: String = gears[i]
-		var cx := 40.0 + step * (i % per + 0.5)
-		var cy := 170.0 + row_h * floori(float(i) / per) + (row_h - cell - 90.0) / 2.0
-		var r := Rect2(cx - cell / 2.0, cy, cell, cell)
-		var on := id in pool
-		UiKit.round_rect(ci, r, UiKit.CARD_SKY if on else Color("eceff3"), 28)
-		var t := Weapons.icon_tex(id, maxi(GameState.weapon_level(id), 1))
-		if t != null:
-			ci.draw_texture_rect(t, r.grow(-cell * 0.1), false, Color.WHITE if on else Color(1, 1, 1, 0.35))
-		UiKit.text(ci, tr(str(Weapons.NAME_KEY[id])), Vector2(cx, r.end.y + 42.0), 28, UiKit.TEXT, true, 1, step - 12.0)
-		var lv := GameState.weapon_level(id)
-		var sub_line := tr("WPN_MAX") if lv >= Weapons.LV_MAX else (tr("CHAR_REWARD_STEP").format({"n": lv}) if lv > 0 else tr("WPN_LOCKED"))
-		UiKit.text(ci, sub_line, Vector2(cx, r.end.y + 78.0), 24,
-				UiKit.GOLD_DEEP if lv >= Weapons.LV_MAX else UiKit.MUTED, true, 1, step - 12.0)
 
 
 func _draw_result() -> void:

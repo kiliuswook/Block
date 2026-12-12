@@ -1,5 +1,5 @@
 extends Control
-## PC 가로 로비의 왼쪽 세로 탭 레일 — 상점 · 캐릭터 · 플레이 · 대전 · 뽑기 (docs/systems/play_pc.md 10절).
+## PC 가로 로비의 왼쪽 세로 탭 레일 — 상점 · 뽑기 · 멀티 · 캐릭터 · 장비 (docs/systems/play_pc.md 10절).
 ## 세로 화면 아래 탭 바(lobby_tabs.gd)와 같은 일을 하고 쓰는 법도 같다(kinds · labels · at · badge ·
 ## draw_icon · tab_pressed). 가로 화면은 높이가 귀해서 아래 바(176px)를 왼쪽 폭 W 로 옮겼다.
 ## 지금 탭은 노란 판이 덮고 오른쪽으로 조금 나온다. 강조는 페이지 띠 위치(`at`)를 따라 미끄러진다.

@@ -1,5 +1,5 @@
 extends Control
-## 모바일 로비 아래 탭 바 — 상점 · 캐릭터 · 플레이 · 대전 · 뽑기 (docs/systems/lobby.md).
+## 모바일 로비 아래 탭 바 — 상점 · 뽑기 · 멀티 · 캐릭터 · 장비 (docs/systems/lobby.md).
 ## 지금 탭은 넓어지고 노란 판 위로 솟으며 이름이 커진다. 강조는 페이지 띠 위치(`at`)를
 ## 따라 미끄러진다(스와이프 도중에도 손가락을 따라간다). 탭 그림 오른쪽 위에 알림 점.
 ## 그림은 타이틀이 `draw_icon`(ci, kind, rect)로 그려 준다 — 기존 에셋 조합.
@@ -20,7 +20,7 @@ const WIDE := 1.45  # 지금 탭의 폭 (다른 탭 = 1)
 const FACE_PAD := Vector3(8.0, 16.0, 7.0)
 const BAR := Color("2f86bd")
 const BAR_TOP := Color("4aa6dc")
-## 젤리 스킨에서 탭마다 깔리는 타일 색 (상점·캐릭터·플레이·대전·뽑기 — 시안 B)
+## 젤리 스킨에서 탭마다 깔리는 타일 색 (시안 B)
 
 var kinds: Array[String] = []
 var labels: Array[String] = []
@@ -130,8 +130,11 @@ func _draw() -> void:
 			draw_icon.call(self, kinds[i], icon)
 		if badge.call(kinds[i]):
 			var c := icon.position + Vector2(icon.size.x * 0.92, icon.size.y * 0.08)
-			draw_circle(c, 17.0, UiKit.WHITE)
-			draw_circle(c, 13.0, UiKit.RED)
+			if studs:  # 면의 오른쪽 위 구석 — 그림(작다)을 덮지 않게 (2026-12-12)
+				var fr := _tab_face(r, on)
+				c = Vector2(fr.end.x - 12.0, fr.position.y + 14.0)
+			draw_circle(c, 15.0, UiKit.WHITE)
+			draw_circle(c, 11.5, UiKit.RED)
 		var col := UiKit.TEXT
 		if studs and on < 0.75:  # 블록: 파란 블록 위 흰 글자 + 잉크 테
 			_outlined(labels[i], Vector2(r.get_center().x, y), fs, r.size.x - 16.0)
