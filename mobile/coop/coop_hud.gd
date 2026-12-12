@@ -86,7 +86,7 @@ func _draw() -> void:
 		return
 	_draw_toasts()
 	var me: Player = board.me
-	if me != null and not me.alive and board.playing:
+	if me != null and not me.alive and board.playing and not board.practice:
 		# 한 줄씩 위에서 아래로: 제목 · 큰 숫자 · 남은 부활 · 동료를 보는 중 (줄 사이 20)
 		var box := Rect2(center + Vector2(-300.0, -160.0), Vector2(600.0, 300.0))
 		draw_style_box(_dim_box(), box)

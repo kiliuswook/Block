@@ -49,6 +49,7 @@ var ai_saved := 0  # 이 판에 AI 가 버틴 횟수 (시험)
 ## 연습 모드 — 느리고 고르게, 방해 요소는 시간에 따라 하나씩 (docs/systems/practice.md). 판을 열기 전에 coop_main 이 부른다.
 var jam_on := true
 var practice := false
+const SPIKE_CELL := HAZARDS.SPIKE
 var practice_n := 0  # 지금까지 낸 방해 요소 수
 var practice_t := 0.0  # 다음 방해 요소까지 (초)
 func set_practice() -> void:
@@ -599,6 +600,10 @@ func _jam_reset() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	if practice and not playing and not is_paused:
+		_update_shake(delta)  # 쓰러진 뒤 창이 뜰 때까지 파편·먼지·흔들림은 마저 흐른다
+		_age_fx(delta)
+		queue_redraw()
 	if not playing or is_paused or net_role == NET_FOLLOW:
 		return
 	jam_t += delta
@@ -629,6 +634,38 @@ func _practice_step(delta: float) -> void:
 				return
 	practice_n += 1
 	practice_t = CoopRules.PRACTICE_HAZ_EVERY
+
+
+## 연습 모드: 쓰러진 냥이를 그 자리에서 다시 세운다 — 몇 번이든, 블록 아웃이어도.
+## 치우는 범위(머리 위 블록·용암 밀어내기)는 혼자 판 부활(escape_board.revive)과 같고, 방해 요소도 모두 거둔다.
+func practice_revive() -> bool:
+	if not practice or playing or me == null or me.alive:
+		return false
+	bar = {}
+	ride = []
+	for c: Vector2i in grid.keys():
+		if str(grid[c]) == BOMB or str(grid[c]) == SPIKE_CELL:
+			grid.erase(c)
+			cracked.erase(c)
+	bomb_fuse.clear()
+	_haz_node().reset()
+	next_spike = false
+	practice_t = maxf(practice_t, CoopRules.PRACTICE_HAZ_REST)
+	revived = false
+	topped_out = false
+	_wipe = false
+	out_place.clear()
+	me.set("out", false)
+	me.set("revive_left", 0.0)
+	me.set("invuln", CoopRules.INVULN_TIME)
+	if not revive():
+		return false
+	me.visible = true
+	me.velocity.y = CoopRules.REVIVE_POP
+	_settle_grid()
+	_up_fx(me)
+	cat_up.emit(int(me.get("seat")))
+	return playing
 
 
 ## 방해 요소가 하나라도 판에 남아 있는가 (예고·낙하·앉은 가시·심지 포함).

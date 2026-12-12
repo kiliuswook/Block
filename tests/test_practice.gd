@@ -6,6 +6,7 @@ extends Node
 
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const TrophyStore := preload("res://mobile/battle/trophy_store.gd")
+const UiAudit := preload("res://tests/ui_audit.gd")
 const SCENE := "res://mobile/coop/coop_main.tscn"
 
 var _fails := 0
@@ -39,6 +40,8 @@ func _ready() -> void:
 	Sfx.live_mute = true
 	await _no_reward_run()
 	await _hazard_order()
+	await _revive_run()
+	await _revive_sim()
 	var easy: Array = []
 	var hard: Array = []
 	for r in runs:
@@ -154,6 +157,103 @@ func _hazard_order() -> void:
 	b.playing = false
 	inst.queue_free()
 	await _wait(0.1)
+
+
+## 쓰러지면 정산·결과창 없이 쓰러짐 창이 뜨고, [다시 살아나기]로 이어지고, [그만하기]로 끝난다. 까닭마다 한 번씩.
+func _revive_run() -> void:
+	print("[practice] down popup + revive")
+	seed(11)
+	var before := _state()
+	var inst: Node = await _open(CoopRules.practice_setup())
+	var b: Node = inst.get_node("Board")
+	b.me.set("invuln", 99.0)
+	await _wait(12.0)
+	for why: String in ["crush", "lava", "jam", "bomb", "spike", "bolt", "fire", "wipe"]:
+		b.me.set("invuln", 0.0)
+		b.bomb_drops.append([0, -2000.0, 0.5])
+		b.grid[Vector2i(9, b.rows - 4)] = "K"
+		b.grid[Vector2i(8, b.rows - 4)] = "B"
+		var at: float = b.run_time
+		match why:
+			"wipe":
+				for x in b.COLS:  # 우물을 꼭대기까지 채운다
+					for y in range(b._endless_top_row() - 1, b.rows):
+						if x != 4:
+							b.grid[Vector2i(x, y)] = "T"
+				b._top_out()
+			"lava":
+				b.lava_y = b.me.position.y - 10.0
+				await _wait(0.1)
+			_:
+				b.hazard_kill(b.me, why)
+		var down: bool = not b.playing and not b.me.alive
+		await _wait(0.3)
+		if _shots and why == "crush":
+			await _shot("dead")
+		await _wait(1.2)
+		var pop: bool = inst.practice_down.visible and not inst.death_popup.visible and not inst.result.visible
+		var text: String = inst.practice_down._why.text
+		if _shots:
+			await _shot("down_%s" % why)
+			UiAudit.begin()
+			UiAudit.redraw_all(inst)
+			await RenderingServer.frame_post_draw
+			var found := UiAudit.analyze(inst, get_viewport().get_visible_rect().size)
+			UiAudit.end()
+			_check(found.is_empty(), "쓰러짐 창 겹침·간격 0건 %s" % [found.map(func(f: Dictionary) -> String: return f.msg)])
+		inst.practice_down.revive_btn.pressed.emit()
+		var up: bool = b.playing and b.me.alive and not b.is_paused and not inst.practice_down.visible
+		var clean: bool = b.bar.is_empty() and b.bomb_drops.is_empty() and not b.grid.values().has("K") \
+				and not b.grid.values().has("B")
+		if _shots and why == "wipe":
+			await _wait(0.4)
+			await _shot("revived")
+		await _wait(2.5)
+		_check(down and pop and up and clean and b.playing and b.me.alive and b.run_time > at + 2.0,
+				"%s: 쓰러짐 창(%s) → 되살아나 이어짐 %s" % [why, text, [down, pop, up, clean, b.playing, b.down_why]])
+	b.hazard_kill(b.me, "fire")
+	b.me.set("invuln", 0.0)
+	b.hazard_kill(b.me, "fire")
+	await _wait(1.5)
+	inst.practice_down.quit_btn.pressed.emit()
+	await _wait(0.6)
+	_check(inst.death_popup.visible and not inst.practice_down.visible, "[그만하기] → 연습 결과창")
+	_check(before == _state(), "되살아나도 저장 값은 그대로")
+	inst.queue_free()
+	await _wait(0.1)
+
+
+## 서투른 AI 를 5분 동안 쓰러질 때마다 되살린다 — 되살아나자마자 또 쓰러지는 일(3초 안)이 없어야 하고, 방해 요소를 모두 만난다.
+func _revive_sim() -> void:
+	for r in 3:
+		seed(300 + r)
+		var st := CoopRules.practice_setup()
+		st.players[0]["skill"] = _skill
+		var inst: Node = await _open(st)
+		var b: Node = inst.get_node("Board")
+		b.me.set("ai", true)
+		var ups := 0
+		var last := 0.0
+		var short := 0
+		var whys := {}
+		var guard := 0
+		while b.run_time < 300.0 and guard < 60 * 900:
+			guard += 1
+			await get_tree().physics_frame
+			if inst.practice_down.visible:
+				if ups > 0 and b.run_time - last < 3.0:
+					short += 1
+				var why := str(b.down_why.get(0, ""))
+				whys[why] = int(whys.get(why, 0)) + 1
+				ups += 1
+				last = b.run_time
+				inst.practice_down.revive_btn.pressed.emit()
+		_check(b.run_time >= 300.0 and short == 0 and b.practice_n >= 5,
+				"5분 연습 %d: 되살아난 수 %d %s · 방해 요소 %d번 · 3초 안에 또 쓰러짐 %d · %d층"
+				% [r, ups, whys, b.practice_n, short, b.best_height])
+		b.playing = false
+		inst.queue_free()
+		await _wait(0.1)
 
 
 func _life(easy: bool, r: int) -> float:

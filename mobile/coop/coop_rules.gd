@@ -120,6 +120,8 @@ const PRACTICE_FALL := 0.45  # 한 칸 낙하 (초, 고정) — 서바이벌은 
 const PRACTICE_LAVA := [[0, 3.0], [50, 5.0], [100, 7.0]]  # 용암 [층, px/초] — 서바이벌은 12 → 80
 const PRACTICE_HAZ := ["jam", "bomb", "spike", "bolt", "fire"]  # 나오는 순서 (서바이벌에서 만나는 순서) — 다 돌면 처음부터
 const PRACTICE_HAZ_FIRST := 20.0  # 첫 방해 요소까지 (초)
+const PRACTICE_HAZ_REST := 5.0  # 되살아난 뒤 다음 방해 요소까지 적어도 (초)
+const PRACTICE_DOWN_WAIT := 0.9  # 쓰러진 모습을 보여 준 뒤 쓰러짐 창까지 (초)
 const PRACTICE_HAZ_EVERY := 20.0  # 그다음부터 간격 (초) — 100초면 다섯 가지를 다 만난다
 
 

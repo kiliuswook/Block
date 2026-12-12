@@ -13,10 +13,12 @@ const BattleReward := preload("res://mobile/battle/battle_reward.gd")
 const SCENE := "res://mobile/coop/coop_main.tscn"
 const ONLINE := preload("res://mobile/coop/coop_online.gd")  # 온라인 판 (2026-12-10, coop.md 6절)
 const TITLE_MOBILE := "res://mobile/ui/title_mobile.gd"
+const PRACTICE_DOWN := preload("res://mobile/coop/practice_down.gd")  # 연습 모드 쓰러짐 창 (practice.md 1.2절)
 const RESULT := preload("res://mobile/battle/battle_result.gd")  # 결과창은 대전과 같은 것 (2026-12-10, result_fx.md)
 
 var coop: Control  # coop_hud.gd
 var practice := false  # 연습 모드 — 혼자·아주 쉬움·보상 없음 (2026-12-12 원더, docs/systems/practice.md)
+var practice_down: Control  # practice_down.gd — 연습 모드에서만
 var _setup := {}
 var _count := 0.0
 var _coop_done := false
@@ -88,6 +90,12 @@ func _ready() -> void:
 	_place_coop_hud()
 	get_viewport().size_changed.connect(_place_coop_hud)
 	board.cat_down.connect(_on_cat_down)
+	if practice:
+		practice_down = PRACTICE_DOWN.new()
+		practice_down.name = "PracticeDown"
+		practice_down.revive_pressed.connect(_on_practice_revive)
+		practice_down.quit_pressed.connect(_finish_practice.bind(0.0))
+		$PopupLayer.add_child(practice_down)
 	result = RESULT.new()
 	result.name = "CoopResult"
 	result.lobby_pressed.connect(_to_title)
@@ -385,19 +393,36 @@ func _on_game_over() -> void:
 		return
 	_coop_done = true
 	if practice:
-		_finish_practice()
+		if _gave_up:
+			_finish_practice()
+		else:
+			_open_practice_down()
 		return
 	_finish_coop(NET_OUT_WAIT if _net_out else 0.9)
 
 
+## 연습 모드에서 쓰러졌다 — 쓰러진 모습을 잠깐 보여 주고 쓰러짐 창을 연다 (2026-12-12 원더 "죽었다는 표현을
+## 해주고 다시 살아나게 해줘 (팝업으로)"). 판은 멈춰 있고, 고를 때까지 기다린다.
+func _open_practice_down() -> void:
+	var why := str(board.down_why.get(int(board.me.get("seat")), ""))
+	var tw := create_tween()
+	tw.tween_interval(CoopRules.PRACTICE_DOWN_WAIT)
+	tw.tween_callback(func() -> void: practice_down.open(why))
+
+
+func _on_practice_revive() -> void:
+	_coop_done = false
+	board.practice_revive()
+
+
 ## 연습 판 끝 — 기록·트로피·카드·골드·경험치·업적·서버 어디에도 남기지 않고 이번 판 숫자만 보여 준다.
-func _finish_practice() -> void:
+func _finish_practice(wait := 0.9) -> void:
 	var sec := int(board.run_time)
 	var cols := [[tr("PRACTICE_STAT_FLOOR"), tr("HUD_FLOOR").format({"n": board.best_height})],
 			[tr("PRACTICE_STAT_TIME"), "%d:%02d" % [sec / 60, sec % 60]],
 			[tr("PRACTICE_STAT_LINES"), str(board.total_lines)]]
 	var tw := create_tween()
-	tw.tween_interval(0.9)
+	tw.tween_interval(wait)
 	tw.tween_callback(func() -> void:
 		coop.visible = false
 		death_popup.open("", false, "", tr("PRACTICE_RESULT_TITLE"), "", {}, cols))
