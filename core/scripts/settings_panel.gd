@@ -175,6 +175,25 @@ func _build_header() -> void:
 	UiKit.btn_normal(_back_btn, 30)
 	_back_btn.pressed.connect(_on_back)
 	add_child(_back_btn)
+	if _tall():  # 세로 (2026-12-13): 왼쪽 위 [← 설정] — 카드 테가 오른쪽 버튼을 밟던 자리를 비운다
+		_back_btn.text = "     " + tr("SET_TITLE")
+		_back_btn.size = Vector2(250.0, 84.0)
+		_back_btn.position = Vector2(52.0, 60.0 + _page_drop())
+		_back_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var ic := Control.new()
+		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.draw.connect(func() -> void:
+			var d := 52.0
+			var dy := 4.0 if _back_btn.is_pressed() else 0.0
+			UiKit.draw_tex(ic, "art_back.png", Rect2(Vector2(22.0, (_back_btn.size.y - d) / 2.0 - 4.0 + dy),
+					Vector2(d, d))))
+		_back_btn.add_child(ic)
+
+
+## 세로 화면 판 (2026-12-13 개선안: 뒤로 왼쪽 위 · 줄 아이콘 · 진동 칸 버튼 · 작은 초기화 글자).
+func _tall() -> bool:
+	return vh > vw
 
 
 # --- 기본 페이지 ---------------------------------------------------------------
@@ -197,6 +216,8 @@ func _build_main_page() -> Control:
 	var vib := _build_dropdown(page, "SET_VIBRATION", ctrl_w,
 			func() -> void: _open_vib_list())
 	_vib_label = vib.get_meta("value")
+	if _tall():
+		_build_vib_segments(vib, ctrl_w)
 	_touch_row = _build_dropdown(page, _touch_key(), ctrl_w,
 			func() -> void: _on_touch_row())
 	_touch_label = _touch_row.get_meta("value")
@@ -250,9 +271,47 @@ func _build_main_page() -> Control:
 	UiKit.btn_danger(_reset_btn, 30)
 	_reset_btn.pressed.connect(_on_reset_pressed)
 	page.add_child(_reset_btn)
-	_main_rows.append({"node": _reset_btn, "h": 80.0, "studs": true})
+	if _tall():  # 세로: 맨 아래 작은 빨간 글자 (지우기는 눈에 덜 띄게, 두 번 눌러 확정은 그대로)
+		_reset_btn.flat = true
+		_reset_btn.size.y = 56.0
+		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+			_reset_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		_reset_btn.add_theme_font_size_override("font_size", UiKit.fs(22))
+		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+			_reset_btn.add_theme_color_override(c, UiKit.RED_DEEP)
+	_main_rows.append({"node": _reset_btn, "h": 64.0 if _tall() else 80.0, "studs": not _tall()})
 	_layout_main()
 	return page
+
+
+## 진동 [끔|약|중|강] 네 칸 (세로) — 목록 대신 한 번에 누른다. 값 버튼은 숨겨 두고 글자만 계속 맞춘다.
+var _vib_segs: Array[Button] = []
+
+
+func _build_vib_segments(row: Control, ctrl_w: float) -> void:
+	(row.get_meta("value") as Button).visible = false
+	var gap := 8.0
+	var w := (ctrl_w - gap * VIBRATION_MAX) / float(VIBRATION_MAX + 1)
+	for i in VIBRATION_MAX + 1:
+		var b := Button.new()
+		b.text = tr(["SET_VIBRATION_OFF", "SET_VIB_LOW", "SET_VIB_MID", "SET_VIB_HIGH"][i])
+		b.position = Vector2(CTRL_X + i * (w + gap), 0.0)
+		b.size = Vector2(w, 66.0)
+		b.focus_mode = Control.FOCUS_NONE
+		var lv := i
+		b.pressed.connect(func() -> void:
+			GameState.vibration = lv
+			GameState.save_game()
+			GameState.rumble(0.6, 0.6, 0.25)
+			Sfx.play("click")
+			_refresh())
+		row.add_child(b)
+		_vib_segs.append(b)
+
+
+func _style_vib_segments() -> void:
+	for i in _vib_segs.size():
+		UiKit.btn_tab(_vib_segs[i], i == GameState.vibration, UiKit.YELLOW, 26, 14, false)
 
 
 ## 보이는 줄만 위에서부터 쌓고, 카드 높이를 그만큼으로 잡아 화면 가운데에 세운다.
@@ -285,6 +344,8 @@ func _layout_main() -> void:
 	if two:
 		cw = CARD_W * 2.0
 	var top := maxf(PAGE_TOP + _page_drop(), (vh - _main_card_h) / 2.0)
+	if _tall() and _back_btn != null and _on_title:  # 왼쪽 위 뒤로 버튼 아래에서 시작 (카드 테 + 틈)
+		top = maxf(top, _back_btn.position.y + _back_btn.size.y + UiKit.card_rim()[1] + 28.0)
 	_card_rect = Rect2((vw - cw) / 2.0, top, cw, _main_card_h)
 	if page != null:
 		page.position = _card_rect.position
@@ -414,7 +475,21 @@ func _row_label(label_key: String) -> Label:
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.clip_text = true
 	UiKit.label(l, 40, UiKit.TEXT)  # 피그마 설정 라벨 40
+	var icon: String = ROW_ICONS.get(label_key, "")
+	if _tall() and icon != "" and UiKit.tex(icon) != null:  # 세로: 줄 앞 그림 아이콘 (2026-12-13)
+		l.text = "      " + l.text
+		UiKit.label(l, 34, UiKit.TEXT)
+		var ic := Control.new()
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.position = Vector2(-6.0, 9.0)
+		ic.size = Vector2(48.0, 48.0)
+		ic.draw.connect(func() -> void: UiKit.draw_tex(ic, icon, Rect2(Vector2.ZERO, ic.size)))
+		l.add_child(ic)
 	return l
+
+
+const ROW_ICONS := {"SET_VOL_MASTER": "art_sound.png", "SET_VOL_BGM": "art_music.png",
+		"SET_VOL_SFX": "art_sound.png", "SET_VIBRATION": "art_vibe.png"}
 
 
 # --- 컨트롤러 · 키보드 페이지 ---------------------------------------------------------
@@ -989,6 +1064,7 @@ func _refresh() -> void:
 		_res_label.text = "%d X %d" % [r.x, r.y]
 	_lang_label.text = I18n.native_name(I18n.codes()[_lang_idx])
 	_apply_btn.visible = _on_title and _has_pending()
+	_style_vib_segments()
 	_vib_label.text = tr("SET_VIBRATION_OFF") if GameState.vibration == 0 \
 			else str(GameState.vibration)
 	_touch_label.text = _touch_value()

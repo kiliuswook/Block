@@ -211,7 +211,7 @@ func _rebuild() -> void:
 			y += 150.0 + GAP
 		y = _section(y + 6.0, "SHOP_SEC_CANS")
 		for row: Array in [[0, 1, 2], [3, 4]]:
-			y = _build_pack_row(y, w, row, 262.0)
+			y = _build_pack_row(y, w, row, 390.0)  # 큰 카드 = 상품 그림 (charge_popup._draw_pack_big)
 	else:
 		y = _build_soon(_section(y, "SHOP_SEC_CANS"))
 	_gold_y = y + 6.0

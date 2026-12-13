@@ -92,6 +92,7 @@ func _draw() -> void:
 			UiKit.text(self, str(n), center + Vector2(0.0, 70.0), 220, UiKit.WHITE, true, 1)
 		UiKit.text(self, tr(count_text), center + Vector2(0.0, 150.0), 44, UiKit.CREAM, true, 1)
 		return
+	_draw_jam_warn()
 	_draw_toasts()
 	var me: Player = board.me
 	if me != null and not me.alive and board.playing and not board.solo:
@@ -118,6 +119,27 @@ func _draw() -> void:
 			else:  # 이번이 마지막 부활 — 다음에 쓰러지면 탈락
 				UiKit.text(self, tr("COOP_LAST_LIFE"), Vector2(cx, y0 + 214.0), 30, UiKit.YELLOW, true, 1, 560.0)
 		UiKit.text(self, tr("COOP_WATCHING"), Vector2(cx, y0 + 262.0), 26, UiKit.CREAM, false, 1, 560.0)
+
+
+## 방해 막대 경고 (2026-12-13 개선안): 막대가 경고 상태인 동안 화면 위쪽이 붉게 물들고, 알림 띠 자리에
+## 흰 알약 [경고 그림 + `방해 블록이 떨어져요!`]이 깜빡인다. 우물 안 빨간 열 띠(coop_board)는 그대로다.
+func _draw_jam_warn() -> void:
+	var bar = board.get("bar")
+	if not (bar is Dictionary) or (bar as Dictionary).is_empty() or int(bar.s) != 0:
+		return
+	var vw := get_viewport_rect().size.x
+	var blink := 0.5 + 0.5 * sin(float(bar.t) * TAU * 3.0)
+	var top := maxf(toast_y - 140.0, 0.0)
+	for i in 12:  # 위에서 아래로 옅어지는 붉은 띠
+		var a := (0.22 + 0.12 * blink) * (1.0 - float(i) / 12.0)
+		draw_rect(Rect2(0.0, top + i * 14.0, vw, 14.0), Color(1.0, 0.2, 0.15, a))
+	var label := tr("COOP_JAM_WARN")
+	var w := minf(UiKit.text_width(label, 30, true) + 110.0, vw - 80.0)
+	var r := Rect2(Vector2(vw * 0.5 - w * 0.5, toast_y - 34.0), Vector2(w, 68.0))
+	UiKit.round_rect(self, Rect2(r.position + Vector2(0.0, 6.0), r.size), UiKit.RED_DEEP, 34)
+	UiKit.round_rect_outline(self, r, UiKit.WHITE, 34, 4, UiKit.RED.lerp(UiKit.WHITE, blink * 0.3))
+	UiKit.draw_tex(self, "art_warn.png", Rect2(r.position + Vector2(16.0, 6.0), Vector2(56.0, 56.0)))
+	UiKit.text(self, label, Vector2(r.position.x + 84.0, r.position.y + 45.0), 30, UiKit.RED_DEEP, true, 0, w - 100.0)
 
 
 func _lives(seat: int) -> int:
@@ -226,6 +248,10 @@ func _draw_strip() -> void:
 		elif seat in lag:
 			# 그 사람 기기에서 소식이 끊겼다 (2026-12-11) — LOST_AFTER 가 지나면 AI 가 이어받는다
 			UiKit.text(self, tr("COOP_NET_LAG"), Vector2(tx, row.position.y + 23.0), 22, UiKit.ORANGE_DEEP, true, 0, tw)
+		elif float(c.get("scare")) > 0.55:
+			# 위험 (2026-12-13): 머리 위로 블록이 바짝 왔다 — 칸을 붉게 깔고 '위험!'
+			UiKit.round_rect(self, r.grow(-3.0), Color(1.0, 0.3, 0.25, 0.22), 20)
+			UiKit.text(self, tr("COOP_DANGER"), Vector2(tx, row.position.y + 23.0), 22, UiKit.RED, true, 0, tw)
 		elif CoopRules.MAX_REVIVES <= 0:
 			# 부활 없는 판(2026-12-11) — 살아 있으면 '버티는 중'
 			UiKit.text(self, tr("COOP_ALIVE"), Vector2(tx, row.position.y + 23.0), 22, UiKit.GREEN_DEEP, true, 0, tw)

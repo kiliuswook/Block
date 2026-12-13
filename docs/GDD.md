@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-12 |
+| 최종 수정일 | 2026-12-13 (UI·아트 개선안 적용 — [art/ui_renewal_20261213.md](art/ui_renewal_20261213.md)) |
 | 게임 버전 | 0.1.0 (`project.godot` `config/version`) |
 | 기준 브랜치 / 커밋 | `main` / `e59c1c8` |
 | 엔진 | Godot 4.6 (2D, `config/features` = 4.6 / Forward Plus, 모바일은 `gl_compatibility`) |
@@ -664,6 +664,8 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 ---
 
 ## 9. 세부 기획서 목록
+
+- [art/ui_renewal_20261213.md](art/ui_renewal_20261213.md) — 2026-12-13 UI·아트 개선안 적용 (플레이 탭·상점·뽑기·장비 빈 화면·설정·서바이벌 경고, 새 그림 21장)
 
 ### 있는 문서
 

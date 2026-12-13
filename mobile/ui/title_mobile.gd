@@ -902,6 +902,9 @@ func _play_upgrade(kind: String, id: String, lv: int) -> void:
 ## 업그레이드하면 연출을 띄우고 탭 알림 점을 갱신한다.
 func _wire_wpn() -> void:
 	_wpn.overlay_maker = _make_overlay
+	_wpn.gacha_wanted.connect(func() -> void:
+		_open_gacha()
+		_set_gacha_tab(_gacha_modes().find(GameState.GACHA_GEAR)))
 	_wpn.upgraded.connect(func(id: String, lv: int) -> void:
 		_play_upgrade("gear", id, lv)
 		if _tabs != null:

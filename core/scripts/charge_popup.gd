@@ -215,6 +215,10 @@ func _build_pack(r: Rect2, sku: String) -> void:
 		UiKit.round_rect_outline(ci, Rect2(Vector2.ZERO, ci.size), UiKit.WHITE, 16, 3,
 				UiKit.PANEL_LINE)
 		UiKit.text(ci, tr(str(p.name)), Vector2(w / 2.0, 36.0), 22, UiKit.TEXT, true, 1, w - 24.0)
+		var art := _pack_art(sku)
+		if art != null and ci.size.y >= 320.0:  # 큰 카드(상점 페이지): 상품 크기가 보이는 그림 (2026-12-13)
+			_draw_pack_big(ci, sku, art)
+			return
 		# 캔 그림 + 개수를 한 줄로.
 		var num := UiKit.commas(Bm.pack_cans(sku))
 		var nw := UiKit.text_width(num, 42, true)
@@ -232,6 +236,43 @@ func _build_pack(r: Rect2, sku: String) -> void:
 			var pw := UiKit.text_width(s, fs, true) + 28.0
 			UiKit.pill(ci, s, Vector2((w - pw) / 2.0, 148.0), 30.0, fs, UiKit.WHITE, UiKit.RED)))
 	_buy_button(Rect2(r.position.x + 18.0, r.end.y - 72.0, r.size.x - 36.0, 54.0), sku)
+
+
+## 캔 팩 그림 — 작은 것부터 한 줌 · 묶음 · 상자 · 트럭 · 금고 (shared/assets/ui/shop_can_1~5.png, 힉스필드 2026-12-13).
+func _pack_art(sku: String) -> Texture2D:
+	var i := Bm.PACKS.find(sku)
+	return UiKit.tex("shop_can_%d.png" % (i + 1)) if i >= 0 else null
+
+
+## 큰 캔 팩 카드 속: 그림 · 개수 · 구성 · 왼쪽 위 첫 구매 띠 / 값이 큰 두 장은 오른쪽 위 인기·가장 이득 띠.
+func _draw_pack_big(ci: Control, sku: String, art: Texture2D) -> void:
+	var p: Dictionary = Bm.PRODUCTS[sku]
+	var w := ci.size.x
+	var d := minf(w - 40.0, 150.0)
+	ci.draw_texture_rect(art, Rect2((w - d) / 2.0, 52.0, d, d), false)
+	var num := UiKit.commas(Bm.pack_cans(sku))
+	var nw := UiKit.text_width(num, 40, true)
+	var x := (w - 48.0 - nw) / 2.0
+	UiKit.can_icon(ci, Vector2(x + 18.0, 52.0 + d + 30.0), 40.0)
+	UiKit.text(ci, num, Vector2(x + 48.0, 52.0 + d + 44.0), 40, UiKit.TEXT, true)
+	var first := Bm.is_first_buy(sku)
+	var parts := "%d x 2" % int(p.cans) if first else str(int(p.cans))
+	if int(p.bonus) > 0:
+		parts += " + %d" % int(p.bonus)
+	UiKit.text(ci, parts, Vector2(w / 2.0, 52.0 + d + 76.0), 18, UiKit.MUTED, false, 1, w - 24.0)
+	var tag := ""
+	var col := UiKit.RED
+	if first:
+		tag = tr("BM_FIRST_2X")
+	elif sku == Bm.PACKS[Bm.PACKS.size() - 1]:
+		tag = tr("SHOP_TAG_BEST")
+		col = UiKit.PURPLE_DEEP
+	elif sku == Bm.PACKS[2]:
+		tag = tr("SHOP_TAG_HOT")
+		col = UiKit.ORANGE_DEEP
+	if tag != "":
+		var fs := UiKit.fit_size(UiKit.font_bold(), tag, w - 60.0, 18)
+		UiKit.pill(ci, tag, Vector2(12.0, 50.0), 32.0, fs, UiKit.WHITE, col, true, 12.0, 3)
 
 
 func _buy_button(r: Rect2, sku: String) -> Button:
@@ -281,7 +322,11 @@ func _build_gold(y: float) -> float:
 		UiKit.mark_card(_plate(r, func(ci: Control) -> void:
 			UiKit.round_rect_outline(ci, Rect2(Vector2.ZERO, ci.size), UiKit.WHITE, 16, 3,
 					UiKit.PANEL_LINE)
-			UiKit.coin_icon(ci, Vector2(cw / 2.0, 110.0), 120.0)
+			var gt := UiKit.tex("shop_gold_%d.png" % (i + 1))  # 금화 더미 · 자루 (2026-12-13)
+			if gt != null:
+				ci.draw_texture_rect(gt, Rect2(cw / 2.0 - 80.0, 30.0, 160.0, 160.0), false)
+			else:
+				UiKit.coin_icon(ci, Vector2(cw / 2.0, 110.0), 120.0)
 			UiKit.text(ci, UiKit.commas(int(pair[1])), Vector2(cw / 2.0, 236.0), 46, UiKit.TEXT,
 					true, 1, cw - 30.0)))
 		var b := Button.new()

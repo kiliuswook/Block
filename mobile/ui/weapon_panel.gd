@@ -41,6 +41,7 @@ const GACHA_H := 300.0
 const RESULT_CELL := 150.0
 
 signal closed
+signal gacha_wanted  # 장비가 하나도 없을 때 대표 칸 [장비 뽑기 가기] — 타이틀이 뽑기 탭 장비 열을 연다 (2026-12-13)
 signal upgraded(id: String, lv: int)  # 장비를 한 단계 올렸다 — 타이틀이 업그레이드 연출을 띄우고 탭 알림 점을 갱신한다
 
 ## 팝업을 지어 주는 함수 (타이틀 _make_overlay: (제목, 닫기, 크기, ✕) → 메타 body/card 를 단 루트).
@@ -171,6 +172,9 @@ func _build_page(top: float, bottom: float) -> void:
 	_rep.pressed.connect(func() -> void:
 		var id := GameState.equipped_weapon()
 		if id == "":
+			if _no_gear():
+				Sfx.play("click")
+				gacha_wanted.emit()
 			return
 		Sfx.play("click")
 		_open_pop(id))
@@ -694,6 +698,9 @@ func _draw_rep(ci: Button) -> void:
 	else:
 		UiKit.round_rect_outline(ci, r, Color("fff8d6") if id != "" else Color("eceff3"), 24, 5,
 				Color("ffb800") if id != "" else Color("c4ccd6"))
+	if id == "" and _no_gear():
+		_draw_rep_empty(ci, f)
+		return
 	if id == "":
 		UiKit.text(ci, tr("WPN_REP_NONE"), Vector2(f.get_center().x, f.get_center().y - 6.0), 32, UiKit.BROWN, true, 1,
 				f.size.x - 20.0)
@@ -725,6 +732,30 @@ func _draw_rep(ci: Button) -> void:
 	UiKit.text(ci, prog, Vector2(bar.end.x + 12.0, bar.end.y - 2.0), 24, UiKit.GREEN_DEEP if ready else UiKit.TEXT, true)
 	if ready:
 		UiKit.art_icon(ci, "art_upgrade.png", Vector2(f.end.x - icon_d / 2.0 - 4.0, f.get_center().y), icon_d)
+
+
+## 장비를 하나도 안 가졌나 — 대표 칸이 빈 화면 안내로 바뀐다.
+func _no_gear() -> bool:
+	for id: String in Weapons.IDS:
+		if int(GameState.weapon_copies.get(id, 0)) > 0:
+			return false
+	return true
+
+
+## 빈 화면 안내 (2026-12-13 개선안): 왼쪽 빈 보물 상자 그림 · `아직 장비가 없어요` · 한 줄 안내 · 초록 [장비 뽑기 가기] 모양.
+func _draw_rep_empty(ci: Control, f: Rect2) -> void:
+	var h := f.size.y
+	var d := h - 8.0
+	UiKit.draw_tex(ci, "art_empty_chest.png", Rect2(f.position.x + 4.0, f.position.y + 4.0, d * 1.2, d))
+	var x := f.position.x + d * 1.2 + 20.0
+	var w := f.end.x - x - 12.0
+	UiKit.text(ci, tr("WPN_EMPTY_TITLE"), Vector2(x, f.position.y + h * 0.30), 28, UiKit.BROWN, true, 0, w)
+	UiKit.text(ci, tr("WPN_EMPTY_HINT"), Vector2(x, f.position.y + h * 0.52), 18, UiKit.MUTED, false, 0, w)
+	var b := Rect2(x, f.position.y + h * 0.62, minf(w, 280.0), h * 0.32)
+	UiKit.round_rect(ci, Rect2(b.position + Vector2(0.0, 5.0), b.size), UiKit.GREEN_DEEP, 16)
+	UiKit.round_rect_outline(ci, b, UiKit.GREEN, 16, 3, UiKit.INK)
+	UiKit.text(ci, tr("WPN_EMPTY_GO"), Vector2(b.get_center().x, b.get_center().y + 8.0), 22, UiKit.INK, true, 1,
+			b.size.x - 16.0)
 
 
 ## 구역 머리줄 — `보유 장비` + 파란 알약 `n / m`, `아직 못 얻은 장비` + 회색 알약 `k` (캐릭터 화면과 같다).
