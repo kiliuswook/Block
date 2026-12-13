@@ -35,6 +35,13 @@ var see_btn: Button  # 탈락 뒤 관전 중 [결과 보기] — 판 끝을 기�
 var _left_early := false  # [결과 보기]로 먼저 나왔다 — 남은 판은 여기서 멈춘다
 var _net_out := false  # 연결 문제로 판에서 빠졌다 (coop.md 6.5절) — 그 순간 탈락 순위로 끝낸다
 const NET_OUT_WAIT := 2.2  # 빠진 뒤 결과창까지 — 알림 띠를 읽을 시간
+## 대기룸 판 (2026-12-13 원더 "멀티 대기룸", coop.md 6.6절) — 방 id. 판이 끝나면 [대기룸으로]로 같은 방에 돌아간다.
+var room_id := ""
+const CoopServer := preload("res://mobile/coop/coop_server.gd")
+const ROOM_PING := 3.0  # 판·결과창 동안 방에 "아직 있다" (서버는 30초 소식이 없으면 뺀다)
+const ROOM_BACK_AUTO := 15.0  # 결과창 버튼이 나온 뒤 이만큼 지나면 저절로 대기룸으로 (⚠ 제안값)
+const ROOM_GO := 0.8  # 대기룸에서 5초를 셌으니 판 안 3·2·1 대신 '시작!' 한 번
+var _ping_t := 0.0
 
 
 func _ready() -> void:
@@ -45,6 +52,7 @@ func _ready() -> void:
 	if _setup.is_empty():
 		_setup = CoopRules.offline_setup()
 	solo = bool(_setup.get("solo", false))
+	room_id = str(_setup.get("room", ""))
 	$Board.setup_team(_setup.get("players", []))
 	# 판 평균 트로피로 난이도 앞당김 (대전과 같은 식, docs/systems/match_difficulty.md). 혼자 판은 AI 동료가
 	# 내 트로피라(서버 coop_delta 와 같은 가정) 평균 = 내 트로피, 온라인 판은 서버가 준 자리별 트로피.
@@ -139,9 +147,12 @@ func _begin_countdown() -> void:
 		peaks.append(0)
 		cat_downs.append(0)
 	_count = CoopRules.COUNTDOWN
+	if room_id != "":
+		_count = ROOM_GO
 	board.is_paused = true
 	if coop:
 		coop.count = _count
+		coop.count_word = "COOP_ROOM_GO" if room_id != "" else ""
 
 
 ## 협동 판 규칙 — 휴대폰 무한의 규칙 그대로, 블록은 늘 무작위(냥이만 조작).
@@ -304,6 +315,11 @@ func _process(delta: float) -> void:
 		board.player = board.view_cat()
 		board._follow_cam(delta)
 		board.player = keep
+	if room_id != "":
+		_ping_t += delta
+		if _ping_t >= ROOM_PING:
+			_ping_t = 0.0
+			CoopServer.room_poll()  # 판 중에도 방 자리를 지킨다
 	if _count > 0.0 and not settings_panel.visible:
 		_count -= delta
 		coop.count = maxf(_count, 0.0)
@@ -506,7 +522,9 @@ func _finish_coop(wait := 0.9) -> void:
 			coop.visible = false  # 팀 줄이 결과창 위로 올라오지 않게
 			result.size = get_viewport_rect().size
 			result.open(rows, place, trophy_before, trophy, cards, pay,
-					{"coop": true, "floors": floors, "record": record, "again": "POP_RETRY"}))
+					{"coop": true, "floors": floors, "record": record,
+					"again": "COOP_ROOM_BACK" if room_id != "" else "POP_RETRY",
+					"auto_again": ROOM_BACK_AUTO if room_id != "" else 0.0}))
 
 
 ## 결과창 순위 줄 — 자리마다 판 순위(CoopRules.final_place) · 오른 최고 층. 순위 순.
@@ -562,6 +580,7 @@ func _restart() -> void:
 		get_tree().change_scene_to_file(SCENE)
 		return
 	# [다시 도전] = 동료를 새로 찾는다 (2026-12-10 — 협동도 매칭). 로비 멀티 탭에서 곧바로 매칭을 연다.
+	# 대기룸 판이면 [대기룸으로] — 같은 길로 로비가 대기 화면을 열고, 서버가 같은 방으로 돌려 보낸다 (2026-12-13).
 	GameState.save_game()
 	if online != null:
 		online.leave()
@@ -573,6 +592,9 @@ func _restart() -> void:
 func _to_title() -> void:
 	if online != null:
 		online.leave()
+	if room_id != "":
+		CoopServer.room_leave()  # [로비로] = 대기룸에서도 나간다
+		room_id = ""
 	super()
 
 

@@ -69,6 +69,8 @@ var _quiet := false  # 건너뛰기 중 — 효과음을 내지 않고 지난 �
 var _lobby: Button
 var _again: Button
 var _skins := {}
+var _auto := 0.0  # 남은 초 — 0 이 되면 [다시] 를 저절로 누른다 (대기룸 판, 2026-12-13 coop.md 6.6절)
+var _again_word := ""
 
 
 func _ready() -> void:
@@ -80,6 +82,7 @@ func _ready() -> void:
 	UiKit.btn_normal(_lobby, 40)
 	_lobby.pressed.connect(func() -> void:
 		Sfx.play("click")
+		_auto = 0.0
 		lobby_pressed.emit())
 	add_child(_lobby)
 	_again = Button.new()
@@ -87,6 +90,7 @@ func _ready() -> void:
 	UiKit.btn_primary(_again, 40)
 	_again.pressed.connect(func() -> void:
 		Sfx.play("click")
+		_auto = 0.0
 		again_pressed.emit())
 	add_child(_again)
 
@@ -103,7 +107,9 @@ func open(standings: Array, rank: int, trophy_before: int, trophy_delta: int,
 	coop = bool(opts.get("coop", false))
 	team_floors = int(opts.get("floors", 0))
 	new_record = bool(opts.get("record", false))
-	_again.text = tr(str(opts.get("again", "BATTLE_AGAIN")))
+	_again_word = tr(str(opts.get("again", "BATTLE_AGAIN")))
+	_again.text = _again_word
+	_auto = float(opts.get("auto_again", 0.0))
 	_t = 0.0
 	_fired.clear()
 	_quiet = false
@@ -163,6 +169,12 @@ func _process(delta_t: float) -> void:
 	if visible:
 		_t += delta_t * speed
 		_cues()
+		if _auto > 0.0 and _t >= FX_BTNS and speed > 0.0:
+			_auto -= delta_t
+			_again.text = "%s (%d)" % [_again_word, maxi(int(ceil(_auto)), 0)]
+			if _auto <= 0.0:
+				_auto = 0.0
+				again_pressed.emit()
 		queue_redraw()
 
 

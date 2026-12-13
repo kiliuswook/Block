@@ -56,3 +56,25 @@ static func poll() -> Dictionary:
 	var res := await _call("coop_queue_poll", {})
 	var d: Variant = res.get("data")
 	return d if _ok(res) and d is Dictionary else {}
+
+
+# --- 대기룸 (2026-12-13, server/supabase/ops/coop_room.sql · coop.md 6.6절) ------------------------------
+
+
+## 방에 들어가기 · 판을 마치고 돌아오기 → 방 모양({"room", "state", "members", …}) · 실패면 {}.
+static func room_enter(nick: String, cat: String) -> Dictionary:
+	return _dict(await _call("coop_room_enter", {"p_name": nick, "p_cat": cat, "p_ver": CoopRules.PROTO}))
+
+
+## 방 모양 · 방에서 빠졌으면 {"gone": true} · 실패면 {}. 판 중에는 "아직 있다" 알림을 겸한다.
+static func room_poll() -> Dictionary:
+	return _dict(await _call("coop_room_poll", {}))
+
+
+static func room_leave() -> void:
+	await _call("coop_room_leave", {})
+
+
+static func _dict(res: Dictionary) -> Dictionary:
+	var d: Variant = res.get("data")
+	return d if _ok(res) and d is Dictionary else {}

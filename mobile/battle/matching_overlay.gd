@@ -7,6 +7,7 @@ extends Control
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const Rules := preload("res://mobile/battle/battle_rules.gd")
 const MATCHMAKER := preload("res://mobile/battle/matchmaker.gd")
+const ROOM := preload("res://mobile/coop/coop_room.gd")  # 서바이벌 대기룸 (2026-12-13, coop.md 6.6절)
 const SCENE := "res://mobile/battle/battle_main.tscn"
 
 signal closed()
@@ -18,6 +19,10 @@ var go_scene := true  # 테스트·캡처는 끈다
 var coop := false  # 협동 판 매칭 (2026-12-10) — 동료를 찾고 협동 판(coop_main.tscn)으로 간다
 const COOP_SCENE := "res://mobile/coop/coop_main.tscn"
 var mm: Node
+var room: Node  # coop_room.gd — 서바이벌을 서버와 할 수 있으면 줄 대신 대기룸
+var room_mode := false
+var room_ok := -1  # 시험: 1 = 서버 없이도 대기룸(room.fake), 0 = 늘 예전 줄, -1 = 알아서
+var _tick := -1  # 카운트다운 숫자가 바뀔 때마다 똑딱
 var slots: Array = [{}, {}, {}, {}]
 var _t := 0.0
 var _done := -1.0  # 다 찬 뒤 흐른 시간 (< 0 = 아직)
@@ -37,6 +42,11 @@ func _ready() -> void:
 		if i > 0:
 			Sfx.play("click", 1.1 + 0.1 * i))
 	mm.matched.connect(_on_matched)
+	room = ROOM.new()
+	room.name = "Room"
+	add_child(room)
+	room.matched.connect(_on_matched)
+	room.failed.connect(_on_room_failed)
 	_cancel = Button.new()
 	_cancel.text = tr("BATTLE_CANCEL")
 	UiKit.btn_normal(_cancel, 36)
@@ -52,12 +62,34 @@ func open(fake_time := Rules.MATCH_FAKE_TIME) -> void:
 	_done = -1.0
 	visible = true
 	_cancel.visible = true
+	_tick = -1
 	mm.coop = coop
+	room_mode = coop and (room_ok == 1 or (room_ok < 0 and ROOM.can_use()))
+	_cancel.text = tr("COOP_ROOM_LEAVE") if room_mode else tr("BATTLE_CANCEL")
+	if room_mode:
+		room.enter()
+		return
 	mm.start(fake_time)
 
 
+## 대기룸 서버에 못 붙었다 — 예전처럼 AI 셋과 판 (안내 한 줄은 그대로)
+func _on_room_failed() -> void:
+	if not visible or not room_mode:
+		return
+	room_mode = false
+	_cancel.text = tr("BATTLE_CANCEL")
+	slots = [{}, {}, {}, {}]
+	mm.force_offline = true
+	mm.start()
+	mm.force_offline = false
+	mm.fell_back = true
+
+
 func close() -> void:
-	mm.cancel()
+	if room_mode:
+		room.leave()  # 나가기 — 남은 사람의 AI 채우는 10초가 처음부터 (서버)
+	else:
+		mm.cancel()
 	visible = false
 	closed.emit()
 
@@ -94,7 +126,44 @@ func _process(delta: float) -> void:
 	var s := c.size.x / CARD_W
 	_cancel.size = Vector2(360.0, 120.0) * s
 	_cancel.position = Vector2(c.get_center().x - _cancel.size.x / 2.0, c.end.y - 150.0 * s)
+	if room_mode and _done < 0.0:
+		_room_slots()
+		if room.state == "count":
+			var n := int(ceil(room.start_left))
+			if n != _tick and n > 0:
+				Sfx.play("click", 1.0 + 0.08 * (5 - n))
+			_tick = n
 	queue_redraw()
+
+
+## 방 → 네 자리 그림값 (사람 · 빈자리 AI · 빈자리)
+func _room_slots() -> void:
+	for s in 4:
+		var m: Dictionary = room.member_at(s)
+		if not m.is_empty():
+			var me: bool = s == room.seat
+			slots[s] = {"id": str(m.get("id", "")), "nick": GameState.nickname if me else str(m.get("name", "")),
+					"cat": GameState.selected_cat if me else str(m.get("cat", "cream")),
+					"trophy": int(m.get("trophy", 0)), "ai": false, "me": me, "in_game": bool(m.get("in_game", false))}
+		elif room.bots.has(s):
+			slots[s] = room.bots[s]
+		else:
+			slots[s] = {}
+
+
+## 대기룸 제목·부제
+func _room_lines() -> Array:
+	match str(room.state):
+		"count":
+			var n := maxi(int(ceil(room.start_left)), 1)
+			return [tr("COOP_ROOM_COUNT").format({"n": n}),
+					tr("COOP_ROOM_BOTS") if not room.bots.is_empty() else tr("COOP_ROOM_FULL"), UiKit.ORANGE_DEEP]
+		"open":
+			return [tr("COOP_ROOM_TITLE"),
+					tr("COOP_ROOM_FILL").format({"n": maxi(int(ceil(room.fill_left)), 0)}), UiKit.BROWN]
+		"play":
+			return [tr("COOP_ROOM_TITLE"), tr("COOP_ROOM_WAIT_GAME"), UiKit.BROWN]
+	return [tr("COOP_ROOM_TITLE"), tr("COOP_ROOM_ENTER"), UiKit.BROWN]
 
 
 func _draw() -> void:
@@ -106,8 +175,14 @@ func _draw() -> void:
 	var title := tr("BATTLE_MATCHED") if _done >= 0.0 else tr("BATTLE_SEARCHING")
 	if coop:
 		title = tr("COOP_MATCHED") if _done >= 0.0 else tr("COOP_SEARCHING")
-	UiKit.center_text(self, title, 110.0, CARD_W - 80.0, 60, UiKit.BROWN, 40.0, true)
+	var title_col := UiKit.BROWN
 	var sub := tr("BATTLE_SEARCH_SUB").format({"t": Rules.clock(_t)})
+	if room_mode and _done < 0.0:
+		var ln := _room_lines()
+		title = ln[0]
+		sub = ln[1]
+		title_col = ln[2]
+	UiKit.center_text(self, title, 110.0, CARD_W - 80.0, 60, title_col, 40.0, true)
 	var sub_col := UiKit.MUTED
 	if mm.fell_back:
 		# 서버에 못 붙어 AI 와 시작한다 (2026-12-11, coop.md 6.5절) — 같은 줄·같은 크기
@@ -150,6 +225,9 @@ func _draw() -> void:
 		if bool(p.get("ai", false)):
 			UiKit.pill(self, "AI", r.position + Vector2(sw - 78.0, 16.0), 38.0, 24, UiKit.WHITE, UiKit.PURPLE,
 					true, 12.0)
+		if bool(p.get("in_game", false)) and not mine:
+			UiKit.pill(self, tr("COOP_ROOM_INGAME"), r.position + Vector2(sw - 150.0, 16.0), 38.0, 24, UiKit.WHITE,
+					UiKit.ORANGE_DEEP, true, 12.0)
 		if mine:
 			UiKit.pill(self, tr("BATTLE_ME"), r.position + Vector2(16.0, 16.0), 38.0, 24, UiKit.TEXT,
 					UiKit.YELLOW, true, 12.0)

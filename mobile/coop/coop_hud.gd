@@ -17,6 +17,7 @@ var board: Node  # coop_board
 var strip := Rect2()  # 팀 줄 자리 (화면 좌표)
 var center := Vector2()  # 우물 가운데 (화면 좌표) — 3·2·1 · 부활 카운트
 var count := 0.0  # 남은 3·2·1 (0 = 끝)
+var count_word := ""  # 비어 있지 않으면 숫자 대신 이 말 (대기룸 판의 '시작!', 2026-12-13)
 var count_text := "COOP_TOGETHER"  # 3·2·1 아래 한 줄 (싱글 무한모드는 다른 말)
 var floor_rect := Rect2()  # 싱글 무한모드: 지금 층 · 최고 층 판 (비면 안 그린다)
 var waiting := false  # 온라인 판: 동료와 연결하는 중 (방장의 시작 신호 전, 2026-12-10)
@@ -85,7 +86,10 @@ func _draw() -> void:
 		return
 	if count > 0.0:
 		var n := int(ceil(count))
-		UiKit.text(self, str(n), center + Vector2(0.0, 70.0), 220, UiKit.WHITE, true, 1)
+		if count_word != "":
+			UiKit.text(self, tr(count_word), center + Vector2(0.0, 50.0), 150, UiKit.WHITE, true, 1)
+		else:
+			UiKit.text(self, str(n), center + Vector2(0.0, 70.0), 220, UiKit.WHITE, true, 1)
 		UiKit.text(self, tr(count_text), center + Vector2(0.0, 150.0), 44, UiKit.CREAM, true, 1)
 		return
 	_draw_toasts()
