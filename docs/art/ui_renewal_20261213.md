@@ -75,3 +75,7 @@
 새 번역 키: `MULTI_TIER_NEXT_SHORT`, `SHOP_CAT_PICK/CANS/GOLD/PKG`, `SHOP_VIP_LINE`, `SHOP_CANS_N`, `ODDS_BTN_SEE`, `SET_SEC_SOUND/GAME/ACCOUNT`, `COOP_JAM_WARN_N` (+ `GACHA_STRIP_CATS/GEARS` 문구를 `이 뽑기에서 나오는 냥이/장비`로).
 
 확인: `mobile_shots --audit` battle·shop0·shop1·gacha·chars·items·gear_pop·settings 0건, `test_coop --mobile --runs=1 --seed=3` ALL TESTS PASSED.
+
+### 3차 — 상점 VIP 카드 자세히 (2026-12-13, 원더 "상점에 vip는 가장 주력이 되는 상품이야. 설명을 좀더 자세히 해줘")
+
+2차의 짧은 VIP 카드(200)를 640 혜택 카드로 늘렸다: 가성비 칩 · `30일 이용권 · 자동 결제 없음` · 받는 캔 합계와 나눠 받는 식 · 혜택 넷(골드 2배·레벨업 2배·광고 없이 부활·VIP 테두리, 그림 `art_check`·`art_heart`·`art_crown`·코인) · `₩X어치를 ₩Y에` · 폭 전체 값 버튼. 새 번역 키 `SHOP_VIP_TERM`, `SHOP_VIP_B_GOLD/LV/REVIVE/FRAME`, `SHOP_VIP_VALUE`. 간격 검사 shop0·shop1 0건.

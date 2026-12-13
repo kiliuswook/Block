@@ -40,7 +40,7 @@ var lobby_bottom := -1.0
 ## 2026-12-13 2차 (원더 "시안이랑 맞게"): 세로 로비 상점 위 분류 탭 [추천|캔|골드|패키지] — 누르면 그 절로 굴린다.
 const CAT_KEYS := ["SHOP_CAT_PICK", "SHOP_CAT_CANS", "SHOP_CAT_GOLD", "SHOP_CAT_PKG"]
 const CAT_H := 76.0
-const VIP_COMPACT_H := 200.0
+const VIP_COMPACT_H := 640.0  # 12-13 3차: 원더 "VIP 는 주력 상품, 설명을 좀더 자세히" — 혜택 목록 카드 (2차 시안 200)
 var _cat_btns: Array[Button] = []
 var _cat_on := 0
 var _sec_y := {}  # 분류 탭 index → 절이 시작하는 본문 y
@@ -397,23 +397,35 @@ func _build_pack_row2(y: float, w: float, row: Array, ph: float) -> float:
 	return y + rh + _cell_gap()
 
 
-## 세로 로비 VIP 짧은 카드 (시안 2026-12-13 2차): 복숭아 판 · 왼쪽 그림 · `VIP 30일` · 한 줄 · 노란 값 버튼 ·
-## 오른쪽 위 리본. 자세한 설명은 값 버튼을 누르기 전에 결제 창이 보여 준다.
+## 세로 로비 VIP 카드 (2026-12-13 3차, 원더 "상점에 vip는 가장 주력이 되는 상품이야. 설명을 좀더 자세히 해줘"):
+## 위 줄 = 그림 · `VIP` · `30일 이용권 · 자동 결제 없음` · 가성비 칩 · 리본 → 혜택 목록(캔 합계 한 줄 + 2×2) →
+## 값 판 `₩X어치를 ₩Y에` → 큰 노란 값 버튼.
 func _build_vip_compact(r: Rect2) -> void:
 	var sku := Bm.vip_sku()
 	var first := sku == Bm.VIP_FIRST and not Bm.vip_active()
 	var p: Dictionary = Bm.PRODUCTS[sku]
 	var w := r.size.x
+	var h := r.size.y - 8.0
 	var art := UiKit.tex("shop_can_4.png")
 	_plate(r, func(ci: Control) -> void:
-		UiKit.round_rect(ci, Rect2(0.0, 8.0, w, r.size.y - 8.0), Color("e7a873"), 24)
-		UiKit.round_rect_outline(ci, Rect2(0.0, 0.0, w, r.size.y - 8.0), Color("ffe3cc"), 24, 4, UiKit.WHITE)
+		UiKit.round_rect(ci, Rect2(0.0, 8.0, w, h), Color("e7a873"), 24)
+		UiKit.round_rect_outline(ci, Rect2(0.0, 0.0, w, h), Color("ffe3cc"), 24, 4, UiKit.WHITE)
+		# 위 줄
 		if art != null:
-			ci.draw_texture_rect(art, Rect2(14.0, 14.0, 164.0, 164.0), false)
-		var x := 196.0
-		UiKit.text(ci, tr(str(p.name)), Vector2(x, 62.0), 40, Color("7a2bd9"), true, 0, w - x - 200.0)
-		UiKit.text(ci, tr("BM_VIP_TOTAL").format({"n": Bm.vip_total_cans()}) + " · " + tr("SHOP_VIP_LINE"),
-				Vector2(x, 100.0), 20, UiKit.MUTED, true, 0, w - x - 20.0)
+			ci.draw_texture_rect(art, Rect2(14.0, 10.0, 150.0, 150.0), false)
+		var x := 178.0
+		var f := UiKit.font_black()
+		UiKit.text(ci, tr(str(p.name)), Vector2(x, 74.0), 48, Color("7a2bd9"), true, 0, w - x - 230.0)
+		UiKit.text(ci, tr("SHOP_VIP_TERM").format({"d": Bm.VIP_DAYS}), Vector2(x, 112.0), 20, UiKit.MUTED, true, 0,
+				w - x - 20.0)
+		var ratio := tr("BM_VIP_RATIO").format({"x": Bm.vip_ratio_text(sku)})
+		var rfs := UiKit.fs(UiKit.fit_size(f, ratio, 200.0, 30))
+		var rw := f.get_string_size(ratio, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x + 34.0
+		var chip := Rect2(w - 20.0 - rw, 70.0, rw, 52.0)
+		UiKit.round_rect(ci, Rect2(chip.position + Vector2(0.0, 5.0), chip.size), UiKit.INK, 26)
+		UiKit.round_rect_outline(ci, chip, VIP_GOLD, 26, 3)
+		ci.draw_string(f, Vector2(chip.position.x + 17.0, chip.position.y + 26.0 + rfs * 0.36), ratio,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, rfs, UiKit.RED)
 		var tag := ""
 		if Bm.vip_active():
 			tag = _vip_left_text()
@@ -422,9 +434,38 @@ func _build_vip_compact(r: Rect2) -> void:
 		if tag != "":
 			var fs := UiKit.fit_size(UiKit.font_bold(), tag, 260.0, 20)
 			var tw := UiKit.text_width(tag, fs, true) + 30.0
-			UiKit.pill(ci, tag, Vector2(w - 14.0 - tw, -14.0), 38.0, fs, UiKit.WHITE, UiKit.RED, true, 15.0, 3))
+			UiKit.pill(ci, tag, Vector2(w - 20.0 - tw, 14.0), 38.0, fs, UiKit.WHITE, UiKit.RED, true, 15.0, 3)
+		# 혜택 판
+		var box := Rect2(16.0, 170.0, w - 32.0, 252.0)
+		UiKit.round_rect(ci, box, Color(1, 1, 1, 0.82), 18)
+		# 1) 캔 합계 (한 줄 전체)
+		var cy := box.position.y + 44.0
+		UiKit.can_icon(ci, Vector2(box.position.x + 40.0, cy), 50.0)
+		UiKit.text(ci, tr("BM_VIP_TOTAL").format({"n": Bm.vip_total_cans()}), Vector2(box.position.x + 76.0, cy - 2.0),
+				28, UiKit.TEXT, true, 0, box.size.x - 90.0)
+		UiKit.text(ci, tr("BM_VIP_TOTAL_SUB").format({"n": int(p.cans), "m": Bm.VIP_DAILY_CANS, "d": Bm.VIP_DAYS + 1}),
+				Vector2(box.position.x + 76.0, cy + 26.0), 19, UiKit.MUTED, false, 0, box.size.x - 90.0)
+		ci.draw_line(Vector2(box.position.x + 16.0, box.position.y + 90.0), Vector2(box.end.x - 16.0, box.position.y + 90.0),
+				Color(UiKit.INK, 0.1), 2.0)
+		# 2) 2×2 혜택
+		var items := [["coin", "SHOP_VIP_B_GOLD"], ["art_check.png", "SHOP_VIP_B_LV"],
+				["art_heart.png", "SHOP_VIP_B_REVIVE"], ["art_crown.png", "SHOP_VIP_B_FRAME"]]
+		var cw := (box.size.x - 16.0) / 2.0
+		for i in items.size():
+			var c := Vector2(box.position.x + 8.0 + (i % 2) * cw, box.position.y + 100.0 + (i / 2) * 74.0)
+			var ic := c + Vector2(34.0, 36.0)
+			if items[i][0] == "coin":
+				UiKit.coin_icon(ci, ic, 42.0)
+			else:
+				UiKit.draw_tex(ci, str(items[i][0]), Rect2(ic - Vector2(22.0, 22.0), Vector2(44.0, 44.0)))
+			UiKit.text(ci, tr(str(items[i][1])), c + Vector2(66.0, 45.0), 23, UiKit.TEXT, true, 0, cw - 76.0)
+		# 값 판
+		var vb := Rect2(16.0, 434.0, w - 32.0, 58.0)
+		UiKit.round_rect(ci, vb, VIP_DEEP, 16)
+		var worth := tr("SHOP_VIP_VALUE").format({"w": "₩" + UiKit.commas(Bm.vip_worth_krw()), "p": Bm.price_text(sku)})
+		UiKit.text(ci, worth, Vector2(w / 2.0, vb.position.y + 38.0), 24, VIP_GOLD, true, 1, vb.size.x - 30.0))
 	_vip_plate = _body.get_child(_body.get_child_count() - 1)
-	var at := Rect2(r.position + Vector2(196.0, 118.0), Vector2(260.0, 66.0))
+	var at := Rect2(r.position + Vector2(24.0, h - 24.0 - 72.0 - 8.0), Vector2(w - 48.0, 72.0))
 	var b: Button
 	if Bm.vip_active():
 		b = _buy_button(at, "")
@@ -433,9 +474,11 @@ func _build_vip_compact(r: Rect2) -> void:
 	else:
 		b = _buy_button(at, sku)
 	var was_off := b.disabled
-	UiKit.style_button(b, UiKit.YELLOW, UiKit.YELLOW_DEEP, UiKit.BTN_TEXT, 30, 20, true, 4, 7)
+	UiKit.style_button(b, UiKit.YELLOW, UiKit.YELLOW_DEEP, UiKit.BTN_TEXT, 36, 22, true, 4, 8)
 	b.add_theme_font_override("font", UiKit.font_extra())
 	b.disabled = was_off
+	if first and b.text != "-":
+		_add_old_price(b, Bm.price_text(Bm.VIP))
 
 
 ## 첫 결제 할인 — 가격 버튼 왼쪽에 원래 값을 줄 그어 보여 준다.
