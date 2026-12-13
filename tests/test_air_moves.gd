@@ -112,6 +112,24 @@ func _ready() -> void:
 	_check(player.on_floor and player.air_jumps_left == Player.AIR_JUMPS and player.last_wall_side == 0,
 			"landing: resets air moves")
 
+	# 8-2) 붙기는 블록 옆면에만 (2026-12-13 원더): 모서리만 걸치거나 머리가 아랫면에 닿으면 붙지 않는다.
+	var cell: float = EscapeBoard.CELL
+	board.grid[Vector2i(4, 6)] = "G"
+	var side_x: float = 4.0 * cell - h
+	Input.action_press("move_right")
+	_air_at(Vector2(side_x, 6.5 * cell), 10.0)
+	_steps(2)
+	_check(player.cling_side == 1, "side: clings to a block's side")
+	_air_at(Vector2(side_x, 7.0 * cell + 12.0), 10.0)
+	_steps(2)
+	_check(player.cling_side == 0, "side: no cling on the bottom corner")
+	board.grid[Vector2i(3, 5)] = "G"
+	_air_at(Vector2(side_x, 6.0 * cell + h + 1.0), 0.0)
+	_steps(1)
+	_check(player.cling_side == 0, "side: no cling while touching an underside")
+	Input.action_release("move_right")
+	board.grid.clear()
+
 	# 9) PC(air_moves 꺼짐)는 예전 그대로: 붙지 않고, 벽 점프는 체공 중 1회.
 	board.air_moves = false
 	_air_at(Vector2(h, 500.0), 200.0)

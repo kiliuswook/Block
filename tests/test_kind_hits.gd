@@ -24,7 +24,8 @@ func _ready() -> void:
 	Sfx.live_mute = true
 	GameState.no_spin_rules = true
 	for scene: String in ["res://mobile/battle/battle_main.tscn", "res://mobile/coop/coop_main.tscn"]:
-		for kind: String in ["bomb_graze", "bomb_deep", "crush_graze", "crush_deep", "bomb_graze_off", "crush_graze_off"]:
+		for kind: String in ["bomb_graze", "bomb_deep", "crush_graze", "crush_deep", "bomb_graze_off", "crush_graze_off",
+				"cover_half", "cover_most", "cover_most_shove", "thin_under", "landed_below"]:
 			await _case(scene, kind)
 	print("ALL TESTS PASSED" if _fails == 0 else "TESTS FAILED: %d" % _fails)
 	get_tree().quit()
@@ -87,5 +88,46 @@ func _case(scene: String, kind: String) -> void:
 				_check(p.alive, "%s: %.0fpx 겹침 — 산다" % [tag, g])
 			else:
 				_check(not p.alive, "%s: %.0fpx 겹침 — 깔린다 (killed %s, invuln %s)" % [tag, g, killed, p.get("invuln")])
+		"cover_half", "cover_most", "cover_most_shove":
+			# 2026-12-13 원더 "깔려도 사는 경우": 옆 칸이 비어 있어도 위에서 온 블록이 몸을 반 넘게 덮으면 깔린다
+			var g := 20.0 if kind == "cover_half" else 40.0
+			for x in range(0, b.COLS):
+				for y in range(cy - 3, cy + 1):
+					b.grid.erase(Vector2i(x, y))
+				b.grid[Vector2i(x, cy + 1)] = "G"
+			p.position = Vector2(cx * cell + g - half, (cy + 1) * cell - half)  # cx 열 왼쪽 경계를 g 만큼 넘어 선다
+			var x0 := p.position.x
+			b._shoving = kind == "cover_most_shove"
+			b._resolve_overlap_cells([Vector2i(cx, cy)])
+			b._shoving = false
+			if kind == "cover_most":
+				_check(not p.alive, "%s: %.0fpx 덮임 — 옆이 비어도 깔린다" % [tag, g])
+			else:
+				_check(p.alive and p.position.x < x0, "%s: %.0fpx — 옆으로 밀려나 산다" % [tag, g])
+		"thin_under":
+			cy -= 5  # 바닥에서 떨어진 허공
+			# 블록이 머리에 4px 파고들었다 — 겹친 채 매달리지 않고 바로 아래로 떨어져 나온다
+			for x in range(0, b.COLS):
+				for y in range(cy - 3, cy + 3):
+					b.grid.erase(Vector2i(x, y))
+			p.position = Vector2(px, (cy + 1) * cell - 4.0 + half)
+			b.piece_type = ""
+			b.loose.append({"t": "O", "r": 0, "p": Vector2i(cx - 1, cy - 1), "s": EscapeBoard.PieceState.FALLING, "ft": 0.0, "lt": 0.0})
+			b._resolve_loose_overlap(0)
+			_check(p.alive and not b.rect_blocked_for_player(p.rect()) and p.velocity.y > 0.0, "%s: 블록 아랫면에 매달리지 않는다" % tag)
+		"landed_below":
+			# 아래가 막 앉은 블록이면 그 속으로 밀려 들어가 살아남지 않는다
+			for x in range(0, b.COLS):
+				for y in range(cy - 3, cy + 3):
+					b.grid.erase(Vector2i(x, y))
+			b.piece_type = ""
+			var o := {"t": "O", "r": 0, "p": Vector2i(cx - 1, cy + 1), "s": EscapeBoard.PieceState.LANDED, "ft": 0.0, "lt": 0.0}
+			b.loose.append(o)
+			var top: float = b._cell_rect(b._loose_cells(o)[0]).position.y
+			p.position = Vector2(b._cell_rect(b._loose_cells(o)[0]).end.x, top - half)
+			var r := int(round(top / cell)) - 1
+			var c0 := int(floor(p.position.x / cell))
+			b._resolve_overlap_cells([Vector2i(c0 - 1, r), Vector2i(c0, r)])
+			_check(not p.alive, "%s: 앉은 블록 위에서 덮이면 깔린다" % tag)
 	inst.queue_free()
 	await get_tree().process_frame

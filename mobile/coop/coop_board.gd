@@ -891,6 +891,11 @@ func _ride_step(delta: float) -> void:
 					hit.append(c)
 		for c: Player in by_height(hit):
 			_jam_crush(c)
+		# 살짝 걸쳐 산 냥이는 떼어 놓는다 — 겹친 채로 두면 칸 아랫면에 매달린다
+		var rects := ride.map(func(e: Dictionary) -> Rect2: return _ride_rect(e))
+		for c: Player in cats:
+			if c.alive:
+				as_cat(c, _unstick_from_piece.bind(rects, KIND_CRUSH + 1.0))
 
 
 ## 같은 순간 쓰러지는 냥이들의 차례 — 낮은 냥이부터(먼저 탈락 = 아래 순위). 2026-12-11 부활이 없어져

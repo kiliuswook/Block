@@ -31,6 +31,7 @@ const WALL_JUMP_TIME := 0.18
 ## 공중 동작 (board.air_moves — 모바일 규칙 판, docs/systems/air_moves.md)
 const CLING_HOLD := 0.45  # 벽 쪽을 누르고 있으면 이만큼 딱 붙어 멈춘다 (초)
 const CLING_SLIDE := 70.0  # 그 뒤로는 이 속도로 천천히 미끄러진다 (px/s)
+const CLING_HEAD_GAP := 6.0  # 머리 위 이 안에 블록 아랫면이 있으면 벽에 붙지 않는다 (px)
 const WALL_GRACE := 0.1  # 벽에서 막 떨어진 뒤에도 벽 점프로 받아 주는 시간 (초)
 const AIR_JUMPS := 1  # 공중 점프 수 (땅·벽 점프에서 다시 찬다)
 const DOUBLE_JUMP_FACTOR := 0.88  # 이단 점프 세기 (× 땅 점프)
@@ -462,7 +463,7 @@ func _handle_input(delta: float) -> void:
 	cling_side = 0
 	if board.air_moves and not on_floor and wall_dir != 0 and int(signf(axis)) == wall_dir \
 			and wall_dir != last_wall_side and knockback_timer <= 0.0 and dash_timer <= 0.0 \
-			and velocity.y >= 0.0:
+			and velocity.y >= 0.0 and _can_cling(wall_dir):
 		if cling_t <= 0.0:
 			_sfx("land", 1.3, -6.0)  # 착 — 붙는 순간
 		cling_side = wall_dir
@@ -623,6 +624,17 @@ func _wall_contact() -> int:
 	if board.rect_blocked_for_player(right):
 		return 1
 	return 0
+
+
+## 벽 붙기는 블록 옆면에만 (2026-12-13 원더): 몸 가운데 높이가 옆면에 닿아 있어야 하고(모서리만 걸치면 안 됨),
+## 머리가 블록 아랫면에 닿아 있으면 붙지 않고 떨어진다.
+func _can_cling(side: int) -> bool:
+	var half := SIZE / 2.0
+	var x := position.x - half - 2.0 if side < 0 else position.x + half
+	if not board.rect_blocked_for_player(Rect2(x, position.y - 1.0, 2.0, 2.0)):
+		return false
+	var head := Rect2(position.x - half + 2.0, position.y - half - CLING_HEAD_GAP, SIZE - 4.0, CLING_HEAD_GAP)
+	return not board.rect_blocked_for_player(head)
 
 
 ## Moves along one axis in small steps; returns true if blocked.

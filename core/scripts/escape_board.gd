@@ -83,6 +83,7 @@ const CRUSH_MARGIN := 6.0
 ## 봐주도록", docs/systems/kind_hits.md). 모바일 규칙 판(kind_hits)만. 냥이 몸 50px 의 가장자리 이만큼은
 ## 걸쳐도 죽지 않는다 — 몸 안쪽(가운데 18px·22px 네모)에 닿아야 죽는다. 값은 제안값.
 const KIND_CRUSH := 16.0  # 블록·방해 칸에 깔림 — 밀어낼 곳이 없어도 이만큼 덜 겹쳤으면 산다
+const SIDE_ESCAPE := 25.0  # 봐주기 판: 위에서 내려온 블록이 몸을 이만큼(반)까지 덮었을 때만 옆으로 밀려나 산다
 const KIND_BOMB := 14.0  # 폭탄 3×3 — 예전엔 한 픽셀만 걸쳐도 즉사
 const SOFT_DROP_FACTOR := 4.0
 const DROP_DOUBLE_TAP := 0.3
@@ -285,6 +286,7 @@ var no_float := false
 var air_moves := false
 ## 사망 판정 봐주기 (KIND_CRUSH·KIND_BOMB) — 모바일 규칙 판(세로·Play PC·대전·협동)에서 main.gd가 켠다. PC는 예전 그대로.
 var kind_hits := false
+var _shoving := false  # 블록을 옆으로 미는 중 — 부딪힌 냥이는 깔리지 않고 같이 밀린다
 ## 단단한 방해 블록 (2026-12-11 원더 "뿌요뿌요식 방해로 떨어진 블록은 고양이가 부딪혀서 파괴되지 않아, 단 폭탄으로 부셔져"):
 ## 켜면 방해 막대가 쌓인 칸(`GARBAGE`)은 냥이의 머리 받기·대시로 부서지지 않는다. 장비 스킬(2026-12-13 원더 "장비 스킬로는 모든 블록을 파괴")·폭탄·번개·불덩이·줄 지우기로는 사라진다.
 ## 서바이벌·대전 판(coop_main·battle_main)이 켠다 — PC 스테이지 방해 줄은 예전 그대로. docs/systems/coop.md 1.1절
@@ -1656,7 +1658,10 @@ func _shove_loose(dir: int, max_cells: int) -> bool:
 		e["shoved"] = true  # 밀려 난 블록은 앉은 블록 고정을 벗어난다 (_step_loose)
 		moved = true
 		cells += 1
-		if _resolve_loose_overlap(target) or not playing:
+		_shoving = true
+		var hit := _resolve_loose_overlap(target)
+		_shoving = false
+		if hit or not playing:
 			break
 	if moved:
 		Sfx.play("shove")
@@ -1749,7 +1754,10 @@ func shove_piece(dir: int, max_cells: int = COLS) -> bool:
 		moved = true
 		cells += 1
 		slide_off = clampf(slide_off - float(dir), -2.5, 2.5)
-		if _resolve_piece_overlap() or not playing:
+		_shoving = true
+		var hit := _resolve_piece_overlap()
+		_shoving = false
+		if hit or not playing:
 			Sfx.play("shove")
 			_shove_impact()
 			return true
@@ -1793,6 +1801,8 @@ func _resolve_overlap_cells(piece_cells: Array) -> bool:
 		if r.intersects(pr):
 			overlapping.append(r)
 	if overlapping.is_empty():
+		if kind_hits:
+			_unstick_from_piece(cell_rects)
 		return false
 	var full := player.rect()
 	var d_down := 0.0
@@ -1809,13 +1819,16 @@ func _resolve_overlap_cells(piece_cells: Array) -> bool:
 	sides.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1])
 	# Down always wins: a descending block shoves the player beneath it.
 	var candidates := [[Vector2(0.0, d_down + 1.0), d_down, CELL * 1.6]]
+	# 봐주기 판: 위에서 내려온 블록이 몸을 반 넘게 덮었으면 옆으로 빠져나가지 못한다 — 깔린다.
+	# 옆에서 밀려온 블록(대시·밀기)은 예전처럼 한 칸까지 같이 밀린다.
+	var side_max := SIDE_ESCAPE if kind_hits and not _shoving else CELL
 	for s in sides:
-		candidates.append([s[0], s[1], CELL])
+		candidates.append([s[0], s[1], side_max])
 	for cand in candidates:
 		if cand[1] > cand[2]:
 			continue
 		var moved := Rect2(full.position + cand[0], full.size)
-		if rect_hits_solid(moved):
+		if rect_hits_solid(moved) or (kind_hits and _landed_loose_hits(moved.grow(-CRUSH_MARGIN))):
 			continue
 		var still_overlaps := false
 		for r in cell_rects:
@@ -1834,6 +1847,44 @@ func _resolve_overlap_cells(piece_cells: Array) -> bool:
 		return false  # 살짝 걸쳤다 — 봐준다. 깊이 파고들면(머리 위로 내려오는 블록) 그때 깔린다
 	_kill_player()
 	return true
+
+
+## 앉아서 박히기 직전(LANDED)인 블록 — 바닥과 같다. 그 속으로 밀어 넣으면 겹친 채로 살아남는다.
+func _landed_loose_hits(r: Rect2) -> bool:
+	for e: Dictionary in loose:
+		if e.s == PieceState.LANDED:
+			for c: Vector2i in _loose_cells(e):
+				if _cell_rect(c).intersects(r):
+					return true
+	return false
+
+
+## 떨어지는 블록이 몸 가장자리에 살짝(CRUSH_MARGIN 안) 파고들었다 — 깔림은 아니지만 겹친 채로 두면
+## 어느 쪽으로도 못 움직여 블록 아랫면에 매달린다. 가장 조금 움직이는 쪽으로 떼어 놓는다.
+func _unstick_from_piece(cell_rects: Array, max_move := CRUSH_MARGIN + 1.0) -> void:
+	var full := player.rect()
+	var d_down := 0.0
+	var d_left := 0.0
+	var d_right := 0.0
+	for r: Rect2 in cell_rects:
+		if r.intersects(full):
+			d_down = maxf(d_down, r.end.y - full.position.y)
+			d_left = maxf(d_left, full.end.x - r.position.x)
+			d_right = maxf(d_right, r.end.x - full.position.x)
+	if d_down <= 0.0:
+		return
+	var moves := [Vector2(0.0, d_down + 0.1), Vector2(-d_left - 0.1, 0.0), Vector2(d_right + 0.1, 0.0)]
+	moves.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length() < b.length())
+	for m: Vector2 in moves:
+		if m.length() > max_move:
+			return
+		if rect_blocked_for_player(Rect2(full.position + m, full.size)):
+			continue
+		player.position += m
+		if m.y > 0.0:
+			player.velocity.y = maxf(player.velocity.y, CELL / _fall_interval())
+			player.on_floor = false
+		return
 
 
 ## 겹친 칸이 냥이 몸 안쪽(가장자리 KIND_CRUSH 를 뺀 네모)까지 들어왔나.
@@ -4781,6 +4832,7 @@ func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
 	var d := Player.SIZE * 0.45
 	var hits: Array = []
 	var seen := {}
+	var movers := _weapon_movers()
 	var stop := reach + Player.SIZE * 0.45
 	while d <= reach + Player.SIZE * 0.45:
 		var p := o + dir * d
@@ -4803,6 +4855,12 @@ func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
 					seen[e] = true
 					target = e
 					break
+			if target == null:
+				for i in range(movers.size() - 1, -1, -1):
+					if (movers[i][0] as Rect2).has_point(p):
+						target = movers[i][1]
+						movers.remove_at(i)  # 하나는 한 번만 맞는다
+						break
 		if target != null:
 			hits.append([d, target])
 			if hits.size() >= want:
@@ -4832,7 +4890,6 @@ func _weapon_burst(o: Vector2, shots: int, reach: float) -> void:
 		var d := float(tr[1])
 		if k < hits.size():
 			d = float(hits[k][0])
-	var movers := _weapon_movers()
 			weapon_hits.append([delay + d / Weapons.SHOT_SPEED, hits[k][1]])
 		wfx.append([0, start, o + up * d, -delay])  # 경과가 음수인 동안은 아직 안 나갔다
 
@@ -4851,16 +4908,13 @@ func _weapon_paw(o: Vector2, f: float, lv: int) -> void:
 	for c: Vector2i in grid.keys():
 		if not anchor.has(c) and hit_at.call(_cell_rect(c).get_center()):
 			weapon_hits.append([PAW_WINDUP, c])
+	for m: Array in _weapon_movers():
+		if hit_at.call((m[0] as Rect2).get_center()):
+			weapon_hits.append([PAW_WINDUP, m[1]])
 	for e: Dictionary in loose:
 		for c: Vector2i in _loose_cells(e):
 			if hit_at.call(_cell_rect(c).get_center()):
 				weapon_hits.append([PAW_WINDUP, e])
-			if target == null:
-				for i in range(movers.size() - 1, -1, -1):
-					if (movers[i][0] as Rect2).has_point(p):
-						target = movers[i][1]
-						movers.remove_at(i)  # 하나는 한 번만 맞는다
-						break
 				break
 	wfx.append([2, o, Vector2(f * r, rad_to_deg(arc)), 0.0])  # 끝점 자리에 [방향 × 반지름, 각도(도)]
 
@@ -4908,9 +4962,6 @@ func _hook_trace(o: Vector2, dir: Vector2, reach: float) -> Array:
 			return []
 		var c := Vector2i(int(floor(p.x / CELL)), int(floor(p.y / CELL)))
 		if grid.has(c):
-	for m: Array in _weapon_movers():
-		if hit_at.call((m[0] as Rect2).get_center()):
-			weapon_hits.append([PAW_WINDUP, m[1]])
 			return [p, c]
 		d += CELL * 0.2
 	return []
@@ -4937,6 +4988,7 @@ func _weapon_nade(o: Vector2, f: float, lv: int) -> void:
 	var t := 0.0
 	var at := Vector2i(-9999, -9999)
 	var dt := 1.0 / 120.0
+	var movers := _weapon_movers()
 	while t < Weapons.NADE_MAX_T:
 		t += dt
 		var q := nade_pos(start, f, t)
@@ -4953,6 +5005,8 @@ func _weapon_nade(o: Vector2, f: float, lv: int) -> void:
 				if c in _loose_cells(e):
 					touch = true
 					break
+		if not touch:
+			touch = movers.any(func(m: Array) -> bool: return (m[0] as Rect2).has_point(q))
 		p = q
 		if touch:
 			at = c
@@ -4988,7 +5042,6 @@ func _nade_boom(c: Vector2i, lv: int) -> void:
 	for m: Array in _weapon_movers():
 		if area.has(Vector2i(((m[0] as Rect2).get_center() / CELL).floor())):
 			_weapon_land(m[1])
-	var movers := _weapon_movers()
 	for e: Dictionary in loose.duplicate():
 		for q: Vector2i in _loose_cells(e):
 			if area.has(q):
@@ -5005,8 +5058,6 @@ func _nade_boom(c: Vector2i, lv: int) -> void:
 	_freeze(0.06)
 	Sfx.play("bomb", 1.15)
 	GameState.haptic(0.8, 0.2)
-		if not touch:
-			touch = movers.any(func(m: Array) -> bool: return (m[0] as Rect2).has_point(q))
 
 
 ## 발사체가 닿았다.
@@ -5027,10 +5078,26 @@ func _weapon_land(target: Variant) -> void:
 		grid.erase(c)
 		cracked.erase(c)
 		ore.erase(c)
+		if was_bomb:
+			_weapon_defuse(c)
 		_add_score(BREAK_SCORE)
 		weapon_breaks += 1
 		_wpn_dirty = true
 		Sfx.play("break", 1.0 + randf() * 0.2)
+	elif target is Dictionary and (target as Dictionary).has("bomb"):
+		var e: Array = target["bomb"]
+		var c := Vector2i(int(e[0]), int(round(float(e[1]) / CELL)))
+		for i in bomb_drops.size():
+			if is_same(bomb_drops[i], e):
+				bomb_drops.remove_at(i)
+				_break_fx_at(c, GARBAGE_COLOR)
+				_weapon_defuse(c)
+				_add_score(BREAK_SCORE)
+				weapon_breaks += 1
+				Sfx.play("break", 1.1)
+				return
+		if str(grid.get(c, "")) == BOMB:
+			_weapon_land(c)  # 발사체가 날아가는 사이 앉았다
 	elif target is Dictionary:
 		for i in loose.size():
 			if is_same(loose[i], target):
@@ -5045,6 +5112,15 @@ func _weapon_land(target: Variant) -> void:
 				shake(4.0)
 				Sfx.play("break", 0.85)
 				break
+
+
+## 장비에 맞은 폭탄은 터지지 않고 부서진다 — 심지를 지우고 픽 꺼지는 연기만.
+func _weapon_defuse(c: Vector2i) -> void:
+	bomb_fuse.erase(c)
+	_spawn_dust(_cell_rect(c).get_center(), 8, 0.9)
+	rings.append([_cell_rect(c).get_center(), 0.0, CELL * 1.1, Color(0.85, 0.88, 0.95)])
+	Sfx.play("puff", 1.3)
+	_bomb_rec()
 
 
 ## 그림 하나가 사는 시간.
@@ -5078,26 +5154,10 @@ func _draw_weapon_fx() -> void:
 			_draw_drill_fx(a, b, age)
 			continue
 		if code == 5:
-		if was_bomb:
-			_weapon_defuse(c)
 			_draw_nade_fx(a, b, age, nade_time(e))
 			continue
 		if age < 0.0:
 			continue  # 연사: 아직 안 나간 발
-	elif target is Dictionary and (target as Dictionary).has("bomb"):
-		var e: Array = target["bomb"]
-		var c := Vector2i(int(e[0]), int(round(float(e[1]) / CELL)))
-		for i in bomb_drops.size():
-			if is_same(bomb_drops[i], e):
-				bomb_drops.remove_at(i)
-				_break_fx_at(c, GARBAGE_COLOR)
-				_weapon_defuse(c)
-				_add_score(BREAK_SCORE)
-				weapon_breaks += 1
-				Sfx.play("break", 1.1)
-				return
-		if str(grid.get(c, "")) == BOMB:
-			_weapon_land(c)  # 발사체가 날아가는 사이 앉았다
 		var travel := maxf(a.distance_to(b) / Weapons.SHOT_SPEED, 0.001)
 		var k2 := clampf(age / travel, 0.0, 1.0)
 		var head := a.lerp(b, k2)
@@ -5114,15 +5174,6 @@ func _draw_weapon_fx() -> void:
 				draw_texture_rect(tex0, Rect2(-Vector2(s0, s0) * 0.5, Vector2(s0, s0)), false, Color(1, 1, 1, fade))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
-## 장비에 맞은 폭탄은 터지지 않고 부서진다 — 심지를 지우고 픽 꺼지는 연기만.
-func _weapon_defuse(c: Vector2i) -> void:
-	bomb_fuse.erase(c)
-	_spawn_dust(_cell_rect(c).get_center(), 8, 0.9)
-	rings.append([_cell_rect(c).get_center(), 0.0, CELL * 1.1, Color(0.85, 0.88, 0.95)])
-	Sfx.play("puff", 1.3)
-	_bomb_rec()
-
-
 			draw_line(a, head, Color(1.0, 0.75, 0.85, 0.6 * fade), 3.0)
 			var tex1 := UiKit.tex("wpn_shot_yarn.png")
 			var s1 := CELL * 0.72
