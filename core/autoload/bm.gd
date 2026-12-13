@@ -68,6 +68,10 @@ var last_package := {}  # 마지막으로 준 패키지 {"id", "grade", "fresh"}
 const PLAYS_PER_DAY := 3  # 모드마다 하루 기본 판 수
 const PLAYS_PER_AD := 3  # 광고 한 번에 더해지는 판 수
 const PLAY_ADS_PER_DAY := 3  # 모드마다 하루 광고 충전 상한 → 하루 최대 3 + 3×3 = 12판
+## 모바일 지금 모드 (2026-12-13 원더 "싱글, 멀티 각각 하루에 3판, 모두 소진 후 보상형 광고 시청 후 충전(3판), vip는 무제한").
+## GameState.MODE_* 와 겹치지 않는 횟수 전용 번호 — 싱글 무한모드 · 멀티(냥이 서바이벌).
+const PLAY_SINGLE := 101
+const PLAY_MULTI := 102
 ## 판을 다시 하려다 횟수가 없어 타이틀로 돌아왔다 — 타이틀이 이 모드의 충전 창을 연다 (-1 = 없음).
 var out_mode := -1
 ## 테스트용: 1 = 횟수 제한이 있는 척, 0 = 없는 척, -1 = 실제 환경대로.
@@ -470,8 +474,9 @@ func exchange(idx: int) -> int:
 
 
 # --- 하루 플레이 횟수 ---------------------------------------------------------------
-## 스테이지·무한의 계단은 모드마다 하루 3판. VIP는 무제한, 광고 한 번에 3판 더(모드마다 하루 3번).
-## 대전(트로피)은 세지 않는다. 판을 시작할 때(타이틀 모드 버튼·결과창 다시 도전) 한 판을 쓴다.
+## 모바일: 싱글 무한모드·멀티(냥이 서바이벌)는 모드마다 하루 3판(2026-12-13). PC(보류): 스테이지·무한의 계단.
+## VIP는 무제한, 광고 한 번에 3판 더(모드마다 하루 3번). 옛 대전(트로피, 로비에서 빠짐)은 세지 않는다.
+## 싱글은 판을 시작할 때, 멀티는 대기룸에서 판이 잡힐 때 한 판을 쓴다.
 ## 날짜는 서버 시계(Cloud.server_offset)를 기기 시간대로 읽고, 날짜는 앞으로만 넘어간다 — 명세 play_limit.md.
 
 
@@ -483,12 +488,31 @@ func plays_on() -> bool:
 
 
 static func play_key(mode: int) -> String:
-	return "endless" if mode == GameState.MODE_ENDLESS else "classic"
+	match mode:
+		PLAY_SINGLE:
+			return "single"
+		PLAY_MULTI:
+			return "multi"
+		GameState.MODE_ENDLESS:
+			return "endless"
+	return "classic"
 
 
-## 횟수 제한을 받는 모드인가 (스테이지·무한).
+## 횟수 제한을 받는 모드인가 (싱글 무한모드·멀티 서바이벌, PC 보류 중인 스테이지·무한).
 static func limited_mode(mode: int) -> bool:
-	return mode == GameState.MODE_CLASSIC or mode == GameState.MODE_ENDLESS
+	return mode in [GameState.MODE_CLASSIC, GameState.MODE_ENDLESS, PLAY_SINGLE, PLAY_MULTI]
+
+
+## 다 씀 창·토스트에 쓰는 모드 이름 (번역 키).
+static func play_mode_key(mode: int) -> String:
+	match mode:
+		PLAY_SINGLE:
+			return "SOLO_TITLE"
+		PLAY_MULTI:
+			return "COOP_TITLE"
+		GameState.MODE_ENDLESS:
+			return "MODE_ENDLESS"
+	return "MODE_CLASSIC"
 
 
 ## 하루 횟수를 셀 지금 시각 — 서버 시계를 알면 서버 시계.

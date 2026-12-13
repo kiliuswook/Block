@@ -97,6 +97,8 @@ func close() -> void:
 func _on_matched(setup: Dictionary) -> void:
 	_done = 0.0
 	_cancel.visible = false
+	if coop:
+		Bm.use_play(Bm.PLAY_MULTI)  # 서바이벌 하루 판 수 — 판이 잡힌 이 순간 한 판 (2026-12-13, play_limit.md)
 	Sfx.play("record", 1.1)
 	if not go_scene:
 		return

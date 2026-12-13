@@ -575,7 +575,17 @@ func _mates() -> Array:
 
 
 func _restart() -> void:
+	# 하루 플레이 횟수 (2026-12-13 원더, play_limit.md): 오늘 판이 없으면 로비로 — 로비가 그 모드의 충전 창을 연다.
+	# 대기룸 판이면 방에서도 나간다(빈자리는 서버가 AI 로 채운다).
+	var mode: int = Bm.PLAY_SINGLE if solo else Bm.PLAY_MULTI
+	if not Bm.play_ok(mode):
+		GameState.save_game()
+		Bm.out_mode = mode
+		(load(TITLE_MOBILE) as GDScript).call("set_return_kind", "coop")
+		_to_title()
+		return
 	if solo:  # 혼자라 매칭 없이 곧바로 새 판
+		Bm.use_play(Bm.PLAY_SINGLE)
 		Engine.set_meta("coop_setup", SoloRules.setup())
 		get_tree().change_scene_to_file(SCENE)
 		return

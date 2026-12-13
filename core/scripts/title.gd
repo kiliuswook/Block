@@ -395,6 +395,7 @@ func _open_plays_pop(mode: int) -> void:
 	if _plays_pop == null:
 		_build_plays_pop()
 	_refresh_plays_pop()
+	_raise(_plays_pop)
 	_plays_pop.visible = true
 
 
@@ -430,7 +431,7 @@ func _build_plays_pop() -> void:
 
 
 func _refresh_plays_pop() -> void:
-	var m := tr("MODE_CLASSIC" if _plays_mode == GameState.MODE_CLASSIC else "MODE_ENDLESS")
+	var m := tr(Bm.play_mode_key(_plays_mode))
 	(_plays_pop.get_meta("head") as Label).text = tr("PLAYS_OUT_TITLE")
 	var n := Bm.play_ads_left(_plays_mode)
 	if Bm.play_ad_offered(_plays_mode):
@@ -458,7 +459,7 @@ func _on_plays_ad() -> void:
 	Sfx.play("record")
 	_plays_pop.visible = false
 	_show_toast(tr("PLAYS_ADDED").format({"add": Bm.PLAYS_PER_AD,
-			"mode": tr("MODE_CLASSIC" if mode == GameState.MODE_CLASSIC else "MODE_ENDLESS")}),
+			"mode": tr(Bm.play_mode_key(mode))}),
 			UiKit.YELLOW)
 	queue_redraw()
 

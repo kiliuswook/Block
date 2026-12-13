@@ -20,18 +20,25 @@ func _ready() -> void:
 	Bm.plays_force = 1
 	Bm.debug_day = "2026-12-07"
 	GameState.vip_until = ""
-	GameState.play_counts = {"day": "2026-12-07", "classic": 1, "endless": 3}
+	# 2026-12-13: 모바일은 싱글 무한모드·멀티(냥이 서바이벌) 두 카드 (로비 플레이 탭)
+	GameState.play_counts = {"day": "2026-12-07", "single": 1, "multi": 3}
 	var t: Node = await _open()
 	await _shot("lobby")
-	t._start(GameState.MODE_ENDLESS)
+	t._start_coop()
 	await _shot("out_ad")
-	GameState.play_counts = {"day": "2026-12-07", "classic": 1, "endless": 12, "endless_ad": 3}
-	t._refresh_plays_pop()
+	GameState.play_counts = {"day": "2026-12-07", "single": 12, "single_ad": 3, "multi": 3}
+	t._plays_pop.visible = false
+	t._start_solo()
 	await _shot("out_done")
 	t.queue_free()
 	GameState.vip_until = "2099-01-01"
-	await _open()
+	t = await _open()
 	await _shot("lobby_vip")
+	GameState.vip_until = ""
+	t.queue_free()
+	t = await _open()
+	t._on_plus("cans")
+	await _shot("shop_vip")
 	print("play_limit_shots done")
 	get_tree().quit()
 
@@ -45,6 +52,7 @@ func _open() -> Node:
 		await get_tree().process_frame
 	if t.get("_splash"):
 		t._set_splash(false)
+	t._lobby_goto(t.TAB_BATTLE, false)
 	for i in 10:
 		await get_tree().process_frame
 	return t

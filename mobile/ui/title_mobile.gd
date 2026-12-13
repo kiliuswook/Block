@@ -268,6 +268,9 @@ func _restore() -> void:
 				elif Engine.has_meta("coop_rematch"):  # 협동 [다시 도전] — 동료를 곧바로 다시 찾는다 (2026-12-10)
 					Engine.remove_meta("coop_rematch")
 					_open_matching.call_deferred(true)
+				if Bm.out_mode >= 0:  # 다시 하려는데 오늘 판이 없다 — 그 모드의 충전 창 (play_limit.md)
+					_open_plays_pop.call_deferred(Bm.out_mode)
+					Bm.out_mode = -1
 		return_tab = -1
 		return
 	if str(r.page) == "splash":
@@ -919,14 +922,23 @@ func _wpn_open() -> bool:
 ## 매칭") → 협동 판(mobile/coop/coop_main.gd). 판이 끝나면 멀티 탭으로 돌아온다.
 func _start_coop() -> void:
 	Sfx.play("click")
+	# 하루 플레이 횟수 (2026-12-13 원더, docs/systems/play_limit.md) — 남은 판이 없으면 대기룸 대신 충전 창.
+	# 판은 대기룸에서 판이 잡힐 때 쓴다(matching_overlay._on_matched) — 방에서 그냥 나가면 쓰지 않는다.
+	if not Bm.play_ok(Bm.PLAY_MULTI):
+		_open_plays_pop(Bm.PLAY_MULTI)
+		return
 	if Engine.has_meta("coop_setup"):
 		Engine.remove_meta("coop_setup")
 	set_return_kind("coop")
 	_open_matching(true)
 
 
-## [싱글 무한모드] — 매칭·하루 판 수 없이 바로 혼자 하는 판 (docs/systems/solo_endless.md). 끝나면 멀티 탭.
+## [싱글 무한모드] — 매칭 없이 바로 혼자 하는 판 (docs/systems/solo_endless.md). 끝나면 멀티 탭.
+## 하루 3판(2026-12-13 원더, play_limit.md) — 시작할 때 한 판을 쓰고, 없으면 충전 창.
 func _start_solo() -> void:
+	if not Bm.use_play(Bm.PLAY_SINGLE):
+		_open_plays_pop(Bm.PLAY_SINGLE)
+		return
 	set_return_kind("coop")
 	Engine.set_meta("coop_setup", (load("res://mobile/coop/solo_rules.gd") as GDScript).call("setup"))
 	get_tree().change_scene_to_file(COOP_SCENE)

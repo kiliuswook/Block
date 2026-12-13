@@ -168,6 +168,7 @@ func _ready() -> void:
 		solo_rank_pressed.emit())
 	add_child(solo_rank_btn)
 	start_btn = start_btns[0]
+	Bm.changed.connect(queue_redraw)  # 하루 판 수 알약 (광고 충전·VIP)
 	resized.connect(_place)
 	_place()
 
@@ -345,7 +346,33 @@ func _draw() -> void:
 	for i in MODES.size():
 		_draw_mode(i)
 	_draw_solo()
+	# 하루 판 수 알약 (2026-12-13 원더 "싱글, 멀티 각각 하루에 3판" — docs/systems/play_limit.md 2절):
+	# 서바이벌 카드 왼쪽 위 모서리(가운데 리본·오른쪽 ⓘ 를 비킨다) · 싱글 카드 오른쪽 위 모서리, 카드 윗테에 걸친다.
+	for i in MODES.size():
+		if MODES[i] == "coop":
+			_draw_plays_tag(mode_rect(i), Bm.PLAY_MULTI, false)
+	_draw_plays_tag(solo_rect(), Bm.PLAY_SINGLE, true)
 	draw_set_transform(Vector2.ZERO)
+
+
+## `오늘 2/3` 흰 알약 (0이면 숫자가 빨갛다) · VIP 는 `VIP 무제한`. 제한 없는 빌드(스팀·테스트)는 그리지 않는다.
+func _draw_plays_tag(card: Rect2, mode: int, right: bool) -> void:
+	if not Bm.plays_on():
+		return
+	var txt := tr("PLAYS_TAG_VIP")
+	var col := UiKit.TEXT
+	if not Bm.plays_unlimited(mode):
+		var left := Bm.plays_left(mode)
+		txt = tr("PLAYS_TAG").format({"n": left, "cap": Bm.plays_cap(mode)})
+		if left <= 0:
+			col = UiKit.RED
+	var fs := 26
+	var w := UiKit.text_width(txt, fs, true) + 36.0
+	var x := card.end.x - 30.0 - w if right else card.position.x + 30.0
+	var r := Rect2(x, card.position.y - 20.0, w, 42.0)
+	UiKit.round_rect(self, Rect2(r.position + Vector2(0.0, 4.0), r.size), Color(0, 0, 0, 0.25), 21)
+	UiKit.round_rect_outline(self, r, UiKit.WHITE, 21, 3)
+	UiKit.text(self, txt, Vector2(r.position.x + 18.0, r.position.y + 31.0), fs, col, true)
 
 
 func _card(r: Rect2, face := UiKit.WHITE) -> void:

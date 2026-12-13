@@ -23,6 +23,7 @@ func _ready() -> void:
 	_test_merge()
 	_test_off()
 	await _test_title()
+	await _test_mobile_modes()
 	Bm.plays_force = -1
 	Bm.debug_day = ""
 	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
@@ -149,6 +150,51 @@ func _test_title() -> void:
 	await get_tree().create_timer(1.0).timeout
 	_chk(not t._plays_pop.visible and Bm.plays_left(C) == 3, "광고를 보면 창이 닫히고 3판")
 	t.queue_free()
+	await get_tree().process_frame
+
+
+## 2026-12-13 원더 "싱글, 멀티 각각 하루에 3판 · 광고 보면 3판 충전 · VIP 무제한" — 로비 플레이 탭의 두 카드.
+func _test_mobile_modes() -> void:
+	_reset()
+	const S := Bm.PLAY_SINGLE
+	const M := Bm.PLAY_MULTI
+	_chk(Bm.limited_mode(S) and Bm.limited_mode(M), "싱글·멀티는 제한 모드")
+	_chk(Bm.plays_left(S) == 3 and Bm.plays_left(M) == 3, "싱글·멀티 각 3판")
+	for i in 3:
+		Bm.use_play(S)
+	_chk(not Bm.play_ok(S) and Bm.plays_left(M) == 3, "싱글을 다 써도 멀티는 따로")
+	_chk(await Bm.claim_more_plays(S) and Bm.plays_left(S) == 3, "싱글 광고 충전 3판")
+	_chk(int(GameState.play_counts.get("single", 0)) == 3 and int(GameState.play_counts.get("single_ad", 0)) == 1,
+			"세이브 칸 single · single_ad")
+	GameState.vip_until = "2099-01-01"
+	_chk(Bm.plays_unlimited(S) and Bm.plays_unlimited(M), "VIP 는 싱글·멀티 무제한")
+	GameState.vip_until = ""
+	# 로비: 판이 없으면 싱글 [시작]·서바이벌 [시작] 모두 충전 창, 있으면 싱글은 시작할 때 한 판
+	GameState.play_counts = {"day": "2026-12-07", "single": 3, "multi": 3}
+	var t: Node = load("res://mobile/ui/title_mobile.tscn").instantiate()
+	add_child(t)
+	await get_tree().process_frame
+	t._start_solo()
+	await get_tree().process_frame
+	_chk(t._plays_pop != null and t._plays_pop.visible and t._plays_mode == S, "싱글 판이 없으면 충전 창")
+	_chk(str(t._plays_msg.text).contains(tr("SOLO_TITLE")), "창 문구에 싱글 무한모드 이름")
+	t._plays_pop.visible = false
+	t._start_coop()
+	await get_tree().process_frame
+	_chk(t._plays_pop.visible and t._plays_mode == M and (t._matching == null or not t._matching.visible),
+			"멀티 판이 없으면 대기룸 대신 충전 창")
+	t.queue_free()
+	await get_tree().process_frame
+	# 멀티는 판이 잡힐 때 한 판 (대기룸에 들어가기만 하면 쓰지 않는다)
+	GameState.play_counts = {"day": "2026-12-07"}
+	var mo: Control = load("res://mobile/battle/matching_overlay.gd").new()
+	mo.go_scene = false
+	mo.room_ok = 0
+	add_child(mo)
+	mo.coop = true
+	mo._on_matched({})
+	_chk(Bm.plays_used(M) == 1 and Bm.plays_used(S) == 0, "서바이벌 판이 잡히면 멀티 한 판")
+	mo.queue_free()
 	await get_tree().process_frame
 
 
