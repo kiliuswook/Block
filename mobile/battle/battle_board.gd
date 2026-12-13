@@ -446,41 +446,13 @@ func bar_cells() -> Array:
 
 
 # 무기 — 날아가는 막대(경고·떨어짐)도 맞는다. 맞은 칸은 뚫리고, 그 아래 냥이는 안전하다.
-func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
-	var tr: Array = super(o, dir, reach, want)
-	if bar.is_empty():
-		return tr
-	dir = dir.normalized()
-	var top := float(bar.y) * CELL
-	var d := Player.SIZE * 0.45
-	var stop := float(tr[1])
-	while d <= stop:
-		var p := o + dir * d
-		if p.y >= top and p.y < top + CELL and p.x >= 0.0 and p.x < COLS * CELL:
-			var col := int(floor(p.x / CELL))
-			if not (bar.holes as Dictionary).has(col):
-				var hits: Array = tr[0]
-				hits.append([d, {"bar": col}])
-				hits.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
-				while hits.size() > want:
-					hits.pop_back()
-				return [hits, stop if hits.size() < want else float(hits.back()[0])]
-		d += CELL * 0.2
-	return tr
-
-
-func _weapon_paw(o: Vector2, f: float, lv: int) -> void:
-	super(o, f, lv)
-	if bar.is_empty():
-		return
-	var r := Weapons.stat("paw", "reach", lv) / 10.0 * CELL
-	var arc := deg_to_rad(float(Weapons.stat("paw", "arc", lv)))
-	var t := deg_to_rad(Weapons.PAW_TILT)
-	var mid := Vector2(f * cos(t), -sin(t))
-	for x in COLS:
-		var v := Vector2((x + 0.5) * CELL, (float(bar.y) + 0.5) * CELL) - o
-		if v.length() <= r and absf(mid.angle_to(v)) <= arc * 0.5 + 0.05:
-			weapon_hits.append([PAW_WINDUP, {"bar": x}])
+func _weapon_movers() -> Array:
+	var out: Array = super()
+	for x: int in bar_cells():
+		out.append([Rect2(x * CELL, float(bar.y) * CELL, CELL, CELL), {"bar": x}])
+	for r: Dictionary in ride:
+		out.append([_ride_rect(r), {"ride": r}])
+	return out
 
 
 func _weapon_land(target: Variant) -> void:
@@ -499,6 +471,21 @@ func _weapon_land(target: Variant) -> void:
 			bar = {}
 			bar_wait = Rules.BAR_GAP
 		_send_state()
+		return
+	if target is Dictionary and (target as Dictionary).has("ride"):
+		var r: Dictionary = target["ride"]
+		var c := Vector2i(int(r.x), int(round(float(r.y))))
+		for i in ride.size():
+			if is_same(ride[i], r):
+				ride.remove_at(i)
+				_spawn_shards(_cell_rect(c).get_center(), BAR_COLOR, 4, 1.2)
+				_add_score(BREAK_SCORE)
+				weapon_breaks += 1
+				Sfx.play("break", 1.1)
+				_send_grid()
+				return
+		if str(grid.get(c, "")) == GARBAGE:
+			super(c)  # 발사체가 날아가는 사이 앉았다
 		return
 	super(target)
 

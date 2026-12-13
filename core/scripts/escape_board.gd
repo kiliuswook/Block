@@ -286,7 +286,7 @@ var air_moves := false
 ## 사망 판정 봐주기 (KIND_CRUSH·KIND_BOMB) — 모바일 규칙 판(세로·Play PC·대전·협동)에서 main.gd가 켠다. PC는 예전 그대로.
 var kind_hits := false
 ## 단단한 방해 블록 (2026-12-11 원더 "뿌요뿌요식 방해로 떨어진 블록은 고양이가 부딪혀서 파괴되지 않아, 단 폭탄으로 부셔져"):
-## 켜면 방해 막대가 쌓인 칸(`GARBAGE`)은 냥이의 머리 받기·대시·무기(수류탄 포함)로 부서지지 않고, 판의 폭탄·번개·불덩이·줄 지우기로만 사라진다.
+## 켜면 방해 막대가 쌓인 칸(`GARBAGE`)은 냥이의 머리 받기·대시로 부서지지 않는다. 장비 스킬(2026-12-13 원더 "장비 스킬로는 모든 블록을 파괴")·폭탄·번개·불덩이·줄 지우기로는 사라진다.
 ## 서바이벌·대전 판(coop_main·battle_main)이 켠다 — PC 스테이지 방해 줄은 예전 그대로. docs/systems/coop.md 1.1절
 var hard_jam := false
 ## 앉은 블록 고정 (2026-12-10 원더 "이미 바닥에 닿은 블록들은 아래 블록이 부셔져도 내려오지 않게"):
@@ -3105,7 +3105,7 @@ func _shove_player_out_of_grid() -> bool:
 	return false
 
 
-## 냥이가 못 부수는 방해 블록 칸인가 (`hard_jam`).
+## 냥이가 몸으로(머리 받기·대시) 못 부수는 방해 블록 칸인가 (`hard_jam`). 장비 스킬은 부순다.
 func jam_hard(c: Vector2i) -> bool:
 	return hard_jam and str(grid.get(c, "")) == GARBAGE
 
@@ -4763,8 +4763,18 @@ func weapon_fire(side := 0) -> bool:
 	return true
 
 
-## 직선 하나를 따라가며 맞는 것을 고른다 — [[거리, 칸 또는 떨어지는 블록], ...] 와 멈춘 거리.
-## 암반·폭탄·벽·바닥에서 멈춘다.
+## 격자에 박히지 않은 채 떨어지는 것들 중 장비가 맞힐 수 있는 것 — [[자리(px), 맞은 것], ...].
+## 떨어지는 폭탄(예고 중은 빼고). 대전·서바이벌 판이 방해 막대 칸을 더한다. 떨어지는 블록(loose)은 따로 본다.
+func _weapon_movers() -> Array:
+	var out: Array = []
+	for e: Array in bomb_drops:
+		if float(e[2]) <= 0.0:
+			out.append([Rect2(float(e[0]) * CELL, float(e[1]), CELL, CELL), {"bomb": e}])
+	return out
+
+
+## 직선 하나를 따라가며 맞는 것을 고른다 — [[거리, 칸 또는 떨어지는 것], ...] 와 멈춘 거리.
+## 모든 블록이 맞는다(폭탄·가시·방해 블록 포함 — 2026-12-13 원더). 암반·벽·바닥에서만 멈춘다.
 func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
 	dir = dir.normalized()
 	var step := CELL * 0.2
@@ -4781,9 +4791,9 @@ func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
 		var target: Variant = null
 		if grid.has(c) and not seen.has(c):
 			seen[c] = true
-			if anchor.has(c) or str(grid[c]) == BOMB or jam_hard(c):
+			if anchor.has(c):
 				stop = d
-				break  # 암반·폭탄·단단한 방해 블록은 막는다
+				break  # 암반은 막는다
 			target = c
 		elif not grid.has(c):
 			for e: Dictionary in loose:
@@ -4822,6 +4832,7 @@ func _weapon_burst(o: Vector2, shots: int, reach: float) -> void:
 		var d := float(tr[1])
 		if k < hits.size():
 			d = float(hits[k][0])
+	var movers := _weapon_movers()
 			weapon_hits.append([delay + d / Weapons.SHOT_SPEED, hits[k][1]])
 		wfx.append([0, start, o + up * d, -delay])  # 경과가 음수인 동안은 아직 안 나갔다
 
@@ -4832,18 +4843,24 @@ func _weapon_paw(o: Vector2, f: float, lv: int) -> void:
 	var arc := deg_to_rad(float(Weapons.stat("paw", "arc", lv)))
 	var t := deg_to_rad(Weapons.PAW_TILT)
 	var mid := Vector2(f * cos(t), -sin(t))
-	var inside := func(c: Vector2i) -> bool:
-		var v := _cell_rect(c).get_center() - o
+	var hit_at := func(at: Vector2) -> bool:
+		var v := at - o
 		if v.length() > r or v.length() < CELL * 0.3:
 			return false
 		return absf(mid.angle_to(v)) <= arc * 0.5 + 0.05
 	for c: Vector2i in grid.keys():
-		if inside.call(c) and not jam_hard(c):
+		if not anchor.has(c) and hit_at.call(_cell_rect(c).get_center()):
 			weapon_hits.append([PAW_WINDUP, c])
 	for e: Dictionary in loose:
 		for c: Vector2i in _loose_cells(e):
-			if inside.call(c):
+			if hit_at.call(_cell_rect(c).get_center()):
 				weapon_hits.append([PAW_WINDUP, e])
+			if target == null:
+				for i in range(movers.size() - 1, -1, -1):
+					if (movers[i][0] as Rect2).has_point(p):
+						target = movers[i][1]
+						movers.remove_at(i)  # 하나는 한 번만 맞는다
+						break
 				break
 	wfx.append([2, o, Vector2(f * r, rad_to_deg(arc)), 0.0])  # 끝점 자리에 [방향 × 반지름, 각도(도)]
 
@@ -4891,6 +4908,9 @@ func _hook_trace(o: Vector2, dir: Vector2, reach: float) -> Array:
 			return []
 		var c := Vector2i(int(floor(p.x / CELL)), int(floor(p.y / CELL)))
 		if grid.has(c):
+	for m: Array in _weapon_movers():
+		if hit_at.call((m[0] as Rect2).get_center()):
+			weapon_hits.append([PAW_WINDUP, m[1]])
 			return [p, c]
 		d += CELL * 0.2
 	return []
@@ -4948,26 +4968,27 @@ static func nade_pos(start: Vector2, f: float, t: float) -> Vector2:
 	return start + Vector2(f * Weapons.NADE_VX * t, -Weapons.NADE_VY * t + 0.5 * Weapons.NADE_G * t * t)
 
 
-## 수류탄 폭발 — size×size (round 면 모서리 빼고). bombs 면 그 안의 폭탄 심지를 바로 태운다.
+## 수류탄 폭발 — size×size (round 1 = 네 모서리 빼고, 2 = 마름모). 안의 블록을 모두 부순다 —
+## 폭탄·가시·방해 블록도(폭탄은 터지지 않고 부서진다, 2026-12-13 원더).
 func _nade_boom(c: Vector2i, lv: int) -> void:
 	var n := Weapons.stat("nade", "size", lv)
 	var h := n / 2
-	var rnd := Weapons.stat("nade", "round", lv) == 1
-	var pop := Weapons.stat("nade", "bombs", lv) == 1
+	var rnd := Weapons.stat("nade", "round", lv)
 	var area := {}
 	for dy in range(-h, h + 1):
 		for dx in range(-h, h + 1):
-			if rnd and absi(dx) == h and absi(dy) == h:
+			if rnd == 1 and absi(dx) == h and absi(dy) == h:
+				continue
+			if rnd == 2 and absi(dx) + absi(dy) > h:
 				continue
 			area[c + Vector2i(dx, dy)] = true
 	for q: Vector2i in area:
-		if not grid.has(q):
-			continue
-		if str(grid[q]) == BOMB:
-			if pop:
-				bomb_fuse[q] = minf(float(bomb_fuse.get(q, BOMB_FUSE)), BOMB_CHAIN)
-			continue
-		_weapon_land(q)
+		if grid.has(q):
+			_weapon_land(q)
+	for m: Array in _weapon_movers():
+		if area.has(Vector2i(((m[0] as Rect2).get_center() / CELL).floor())):
+			_weapon_land(m[1])
+	var movers := _weapon_movers()
 	for e: Dictionary in loose.duplicate():
 		for q: Vector2i in _loose_cells(e):
 			if area.has(q):
@@ -4975,7 +4996,7 @@ func _nade_boom(c: Vector2i, lv: int) -> void:
 				break
 	var center := _cell_rect(c).get_center()
 	booms.append([center, 0.0])
-	if n >= 5:
+	if n >= 5 and rnd != 2:
 		for o2: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 			booms.append([center + o2 * CELL * 1.1, 0.0])
 	rings.append([center, 0.0, CELL * (1.2 + 0.5 * n), Color(0.55, 1.0, 0.45)])
@@ -4984,6 +5005,8 @@ func _nade_boom(c: Vector2i, lv: int) -> void:
 	_freeze(0.06)
 	Sfx.play("bomb", 1.15)
 	GameState.haptic(0.8, 0.2)
+		if not touch:
+			touch = movers.any(func(m: Array) -> bool: return (m[0] as Rect2).has_point(q))
 
 
 ## 발사체가 닿았다.
@@ -4994,8 +5017,9 @@ func _weapon_land(target: Variant) -> void:
 		return
 	if target is Vector2i:
 		var c: Vector2i = target
-		if not grid.has(c) or anchor.has(c) or str(grid[c]) == BOMB or jam_hard(c):
-			return  # 수류탄 폭발도 여기로 온다 — 단단한 방해 블록은 남는다
+		if not grid.has(c) or anchor.has(c):
+			return  # 수류탄 폭발도 여기로 온다 — 암반만 남는다
+		var was_bomb := str(grid[c]) == BOMB
 		_break_fx_at(c, _cell_color(grid[c]))
 		break_fx.append([c, 0.0])
 		if ore.has(c):
@@ -5054,10 +5078,26 @@ func _draw_weapon_fx() -> void:
 			_draw_drill_fx(a, b, age)
 			continue
 		if code == 5:
+		if was_bomb:
+			_weapon_defuse(c)
 			_draw_nade_fx(a, b, age, nade_time(e))
 			continue
 		if age < 0.0:
 			continue  # 연사: 아직 안 나간 발
+	elif target is Dictionary and (target as Dictionary).has("bomb"):
+		var e: Array = target["bomb"]
+		var c := Vector2i(int(e[0]), int(round(float(e[1]) / CELL)))
+		for i in bomb_drops.size():
+			if is_same(bomb_drops[i], e):
+				bomb_drops.remove_at(i)
+				_break_fx_at(c, GARBAGE_COLOR)
+				_weapon_defuse(c)
+				_add_score(BREAK_SCORE)
+				weapon_breaks += 1
+				Sfx.play("break", 1.1)
+				return
+		if str(grid.get(c, "")) == BOMB:
+			_weapon_land(c)  # 발사체가 날아가는 사이 앉았다
 		var travel := maxf(a.distance_to(b) / Weapons.SHOT_SPEED, 0.001)
 		var k2 := clampf(age / travel, 0.0, 1.0)
 		var head := a.lerp(b, k2)
@@ -5074,6 +5114,15 @@ func _draw_weapon_fx() -> void:
 				draw_texture_rect(tex0, Rect2(-Vector2(s0, s0) * 0.5, Vector2(s0, s0)), false, Color(1, 1, 1, fade))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
+## 장비에 맞은 폭탄은 터지지 않고 부서진다 — 심지를 지우고 픽 꺼지는 연기만.
+func _weapon_defuse(c: Vector2i) -> void:
+	bomb_fuse.erase(c)
+	_spawn_dust(_cell_rect(c).get_center(), 8, 0.9)
+	rings.append([_cell_rect(c).get_center(), 0.0, CELL * 1.1, Color(0.85, 0.88, 0.95)])
+	Sfx.play("puff", 1.3)
+	_bomb_rec()
+
+
 			draw_line(a, head, Color(1.0, 0.75, 0.85, 0.6 * fade), 3.0)
 			var tex1 := UiKit.tex("wpn_shot_yarn.png")
 			var s1 := CELL * 0.72

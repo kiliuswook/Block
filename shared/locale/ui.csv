@@ -645,7 +645,7 @@ WPN_FX_HOOK2,Use twice in a row,2번 이어 쓰기,[Üşé ţŵïçé ïń à ř
 WPN_FX_DRILL,"Drills %d blocks: sideways while moving, otherwise down","%d칸을 뚫어요 (움직이며 쓰면 옆, 서서 쓰면 아래)","[Ðřïłłş %ð ƀłôçķş: şïðéŵàÿş ŵĥïłé ɱôṽïńğ, ôţĥéřŵïşé ðôŵń ————————————————————————————————————————————]"
 WPN_FX_NADE,Lobbed grenade breaks a %d×%d area,포물선으로 던져 %d×%d 칸을 부숴요,[Łôƀƀéð ğřéńàðé ƀřéàķş à %ð×%ð àřéà ———————————————————————————]
 WPN_FX_NADE_ROUND,Lobbed grenade breaks a round %d×%d area,포물선으로 던져 둥근 %d×%d 칸을 부숴요,[Łôƀƀéð ğřéńàðé ƀřéàķş à řôüńð %ð×%ð àřéà ————————————————————————————————]
-WPN_FX_NADE_BOMB,Sets off bombs early,폭탄도 미리 터뜨려요,[Şéţş ôƒƒ ƀôɱƀş éàřłÿ ————————————————]
+WPN_FX_NADE_DIA,Lobbed grenade breaks a diamond %d×%d area,포물선으로 던져 마름모 %d×%d 칸을 부숴요,[Łôƀƀéð ğřéńàðé ƀřéàķş à ðïàɱôńð %ð×%ð àřéà —————————————————————————————————]
 WPN_EQUIP,Equip,장착,[Éɋüïþ ————]
 WPN_EQUIPPED,Equipped,장착 중,[Éɋüïþþéð ——————]
 WPN_LOCKED,Get it from Gear Draw,장비 뽑기에서 얻어요,[Ğéţ ïţ ƒřôɱ Ğéàř Ðřàŵ ————————————————]

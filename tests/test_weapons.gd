@@ -48,7 +48,7 @@ func _test_tables() -> void:
 			and Weapons.stat("hook", "charges", 1) == 1 and Weapons.stat("hook", "charges", 4) == 2, "hook: range grows, up to 2 in a row")
 	_check(Weapons.stat("drill", "cells", 4) > Weapons.stat("drill", "cells", 1), "drill: more cells")
 	_check(Weapons.stat("nade", "size", 1) == 3 and Weapons.stat("nade", "size", 4) > 3
-			and Weapons.stat("nade", "bombs", 1) == 0 and Weapons.stat("nade", "bombs", 4) == 1, "nade: 3×3 → wider, sets off bombs")
+			and Weapons.stat("nade", "size", 2) == 5 and Weapons.stat("nade", "round", 2) == 2, "nade: 3×3 → diamond → round → 5×5")
 	for id in Weapons.IDS:
 		_check(Weapons.effect_text(id, 1) != "" and not "%" in Weapons.effect_text(id, 4), "%s: effect text" % id)
 	_check(Weapons.price(1) == Weapons.GACHA_PRICE and Weapons.price(10) == Weapons.GACHA_BULK_PRICE,
@@ -285,9 +285,8 @@ func _test_new(mode: int, tag: String, r: int) -> void:
 	_check(board.weapon_fire(), tag + ": nade thrown")
 	_check(board.wfx.size() == 1 and int(board.wfx[0][0]) == 5, tag + ": nade fx recorded")
 	_run(1.0)
-	_check(board.weapon_breaks >= 5 and board.weapon_breaks <= 8, tag + ": nade Lv1 breaks up to 3×3 (%d)" % board.weapon_breaks)
-	_check(board.booms.size() >= 0 and float(board.bomb_fuse.get(Vector2i(6, r - 2), 3.0)) > 1.0 or not board.grid.has(Vector2i(6, r - 2)),
-			tag + ": nade Lv1 leaves bombs alone")
+	_check(board.weapon_breaks >= 6 and board.weapon_breaks <= 9, tag + ": nade Lv1 breaks up to 3×3 (%d)" % board.weapon_breaks)
+	_check(board.bomb_count == 0, tag + ": nade never sets a bomb off")
 	_new_board(mode, "nade", 2)
 	_cat_at(Vector2i(2, r), 1)
 	for y in range(r - 4, r + 1):
@@ -302,9 +301,51 @@ func _test_new(mode: int, tag: String, r: int) -> void:
 	board.grid[bc] = EscapeBoard.BOMB
 	board.bomb_fuse[bc] = 3.0
 	_run(0.9)
-	_check(float(board.bomb_fuse.get(bc, 0.0)) <= EscapeBoard.BOMB_CHAIN, tag + ": nade Lv2 lights bombs in range")
-	board.grid.erase(bc)
-	board.bomb_fuse.erase(bc)
+	_check(not board.grid.has(bc) and not board.bomb_fuse.has(bc) and board.bomb_count == 0 and player.alive,
+			tag + ": nade Lv2 breaks the bomb without exploding")
+	_test_all_blocks(mode, tag, r)
+
+
+## 2026-12-13 원더 "장비 스킬로는 모든 블록을 파괴할 수 있게 — 폭탄, 가시블록까지도".
+func _test_all_blocks(mode: int, tag: String, r: int) -> void:
+	for kind: String in [EscapeBoard.BOMB, "K", EscapeBoard.GARBAGE]:
+		for wid: String in ["claw", "yarn", "paw", "drill", "nade"]:
+			_new_board(mode, wid, 1)
+			board.hard_jam = true
+			_cat_at(Vector2i(4, r - 3), 1)
+			var cells: Array = []
+			match wid:
+				"claw": cells = [Vector2i(4, r - 5)]
+				"yarn": cells = [Vector2i(4, r - 5), Vector2i(3, r - 5), Vector2i(5, r - 5)]
+				"paw": cells = [Vector2i(5, r - 3), Vector2i(5, r - 4)]
+				"drill": cells = [Vector2i(4, r - 2)]
+				"nade": cells = [Vector2i(5, r - 3), Vector2i(5, r - 4), Vector2i(5, r - 5)]
+			for c: Vector2i in cells:
+				board.grid[c] = kind
+				if kind == EscapeBoard.BOMB:
+					board.bomb_fuse[c] = 3.0
+			board.weapon_fire()
+			_run(0.9)
+			var left := 0
+			for c: Vector2i in board.grid:
+				if str(board.grid[c]) == kind:
+					left += 1
+			_check(left < cells.size() and board.weapon_breaks > 0 and board.bomb_count == 0
+					and board.bomb_fuse.size() == (left if kind == EscapeBoard.BOMB else 0),
+					tag + ": %s breaks %s (%d/%d left)" % [wid, kind, left, cells.size()])
+	# 떨어지는 폭탄 · 떨어지는 가시 블록
+	_new_board(mode, "claw", 1)
+	_cat_at(Vector2i(4, r), 1)
+	board.bomb_drops.append([4, float((r - 5) * EscapeBoard.CELL), 0.0])
+	board.weapon_fire()
+	_run(0.5)
+	_check(board.bomb_drops.is_empty() and board.weapon_breaks == 1, tag + ": falling bomb breaks")
+	_new_board(mode, "claw", 1)
+	board.loose.append({"t": "O", "r": 0, "p": Vector2i(4, r - 5), "s": 0, "ft": 0.0, "lt": 0.0, "o": -1, "f0": 0.0, "k": true})
+	_cat_at(Vector2i((board._loose_cells(board.loose[0])[0] as Vector2i).x, r), 1)
+	board.weapon_fire()
+	_run(0.5)
+	_check(board.loose.is_empty(), tag + ": falling spike piece breaks")
 
 
 func _test_keys() -> void:

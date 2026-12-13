@@ -140,7 +140,7 @@ func _one_run(r: int) -> void:
 		await get_tree().process_frame
 
 
-## 방해 막대 블록은 냥이가 못 부수고 폭탄으로만 부서진다 (2026-12-11 원더).
+## 방해 막대 블록은 냥이가 몸으로 못 부수고(2026-12-11 원더) 장비 스킬·폭탄으로 부서진다 (2026-12-13 원더).
 func _hard_jam(b: Node) -> void:
 	_check(bool(b.hard_jam), "서바이벌 판은 hard_jam 켬")
 	var c := Vector2i(-1, -1)
@@ -155,7 +155,12 @@ func _hard_jam(b: Node) -> void:
 	b.grid[c] = EscapeBoard.GARBAGE
 	_check(not b.break_cell_in_rect(b._cell_rect(c), true) and b.grid.has(c), "머리 받기로 방해 블록이 안 부서진다")
 	b._weapon_land(c)
-	_check(b.grid.has(c), "무기로도 방해 블록이 안 부서진다")
+	_check(not b.grid.has(c), "장비 스킬로 방해 블록이 부서진다")
+	b.grid[c] = EscapeBoard.GARBAGE
+	b.ride.append({"x": c.x, "y": float(c.y - 1), "v": 0.0})
+	var rides: int = b.ride.size()
+	b._weapon_land({"ride": b.ride[rides - 1]})
+	_check(b.ride.size() == rides - 1, "떨어지는 블록 위 방해 칸도 장비 스킬로 부서진다")
 	b.grid[c + Vector2i.RIGHT] = "T"
 	b._weapon_land(c + Vector2i.RIGHT)
 	_check(not b.grid.has(c + Vector2i.RIGHT), "보통 블록은 무기로 부서진다")
