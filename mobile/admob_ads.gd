@@ -11,7 +11,10 @@ signal changed  # 준비 상태가 바뀌었다
 const SETTING_ANDROID := "cattris/ads/android/"
 const SETTING_IOS := "cattris/ads/ios/"
 const FORCE_TEST := "cattris/ads/force_test"  # 릴리스 빌드에서도 테스트 광고 (CI 가 켠다)
-const PLACEMENTS: Array[String] = ["gold2x", "daily_can", "levelup2x", "revive", "more_plays"]  # 무료 뽑기는 2026-12-04 광고 없이
+## 무료 뽑기 free_gacha·free_gear 는 2026-12-13 다시 광고 (캐릭터 10장·장비 1장, 하루 한 번) — 단위는 project.godot 에서
+## daily_can 단위를 같이 쓴다(more_plays 가 revive 단위를 쓰는 것처럼). 따로 보려면 AdMob 에 단위를 만들어 값만 바꾼다.
+const PLACEMENTS: Array[String] = ["gold2x", "daily_can", "levelup2x", "revive", "more_plays", "free_gacha",
+		"free_gear"]
 ## 구글 공개 테스트 단위(보상형) — 디버그 빌드는 늘 이것을 쓴다.
 const TEST_UNIT := "ca-app-pub-3940256099942544/5224354917"
 const TEST_UNIT_IOS := "ca-app-pub-3940256099942544/1712485313"

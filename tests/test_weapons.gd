@@ -60,11 +60,14 @@ func _test_gacha() -> void:
 	GameState.weapon_copies = {}
 	GameState.weapon_levels = {}
 	GameState.weapon_equipped = ""
-	GameState.gold = Weapons.GACHA_PRICE - 1
-	_check(GameState.draw_weapons(1).is_empty() and GameState.gold == Weapons.GACHA_PRICE - 1, "gacha: not enough gold")
 	GameState.gold = 100000
+	GameState.cans = Weapons.GACHA_PRICE - 1
+	_check(GameState.draw_weapons(1).is_empty() and GameState.cans == Weapons.GACHA_PRICE - 1
+			and GameState.gold == 100000, "gacha: cans only — gold does not buy gear (2026-12-13)")
+	GameState.cans = 1000
 	var got := GameState.draw_weapons(10)
-	_check(got.size() == 10 and GameState.gold == 100000 - Weapons.GACHA_BULK_PRICE, "gacha: 10 pulls charged")
+	_check(got.size() == 10 and GameState.cans == 1000 - Weapons.GACHA_BULK_PRICE and GameState.gold == 100000,
+			"gacha: 10 pulls charged in cans")
 	_check(GameState.equipped_weapon() != "", "gacha: first weapon auto-equipped")
 	var fresh := 0
 	for g: Dictionary in got:

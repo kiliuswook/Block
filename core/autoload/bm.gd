@@ -14,16 +14,21 @@ const Packages := preload("res://core/scripts/packages.gd")
 
 # --- 보상형 광고 자리 ---
 const GOLD2X := "gold2x"
-const FREE_GACHA := "free_gacha"
+const FREE_GACHA := "free_gacha"  # 캐릭터 뽑기 무료 10장 (하루 한 번)
+const FREE_GEAR := "free_gear"  # 장비 뽑기 무료 1장 (하루 한 번)
 const DAILY_CAN := "daily_can"
 const LEVELUP2X := "levelup2x"
 const REVIVE := "revive"  # 쓰러졌을 때 부활 — 판마다 한 번(보드가 센다), 하루 상한 없음
 const MORE_PLAYS := "more_plays"  # 하루 플레이 횟수를 다 썼을 때 광고로 판 충전 (docs/systems/play_limit.md)
-## 무료 뽑기 — 광고 없이 하루 3번(AD_CAPS), 한 번 뽑으면 다음은 이만큼(초) 뒤 (2026-12-04 원더).
-const FREE_GACHA_COOLDOWN := 30 * 60
+## 매일 무료 뽑기 (2026-12-13 원더 "캐릭터(10회), 장비(1회) 매일 무료뽑기 — 광고 보고 무료, VIP는 광고 없이"):
+## 캐릭터 뽑기 FREE_GACHA_N 장 · 장비 뽑기 FREE_GEAR_N 장, 각각 하루 한 번(AD_CAPS). 날짜는 다른 광고 상한과 같은
+## 기기 날짜(today()) — 자정에 다시 생긴다. 예전(12-04)의 광고 없는 1장 × 하루 3번 · 30분 텀은 없앴다.
+const FREE_GACHA_N := 10
+const FREE_GEAR_N := 1
 ## 자리별 하루 상한 (0 = 없음). VIP도 같다 — 골드 2배만 VIP는 상한 없이 매 판 자동(vip_gold2x).
 ## MORE_PLAYS 는 여기서 세지 않는다 — 모드마다 하루 PLAY_ADS_PER_DAY 번(play_counts).
-const AD_CAPS := {GOLD2X: 8, FREE_GACHA: 3, DAILY_CAN: 1, LEVELUP2X: 0, REVIVE: 0, MORE_PLAYS: 0}
+const AD_CAPS := {GOLD2X: 8, FREE_GACHA: 1, FREE_GEAR: 1, DAILY_CAN: 1, LEVELUP2X: 0, REVIVE: 0,
+		MORE_PLAYS: 0}
 const GOLD2X_MIN := 50  # 정산 골드(하루 첫 판 2배를 곱하기 전)가 이만큼은 돼야 한다
 const DAILY_CANS := 1
 
@@ -302,42 +307,38 @@ func now() -> int:
 	return debug_now if debug_now >= 0 else int(Time.get_unix_time_from_system())
 
 
-## 무료 뽑기 버튼을 보일 것인가 — 광고가 필요 없어 모바일이면 늘 (PC 확인 모드 포함).
+## 무료 뽑기 버튼을 보일 것인가 — 모바일이면 늘 (오늘 받았으면 회색 `오늘 무료 뽑기 끝`).
 func free_gacha_on() -> bool:
 	return exchange_on()
 
 
-## 오늘 남은 무료 뽑기 수.
-func free_gacha_left() -> int:
-	return ad_left(FREE_GACHA)
+## 오늘 남은 무료 뽑기 수 — placement = FREE_GACHA(캐릭터) / FREE_GEAR(장비).
+func free_gacha_left(placement := FREE_GACHA) -> int:
+	return ad_left(placement)
 
 
-## 다음 무료 뽑기까지 남은 초 (0 = 지금 된다). 기기 시계를 뒤로 돌려도 30분을 넘지 않는다.
-func free_gacha_wait() -> int:
-	if GameState.free_gacha_at <= 0:
-		return 0
-	return clampi(GameState.free_gacha_at + FREE_GACHA_COOLDOWN - now(), 0, FREE_GACHA_COOLDOWN)
+## 이 무료 뽑기에서 나올 장수 (풀에 남은 자리보다 많이 주지 않는다).
+func free_gacha_n(placement := FREE_GACHA) -> int:
+	if placement == FREE_GEAR:
+		return mini(FREE_GEAR_N, GameState.weapon_capacity())
+	return mini(FREE_GACHA_N, GameState.gacha_capacity(GameState.GACHA_RANDOM))
 
 
-## 지금 무료 뽑기를 할 수 있는가 (횟수 · 30분 텀 · 뽑을 냥이).
-func free_gacha_ready() -> bool:
-	return free_gacha_on() and free_gacha_left() > 0 and free_gacha_wait() <= 0 \
-			and GameState.gacha_capacity(GameState.GACHA_RANDOM) > 0
+## 오늘 받을 무료 뽑기가 남았는가 (광고 준비 여부는 ad_ready — 알림 점·버튼 상태가 쓴다).
+func free_gacha_ready(placement := FREE_GACHA) -> bool:
+	return free_gacha_on() and offered(placement) and free_gacha_n(placement) > 0
 
 
-## 남은 시간 글자 "29:59".
-func free_gacha_wait_text() -> String:
-	var s := free_gacha_wait()
-	return "%d:%02d" % [s / 60, s % 60]
-
-
-## 상점 랜덤 열 `무료 뽑기` — 광고 없이 한 장. 뽑은 결과 (draw_cats와 같은 형식, 빈 배열 = 못 받음).
-func claim_free_gacha() -> Array:
-	if busy or not free_gacha_ready():
+## 무료 뽑기 — 광고를 끝까지 보면(VIP는 바로) 캐릭터 10장 / 장비 1장. 결과는 draw_cats / draw_weapons 와
+## 같은 꼴, 빈 배열 = 못 받음(광고 실패·이미 받음·보여 주기 웹 — 부른 쪽이 fail_text 로 알린다).
+func claim_free_gacha(placement := FREE_GACHA) -> Array:
+	if busy or not free_gacha_ready(placement):
 		return []
-	_count(FREE_GACHA)
-	GameState.free_gacha_at = now()
-	var pull := GameState.draw_cats(1, GameState.GACHA_RANDOM, true)
+	if not await _earn(placement):
+		return []
+	var n := free_gacha_n(placement)
+	var pull: Array = GameState.draw_weapons(n, true) if placement == FREE_GEAR \
+			else GameState.draw_cats(n, GameState.GACHA_RANDOM, true)
 	changed.emit()
 	return pull
 

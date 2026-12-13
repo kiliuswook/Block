@@ -100,7 +100,7 @@ func _test_showcase() -> void:
 				"평소 웹: 가격표가 보인다")
 		_chk(not await Bm.buy(Bm.VIP_FIRST) and not await Bm.buy("cans_10")
 				and await Bm.claim_daily_can() == 0 and await Bm.claim_gold2x(100) == 0
-				and Bm.claim_free_gacha().is_empty(),
+				and (await Bm.claim_free_gacha()).is_empty(),
 				"평소 웹: 눌러도 아무것도 받지 못한다")
 		_chk(GameState.cans == 0 and GameState.gold == 0 and not Bm.vip_active()
 				and GameState.ad_counts.is_empty(), "평소 웹: 재화·VIP·광고 횟수 그대로")
@@ -136,8 +136,11 @@ func _test_showcase() -> void:
 func _test_admob() -> void:
 	var ads: RefCounted = _impl.ads
 	_chk(not ads.available() and not ads.ready(), "애드온이 없으면 AdMob은 꺼져 있다")
-	_chk(ads.PLACEMENTS == Array(Bm.AD_CAPS.keys().filter(func(k: String) -> bool:
-			return k != Bm.FREE_GACHA), TYPE_STRING, "", null), "광고 자리 id가 Bm과 같다 (무료 뽑기는 광고가 아니다)")
+	var want_ids := Bm.AD_CAPS.keys().duplicate()
+	want_ids.sort()
+	var have_ids := Array(ads.PLACEMENTS).duplicate()
+	have_ids.sort()
+	_chk(have_ids == want_ids, "광고 자리 id가 Bm과 같다 (무료 뽑기 둘도 광고, 2026-12-13)")
 	var seen := {}
 	for p: String in ads.PLACEMENTS:
 		ads.test_ads = true
@@ -229,25 +232,28 @@ func _test_caps() -> void:
 	for i in 8:
 		_chk(await Bm.claim_gold2x(100) == 100, "골드 2배 %d번째" % (i + 1))
 	_chk(await Bm.claim_gold2x(100) == 0 and GameState.gold == 800, "골드 2배는 하루 8번")
-	# 무료 뽑기 — 광고 없이 하루 3번, 한 번 뽑으면 30분 뒤에 다시.
+	# 매일 무료 뽑기 (2026-12-13) — 광고를 보면 캐릭터 10장 · 장비 1장, 각각 하루 한 번.
 	_impl.mock_ready = false
-	Bm.debug_now = 1000000
-	for i in 3:
-		_chk(Bm.free_gacha_ready() and Bm.claim_free_gacha().size() == 1,
-				"무료 뽑기 %d번째 (광고 없이)" % (i + 1))
-		_chk(not Bm.free_gacha_ready() and Bm.claim_free_gacha().is_empty()
-				and Bm.free_gacha_wait() == 1800 and Bm.free_gacha_wait_text() == "30:00",
-				"뽑은 뒤 30분은 못 뽑는다")
-		Bm.debug_now += 1799
-		_chk(Bm.claim_free_gacha().is_empty() and Bm.free_gacha_wait() == 1, "29분 59초에도 아직")
-		Bm.debug_now += 1
-	_chk(Bm.free_gacha_wait() == 0 and Bm.claim_free_gacha().is_empty(), "무료 뽑기는 하루 3번")
-	Bm.debug_now -= 999999
-	_chk(Bm.free_gacha_wait() <= 1800, "시계를 뒤로 돌려도 30분을 넘지 않는다")
-	Bm.debug_now = -1
-	GameState.free_gacha_at = 0
+	_chk(Bm.free_gacha_ready() and not Bm.ad_ready(Bm.FREE_GACHA)
+			and (await Bm.claim_free_gacha()).is_empty() and Bm.free_gacha_left() == 1,
+			"광고가 준비 안 되면 무료 뽑기를 못 받고 횟수도 그대로")
 	_impl.mock_ready = true
-	_chk(GameState.gold == 800 and GameState.cat_copies() == 4, "무료 뽑기는 골드를 안 쓴다")
+	_impl.mock_result = false
+	_chk((await Bm.claim_free_gacha()).is_empty() and Bm.free_gacha_left() == 1, "광고를 끝까지 안 보면 못 받는다")
+	_impl.mock_result = true
+	var cap := GameState.gacha_capacity(GameState.GACHA_RANDOM)
+	_chk((await Bm.claim_free_gacha()).size() == mini(Bm.FREE_GACHA_N, cap), "캐릭터 무료 뽑기 10장 (광고)")
+	_chk(not Bm.free_gacha_ready() and (await Bm.claim_free_gacha()).is_empty(), "캐릭터 무료 뽑기는 하루 한 번")
+	_chk(Bm.free_gacha_ready(Bm.FREE_GEAR) and (await Bm.claim_free_gacha(Bm.FREE_GEAR)).size() == Bm.FREE_GEAR_N,
+			"장비 무료 뽑기 1장 (광고)")
+	_chk((await Bm.claim_free_gacha(Bm.FREE_GEAR)).is_empty(), "장비 무료 뽑기도 하루 한 번")
+	Bm.debug_day = "2026-12-02"
+	_chk(Bm.free_gacha_ready() and Bm.free_gacha_ready(Bm.FREE_GEAR), "다음 날 다시 무료 뽑기")
+	Bm.debug_day = "2026-12-01"
+	_chk(GameState.gold == 800 and GameState.cans == 0, "무료 뽑기는 골드·캔을 안 쓴다")
+	GameState.weapon_copies = {}
+	GameState.weapon_levels = {}
+	GameState.weapon_equipped = ""
 	_chk(await Bm.claim_daily_can() == 1 and await Bm.claim_daily_can() == 0
 			and GameState.cans == 1, "하루 캔은 하루 1번")
 	for i in 12:
@@ -344,9 +350,14 @@ func _test_vip_auto() -> void:
 	_chk(await Bm.claim_daily_can() == 10 and GameState.cans == 20, "다음 날 다시 매일 캔 10")
 	Bm.debug_day = "2026-12-01"
 	GameState.cans = 0
-	_chk(Bm.claim_free_gacha().size() == 1 and Bm.claim_free_gacha().is_empty(),
-			"VIP 무료 뽑기도 30분 텀")
-	GameState.free_gacha_at = 0
+	_impl.mock_ready = false  # VIP 는 광고를 기다리지 않는다
+	_chk(Bm.ad_ready(Bm.FREE_GACHA) and (await Bm.claim_free_gacha()).size() > 0
+			and (await Bm.claim_free_gacha()).is_empty(), "VIP 무료 뽑기는 광고 없이, 하루 한 번")
+	_chk((await Bm.claim_free_gacha(Bm.FREE_GEAR)).size() == 1, "VIP 장비 무료 뽑기도 광고 없이")
+	_impl.mock_ready = true
+	GameState.weapon_copies = {}
+	GameState.weapon_levels = {}
+	GameState.weapon_equipped = ""
 
 
 func _test_packs() -> void:
@@ -612,6 +623,8 @@ func _test_title() -> void:
 	t._charge.close()
 	t._open_gacha()
 	_chk(t._free_btn.visible, "모바일 상점에 무료 뽑기")
+	_chk(t._gacha_cols.all(func(c: Dictionary) -> bool: return int(c.mode) != GameState.GACHA_PICK)
+			or not t.has_method("_lobby_goto"), "로비 뽑기 탭에 선택 뽑기가 없다")
 	for m in 3:
 		t._odds.open(m)
 		_chk(t._odds.visible, "확률 팝업 %d" % m)
@@ -621,7 +634,7 @@ func _test_title() -> void:
 	t._user_hud.plus_pressed.emit("cans")
 	_chk(not t._charge.visible and t._gacha.visible, "결제가 없으면 [+]는 상점")
 	t._refresh_gacha()
-	_chk(t._free_btn.visible, "광고가 없어도 무료 뽑기는 있다 (광고 없이 뽑는다)")
+	_chk(not t._free_btn.visible, "광고가 없으면 무료 뽑기 버튼이 숨는다 (광고 보고 받는다)")
 	t.queue_free()
 	await _test_mobile_shop()
 	# VIP — 타이틀에 들어오는 것만으로는 캔이 생기지 않는다 (상점 매일 캔으로 받는다).

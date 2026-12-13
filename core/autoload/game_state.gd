@@ -256,6 +256,14 @@ const BATTLE_ANCHOR_WEEK := 2969
 ## 넣은 주의 픽업 냥이가 바뀌지 않는다.
 const BATTLE_SPLIT_WEEK := 2970
 
+## 캐릭터 뽑기 주간 냥이 (2026-12-13 원더 "일반 캐릭터 뽑기에 캐릭터는 주단위로 변경") — 모바일 캐릭터 뽑기에는
+## 뽑기 냥이 전부가 아니라 **이번 주 냥이 GACHA_WEEK_SIZE 마리**만 들어간다(그 안에서 균등). 주가 바뀌면
+## (월요일 00:00 KST, Ranks.week_id()) GACHA_WEEK_STEP 마리가 빠지고 새 냥이가 들어온다 — 차례는 pickup_rotation()
+## (고정 씨앗으로 섞은 순서)을 창처럼 밀어 간다. 16종이면 한 냥이가 4주 중 연달아 2주 나온다.
+## 마릿수·바뀌는 수는 작업자 제안값. PC(가로·스팀)는 예전처럼 전부 (weekly_gacha_on).
+const GACHA_WEEK_SIZE := 8
+const GACHA_WEEK_STEP := 4
+
 ## 뽑기 종류 — 상점의 열이 이 값 하나로 갈린다 (풀·값·재화가 전부 다르다).
 ##   RANDOM — 골드. 냥이 전체에서 균등.
 ##   PICK   — 캔(장당 1). 이번 주 픽업 냥이가 높은 확률, 나머지는 RANDOM 풀.
@@ -266,6 +274,7 @@ const GACHA_PICK := 1
 const GACHA_CAN := 2
 ## 장비 뽑기 — 냥이 뽑기와 같은 화면·연출을 쓰려고 붙인 열 번호 (2026-12-11 원더). 풀·값은
 ## 냥이 뽑기 함수(gacha_pool 등)가 아니라 draw_weapons · Weapons.price 가 맡는다 (title.gd 가 가른다).
+## 2026-12-13 원더: 장비 뽑기는 통조림 캔으로만 (gacha_uses_cans 참).
 const GACHA_GEAR := 3
 
 ## 캔 뽑기 값 (장당 1캔, 10연차는 한 캔 깎아 준다).
@@ -360,7 +369,7 @@ var last_daily: String = ""  # date the daily first-run double-gold was claimed
 ## VIP (30일 이용권) — 판정은 Bm.vip_active(). 구독이 아니라 살 때마다 30일.
 var vip_until: String = ""  # 이용 마지막 날 (로컬 날짜, 이 날까지 포함). "" = 산 적 없음
 var vip_buys: int = 0  # VIP를 산 횟수 — 0이면 첫 결제 50% 할인
-var free_gacha_at: int = 0  # 마지막 무료 뽑기 시각 (유닉스 초) — 다음 무료 뽑기는 30분 뒤 (Bm.free_gacha_wait)
+var free_gacha_at: int = 0  # [안 씀, 2026-12-13] 예전 무료 뽑기 30분 텀의 마지막 시각 — 세이브 호환용
 var ad_counts: Dictionary = {}  # 오늘 받은 광고 보상 {"day": "2026-12-01", "<자리 id>": n}
 ## 하루 플레이 횟수 (스테이지·무한) — {"day", "classic", "endless", "classic_ad", "endless_ad"}.
 ## 판정은 Bm.play_ok(). 게임 초기화(reset_all)로 지우지 않는다 — 초기화로 횟수를 되돌리지 못하게.
@@ -1063,14 +1072,14 @@ func weapon_capacity() -> int:
 	return left
 
 
-## 무기를 n장 뽑는다 (골드). 반환 [{"id", "fresh", "lv_up", "lv"}], 못 사면 빈 배열.
+## 무기를 n장 뽑는다 (통조림 캔, 2026-12-13 원더 — 예전 골드). 반환 [{"id", "fresh", "lv_up", "lv"}], 못 사면 빈 배열.
 ## 처음 얻은 무기는 맨손이면 바로 장착한다.
 func draw_weapons(n: int, free := false) -> Array:
 	n = mini(clampi(n, 1, _WPN.GACHA_BULK), weapon_capacity())
 	if n <= 0:
 		return []
 	var paid := 0 if free else _WPN.price(n)
-	if not spend_gold(paid):
+	if not spend_cans(paid):
 		return []
 	var out: Array = []
 	for i in n:
@@ -1086,7 +1095,7 @@ func draw_weapons(n: int, free := false) -> Array:
 		if before == 0 and equipped_weapon() == "":
 			weapon_equipped = id
 	if out.size() < n and not free:
-		gold += paid - _WPN.price(out.size())
+		cans += paid - (_WPN.price(out.size()) if out.size() > 0 else 0)
 	save_game()
 	return out
 
@@ -1141,9 +1150,31 @@ func _copies_from_keycaps(caps: Variant) -> Dictionary:
 ## 풀·값·재화를 한꺼번에 정한다 (GACHA_RANDOM / GACHA_PICK / GACHA_CAN).
 
 
-## 이 뽑기가 캔으로 사는가 (거짓이면 골드).
+## 이 뽑기가 캔으로 사는가 (거짓이면 골드). 장비 뽑기는 2026-12-13부터 캔.
 func gacha_uses_cans(mode: int) -> bool:
-	return mode == GACHA_CAN or mode == GACHA_PICK
+	return mode == GACHA_CAN or mode == GACHA_PICK or mode == GACHA_GEAR
+
+
+## 캐릭터 뽑기가 주간 냥이만 담는가 — 모바일만 (PC 는 예전처럼 뽑기 냥이 전부).
+func weekly_gacha_on() -> bool:
+	return mobile_rules()
+
+
+## week_offset 주(0 = 이번 주, 1 = 다음 주)의 캐릭터 뽑기 냥이 — 만렙 여부와 상관없이, 차례 순서.
+## pickup_rotation 이 GACHA_WEEK_SIZE 마리보다 적으면 전부.
+func gacha_week_cats(week_offset := 0) -> Array[String]:
+	return gacha_week_cats_at(Ranks.week_id() + week_offset)
+
+
+func gacha_week_cats_at(week: int) -> Array[String]:
+	var ids := pickup_rotation(week)
+	if ids.size() <= GACHA_WEEK_SIZE:
+		return ids
+	var out: Array[String] = []
+	var start := posmod(week * GACHA_WEEK_STEP, ids.size())
+	for i in GACHA_WEEK_SIZE:
+		out.append(ids[(start + i) % ids.size()])
+	return out
 
 
 ## 주간 픽업 차례 — 뽑기 냥이 전부를 고정 씨앗으로 섞은 순서.
@@ -1232,7 +1263,7 @@ func gacha_cats() -> Array:
 ## 많이 부르면 남은 만큼으로 줄여서(그 장수 값만) 뽑는다.
 ## 반환: [{"cat": id, "fresh": 처음 나온 냥이인가, "grade_up": 이 캡슐로 단계가 올랐는가}, ...]
 ## 재화가 모자라거나 풀이 비면 빈 배열.
-## free = 값을 받지 않는다 (하루 3번 무료 뽑기 — `Bm.claim_free_gacha()`만 쓴다).
+## free = 값을 받지 않는다 (하루 한 번 무료 10장 — `Bm.claim_free_gacha()`만 쓴다).
 func draw_cats(n: int, mode: int = GACHA_RANDOM, free := false) -> Array:
 	n = mini(clampi(n, 1, GACHA_MAX), gacha_capacity(mode))
 	if n <= 0:
@@ -1308,6 +1339,11 @@ func gacha_pool(mode: int = GACHA_RANDOM) -> Array[String]:
 		pool.append(pick)
 		for id in gacha_pool(GACHA_RANDOM):
 			if id != pick:
+				pool.append(id)
+		return pool
+	if weekly_gacha_on():  # 모바일: 이번 주 냥이만 (2026-12-13 원더)
+		for id in gacha_week_cats():
+			if copies_left(id) > 0:
 				pool.append(id)
 		return pool
 	for cat in gacha_cats():

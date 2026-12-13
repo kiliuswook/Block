@@ -195,6 +195,7 @@ func _title() -> void:
 	GameState.weapon_copies = {"claw": 2}
 	GameState.weapon_equipped = "claw"
 	GameState.gold = 5000
+	GameState.cans = 500  # 2026-12-13: 장비 뽑기는 캔
 	var t: Node = (load("res://mobile/ui/title_mobile.tscn") as PackedScene).instantiate()
 	add_child(t)
 	await _secs(0.8)
@@ -207,15 +208,16 @@ func _title() -> void:
 	_check(t._wpn != null and t._wpn.is_visible_in_tree(), "lobby: items tab shows the weapon page")
 	_shot("title_items")
 	t._lobby_goto(t.TAB_GACHA, false)
-	t._set_gacha_tab(2)
+	t._set_gacha_tab(t._gacha_modes().find(GameState.GACHA_GEAR))
 	await _secs(0.3)
 	_shot("panel")
+	var cans0: int = GameState.cans
 	t._gacha_n[GameState.GACHA_GEAR] = 10
 	t._on_gacha(GameState.GACHA_GEAR)
 	t._pull_t = 99.0
 	await _secs(1.4)
 	_check(t._gacha_result.visible, "panel: result shown after 10 pulls")
-	_check(GameState.gold == 5000 - Weapons.GACHA_BULK_PRICE, "panel: 10 pulls cost %d" % Weapons.GACHA_BULK_PRICE)
+	_check(GameState.cans == cans0 - Weapons.GACHA_BULK_PRICE, "panel: 10 pulls cost %d cans" % Weapons.GACHA_BULK_PRICE)
 	_shot("panel_result")
 	t._close_gacha()
 	await _frames(3)

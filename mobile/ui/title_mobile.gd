@@ -45,7 +45,7 @@ const TAB_ITEMS := 4  # 장비 관리 (mobile/ui/weapon_panel.gd)
 const TAB_HOME := TAB_BATTLE  # 처음 · 뒤로가기가 돌아오는 탭 · 그 탭에서 뒤로 = 종료 확인
 const TAB_PLAY := TAB_HOME  # 예전 이름
 ## 뽑기 — 캐릭터·장비 뽑기를 한 탭에 모았다 (2026-12-12 원더 "하단메뉴에 '뽑기' 탭을 추가하고 캐릭터, 장비 뽑기를
-## 합쳐줘"). 화면 안 열 탭 한 줄 [캐릭터 뽑기 | 선택 뽑기 | 장비 뽑기] = _gacha_modes().
+## 합쳐줘"). 화면 안 열 탭 한 줄 [캐릭터 뽑기 | 장비 뽑기] = _gacha_modes() (선택 뽑기는 2026-12-13 원더 지시로 뺐다).
 const TAB_GACHA := 1
 const TAB_KINDS: Array[String] = ["shop", "gacha", "battle", "chars", "items"]
 ## 위 바 ↔ 탭 페이지 첫 줄(카드 테 · 뽑기 열 탭) — docs/art/ui_spacing.md 2절 (업적 알약 PILL_GAP 과 같다).
@@ -432,10 +432,12 @@ func _build_gacha() -> void:
 			(c as Label).visible = false
 
 
-## 로비 뽑기 탭의 열 — 캐릭터(골드) · 선택(캔) · 장비(골드) (2026-12-12 원더). 예전 세로 아닌 메뉴는 core 그대로.
+## 로비 뽑기 탭의 열 — 캐릭터(골드, 주간 냥이) · 장비(캔) (2026-12-13 원더 "캐릭터 선택뽑기 제거",
+## "장비 뽑기는 통조림으로만"). 예전 세로 아닌 메뉴는 core 그대로.
 func _gacha_modes() -> Array[int]:
 	var m := super()
 	if _lobby:
+		m.erase(GameState.GACHA_PICK)
 		m.append(GameState.GACHA_GEAR)
 	return m
 
@@ -1225,7 +1227,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_lobby_back()
 
 
-## 무료 뽑기 버튼이 바뀌면(30분 텀이 끝났다 등) 뽑기 탭의 알림 점도 다시 그린다.
+## 무료 뽑기 버튼이 바뀌면(받았다·날이 바뀌었다 등) 뽑기 탭의 알림 점도 다시 그린다.
 func _refresh_free_btn() -> void:
 	super()
 	if _tabs != null:
@@ -1238,8 +1240,8 @@ func _refresh_free_btn() -> void:
 ## 알림 점 — 뽑기: 오늘 무료 뽑기가 남았다 / 상점: 오늘 무료 캔을 아직 안 받았다.
 func tab_badge(kind: String) -> bool:
 	match kind:
-		"gacha":  # 무료 뽑기 — 횟수가 남았고 30분 텀이 끝났다
-			return Bm.free_gacha_ready()
+		"gacha":  # 오늘 무료 뽑기(캐릭터 10장 · 장비 1장)가 남았다
+			return Bm.free_gacha_ready(Bm.FREE_GACHA) or Bm.free_gacha_ready(Bm.FREE_GEAR)
 		"chars":  # 업그레이드할 수 있는 냥이가 있다 (2026-12-11)
 			return GameState.upgradable_cats() > 0
 		"shop":

@@ -63,7 +63,7 @@ func _test_pools() -> void:
 	_check(GameState.gacha_gears().size() == Weapons.IDS.size(), "gear gacha: every gear listed")
 	for id in Packages.GEARS:
 		_check(id in GameState.weapon_pool() and not GameState.is_package_gear(id), "%s: in gear gacha" % id)
-	GameState.gold = 10000000
+	GameState.cans = 10000000  # 2026-12-13: 장비 뽑기는 캔
 	GameState.weapon_copies = {}
 	var got := {}
 	for i in 30:

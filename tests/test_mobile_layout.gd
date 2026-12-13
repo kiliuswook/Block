@@ -278,8 +278,8 @@ func _test_title_menu() -> void:
 			t._open_gacha()
 			await get_tree().create_timer(0.35).timeout
 			_check(tag + ": gacha tab", t._pager.page == t.TAB_GACHA and t._gacha.is_visible_in_tree()
-					and not t._chars.is_visible_in_tree() and t._gacha_tabs.size() == 3)
-			for k in 3:  # 캐릭터 · 선택 · 장비 — 한 번에 한 장
+					and not t._chars.is_visible_in_tree() and t._gacha_tabs.size() == 2)
+			for k in 2:  # 캐릭터 · 장비 — 한 번에 한 장 (선택 뽑기는 2026-12-13 뺐다)
 				t._set_gacha_tab(k)
 				var shown := 0
 				for c: Dictionary in t._gacha_cols:

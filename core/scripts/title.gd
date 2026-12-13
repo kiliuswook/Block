@@ -221,7 +221,8 @@ var _rank_my_row: Control
 var _dev: Control
 var _charge: Control  # 충전 팝업 (모바일 BM)
 var _odds: Control  # 뽑기 확률 팝업
-var _free_btn: Button  # 랜덤 열 무료 뽑기 (광고)
+var _free_btn: Button  # 캐릭터(랜덤) 열 무료 뽑기 10장 (광고, VIP는 광고 없이)
+var _free_gear_btn: Button  # 장비 열 무료 뽑기 1장 (광고, VIP는 광고 없이) — 2026-12-13
 var _replay_viewer: Control
 
 
@@ -1188,18 +1189,24 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 		Sfx.play("click")
 		_odds.open(mode))
 	col.add_child(odds_b)
-	if mode == GameState.GACHA_RANDOM:
-		_free_btn = BmUi.ad_button(22)
-		_free_btn.size = Vector2(330.0, 48.0)
-		_free_btn.position = Vector2((SHOP_COL.x - 330.0) / 2.0, area.end.y - 48.0 - 12.0)
-		_free_btn.pressed.connect(_on_free_gacha)
-		col.add_child(_free_btn)
-		# 30분 텀의 남은 시간을 1초마다 다시 적는다.
+	if mode == GameState.GACHA_RANDOM or mode == GameState.GACHA_GEAR:
+		# 매일 무료 뽑기 (2026-12-13 원더): 캐릭터 10장 · 장비 1장, 광고 보고(VIP는 광고 없이) 하루 한 번.
+		var place := Bm.FREE_GEAR if mode == GameState.GACHA_GEAR else Bm.FREE_GACHA
+		var fb := BmUi.ad_button(22)
+		fb.size = Vector2(330.0, 48.0)
+		fb.position = Vector2((SHOP_COL.x - 330.0) / 2.0, area.end.y - 48.0 - 12.0)
+		fb.pressed.connect(func() -> void: _on_free_gacha(place))
+		col.add_child(fb)
+		if mode == GameState.GACHA_GEAR:
+			_free_gear_btn = fb
+		else:
+			_free_btn = fb
+		# 광고가 불러와지면(준비 중 → 누를 수 있음) 버튼이 바뀌도록 1초마다 다시 칠한다.
 		var tick := Timer.new()
 		tick.wait_time = 1.0
 		tick.autostart = true
 		tick.timeout.connect(func() -> void:
-			if _free_btn.is_visible_in_tree() or Bm.free_gacha_wait() <= 1:
+			if fb.is_visible_in_tree():
 				_refresh_free_btn())
 		col.add_child(tick)
 	var bulk: Array = []
@@ -1288,9 +1295,11 @@ func _lay_gacha_mock(col: Control, mode: int, panel: Control, odds_b: Button) ->
 	for n in movers:
 		n.scale = Vector2(MOCK_K, MOCK_K)
 		n.position = Vector2(cx + (n.position.x - cx) * MOCK_K, y0 + (n.position.y - area_y) * MOCK_K)
-	if mode == GameState.GACHA_RANDOM and _free_btn != null:
-		_free_btn.size = Vector2(250.0, 48.0)
-		_free_btn.position = panel.position + Vector2(10.0, 10.0)
+	var fb: Button = _free_gear_btn if mode == GameState.GACHA_GEAR else \
+			(_free_btn if mode == GameState.GACHA_RANDOM else null)
+	if fb != null:
+		fb.size = Vector2(250.0, 48.0)
+		fb.position = panel.position + Vector2(10.0, 10.0)
 	# 큰 두 버튼
 	var by := SHOP_COL.y - SHOP_PAD - MOCK_BTN_H
 	var gap := 18.0
@@ -1368,8 +1377,16 @@ func _draw_gacha_strip(ci: Control, mode: int) -> void:
 	else:
 		ids = GameState.gacha_pool(mode)
 	# 시안(2026-12-13 2차): 위 한 줄 `이 뽑기에서 나오는 냥이`, 아래 회색 칸 줄
-	UiKit.text(ci, tr("GACHA_STRIP_GEARS" if gear else "GACHA_STRIP_CATS"), Vector2(4.0, 24.0), 20, UiKit.MUTED,
-			true, 0, ci.size.x)
+	var week := not gear and mode == GameState.GACHA_RANDOM and GameState.weekly_gacha_on()
+	var head := tr("GACHA_STRIP_GEARS" if gear else ("GACHA_STRIP_WEEK" if week else "GACHA_STRIP_CATS"))
+	var left_w := 0.0
+	if week:  # 주간 냥이 (2026-12-13 원더): 오른쪽에 바뀌기까지 남은 시간
+		var sec := GameState.pickup_left_sec()
+		var left_s := tr("GACHA_WEEK_LEFT" if sec >= 86400 else "GACHA_WEEK_LEFT_H").format(
+				{"d": sec / 86400, "h": maxi((sec % 86400) / 3600, 1 if sec < 3600 else 0)})
+		left_w = UiKit.text_width(left_s, 18, true) + 12.0
+		UiKit.text(ci, left_s, Vector2(ci.size.x - 4.0, 24.0), 18, UiKit.MUTED, true, 2)
+	UiKit.text(ci, head, Vector2(4.0, 24.0), 20, UiKit.MUTED, true, 0, ci.size.x - left_w)
 	var d := ci.size.y - 40.0
 	var step := d + 8.0
 	var room := int((ci.size.x + 8.0) / step)
@@ -1954,14 +1971,22 @@ func _on_gacha(mode: int) -> void:
 	_play_pull(pull, mode)
 
 
-## 랜덤 열 무료 뽑기 — 광고 없이 한 장(하루 3번, 30분 텀), 연출은 그대로.
-func _on_free_gacha() -> void:
+## 매일 무료 뽑기 — 캐릭터 열 10장(FREE_GACHA) · 장비 열 1장(FREE_GEAR). 광고를 끝까지 보면(VIP는 바로),
+## 연출은 유료 뽑기와 같다. 광고를 못 보면 한 줄 알림.
+func _on_free_gacha(place: String = Bm.FREE_GACHA) -> void:
 	Sfx.play("click")
-	var pull: Array = Bm.claim_free_gacha()
-	if pull.is_empty():
-		_refresh_free_btn()
+	var pull: Array = await Bm.claim_free_gacha(place)
+	if not is_inside_tree():
 		return
-	_play_pull(pull, GameState.GACHA_RANDOM)
+	_refresh_free_btn()
+	if pull.is_empty():
+		Sfx.play("error")
+		_show_toast(Bm.fail_text(true), Color(1.0, 0.55, 0.5))
+		return
+	if place == Bm.FREE_GEAR:
+		_play_pull(_gear_pull(pull), GameState.GACHA_GEAR)
+	else:
+		_play_pull(pull, GameState.GACHA_RANDOM)
 
 
 ## 이미 저장된 뽑기 결과를 연출로 보여 준다.
@@ -2727,19 +2752,19 @@ func _gacha_cap(mode: int) -> int:
 			GameState.GACHA_MAX)
 
 
-## n장 값 — 장비 뽑기는 Weapons.price (냥이 일반 뽑기와 같은 30 / 10장 250).
+## n장 값 — 장비 뽑기는 Weapons.price (캔 1 / 10장 9, 2026-12-13).
 func _gacha_price(n: int, mode: int) -> int:
 	if mode == GameState.GACHA_GEAR:
 		return Weapons.price(clampi(n, 1, Weapons.GACHA_BULK))
 	return GameState.gacha_price(n, mode)
 
 
-## "최대" — 지금 골드로 살 수 있는 장수 (남은 자리를 넘지 않는다).
+## "최대" — 지금 지갑으로 살 수 있는 장수 (남은 자리를 넘지 않는다). 장비는 캔.
 func _gacha_max_draws(mode: int) -> int:
 	if mode != GameState.GACHA_GEAR:
 		return GameState.gacha_max_draws(mode)
 	for n in range(_gacha_cap(mode), 1, -1):
-		if Weapons.price(n) <= GameState.gold:
+		if Weapons.price(n) <= GameState.cans:
 			return n
 	return 1
 
@@ -2758,14 +2783,18 @@ func _on_gear_gacha() -> void:
 	var got := GameState.draw_weapons(_gacha_n[GameState.GACHA_GEAR])
 	if got.is_empty():
 		Sfx.play("error")
-		_show_toast(tr("SHOP_NO_GOLD"), Color(1.0, 0.55, 0.5))
+		_show_toast(tr("SHOP_NO_CANS"), Color(1.0, 0.55, 0.5))  # 2026-12-13: 장비 뽑기는 캔으로만
 		return
-	# 냥이 뽑기 결과와 같은 꼴로 — 처음 얻음·단계 오름이 grade_up(금빛·맨 뒤에서 열림)이다.
+	_play_pull(_gear_pull(got), GameState.GACHA_GEAR)
+
+
+## draw_weapons 결과를 냥이 뽑기 결과와 같은 꼴로 — 처음 얻음·단계 오름이 grade_up(금빛·맨 뒤에서 열림)이다.
+func _gear_pull(got: Array) -> Array:
 	var pull: Array = []
 	for g: Dictionary in got:
 		pull.append({"cat": "", "gear": str(g.id), "lv": int(g.lv), "fresh": bool(g.fresh),
 				"grade_up": bool(g.fresh) or bool(g.lv_up)})
-	_play_pull(pull, GameState.GACHA_GEAR)
+	return pull
 
 
 ## 연출이 끝난 뒤 한 줄 — 단계가 오른 장비가 있으면 그것, 아니면 마지막 장비의 모은 수.
@@ -2825,17 +2854,21 @@ func _refresh_gacha() -> void:
 
 
 func _refresh_free_btn() -> void:
-	_free_btn.visible = Bm.free_gacha_on() and not _gacha_sold_out(GameState.GACHA_RANDOM)
-	var left: int = Bm.free_gacha_left()
-	var count := "%d/%d" % [left, Bm.ad_cap(Bm.FREE_GACHA)]
-	if left <= 0:
-		BmUi.set_ad_button(_free_btn, tr("BM_FREE_DONE"), "", "", BmUi.DONE)
-	elif Bm.free_gacha_wait() > 0:  # 30분 텀 — 남은 시간
-		BmUi.set_ad_button(_free_btn, tr("BM_FREE_WAIT").format({"t": Bm.free_gacha_wait_text()}),
-				"", count, BmUi.DONE)
-	else:
-		BmUi.set_ad_button(_free_btn, tr("BM_FREE_GACHA"), "", count,
-				BmUi.WAIT if Bm.busy else BmUi.READY, false)
+	for pair: Array in [[_free_btn, Bm.FREE_GACHA, GameState.GACHA_RANDOM],
+			[_free_gear_btn, Bm.FREE_GEAR, GameState.GACHA_GEAR]]:
+		var b: Button = pair[0]
+		if b == null:
+			continue
+		var place: String = pair[1]
+		b.visible = Bm.free_gacha_on() and (Bm.ads_on() or Bm.vip_on()) and not _gacha_sold_out(int(pair[2]))
+		var n := maxi(Bm.free_gacha_n(place), 1)
+		var label := tr("BM_FREE_GACHA").format({"n": n})
+		if Bm.free_gacha_left(place) <= 0:
+			BmUi.set_ad_button(b, tr("BM_FREE_DONE"), "", "", BmUi.DONE)
+		elif Bm.vip_on():  # VIP: 광고 없이 바로
+			BmUi.set_ad_button(b, label, "", "", BmUi.WAIT if Bm.busy else BmUi.READY, false)
+		else:
+			BmUi.set_ad_button(b, label, "", "", BmUi.READY if Bm.ad_ready(place) else BmUi.WAIT)
 
 
 func _style_gacha_chip(b: Button) -> void:

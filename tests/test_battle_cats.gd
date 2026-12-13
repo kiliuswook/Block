@@ -54,8 +54,21 @@ func _test_pool() -> void:
 		_check(not id in pool, "pool: 모바일 일반 뽑기에 %s 없음" % id)
 		_check(GameState.gacha_odds(id, GameState.GACHA_RANDOM) == 0.0, "odds: 모바일 확률표에 %s 0" % id)
 		_check(not GameState.can_pick_gacha(id), "pool: %s 는 뽑기 대상 아님" % id)
-	_check(pool.size() == _gacha_design().size() - GameState.BATTLE_CATS.size(),
-			"pool: 모바일 풀 = 출시 냥이 - 대전 냥이 (%d)" % pool.size())
+	# 2026-12-13 원더: 모바일 캐릭터 뽑기는 이번 주 냥이(GACHA_WEEK_SIZE)만 — 몇 주 돌면 출시 냥이 - 대전 냥이 전부가 나온다.
+	var rot := GameState.pickup_rotation()
+	_check(pool == GameState.gacha_week_cats() and pool.size() == mini(GameState.GACHA_WEEK_SIZE, rot.size()),
+			"pool: 모바일 풀 = 이번 주 냥이 %d마리" % pool.size())
+	var seen := {}
+	var wk := Ranks.week_id()
+	for k in rot.size():
+		for id in GameState.gacha_week_cats_at(wk + k):
+			seen[id] = true
+	_check(seen.size() == rot.size() and rot.size() <= _gacha_design().size() - GameState.BATTLE_CATS.size(),
+			"pool: 주가 돌면 뽑기 냥이 전부(%d)가 나온다" % seen.size())
+	var next := GameState.gacha_week_cats(1)
+	var kept := pool.filter(func(id: String) -> bool: return id in next).size()
+	_check(rot.size() <= GameState.GACHA_WEEK_SIZE or kept == GameState.GACHA_WEEK_SIZE - GameState.GACHA_WEEK_STEP,
+			"pool: 다음 주에는 %d마리가 바뀐다" % GameState.GACHA_WEEK_STEP)
 	var sum := 0.0
 	for id: String in pool:
 		sum += GameState.gacha_odds(id, GameState.GACHA_RANDOM)

@@ -460,7 +460,7 @@ func _pull(n: int) -> void:
 	var got := GameState.draw_weapons(n)
 	if got.is_empty():
 		Sfx.play("error")
-		_say(tr("WPN_NO_GOLD"))
+		_say(tr("SHOP_NO_CANS"))  # 2026-12-13: 장비 뽑기는 캔으로만
 		return
 	Sfx.play("record")
 	_got = got

@@ -155,17 +155,17 @@ func _run_all() -> void:
 	await _shot(T, "gear_gacha", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_GACHA, false)
-			i._set_gacha_tab(2))
+			i._set_gacha_tab(i._gacha_modes().find(GameState.GACHA_GEAR)))
 	await _shot(T, "gear_odds", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_GACHA, false)
-			i._set_gacha_tab(2)
+			i._set_gacha_tab(i._gacha_modes().find(GameState.GACHA_GEAR))
 			i._odds.open(GameState.GACHA_GEAR))
-	GameState.gold = 9999
+	GameState.cans = 9999  # 2026-12-13: 장비 뽑기는 캔
 	await _shot(T, "gear_gacha_result", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_GACHA, false)
-			i._set_gacha_tab(2)
+			i._set_gacha_tab(i._gacha_modes().find(GameState.GACHA_GEAR))
 			i._gacha_n[GameState.GACHA_GEAR] = 10
 			i._on_gacha(GameState.GACHA_GEAR)
 			i._pull_t = 99.0
@@ -175,14 +175,14 @@ func _run_all() -> void:
 	await _shot(T, "gear_show_open", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_GACHA, false)
-			i._set_gacha_tab(2)
+			i._set_gacha_tab(i._gacha_modes().find(GameState.GACHA_GEAR))
 			i._gacha_n[GameState.GACHA_GEAR] = 1
 			i._on_gacha(GameState.GACHA_GEAR)
 			i._gacha_show.skip(), 110)
 	await _shot(T, "gear_show_crank", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_GACHA, false)
-			i._set_gacha_tab(2)
+			i._set_gacha_tab(i._gacha_modes().find(GameState.GACHA_GEAR))
 			i._gacha_show.force_intro = 0
 			i._gacha_n[GameState.GACHA_GEAR] = 1
 			i._on_gacha(GameState.GACHA_GEAR), 70)
@@ -199,7 +199,7 @@ func _run_all() -> void:
 				var vmax := sc.get_v_scroll_bar().max_value - sc.size.y
 				sc.scroll_vertical = int(vmax * k / 2.0))
 	await _shot(T, "gacha", func(i: Node) -> void: i._open_gacha())
-	await _shot(T, "gacha_sel", func(i: Node) -> void:
+	await _shot(T, "gacha_sel", func(i: Node) -> void:  # 2026-12-13: 둘째 열 = 장비 뽑기 (선택 뽑기 뺌)
 			i._open_gacha()
 			i._set_gacha_tab(1))
 	await _shot(T, "gacha_pick", func(i: Node) -> void:
