@@ -55,8 +55,10 @@ func tab_rect(i: int) -> Rect2:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var hit := -1
+		var flat: bool = UiKit.jelly_on() and UiKit.skin_opt("studs")
 		for i in kinds.size():
-			if tab_rect(i).grow_side(SIDE_TOP, LIFT).has_point(event.position):
+			var tr_ := _flat_rect(i) if flat else tab_rect(i)
+			if tr_.grow_side(SIDE_TOP, LIFT).has_point(event.position):
 				hit = i
 		if event.pressed:
 			_down = hit
@@ -70,6 +72,9 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
+	if UiKit.jelly_on() and UiKit.skin_opt("studs"):
+		_draw_flat()  # 블록 스킨 = 2026-12-13 시안 모양
+		return
 	# 바 — 젤리 스킨이면 파란 젤리 판(양 끝·아래 둥근 끝은 화면 밖으로), 아니면 진한 파랑 + 잉크 윗선.
 	var jelly := UiKit.jelly_on()
 	var studs: bool = jelly and UiKit.skin_opt("studs")
@@ -143,6 +148,70 @@ func _draw() -> void:
 		else:
 			UiKit.text(self, labels[i], Vector2(r.get_center().x, y), fs, col, true, 1,
 					r.size.x - 28.0)
+
+
+## 2026-12-13 UI 개선 시안 모양 (원더 "시안이랑 맞게"): 파란 그라데이션 바 하나, 탭마다 깔던 블록 타일은
+## 없다. 지금 탭만 흰 테 두른 노란 타일로 솟고(아래 진노랑 그림자) 그림·이름이 커진다. 다른 탭 이름은 흰
+## 글자 + 진파랑 그림자. 탭 폭은 모두 같다(WIDE 무시 — 시안 5칸 균등).
+const FLAT_TOP := Color("2a8cff")
+const FLAT_BOT := Color("1066e0")
+const FLAT_LINE := Color("0b4fb8")
+const FLAT_SHADOW := Color("0a3d8f")
+const FLAT_ON_TEXT := Color("5a3a00")
+const FLAT_ON_DEEP := Color("b88a00")
+
+
+## 판 그림(스킨 카드)으로 바뀌지 않는 맨 둥근 상자.
+func _box(r: Rect2, col: Color, radius: int) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(radius)
+	draw_style_box(sb, r)
+
+
+func _flat_rect(i: int) -> Rect2:
+	var w := (size.x - end_w) / float(kinds.size())
+	return Rect2(w * i, 0.0, w, BAR_H)
+
+
+func _draw_flat() -> void:
+	var steps := 16
+	for k in steps:  # 세로 그라데이션
+		var y0 := size.y * k / steps
+		draw_rect(Rect2(0.0, y0, size.x, size.y / steps + 1.0), FLAT_TOP.lerp(FLAT_BOT, float(k) / (steps - 1)))
+	draw_rect(Rect2(0.0, 0.0, size.x, 7.0), FLAT_LINE)
+	var lo := clampi(int(floorf(at)), 0, kinds.size() - 1)
+	var hi := clampi(lo + 1, 0, kinds.size() - 1)
+	var f := clampf(at - lo, 0.0, 1.0)
+	var pr := Rect2(_flat_rect(lo).position.lerp(_flat_rect(hi).position, f), _flat_rect(lo).size)
+	var plate := Rect2(pr.position.x + 10.0, 14.0 - LIFT, pr.size.x - 20.0, BAR_H - 24.0)
+	_box(Rect2(plate.position + Vector2(0.0, 8.0), plate.size).grow(5.0), FLAT_ON_DEEP, 34)
+	_box(plate.grow(5.0), UiKit.WHITE, 34)
+	_box(plate, UiKit.YELLOW, 30)
+	for i in kinds.size():
+		var r := _flat_rect(i)
+		var on := clampf(1.0 - absf(at - i), 0.0, 1.0)
+		var pressed := i == _down
+		var isz := lerpf(90.0, 112.0, on) * (0.94 if pressed else 1.0)
+		var fs := int(lerpf(25.0, 26.0, on))
+		var y := BAR_H - 20.0 - LIFT * on
+		var cy := y - UiKit.fs(fs) * 0.95 - isz / 2.0
+		var icon := Rect2(r.get_center().x - isz / 2.0, cy - isz / 2.0, isz, isz)
+		if draw_icon.is_valid():
+			draw_icon.call(self, kinds[i], icon)
+		if badge.call(kinds[i]):
+			var c := Vector2(r.end.x - 26.0, 14.0 - LIFT * on + 10.0)
+			draw_circle(c, 15.0, UiKit.WHITE)
+			draw_circle(c, 11.5, UiKit.RED)
+		var font := UiKit.font_extra()
+		var size_ := UiKit.fs(UiKit.fit_size(font, labels[i], r.size.x - 20.0, fs))
+		var w := font.get_string_size(labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
+		var p := Vector2(r.get_center().x - w / 2.0, y)
+		if on > 0.5:
+			draw_string(font, p, labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_, FLAT_ON_TEXT)
+		else:
+			draw_string(font, p + Vector2(0.0, 3.0), labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_, FLAT_SHADOW)
+			draw_string(font, p, labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_, UiKit.WHITE)
 
 
 ## 블록 스킨: 탭 i 의 안쪽 면. 꺼진 파란 블록 면과 켜진 노란 판 면을 on(0~1)으로 섞는다.

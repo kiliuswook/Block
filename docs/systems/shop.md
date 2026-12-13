@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-13 (캔 팩 카드 높이 390 · 상품 크기 그림(shop_can_1~5)·인기/가장 이득 띠 · 골드 교환 그림 — [../art/ui_renewal_20261213.md](../art/ui_renewal_20261213.md)) · 2026-12-10 (주간 패키지 절 — [package.md](package.md) · 카드 틈 `_cell_gap()`) |
+| 최종 수정일 | 2026-12-13 2차 (상점 세로 로비: 분류 탭·VIP 짧은 카드·캔 2열 격자 — [../art/ui_renewal_20261213.md](../art/ui_renewal_20261213.md) 2차 절) · 2026-12-13 (캔 팩 카드 높이 390 · 상품 크기 그림(shop_can_1~5)·인기/가장 이득 띠 · 골드 교환 그림 — [../art/ui_renewal_20261213.md](../art/ui_renewal_20261213.md)) · 2026-12-10 (주간 패키지 절 — [package.md](package.md) · 카드 틈 `_cell_gap()`) |
 | 게임 버전 | 0.1.0 |
 | 코드 | `mobile/ui/shop_page.gd` (카드·구매는 `core/scripts/charge_popup.gd` 를 이어받는다), 여는 곳 `title_mobile.gd` `_on_plus()` |
 

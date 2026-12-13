@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-13 (원더 "모두 적용 진행해줘" — UI/UX 개선 제안 18개 + 아트 재생성 비교 시안을 게임에 넣음) |
+| 최종 수정일 | 2026-12-13 2차 (시안과 다른 곳 고침, 맨 아래 절) · 2026-12-13 (원더 "모두 적용 진행해줘" — UI/UX 개선 제안 18개 + 아트 재생성 비교 시안을 게임에 넣음) |
 | 게임 버전 | 0.1.0 |
 | 적용 | 모바일 세로만 (`vh > vw` 갈래·`mobile/`). PC·가로(Play PC 포함)는 예전 그대로 |
 | 제안 문서 | Claude 문서 "캣트리스 UI/UX 개선 제안" · 비교 시안 아티팩트(7화면 전후) |
@@ -54,3 +54,24 @@
 
 - `res://tests/mobile_shots.tscn -- --mobile --sizes=1080x1920 --audit`: 이번에 바꾼 화면(플레이·상점·뽑기 셋·장비·설정) 0건. 남은 건 이번 작업 밖 화면(없앤 혼자 판 `modes`·`classic`·`touch*`·`pause`·`death`·`levelup`, `mycat`, 업적 받기 팝업 `achv_claim*`, 조작 목록 `set_touch`)
 - `res://tests/test_coop.tscn -- --mobile --runs=1 --seed=3 --shots` → `ALL TESTS PASSED`, 경고 띠는 `.tmp_shots/coop/m_coop_jam_warn_0.png`
+
+
+## 2차 — 시안과 다르게 들어간 곳 고침 (2026-12-13, 원더 "시안이랑 안맞는게 있어 다시 확인하고 수정해줘")
+
+비교 시안 7화면(`.tmp_shots/mock1213/out/*.png`, 540×960 → 로비 900×1600 ≈ ×1.667)과 게임 캡처를 나란히 놓고 다른 곳을 고쳤다. 모두 세로(`vh > vw`·`mobile/`)만이다.
+
+| 화면 | 바꾼 것 | 코드 |
+|---|---|---|
+| 아래 탭 바 | 블록 스킨이면 상자 없는 평평한 파란 띠(위 `#2a8cff` → 아래 `#1066e0`) + 고른 탭만 노란 판이 미끄러진다, 다섯 탭 같은 폭, 그림 112, 고른 탭 글자 갈색 | `lobby_tabs.gd` `_draw_flat()`·`_flat_rect()` |
+| 설정 톱니 | **아래 탭 바 오른쪽 끝 → 위 바 오른쪽 끝**(시안대로. 2026-12-10 원더 결정 "설정은 하단탭 오른쪽 끝"을 되돌린 것 — 원더 확인 필요) | `title_mobile.gd` `_build_user_hud`·`_build_lobby` |
+| 플레이 탭 | 맨 위 한 줄 = 흰 알약 `평민 1,006 · 다음 n` + 업적 알약(`art_medal`) + `순위`(트로피 그림). 서바이벌 카드 위 주황 리본(한 줄 설명) + 파란 큰 제목 + 그림 360, 아래 줄 왼쪽 최고 기록·오른쪽 보상 글자(누르면 보상 팝업). 이번 주 보상 카드 다음 주 냥이 상자 없앰. 싱글 카드 노란 면·한 줄 설명 (`순위`는 기능이라 남김) | `multi_lobby.gd` `_draw_trophy_row`·`_draw_mode_hero` |
+| 상점 | 위 분류 탭 `[추천|캔|골드|패키지]`(누르면 그 절로 굴린다) · VIP 짧은 카드 200(복숭아 판·`shop_can_4` 그림·노란 값 버튼·`첫 결제 50% 할인` 리본) · 캔 2열 격자(그림 160 → 이름 → `n개` → 초록 값 버튼, 리본 인기 > 가장 이득 > 첫 구매 2배) · 이번 주 패키지는 캔 아래로 | `shop_page.gd` `_build_vip_compact`·`_build_pack_row2`·`_jump`, `charge_popup.gd` `_draw_pack_big` |
+| 뽑기 | 열 맨 위 `캐릭터 뽑기` 제목 + 오른쪽 `확률 보기` → `이 뽑기에서 나오는 냥이` 칸 줄 → 기계 판 0.8배(무료 뽑기 알약은 판 왼쪽 위) → 큰 두 버튼 132(1회 초록 · 10회 노랑, 위 `n회` 36 · 아래 재화 그림 + 값, `n% 할인` 띠) | `title.gd` `_lay_gacha_mock`·`_draw_gacha_strip`·`_draw_gacha_bulk_face` |
+| 캐릭터 | 세로 격자 최소 3열(칸 260 이상, 예전 4열·210) · 칸 왼쪽 위 `Lv n` 알약 · 대표 냥이 `대표 캐릭터` 리본 · 위 대표 카드 오른쪽 `업그레이드` 버튼(채우면 초록, 아니면 노랑, 만렙 회색 `최고 단계`. 누르면 정보 팝업) | `title_mobile.gd` `_draw_tile_jelly`·`_draw_char_rep`, `title.gd` `CHAR_GRID_COLS_V` |
+| 장비(빈) | 장비가 하나도 없으면 대표 칸이 420 높이 빈 화면 안내(파란 칸·큰 빈 상자·제목·안내·초록 `장비 뽑기 가기`), 아래 못 얻은 장비 3열 | `weapon_panel.gd` `_fit_rep`·`_draw_rep_empty` |
+| 설정 | 묶음 제목 `소리`(음량 셋·진동) → `게임`(언어·버튼 배치·규칙) → `계정`, 맨 아래 작은 빨간 초기화 | `settings_panel.gd` `_order_tall` |
+| 서바이벌 경고 | 글자 `방해 1줄 온다!`(막대는 늘 한 줄, `COOP_JAM_WARN_N`) · 붉은 띠는 우물 폭 위쪽만 | `coop_hud.gd` `_draw_jam_warn` |
+
+새 번역 키: `MULTI_TIER_NEXT_SHORT`, `SHOP_CAT_PICK/CANS/GOLD/PKG`, `SHOP_VIP_LINE`, `SHOP_CANS_N`, `ODDS_BTN_SEE`, `SET_SEC_SOUND/GAME/ACCOUNT`, `COOP_JAM_WARN_N` (+ `GACHA_STRIP_CATS/GEARS` 문구를 `이 뽑기에서 나오는 냥이/장비`로).
+
+확인: `mobile_shots --audit` battle·shop0·shop1·gacha·chars·items·gear_pop·settings 0건, `test_coop --mobile --runs=1 --seed=3` ALL TESTS PASSED.

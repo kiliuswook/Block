@@ -211,8 +211,9 @@ func _build_main_page() -> Control:
 	_lang_row = _build_dropdown(page, "SET_LANGUAGE", ctrl_w,
 			func() -> void: _open_lang_list())
 	_lang_label = _lang_row.get_meta("value")
+	var vol_nodes: Array = []
 	for r: Array in VOL_ROWS:
-		_build_slider(page, str(r[0]), str(r[1]), ctrl_w)
+		vol_nodes.append(_build_slider(page, str(r[0]), str(r[1]), ctrl_w))
 	var vib := _build_dropdown(page, "SET_VIBRATION", ctrl_w,
 			func() -> void: _open_vib_list())
 	_vib_label = vib.get_meta("value")
@@ -280,8 +281,53 @@ func _build_main_page() -> Control:
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 			_reset_btn.add_theme_color_override(c, UiKit.RED_DEEP)
 	_main_rows.append({"node": _reset_btn, "h": 64.0 if _tall() else 80.0, "studs": not _tall()})
+	if _tall():
+		_order_tall(page, inner, vol_nodes, vib, divider)
 	_layout_main()
 	return page
+
+
+## 세로 (2026-12-13 2차 시안): 묶음 제목을 달고 소리 → 게임 → 계정 순서로 쌓는다. 줄 자체는 그대로다.
+func _order_tall(page: Control, inner: float, vol_nodes: Array, vib: Control, divider: Control) -> void:
+	var by := {}
+	for r: Dictionary in _main_rows:
+		by[r.node] = r
+	var out: Array[Dictionary] = []
+	var used := {}
+	var take := func(n: Control) -> void:
+		if n != null and by.has(n) and not used.has(n):
+			out.append(by[n])
+			used[n] = true
+	var head := func(key: String) -> void:
+		var h := Control.new()
+		h.position = Vector2(CARD_PAD, 0.0)
+		h.size = Vector2(inner, 56.0)
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.draw.connect(func() -> void:
+			UiKit.text(h, tr(key), Vector2(0.0, 38.0), 26, UiKit.BROWN, true, 0, inner)
+			h.draw_line(Vector2(0.0, 52.0), Vector2(inner, 52.0), Color(UiKit.INK, 0.12), 2.0))
+		page.add_child(h)
+		out.append({"node": h, "h": 70.0})
+	head.call("SET_SEC_SOUND")
+	for n in vol_nodes:
+		take.call(n)
+	take.call(vib)
+	head.call("SET_SEC_GAME")
+	for n in [_lang_row, _apply_btn, _res_row, _touch_row, _rules_row, _links_row]:
+		take.call(n)
+	var acct_at := out.size()
+	head.call("SET_SEC_ACCOUNT")
+	var before := out.size()
+	for r: Dictionary in _main_rows:
+		if r.node != divider and r.node != _reset_btn:
+			take.call(r.node)
+	if out.size() == before:  # 계정 줄이 없으면 제목도 뺀다
+		var h: Control = out[acct_at].node
+		h.queue_free()
+		out.remove_at(acct_at)
+	take.call(divider)
+	take.call(_reset_btn)
+	_main_rows = out
 
 
 ## 진동 [끔|약|중|강] 네 칸 (세로) — 목록 대신 한 번에 누른다. 값 버튼은 숨겨 두고 글자만 계속 맞춘다.

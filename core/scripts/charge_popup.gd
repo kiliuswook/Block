@@ -214,11 +214,11 @@ func _build_pack(r: Rect2, sku: String) -> void:
 		var w := ci.size.x
 		UiKit.round_rect_outline(ci, Rect2(Vector2.ZERO, ci.size), UiKit.WHITE, 16, 3,
 				UiKit.PANEL_LINE)
-		UiKit.text(ci, tr(str(p.name)), Vector2(w / 2.0, 36.0), 22, UiKit.TEXT, true, 1, w - 24.0)
 		var art := _pack_art(sku)
 		if art != null and ci.size.y >= 320.0:  # 큰 카드(상점 페이지): 상품 크기가 보이는 그림 (2026-12-13)
 			_draw_pack_big(ci, sku, art)
 			return
+		UiKit.text(ci, tr(str(p.name)), Vector2(w / 2.0, 36.0), 22, UiKit.TEXT, true, 1, w - 24.0)
 		# 캔 그림 + 개수를 한 줄로.
 		var num := UiKit.commas(Bm.pack_cans(sku))
 		var nw := UiKit.text_width(num, 42, true)
@@ -246,33 +246,28 @@ func _pack_art(sku: String) -> Texture2D:
 
 ## 큰 캔 팩 카드 속: 그림 · 개수 · 구성 · 왼쪽 위 첫 구매 띠 / 값이 큰 두 장은 오른쪽 위 인기·가장 이득 띠.
 func _draw_pack_big(ci: Control, sku: String, art: Texture2D) -> void:
+	# 시안(2026-12-13 2차): 그림 → 이름 → 개수(작게) → 아래 값 버튼
 	var p: Dictionary = Bm.PRODUCTS[sku]
 	var w := ci.size.x
-	var d := minf(w - 40.0, 150.0)
-	ci.draw_texture_rect(art, Rect2((w - d) / 2.0, 52.0, d, d), false)
-	var num := UiKit.commas(Bm.pack_cans(sku))
-	var nw := UiKit.text_width(num, 40, true)
-	var x := (w - 48.0 - nw) / 2.0
-	UiKit.can_icon(ci, Vector2(x + 18.0, 52.0 + d + 30.0), 40.0)
-	UiKit.text(ci, num, Vector2(x + 48.0, 52.0 + d + 44.0), 40, UiKit.TEXT, true)
+	var d := minf(w - 40.0, 160.0)
+	ci.draw_texture_rect(art, Rect2((w - d) / 2.0, 14.0, d, d), false)
+	UiKit.text(ci, tr(str(p.name)), Vector2(w / 2.0, d + 50.0), 26, UiKit.TEXT, true, 1, w - 24.0)
 	var first := Bm.is_first_buy(sku)
-	var parts := "%d x 2" % int(p.cans) if first else str(int(p.cans))
-	if int(p.bonus) > 0:
-		parts += " + %d" % int(p.bonus)
-	UiKit.text(ci, parts, Vector2(w / 2.0, 52.0 + d + 76.0), 18, UiKit.MUTED, false, 1, w - 24.0)
+	var amt := tr("SHOP_CANS_N").format({"n": UiKit.commas(Bm.pack_cans(sku))})
+	UiKit.text(ci, amt, Vector2(w / 2.0, d + 84.0), 20, UiKit.MUTED, true, 1, w - 24.0)
 	var tag := ""
 	var col := UiKit.RED
-	if first:
-		tag = tr("BM_FIRST_2X")
-	elif sku == Bm.PACKS[Bm.PACKS.size() - 1]:
+	if sku == Bm.PACKS[Bm.PACKS.size() - 1]:  # 시안: 인기·가장 이득이 먼저, 나머지 팩은 첫 구매 2배
 		tag = tr("SHOP_TAG_BEST")
 		col = UiKit.PURPLE_DEEP
 	elif sku == Bm.PACKS[2]:
 		tag = tr("SHOP_TAG_HOT")
 		col = UiKit.ORANGE_DEEP
+	elif first:
+		tag = tr("BM_FIRST_2X")
 	if tag != "":
 		var fs := UiKit.fit_size(UiKit.font_bold(), tag, w - 60.0, 18)
-		UiKit.pill(ci, tag, Vector2(12.0, 50.0), 32.0, fs, UiKit.WHITE, col, true, 12.0, 3)
+		UiKit.pill(ci, tag, Vector2(10.0, 8.0), 34.0, fs, UiKit.WHITE, col, true, 12.0, 3)
 
 
 func _buy_button(r: Rect2, sku: String) -> Button:

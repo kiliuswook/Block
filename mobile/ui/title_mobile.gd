@@ -634,8 +634,8 @@ func _refresh_rank_list() -> void:
 ## 캐릭터 페이지를 짓기 전에 맞는다 (2026-12-10).
 func _build_user_hud() -> void:
 	super()
-	if not _rail():
-		return  # 세로 로비: 톱니는 아래 탭 바 오른쪽 끝(2026-12-10) — 위 줄은 Lv 카드 · 재화 알약만
+	# 2026-12-13 UI 개선 시안(원더 "시안이랑 맞게"): 세로 로비도 톱니를 위 줄 오른쪽 끝으로 — 12-10 의
+	# '아래 탭 바 오른쪽 끝'을 되돌렸다 (탭 바는 다섯 칸 균등)
 	_user_hud.reserve_right = GEAR_SIZE + 14.0
 
 
@@ -685,8 +685,8 @@ func _build_corner_buttons() -> void:
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.draw.connect(func() -> void:
 		var dy := 4.0 if _achv_btn.is_pressed() else 0.0
-		UiKit.draw_tex(face, "medal1.png", Rect2(14.0, 8.0 + dy, 56.0, 56.0))
-		UiKit.text(face, "%d / %d" % [Achv.done_count(), Achv.total()], Vector2(80.0, 47.0 + dy), 30,
+		UiKit.draw_tex(face, "art_medal.png" if not _rail() else "medal1.png", Rect2(12.0, 8.0 + dy, 56.0, 56.0))
+		UiKit.text(face, "%d / %d" % [Achv.done_count(), Achv.total()], Vector2(74.0, 47.0 + dy), 28,
 				UiKit.TEXT, true, 0, _achv_btn.size.x - 94.0)
 		if Achv.claimable_count() > 0:  # 받을 보상이 있다 — 알림 점
 			var dot := Vector2(_achv_btn.size.x - 8.0, 6.0 + dy)
@@ -770,6 +770,8 @@ func _build_lobby() -> void:
 	_flow_bgs.append(_battle)
 	_reparent(_achv_btn, play_slot)
 	_achv_btn.position = Vector2(52.0, _lobby_top() + PILL_GAP + 14.0)
+	_battle.achv = _achv_btn  # 시안 배치(세로 서바이벌 한 장)면 위 줄 [트로피][업적][순위] 가운데로 (2026-12-13)
+	_battle.refresh()
 	if _dev != null:  # [개발용] DEV 버튼 — 멀티 페이지 위 줄 가운데
 		for n: Control in _menu_nodes:
 			if n is Button and (n as Button).text == "DEV":
@@ -818,8 +820,7 @@ func _build_lobby() -> void:
 	_topbar.draw.connect(_draw_topbar)
 	$UI.add_child(_topbar)
 	$UI.move_child(_topbar, _pager.get_index() + 1)
-	if _rail():
-		_reparent(_gear_btn, _topbar)
+	_reparent(_gear_btn, _topbar)  # 가로 레일·세로 로비 모두 위 줄 오른쪽 끝 (2026-12-13)
 	# 아래 탭 바
 	_tabs = LOBBY_RAIL.new() if _rail() else LOBBY_TABS.new()
 	_tabs.name = "TabBar"
@@ -838,11 +839,7 @@ func _build_lobby() -> void:
 	else:
 		_tabs.position = Vector2(0.0, _lobby_bottom())
 		_tabs.size = Vector2(vw, LOBBY_TABS.BAR_H + sa.y)
-		# 설정 톱니 = 아래 탭 바 오른쪽 끝 (2026-12-10 원더 "설정은 하단탭 오른쪽 끝으로 이동해줘") — 넘기는 페이지가 아니라 누르면 설정이 열린다
-		_tabs.end_w = GEAR_SIZE + 24.0
-		_reparent(_gear_btn, _tabs)
-		_gear_btn.position = Vector2(vw - _tabs.end_w + (_tabs.end_w - GEAR_SIZE) / 2.0 - 6.0,
-				(LOBBY_TABS.BAR_H - GEAR_SIZE) / 2.0)
+		# (2026-12-10 원더 결정 '톱니 = 아래 탭 바 오른쪽 끝'은 12-13 시안 적용으로 위 줄 오른쪽으로 옮겼다)
 	_tabs.tab_pressed.connect(func(i: int) -> void: _lobby_goto(i))
 	Bm.changed.connect(_tabs.queue_redraw)
 	for n: Control in [_pager, _topbar, _tabs]:
@@ -1505,8 +1502,16 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 	elif GameState.is_package_cat(id):  # 상점 주간 패키지 전용 냥이 (package.md)
 		UiKit.pill(ci, tr("CHAR_PKG_PILL"), plate.position + Vector2(8.0, 8.0) * k, 30.0 * k,
 				int(18.0 * k), UiKit.WHITE, UiKit.PURPLE_DEEP, true, 9.0 * k)
+	elif unlocked:  # 시안(2026-12-13 2차): 판 왼쪽 위 `Lv n` 알약 = 지금 단계
+		UiKit.pill(ci, "Lv %d" % GameState.cat_grade(id), plate.position + Vector2(10.0, 12.0) * k, 30.0 * k,
+				int(18.0 * k), UiKit.WHITE, Color("3b4a6b"), true, 9.0 * k)
 	if chosen:
 		UiKit.check_badge(ci, corner, 15.0 * k, Color("272727"))
+		var tag := tr("CHAR_FEATURE_TAG")  # 대표 리본
+		var tfs := int(17.0 * k)
+		var tw := UiKit.text_width(tag, tfs, true) + 20.0 * k
+		UiKit.pill(ci, tag, Vector2((ts.x - tw) / 2.0, plate.end.y - 30.0 * k), 30.0 * k, tfs, UiKit.WHITE,
+				UiKit.ORANGE_DEEP, true, 9.0 * k)
 	elif not unlocked:
 		UiKit.lock_icon(ci, corner + Vector2(0.0, -2.0 * k), 18.0 * k, Color("8b95a1"))
 	var ink := UiKit.TEXT if unlocked else Color("8c93a8")
@@ -1818,8 +1823,8 @@ func _draw_char_rep(ci: Button) -> void:
 	Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false, GameState.cat_skin(id))
 	var x := f.position.x + cs + 26.0
 	var ready := GameState.can_upgrade_cat(id)
-	var icon_d := 86.0
-	var right := f.end.x - (icon_d + 12.0 if ready else 8.0)
+	var btn_w := 200.0  # 시안(2026-12-13 2차): 오른쪽 `업그레이드` 버튼 (누르면 정보 팝업에서 올린다)
+	var right := f.end.x - btn_w - 16.0
 	var tw := right - x
 	# 세 줄: `대표 캐릭터` · 이름 + 단계 별 · 막대 (안쪽 면 위·아래 여백 안에서)
 	var y := f.position.y + 28.0
@@ -1842,8 +1847,14 @@ func _draw_char_rep(ci: Button) -> void:
 			UiKit.GREEN)
 	UiKit.text(ci, prog, Vector2(bar.end.x + 12.0, bar.end.y - 2.0), pfs,
 			UiKit.GREEN_DEEP if ready else UiKit.TEXT, true)
-	if ready:
-		UiKit.art_icon(ci, "art_upgrade.png", Vector2(f.end.x - icon_d / 2.0 - 4.0, f.get_center().y), icon_d)
+	var maxed2 := grade >= GameState.GRADE_MAX
+	var br := Rect2(f.end.x - btn_w - 4.0, f.get_center().y - 36.0, btn_w, 64.0)
+	var face := UiKit.GREEN if ready else (Color("c9ced6") if maxed2 else UiKit.YELLOW)
+	var deep := UiKit.GREEN_DEEP if ready else (Color("9aa1ab") if maxed2 else UiKit.YELLOW_DEEP)
+	UiKit.round_rect(ci, Rect2(br.position + Vector2(0.0, 7.0), br.size), deep, 18)
+	UiKit.round_rect_outline(ci, br, face, 18, 3, UiKit.INK)
+	UiKit.text(ci, tr("CHAR_UPGRADE_MAX") if maxed2 else tr("CHAR_UPGRADE"), Vector2(br.get_center().x,
+			br.get_center().y + 10.0), 26, UiKit.INK, true, 1, btn_w - 20.0)
 
 
 ## 구역 머리줄 — `보유 냥이` + 파란 알약 `n / m`, `아직 못 만난 냥이` + 회색 알약 `k`.

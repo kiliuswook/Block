@@ -37,6 +37,13 @@ const SIDE_GAP := 56.0
 ## (탭 이름이 제목이고, 페이지는 닫히지 않는다). 음수 = 예전처럼 전체 화면 페이지.
 var lobby_top := -1.0
 var lobby_bottom := -1.0
+## 2026-12-13 2차 (원더 "시안이랑 맞게"): 세로 로비 상점 위 분류 탭 [추천|캔|골드|패키지] — 누르면 그 절로 굴린다.
+const CAT_KEYS := ["SHOP_CAT_PICK", "SHOP_CAT_CANS", "SHOP_CAT_GOLD", "SHOP_CAT_PKG"]
+const CAT_H := 76.0
+const VIP_COMPACT_H := 200.0
+var _cat_btns: Array[Button] = []
+var _cat_on := 0
+var _sec_y := {}  # 분류 탭 index → 절이 시작하는 본문 y
 
 
 func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부르지 않는다
@@ -87,6 +94,20 @@ func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부
 	back.pressed.connect(close)
 	add_child(back)
 	back.visible = not in_lobby
+	if in_lobby and vp.y > vp.x:  # 분류 탭 줄 (카드 위)
+		var cw := (vp.x - 104.0 - 12.0 * 3.0) / 4.0
+		for i in CAT_KEYS.size():
+			var cb := Button.new()
+			cb.name = "ShopCat%d" % i
+			cb.text = tr(CAT_KEYS[i])
+			cb.focus_mode = Control.FOCUS_NONE
+			cb.position = Vector2(52.0 + i * (cw + 12.0), card_top)
+			cb.size = Vector2(cw, CAT_H - 8.0)
+			cb.pressed.connect(_jump.bind(i))
+			add_child(cb)
+			_cat_btns.append(cb)
+		_style_cats()
+		card_top += CAT_H + 14.0
 	var card_bottom := vp.y - sa.y - 40.0
 	if in_lobby:
 		card_bottom = lobby_bottom - 10.0
@@ -153,6 +174,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	super(event)
 
 
+func _style_cats() -> void:
+	for i in _cat_btns.size():
+		UiKit.btn_tab(_cat_btns[i], i == _cat_on, UiKit.YELLOW, 26)
+
+
+## 분류 탭 → 그 절로 굴린다.
+func _jump(i: int) -> void:
+	Sfx.play("click")
+	_cat_on = i
+	_style_cats()
+	_scroll.scroll_vertical = int(float(_sec_y.get(i, 0.0)) * _k)
+
+
 ## tab = TAB_CANS(맨 위) / TAB_GOLD(골드 교환 절까지 내려서 연다).
 func open(tab := TAB_CANS) -> void:
 	_toast.visible = false
@@ -197,10 +231,21 @@ func _rebuild() -> void:
 		_body = _side
 		_build_vip_hero(Rect2(0.0, 4.0, w, VIP_H))
 		_body = main
+	elif Bm.iap_on() and not _cat_btns.is_empty():  # 세로 로비(시안 2026-12-13 2차): 짧은 VIP 카드
+		_sec_y[0] = 0.0
+		_build_vip_compact(Rect2(0.0, y + 4.0, w, VIP_COMPACT_H))
+		y += 4.0 + VIP_COMPACT_H + GAP + 4.0
 	elif Bm.iap_on():  # VIP 가 맨 위 대표 상품 — 절 제목 없이 큰 카드 한 장
 		_build_vip_hero(Rect2(0.0, y + 4.0, w, VIP_H))
 		y += 4.0 + VIP_H + GAP + 4.0
-	if Bm.iap_on():  # 이번 주 패키지 — VIP 바로 아래 (2026-12-10 원더)
+	var cans_first := not _cat_btns.is_empty()  # 시안: VIP 바로 아래 캔 두 줄 격자, 패키지는 그 아래
+	if cans_first and Bm.iap_on():
+		_sec_y[1] = y
+		y = _section(y + 6.0, "SHOP_SEC_CANS")
+		for row: Array in [[0, 1], [2, 3], [4]]:
+			y = _build_pack_row2(y, w, row, 360.0)
+	if Bm.iap_on():  # 이번 주 패키지 — VIP 바로 아래 (2026-12-10 원더) · 세로 로비는 캔 아래 (12-13 시안)
+		_sec_y[3] = y
 		y = _build_packages(y)
 	if Bm.ads_on() or Bm.vip_on():
 		y = _build_daily(_section(y, "SHOP_SEC_FREE"))
@@ -209,12 +254,15 @@ func _rebuild() -> void:
 			y = _section(y + 6.0, "SHOP_SEC_PICK")
 			_build_offer(Rect2(0.0, y, w, 150.0), Bm.STARTER)
 			y += 150.0 + GAP
-		y = _section(y + 6.0, "SHOP_SEC_CANS")
-		for row: Array in [[0, 1, 2], [3, 4]]:
-			y = _build_pack_row(y, w, row, 390.0)  # 큰 카드 = 상품 그림 (charge_popup._draw_pack_big)
+		if not cans_first:
+			y = _section(y + 6.0, "SHOP_SEC_CANS")
+			for row: Array in [[0, 1, 2], [3, 4]]:
+				y = _build_pack_row(y, w, row, 390.0)  # 큰 카드 = 상품 그림 (charge_popup._draw_pack_big)
 	else:
+		_sec_y[1] = y
 		y = _build_soon(_section(y, "SHOP_SEC_CANS"))
 	_gold_y = y + 6.0
+	_sec_y[2] = _gold_y
 	y = _section(_gold_y, "SHOP_SEC_GOLD")
 	y = _build_gold(y)
 	if Bm.iap_on():
@@ -338,6 +386,56 @@ func _build_vip_hero(r: Rect2) -> void:
 	b.disabled = was_off
 	if first and b.text != "-":
 		_add_old_price(b, Bm.price_text(Bm.VIP))
+
+
+## 두 칸 줄 — 칸이 하나뿐이면 왼쪽 반만 쓴다 (시안: 캔 2열 격자).
+func _build_pack_row2(y: float, w: float, row: Array, ph: float) -> float:
+	var rh := UiKit.card_row_h(ph)
+	var cells := UiKit.card_cells(Rect2(0.0, y, w, rh), 2, _cell_gap())
+	for i in row.size():
+		_build_pack(cells[i], Bm.PACKS[row[i]])
+	return y + rh + _cell_gap()
+
+
+## 세로 로비 VIP 짧은 카드 (시안 2026-12-13 2차): 복숭아 판 · 왼쪽 그림 · `VIP 30일` · 한 줄 · 노란 값 버튼 ·
+## 오른쪽 위 리본. 자세한 설명은 값 버튼을 누르기 전에 결제 창이 보여 준다.
+func _build_vip_compact(r: Rect2) -> void:
+	var sku := Bm.vip_sku()
+	var first := sku == Bm.VIP_FIRST and not Bm.vip_active()
+	var p: Dictionary = Bm.PRODUCTS[sku]
+	var w := r.size.x
+	var art := UiKit.tex("shop_can_4.png")
+	_plate(r, func(ci: Control) -> void:
+		UiKit.round_rect(ci, Rect2(0.0, 8.0, w, r.size.y - 8.0), Color("e7a873"), 24)
+		UiKit.round_rect_outline(ci, Rect2(0.0, 0.0, w, r.size.y - 8.0), Color("ffe3cc"), 24, 4, UiKit.WHITE)
+		if art != null:
+			ci.draw_texture_rect(art, Rect2(14.0, 14.0, 164.0, 164.0), false)
+		var x := 196.0
+		UiKit.text(ci, tr(str(p.name)), Vector2(x, 62.0), 40, Color("7a2bd9"), true, 0, w - x - 200.0)
+		UiKit.text(ci, tr("BM_VIP_TOTAL").format({"n": Bm.vip_total_cans()}) + " · " + tr("SHOP_VIP_LINE"),
+				Vector2(x, 100.0), 20, UiKit.MUTED, true, 0, w - x - 20.0)
+		var tag := ""
+		if Bm.vip_active():
+			tag = _vip_left_text()
+		elif first:
+			tag = tr("BM_VIP_FIRST")
+		if tag != "":
+			var fs := UiKit.fit_size(UiKit.font_bold(), tag, 260.0, 20)
+			var tw := UiKit.text_width(tag, fs, true) + 30.0
+			UiKit.pill(ci, tag, Vector2(w - 14.0 - tw, -14.0), 38.0, fs, UiKit.WHITE, UiKit.RED, true, 15.0, 3))
+	_vip_plate = _body.get_child(_body.get_child_count() - 1)
+	var at := Rect2(r.position + Vector2(196.0, 118.0), Vector2(260.0, 66.0))
+	var b: Button
+	if Bm.vip_active():
+		b = _buy_button(at, "")
+		b.text = tr("BM_VIP_ON")
+		b.disabled = true
+	else:
+		b = _buy_button(at, sku)
+	var was_off := b.disabled
+	UiKit.style_button(b, UiKit.YELLOW, UiKit.YELLOW_DEEP, UiKit.BTN_TEXT, 30, 20, true, 4, 7)
+	b.add_theme_font_override("font", UiKit.font_extra())
+	b.disabled = was_off
 
 
 ## 첫 결제 할인 — 가격 버튼 왼쪽에 원래 값을 줄 그어 보여 준다.

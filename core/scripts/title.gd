@@ -54,7 +54,7 @@ const CHAR_HEAD_H := 52.0  # 격자 위 "전체 캐릭터 n / m" 줄
 const CHAR_PAD := 40.0  # 왼쪽 상세 칸 안쪽 여백 (피그마 p-40)
 const CHAR_MINE_H_V := 690.0  # 세로 화면 나만의 냥이 프리뷰 + 슬롯 줄 높이
 const CHAR_GRID_COLS := 5  # 가로 격자 열 수
-const CHAR_GRID_COLS_V := 4  # 세로 격자 최소 열 수
+const CHAR_GRID_COLS_V := 3  # 세로 격자 최소 열 수 (2026-12-13 2차 시안 3열, 예전 4)
 const CHAR_SCROLL_W := 20.0
 const CHAR_SLOT_GAP := 16.0
 ## 세로 화면 상세 — 큰 미리보기 판 한 변 · 단계 줄 높이.
@@ -1205,6 +1205,7 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	var bulk: Array = []
 	if vh > vw and mode != GameState.GACHA_CAN:
 		bulk = _build_gacha_bulk(col, mode, steps, qty_bg, count, draw_b)
+		_lay_gacha_mock(col, mode, panel, odds_b)
 	_gacha_cols.append({"mode": mode, "col": col, "count": count, "face": face,
 			"panel": panel, "machine": machine, "draw": draw_b, "steps": steps, "bulk": bulk})
 
@@ -1224,6 +1225,7 @@ func _build_gacha_bulk(col: Control, mode: int, steps: Array, qty_bg: Control, c
 	strip.size = Vector2(SHOP_COL.x - SHOP_PAD * 2.0, 72.0)
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strip.draw.connect(func() -> void: _draw_gacha_strip(strip, mode))
+	strip.set_meta("gacha_strip", true)
 	col.add_child(strip)
 	var out: Array = []
 	var gap := 16.0
@@ -1233,7 +1235,10 @@ func _build_gacha_bulk(col: Control, mode: int, steps: Array, qty_bg: Control, c
 		b.position = Vector2(SHOP_PAD + i * (w + gap), draw_b.position.y)
 		b.size = Vector2(w, draw_b.size.y)
 		b.focus_mode = Control.FOCUS_NONE
+		b.set_meta("gacha_bulk", i)
 		_style_draw_btn(b, false)
+		if i == 1:
+			UiKit.style_button(b, UiKit.YELLOW, UiKit.YELLOW_DEEP, INK, 26, 16, true, 3, 7)
 		var big := i == 1
 		b.pressed.connect(func() -> void:
 			var n := _gacha_bulk_n(mode) if big else 1
@@ -1247,6 +1252,55 @@ func _build_gacha_bulk(col: Control, mode: int, steps: Array, qty_bg: Control, c
 		col.add_child(b)
 		out.append(b)
 	return out
+
+
+## 2026-12-13 2차 (원더 "시안이랑 맞게"): 세로 열 짜임 = 위 `캐릭터 뽑기` 제목 + 오른쪽 `확률 보기` → `나오는 냥이`
+## 칸 줄 → 기계 판(0.82배로 줄여 가운데, 무료 뽑기는 판 왼쪽 위) → 아래 큰 [1회][n회] 두 버튼.
+const MOCK_STRIP_Y := 92.0
+const MOCK_STRIP_H := 112.0
+const MOCK_BTN_H := 132.0
+const MOCK_K := 0.8
+
+
+func _lay_gacha_mock(col: Control, mode: int, panel: Control, odds_b: Button) -> void:
+	var head := Control.new()
+	head.position = Vector2(SHOP_PAD, SHOP_PAD)
+	head.size = Vector2(SHOP_COL.x - SHOP_PAD * 2.0 - 170.0, 56.0)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.draw.connect(func() -> void:
+		UiKit.text(head, _gacha_tab_name(mode), Vector2(4.0, 40.0), 32, UiKit.TEXT, true, 0, head.size.x))
+	col.add_child(head)
+	odds_b.text = tr("ODDS_BTN_SEE")
+	odds_b.size = Vector2(150.0, 52.0)
+	odds_b.position = Vector2(SHOP_COL.x - SHOP_PAD - 150.0, SHOP_PAD + 2.0)
+	# 칸 줄 (_build_gacha_bulk 가 지은 strip 을 위로)
+	for c in col.get_children():
+		if c.has_meta("gacha_strip"):
+			c.position = Vector2(SHOP_PAD, MOCK_STRIP_Y)
+			c.size = Vector2(SHOP_COL.x - SHOP_PAD * 2.0, MOCK_STRIP_H)
+	# 기계 판 · 픽업 칸 — 칸 줄 아래부터 버튼 위까지에 MOCK_K 배로
+	var y0 := MOCK_STRIP_Y + MOCK_STRIP_H + 12.0
+	var cx := SHOP_COL.x / 2.0
+	var area_y := SHOP_PAD
+	var movers: Array[Control] = [panel]
+	if mode == GameState.GACHA_PICK and _gacha_week != null:
+		movers.append(_gacha_week)
+	for n in movers:
+		n.scale = Vector2(MOCK_K, MOCK_K)
+		n.position = Vector2(cx + (n.position.x - cx) * MOCK_K, y0 + (n.position.y - area_y) * MOCK_K)
+	if mode == GameState.GACHA_RANDOM and _free_btn != null:
+		_free_btn.size = Vector2(250.0, 48.0)
+		_free_btn.position = panel.position + Vector2(10.0, 10.0)
+	# 큰 두 버튼
+	var by := SHOP_COL.y - SHOP_PAD - MOCK_BTN_H
+	var gap := 18.0
+	var w := (SHOP_COL.x - SHOP_PAD * 2.0 - gap) / 2.0
+	var i := 0
+	for c in col.get_children():
+		if c.has_meta("gacha_bulk"):
+			c.position = Vector2(SHOP_PAD + i * (w + gap), by)
+			c.size = Vector2(w, MOCK_BTN_H)
+			i += 1
 
 
 ## 여러 장 버튼의 장수 — 남은 자리(최대 10).
@@ -1270,20 +1324,33 @@ func _draw_gacha_bulk_face(ci: Control, mode: int, big: bool) -> void:
 	var purse: int = GameState.cans if cans_mode else GameState.gold
 	var label := tr("GACHA_N_TIMES").format({"n": n})
 	var price_s := UiKit.commas(price)
-	var pill_w := 8.0 + 30.0 + 6.0 + UiKit.text_width(price_s, 22, true) + 12.0
-	var lw := UiKit.text_width(label, 24, true)
-	var x := (w - (lw + 8.0 + pill_w)) / 2.0
-	var cy := ci.size.y / 2.0
-	UiKit.text(ci, label, Vector2(x, cy + 9.0), 24, INK, true)
-	var pill := Rect2(x + lw + 8.0, cy - 19.0, pill_w, 38.0)
-	UiKit.round_rect(ci, pill, Color(0, 0, 0, 0.6), 19)
-	var ic := pill.position + Vector2(8.0 + 15.0, 19.0)
-	if cans_mode:
-		UiKit.can_icon(ci, ic, 30.0)
+	var h := ci.size.y
+	if h >= 110.0:  # 시안 큰 버튼: 위 `n회` 크게, 아래 재화 그림 + 값
+		UiKit.text(ci, label, Vector2(w / 2.0, h * 0.44), 36, INK, true, 1, w - 20.0)
+		var pw := UiKit.text_width(price_s, 24, true)
+		var px := (w - (34.0 + 6.0 + pw)) / 2.0
+		var ic := Vector2(px + 17.0, h * 0.68)
+		if cans_mode:
+			UiKit.can_icon(ci, ic, 34.0)
+		else:
+			UiKit.coin_icon(ci, ic, 34.0)
+		UiKit.text(ci, price_s, Vector2(px + 40.0, h * 0.68 + 9.0), 24,
+				INK if purse >= price else UiKit.RED_DEEP, true)
 	else:
-		UiKit.coin_icon(ci, ic, 30.0)
-	UiKit.text(ci, price_s, pill.position + Vector2(8.0 + 30.0 + 6.0, 27.0), 22,
-			UiKit.WHITE if purse >= price else Color("ffb3b3"), true)
+		var pill_w := 8.0 + 30.0 + 6.0 + UiKit.text_width(price_s, 22, true) + 12.0
+		var lw := UiKit.text_width(label, 24, true)
+		var x := (w - (lw + 8.0 + pill_w)) / 2.0
+		var cy := ci.size.y / 2.0
+		UiKit.text(ci, label, Vector2(x, cy + 9.0), 24, INK, true)
+		var pill := Rect2(x + lw + 8.0, cy - 19.0, pill_w, 38.0)
+		UiKit.round_rect(ci, pill, Color(0, 0, 0, 0.6), 19)
+		var ic2 := pill.position + Vector2(8.0 + 15.0, 19.0)
+		if cans_mode:
+			UiKit.can_icon(ci, ic2, 30.0)
+		else:
+			UiKit.coin_icon(ci, ic2, 30.0)
+		UiKit.text(ci, price_s, pill.position + Vector2(8.0 + 30.0 + 6.0, 27.0), 22,
+				UiKit.WHITE if purse >= price else Color("ffb3b3"), true)
 	if big and price < _gacha_price(1, mode) * n:
 		var off := roundi(100.0 - 100.0 * price / float(_gacha_price(1, mode) * n))
 		var tag := tr("GACHA_SALE").format({"n": off})
@@ -1300,27 +1367,30 @@ func _draw_gacha_strip(ci: Control, mode: int) -> void:
 		ids = GameState.weapon_pool()
 	else:
 		ids = GameState.gacha_pool(mode)
-	var title := tr("GACHA_STRIP_GEARS" if gear else "GACHA_STRIP_CATS")
-	var tw := UiKit.text(ci, title, Vector2(4.0, ci.size.y / 2.0 + 8.0), 20, UiKit.MUTED, true, 0, 150.0)
-	var d := ci.size.y - 8.0
-	var x0 := 4.0 + tw + 14.0
-	var room := int((ci.size.x - x0) / (d + 6.0))
+	# 시안(2026-12-13 2차): 위 한 줄 `이 뽑기에서 나오는 냥이`, 아래 회색 칸 줄
+	UiKit.text(ci, tr("GACHA_STRIP_GEARS" if gear else "GACHA_STRIP_CATS"), Vector2(4.0, 24.0), 20, UiKit.MUTED,
+			true, 0, ci.size.x)
+	var d := ci.size.y - 40.0
+	var step := d + 8.0
+	var room := int((ci.size.x + 8.0) / step)
 	var show := mini(ids.size(), room)
 	if ids.size() > room:
 		show = room - 1
 	for i in show:
-		var r := Rect2(x0 + i * (d + 6.0), 4.0, d, d)
-		UiKit.round_rect(ci, r, Color("eef3f8"), 14)
+		var r := Rect2(i * step, 36.0, d, d)
+		UiKit.round_rect(ci, Rect2(r.position + Vector2(0.0, 4.0), r.size), Color("a9a39c"), 12)
+		UiKit.round_rect(ci, r, Color("d9d4ce"), 12)
+		UiKit.round_rect(ci, r.grow(-5.0), UiKit.WHITE, 9)
 		var id: String = ids[i]
 		if gear:
-			UiKit.draw_tex(ci, str(Weapons.ICON[id]), r.grow(-6.0))
+			UiKit.draw_tex(ci, str(Weapons.ICON[id]), r.grow(-9.0))
 		else:
 			var k := d / 1.9
 			Player.paint_cat(ci, Vector2(r.get_center().x, r.position.y + d * 0.62), k, 0.0, true, false,
 					GameState.cat_skin(id))
 	if ids.size() > show:
-		var r := Rect2(x0 + show * (d + 6.0), 4.0, d, d)
-		UiKit.round_rect(ci, r, Color("dfe7f0"), 14)
+		var r := Rect2(show * step, 36.0, d, d)
+		UiKit.round_rect(ci, r, Color("d9d4ce"), 12)
 		UiKit.text(ci, "+%d" % (ids.size() - show), Vector2(r.get_center().x, r.get_center().y + 8.0), 22,
 				UiKit.TEXT, true, 1, d)
 
@@ -2732,6 +2802,8 @@ func _refresh_gacha() -> void:
 		for b: Button in c.get("bulk", []):
 			b.disabled = sold_out
 			_style_draw_btn(b, sold_out)
+			if not sold_out and int(b.get_meta("gacha_bulk", 0)) == 1:  # 시안: 여러 장은 노란 버튼
+				UiKit.style_button(b, UiKit.YELLOW, UiKit.YELLOW_DEEP, INK, 26, 16, true, 3, 7)
 			(b.get_child(0) as Control).queue_redraw()
 		for b: Button in c.steps:
 			b.disabled = sold_out
@@ -3482,7 +3554,7 @@ func _char_grid_cols() -> int:
 	if vh > vw:
 		# 태블릿·폴드는 폭에 맞춰 칸을 더 늘어놓는다 (한 칸 210px 이상).
 		var inner := _char_grid_rect(0).size.x - CHAR_RIGHT_PAD * 2.0 - 32.0
-		return clampi(int((inner + TILE_GAP) / (210.0 + TILE_GAP)), CHAR_GRID_COLS_V, 8)
+		return clampi(int((inner + TILE_GAP) / (260.0 + TILE_GAP)), CHAR_GRID_COLS_V, 8)
 	return maxi(1, mini(CHAR_GRID_COLS, max_tiles_per_row))
 
 

@@ -25,6 +25,7 @@ const STAGE_GAP := 14.0
 const TILE_H := 300.0  # 장비 카드 한 칸
 const REP_H := 188.0  # 위 `장착 장비` 줄 (캐릭터 화면 REP_H 와 같다)
 const REP_AIR := 26.0
+const REP_EMPTY_H := 420.0  # 장비가 하나도 없을 때 대표 칸 = 큰 빈 화면 안내 (2026-12-13 2차 시안)
 const SEC_H := 76.0  # 구역 머리줄
 const SEC_GAP := 30.0
 ## 장비 정보 팝업 (PC 크기로 짓고 통째로 키운다 — 타이틀 _make_overlay). 몸 폭 = POP_W - 80.
@@ -377,6 +378,18 @@ func _sort_tiles() -> void:
 	_grids[1].get_parent().visible = not locked.is_empty()
 	for h in _heads:
 		h.queue_redraw()
+	_fit_rep()
+
+
+## 대표 칸 높이 — 장비가 없으면 큰 빈 화면 안내, 있으면 한 줄. 아래 목록이 그만큼 내려간다.
+func _fit_rep() -> void:
+	if _rep == null or _list == null:
+		return
+	var h := REP_EMPTY_H if _no_gear() else REP_H
+	_rep.size.y = h
+	var ly := PAD + h + REP_AIR
+	_list.position.y = ly
+	_list.size.y = _card.size.y - ly - PAD * 0.5
 
 
 func _open_pop(id: String) -> void:
@@ -689,7 +702,7 @@ func _draw_howto(ci: Control, y: float) -> void:
 func _draw_rep(ci: Button) -> void:
 	var id := GameState.equipped_weapon()
 	var r := Rect2(Vector2(0.0, 4.0 if ci.is_pressed() and id != "" else 0.0), ci.size)
-	var tile := "tile_yellow" if id != "" else "tile_gray"
+	var tile := "tile_yellow" if id != "" else ("tile_blue" if _no_gear() else "tile_gray")
 	var f := r.grow(-14.0)
 	if UiKit.jelly_on():
 		UiKit.draw_jelly(ci, tile, r, false, 34.0)
@@ -744,18 +757,17 @@ func _no_gear() -> bool:
 
 ## 빈 화면 안내 (2026-12-13 개선안): 왼쪽 빈 보물 상자 그림 · `아직 장비가 없어요` · 한 줄 안내 · 초록 [장비 뽑기 가기] 모양.
 func _draw_rep_empty(ci: Control, f: Rect2) -> void:
-	var h := f.size.y
-	var d := h - 8.0
-	UiKit.draw_tex(ci, "art_empty_chest.png", Rect2(f.position.x + 4.0, f.position.y + 4.0, d * 1.2, d))
-	var x := f.position.x + d * 1.2 + 20.0
-	var w := f.end.x - x - 12.0
-	UiKit.text(ci, tr("WPN_EMPTY_TITLE"), Vector2(x, f.position.y + h * 0.30), 28, UiKit.BROWN, true, 0, w)
-	UiKit.text(ci, tr("WPN_EMPTY_HINT"), Vector2(x, f.position.y + h * 0.52), 18, UiKit.MUTED, false, 0, w)
-	var b := Rect2(x, f.position.y + h * 0.62, minf(w, 280.0), h * 0.32)
-	UiKit.round_rect(ci, Rect2(b.position + Vector2(0.0, 5.0), b.size), UiKit.GREEN_DEEP, 16)
-	UiKit.round_rect_outline(ci, b, UiKit.GREEN, 16, 3, UiKit.INK)
-	UiKit.text(ci, tr("WPN_EMPTY_GO"), Vector2(b.get_center().x, b.get_center().y + 8.0), 22, UiKit.INK, true, 1,
-			b.size.x - 16.0)
+	# 시안(2026-12-13 2차): 가운데 큰 빈 상자 그림 → 제목 → 안내 → 초록 `장비 뽑기 가기`
+	var cx := f.get_center().x
+	var d := f.size.y * 0.5
+	UiKit.draw_tex(ci, "art_empty_chest.png", Rect2(cx - d * 0.6, f.position.y - 4.0, d * 1.2, d))
+	var y := f.position.y + d + 34.0
+	UiKit.text(ci, tr("WPN_EMPTY_TITLE"), Vector2(cx, y), 32, UiKit.BROWN, true, 1, f.size.x - 20.0)
+	UiKit.text(ci, tr("WPN_EMPTY_HINT"), Vector2(cx, y + 38.0), 22, UiKit.MUTED, false, 1, f.size.x - 20.0)
+	var b := Rect2(cx - 180.0, y + 60.0, 360.0, f.end.y - y - 64.0)
+	UiKit.round_rect(ci, Rect2(b.position + Vector2(0.0, 7.0), b.size), UiKit.GREEN_DEEP, 20)
+	UiKit.round_rect_outline(ci, b, UiKit.GREEN, 20, 4, UiKit.INK)
+	UiKit.text(ci, tr("WPN_EMPTY_GO"), Vector2(cx, b.get_center().y + 10.0), 28, UiKit.WHITE, true, 1, b.size.x - 20.0)
 
 
 ## 구역 머리줄 — `보유 장비` + 파란 알약 `n / m`, `아직 못 얻은 장비` + 회색 알약 `k` (캐릭터 화면과 같다).

@@ -130,10 +130,17 @@ func _draw_jam_warn() -> void:
 	var vw := get_viewport_rect().size.x
 	var blink := 0.5 + 0.5 * sin(float(bar.t) * TAU * 3.0)
 	var top := maxf(toast_y - 140.0, 0.0)
+	# 시안(2026-12-13 2차): 붉은 띠는 우물 폭 위쪽에만 — 화면 전체를 덮지 않는다
+	var x0 := 0.0
+	var x1 := vw
+	if board is Node2D:
+		var xf: Transform2D = (board as Node2D).get_global_transform_with_canvas()
+		x0 = (xf * Vector2.ZERO).x
+		x1 = (xf * Vector2(board.COLS * board.CELL, 0.0)).x
 	for i in 12:  # 위에서 아래로 옅어지는 붉은 띠
 		var a := (0.22 + 0.12 * blink) * (1.0 - float(i) / 12.0)
-		draw_rect(Rect2(0.0, top + i * 14.0, vw, 14.0), Color(1.0, 0.2, 0.15, a))
-	var label := tr("COOP_JAM_WARN")
+		draw_rect(Rect2(x0, top + i * 14.0, x1 - x0, 14.0), Color(1.0, 0.2, 0.15, a))
+	var label := tr("COOP_JAM_WARN_N").format({"n": 1})  # 막대는 늘 한 줄씩 떨어진다 (coop_board._jam_start)
 	var w := minf(UiKit.text_width(label, 30, true) + 110.0, vw - 80.0)
 	var r := Rect2(Vector2(vw * 0.5 - w * 0.5, toast_y - 34.0), Vector2(w, 68.0))
 	UiKit.round_rect(self, Rect2(r.position + Vector2(0.0, 6.0), r.size), UiKit.RED_DEEP, 34)
