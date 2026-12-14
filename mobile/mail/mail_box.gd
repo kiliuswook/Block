@@ -8,6 +8,8 @@ const Wpn := preload("res://core/scripts/weapons.gd")
 
 ## 우편함을 다시 받는 간격 (초, 로비에 있을 때) — 제안값.
 const POLL_SEC := 120.0
+## 우편 기간 (일) — 서버 mail_reward_days() 와 같은 값. 기기가 만드는 등급 카드 우편에 쓴다.
+const KEEP_DAYS := 30
 ## 첨부 한 줄에 그리는 칸 수 (넘으면 "+n").
 const ATTACH_MAX := 4
 
@@ -50,9 +52,42 @@ static func refresh() -> void:
 	_busy = false
 	if got is Array:
 		mails = (got as Array).filter(func(m: Variant) -> bool: return m is Dictionary)
+		mails = tier_list() + mails
 		state = "ok"
 	elif state != "ok":
 		state = "fail"
+	stamp += 1
+
+
+## 기기가 들고 있는 대전 주 끝 등급 카드 우편 → 우편 모양 [{id 't<주>', kind 'tier', tier, week, attach, left}].
+## 기간(주 끝 + KEEP_DAYS)이 지난 것은 지운다.
+static func tier_list() -> Array:
+	var out: Array = []
+	var old: Array = []
+	var now := int(Time.get_unix_time_from_system())
+	for m: Variant in Reward.tier_mails():
+		if not (m is Dictionary):
+			continue
+		var w := int(m.get("week", -1))
+		var end := Ranks.WEEK_ANCHOR + (w + 1) * Ranks.WEEK_LEN + KEEP_DAYS * 86400
+		if end <= now:
+			old.append(w)
+			continue
+		out.append({"id": "t%d" % w, "kind": "tier", "tier": int(m.get("tier", 0)), "week": w,
+				"attach": {"bcards": {"week": w, "n": int(m.get("n", 0))}}, "left": end - now})
+	if not old.is_empty():
+		Reward.drop_tier_mails(old)
+	return out
+
+
+## 등급 카드 우편이 새로 생겼다(로비가 roll_week 뒤에 부른다) — 서버 목록은 그대로 두고 앞에 붙인다.
+static func sync_tier() -> void:
+	if local:
+		return
+	var rest := mails.filter(func(m: Dictionary) -> bool: return str(m.get("kind", "")) != "tier")
+	mails = tier_list() + rest
+	if state != "ok" and not mails.is_empty():
+		state = "ok"
 	stamp += 1
 
 
@@ -66,12 +101,27 @@ static func set_local(list: Array) -> void:
 
 ## 우편 ids 를 받는다 → 실제로 받은 것들의 지급 결과 [{id, items}] (실패하면 null). 받은 우편은 목록에서 뺀다.
 static func claim(ids: Array) -> Variant:
-	if local:  # 시험: 목록에 있는 것을 그대로 받은 셈 친다
-		return take_claimed(mails.filter(func(m: Dictionary) -> bool: return str(m.get("id", "")) in ids))
-	var got: Variant = await Cloud.mail_claim(ids)
+	# 기기가 들고 있는 대전 주 끝 등급 카드 우편(id 't<주>') — 서버에 묻지 않고 battle.cfg 에서 뺀다.
+	var tier_rows: Array = []
+	var weeks: Array = []
+	var rest: Array = []
+	for id: Variant in ids:
+		if str(id).begins_with("t"):
+			for m: Dictionary in tier_list():
+				if str(m.id) == str(id):
+					tier_rows.append(m)
+					weeks.append(int(m.week))
+		else:
+			rest.append(id)
+	if not weeks.is_empty():
+		Reward.drop_tier_mails(weeks)  # 지갑에 넣기 전에 먼저 지운다 — 두 번 받을 길을 막는다
+	if local or rest.is_empty():  # 시험: 목록에 있는 것을 그대로 받은 셈 친다
+		return take_claimed(tier_rows + mails.filter(func(m: Dictionary) -> bool:
+				return str(m.get("id", "")) in rest))
+	var got: Variant = await Cloud.mail_claim(rest)
 	if not (got is Array):
-		return null
-	return take_claimed(got as Array)
+		return take_claimed(tier_rows) if not tier_rows.is_empty() else null
+	return take_claimed(tier_rows + (got as Array))
 
 
 ## 서버가 내준 줄들을 지갑에 넣고 목록에서 뺀다 (claim 의 뒷부분 — 시험이 서버 없이 부른다).
@@ -167,6 +217,8 @@ static func preview(a: Dictionary) -> Array:
 
 ## 우편 제목 — 운영 우편은 서버 글 그대로, 랭킹 보상은 번역 문구.
 static func title_of(m: Dictionary) -> String:
+	if str(m.get("kind", "")) == "tier":
+		return TranslationServer.translate("MAIL_TIER_TITLE").format({"tier": _tier_name(m)})
 	if str(m.get("kind", "")) == "rank":
 		var key := "MAIL_RANK_TITLE_MULTI" if str(m.get("mode", "")) in ["battle", "coop"] else "MAIL_RANK_TITLE"
 		return TranslationServer.translate(key).format({"rank": int(m.get("rank", 0))})
@@ -174,12 +226,16 @@ static func title_of(m: Dictionary) -> String:
 
 
 static func body_of(m: Dictionary) -> String:
+	if str(m.get("kind", "")) == "tier":
+		return TranslationServer.translate("MAIL_TIER_BODY").format({"tier": _tier_name(m)})
 	if str(m.get("kind", "")) == "rank":
 		return TranslationServer.translate("MAIL_RANK_BODY").format({"rank": int(m.get("rank", 0))})
 	return str(m.get("body", ""))
 
 
 static func sender_of(m: Dictionary) -> String:
+	if str(m.get("kind", "")) == "tier":
+		return TranslationServer.translate("MAIL_SENDER_TIER")
 	if str(m.get("kind", "")) == "rank":
 		return TranslationServer.translate("MAIL_SENDER_RANK")
 	var s := str(m.get("sender", ""))
@@ -193,3 +249,9 @@ static func left_text(sec: int) -> String:
 	if sec >= 3600:
 		return TranslationServer.translate("MAIL_LEFT_HOURS").format({"n": sec / 3600})
 	return TranslationServer.translate("MAIL_LEFT_SOON")
+
+
+static func _tier_name(m: Dictionary) -> String:
+	var tiers: Array = preload("res://mobile/battle/battle_rules.gd").TIERS
+	var i := clampi(int(m.get("tier", 0)), 0, tiers.size() - 1)
+	return TranslationServer.translate(str(tiers[i][0]))

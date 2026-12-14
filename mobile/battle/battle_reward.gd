@@ -108,6 +108,24 @@ static func grant(cat: String, n: int) -> Dictionary:
 ## 주가 바뀌었으면 지난 주를 닫는다: 그 주에 TIER_MIN_GAMES 판 이상 쳤으면 지금 트로피 등급(= 지난주 끝 등급,
 ## 판을 치지 않는 동안 트로피는 그대로다)만큼 그 주 대전 냥이 카드를 주고, 화면에 보일 몫을 pending 에 둔다.
 ## 받은 것을 돌려준다(없으면 빈 사전). 로비 대전 탭을 열 때와 판 결과를 적기 직전에 부른다.
+## 켜지면(우편함이 있는 모바일 — title_mobile 이 켠다) 주 끝 등급 카드를 바로 주지 않고 battle.cfg 의
+## week/mails 에 우편으로 남긴다. 받기·기간은 mobile/mail/mail_box.gd (2026-12-14).
+static var to_mail := false
+
+
+## 우편으로 남은 주 끝 등급 카드 [{week, tier, n}] (받지 않은 것).
+static func tier_mails() -> Array:
+	var v: Variant = Store.week_get("mails", [])
+	return (v as Array).duplicate() if v is Array else []
+
+
+## 받았거나 기간이 지난 등급 카드 우편을 뺀다.
+static func drop_tier_mails(weeks: Array) -> void:
+	var keep := tier_mails().filter(func(m: Variant) -> bool:
+		return m is Dictionary and not (int(m.get("week", -1)) in weeks))
+	Store.week_set({"mails": keep})
+
+
 static func roll_week(week := -1) -> Dictionary:
 	var now := _now(week)
 	var id := int(Store.week_get("id", -1))
@@ -117,10 +135,17 @@ static func roll_week(week := -1) -> Dictionary:
 	if id >= 0 and id < now and int(Store.week_get("games", 0)) >= TIER_MIN_GAMES \
 			and int(Store.week_get("settled", -1)) < id:
 		var tier := Rules.tier_index(Store.trophy())
-		out = grant(GameState.battle_cat_at(id), TIER_CARDS[tier])
-		out["week"] = id
-		out["tier"] = tier
-		Store.week_set({"settled": id, "pending": out}, false)
+		if to_mail:  # 우편함이 있으면 바로 주지 않고 우편으로 (2026-12-14 원더, docs/systems/mail.md 3절)
+			out = {"cat": GameState.battle_cat_at(id), "week": id, "tier": tier, "n": TIER_CARDS[tier],
+					"mail": true}
+			var box: Array = (Store.week_get("mails", []) as Array).duplicate()
+			box.append({"week": id, "tier": tier, "n": TIER_CARDS[tier]})
+			Store.week_set({"settled": id, "mails": box}, false)
+		else:
+			out = grant(GameState.battle_cat_at(id), TIER_CARDS[tier])
+			out["week"] = id
+			out["tier"] = tier
+			Store.week_set({"settled": id, "pending": out}, false)
 	Store.week_set({"id": now, "games": 0, "cards": 0})
 	return out
 

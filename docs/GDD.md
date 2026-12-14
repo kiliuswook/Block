@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-14 (원더 서바이벌 판 음성 채팅 — [systems/voice_chat.md](systems/voice_chat.md)) · 2026-12-14 (원더 우편함 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 행동력 시스템 — [systems/energy.md](systems/energy.md)) · 2026-12-13 3차 (원더 뽑기 시스템 개선: 선택 뽑기 뺌 · 캐릭터 뽑기 주간 냥이 8마리 · 장비 뽑기 캔 전용 · 매일 무료 뽑기 — §4.5, [systems/gacha.md](systems/gacha.md) 0절) · 2026-12-13 (UI·아트 개선안 적용 — [art/ui_renewal_20261213.md](art/ui_renewal_20261213.md)) |
+| 최종 수정일 | 2026-12-14 3차 (원더 우편함 확정: 30일·랭킹 보상·대전 냥이 주 끝 등급 카드는 우편, 업적·레벨업은 즉시 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 서바이벌 판 음성 채팅 — [systems/voice_chat.md](systems/voice_chat.md)) · 2026-12-14 (원더 우편함 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 행동력 시스템 — [systems/energy.md](systems/energy.md)) · 2026-12-13 3차 (원더 뽑기 시스템 개선: 선택 뽑기 뺌 · 캐릭터 뽑기 주간 냥이 8마리 · 장비 뽑기 캔 전용 · 매일 무료 뽑기 — §4.5, [systems/gacha.md](systems/gacha.md) 0절) · 2026-12-13 (UI·아트 개선안 적용 — [art/ui_renewal_20261213.md](art/ui_renewal_20261213.md)) |
 | 게임 버전 | 0.1.0 (`project.godot` `config/version`) |
 | 기준 브랜치 / 커밋 | `main` / `e59c1c8` |
 | 엔진 | Godot 4.6 (2D, `config/features` = 4.6 / Forward Plus, 모바일은 `gl_compatibility`) |
@@ -124,7 +124,7 @@
 
 **부활 (모바일, 2026-12-04)**: 두 모드 모두 쓰러지면 판마다 한 번 부활할 수 있다. 보상형 광고를 보고 부활하고 VIP는 광고 없이 부활한다. 머리 위 블록을 치우고(무한은 용암도 밀어내고) 점수·층수 그대로 이어서 한다 — [systems/bm.md](systems/bm.md) 2.1절.
 
-**우편함 (모바일, 2026-12-14)**: 플레이 탭 위 줄 `[업적][우편][순위]` — 운영자가 보낸 보상·공지와 주간 랭킹 보상이 우편으로 오고 눌러서 받는다(30일, 제안값). 서버 `ops/mail.sql` 운영 적용 — [systems/mail.md](systems/mail.md).
+**우편함 (모바일, 2026-12-14)**: 플레이 탭 위 줄 `[업적][우편][순위]` — 운영자가 보낸 보상·공지, 주간 랭킹 보상, 대전 냥이 주 끝 등급 카드가 우편으로 오고 눌러서 받는다(30일, 원더 확정). 업적·레벨업 보상은 즉시 받는다. 서버 `ops/mail.sql` 운영 적용 — [systems/mail.md](systems/mail.md).
 
 **행동력 (모바일, 2026-12-14)**: 싱글 무한모드·멀티(냥이 서바이벌)는 한 판에 행동력 1개(같은 주머니). 최대 10까지 30분에 1개씩 차고, 광고 한 번·캔 3개로 +10(10 넘게도), 레벨업 +5·업적(예전 캔 1개 자리) +10. VIP 는 10배 빨리(3분에 1개) + 광고 없이 바로 충전. 위 줄 행동력 알약 — [systems/energy.md](systems/energy.md). 12-13 하루 판 수는 PC 보류 모드에만 남김 — [systems/play_limit.md](systems/play_limit.md).
 
@@ -682,7 +682,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | [systems/solo_endless.md](systems/solo_endless.md) | **싱글 무한모드**: 층수별 난이도 값, 최고 층수 순위, 로비 카드 | 적용 (2026-12-12, 난이도 시험용 봇으로 맞춤, 부활 원더 확인 대기) |
 | [systems/profile.md](systems/profile.md) | **프로필 · 업적 트로피**: 업적 마지막 단계 트로피 10개, 프로필에 3개 걸기, 랭킹 줄 → 다른 유저 프로필, 주간 랭킹 역대 기록(서버 `week_ranks`) | 유효 (2026-12-08) |
 | [systems/run_suspend.md](systems/run_suspend.md) | **일시정지 설정·이어하기**: 세로 일시정지 카드(음량·진동·조작 — 규칙 줄은 12-09 없앰), 타이틀로 나가기 = 판 저장, 포기하기 = 정산, 타이틀 이어하기 창, 저장 정책 | 유효 (2026-12-07) |
-| [systems/mail.md](systems/mail.md) | **우편함**: 플레이 탭 위 줄 우편 버튼(빨간 점) → 목록 팝업, 받기·모두 받기. 운영 우편(개인·전체, SQL 발송) + 주간 랭킹 보상이 우편으로(자동 받기 멈춤). 첨부 골드·캔·행동력·냥이·장비 카드, 30일 | 유효 (2026-12-14) |
+| [systems/mail.md](systems/mail.md) | **우편함**: 플레이 탭 위 줄 우편 버튼(빨간 점) → 목록 팝업, 받기·모두 받기. 운영 우편(개인·전체, SQL 발송) + 주간 랭킹 보상 + 대전 냥이 주 끝 등급 카드가 우편으로(자동 받기 멈춤, 업적·레벨업은 즉시). 첨부 골드·캔·행동력·냥이·장비 카드, 30일 | 유효 (2026-12-14) |
 | [systems/energy.md](systems/energy.md) | **행동력**: 싱글·멀티 한 판 1개, 최대 10·30분에 1개, 광고·캔 3개 +10, 레벨업 +5·업적 +10, VIP 3분에 1개·바로 충전 | 유효 (2026-12-14) |
 | [systems/play_limit.md](systems/play_limit.md) | **하루 플레이 횟수**: PC 보류 모드(스테이지·무한) 하루 판 수, 시계 조작 대책 · 12-13 모바일 판 수 기록(행동력으로 바뀜) | 일부 유효 (2026-12-14) |
 | [systems/build_size.md](systems/build_size.md) | **앱 용량 지침**: 출시 전 냥이 그림 빌드 제외(`build_excludes.py`)·큰 그림 손실 압축과 밉맵 끔(`image_budget.py`)·빌드 제외 폴더, 빌드 전 점검, 용량 측정, 앱을 켤 때 화면(iOS 엔진 로고 제거) | 유효 (2026-12-07) |

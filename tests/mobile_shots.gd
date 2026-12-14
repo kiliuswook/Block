@@ -109,6 +109,8 @@ func _shot(path: String, name: String, setup: Callable = Callable(), frames := 4
 const MAIL_SAMPLE := [
 	{"id": "r2970_classic", "kind": "rank", "mode": "classic", "rank": 1, "left": 27 * 86400,
 		"attach": {"gold": 500, "cans": 10}},
+	{"id": "t2970", "kind": "tier", "tier": 2, "week": 2970, "left": 20 * 86400,
+		"attach": {"bcards": {"week": 2970, "n": 20}}},
 	{"id": "m3", "kind": "admin", "title": "점검 보상", "body": "12월 14일 서버 점검에 함께해 주셔서 고마워요.",
 		"sender": "운영팀", "left": 6 * 86400 + 3600,
 		"attach": {"cans": 30, "energy": 10, "cats": {"detective": 2}, "gear": {"claw": 1}, "gold": 1000}},

@@ -161,7 +161,7 @@ func _make_row(m: Dictionary) -> Control:
 	var rw := _body.size.x - 12.0
 	row.custom_minimum_size = Vector2(rw, ROW_H)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	var rank := str(m.get("kind", "")) == "rank"
+	var rank := str(m.get("kind", "")) in ["rank", "tier"]  # 랭킹·등급 보상 = 노란 줄 + 트로피 그림
 	var a: Variant = m.get("attach", {})
 	var items := MailBox.preview(a if a is Dictionary else {})
 	row.draw.connect(func() -> void:

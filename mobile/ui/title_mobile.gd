@@ -1149,6 +1149,8 @@ func _on_back() -> void:
 ## 판 결과창에서 단계가 오른 냥이를 뽑기와 같은 해금 팝업(_unlock_queue)·한 줄 알림으로 보인다.
 func _battle_rewards() -> void:
 	BATTLE_REWARD.roll_week()
+	if BATTLE_REWARD.to_mail:
+		MAIL_BOX.sync_tier()  # 지난주 등급 카드가 우편으로 생겼으면 바로 빨간 점에
 	if not MAIL_BOX.available():  # 우편함이 있으면 주간 최종 랭킹 보상은 우편으로 온다 (mail.md 3절)
 		_claim_battle_rank()
 	var q: Array = Engine.get_meta("battle_unlocks", []) if Engine.has_meta("battle_unlocks") else []
@@ -2130,6 +2132,7 @@ func _build_mail(slot: Control) -> void:
 	if not MAIL_BOX.shown():
 		return
 	Ranks.mail_claims = true  # 주간 시상은 우편함이 받는다
+	BATTLE_REWARD.to_mail = MAIL_BOX.available()  # 대전 냥이 주 끝 등급 카드도 우편으로 (시험 목록이면 그대로)
 	_mail_btn = Button.new()
 	_mail_btn.name = "MailBtn"
 	_mail_btn.size = Vector2(96.0, 72.0)

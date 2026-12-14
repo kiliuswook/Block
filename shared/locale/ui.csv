@@ -892,3 +892,6 @@ MAIL_SENDER_OPS,Cat-Tris Team,운영팀,[Çàţ-Ţřïş Ţéàɱ ————�
 MAIL_LEFT_DAYS,{n}d left,{n}일 남음,[{n}ð łéƒţ ———————]
 MAIL_LEFT_HOURS,{n}h left,{n}시간 남음,[{n}ĥ łéƒţ ———————]
 MAIL_LEFT_SOON,Expiring soon,곧 사라짐,[Éẋþïřïńğ şôôń ——————————]
+MAIL_TIER_TITLE,Last week's {tier} tier reward,지난주 {tier} 등급 보상,[Łàşţ ŵééķ'ş {tier} ţïéř řéŵàřð ————————————————————————]
+MAIL_TIER_BODY,You finished the week at {tier}. Here are that week's reward cat cards.,{tier} 등급으로 한 주를 마쳤어요. 그 주 보상 냥이 카드예요.,[Ÿôü ƒïńïşĥéð ţĥé ŵééķ àţ {tier}. Ĥéřé àřé ţĥàţ ŵééķ'ş řéŵàřð çàţ çàřðş. ————————————————————————————————————————————————————————]
+MAIL_SENDER_TIER,Trophy tier,트로피 등급,[Ţřôþĥÿ ţïéř ————————]
