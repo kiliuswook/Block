@@ -106,6 +106,8 @@ const RESULT_LID_UP := 65.0  # 열리면 뚜껑이 올라가는 거리
 const RESULT_BOWL_DOWN := 15.0  # 열리면 아래통·냥이가 내려가는 거리
 const RESULT_CAT_W := 150.0  # 열린 캡슐 위에 올라서는 냥이 몸통 폭 (캡슐 200 기준, 예전 72)
 const RESULT_CAT_ROOM := 40.0  # 윗줄 냥이 머리가 트레이 밖으로 잘리지 않게 캡슐 줄을 내리는 여유
+## 모바일: 캡슐 아래 `모은 수/필요 수` 글자와 업그레이드 게이지 자리 (2026-12-14) — 줄 간격·트레이 높이에 더한다.
+const RESULT_GAUGE_ROOM := 84.0
 ## 캡슐 색 10가지 (피그마 순서) — [아래통 그림, 통 안쪽 테 색].
 const RESULT_CAP_COLORS := [["red", "fb1e2c"], ["orange", "fd831c"], ["blue", "1cb5fc"],
 		["navy", "4c5aca"], ["purple", "a445f4"], ["green", "51db69"], ["yellow", "fdd020"],
@@ -2413,15 +2415,18 @@ func _draw_gacha_tray(ci: Control) -> void:
 		UiKit.text(ci, tr("SHOP_GACHA_EMPTY"), Vector2(w / 2.0, h / 2.0 + 8.0), 19,
 				UiKit.MUTED, false, 1)
 		return
-	var k := minf(w / RESULT_TRAY.x, h / RESULT_TRAY.y)
-	var origin := (ci.size - RESULT_TRAY * k) / 2.0
+	var tray := _result_tray()
+	var gauge := _result_gauge_room()
+	var pitch_y := RESULT_PITCH.y + gauge
+	var k := minf(w / tray.x, h / tray.y)
+	var origin := (ci.size - tray * k) / 2.0
 	var xf := Transform2D(0.0, Vector2(k, k), 0.0, origin)
 	ci.draw_set_transform_matrix(xf)
 	var n := _last_pull.size()
 	var cols := mini(n, 5)
 	var rows := int(ceilf(n / float(cols)))
-	var rows_h := RESULT_CAP.y + (rows - 1) * RESULT_PITCH.y
-	var top := (RESULT_TRAY.y - rows_h) / 2.0 + RESULT_CAT_ROOM / 2.0
+	var rows_h := RESULT_CAP.y + gauge + (rows - 1) * pitch_y
+	var top := (tray.y - rows_h) / 2.0 + RESULT_CAT_ROOM / 2.0
 	var opened: Array = []
 	var fi := _finale_i()
 	var fk := _finale_k()
@@ -2435,8 +2440,8 @@ func _draw_gacha_tray(ci: Control) -> void:
 		var in_row := mini(cols, n - row * cols)
 		var row_w := RESULT_CAP.x + (in_row - 1) * RESULT_PITCH.x
 		var col := i % cols
-		var base := Vector2((RESULT_TRAY.x - row_w) / 2.0 + col * RESULT_PITCH.x,
-				top + row * RESULT_PITCH.y)
+		var base := Vector2((tray.x - row_w) / 2.0 + col * RESULT_PITCH.x,
+				top + row * pitch_y)
 		# 떨어지기: 트레이 위 밖에서 제자리로 (끝에 살짝 눌렸다 편다).
 		var fall := minf(t / CAPSULE_FALL, 1.0)
 		base.y -= (1.0 - (1.0 - pow(1.0 - fall, 3.0))) * (base.y + RESULT_CAP.y + 40.0)
@@ -2456,12 +2461,15 @@ func _draw_gacha_tray(ci: Control) -> void:
 	# 열린 냥이는 캡슐 밖으로 크게 튀어나온다 — 옆 캡슐 뚜껑에 가리지 않게 맨 위에 따로 그린다.
 	for o: Array in opened:
 		_draw_result_cat(ci, o[0], o[1], _last_pull[o[1]], o[2])
+	if gauge > 0.0:
+		for o: Array in opened:
+			_draw_result_gauge(ci, o[0], o[1], o[2])
 	# 픽업 캡슐이 열리는 순간 트레이가 한 번 번쩍인다.
 	for i in n:
 		if bool(_last_pull[i].get("pickup", false)):
 			var ft := _pull_t - _gacha_open_at(i)
 			if ft > 0.0 and ft < 0.45:
-				ci.draw_rect(Rect2(Vector2.ZERO, RESULT_TRAY), Color(1.0, 0.98, 0.85, 0.75 * (1.0 - ft / 0.45)))
+				ci.draw_rect(Rect2(Vector2.ZERO, tray), Color(1.0, 0.98, 0.85, 0.75 * (1.0 - ft / 0.45)))
 	if fi >= 0 and fk > 0.0:
 		_draw_finale(ci, fin_base, fi, fk, xf)
 	ci.draw_set_transform(Vector2.ZERO)
@@ -2481,7 +2489,8 @@ func _draw_finale(ci: CanvasItem, base: Vector2, i: int, fk: float, xf: Transfor
 	var whole := Rect2(xf.affine_inverse() * Vector2.ZERO, (ci as Control).size / ks)
 	UiKit.round_rect(ci, whole, Color(UiKit.INK, 0.6 * kc), int(28.0 / ks))
 	var sc := base + Vector2(100.0, 105.0)
-	var center := sc.lerp(Vector2(RESULT_TRAY.x / 2.0, RESULT_TRAY.y * 0.55), fk)
+	var tray := _result_tray()
+	var center := sc.lerp(Vector2(tray.x / 2.0, tray.y * 0.55), fk)
 	var rot := 0.0
 	var s := lerpf(1.0, FIN_SCALE, fk)
 	if st > 0.0 and tt < 0.0:
@@ -2620,6 +2629,60 @@ func _draw_result_cat(ci: CanvasItem, base: Vector2, i: int, hit: Dictionary, op
 		UiKit.round_rect_outline(ci, pill, Color("ffcd03"), 23.0 * s, 4, UiKit.INK)
 		ci.draw_string(UiKit.font_extra(), Vector2(pill.position.x, pill.get_center().y + 11.0 * s), txt,
 				HORIZONTAL_ALIGNMENT_CENTER, pill.size.x, int(fs * s), UiKit.INK)
+
+
+## 캡슐 아래 게이지 자리 — 모바일만 (PC 판은 그대로).
+func _result_gauge_room() -> float:
+	return RESULT_GAUGE_ROOM if GameState.mobile_rules() else 0.0
+
+
+## 결과 그림 좌표의 트레이 크기 — 게이지 자리만큼 두 줄 몫 높인다.
+func _result_tray() -> Vector2:
+	return RESULT_TRAY + Vector2(0.0, 2.0 * _result_gauge_room())
+
+
+## 열린 캡슐 아래 `모은 수/필요 수` + 업그레이드 게이지 (캐릭터 카드와 같은 회색 판·초록 막대).
+## 한 번에 같은 냥이·장비가 여러 장 나오면 앞 캡슐은 그때까지 모은 수를 보여 차례로 찬다.
+## 업그레이드할 만큼 모였으면 막대를 꽉 채우고 글자를 초록으로, 만렙은 금색 MAX.
+func _draw_result_gauge(ci: CanvasItem, base: Vector2, i: int, open_amt: float) -> void:
+	var hit: Dictionary = _last_pull[i]
+	var gear := hit.has("gear")
+	var id := str(hit.gear) if gear else str(hit.cat)
+	var have := 0
+	var need := 0
+	var maxed := false
+	if gear:
+		maxed = GameState.weapon_level(id) >= Weapons.LV_MAX
+		var p := GameState.weapon_progress(id)
+		have = int(p[0])
+		need = int(p[1])
+	else:
+		maxed = GameState.cat_grade(id) >= GameState.GRADE_MAX
+		have = GameState.copies_have_raw(id)
+		need = GameState.copies_need(id)
+	if not maxed:  # 뒤 캡슐에서 같은 것이 더 나왔으면 그만큼 빼서 이 캡슐을 열 때의 수로
+		for j in range(i + 1, _last_pull.size()):
+			var o: Dictionary = _last_pull[j]
+			if (str(o.get("gear", "")) == id) if gear else (str(o.get("cat", "")) == id and not o.has("gear")):
+				have -= 1
+		have = maxi(0, have)
+	var a := clampf(open_amt, 0.0, 1.0)
+	var ready := not maxed and need > 0 and have >= need
+	var y := base.y + RESULT_CAP.y + RESULT_BOWL_DOWN + 12.0
+	var plate := Rect2(base.x + 6.0, y, RESULT_CAP.x - 12.0, RESULT_GAUGE_ROOM - 20.0)
+	UiKit.round_rect(ci, plate, Color(UiKit.WHITE, 0.92 * a), 18)
+	var txt := "MAX" if maxed else "%d/%d" % [have, need]
+	var col := Color("e0a100") if maxed else (Color("3e9a12") if ready else Color("4b5561"))
+	# UiKit.text 를 안 쓴다 — 트레이는 축소 변환 안에 그려서, 겹침 점검이 변환 전 좌표로 오판한다 (픽업 알약과 같게).
+	ci.draw_string(UiKit.font_bold(), Vector2(plate.position.x, plate.position.y + 34.0), txt,
+			HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, UiKit.fs(30), Color(col, a))
+	var bar := Rect2(plate.position.x + 14.0, plate.end.y - 22.0, plate.size.x - 28.0, 12.0)
+	UiKit.round_rect(ci, bar, Color(Color("e7ecf1"), a), 6)
+	var ratio := 1.0 if maxed else clampf(float(have) / maxf(float(need), 1.0), 0.0, 1.0)
+	if ratio > 0.0:
+		var fill := bar
+		fill.size.x = maxf(bar.size.y, bar.size.x * ratio)
+		UiKit.round_rect(ci, fill, Color(Color("ffb800") if maxed else Color("8ed62f"), a), 6)
 
 
 ## 지금까지 열린 픽업 캡슐 수.
