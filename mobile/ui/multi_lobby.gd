@@ -68,8 +68,8 @@ const P_REWARD_H := 56.0
 const P_FOOT_UP := 44.0  # 아래 줄 기준선을 시작 버튼 위로 띄우는 거리 (버튼 테 + 틈)
 const P_CAT_H := 165.0
 const P_SOLO_H := 150.0
-const P_RANK_W := 140.0  # 위 줄 [순위] (2026-12-14 행동력 알약이 들어오며 170 → 140)
-const P_ACHV_W := 150.0  # (190 → 150)  # 위 줄 업적 알약 (title_mobile 이 지은 버튼을 achv 로 물려 받아 자리만 잡는다)
+const P_RANK_W := 170.0  # 위 줄 [순위]
+const P_ACHV_W := 190.0  # 위 줄 업적 알약 (title_mobile 이 지은 버튼을 achv 로 물려 받아 자리만 잡는다)
 const P_ENERGY_W := 176.0  # 위 줄 행동력 알약 (업적과 순위 사이 — title_mobile.ENERGY_ROW 와 같게)
 const ROW_GAP := 14.0  # 위 줄 버튼 사이
 const P_RIBBON := Color("ff8a00")
@@ -101,7 +101,7 @@ var reward_btns: Array = []  # 예전 이름 (테스트) — [reward_btn] 하나
 ## 예전 이름(테스트·title_mobile 이 대전 시작 버튼을 찾는다)
 var start_btn: Button
 var achv: Control  # 업적 알약 (title_mobile) — 시안 배치에서 위 줄 가운데로 옮긴다
-var energy: Control  # 행동력 알약 (title_mobile, 2026-12-14) — 위 줄 [트로피][업적][행동력][순위]. 우편은 위 바 오른쪽으로 갔다
+var energy: Control  # 위 줄에 행동력 알약을 둘 때만 (지금은 null — 2026-12-14 2차 원더: 행동력은 위 바 프로필 옆). 우편은 위 바 오른쪽
 
 
 func _ready() -> void:

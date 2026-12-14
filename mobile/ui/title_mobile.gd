@@ -78,7 +78,7 @@ const TILE_RATIO := 1.3  # 캐릭터 카드 세로 / 가로
 const PILL_GAP := 24.0  # 위 바 ↔ 업적 알약
 const GEAR_SIZE := 96.0
 const TOP_BTN_GAP := 12.0  # 위 바 오른쪽 [우편][설정] 사이 (2026-12-14 원더 "우편, 설정이 우측상단에")
-const ENERGY_ROW := Vector2(176.0, 72.0)  # 플레이 탭 위 줄 행동력 알약 (위 바에서 옮김, 2026-12-14)
+const ENERGY_GAP := 14.0  # 프로필 얼굴 ↔ 행동력 알약 (2026-12-14 원더 "행동력은 프로필 바로 옆에")
 const GEAR_PAD := 12.0  # 블록 스킨 톱니 둘레 여백 (면 안쪽)
 const HUD_MARGIN_R := 24.0  # user_hud 와 같은 오른쪽 여백
 
@@ -657,8 +657,9 @@ func _build_user_hud() -> void:
 	_user_hud.reserve_right = _top_reserve()
 	if not _rail():
 		# 2026-12-14 원더 "우편, 설정이 우측상단에 있으면 좋을것 같은데. 재화 UX 영역때문에 공간이 안나오고 있어":
-		# 위 바 = [Lv 카드][골드/캔 작게 위아래][우편][설정]. 행동력 알약은 플레이 탭 위 줄로 옮겼다.
+		# 위 바 = [프로필 얼굴][행동력][골드/캔 작게 위아래][우편][설정] (행동력은 원더 "프로필 바로 옆에", 같은 날 2차).
 		_user_hud.stack_wallet = true
+		_user_hud.compact_card = true  # 2026-12-14 원더: 닉네임 빼고 큰 얼굴 + 경험치 원 게이지 + 레벨 배지
 
 
 ## 위 바 오른쪽 [우편][설정] 자리 — 재화 알약은 그 왼쪽에서 끝난다.
@@ -744,7 +745,9 @@ func _build_energy_pill() -> void:
 		return
 	_energy_btn = Button.new()
 	_energy_btn.name = "EnergyPill"
-	_energy_btn.size = ENERGY_ROW  # 자리는 multi_lobby._place() 가 위 줄 [트로피][업적][행동력][순위]에 잡는다
+	_energy_btn.size = ENERGY_PILL
+	var card: Rect2 = _user_hud.rect()
+	_energy_btn.position = Vector2(card.end.x + ENERGY_GAP, card.get_center().y - ENERGY_PILL.y / 2.0 - 3.0)
 	_energy_btn.focus_mode = Control.FOCUS_NONE
 	UiKit.style_button(_energy_btn, UiKit.WHITE, UiKit.BLUE_DEEP, UiKit.TEXT, 30, 36, true, 4, 6)
 	var face := Control.new()
@@ -755,16 +758,16 @@ func _build_energy_pill() -> void:
 		var f := Rect2(Vector2.ZERO, _energy_btn.size)
 		if UiKit.jelly_on() and UiKit.rimmed():
 			f = UiKit.skin_face(UiKit.skin_opt("pill_gold"), f)
-		var d := minf(f.size.y + 4.0, 64.0)
+		var d := minf(f.size.y + 4.0, 72.0)
 		UiKit.draw_tex(face, "art_energy.png", Rect2(f.position.x + 4.0, f.get_center().y - d / 2.0 + dy, d, d))
-		var x := f.position.x + 8.0 + d
-		var room := f.end.x - 8.0 - x
+		var x := f.position.x + 10.0 + d
+		var room := f.end.x - 10.0 - x
 		var e := Bm.energy()
-		UiKit.text(face, "%d/%d" % [e, Bm.ENERGY_MAX], Vector2(x, f.get_center().y + 2.0 + dy), 26,
+		UiKit.text(face, "%d/%d" % [e, Bm.ENERGY_MAX], Vector2(x, f.get_center().y + 4.0 + dy), 30,
 				UiKit.RED if e < Bm.ENERGY_COST else UiKit.TEXT, true, 0, room)
 		var nxt := Bm.energy_next_sec()
 		var sub := tr("ENERGY_PILL_FULL") if nxt <= 0 else "+1 " + _clock(nxt)
-		UiKit.text(face, sub, Vector2(x, f.get_center().y + 22.0 + dy), 16, UiKit.MUTED, true, 0, room))
+		UiKit.text(face, sub, Vector2(x, f.get_center().y + 28.0 + dy), 18, UiKit.MUTED, true, 0, room))
 	_energy_btn.add_child(face)
 	_energy_btn.button_down.connect(face.queue_redraw)
 	_energy_btn.button_up.connect(face.queue_redraw)
@@ -777,9 +780,7 @@ func _build_energy_pill() -> void:
 	_energy_btn.pressed.connect(func() -> void:
 		Sfx.play("click")
 		open_energy_pop())
-	_pager.slots[TAB_BATTLE].add_child(_energy_btn)
-	_battle.energy = _energy_btn
-	_battle.refresh()
+	_topbar.add_child(_energy_btn)
 
 
 # --- 로비 짓기 ----------------------------------------------------------------------

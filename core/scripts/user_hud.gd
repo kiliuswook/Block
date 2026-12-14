@@ -75,6 +75,15 @@ var stack_wallet := false:
 	set(v):
 		stack_wallet = v
 		_layout()
+## 세로 로비 위 바 프로필: 닉네임·경험치 숫자 없이 큰 동그란 얼굴 + 둘레 경험치 원 게이지 + 아래 레벨 배지
+## (2026-12-14 원더 "프로필에 정보를 조금 줄이는게 좋겠어 — 닉네임 표시 제거 · 아이콘을 크게 표시하고, 레벨 표시 ·
+## 아이콘 주변 테두리를 둥근 게이지로 경험치 정보 제공(수치는 필요 없음)"). 누르면 프로필 팝업(닉네임 바꾸기는 그 안 연필).
+var compact_card := false:
+	set(v):
+		compact_card = v
+		_layout()
+const RING_W := 12.0  # 경험치 원 게이지 굵기
+var _compact := false
 const PILL_S_H := 54.0  # 쌓은 알약 하나 높이 (둘 + 틈 = 116 ≈ Lv 카드 118)
 const PILL_S_GAP := 8.0
 const PILL_S_FONT := 26
@@ -238,21 +247,29 @@ func _layout() -> void:
 	if header == "page":
 		right -= BACK_W + HEADER_GAP
 	_wallet.position = Vector2(right - pw, top + (CARD.y - PILL_H) / 2.0)
+	_compact = port and compact_card and _placed == Vector2.INF and not align_right
+	if _compact:
+		w = CARD.y
+		_card.size = Vector2(w, CARD.y)
+		_card.position.x = MARGIN.x
+		_card_hit.size = _card.size
+	_gear.visible = not _compact
 	_stacked = port and stack_wallet and header == "menu" and _placed == Vector2.INF and not align_right
 	if _stacked:
 		var sw := _pill_s_w()
 		var sh := PILL_S_H * 2.0 + PILL_S_GAP
 		_wallet.size = Vector2(sw, sh)
 		_wallet.position = Vector2(vp.x - 24.0 - reserve_right - sw, top + (CARD.y - sh) / 2.0)
-		var room := _wallet.position.x - 12.0 - MARGIN.x
-		if room < w:  # 왼쪽 여백 52 로 안 들어가면 28 까지 당긴다
-			_card.position.x = MARGIN_TIGHT
-			room = _wallet.position.x - 12.0 - MARGIN_TIGHT
-		w = maxf(CARD_MIN_W, minf(w, room))
-		_card.size.x = w
-		_card_hit.size = _card.size
-		_gear.position = Vector2(w - 16.0 - 38.0, 16.0)
 		_row2 = false
+		if not _compact:  # 큰 얼굴(_compact)은 폭이 정해져 있다
+			var room := _wallet.position.x - 12.0 - MARGIN.x
+			if room < w:  # 왼쪽 여백 52 로 안 들어가면 28 까지 당긴다
+				_card.position.x = MARGIN_TIGHT
+				room = _wallet.position.x - 12.0 - MARGIN_TIGHT
+			w = maxf(CARD_MIN_W, minf(w, room))
+			_card.size.x = w
+			_card_hit.size = _card.size
+			_gear.position = Vector2(w - 16.0 - 38.0, 16.0)
 	elif port:
 		# 세로 화면도 들어가면 Lv 카드와 같은 줄 오른쪽에 둔다(메뉴·페이지에서 자리가 안 바뀐다).
 		# 금액이 길어 카드와 부딪치면 아랫줄로 내려간다.
@@ -261,7 +278,7 @@ func _layout() -> void:
 			_wallet.position.x -= reserve_right
 		# 2026-12-09 로비를 1.2배로 키우며(ScreenFit.UI_ZOOM) 화면 폭이 900이 됐다 — 한 줄에 안 들어가면
 		# 알약을 아랫줄로 내리기 전에 Lv 카드를 왼쪽 여백 28 · 폭 최소 CARD_MIN_W 까지 줄여 본다.
-		if _placed == Vector2.INF and not align_right and _wallet.visible 				and _wallet.position.x < MARGIN.x + w + 12.0:
+		if _placed == Vector2.INF and not align_right and _wallet.visible and not _compact 				and _wallet.position.x < MARGIN.x + w + 12.0:
 			var fit_w := _wallet.position.x - 12.0 - MARGIN_TIGHT
 			if fit_w >= CARD_MIN_W:
 				w = minf(w, fit_w)
@@ -451,6 +468,9 @@ static func display_name() -> String:
 
 func _draw_card() -> void:
 	var ci := _card
+	if _compact:
+		_draw_card_compact()
+		return
 	var w: float = ci.size.x
 	var h: float = ci.size.y
 	if UiKit.jelly_on():
@@ -503,6 +523,41 @@ func _draw_card() -> void:
 	var fill := bar
 	fill.size.x = maxf(8.0, bar.size.x * Account.progress_at(xp_total))
 	UiKit.round_rect(ci, fill, UiKit.GAUGE, 8)
+
+
+## 큰 동그란 얼굴 + 둘레 경험치 원 게이지(12시부터 시계 방향) + 아래 `Lv.N` 노란 배지.
+func _draw_card_compact() -> void:
+	var ci := _card
+	var xp_total := GameState.xp if _xp_shown < 0 else _xp_shown
+	var c := ci.size / 2.0
+	var r := ci.size.x / 2.0
+	var vip: bool = Bm.vip_active()
+	# 잉크 테 → 흰 홈 → 채움 (만렙이면 꽉 찬 금색)
+	ci.draw_circle(c, r, UiKit.INK)
+	ci.draw_circle(c, r - 3.0, UiKit.YELLOW if vip else UiKit.WHITE)
+	var p := Account.progress_at(xp_total) if Account.xp_to_next_at(xp_total) > 0 else 1.0
+	var mid := r - 3.0 - RING_W / 2.0
+	if p > 0.0:
+		var col := UiKit.GOLD_DEEP if (vip or p >= 1.0) else UiKit.GAUGE
+		ci.draw_arc(c, mid, -PI / 2.0, -PI / 2.0 + TAU * clampf(p, 0.02, 1.0), 64, col, RING_W, true)
+	var inner := r - 3.0 - RING_W
+	ci.draw_circle(c, inner, UiKit.INK)
+	ci.draw_circle(c, inner - 3.0, Color("959595"))
+	var face := Rect2(c - Vector2(inner, inner), Vector2(inner, inner) * 2.0)
+	_draw_avatar_face(ci, face, c)
+	# 레벨 배지 — 아래 테에 걸친 노란 블록
+	var lv := tr("MENU_LEVEL").format({"level": Account.level_at(xp_total)})
+	var bw := maxf(76.0, UiKit.text_width(lv, 22, true) + 28.0)
+	var badge := Rect2(c.x - bw / 2.0, ci.size.y - 30.0, bw, 38.0)
+	if UiKit.jelly_on():
+		UiKit.draw_jelly(ci, "btn_yellow", badge, true)
+	else:
+		UiKit.round_rect_outline(ci, badge, UiKit.YELLOW, 16, 3, UiKit.INK)
+	UiKit.text(ci, lv, Vector2(c.x, badge.position.y + 26.0), 22, UiKit.TEXT, true, 1, bw - 12.0)
+	if vip:
+		var tag := Rect2(c.x - 26.0, -8.0, 52.0, 24.0)
+		UiKit.round_rect_outline(ci, tag, UiKit.YELLOW, 12, 2, UiKit.INK)
+		UiKit.text(ci, "VIP", Vector2(c.x, tag.position.y + 18.0), 16, UiKit.INK, true, 1)
 
 
 ## 아바타 — 회색 원 안에 대표 캐릭터(★)를 지금 단계 모습 그대로 통째로 세운다.

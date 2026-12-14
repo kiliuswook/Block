@@ -19,6 +19,7 @@ const M := "res://mobile/ui/main_mobile.tscn"
 var _out := OUT + "/mobile"
 const MailBox := preload("res://mobile/mail/mail_box.gd")
 var _only: PackedStringArray = []
+var _xp := -1
 var _tag := ""
 var _audit := false
 var _audit_log: PackedStringArray = []
@@ -35,6 +36,8 @@ func _ready() -> void:
 			_audit = true
 		elif a == "--plays":  # 행동력·판 수 표시를 켜고 찍는다 (위 줄 행동력 알약 등, 2026-12-14)
 			Bm.plays_force = 1
+		elif a.begins_with("--xp="):  # 계정 경험치 (위 바 프로필 원 게이지 확인, 2026-12-14)
+			_xp = a.get_slice("=", 1).to_int()
 		elif a.begins_with("--out="):
 			_out = a.get_slice("=", 1)
 		elif a.begins_with("--loc="):
@@ -126,6 +129,8 @@ const COUPON_MAIL := {"id": "m90", "kind": "admin", "title": "쿠폰 보상", "b
 
 
 func _run_all() -> void:
+	if _xp >= 0:
+		GameState.xp = _xp
 	var caps: Dictionary = GameState.copies.duplicate(true)
 	var gold := GameState.gold
 	# 출석체크 (2026-12-14, docs/systems/attendance.md) — 3일째 막 출석 · 굴려서 7 · 7일째 선물 날 · 상점 카드
