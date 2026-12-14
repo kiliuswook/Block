@@ -1,8 +1,11 @@
 extends "res://core/scripts/charge_popup.gd"
 ## 모바일 상점 — 재화 알약의 [+]로 여는 전체 화면 페이지 (docs/systems/shop.md).
-## 매일 무료 · 추천(VIP, 스타터) · 캔 팩 · 골드 교환을 한 화면에 세로로 늘어놓고 스크롤한다.
+## 출석체크 카드 · 추천(VIP, 스타터) · 캔 팩 · 골드 교환을 한 화면에 세로로 늘어놓고 스크롤한다.
 ## 카드를 그리고 사는 코드는 충전 팝업의 것을 그대로 쓴다. 캡슐 뽑기는 여기 없다.
 ## 결제·광고가 없는 빌드에서는 그 상품을 숨기고 안내 한 장과 골드 교환만 남긴다.
+
+## 출석체크 카드를 누르면 — 로비가 출석 팝업을 연다 (2026-12-14, docs/systems/attendance.md).
+signal attend_pressed
 
 const DESIGN_W := 820.0  # 카드들을 짓는 폭 — 화면 폭에 맞춰 통째로 키운다
 const HEAD_DROP := 118.0  # 유저 HUD 아래에서 헤더가 시작한다 (다른 페이지와 같다)
@@ -247,7 +250,9 @@ func _rebuild() -> void:
 	if Bm.iap_on():  # 이번 주 패키지 — VIP 바로 아래 (2026-12-10 원더) · 세로 로비는 캔 아래 (12-13 시안)
 		_sec_y[3] = y
 		y = _build_packages(y)
-	if Bm.ads_on() or Bm.vip_on():
+	if Bm.attend_on():  # 2026-12-14 원더: 매일 무료(매일 캔 광고)를 없애고 출석체크로
+		y = _build_attend(_section(y, "SHOP_SEC_ATTEND"))
+	elif Bm.ads_on() or Bm.vip_on():
 		y = _build_daily(_section(y, "SHOP_SEC_FREE"))
 	if Bm.iap_on():
 		if Bm.on_sale(Bm.STARTER):
@@ -271,6 +276,34 @@ func _rebuild() -> void:
 	if _side != null:
 		y = maxf(y, VIP_H + 8.0)
 	_hold.custom_minimum_size = Vector2(0.0, y * _k)
+
+
+## 출석체크 카드 — 달력 그림 · 연속 n일째 · 오늘 주사위 남았는지 · [열기]. 누르면 출석 팝업.
+func _build_attend(y: float) -> float:
+	var w := _body.size.x
+	var h := 132.0
+	var pad := 18.0
+	_plate(Rect2(0.0, y, w, h), func(ci: Control) -> void:
+		UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), UiKit.PANEL, 16)
+		var d := h - pad * 2.0
+		UiKit.draw_tex(ci, "art_attend.png", Rect2(pad, pad, d, d))
+		var x := pad + d + 18.0
+		var room := w - x - 250.0
+		UiKit.text(ci, tr("ATTEND_STREAK").format({"n": Bm.attend_streak()}), Vector2(x, pad + 36.0), 28,
+				UiKit.TEXT, true, 0, room)
+		var sub := tr("ATTEND_SHOP_DICE") if Bm.dice_left() else tr("ATTEND_SHOP_DONE")
+		UiKit.text(ci, sub, Vector2(x, h - pad - 8.0), 20, UiKit.MUTED, true, 0, room))
+	var b := Button.new()
+	b.text = tr("ATTEND_OPEN")
+	b.size = Vector2(212.0, 84.0)
+	b.position = Vector2(w - 212.0 - pad, y + (h - 84.0) / 2.0)
+	b.focus_mode = Control.FOCUS_NONE
+	UiKit.btn_yellow(b, 28)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		attend_pressed.emit())
+	_body.add_child(b)
+	return y + h + GAP
 
 
 ## 절 제목 한 줄 — 다음 내용이 시작하는 y.

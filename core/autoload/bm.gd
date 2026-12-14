@@ -375,6 +375,92 @@ func claim_daily_can() -> int:
 	return n
 
 
+# --- 출석체크 (2026-12-14 원더, docs/systems/attendance.md) -------------------------------
+## 모바일은 상점 `매일 무료`(매일 캔 광고)를 없애고 출석체크로 바꿨다: 하루 첫 접속에 팝업이 뜨고
+## 열면 바로 출석(캔 1, VIP 는 10 — 예전 VIP `매일 캔 10` 약속을 여기로 옮겼다). 광고를 보면(VIP 는 바로)
+## 주사위를 굴려 캔 1~10개를 더 받는다(하루 한 번). 7일 연속 출석한 날은 덤(ATTEND_BONUS).
+## 하루 기준은 다른 광고 상한과 같은 기기 날짜(today()) ⚠ 제안. PC(보류)는 예전 매일 캔 그대로.
+const ATTEND_CANS := 1  # 날마다 출석 캔 (원더)
+const ATTEND_CYCLE := 7  # 연속 출석 한 바퀴 — 7일째에 덤, 다음 날은 1일째부터 (원더 7일 · 되풀이는 제안)
+const ATTEND_BONUS := {"cans": 10, "energy": 10}  # 7일째 덤 ⚠ 제안값
+## 주사위 광고 자리 — 예전 상점 매일 캔과 같은 자리(`daily_can`, AdMob `rewarded_daily_can`)를 그대로 쓴다.
+## 하루 상한 1(AD_CAPS). 모바일에는 매일 캔 버튼이 없어 겹치지 않는다.
+const ATTEND_DICE := DAILY_CAN
+## 주사위 눈 1~10 의 무게(합 1000) — 낮은 눈이 잦다. 기댓값 3.86캔 ⚠ 제안값 (원더 "1~10 랜덤, 주사위")
+const DICE_WEIGHTS: Array[int] = [200, 180, 150, 120, 100, 80, 60, 50, 35, 25]
+var dice_force := 0  # 테스트용 — 0 이 아니면 이 눈이 나온다
+
+
+## 출석체크를 쓰는 빌드인가 — 모바일만 (PC 보류는 예전 매일 캔).
+func attend_on() -> bool:
+	return Platform.platform_name() == "mobile"
+
+
+## 오늘 출석했는가.
+func attend_done() -> bool:
+	return GameState.attend_day == today()
+
+
+## 오늘이 연속 며칠째인가 (출석 전이면 오늘 출석하면 될 값). 어제를 건너뛰었으면 1, 7일째 다음 날도 1.
+func attend_streak() -> int:
+	if attend_done():
+		return clampi(GameState.attend_streak, 1, ATTEND_CYCLE)
+	if GameState.attend_day == day_after(today(), -1) and GameState.attend_streak < ATTEND_CYCLE:
+		return maxi(GameState.attend_streak, 0) + 1
+	return 1
+
+
+## 날마다 받는 출석 캔 — VIP 는 10.
+func attend_cans() -> int:
+	return VIP_DAILY_CANS if vip_on() else ATTEND_CANS
+
+
+## 출석한다 — 오늘 처음이면 캔(+7일째 덤)을 주고 {"day", "cans", "bonus"}, 이미 했으면 {}.
+func attend_check() -> Dictionary:
+	if attend_done():
+		return {}
+	var day := attend_streak()
+	var n := attend_cans()
+	GameState.attend_day = today()
+	GameState.attend_streak = day
+	GameState.attend_total += 1
+	GameState.add_cans(n, false)
+	var bonus := day == ATTEND_CYCLE
+	if bonus:
+		GameState.add_cans(int(ATTEND_BONUS.get("cans", 0)), false)
+		add_energy(int(ATTEND_BONUS.get("energy", 0)), false)
+	GameState.save_game()
+	changed.emit()
+	return {"day": day, "cans": n, "bonus": bonus}
+
+
+## 오늘 주사위를 굴릴 수 있는가 (출석 뒤, 하루 한 번). 광고 준비 여부는 ad_ready(ATTEND_DICE).
+func dice_left() -> bool:
+	return attend_done() and offered(ATTEND_DICE)
+
+
+## 주사위 눈 하나 (DICE_WEIGHTS).
+func roll_dice() -> int:
+	if dice_force > 0:
+		return clampi(dice_force, 1, DICE_WEIGHTS.size())
+	var r := randi() % 1000
+	for i in DICE_WEIGHTS.size():
+		r -= DICE_WEIGHTS[i]
+		if r < 0:
+			return i + 1
+	return 1
+
+
+## 주사위 — 광고를 끝까지 보면(VIP 는 바로) 굴려서 그 눈만큼 캔. 받은 캔 (0 = 못 받음).
+func claim_dice() -> int:
+	if not attend_done() or not await _earn(ATTEND_DICE):
+		return 0
+	var n := roll_dice()
+	GameState.add_cans(n)
+	changed.emit()
+	return n
+
+
 # --- 결제 -----------------------------------------------------------------------
 
 

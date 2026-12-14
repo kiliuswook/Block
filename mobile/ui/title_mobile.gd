@@ -55,6 +55,7 @@ const BATTLE_INFO := preload("res://mobile/battle/battle_reward_info.gd")
 const BATTLE_RANK := preload("res://mobile/battle/battle_rank_view.gd")
 const MAIL_BOX := preload("res://mobile/mail/mail_box.gd")
 const MAIL_POPUP := preload("res://mobile/ui/mail_popup.gd")
+const ATTEND_POPUP := preload("res://mobile/ui/attend_popup.gd")
 const MATCHING := preload("res://mobile/battle/matching_overlay.gd")
 const BATTLE_SERVER := preload("res://mobile/battle/battle_server.gd")
 const BATTLE_REWARD := preload("res://mobile/battle/battle_reward.gd")
@@ -92,6 +93,7 @@ var _gear_btn: Button
 var _achv_btn: Button
 var _mail_btn: Button  # 플레이 탭 위 줄 우편 버튼 (2026-12-14, docs/systems/mail.md)
 var _mail_pop: Control
+var _attend_pop: Control  # 출석체크 팝업 (2026-12-14, docs/systems/attendance.md)
 var _mail_poll := 0.0
 var _mail_seen := -1
 var _energy_btn: Button  # 위 줄 행동력 알약 (2026-12-14, docs/systems/energy.md) — Lv 카드와 톱니 사이
@@ -780,6 +782,7 @@ func _build_lobby() -> void:
 	_pager.blocked = _covering_page
 	_pager.page_changed.connect(_on_lobby_page)
 	# 0 상점
+	_shop.attend_pressed.connect(_open_attend)
 	_shop.lobby_top = _lobby_top() + 14.0
 	_shop.lobby_bottom = _page_bottom()
 	_pager.slots[TAB_SHOP].add_child(_shop)
@@ -831,6 +834,7 @@ func _build_lobby() -> void:
 	_achv_btn.position = Vector2(52.0, _lobby_top() + PILL_GAP + 14.0)
 	_battle.achv = _achv_btn  # 시안 배치(세로 서바이벌 한 장)면 위 줄 [트로피][업적][순위] 가운데로 (2026-12-13)
 	_build_mail(play_slot)
+	_build_attend()
 	_battle.refresh()
 	if _dev != null:  # [개발용] DEV 버튼 — 멀티 페이지 위 줄 가운데
 		for n: Control in _menu_nodes:
@@ -1127,6 +1131,8 @@ func _close_gacha() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _lobby and is_inside_tree():
 		_on_back()
+	elif what == NOTIFICATION_APPLICATION_RESUMED and _lobby and is_inside_tree():
+		_maybe_attend.call_deferred()  # 켜 둔 채 자정을 넘겨 돌아왔다
 
 
 ## 안드로이드 뒤로: 팝업·덮은 페이지가 있으면 Esc 와 같게 닫고, 아니면 로비 규칙.
@@ -1319,8 +1325,8 @@ func tab_badge(kind: String) -> bool:
 			return Bm.free_gacha_ready(Bm.FREE_GACHA) or Bm.free_gacha_ready(Bm.FREE_GEAR)
 		"chars":  # 업그레이드할 수 있는 냥이가 있다 (2026-12-11)
 			return GameState.upgradable_cats() > 0
-		"shop":
-			return Bm.offered(Bm.DAILY_CAN)
+		"shop":  # 오늘 출석 주사위가 남았다 (2026-12-14 — 예전 매일 무료 캔 자리)
+			return Bm.dice_left() if Bm.attend_on() else Bm.offered(Bm.DAILY_CAN)
 		"items":  # 업그레이드할 수 있는 장비가 있다 (2026-12-11)
 			return GameState.upgradable_weapons() > 0
 	return false
@@ -2008,6 +2014,8 @@ func _set_splash(on: bool) -> void:
 	super(on)
 	if not on and _need_first_nick():
 		_open_first_nick.call_deferred()
+	elif not on:
+		_maybe_attend.call_deferred()
 
 
 func _need_first_nick() -> bool:
@@ -2107,6 +2115,7 @@ func _skip_first_nick() -> void:
 	_sync_hud()
 	_refresh_currency()
 	_show_toast(tr("FIRST_NICK_DONE").format({"name": GameState.display_name()}), CREAM)
+	_maybe_attend.call_deferred()
 
 
 func _confirm_first_nick() -> void:
@@ -2122,6 +2131,7 @@ func _confirm_first_nick() -> void:
 	_sync_hud()
 	_refresh_currency()
 	_show_toast(tr("FIRST_NICK_DONE").format({"name": GameState.display_name()}), CREAM)
+	_maybe_attend.call_deferred()
 
 
 # --- 우편함 (2026-12-14, docs/systems/mail.md) ---------------------------------------------------
@@ -2207,3 +2217,39 @@ func _on_mail_claimed(results: Array) -> void:
 		_tabs.queue_redraw()
 	if not _unlock_queue.is_empty():
 		_flush_unlocks()
+
+
+# --- 출석체크 (2026-12-14 원더, docs/systems/attendance.md) ------------------------------------
+
+
+func _build_attend() -> void:
+	if not Bm.attend_on():
+		return
+	_attend_pop = ATTEND_POPUP.new()
+	_attend_pop.name = "AttendPopup"
+	$UI.add_child(_attend_pop)
+	_overlays.append(_attend_pop)
+	_attend_pop.rewarded.connect(func() -> void:
+		_refresh_currency()
+		if _tabs != null:
+			_tabs.queue_redraw())
+
+
+## 상점 `출석체크` 카드 · 시험.
+func _open_attend() -> void:
+	if _attend_pop == null:
+		return
+	_attend_pop.open()
+
+
+## 오늘 아직 출석하지 않았으면 팝업 — 스플래시를 넘긴 뒤(첫 닉네임 창이 있으면 그 뒤) · 판 뒤 로비 · 앱 복귀.
+## tests/ 시험 실행은 끈다(`-- --attend-ask` 로 켠다).
+func _maybe_attend() -> void:
+	if _attend_pop == null or _splash or Bm.attend_done() or _attend_pop.visible:
+		return
+	if _first_nick != null and _first_nick.visible:
+		return
+	var args := OS.get_cmdline_user_args()
+	if not ("--attend-ask" in args) and DevRun.offline():
+		return
+	_open_attend()

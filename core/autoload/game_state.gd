@@ -378,6 +378,10 @@ var play_counts: Dictionary = {}
 ## 게임 초기화로 되돌리지 않는다(초기화로 가득 채우지 못하게).
 var energy: int = 10
 var energy_at: int = 0
+## 출석체크 (2026-12-14, docs/systems/attendance.md) — 판정·지급은 Bm "출석체크" 절. 게임 초기화로 지우지 않는다.
+var attend_day: String = ""  # 마지막으로 출석한 날 (Bm.today())
+var attend_streak: int = 0  # 그날이 연속 며칠째였나 (1~7)
+var attend_total: int = 0  # 모두 몇 번 출석했나
 var iap_first: Array = []  # 첫 구매 보너스를 이미 받은 캔 팩 sku
 var iap_orders: Array = []  # 스토어 결제 기록 [{sku, order, token, at}] — 서버 대조·고객 지원용 (mobile/play_billing.gd)
 var starter_bought: bool = false
@@ -1912,6 +1916,9 @@ func save_dict() -> Dictionary:
 		"play_counts": play_counts,
 		"energy": energy,
 		"energy_at": energy_at,
+		"attend_day": attend_day,
+		"attend_streak": attend_streak,
+		"attend_total": attend_total,
 		"free_gacha_at": free_gacha_at,
 		"iap_first": iap_first,
 		"iap_orders": iap_orders,
@@ -2139,6 +2146,12 @@ func load_game(path := save_path()) -> void:
 		play_counts = merge_play_counts(play_counts, data.get("play_counts", {}))
 		energy = maxi(int(data.get("energy", 10)), 0)
 		energy_at = int(data.get("energy_at", 0))
+		# 출석은 더 늦은 날 쪽을 남긴다 — 클라우드에서 받은 세이브가 오늘 출석을 지워 두 번 받지 못하게.
+		var ad := str(data.get("attend_day", ""))
+		if ad >= attend_day:
+			attend_day = ad
+			attend_streak = clampi(int(data.get("attend_streak", 0)), 0, 7)
+		attend_total = maxi(attend_total, int(data.get("attend_total", 0)))
 		locale = str(data.get("locale", ""))
 		vol_master = clampf(float(data.get("vol_master", 1.0)), 0.0, 1.0)
 		vol_bgm = clampf(float(data.get("vol_bgm", 0.8)), 0.0, 1.0)

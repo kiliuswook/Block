@@ -122,6 +122,27 @@ const MAIL_SAMPLE := [
 func _run_all() -> void:
 	var caps: Dictionary = GameState.copies.duplicate(true)
 	var gold := GameState.gold
+	# 출석체크 (2026-12-14, docs/systems/attendance.md) — 3일째 막 출석 · 굴려서 7 · 7일째 선물 날 · 상점 카드
+	for st: Array in [["attend", 2, 0], ["attend_roll", 2, 7], ["attend_day7", 6, 0]]:
+		await _shot(T, st[0], func(i: Node) -> void:
+				GameState.attend_day = Bm.day_after(Bm.today(), -1)
+				GameState.attend_streak = st[1]
+				GameState.ad_counts = {}
+				Bm.dice_force = st[2]
+				i._dismiss_splash()
+				i._lobby_goto(i.TAB_BATTLE, false)
+				i._open_attend()
+				if st[2] > 0:
+					i._attend_pop._on_dice(), 150 if st[2] > 0 else 40)
+	Bm.dice_force = 0
+	await _shot(T, "attend_shop", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_SHOP, false)
+			await get_tree().process_frame
+			var sc: ScrollContainer = i._shop._scroll
+			for c in i._shop._body.get_children():
+				if c is Button and (c as Button).text == tr("ATTEND_OPEN"):
+					sc.scroll_vertical = int(maxf(0.0, (c as Button).position.y * i._shop._k - 300.0)))
 	MailBox.set_local(MAIL_SAMPLE.duplicate(true))  # 플레이 탭 위 줄에 우편 버튼(빨간 점 3)이 선다
 	await _shot(T, "mail", func(i: Node) -> void:
 			i._dismiss_splash()
