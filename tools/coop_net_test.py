@@ -22,6 +22,7 @@ ap.add_argument("--window", action="store_true", help="창을 띄운다 (기본�
 ap.add_argument("--shot", default="", help="창 시험: 이 초들에 화면을 찍는다 (예: 6,12)")
 ap.add_argument("--down", default="", help="자리:초 — 방장이 판 시간 그 초에 그 냥이를 탈락시킨다 (10초 넘게 관전하는 사람 시험, 2026-12-12)")
 ap.add_argument("--after", default="", help="판 끝 뒤 사람마다 하는 일, 쉼표로: lobby:1,stay:6,again:3,see:5 (2026-12-12 판 끝 크래시 시험)")
+ap.add_argument("--voice", action="store_true", help="음성 채팅 시험 — 모두 마이크 대신 시험음을 보낸다 (2026-12-14)")
 ap.add_argument("--godot", default=GODOT, help="다른 실행 파일 — 릴리스 템플릿으로 돌려 볼 때")
 a = ap.parse_args()
 
@@ -46,6 +47,8 @@ for s in range(a.humans):
             "--out=" + os.path.join(work, "peer%d.json" % s).replace("\\", "/")]
     if a.shot:
         args.append("--shot=" + a.shot)
+    if a.voice:
+        args.append("--voice-tone")
     if a.pause and int(a.pause.split(":")[0]) == s:
         args.append("--pause=" + ":".join(a.pause.split(":")[1:]))
     if a.down:
@@ -82,6 +85,8 @@ for s, d in reports.items():
           % (s, d["state"], d["role"], d["host"], d["started"], d["playing"], d["t"], d["run_time"], d["cells"],
              d["best"], d["lava"], d["downs"], d["out_place"], d["up"], d["gone"]))
     print("    net_out=%s my_place=%s" % (d.get("net_out"), d.get("my_place")))
+    if "voice" in d:
+        print("    voice sent=%s got=%s rms=%s" % (d["voice"]["sent"], d["voice"]["got"], d["voice"]["rms"]))
     for c in d["cats"]:
         print("    seat=%s ai=%-5s remote=%-5s alive=%-5s out=%-5s life=%s at=(%s,%s)"
               % (c["seat"], c["ai"], c["remote"], c["alive"], c["out"], c["life"], c["x"], c["y"]))

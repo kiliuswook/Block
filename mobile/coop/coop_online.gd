@@ -16,6 +16,7 @@ const NET := preload("res://mobile/battle/battle_net.gd")
 const SIGNAL := preload("res://mobile/battle/battle_signal.gd")
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const Weapons := preload("res://core/scripts/weapons.gd")
+const VOICE := preload("res://mobile/coop/voice_chat.gd")  # 음성 채팅 (2026-12-14, docs/systems/voice_chat.md)
 const RC := EscapeBoard.Rc
 
 signal go()  # 판 시작 (모두 3·2·1 을 센다)
@@ -62,6 +63,7 @@ var _paused_at := -1.0  # 앱이 뒤로 간 때 (실제 초, -1 = 앞에 있다)
 var _away := {}  # 자리 -> true (그 사람이 앱을 뒤로 보냈다고 알렸다 "pz")
 var _quiet := false  # 한꺼번에 다 끊겼을 때 — 자리마다 알림 띠를 띄우지 않는다
 var out := false  # 내가 판에서 빠졌다 (net_out)
+var voice: Node  # voice_chat.gd — 사람과 이어진 판만 (혼자·AI 판은 null)
 var trace := OS.get_cmdline_user_args().has("--net-log")  # 시험: 연결·방장·시작을 한 줄씩 찍는다
 
 
@@ -117,6 +119,11 @@ func begin(main_node: Node, board_node: Node, setup: Dictionary, sig: RefCounted
 		_start_go.call_deferred()
 		return
 	_set_host(0)
+	voice = VOICE.new()
+	voice.name = "Voice"
+	voice.my_seat = my_seat
+	voice.send = func(e: Dictionary) -> void: _send(e, false)  # 잃어도 되는 길 — 늦은 말은 버린다
+	add_child(voice)
 
 
 func _process(delta: float) -> void:
@@ -347,6 +354,8 @@ func leave() -> void:
 		return
 	_send({"k": "quit"})  # _left 보다 먼저 — _send 는 떠난 뒤에는 보내지 않는다
 	_left = true
+	if voice != null:
+		voice.shut()
 	if net != null:
 		net.close()
 
@@ -710,6 +719,10 @@ func _on_received(from_seat: int, e: Dictionary) -> void:
 		return
 	_away.erase(from_seat)
 	if k == "bk":
+		return
+	if k == "vo":
+		if voice != null and not _gone.has(from_seat):
+			voice.receive(from_seat, e)
 		return
 	if k != "s" and k != "st":
 		_log("got %s from %d" % [k, from_seat])

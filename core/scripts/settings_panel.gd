@@ -219,6 +219,12 @@ func _build_main_page() -> Control:
 	_vib_label = vib.get_meta("value")
 	if _tall():
 		_build_vib_segments(vib, ctrl_w)
+	# 음성 채팅 [켜기|끄기] (2026-12-14, 모바일 세로만 — 서바이벌 판, docs/systems/voice_chat.md)
+	_voice_row = _build_dropdown(page, "SET_VOICE_CHAT", ctrl_w, func() -> void: pass)
+	if _tall():
+		_build_voice_segments(_voice_row, ctrl_w)
+	else:
+		_voice_row.visible = false
 	_touch_row = _build_dropdown(page, _touch_key(), ctrl_w,
 			func() -> void: _on_touch_row())
 	_touch_label = _touch_row.get_meta("value")
@@ -312,6 +318,7 @@ func _order_tall(page: Control, inner: float, vol_nodes: Array, vib: Control, di
 	for n in vol_nodes:
 		take.call(n)
 	take.call(vib)
+	take.call(_voice_row)
 	head.call("SET_SEC_GAME")
 	for n in [_lang_row, _apply_btn, _res_row, _touch_row, _rules_row, _links_row]:
 		take.call(n)
@@ -355,7 +362,34 @@ func _build_vib_segments(row: Control, ctrl_w: float) -> void:
 		_vib_segs.append(b)
 
 
+## 음성 채팅 [켜기|끄기] 두 칸 (세로) — 진동 칸과 같은 모양.
+var _voice_row: Control
+var _voice_segs: Array[Button] = []
+
+
+func _build_voice_segments(row: Control, ctrl_w: float) -> void:
+	(row.get_meta("value") as Button).visible = false
+	var gap := 8.0
+	var w := (ctrl_w - gap) / 2.0
+	for i in 2:
+		var b := Button.new()
+		b.text = tr("SET_VOICE_ON" if i == 0 else "SET_VOICE_OFF")
+		b.position = Vector2(CTRL_X + i * (w + gap), 0.0)
+		b.size = Vector2(w, 66.0)
+		b.focus_mode = Control.FOCUS_NONE
+		var on := i == 0
+		b.pressed.connect(func() -> void:
+			GameState.voice_chat = on
+			GameState.save_game()
+			Sfx.play("click")
+			_refresh())
+		row.add_child(b)
+		_voice_segs.append(b)
+
+
 func _style_vib_segments() -> void:
+	for i in _voice_segs.size():
+		UiKit.btn_tab(_voice_segs[i], (i == 0) == GameState.voice_chat, UiKit.YELLOW, 26, 14, false)
 	for i in _vib_segs.size():
 		UiKit.btn_tab(_vib_segs[i], i == GameState.vibration, UiKit.YELLOW, 26, 14, false)
 
@@ -535,7 +569,7 @@ func _row_label(label_key: String) -> Label:
 
 
 const ROW_ICONS := {"SET_VOL_MASTER": "art_sound.png", "SET_VOL_BGM": "art_music.png",
-		"SET_VOL_SFX": "art_sound.png", "SET_VIBRATION": "art_vibe.png"}
+		"SET_VOL_SFX": "art_sound.png", "SET_VIBRATION": "art_vibe.png", "SET_VOICE_CHAT": "art_mic.png"}
 
 
 # --- 컨트롤러 · 키보드 페이지 ---------------------------------------------------------

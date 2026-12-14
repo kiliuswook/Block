@@ -24,6 +24,12 @@ boot_splash/show_image=false
 boot_splash/image="res://mobile/icons/launch_blank.png"
 config/icon="res://icon.svg"
 
+[audio]
+
+general/ios/session_category=2
+general/ios/mix_with_others=true
+driver/enable_input=true
+
 [autoload]
 
 EventBus="*res://core/autoload/event_bus.gd"

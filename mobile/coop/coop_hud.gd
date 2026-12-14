@@ -12,6 +12,8 @@ const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const SoloRecord := preload("res://mobile/coop/solo_record.gd")
 
 signal seat_pressed(seat: int)
+## 팀 줄 칸 오른쪽 위 스피커를 눌렀다 — 그 사람 소리 끄기/켜기 (음성 채팅, 2026-12-14)
+signal mute_pressed(seat: int)
 
 var board: Node  # coop_board
 var strip := Rect2()  # 팀 줄 자리 (화면 좌표)
@@ -26,6 +28,9 @@ var _toasts: Array = []  # [{text, t}] — 위에서부터 쌓인다
 ## 연결 표시 (2026-12-11, coop.md 6.5절) — coop_main 이 매 프레임 넣는다
 var lag: Array = []  # 소식이 끊긴 자리 — 팀 줄 상태 칸에 '연결 확인 중'
 var net_note := ""  # 우물 위 알림 띠 자리에 머무는 한 줄 (방장의 판 흐름이 끊겼을 때 '연결이 불안정해요')
+var voice: Node  # voice_chat.gd — 사람과 이어진 판만 (docs/systems/voice_chat.md 3절)
+const VOICE_ICON := 40.0  # 팀 줄 칸 오른쪽 위 스피커·마이크 그림
+const VOICE_HIT := 72.0  # 스피커를 누르는 칸 (그림보다 넉넉히)
 const TOAST_TIME := 2.4
 const PAD := 12.0  # 팀 줄 칸 안쪽 여백
 const PIP := 34.0  # 남은 부활 그림 한 칸
@@ -68,9 +73,48 @@ func try_press(at: Vector2) -> bool:
 	var n: int = board.cats.size()
 	for i in n:
 		if slot_rect(i, n).has_point(at):
-			seat_pressed.emit(i)
+			if _voice_seat(i) and i != int(voice.get("my_seat")) and _voice_hit(i, n).has_point(at):
+				mute_pressed.emit(i)
+			else:
+				seat_pressed.emit(i)
 			return true
 	return false
+
+
+## 음성 표시를 다는 칸 = 사람 자리 (AI 동료는 말하지 않는다)
+func _voice_seat(i: int) -> bool:
+	if voice == null or not bool(voice.get("enabled")) or i >= board.cats.size():
+		return false
+	return not bool((board.cats[i] as Player).get("ai"))
+
+
+func _voice_rect(i: int, n: int) -> Rect2:
+	var r := slot_rect(i, n)
+	return Rect2(Vector2(r.end.x - PAD - VOICE_ICON + 4.0, r.position.y + PAD - 4.0), Vector2(VOICE_ICON, VOICE_ICON))
+
+
+func _voice_hit(i: int, n: int) -> Rect2:
+	var r := slot_rect(i, n)
+	return Rect2(Vector2(r.end.x - VOICE_HIT, r.position.y), Vector2(VOICE_HIT, VOICE_HIT))
+
+
+## 칸 오른쪽 위: 음소거면 art_sound_off, 말하는 중이면 숨 쉬는 art_sound, 아니면 흐린 art_sound(누르면 끈다는 표시).
+## 내 칸은 마이크가 켜졌을 때만 art_mic (말하는 중이면 숨 쉰다).
+func _draw_voice(i: int, n: int) -> void:
+	var seat := i
+	var r := _voice_rect(i, n)
+	var mine := seat == int(voice.get("my_seat"))
+	var talk: bool = voice.call("speaking", seat)
+	var pulse := 1.0 + 0.12 * sin(Time.get_ticks_msec() / 90.0) if talk else 1.0
+	var rr := Rect2(r.get_center() - r.size * pulse * 0.5, r.size * pulse)
+	if mine:
+		if bool(voice.get("mic_on")):
+			UiKit.draw_tex(self, "art_mic.png", rr, Color(1, 1, 1, 1.0 if talk else 0.55))
+		return
+	if (voice.get("muted") as Dictionary).has(seat):
+		UiKit.draw_tex(self, "art_sound_off.png", rr)
+	else:
+		UiKit.draw_tex(self, "art_sound.png", rr, Color(1, 1, 1, 1.0 if talk else 0.4))
 
 
 func _draw() -> void:
@@ -233,11 +277,15 @@ func _draw_strip() -> void:
 		var tx := r.position.x + r.size.y * 0.98
 		var tw := r.end.x - tx - PAD
 		var name_y := r.position.y + PAD + 26.0  # 24 글자 기준선
+		var name_w := tw
+		if _voice_seat(i):
+			_draw_voice(i, n)
+			name_w = tw - VOICE_ICON  # 이름은 스피커 그림 앞에서 멈춘다
 		var row := Rect2(tx, r.end.y - PAD - PIP, tw, PIP)  # 아래 줄
 		var nick := str(c.get("nick"))
 		if bool(c.get("mine")):
 			nick = tr("BATTLE_ME")
-		UiKit.text(self, nick, Vector2(tx, name_y), 24, UiKit.TEXT, true, 0, tw)
+		UiKit.text(self, nick, Vector2(tx, name_y), 24, UiKit.TEXT, true, 0, name_w)
 		var seat := int(c.get("seat"))
 		if bool(c.get("out")):
 			# 탈락 — 순위만

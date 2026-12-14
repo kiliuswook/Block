@@ -17,6 +17,7 @@ const SoloRules := preload("res://mobile/coop/solo_rules.gd")
 const SoloRecord := preload("res://mobile/coop/solo_record.gd")
 const SoloReward := preload("res://mobile/coop/solo_reward.gd")
 const SOLO_DOWN := preload("res://mobile/coop/solo_down.gd")  # 싱글 무한모드 쓰러짐 창 (solo_endless.md 1.2절)
+const VOICE_BTN := preload("res://mobile/coop/voice_button.gd")  # 마이크 버튼 (음성 채팅, docs/systems/voice_chat.md)
 const RESULT := preload("res://mobile/battle/battle_result.gd")  # 결과창은 대전과 같은 것 (2026-12-10, result_fx.md)
 
 var coop: Control  # coop_hud.gd
@@ -42,6 +43,9 @@ const ROOM_PING := 3.0  # 판·결과창 동안 방에 "아직 있다" (서버�
 const ROOM_BACK_AUTO := 15.0  # 결과창 버튼이 나온 뒤 이만큼 지나면 저절로 대기룸으로 (⚠ 제안값)
 const ROOM_GO := 0.8  # 대기룸에서 5초를 셌으니 판 안 3·2·1 대신 '시작!' 한 번
 var _ping_t := 0.0
+var mic_btn: Control  # voice_button.gd — 사람과 이어진 판에서만, ⏸ 아래
+var _mic_tip := false  # 이번 판에 '이어폰' 안내를 띄웠다
+const MIC_AIR := 24.0  # ⏸ ↔ 마이크 버튼
 
 
 func _ready() -> void:
@@ -99,6 +103,7 @@ func _ready() -> void:
 		Sfx.play("click")
 		_see_result())
 	layer.add_child(see_btn)
+	_build_voice(layer)
 	_place_coop_hud()
 	get_viewport().size_changed.connect(_place_coop_hud)
 	board.cat_down.connect(_on_cat_down)
@@ -123,6 +128,35 @@ func _ready() -> void:
 			cat_downs.append(0)
 	else:
 		_begin_countdown()
+
+
+## 음성 채팅 (2026-12-14 원더 "인게임 플레이중 유저들끼리 음성대화") — 사람과 이어진 판에서만.
+## 마이크 버튼은 ⏸ 아래, 팀 줄 칸의 스피커를 누르면 그 사람 소리를 끈다. 설정 '음성 채팅'을 끄면 둘 다 없다.
+func _build_voice(layer: CanvasLayer) -> void:
+	if online == null or online.voice == null:
+		return
+	var v: Node = online.voice
+	coop.voice = v
+	coop.mute_pressed.connect(func(seat: int) -> void:
+		Sfx.play("click")
+		var off: bool = v.toggle_mute(seat)
+		var nick := str((board.cats[seat] as Player).get("nick"))
+		coop.toast(tr("VOICE_MUTED" if off else "VOICE_UNMUTED").format({"name": nick})))
+	if not GameState.voice_chat:
+		return
+	mic_btn = VOICE_BTN.new()
+	mic_btn.name = "MicButton"
+	mic_btn.voice = v
+	mic_btn.size = Vector2(96.0, 96.0)
+	layer.add_child(mic_btn)
+	mic_btn.toggled_mic.connect(func() -> void:
+		Sfx.play("click")
+		v.set_mic(not bool(v.get("mic_on"))))
+	v.mic_changed.connect(func(on: bool) -> void:
+		if on and not _mic_tip:
+			_mic_tip = true
+			coop.toast(tr("VOICE_MIC_ON_TIP")))
+	v.mic_failed.connect(func() -> void: coop.toast(tr("VOICE_MIC_FAIL")))
 
 
 func _on_net_go() -> void:
@@ -193,6 +227,11 @@ func _place_coop_hud() -> void:
 		var fy := (menu.position.y + menu.size.y if menu != null else nx.position.y) + 24.0
 		coop.floor_rect = Rect2(EDGE, fy, nx.size.x, 132.0)
 	coop.center = Vector2(vp.x * 0.5, (board.portrait_top + deck_top) * 0.5)
+	if mic_btn != null:  # ⏸ 바로 아래, 같은 띠 가운데
+		var menu := $TouchControls.get_node_or_null("MenuButton") as Control
+		if menu != null:
+			mic_btn.size = menu.size
+			mic_btn.position = Vector2(menu.position.x, menu.position.y + menu.size.y + MIC_AIR)
 	coop.toast_y = board.portrait_top + 60.0
 	if see_btn != null:
 		# 탈락 상자(가운데 위 160·아래 140, coop_hud._draw) 바로 아래 — 틈 28
@@ -304,6 +343,8 @@ func _process(delta: float) -> void:
 	_track_peaks()
 	if see_btn != null:
 		see_btn.visible = can_see_result()
+	if mic_btn != null:
+		mic_btn.visible = not _coop_done and online != null and not online.out
 	if online != null and coop != null:
 		# 연결 표시 (2026-12-11): 소식이 끊긴 자리 · 방장의 판 흐름이 끊김
 		var live: bool = board.playing and not _coop_done and not online.out

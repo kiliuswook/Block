@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-14 (원더 우편함 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 행동력 시스템 — [systems/energy.md](systems/energy.md)) · 2026-12-13 3차 (원더 뽑기 시스템 개선: 선택 뽑기 뺌 · 캐릭터 뽑기 주간 냥이 8마리 · 장비 뽑기 캔 전용 · 매일 무료 뽑기 — §4.5, [systems/gacha.md](systems/gacha.md) 0절) · 2026-12-13 (UI·아트 개선안 적용 — [art/ui_renewal_20261213.md](art/ui_renewal_20261213.md)) |
+| 최종 수정일 | 2026-12-14 (원더 서바이벌 판 음성 채팅 — [systems/voice_chat.md](systems/voice_chat.md)) · 2026-12-14 (원더 우편함 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 행동력 시스템 — [systems/energy.md](systems/energy.md)) · 2026-12-13 3차 (원더 뽑기 시스템 개선: 선택 뽑기 뺌 · 캐릭터 뽑기 주간 냥이 8마리 · 장비 뽑기 캔 전용 · 매일 무료 뽑기 — §4.5, [systems/gacha.md](systems/gacha.md) 0절) · 2026-12-13 (UI·아트 개선안 적용 — [art/ui_renewal_20261213.md](art/ui_renewal_20261213.md)) |
 | 게임 버전 | 0.1.0 (`project.godot` `config/version`) |
 | 기준 브랜치 / 커밋 | `main` / `e59c1c8` |
 | 엔진 | Godot 4.6 (2D, `config/features` = 4.6 / Forward Plus, 모바일은 `gl_compatibility`) |
@@ -686,6 +686,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | [systems/energy.md](systems/energy.md) | **행동력**: 싱글·멀티 한 판 1개, 최대 10·30분에 1개, 광고·캔 3개 +10, 레벨업 +5·업적 +10, VIP 3분에 1개·바로 충전 | 유효 (2026-12-14) |
 | [systems/play_limit.md](systems/play_limit.md) | **하루 플레이 횟수**: PC 보류 모드(스테이지·무한) 하루 판 수, 시계 조작 대책 · 12-13 모바일 판 수 기록(행동력으로 바뀜) | 일부 유효 (2026-12-14) |
 | [systems/build_size.md](systems/build_size.md) | **앱 용량 지침**: 출시 전 냥이 그림 빌드 제외(`build_excludes.py`)·큰 그림 손실 압축과 밉맵 끔(`image_budget.py`)·빌드 제외 폴더, 빌드 전 점검, 용량 측정, 앱을 켤 때 화면(iOS 엔진 로고 제거) | 유효 (2026-12-07) |
+| [systems/voice_chat.md](systems/voice_chat.md) | 서바이벌 판 음성 채팅: WebRTC 데이터 채널·ADPCM 16 kHz 코덱, 마이크 버튼·음소거·설정, 권한, 대역폭 | 유효 (2026-12-14) |
 | [systems/sound.md](systems/sound.md) | 배경음악·효과음 파일, 루프·합성 도구, 힉스필드 생성 기록 | 유효 (2026-12-06) |
 | [economy.md](economy.md) | 재화 경제 설계 (2026-07-24) | **대부분 폐기**. 골드 정산식만 유효 |
 | [new_cats_10.md](new_cats_10.md) | 신규 냥이 10종 컨셉·파츠 구성 | 게임 적용됨 |

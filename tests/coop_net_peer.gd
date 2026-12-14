@@ -110,6 +110,8 @@ func _process(delta: float) -> void:
 	if down_seat >= 0 and o.started and b.playing and o.is_host() and b.run_time >= down_at:
 		b._kill_cat(b.cats[down_seat], true)
 		down_seat = -1
+	if o.voice != null and o.voice.tone and o.started and not o.voice.mic_on and not o.out:
+		o.voice.set_mic(true)  # --voice-tone: 마이크 대신 시험음 (음성 채팅 실연결 시험, 2026-12-14)
 	var rt := int(round(b.run_time * 1000.0))
 	if rt != _last_rt and o.started:
 		_last_rt = rt
@@ -192,6 +194,8 @@ func _write(state: String) -> void:
 			"playing": b.playing, "t": snappedf(_t, 0.1), "run_time": snappedf(b.run_time, 0.1),
 			"cells": b.grid.size(), "best": b.best_height, "lava": int(b.lava_y), "downs": b.downs,
 			"out_place": b.out_place, "net_out": o.out, "my_place": _main.my_place() if not b.playing else 0, "up": up, "gone": o._gone.keys(), "cats": cats, "hist": _hist}
+	if o.voice != null:
+		d["voice"] = {"sent": o.voice.sent_frames, "got": o.voice.got_frames, "rms": o.voice.got_rms}
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))

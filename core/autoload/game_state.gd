@@ -389,6 +389,8 @@ var vol_bgm: float = 0.8
 var vol_sfx: float = 1.0
 ## 컨트롤러 진동 세기 0~3 (0 = 끄기).
 var vibration: int = 2
+## 서바이벌 판 음성 채팅을 쓴다 (끄면 듣지도 말하지도 않는다, 2026-12-14 — docs/systems/voice_chat.md).
+var voice_chat: bool = true
 ## 창 해상도 "1920x1080" ("" = project.godot 기본값 그대로).
 var resolution: String = ""
 ## 사용자가 바꾼 키 바인딩 {"<액션>#<슬롯>": physical_keycode}. 빈 값 = 기본.
@@ -1920,6 +1922,7 @@ func save_dict() -> Dictionary:
 		"vol_bgm": vol_bgm,
 		"vol_sfx": vol_sfx,
 		"vibration": vibration,
+		"voice_chat": voice_chat,
 		"resolution": resolution,
 		"keybinds": keybinds,
 		"padbinds": padbinds,
@@ -2141,6 +2144,7 @@ func load_game(path := save_path()) -> void:
 		vol_bgm = clampf(float(data.get("vol_bgm", 0.8)), 0.0, 1.0)
 		vol_sfx = clampf(float(data.get("vol_sfx", 1.0)), 0.0, 1.0)
 		vibration = clampi(int(data.get("vibration", 2)), 0, 3)
+		voice_chat = bool(data.get("voice_chat", true))
 		resolution = str(data.get("resolution", ""))
 		touch_scheme = clampi(int(data.get("touch_scheme", TOUCH_BUTTONS)),
 				TOUCH_BUTTONS, TOUCH_MAX)
