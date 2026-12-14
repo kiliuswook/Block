@@ -1178,6 +1178,11 @@ func _on_back() -> void:
 ## 판 결과창에서 단계가 오른 냥이를 뽑기와 같은 해금 팝업(_unlock_queue)·한 줄 알림으로 보인다.
 func _battle_rewards() -> void:
 	BATTLE_REWARD.roll_week()
+	# 새 주 한 등급 내리기 안내 (battle.md 4.2절) — 서버 우편함이 있으면 서버가 우편으로 알린다.
+	var drop := BATTLE_REWARD.take_drop()
+	if not drop.is_empty() and not MAIL_BOX.available():
+		var to := int(drop.get("to", 0))
+		_show_toast(tr("BATTLE_WEEK_DROP").format({"tier": tr(BATTLE_RULES.tier_key(to)), "n": to}), GOLD_COL)
 	if BATTLE_REWARD.to_mail:
 		MAIL_BOX.sync_tier()  # 지난주 등급 카드가 우편으로 생겼으면 바로 빨간 점에
 	if not MAIL_BOX.available():  # 우편함이 있으면 주간 최종 랭킹 보상은 우편으로 온다 (mail.md 3절)

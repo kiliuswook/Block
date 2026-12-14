@@ -15,6 +15,10 @@ const ATTACH_MAX := 4
 ## 쿠폰 보상 우편 — 서버 redeem_coupon() 이 이 제목·보낸 이로 보낸다(ops/coupon.sql). 화면에서는 번역 문구로 바꾼다.
 const COUPON_TITLE := "쿠폰 보상"
 const COUPON_SENDER := "쿠폰"
+## 새 주 트로피 한 등급 내리기 안내 — 서버 battle_week_drop() 이 이 제목·보낸 이로 보낸다(ops/week_drop.sql).
+## 본문 끝 "(전 → 후)" 를 읽어 번역 문구로 바꾼다(battle.md 4.2절).
+const DROP_TITLE := "새 주 트로피 조정"
+const DROP_SENDER := "트로피 등급"
 
 ## 마지막으로 받은 목록 · 상태 (idle · loading · ok · fail). 로비 버튼과 팝업이 같이 본다.
 static var mails: Array = []
@@ -233,7 +237,23 @@ static func title_of(m: Dictionary) -> String:
 		return TranslationServer.translate(key).format({"rank": int(m.get("rank", 0))})
 	if str(m.get("sender", "")) == COUPON_SENDER and str(m.get("title", "")) == COUPON_TITLE:
 		return TranslationServer.translate("MAIL_COUPON_TITLE")
+	if is_drop(m):
+		return TranslationServer.translate("MAIL_DROP_TITLE")
 	return str(m.get("title", ""))
+
+
+## 새 주 트로피 조정 우편인가.
+static func is_drop(m: Dictionary) -> bool:
+	return str(m.get("sender", "")) == DROP_SENDER and str(m.get("title", "")) == DROP_TITLE
+
+
+## 조정 우편 본문의 "(전 → 후)" → [전, 후] (못 읽으면 빈 배열).
+static func drop_values(body: String) -> Array:
+	var re := RegEx.create_from_string("\\((\\d+)\\s*→\\s*(\\d+)\\)")
+	var hit := re.search(body)
+	if hit == null:
+		return []
+	return [int(hit.get_string(1)), int(hit.get_string(2))]
 
 
 static func body_of(m: Dictionary) -> String:
@@ -242,6 +262,12 @@ static func body_of(m: Dictionary) -> String:
 	if str(m.get("kind", "")) == "rank":
 		return TranslationServer.translate("MAIL_RANK_BODY").format({"rank": int(m.get("rank", 0))})
 	var body := str(m.get("body", ""))
+	if is_drop(m):
+		var v := drop_values(body)
+		if v.size() == 2:
+			var tier: String = preload("res://mobile/battle/battle_rules.gd").tier_key(int(v[1]))
+			return TranslationServer.translate("MAIL_DROP_BODY").format({"tier": TranslationServer.translate(tier),
+					"n": int(v[1]), "from": int(v[0])})
 	if str(m.get("sender", "")) == COUPON_SENDER and body.begins_with("쿠폰 "):  # "쿠폰 <코드> 보상이에요"
 		return TranslationServer.translate("MAIL_COUPON_BODY").format({"code": body.split(" ")[1]})
 	return body
@@ -253,6 +279,8 @@ static func sender_of(m: Dictionary) -> String:
 	if str(m.get("kind", "")) == "rank":
 		return TranslationServer.translate("MAIL_SENDER_RANK")
 	var s := str(m.get("sender", ""))
+	if s == DROP_SENDER:
+		return TranslationServer.translate("MAIL_SENDER_TIER")
 	if s == COUPON_SENDER:
 		return TranslationServer.translate("MAIL_SENDER_COUPON")
 	return TranslationServer.translate("MAIL_SENDER_OPS") if s == "" or s == "운영팀" else s

@@ -67,7 +67,7 @@
 
 원더: "이번주 패키지 상품, 다음주, 다다음주 예정도 표시 · 이번주, 다음주 뽑기 캐릭터 종류 · 서바이벌 보상 카드 · 이미지를 포함해서 보기좋게".
 
-- 운영툴 `서비스` 탭. 서버 기록이 아니라 **게임 코드와 같은 계산**으로 주차별 차례를 보여 준다(앞뒤 주로 넘겨 볼 수 있음): 상점 주간 패키지(이번 주·다음 주·다다음 주, 냥이·장비, 값·덤·카드 11→40→100), 캐릭터 뽑기 냥이(이번 주·다음 주 8마리, "이번 주까지"·"새로 들어옴" 표시), 서바이벌 보상 냥이(이번 주 + 다음 두 주)와 판 순위 카드·주 끝 등급 카드·주간 순위 보상 표.
+- 운영툴 `서비스` 탭. 서버 기록이 아니라 **게임 코드와 같은 계산**으로 주차별 차례를 보여 준다(앞뒤 주로 넘겨 볼 수 있음): 상점 주간 패키지(이번 주·다음 주·다다음 주, 냥이·장비, 값·덤·카드 11→40→100), 캐릭터 뽑기 냥이(이번 주·다음 주 8마리, "이번 주까지"·"새로 들어옴" 표시), 서바이벌 보상 냥이(이번 주 + 다음 두 주)와 판 순위 카드·주 끝 등급 카드·주간 순위 보상 표, 그리고 **주가 바뀔 때 트로피 한 등급 내리기 표**(2026-12-14, 등급별 새 주 트로피 — `SVC.WEEK_DROP_TO`, [battle.md](battle.md) 4.2절).
 - 뽑기 차례는 Godot `RandomNumberGenerator`(PCG32, 씨앗 `PICKUP_SEED`)를 자바스크립트로 그대로 옮겼다. 2026-12-14 Godot 4.6.3 에서 섞은 결과와 같음을 확인.
-- **게임 쪽 표를 바꾸면 `tools/admin_web/index.html` 의 `SVC` 값도 같이 고친다**: packages.gd(CATS·GEARS·ANCHOR_WEEK·CARDS), package.md 값·덤, GameState(design_cats 순서·BATTLE_CATS·BATTLE_ANCHOR_WEEK·PICKUP_SEED·GACHA_WEEK_SIZE/STEP), battle_reward.gd(PLACE_CARDS·WEEK_CAP·TIER_CARDS·RANK_PRIZES), battle_rules.gd TIERS.
+- **게임 쪽 표를 바꾸면 `tools/admin_web/index.html` 의 `SVC` 값도 같이 고친다**: packages.gd(CATS·GEARS·ANCHOR_WEEK·CARDS), package.md 값·덤, GameState(design_cats 순서·BATTLE_CATS·BATTLE_ANCHOR_WEEK·PICKUP_SEED·GACHA_WEEK_SIZE/STEP), battle_reward.gd(PLACE_CARDS·WEEK_CAP·TIER_CARDS·RANK_PRIZES), battle_rules.gd TIERS·week_drop().
 - 그림은 `tools/admin_web/img/`(게임 그림을 webp 로 줄인 것: 냥이 t0·t3, 장비 1·4단계, 등급, 캔). gh-pages 에 올릴 때 admin/img/ 도 함께 올린다.

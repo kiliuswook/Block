@@ -787,6 +787,7 @@ revoke execute on function public.battle_rank_prize(int) from public, anon;
 grant execute on function public.claim_battle_rewards() to authenticated;
 
 -- 주 flip(일요일 15:00 UTC = 월요일 00:00 KST) 직후, 혼자 판 정산(15:05) 다음에 돈다.
+-- (2026-12-14부터 같은 cron 이 정산 뒤 트로피 한 등급 내리기도 돈다 — 맨 끝 "한 등급 내리기" 절이 이 예약을 다시 건다.)
 select cron.unschedule('cattris-battle-weekly-settle')
 	where exists (select 1 from cron.job where jobname = 'cattris-battle-weekly-settle');
 select cron.schedule('cattris-battle-weekly-settle', '6 15 * * 0',
@@ -2379,3 +2380,84 @@ revoke execute on function public.admin_disable_coupon(text) from public, anon, 
 revoke execute on function public.admin_coupon_stats(text) from public, anon, authenticated;
 revoke execute on function public.redeem_coupon(text) from public, anon;
 grant execute on function public.redeem_coupon(text) to authenticated;
+
+
+-- ---------------------------------------------------------------------------
+-- 멀티 주간 보상 뒤 트로피 한 등급 내리기 (2026-12-14, docs/systems/battle.md 4.2절). 운영 반영: ops/week_drop.sql
+-- (이 절은 위 "4인 대전 트로피"·"우편함" 절 뒤에 있어야 한다 — battle_trophies · mail 표를 쓴다.)
+-- ---------------------------------------------------------------------------
+
+alter table public.battle_trophies add column if not exists drop_week int not null default -1;
+
+create table if not exists public.battle_week_drop (
+	user_id    uuid not null references auth.users(id) on delete cascade,
+	week_id    int  not null,
+	before     int  not null,
+	after      int  not null,
+	created_at timestamptz not null default now(),
+	primary key (user_id, week_id)
+);
+alter table public.battle_week_drop enable row level security;
+-- 정책 없음 = 앱은 못 읽는다(운영툴 adm_* · SQL Editor 로만).
+
+-- 한 등급 내린 값 (battle_rules.gd week_drop 과 같은 식).
+create or replace function public.battle_week_drop_to(t int)
+returns int language sql immutable as $$
+	select case
+		when t >= 2400 then 2000
+		when t >= 2000 then 1600
+		when t >= 1600 then 1200
+		when t >= 1200 then 1000
+		else t end;
+$$;
+
+create or replace function public.battle_tier_name(t int)
+returns text language sql immutable as $$
+	select case
+		when t >= 2400 then '신'
+		when t >= 2000 then '초인'
+		when t >= 1600 then '고수'
+		when t >= 1200 then '중수'
+		else '평민' end;
+$$;
+
+-- w = 막 시작한 주(week_id()). 내린 계정 수를 돌려준다.
+create or replace function public.battle_week_drop(w int)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+	with cand as (
+		select bt.user_id, bt.trophy as before, public.battle_week_drop_to(bt.trophy) as after
+		from public.battle_trophies bt
+		where bt.drop_week < w and public.battle_week_drop_to(bt.trophy) < bt.trophy
+		for update
+	), upd as (
+		update public.battle_trophies bt set trophy = c.after, drop_week = w
+		from cand c where bt.user_id = c.user_id
+		returning bt.user_id
+	), logged as (
+		insert into public.battle_week_drop (user_id, week_id, before, after)
+		select c.user_id, w, c.before, c.after from cand c
+		on conflict (user_id, week_id) do nothing
+		returning user_id, before, after
+	)
+	insert into public.mail (user_id, title, body, sender, attach, expires_at)
+	select l.user_id, '새 주 트로피 조정',
+		format('새 주가 시작돼 트로피가 %s 시작점 %s(으)로 조정됐어요. (%s → %s)',
+			public.battle_tier_name(l.after), l.after, l.before, l.after),
+		'트로피 등급', '{}'::jsonb, now() + interval '7 days'
+	from logged l;
+	get diagnostics n = row_count;
+	return n;
+end $$;
+
+revoke execute on function public.battle_week_drop(int) from public, anon, authenticated;
+revoke execute on function public.battle_week_drop_to(int) from public, anon;
+revoke execute on function public.battle_tier_name(int) from public, anon;
+
+-- 주간 정산 cron 하나에 이어 붙인다: 정산(보상) 먼저, 그다음 내리기.
+select cron.unschedule('cattris-battle-weekly-settle')
+	where exists (select 1 from cron.job where jobname = 'cattris-battle-weekly-settle');
+select cron.schedule('cattris-battle-weekly-settle', '6 15 * * 0',
+	$$ select public.battle_settle_week(public.week_id() - 1); select public.battle_week_drop(public.week_id()); $$);
+

@@ -574,6 +574,7 @@ BATTLE_CARDS_MAXED,"Top stage, no cards",최고 단계라 카드가 없어요,"[
 BATTLE_CARDS_JOIN,Joined the crew!,합류!,[Ĵôïńéð ţĥé çřéŵ! ————————————]
 BATTLE_CARDS_STAGE,Stage {grade}!,{grade}단계 달성!,[Şţàğé {grade}! ———————————]
 BATTLE_WEEK_PRIZE,Last week's {tier} reward: {n} {name} cards,지난주 {tier} 등급 보상: {name} 카드 {n}장,[Łàşţ ŵééķ'ş {tier} řéŵàřð: {n} {name} çàřðş ——————————————————————————————————]
+BATTLE_WEEK_DROP,New week: trophies set to the {tier} starting point ({n}),새 주 시작: 트로피가 {tier} 시작점 {n}(으)로 조정됐어요,[Ńéŵ ŵééķ: ţřôþĥïéş şéţ ţô ţĥé {tier} şţàřţïńğ þôïńţ ({n}) —————————————————————————————————————————————]
 BATTLE_WEEK_PRIZE_MAXED,Last week's {tier} reward: {name} is already at top stage,지난주 {tier} 등급 보상: {name} 냥이가 최고 단계라 카드가 없어요,[Łàşţ ŵééķ'ş {tier} řéŵàřð: {name} ïş àłřéàðÿ àţ ţôþ şţàğé —————————————————————————————————————————————]
 BATTLE_RANK_PRIZE,"Last week's battle rank #{rank}: {n} {name} cards, {cans} cans",지난주 대전 랭킹 {rank}위: {name} 카드 {n}장 · 캔 {cans}개,"[Łàşţ ŵééķ'ş ƀàţţłé řàńķ #{rank}: {n} {name} çàřðş, {cans} çàńş —————————————————————————————————————————————————]"
 BATTLE_RW_BTN,Rewards,보상 정보,[Řéŵàřðş —————]
@@ -895,6 +896,8 @@ MAIL_LEFT_SOON,Expiring soon,곧 사라짐,[Éẋþïřïńğ şôôń ———
 MAIL_TIER_TITLE,Last week's {tier} tier reward,지난주 {tier} 등급 보상,[Łàşţ ŵééķ'ş {tier} ţïéř řéŵàřð ————————————————————————]
 MAIL_TIER_BODY,You finished the week at {tier}. Here are that week's reward cat cards.,{tier} 등급으로 한 주를 마쳤어요. 그 주 보상 냥이 카드예요.,[Ÿôü ƒïńïşĥéð ţĥé ŵééķ àţ {tier}. Ĥéřé àřé ţĥàţ ŵééķ'ş řéŵàřð çàţ çàřðş. ————————————————————————————————————————————————————————]
 MAIL_SENDER_TIER,Trophy tier,트로피 등급,[Ţřôþĥÿ ţïéř ————————]
+MAIL_DROP_TITLE,New week: trophies adjusted,새 주 트로피 조정,[Ńéŵ ŵééķ: ţřôþĥïéş àðĵüşţéð —————————————————————]
+MAIL_DROP_BODY,"A new week has started, so your trophies were set to the {tier} starting point ({n}). ({from} → {n})",새 주가 시작돼 트로피가 {tier} 시작점 {n}(으)로 조정됐어요. ({from} → {n}),"[Å ńéŵ ŵééķ ĥàş şţàřţéð, şô ÿôüř ţřôþĥïéş ŵéřé şéţ ţô ţĥé {tier} şţàřţïńğ þôïńţ ({n}). ({from} → {n}) ————————————————————————————————————————————————————————————————————————————————]"
 ATTEND_TITLE,Daily Check-in,출석체크,[Ðàïłÿ Çĥéçķ-ïń ———————————]
 ATTEND_OK,OK,확인,[ÔĶ]
 ATTEND_STREAK,Day {n} in a row,연속 출석 {n}일째,[Ðàÿ {n} ïń à řôŵ ————————————]

@@ -458,7 +458,7 @@ const SVC = {
     "rockstar","mummy","gardener","robot","vampire","onsen","knight","cinema_clerk","acorn_fairy","astronomer"],
   BATTLE: ["rockstar","mummy","vampire","onsen"], BATTLE_ANCHOR: 2969, BATTLE_SPLIT: 2970,
   PICKUP_SEED: 20261203, GACHA_SIZE: 8, GACHA_STEP: 4,
-  PLACE_CARDS: [2,1,0,0], WEEK_CAP: 30, TIER_CARDS: [6,12,20,30,40], TIER_MIN: [0,1200,1600,2000,2400], TIER_MIN_GAMES: 10,
+  PLACE_CARDS: [2,1,0,0], WEEK_CAP: 30, TIER_CARDS: [6,12,20,30,40], TIER_MIN: [0,1200,1600,2000,2400], TIER_MIN_GAMES: 10, WEEK_DROP_TO: [0,1000,1200,1600,2000],
   TIER_NAME: ["평민","중수","고수","초인","신"],
   RANK_PRIZES: [[1,50,20],[3,40,15],[10,30,10],[30,20,6],[50,15,3]], RANK_MIN_GAMES: 5,
 };
@@ -561,7 +561,12 @@ async function viewService(el){
     h("p",{style:"margin:0"}, `1위 ${SVC.PLACE_CARDS[0]}장 · 2위 ${SVC.PLACE_CARDS[1]}장 · 3·4위 없음 (한 주 ${SVC.WEEK_CAP}장까지)`),
     h("h3",{},`주 끝 등급 카드 (그 주 ${SVC.TIER_MIN_GAMES}판 이상)`), tiers,
     h("h3",{},`주간 순위 보상 (서버 판 ${SVC.RANK_MIN_GAMES}판 이상, 등급 카드와 따로)`),
-    h("table",{}, h("tr",{},h("th",{},"순위"),h("th",{},"카드"),h("th",{},"캔")), ...prizeRows));
+    h("table",{}, h("tr",{},h("th",{},"순위"),h("th",{},"카드"),h("th",{},"캔")), ...prizeRows),
+    h("h3",{},"주가 바뀔 때 트로피 한 등급 내리기 (보상 정산 뒤, 월 00:06)"),
+    h("table",{}, h("tr",{},h("th",{},"지난주 끝 등급"),h("th",{},"새 주 트로피")),
+      ...SVC.TIER_NAME.map((n,i)=>h("tr",{}, h("td",{}, i ? `${n} (${fmt(SVC.TIER_MIN[i])}+)` : `${n} (~${fmt(SVC.TIER_MIN[1]-1)})`),
+        h("td",{}, i ? `${SVC.TIER_NAME[i-1]} 시작점 ${fmt(SVC.WEEK_DROP_TO[i])}` : "그대로")))),
+    h("p",{class:"muted",style:"margin:6px 0 0;font-size:12px"},"지금보다 높아지지 않음 · 한 주를 쉬어도 한 번 내림(제안값) · 내린 계정에 '새 주 트로피 조정' 우편(7일) · 순위 등록은 그대로 5판 이상"));
   const rewardCard = h("div",{class:"card"}, h("h2",{},"서바이벌 보상 카드"),
     h("div",{class:"grid g2"}, heroCol, rulesCol),
     h("p",{class:"muted", style:"margin:10px 0 0"},"카드는 그 주 보상 냥이 카드입니다 · 주간 등급 카드와 순위 보상은 우편으로 갑니다."));

@@ -49,6 +49,7 @@ static func record(rank: int, delta: int) -> int:
 	if rank == 1:
 		c.set_value("battle", "wins", wins() + 1)
 	c.set_value("battle", "last", {"rank": rank, "delta": delta, "at": int(Time.get_unix_time_from_system())})
+	_mark_end(c, t)
 	_save(c)
 	return t
 
@@ -59,6 +60,7 @@ static func add(delta: int) -> int:
 	var t := maxi(trophy() + delta, 0)
 	c.set_value("battle", "trophy", t)
 	c.set_value("battle", "best", maxi(best(), t))
+	_mark_end(c, t)
 	_save(c)
 	return t
 
@@ -72,6 +74,27 @@ static func sync_server(t: int, best_v := -1, games_v := -1, wins_v := -1) -> vo
 		c.set_value("battle", "games", games_v)
 	if wins_v >= 0:
 		c.set_value("battle", "wins", wins_v)
+	_mark_end(c, maxi(t, 0))
+	_save(c)
+
+
+## 주 끝 트로피 (2026-12-14, battle.md 4.2절) — [week] end = 지금 세는 주(id)의 마지막 트로피.
+## 주가 바뀐 뒤 roll_week() 가 돌기 전에 들어온 값(서버가 이미 한 등급 내린 값 등)은 지난주 끝 값을 덮지 않게
+## id 가 이번 주일 때만 적는다. roll_week() 가 이 값으로 등급 카드와 한 등급 내리기를 정한다.
+static func _mark_end(c: ConfigFile, t: int) -> void:
+	if int(c.get_value("week", "id", -1)) == Ranks.week_id():
+		c.set_value("week", "end", t)
+
+
+## 주 끝 트로피 (없으면 지금 트로피 — 이 값을 적기 전 판으로 끝난 주).
+static func week_end() -> int:
+	return int(_cfg().get_value("week", "end", trophy()))
+
+
+## 한 등급 내리기를 기기에 적는다 (최고 기록은 그대로). 지금보다 높아지지 않는다.
+static func drop_to(t: int) -> void:
+	var c := _cfg()
+	c.set_value("battle", "trophy", mini(trophy(), maxi(t, 0)))
 	_save(c)
 
 
@@ -95,6 +118,7 @@ static func week_set(values: Dictionary, save := true) -> void:
 ## 테스트·캡처용: 저장 파일을 건드리지 않고 값만 바꿔 본다.
 static func debug_set(t: int) -> void:
 	_cfg().set_value("battle", "trophy", t)
+	_cfg().set_value("week", "end", t)  # 주 끝 값도 같이 (roll_week 가 이 값으로 등급을 본다)
 
 
 ## 테스트용: 파일에서 다시 읽는다.

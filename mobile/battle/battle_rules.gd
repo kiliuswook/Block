@@ -163,6 +163,28 @@ static func tier_image(index: int) -> String:
 	return "tier_%d.png" % (clampi(index, 0, TIERS.size() - 1) + 1)
 
 
+## 주가 바뀔 때 트로피를 한 등급 내린다 (2026-12-14 원더 승인 — 주간 보상 정산 뒤, battle.md 4.2절).
+## 신 → 초인 시작점 · 초인 → 고수 · 고수 → 중수 · 중수 → 평민 시작점(= 첫 트로피 TROPHY_START, 0 이 아니다) ·
+## 평민은 그대로. 결과가 지금보다 높아지는 일은 없다(min). 서버 battle_week_drop_to() 와 같은 식이어야 한다.
+static func tier_start(index: int) -> int:
+	return TROPHY_START if index <= 0 else int(TIERS[clampi(index, 0, TIERS.size() - 1)][1])
+
+
+static func week_drop(trophy: int) -> int:
+	var i := tier_index(trophy)
+	if i == 0:
+		return trophy
+	return mini(trophy, tier_start(i - 1))
+
+
+## 주 k 번 넘긴 뒤 (쉰 주도 한 번씩 — 제안값). 등급 수만큼 내리면 평민이라 더 돌 필요가 없다.
+static func week_drop_n(trophy: int, weeks: int) -> int:
+	var t := trophy
+	for i in clampi(weeks, 0, TIERS.size()):
+		t = week_drop(t)
+	return t
+
+
 ## 다음 등급까지 [이번 등급 시작, 다음 등급 시작] (마지막 등급은 다음이 -1).
 static func tier_span(trophy: int) -> Array:
 	var i := tier_index(trophy)

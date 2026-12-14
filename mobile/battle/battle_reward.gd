@@ -132,9 +132,11 @@ static func roll_week(week := -1) -> Dictionary:
 	if id == now:
 		return {}
 	var out := {}
+	# 지난주 끝 트로피 — 주가 바뀐 뒤 서버에서 받은(이미 한 등급 내린) 값이 아니라 그 주 마지막 값 (battle.md 4.2절).
+	var end_t := Store.week_end() if id >= 0 else Store.trophy()
 	if id >= 0 and id < now and int(Store.week_get("games", 0)) >= TIER_MIN_GAMES \
 			and int(Store.week_get("settled", -1)) < id:
-		var tier := Rules.tier_index(Store.trophy())
+		var tier := Rules.tier_index(end_t)
 		if to_mail:  # 우편함이 있으면 바로 주지 않고 우편으로 (2026-12-14 원더, docs/systems/mail.md 3절)
 			out = {"cat": GameState.battle_cat_at(id), "week": id, "tier": tier, "n": TIER_CARDS[tier],
 					"mail": true}
@@ -146,8 +148,27 @@ static func roll_week(week := -1) -> Dictionary:
 			out["week"] = id
 			out["tier"] = tier
 			Store.week_set({"settled": id, "pending": out}, false)
-	Store.week_set({"id": now, "games": 0, "cards": 0})
+	# 주 끝 등급 보상을 정한 뒤 트로피를 한 등급 내린다 (2026-12-14 원더 승인 — 쉰 주도 한 번씩, 제안값).
+	# 서버(battle_week_drop, 월 00:06 KST cron)도 같은 값으로 내리고, 로비가 서버 값을 받으면 그대로 맞춰진다.
+	if id >= 0 and id < now:
+		var to := Rules.week_drop_n(end_t, now - id)
+		var before := Store.trophy()
+		if to < before:
+			Store.drop_to(to)
+		if to < end_t:
+			Store.week_set({"drop": {"from": end_t, "to": to, "week": now}}, false)
+	Store.week_set({"id": now, "games": 0, "cards": 0, "end": Store.trophy()})
 	return out
+
+
+## 아직 알리지 않은 한 등급 내리기 {from, to, week} 를 꺼낸다(한 번만). 서버 우편함이 있는 빌드는 서버가
+## 우편으로 알리므로 로비가 꺼내 버리기만 한다.
+static func take_drop() -> Dictionary:
+	var d: Variant = Store.week_get("drop", {})
+	if not (d is Dictionary) or (d as Dictionary).is_empty():
+		return {}
+	Store.week_set({"drop": {}})
+	return d
 
 
 ## 아직 화면에 안 보인 주 끝 보상을 꺼낸다(한 번만).
