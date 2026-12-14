@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-14 3차 (원더 "행동력은 프로필 바로 옆에 표시" — 위 바 프로필 얼굴 오른쪽 236×88) · 2026-12-14 2차 (행동력 알약을 위 바에서 플레이 탭 위 줄로 — 원더 위 바 개선) · 2026-12-14 (원더 "행동력 시스템 작업" — 하루 판 수 제한을 대신한다) |
+| 최종 수정일 | 2026-12-14 4차 (원더: 위 바 행동력 알약은 **플레이 탭에서만**, 다른 탭은 골드·캔 — [lobby.md](lobby.md) 1-1절) · 2026-12-14 3차 (원더 "행동력은 프로필 바로 옆에 표시" — 위 바 프로필 얼굴 오른쪽 236×88) · 2026-12-14 2차 (행동력 알약을 위 바에서 플레이 탭 위 줄로 — 원더 위 바 개선) · 2026-12-14 (원더 "행동력 시스템 작업" — 하루 판 수 제한을 대신한다) |
 | 게임 버전 | 0.1.0 |
 | 적용 | 모바일만 (안드로이드·iOS 앱, 모바일 웹 `m/`, PC용 구글 플레이 게임즈). 스팀·PC 웹·시험 실행(`DevRun.offline()`)은 제한 없음(`Bm.plays_on()`) |
 | 코드 | `core/autoload/bm.gd` "행동력" 상수(`ENERGY_*`)·`energy()`·`energy_next_sec()`·`add_energy()`·`buy_energy()`·`vip_refill_energy()`·`use_play()`·`claim_more_plays()` · 세이브 `GameState.energy`·`energy_at` · 행동력 창 `title.gd` `_refresh_energy_pop()` · 위 줄 알약 `title_mobile.gd` `_build_energy_pill()` · 시작 버튼 배지 `multi_lobby.gd` `_draw_start_badge()`·`_draw_plays_tag()` · 레벨업 `account.gd` `sync()` · 업적 `achievements.gd` `{"energy": n}` · 결과창 `battle_result.gd` `_draw_pay()` |

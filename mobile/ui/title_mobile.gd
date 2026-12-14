@@ -658,7 +658,7 @@ func _build_user_hud() -> void:
 	if not _rail():
 		# 2026-12-14 원더 "우편, 설정이 우측상단에 있으면 좋을것 같은데. 재화 UX 영역때문에 공간이 안나오고 있어":
 		# 위 바 = [프로필 얼굴][행동력][골드/캔 작게 위아래][우편][설정] (행동력은 원더 "프로필 바로 옆에", 같은 날 2차).
-		_user_hud.stack_wallet = true
+		_user_hud.stack_wallet = false  # 2026-12-14 3차: 탭마다 행동력 또는 재화 하나만 서서 자리가 넉넉하다 — 큰 알약 한 줄
 		_user_hud.compact_card = true  # 2026-12-14 원더: 닉네임 빼고 큰 얼굴 + 경험치 원 게이지 + 레벨 배지
 
 
@@ -1114,6 +1114,14 @@ func _sync_hud() -> void:
 		return
 	if _user_hud.header != "lv_only":
 		_user_hud.header = "page" if (_achv != null and _achv.visible) or _wpn_open() else "menu"
+	# 2026-12-14 원더 "행동력과 재화가 필요한 페이지에서만 노출되도록 해줘. 플레이 페이지에서는 재화는 사라지고, 그 외에는
+	# 행동력을 가리고": 플레이 탭(위 바 메뉴)은 [얼굴][행동력], 나머지 탭·페이지는 [얼굴][골드][캔]. 바뀔 때만 다시 놓는다.
+	if not _rail() and _pager != null:
+		var on_play: bool = _pager.page == TAB_BATTLE and _user_hud.header == "menu"
+		if _user_hud.show_wallet == on_play:
+			_user_hud.show_wallet = not on_play
+		if _energy_btn != null and _energy_btn.visible != on_play:
+			_energy_btn.visible = on_play
 
 
 # --- 페이지 열기·닫기 (core 흐름을 탭 이동으로) --------------------------------------
