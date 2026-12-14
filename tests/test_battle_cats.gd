@@ -147,11 +147,11 @@ func _test_rotation() -> void:
 		var i := w - a
 		_check(GameState.battle_cat_at(w) == GameState.BATTLE_CATS[i % 4],
 				"rotation: %d 주 대전 냥이 %s" % [w, GameState.BATTLE_CATS[i % 4]])
-	# 2주 단위(2972~): 멀티 보상 냥이 = 지난 기간 신규 냥이 (첫 기간은 음메)
-	var want := {2972: "cow", 2973: "cow", 2974: "baker", 2975: "baker", 2976: "strawberry"}
+	# 2주 단위(2971~, 12/14): 첫 기간 = 그 주 구성(드라큘), 다음 기간 음메, 그 뒤 지난 기간 신규 냥이
+	var want := {2971: "vampire", 2972: "vampire", 2973: "cow", 2974: "cow", 2975: "baker", 2977: "strawberry"}
 	for w: int in want:
 		_check(GameState.battle_cat_at(w) == want[w], "rotation: %d 주 멀티 보상 냥이 %s (%s)" % [w, want[w], GameState.battle_cat_at(w)])
-	_check(GameState.battle_cat(1) == GameState.battle_cat_at(Ranks.week_id() + 1), "rotation: 다음 주")
+	_check(GameState.battle_cat(1) == GameState.battle_cat_at(Plan.shift(Ranks.week_id(), 1)), "rotation: 다음 기간")
 	var now_cat := GameState.battle_cat()
 	_check(now_cat in GameState.BATTLE_CATS or now_cat == Plan.reward_cat(Ranks.week_id()), "rotation: 이번 주 대전 냥이 " + now_cat)
 

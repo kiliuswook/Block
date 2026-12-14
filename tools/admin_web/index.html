@@ -456,11 +456,12 @@ function userPlayCard(pl, tbl){
 // ---------- 화면: 서비스 (2주 단위 캐릭터 서비스 · 신규 냥이 계획) ----------
 // 서버 기록이 아니라 게임 코드와 같은 계산으로 기간별 차례를 보여 준다 (docs/systems/service_plan.md · admin_tool.md 7절).
 // 게임 쪽 표를 바꾸면 여기 SVC 값도 같이 바꿔야 한다:
-//  · 2026-12-21(주 2972)부터 = core/scripts/service_plan.gd (START_WEEK·NEW_CATS·CARRY_*·GACHA_BASE·GACHA_SIZE/STEP·GEARS)
+//  · 2026-12-14(주 2971)부터 (첫 기간은 그 주 구성 그대로, 파이프라인은 12/28부터) = core/scripts/service_plan.gd (START_WEEK·NEW_CATS·CARRY_*·GACHA_BASE·GACHA_SIZE/STEP·GEARS)
 //  · 그 전 주 = 예전 1주 단위 (packages.gd · GameState.gacha_week_cats_at · battle_cat_at)
 //  · 보상 카드 수 = mobile/battle/battle_reward.gd, 등급 = battle_rules.gd TIERS, 패키지 값 = docs/systems/package.md
 const SVC = {
-  WEEK_ANCHOR: 313200, WEEK_LEN: 604800, START_WEEK: 2972, PERIOD_WEEKS: 2,
+  WEEK_ANCHOR: 313200, WEEK_LEN: 604800, START_WEEK: 2971, PERIOD_WEEKS: 2,
+  FIRST: {pkgCat:"cow", pkgGear:"drill", reward:"vampire", gacha:["wizard","ninja","gray","sleepy","gardener","pirate","knight","detective"]},  // 첫 기간(12/14~27) = 그 주 구성 그대로
   NEW_CATS: ["baker","strawberry","summer","rainy","postal","bee","firefighter","diver","birthday","photographer","explorer","snowman",
     "conductor","cowboy","icecream","tennis","butter_popcorn","caramel_popcorn","usher","moviegoer","carpenter","lemonade","potter","aviator",
     "cherry_pudding","barista"],
@@ -530,12 +531,14 @@ function plan(w){
     return { w, old:true, pkgCat: SVC.OLD_PKG_CATS[posmod(w-SVC.OLD_PKG_ANCHOR, 4)], pkgGear: SVC.GEARS[posmod(w-SVC.OLD_PKG_ANCHOR, 3)],
       reward: SVC.OLD_BATTLE[posmod(w-SVC.OLD_BATTLE_ANCHOR, 4)], joined: [], group: ids, gacha: [...Array(8)].map((_,i)=>ids[(st+i)%ids.length]) };
   }
-  const k = P.idx(w), N = SVC.NEW_CATS;
+  if (P.idx(w) === 0){ const F = SVC.FIRST;
+    return { w, old:false, k:0, first:true, pkgCat:F.pkgCat, pkgGear:F.pkgGear, reward:F.reward, joined:[], group:[...SVC.GACHA_BASE], gacha:[...F.gacha] }; }
+  const k = P.idx(w) - 1, N = SVC.NEW_CATS;  // 파이프라인 순번 (둘째 기간 = 0)
   const group = [...SVC.GACHA_BASE, ...SVC.CARRY_GACHA, ...(k>=1?[SVC.CARRY_REWARD]:[]), ...N.slice(0, Math.max(0, Math.min(k-1, N.length)))];
   const joined = k===1 ? [SVC.CARRY_REWARD] : (k>=2 && k-2 < N.length ? [N[k-2]] : []);
   const rest = group.filter(id=>!joined.includes(id)), gacha = [...joined], st = posmod(k*SVC.GACHA_STEP, rest.length);
   for (let i=0; gacha.length < SVC.GACHA_SIZE && i < rest.length; i++) gacha.push(rest[(st+i)%rest.length]);
-  return { w, old:false, k, pkgCat: k < N.length ? N[k] : "", pkgGear: SVC.GEARS[posmod(SVC.GEAR_FIRST + k, 3)],
+  return { w, old:false, k: k+1, j:k, pkgCat: k < N.length ? N[k] : "", pkgGear: SVC.GEARS[posmod(SVC.GEAR_FIRST + k, 3)],
     reward: k===0 ? SVC.CARRY_REWARD : N[posmod(k-1, N.length)], joined, group, gacha };
 }
 const catImg = (id, t=0)=>h("img",{src:`img/cat_${id}_${t}.webp`, alt:SVC_NAME[id]||id, loading:"lazy", onerror:e=>{e.target.style.visibility="hidden";}});
@@ -553,7 +556,7 @@ async function viewService(el){
       h("li",{}, h("b",{},"뽑기 캐릭터 그룹 관리"), ` — 뽑기 냥이는 그룹 안에서 주기적으로 로테이션 (한 기간 ${SVC.GACHA_SIZE}마리, 2주마다 ${SVC.GACHA_STEP}마리 교체 · 제안값)`),
       h("li",{}, h("b",{},"신규 캐릭터 파이프라인 (2주마다 1마리)")," — ",
         h("span",{class:"stage s1"},"① 패키지 판매 2주"), " → ", h("span",{class:"stage s2"},"② 멀티 보상 카드 2주"), " → ", h("span",{class:"stage s3"},"③ 뽑기 그룹 합류"))),
-    h("p",{class:"muted",style:"margin:6px 0 0;font-size:12px"},"제안값(원더 미확정): 신규 순서 = 2순위 26종 번호순 · 전환 때 음메는 첫 기간 보상 카드, 나머지 패키지·보상 냥이 7종은 뽑기 그룹으로 · 장비 패키지 갈고리→드릴→수류탄 2주마다 · 새로 들어온 냥이는 첫 기간 뽑기에 꼭 나옴."));
+    h("p",{class:"muted",style:"margin:6px 0 0;font-size:12px"},"제안값(원더 미확정): 신규 순서 = 2순위 26종 번호순 · 첫 기간(12/14~27)은 음메 패키지·드라큘 보상·예전 뽑기 그대로 · 12/28 전환 때 음메는 보상 카드, 나머지 패키지·보상 냥이 7종은 뽑기 그룹으로 · 장비 패키지 갈고리→드릴→수류탄 2주마다 · 새로 들어온 냥이는 첫 기간 뽑기에 꼭 나옴."));
 
   // 2) 파이프라인 타임라인 (지금 기간부터 10칸)
   const cols = [...Array(10)].map((_,i)=>plan(P.shift(nowW, i)));
@@ -563,14 +566,14 @@ async function viewService(el){
       h("tr",{}, h("th",{},""), ...cols.map(c=>h("th",{class: c.w===nowW?"cur":""}, h("div",{}, c.w===nowW ? "지금" : (c.old ? "1주" : `${c.k+1}기`)), h("div",{class:"muted",style:"font-weight:400"}, shortRange(c.w))))),
       h("tr",{}, h("td",{class:"rh"}, h("span",{class:"stage s1"},"① 패키지")), ...cols.map(c=>h("td",{class:c.w===nowW?"cur":""}, cell(c.pkgCat, 3, SVC.NEW_CATS.includes(c.pkgCat) ? "신규" : "")))),
       h("tr",{}, h("td",{class:"rh"}, h("span",{class:"stage s2"},"② 멀티 보상")), ...cols.map(c=>h("td",{class:c.w===nowW?"cur":""}, cell(c.reward, 0)))),
-      h("tr",{}, h("td",{class:"rh"}, h("span",{class:"stage s3"},"③ 뽑기 합류")), ...cols.map(c=>h("td",{class:c.w===nowW?"cur":""}, c.joined.length ? cell(c.joined[0],0) : (c.k===0 ? h("div",{class:"tl-cell muted",style:"font-size:11px"},"전환: 7종 합류") : cell("",0))))),
+      h("tr",{}, h("td",{class:"rh"}, h("span",{class:"stage s3"},"③ 뽑기 합류")), ...cols.map(c=>h("td",{class:c.w===nowW?"cur":""}, c.joined.length ? cell(c.joined[0],0) : (c.j===0 ? h("div",{class:"tl-cell muted",style:"font-size:11px"},"전환: 7종 합류") : cell("",0))))),
       h("tr",{}, h("td",{class:"rh"}, "뽑기 그룹"), ...cols.map(c=>h("td",{class:"muted"+(c.w===nowW?" cur":""), style:"text-align:center"}, `${c.group.length}종`))),
       h("tr",{}, h("td",{class:"rh"}, "장비 패키지"), ...cols.map(c=>h("td",{class:c.w===nowW?"cur":""}, h("div",{class:"tl-cell"}, h("img",{src:`img/gear_${c.pkgGear}_4.webp`,alt:""}), h("div",{class:"nm"}, GEAR_NAME[c.pkgGear]||c.pkgGear))))))),
-    h("p",{class:"muted",style:"margin:8px 0 0;font-size:12px"},"표는 옆으로 밀어 볼 수 있습니다. 12/20까지는 예전 1주 단위입니다."));
+    h("p",{class:"muted",style:"margin:8px 0 0;font-size:12px"},"표는 옆으로 밀어 볼 수 있습니다. 첫 기간(12/14~12/27)은 그 주 구성을 2주로 늘린 것이고, 신규 냥이 흐름은 12/28부터입니다."));
 
   // 3) 기간 상세 (앞뒤로 넘김)
   const navRow = h("div",{class:"row", style:"justify-content:space-between;margin-bottom:10px"},
-    h("b",{}, `${label(w0)} 기간 · ${weekRange(w0)}${p0.old ? " (예전 1주 단위)" : ` · ${p0.k+1}기`}`),
+    h("b",{}, `${label(w0)} 기간 · ${weekRange(w0)}${p0.old ? " (예전 1주 단위)" : ` · ${p0.k+1}기${p0.first ? " (그 주 구성 그대로)" : ""}`}`),
     h("div",{class:"row"},
       h("button",{class:"b", onclick:()=>{svcOff--; render();}},"◀ 앞 기간"),
       svcOff ? h("button",{class:"b", onclick:()=>{svcOff=0; render();}},"지금 기간") : null,
@@ -594,12 +597,12 @@ async function viewService(el){
     h("details",{style:"margin-top:10px"}, h("summary",{}, `다음 기간 뽑기 냥이 미리 보기 (${shortRange(p1.w)})`), h("div",{style:"margin-top:8px"}, gGrid(p1, plan(P.shift(w0,2))))));
 
   // 4) 신규 냥이 계획 목록
-  const st = (id)=>{ const i = SVC.NEW_CATS.indexOf(id), k = P.idx(nowW);
+  const st = (id)=>{ const i = SVC.NEW_CATS.indexOf(id), k = P.idx(nowW) - 1;
     if (k < i) return ["예정","tag"]; if (k===i) return ["패키지 판매 중","tag ok"]; if (k===i+1) return ["멀티 보상 중","tag ok"]; return ["뽑기 그룹","tag"]; };
   const list = h("div",{class:"card"}, h("h2",{},"신규 냥이 계획 (2순위 26종)", h("span",{class:"muted",style:"font-weight:400;margin-left:8px;font-size:12px"},"순서 = core/scripts/service_plan.gd NEW_CATS")),
     h("div",{class:"tl-wrap"}, h("table",{},
       h("tr",{}, ...["순서","냥이","① 패키지","② 멀티 보상","③ 뽑기 합류","지금","앱 그림"].map(x=>h("th",{},x))),
-      ...SVC.NEW_CATS.map((id,i)=>{ const pw = P.shift(SVC.START_WEEK, i), [s,c] = st(id), inb = SVC.IN_BUILD.includes(id);
+      ...SVC.NEW_CATS.map((id,i)=>{ const pw = P.shift(SVC.START_WEEK, i+1), [s,c] = st(id), inb = SVC.IN_BUILD.includes(id);
         const soon = !inb && (P.start(pw) - Date.now()/1000) < 28*86400;
         return h("tr",{}, h("td",{}, i+1), h("td",{}, h("div",{class:"row"}, h("span",{class:"thumb"}, catImg(id,0)), h("b",{}, cname(id)))),
           h("td",{}, shortRange(pw)), h("td",{}, shortRange(P.shift(pw,1))), h("td",{}, weekRange(P.shift(pw,2)).split(" ~ ")[0]+"부터"),

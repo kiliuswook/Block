@@ -11,18 +11,24 @@ extends RefCounted
 
 const WEEK_ANCHOR := 313200  # 월요일 1970-01-05 00:00 KST (Ranks.WEEK_ANCHOR 와 같다)
 const WEEK_LEN := 604800
-## 이 주부터 2주 단위 (2026-12-21 월요일). 그 전 주는 예전 1주 단위 그대로.
-const START_WEEK := 2972
+## 이 주부터 2주 단위 (2026-12-14 월요일 — 원더 "월요일부터 바뀐걸로 치고 적용"). 그 전 주는 예전 1주 단위.
+const START_WEEK := 2971
 const PERIOD_WEEKS := 2
 
-## 신규 냥이 차례 — 2순위 26종, 번호 순서(제안값). k번째 기간(0부터)에 NEW_CATS[k] 가 패키지,
-## k+1 기간에 멀티 보상 카드, k+2 기간부터 뽑기 그룹. 그림이 빌드에 있어야 하므로 패키지 기간 전에
+## 첫 기간(12/14~12/27, k=0)은 그 주에 이미 나와 있던 구성(음메 패키지·드라큘 보상·예전 뽑기 8마리)을 2주로 늘린 것이다.
+## 파이프라인은 둘째 기간(12/28~, k=1)부터: j = k-1 번째로 NEW_CATS[j] 가 패키지, 다음 기간 멀티 보상, 그다음부터 뽑기.
+const FIRST_PKG_CAT := "cow"
+const FIRST_PKG_GEAR := "drill"
+const FIRST_REWARD := "vampire"
+const FIRST_GACHA: Array[String] = ["wizard", "ninja", "gray", "sleepy", "gardener", "pirate", "knight", "detective"]
+## 신규 냥이 차례 — 2순위 26종, 번호 순서(제안값). 파이프라인 j번째 기간(0부터)에 NEW_CATS[j] 가 패키지,
+## j+1 기간에 멀티 보상 카드, j+2 기간부터 뽑기 그룹. 그림이 빌드에 있어야 하므로 패키지 기간 전에
 ## CustomCat.LATER_CHARS 에서 빼고 tools/build_excludes.py 를 다시 돌린다(build_size.md 3절).
 const NEW_CATS: Array[String] = ["baker", "strawberry", "summer", "rainy", "postal", "bee", "firefighter",
 		"diver", "birthday", "photographer", "explorer", "snowman", "conductor", "cowboy", "icecream", "tennis",
 		"butter_popcorn", "caramel_popcorn", "usher", "moviegoer", "carpenter", "lemonade", "potter", "aviator",
 		"cherry_pudding", "barista"]
-## 전환 정리: 12/14 주 패키지였던 음메는 흐름대로 첫 기간 멀티 보상 → 다음 기간 뽑기.
+## 전환 정리: 첫 기간 패키지였던 음메는 흐름대로 첫 기간 멀티 보상 → 다음 기간 뽑기.
 const CARRY_REWARD := "cow"
 ## 전환 정리: 남은 패키지 냥이 3종 + 예전 대전 보상 냥이 4종은 첫 기간부터 뽑기 그룹.
 const CARRY_GACHA: Array[String] = ["space", "mushroom", "astronomer", "rockstar", "mummy", "vampire", "onsen"]
@@ -87,22 +93,30 @@ static func length(week: int) -> int:
 	return end_unix(week) - start_unix(week)
 
 
-## 2주 기간 순번 (START_WEEK 기간 = 0). 전환 전이면 -1.
+## 2주 기간 순번 (START_WEEK 기간 = 0). 전환 전이면 -1.  파이프라인 순번은 _j() = index - 1.
 static func index(week: int) -> int:
 	if not on(week):
 		return -1
 	return (period_of(week) - START_WEEK) / PERIOD_WEEKS
 
 
+static func _j(week: int) -> int:
+	return index(week) - 1
+
+
 static func package_cat(week: int) -> String:
-	var k := index(week)
+	if index(week) == 0:
+		return FIRST_PKG_CAT
+	var k := _j(week)
 	if k < 0:
 		return ""
 	return NEW_CATS[k] if k < NEW_CATS.size() else ""
 
 
 static func reward_cat(week: int) -> String:
-	var k := index(week)
+	if index(week) == 0:
+		return FIRST_REWARD
+	var k := _j(week)
 	if k < 0:
 		return ""
 	if k == 0:
@@ -113,14 +127,19 @@ static func reward_cat(week: int) -> String:
 
 
 static func package_gear(week: int) -> String:
-	var k := index(week)
+	if index(week) == 0:
+		return FIRST_PKG_GEAR
+	var k := _j(week)
 	return GEARS[posmod(GEAR_FIRST + maxi(k, 0), GEARS.size())]
 
 
 ## 그 기간 뽑기 그룹 (차례 순서).
 static func gacha_group(week: int) -> Array[String]:
-	var k := index(week)
+	var k := _j(week)
 	var out: Array[String] = []
+	if index(week) == 0:
+		out.append_array(GACHA_BASE)  # 첫 기간: 예전 뽑기 16종 그대로
+		return out
 	if k < 0:
 		return out
 	out.append_array(GACHA_BASE)
@@ -134,7 +153,7 @@ static func gacha_group(week: int) -> Array[String]:
 
 ## 그 기간에 뽑기 그룹에 막 들어온 냥이 — 첫 기간에는 꼭 뽑기에 나온다.
 static func joined(week: int) -> Array[String]:
-	var k := index(week)
+	var k := _j(week)
 	var out: Array[String] = []
 	if k == 1:
 		out.append(CARRY_REWARD)
@@ -145,8 +164,11 @@ static func joined(week: int) -> Array[String]:
 
 ## 그 기간 캐릭터 뽑기에 나오는 냥이 GACHA_SIZE 마리 — 막 들어온 냥이 + 나머지 그룹을 창처럼 민 차례.
 static func gacha_cats(week: int) -> Array[String]:
-	var k := index(week)
+	var k := _j(week)
 	var out: Array[String] = []
+	if index(week) == 0:
+		out.append_array(FIRST_GACHA)
+		return out
 	if k < 0:
 		return out
 	out.append_array(joined(week))
@@ -166,9 +188,18 @@ static func gacha_cats(week: int) -> Array[String]:
 
 ## 계획에 든 냥이의 그 기간 처지 ("" = 계획 밖 냥이, 또는 전환 전).
 static func status(id: String, week: int) -> String:
-	var k := index(week)
-	if k < 0:
+	if index(week) < 0:
 		return ""
+	if index(week) == 0:  # 첫 기간: 예전 구성 그대로
+		if id in NEW_CATS:
+			return STATUS_HIDDEN
+		# 예전 규칙 그대로: 패키지 냥이 4종은 패키지 전용, 대전 보상 냥이 4종은 보상 전용(뽑기에서 빠짐)
+		if id in ["space", "cow", "mushroom", "astronomer"]:
+			return STATUS_PACKAGE
+		if id in ["rockstar", "mummy", "vampire", "onsen"]:
+			return STATUS_REWARD
+		return STATUS_GACHA if id in GACHA_BASE else ""
+	var k := _j(week)
 	var i := NEW_CATS.find(id)
 	if i >= 0:
 		if k < i:
