@@ -166,9 +166,30 @@ func _tag_box() -> StyleBoxFlat:
 	return _tag_sb
 
 
-func _draw_held_weapon(half: float) -> void:
-	if mine:
-		super(half)  # 무기는 내 냥이만 든다 (동료는 1단계에서 스킬을 쓰지 않는다)
+## 다른 유저·AI 냥이가 든 장비 (2026-12-14 원더 "대기실, 플레이 등에서 다른 유저의 장비 아이템도 모습에 보이도록")
+## — 판 설정의 "gear"(Weapons.gear_code)를 coop_board.setup_team 이 넣는다. 내 냥이는 판의 무기 그대로.
+var gear_id := ""
+var gear_lv := 0
+
+
+func _held_id() -> String:
+	return super() if mine else gear_id
+
+
+func _held_lv() -> int:
+	return super() if mine else gear_lv
+
+
+## 쏜 뒤 치켜들기 — 판의 무기 그림(wfx)은 누가 쐈든 한 목록이라 시작점이 이 냥이 곁인 것만 본다.
+func _held_kick() -> float:
+	var kick := 0.0
+	if board == null:
+		return kick
+	for e: Array in board.wfx:
+		var age := float(e[3])
+		if age >= 0.0 and age < HELD_KICK and (e[1] as Vector2).distance_to(position) < SIZE * 2.0:
+			kick = maxf(kick, 1.0 - age / HELD_KICK)
+	return kick
 
 
 # --- AI 동료 (2026-12-11 실력 단계 — docs/systems/coop_ai.md) ------------------------

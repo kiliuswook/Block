@@ -846,29 +846,54 @@ static func paint_cat(ci: CanvasItem, center: Vector2, s: float, look := 0.0,
 const HELD_SIZE := 1.5  # 몸 크기 대비 — 2026-12-10 원더 "장착했을 때 조금 더 크게, 약간 과장돼도 좋아" (예전 0.82)
 const HELD_KICK := 0.28  # 쏜 뒤 치켜드는 시간 (초)
 func _draw_held_weapon(half: float) -> void:
-	if board == null or board.held_weapon == "":
+	var id := _held_id()
+	if id == "":
 		return
-	var tex: Texture2D = Weapons.icon_tex(board.held_weapon, board.weapon_lv)  # 단계마다 모습이 다르다 (2026-12-10)
-	if tex == null:
-		return
-	var f := float(facing) if facing != 0 else 1.0
+	paint_held(self, Vector2.ZERO, half, id, _held_lv(), float(facing) if facing != 0 else 1.0, _held_kick())
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## 든 무기 그림 · 단계 · 쏜 뒤 치켜드는 정도 — 내 냥이는 판의 무기. 다른 유저 냥이는 coop_cat.gd 가 바꾼다
+## (2026-12-14 원더 "다른 유저의 장비 아이템도 모습에 보이도록").
+func _held_id() -> String:
+	return "" if board == null else board.held_weapon
+
+
+func _held_lv() -> int:
+	return 0 if board == null else board.weapon_lv
+
+
+func _held_kick() -> float:
 	var kick := 0.0
+	if board == null:
+		return kick
 	for e: Array in board.wfx:
 		var age := float(e[3])
 		if age >= 0.0 and age < HELD_KICK:
 			kick = maxf(kick, 1.0 - age / HELD_KICK)
-	var sz := SIZE * HELD_SIZE * (1.0 + 0.18 * kick)  # 쏠 때 한 번 더 부푼다
+	return kick
+
+
+## 냥이(가운데 center, 몸 반 폭 half)가 무기를 든 모습 — 판 위 냥이와 대기룸·결과창 얼굴이 같은 자세로 든다.
+## lv = 장비 단계(1~4, 단계마다 그림이 다르다), f = 바라보는 쪽(±1), kick = 쏜 뒤 치켜들기(0~1).
+## base = 부른 쪽이 걸어 둔 변환(카드 배율 등), k = 몸 크기 대비 무기 크기(작은 UI 는 줄여 쓴다).
+## 그린 뒤 변환을 되돌리지 않는다 — 부른 쪽이 draw_set_transform(_matrix) 로 돌려놓는다.
+static func paint_held(ci: CanvasItem, center: Vector2, half: float, id: String, lv: int, f := 1.0,
+		kick := 0.0, base := Transform2D.IDENTITY, k := HELD_SIZE) -> void:
+	var tex: Texture2D = Weapons.icon_tex(id, lv)  # 단계마다 모습이 다르다 (2026-12-10)
+	if tex == null:
+		return
+	var sz := half * 2.0 * k * (1.0 + 0.18 * kick)  # 쏠 때 한 번 더 부푼다
 	var at := Vector2(f * half * 1.05, half * 0.02)  # 커진 만큼 몸 앞으로 내밀어 얼굴을 덜 가린다
 	var rot := -0.35 * f
-	if board.held_weapon in ["paw", "nade"]:
+	if id in ["paw", "nade"]:
 		rot += 0.9 * f * kick  # 휘두르기·던지기
 		at.x += f * half * 0.25 * kick
-	elif board.held_weapon == "drill":
+	elif id == "drill":
 		at.x += f * half * 0.2 * kick + sin(kick * 60.0) * 2.0 * kick  # 앞으로 밀며 떤다
 	else:
 		rot -= 0.9 * f * kick  # 총기: 총구를 위로
 		at.y -= half * 0.35 * kick
-	draw_set_transform(at, rot, Vector2(-1.0 if f < 0.0 else 1.0, 1.0))
-	draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	ci.draw_set_transform_matrix(base * Transform2D(rot, Vector2(-1.0 if f < 0.0 else 1.0, 1.0), 0.0, center + at))
+	ci.draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false)
 

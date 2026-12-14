@@ -11,6 +11,7 @@ const CoopServer := preload("res://mobile/coop/coop_server.gd")
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const CoopLedger := preload("res://mobile/coop/coop_ledger.gd")
 const BattleServer := preload("res://mobile/battle/battle_server.gd")
+const Weapons := preload("res://core/scripts/weapons.gd")
 
 const POLL_STEP := 1.0  # 방 물어보기 간격 — 서버는 6초 소식이 없으면 방에서 뺀다
 const POLL_FAILS := 3  # 이만큼 거듭 실패하면 failed
@@ -23,7 +24,7 @@ signal failed()
 var room_id := ""
 var state := ""  # "" = 들어가는 중 · open · count · play
 var seat := -1  # 방 안 내 자리
-var members: Array = []  # [{seat, id, name, cat, trophy, in_game}] 자리 순
+var members: Array = []  # [{seat, id, name, cat, gear, trophy, in_game}] 자리 순 (gear 는 예전 서버면 없다)
 var fill_left := -1.0  # open: AI 로 채울 때까지 남은 초
 var start_left := -1.0  # count: 시작까지 남은 초
 var bots := {}  # count: {자리: AI 판 설정 한 줄} — 빈자리에 서는 AI
@@ -60,7 +61,7 @@ func leave() -> void:
 func _enter_call() -> Dictionary:
 	if fake != null:
 		return fake.call("enter")
-	return await CoopServer.room_enter(GameState.nickname, GameState.selected_cat)
+	return await CoopServer.room_enter(GameState.nickname, GameState.selected_cat, Weapons.my_gear())
 
 
 func _poll_call() -> Dictionary:
@@ -140,13 +141,15 @@ func _bots(v: Dictionary) -> Dictionary:
 	var ai: Array = Array(v.get("ai", []))
 	if ai.is_empty() or v.get("seed") == null:
 		return {}
-	var info := {"seed": int(v.seed), "ai": ai, "ids": [], "names": [], "cats": [], "trophies": [], "seat": 0}
+	var info := {"seed": int(v.seed), "ai": ai, "ids": [], "names": [], "cats": [], "gears": [], "trophies": [],
+			"seat": 0}
 	for m: Dictionary in members:
 		if int(m.get("seat", -1)) == seat:
 			info.seat = (info.ids as Array).size()
 		(info.ids as Array).append(str(m.get("id", "")))
 		(info.names as Array).append(str(m.get("name", "")))
 		(info.cats as Array).append(str(m.get("cat", "")))
+		(info.gears as Array).append(str(m.get("gear", "")) if m.get("gear") != null else "")
 		(info.trophies as Array).append(int(m.get("trophy", 1000)))
 	var ps: Array = CoopRules.online_setup(info).players
 	var free: Array = []

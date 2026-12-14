@@ -62,8 +62,10 @@ static func poll() -> Dictionary:
 
 
 ## 방에 들어가기 · 판을 마치고 돌아오기 → 방 모양({"room", "state", "members", …}) · 실패면 {}.
-static func room_enter(nick: String, cat: String) -> Dictionary:
-	return _dict(await _call("coop_room_enter", {"p_name": nick, "p_cat": cat, "p_ver": CoopRules.PROTO}))
+## gear = 든 장비 한 줄(Weapons.gear_code, 2026-12-14 — 다른 유저에게 보인다. ops/coop_gear.sql).
+static func room_enter(nick: String, cat: String, gear := "") -> Dictionary:
+	return _dict(await _call("coop_room_enter", {"p_name": nick, "p_cat": cat, "p_ver": CoopRules.PROTO,
+			"p_gear": gear}))
 
 
 ## 방 모양 · 방에서 빠졌으면 {"gone": true} · 실패면 {}. 판 중에는 "아직 있다" 알림을 겸한다.

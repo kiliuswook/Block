@@ -5,6 +5,7 @@ extends "res://tests/mobile_shots.gd"
 
 const MATCHING := preload("res://mobile/battle/matching_overlay.gd")
 const C := "res://mobile/coop/coop_main.tscn"
+const CoopRulesT := preload("res://mobile/coop/coop_rules.gd")
 
 var _fails := 0
 
@@ -29,8 +30,8 @@ func _ready() -> void:
 	super()
 	
 
-static func _m(seat: int, name: String, cat: String, tr: int, in_game := false) -> Dictionary:
-	return {"seat": seat, "id": "u%d" % seat, "name": name, "cat": cat, "trophy": tr, "in_game": in_game}
+static func _m(seat: int, name: String, cat: String, tr: int, in_game := false, gear := "") -> Dictionary:
+	return {"seat": seat, "id": "u%d" % seat, "name": name, "cat": cat, "gear": gear, "trophy": tr, "in_game": in_game}
 
 
 func _view(state: String, members: Array, extra := {}) -> Dictionary:
@@ -68,16 +69,28 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _run_all() -> void:
-	var two := [_me(), _m(2, "Mango", "baker", 1240)]
+	# 내 장비 (2026-12-14 다른 유저 장비 모습) — 저장은 건드리지 않고 메모리에만
+	GameState.weapon_copies["claw"] = 51  # 1 + 10 + 40 = 3단계
+	GameState.weapon_levels["claw"] = 3
+	GameState.weapon_equipped = "claw"
+	var two := [_me(), _m(2, "Mango", "baker", 1240, false, "yarn:3")]
 	await _shot(T, "room_open", func(i: Node) -> void:
 		_open(i, [_view("open", two)]))
 	await _shot(T, "room_count_bots", func(i: Node) -> void:
 		_open(i, [_view("count", two, {"start_in": 3.6, "seed": 4242, "ai": [1150, 1210]})]))
 	await _shot(T, "room_count_full", func(i: Node) -> void:
-		_open(i, [_view("count", [_me(), _m(1, "Mango", "baker", 1240), _m(2, "Kiwi", "pirate", 990),
-				_m(3, "Toto", "space", 1320)], {"start_in": 4.2})]))
+		_open(i, [_view("count", [_me(), _m(1, "Mango", "baker", 1240, false, "yarn:3"),
+				_m(2, "Kiwi", "pirate", 990, false, "drill:4"), _m(3, "Toto", "space", 1320, false, "")],
+				{"start_in": 4.2})]))
 	await _shot(T, "room_wait_game", func(i: Node) -> void:
 		_open(i, [_view("play", [_me(), _m(1, "Mango", "baker", 1240, true), _m(3, "Toto", "space", 1320, true)])]))
+	# 판 위 — 다른 유저(Mango)·AI 냥이도 장비를 든다 (2026-12-14). 3·2·1 뒤 몇 초.
+	Engine.set_meta("coop_setup", {"seed": 4242, "players": [
+			{"nick": GameState.nickname, "cat": GameState.selected_cat, "ai": false, "me": true, "gear": "claw:3"},
+			{"nick": "Mango", "cat": "baker", "ai": false, "me": false, "gear": "yarn:4"},
+			{"nick": "AI 1", "cat": "pirate", "ai": true, "me": false, "gear": "drill:2"},
+			{"nick": "AI 2", "cat": "space", "ai": true, "me": false}]})
+	await _shot(C, "room_ingame", Callable(), 300)
 	# 결과창 — [대기룸으로 (n)]
 	await _shot(C, "room_result", func(i: Node) -> void:
 		await get_tree().process_frame
@@ -106,10 +119,10 @@ func _flow() -> void:
 	var inst: Node = (load(T) as PackedScene).instantiate()
 	get_tree().root.add_child(inst)
 	await get_tree().process_frame
-	var two := [_me(), _m(2, "Mango", "baker", 1240)]
+	var two := [_me(), _m(2, "Mango", "baker", 1240, false, "yarn:3")]
 	var game := {"match": "m-1", "seed": 4242, "seat": 0, "ids": ["u0", "u2"],
 			"names": [GameState.nickname, "Mango"], "cats": [GameState.selected_cat, "baker"],
-			"trophies": [1180, 1240], "ai": [1150, 1210]}
+			"gears": ["", "yarn:3"], "trophies": [1180, 1240], "ai": [1150, 1210]}
 	var o: Node = _open(inst, [_view("open", two), _view("count", two, {"start_in": 1.0, "seed": 4242, "ai": [1150, 1210]}),
 			_view("play", [_m(0, "", "", 1180, true), _m(2, "Mango", "baker", 1240, true)], {"game": game})])
 	var got := {}
@@ -121,6 +134,7 @@ func _flow() -> void:
 	_check(o.room.state == "count" and o.room.bots.size() == 2 and o.room.bots.has(1) and o.room.bots.has(3),
 			"count — 빈자리 1·3 에 AI")
 	var bot_nick := str(o.room.bots.get(1, {}).get("nick", ""))
+	var bot_gear := str(o.room.bots.get(1, {}).get("gear", ""))
 	await get_tree().create_timer(1.1).timeout
 	_check(not got.is_empty() and str(got.get("room", "")) == "room-1", "판 시작 → matched 에 방 id")
 	var ps: Array = got.get("players", [])
@@ -128,6 +142,16 @@ func _flow() -> void:
 	_check(ps.size() == 4 and ais.size() == 2, "판 = 사람 2 + AI 2")
 	_check(ais.size() > 0 and str(ais[0].nick) == bot_nick, "대기룸에 보인 AI 이름 = 판의 AI 이름 (%s)" % bot_nick)
 	_check(o._done >= 0.0, "대기 화면이 '모두 모였어요'")
+	# 장비 (2026-12-14): 다른 유저 = 서버가 준 값, 나 = 지금 장비, AI = 대기룸에 보인 것과 같은 값
+	var mango: Dictionary = ps[1] if ps.size() > 1 else {}
+	_check(str(mango.get("gear", "")) == "yarn:3", "판 설정: Mango 장비 yarn:3")
+	_check(str(ps[0].get("gear", "")) == "claw:3" if ps.size() > 0 else false, "판 설정: 내 장비 claw:3")
+	_check(bot_gear != "" and ais.size() > 0 and str(ais[0].gear) == bot_gear,
+			"AI 장비: 대기룸 = 판 (%s)" % bot_gear)
+	var old := CoopRulesT.online_setup({"seed": 4242, "seat": 0, "ids": ["u0", "u2"], "names": ["", "Mango"],
+			"cats": ["cream", "baker"], "trophies": [1000, 1000], "ai": [1000, 1000]})
+	_check(str(old.players[1].gear) == "" and (old.players[1] as Dictionary).has("gear"),
+			"예전 서버(gears 없음) → 다른 유저 맨손")
 	inst.queue_free()
 	await get_tree().process_frame
 	# 나가기 → 서버 leave

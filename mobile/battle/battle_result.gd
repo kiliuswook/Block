@@ -10,6 +10,8 @@ extends Control
 ## 시각은 아래 FX_* 상수(초). class_name 없음 — preload.
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
+const Weapons := preload("res://core/scripts/weapons.gd")
+const HELD_UI := 0.85  # 결과 줄 얼굴(62 px) 옆 장비 — 몸 크기 대비, 이름 글자 앞에서 멈춘다
 const Rules := preload("res://mobile/battle/battle_rules.gd")
 const Reward := preload("res://mobile/battle/battle_reward.gd")
 
@@ -51,6 +53,7 @@ class Row extends RefCounted:
 	var alive := false
 	var rank := 0
 	var floors := 0
+	var gear := ""  # 든 장비 Weapons.gear_code (2026-12-14) — 대전 줄(board_feed)에는 없다 → 맨손
 
 
 var rows: Array = []  # Feed(또는 Row) 순위 순
@@ -202,8 +205,11 @@ static func _smooth(k: float) -> float:
 
 ## 카드 좌표계(base)에서 pivot 을 가운데로 sc 배 — 끝나면 _base() 로 돌린다.
 func _push(base: Transform2D, pivot: Vector2, sc: float, off := Vector2.ZERO) -> void:
-	draw_set_transform_matrix(base * Transform2D(0.0, Vector2(sc, sc), 0.0, pivot + off)
-			* Transform2D(0.0, Vector2.ONE, 0.0, -pivot))
+	_pushed = base * Transform2D(0.0, Vector2(sc, sc), 0.0, pivot + off) * Transform2D(0.0, Vector2.ONE, 0.0, -pivot)
+	draw_set_transform_matrix(_pushed)
+
+
+var _pushed := Transform2D.IDENTITY  # 마지막 _push 변환 — 줄 안에서 잠깐 다른 변환을 쓰고 돌아올 때
 
 
 ## 한 번만 내는 효과음들 — 시각이 지나면 낸다(건너뛰기 중엔 소리 없이 지난 것으로).
@@ -351,6 +357,11 @@ func _draw_row(f: RefCounted, r: Rect2, i: int) -> void:
 	draw_circle(fc, 54.0, UiKit.INK)
 	draw_circle(fc, 50.0, Color("959595"))
 	Player.paint_cat(self, fc + Vector2(0.0, 8.0), 62.0, 0.0, f.alive or rk == 1, false, _skin(f))
+	# 든 장비 (2026-12-14 원더 "다른 유저의 장비 아이템도 모습에 보이도록") — 판 위 냥이와 같은 자세, 이름 앞까지만
+	var g: Array = Weapons.parse_gear(f.get("gear"))
+	if g[0] != "":
+		Player.paint_held(self, fc + Vector2(0.0, 8.0), 31.0, g[0], g[1], 1.0, 0.0, _pushed, HELD_UI)
+		draw_set_transform_matrix(_pushed)
 	var nx := fc.x + 72.0
 	if f.is_ai:
 		UiKit.pill(self, "AI", Vector2(r.end.x - 230.0, r.position.y + 18.0), 34.0, 22,

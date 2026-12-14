@@ -8,6 +8,8 @@ const UiKit := preload("res://core/scripts/ui_kit.gd")
 const Rules := preload("res://mobile/battle/battle_rules.gd")
 const MATCHMAKER := preload("res://mobile/battle/matchmaker.gd")
 const ROOM := preload("res://mobile/coop/coop_room.gd")  # 서바이벌 대기룸 (2026-12-13, coop.md 6.6절)
+const Weapons := preload("res://core/scripts/weapons.gd")
+const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const SCENE := "res://mobile/battle/battle_main.tscn"
 
 signal closed()
@@ -146,6 +148,7 @@ func _room_slots() -> void:
 			var me: bool = s == room.seat
 			slots[s] = {"id": str(m.get("id", "")), "nick": GameState.nickname if me else str(m.get("name", "")),
 					"cat": GameState.selected_cat if me else str(m.get("cat", "cream")),
+					"gear": Weapons.my_gear() if me else str(m.get("gear", "")) if m.get("gear") != null else "",
 					"trophy": int(m.get("trophy", 0)), "ai": false, "me": me, "in_game": bool(m.get("in_game", false))}
 		elif room.bots.has(s):
 			slots[s] = room.bots[s]
@@ -211,6 +214,7 @@ func _draw() -> void:
 					r.position.x + 10.0, true)
 			continue
 		Player.paint_cat(self, fc + Vector2(0.0, 10.0), 100.0, 0.0, true, false, _skin(p))
+		_paint_gear(p, i, fc + Vector2(0.0, 10.0), Transform2D(0.0, Vector2(s, s), 0.0, c.position))
 		var nick := str(p.get("nick", ""))
 		UiKit.center_text(self, nick, r.position.y + 230.0, sw - 30.0, 32, UiKit.TEXT, r.position.x + 15.0, true)
 		var tr_n := int(p.get("trophy", 0))
@@ -234,6 +238,24 @@ func _draw() -> void:
 			UiKit.pill(self, tr("BATTLE_ME"), r.position + Vector2(16.0, 16.0), 38.0, 24, UiKit.TEXT,
 					UiKit.YELLOW, true, 12.0)
 	draw_set_transform(Vector2.ZERO)
+
+
+## 자리 냥이가 든 장비 (2026-12-14 원더 "대기실, 플레이 등에서 다른 유저의 장비 아이템도 모습에 보이도록") —
+## 판 위 냥이와 같은 자세(Player.paint_held), 단계 그림 그대로. 대기룸 = 서버 members[].gear · AI = 판 씨앗으로 정한 값.
+## 값이 없으면 나는 지금 장비, AI 는 이름으로 정한 값(coop_board 와 같은 key), 다른 사람은 맨손.
+const HELD_UI := 1.1  # 몸 크기 대비 — 판(1.5)보다 줄여 자리 카드 안에 들게
+func _paint_gear(p: Dictionary, seat: int, at: Vector2, base: Transform2D) -> void:
+	var gear: Variant = p.get("gear")
+	if gear == null:
+		if bool(p.get("me", false)):
+			gear = Weapons.my_gear()
+		elif bool(p.get("ai", false)) and coop:
+			gear = CoopRules.bot_gear("%s/%d" % [str(p.get("nick", "")), seat], int(p.get("trophy", 1000)))
+	var g: Array = Weapons.parse_gear(gear)
+	if g[0] == "":
+		return
+	Player.paint_held(self, at, 50.0, g[0], g[1], 1.0, 0.0, base, HELD_UI)
+	draw_set_transform_matrix(base)
 
 
 func _skin(p: Dictionary) -> Dictionary:

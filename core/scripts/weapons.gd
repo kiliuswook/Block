@@ -189,3 +189,52 @@ static func effect_text(id: String, lv: int) -> String:
 			var key: String = ["WPN_FX_NADE", "WPN_FX_NADE_ROUND", "WPN_FX_NADE_DIA"][stat(id, "round", lv)]
 			return TranslationServer.translate(key) % [n, n]
 	return ""
+
+
+# --- 다른 유저에게 보이는 장비 (2026-12-14 원더 "대기실, 플레이 등에서 다른 유저의 장비 아이템도 모습에 보이도록") ---
+## 대기룸·판 정보에 실려 가는 한 줄 "<id>:<단계>" ("" = 맨손). 서버 coop_room_members.gear · battle_matches.gears.
+## 모르는 id·깨진 값은 맨손으로 읽는다 — 장비를 안 보내는 예전 앱·새 장비를 모르는 앱도 깨지지 않는다.
+static func gear_code(id: String, lv: int) -> String:
+	if id == "" or not (id in IDS) or lv <= 0:
+		return ""
+	return "%s:%d" % [id, clampi(lv, 1, LV_MAX)]
+
+
+## 내 장비 한 줄 — 판에 들고 나가는 무기와 같다(GameState.equipped_weapon()).
+static func my_gear() -> String:
+	var id: String = GameState.equipped_weapon()
+	return gear_code(id, GameState.weapon_level(id)) if id != "" else ""
+
+
+## "<id>:<단계>" → [id, 단계]. 맨손이면 ["", 0].
+static func parse_gear(code: Variant) -> Array:
+	var s := str(code) if code != null else ""
+	var at := s.find(":")
+	var id := s if at < 0 else s.substr(0, at)
+	if id == "" or not (id in IDS):
+		return ["", 0]
+	var lv := 1 if at < 0 else clampi(s.substr(at + 1).to_int(), 1, LV_MAX)
+	return [id, lv]
+
+
+## AI(봇) 냥이 장비 (원더가 정하지 않음 — 작업자 제안): 모두 장비 하나를 든다. 종류는 무작위, 단계는 트로피가
+## 높을수록 높게(1000 미만 1~2 · 1600 이상이면 3~4 가 잦다). 판 씨앗 rng 로 뽑아 모든 기기가 같은 모습을 본다.
+## 봇은 스킬을 쓰지 않는다 — 들고만 있다(coop.md 6.7절).
+const BOT_LV_WEIGHTS := [[0, [6, 3, 1, 0]], [1000, [4, 4, 2, 0]], [1300, [2, 4, 3, 1]], [1600, [1, 3, 4, 2]]]
+static func bot_gear(rng: RandomNumberGenerator, trophy: int) -> String:
+	var id: String = IDS[rng.randi_range(0, IDS.size() - 1)]
+	var w: Array = BOT_LV_WEIGHTS[0][1]
+	for row: Array in BOT_LV_WEIGHTS:
+		if trophy >= int(row[0]):
+			w = row[1]
+	var total := 0
+	for x in w:
+		total += int(x)
+	var pick := rng.randi_range(1, total)
+	var lv := 1
+	for i in w.size():
+		pick -= int(w[i])
+		if pick <= 0:
+			lv = i + 1
+			break
+	return gear_code(id, lv)

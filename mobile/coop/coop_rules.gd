@@ -43,6 +43,7 @@ const SAVE_PATH := "user://coop.cfg"
 ## 기본 [+30, +10, −10, −25] + 보정, AI 동료 몫 절반, 평민 감점 절반. 서버 coop_delta() 와 같아야 한다
 ## (server/supabase/ops/multi_rank.sql — 1단계 동료는 모두 AI 라 서버는 opp = 내 트로피 AI 셋으로 계산).
 const BattleRules := preload("res://mobile/battle/battle_rules.gd")
+const Weapons := preload("res://core/scripts/weapons.gd")
 
 
 ## 협동 한 판 트로피 증감 (mine = 판 전 트로피, place = 판 순위 1~4, opp = 동료들의 [트로피, AI인가]).
@@ -99,15 +100,16 @@ static func offline_setup(seed_value := -1) -> Dictionary:
 	else:
 		rng.randomize()
 	var players: Array = [{"nick": GameState.nickname, "cat": GameState.selected_cat,
-			"ai": false, "me": true}]
+			"ai": false, "me": true, "gear": Weapons.my_gear()}]
 	var pool: Array = []
 	for c: Dictionary in GameState.design_cats():
 		if str(c.id) != GameState.selected_cat:
 			pool.append(str(c.id))
 	for i in range(1, PLAYERS):
 		var cat := "cream" if pool.is_empty() else str(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-		players.append({"nick": TranslationServer.translate("BATTLE_AI_NICK").format(
-				{"n": rng.randi_range(10, 99)}), "cat": cat, "ai": true, "me": false})
+		var nick := TranslationServer.translate("BATTLE_AI_NICK").format({"n": rng.randi_range(10, 99)})
+		players.append({"nick": nick, "cat": cat, "ai": true, "me": false,
+				"gear": bot_gear("%s/%d" % [nick, i], 1000)})
 	return {"seed": seed_value if seed_value >= 0 else rng.randi_range(1, 1 << 30), "players": players}
 
 
@@ -129,6 +131,7 @@ static func online_setup(info: Dictionary) -> Dictionary:
 	var ids: Array = Array(info.get("ids", []))
 	var names: Array = Array(info.get("names", []))
 	var cats: Array = Array(info.get("cats", []))
+	var gears: Array = Array(info.get("gears", [])) if info.get("gears") is Array else []  # 예전 서버·앱 = 없음 → 맨손
 	var trs: Array = Array(info.get("trophies", []))
 	var sd := int(info.get("seed", 1))
 	var players: Array = []
@@ -143,7 +146,8 @@ static func online_setup(info: Dictionary) -> Dictionary:
 		var nick := str(names[s]) if s < names.size() else ""
 		if s == seat:
 			nick = GameState.nickname
-		players.append({"id": str(ids[s]), "nick": nick, "cat": c,
+		var gear := Weapons.my_gear() if s == seat else str(gears[s] if s < gears.size() and gears[s] != null else "")
+		players.append({"id": str(ids[s]), "nick": nick, "cat": c, "gear": gear,
 				"trophy": int(trs[s]) if s < trs.size() else 1000, "ai": false, "me": s == seat})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sd * 7919 + 23
@@ -156,9 +160,18 @@ static func online_setup(info: Dictionary) -> Dictionary:
 		var c := "cream" if pool.is_empty() else str(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
 		var t := int(ai_t[k - ids.size()]) if k - ids.size() < ai_t.size() else 1000
 		players.append({"id": "ai%d" % k, "nick": TranslationServer.translate("BATTLE_AI_NICK").format(
-				{"n": rng.randi_range(10, 99)}), "cat": c, "trophy": t, "ai": true, "me": false})
+				{"n": rng.randi_range(10, 99)}), "cat": c, "trophy": t, "ai": true, "me": false,
+				"gear": bot_gear("%d/%d" % [sd, k], t)})  # 이름·냥이 rng 를 건드리지 않게 따로 뽑는다
 	return {"seed": sd, "players": players,
 			"net": {"match": str(info.get("match", "")), "seat": seat, "ids": ids}}
+
+
+## AI 장비 (2026-12-14, Weapons.bot_gear) — 판 rng 와 따로 key 로 씨앗을 만든다. 예전 앱과 같은 판에서도 AI 이름·
+## 냥이 뽑기 순서가 그대로이고, 같은 key 면 모든 기기가 같은 장비를 본다.
+static func bot_gear(key: String, trophy: int) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	return Weapons.bot_gear(rng, trophy)
 
 
 # --- AI 실력 (2026-12-11 원더 "골드까지 왔는데 너무 쉽다 · 초반엔 AI 가 점수 밸런스를 잡아 줘야") — docs/systems/coop_ai.md ---

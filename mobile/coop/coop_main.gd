@@ -580,6 +580,7 @@ func result_rows(my := -1) -> Array:
 		r.nick = str(c.get("nick"))
 		r.is_me = c == board.me
 		r.cat = GameState.selected_cat if r.is_me else str(p.get("cat", ""))
+		r.gear = Weapons.gear_code(str(c.call("_held_id")), int(c.call("_held_lv")))  # 판에서 든 장비 그대로
 		r.is_ai = bool(c.get("ai"))
 		r.alive = c.alive
 		r.floors = int(peaks[i]) if i < peaks.size() else 0

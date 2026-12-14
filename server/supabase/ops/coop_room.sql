@@ -8,6 +8,7 @@
 -- 판 중인 사람은 3초마다 coop_room_poll 로 "아직 있다"를 알린다. 소식 없이 6초(방) · 30초(판 중)면 방에서 뺀다.
 -- 시간은 clock_timestamp() — 한 거래 안에서도 흐른다. 같은 내용이 schema.sql 맨 끝 "서바이벌 대기룸" 절에 있다.
 -- 예전 줄(coop_queue, coop_match.sql)은 옛 앱을 위해 그대로 둔다.
+-- 2026-12-14: 장비(gear)는 ops/coop_gear.sql 이 덧붙인다 — 이 파일을 다시 돌리면 그 파일도 이어서 돌릴 것.
 
 create table if not exists public.coop_rooms (
 	id         uuid primary key default gen_random_uuid(),

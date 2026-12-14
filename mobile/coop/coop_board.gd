@@ -95,6 +95,13 @@ func setup_team(players: Array) -> void:
 		c.set("mine", i == my_seat)
 		c.set("ai", bool(p.get("ai", false)))
 		c.skin_override = str(p.get("cat", "")) if i != my_seat else ""
+		# 든 장비 (2026-12-14) — 판 설정의 "gear". AI 인데 없으면(예전 설정·시험) 이름으로 정한다(Weapons.bot_gear).
+		var gear: Variant = p.get("gear")
+		if gear == null and bool(p.get("ai", false)):
+			gear = CoopRules.bot_gear("%s/%d" % [str(p.get("nick", "")), i], int(p.get("trophy", 1000)))
+		var g: Array = Weapons.parse_gear(gear)
+		c.set("gear_id", g[0])
+		c.set("gear_lv", g[1])
 		cats.append(c)
 
 
