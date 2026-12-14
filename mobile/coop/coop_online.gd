@@ -484,6 +484,8 @@ func _host_weapon(seat: int, c: Player, e: Dictionary) -> void:
 		var tg: Vector2 = c.get("hook_target")
 		reply["hk"] = [tg.x, tg.y, float(c.get("hook_wait")), int(c.get("hook_wall"))]
 		c.set("hook_on", false)  # 끌려가는 몸은 그 사람 기기에서 움직인다
+	if ok and b.weapon_id == "spring":
+		reply["sp"] = c.velocity.y  # 튀어 오르는 몸도 그 사람 기기에서 움직인다
 	b.weapon_id = keep[0]
 	b.weapon_lv = keep[1]
 	b.weapon_cd = keep[2]
@@ -701,6 +703,8 @@ func _on_weapon_reply(e: Dictionary) -> void:
 	b.weapon_chain_t = float(e.get("ct", 0.0))
 	b.weapon_uses += 1
 	GameState.haptic(0.5, 0.12)
+	if e.has("sp") and b.me != null:
+		b.me.spring_launch(float(e.sp))
 	if e.has("hk") and b.me != null:
 		var hk: Array = e.hk
 		b.me.hook_start(Vector2(float(hk[0]), float(hk[1])), float(hk[2]), int(hk[3]) if hk.size() > 3 else 0)

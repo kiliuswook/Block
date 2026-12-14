@@ -11,6 +11,7 @@ const OUT_DIR := "E:/WonderWheel/Games/CatTris/dev/shared/assets/ui/clips"
 const CROP := Vector2(520.0, 390.0)  # 냥이 둘레 (뷰포트 px, 4:3)
 const FRAME := Vector2i(320, 240)  # 띠 한 칸
 const LEVEL := 2  # 녹화할 단계 — 1단계는 한 발뿐이라 동작이 잘 안 보인다
+const SPRING_ZOOM := 1.45  # 스프링 발판: 바닥과 튀어 오른 꼭대기가 한 칸에 다 들어오게 넓게 찍는다
 const LEAD := 4  # 쏘기 전 칸 수
 
 var _fail := 0
@@ -61,10 +62,12 @@ func _record(id: String) -> void:
 	var frames: Array[Image] = []
 	var step := 1.0 / Weapons.CLIP_FPS
 	var fired := false
+	# 스프링 발판은 튀어 오르는 높이가 보이게 화면을 출발 자리에 묶는다 (냥이를 따라가면 제자리처럼 보인다)
+	var anchor: Variant = b.player.position + Vector2(0.0, -1.6 * b.CELL) if id == "spring" else null
 	for k in Weapons.CLIP_FRAMES:
 		if k == LEAD:
 			fired = b.weapon_fire(0)
-		frames.append(_grab(b))
+		frames.append(_grab(b, anchor))
 		await _secs(step)
 	_check(fired, "%s: skill fired" % id)
 	var rows := ceili(Weapons.CLIP_FRAMES / float(Weapons.CLIP_COLS))
@@ -105,17 +108,21 @@ func _stage(b: EscapeBoard, id: String) -> int:
 			for y in range(fl - 3, fl):
 				for x in range(6, 9):
 					b.grid[Vector2i(x, y)] = "J" if (x + y) % 2 == 0 else "S"
+		"spring":  # 뚫린 하늘 — 가운데에서 높이 튀어 오른다 (벽 없음)
+			pass
 	if b.mode == b.Mode.ENDLESS:
 		b.lava_y = (b.rows + 6) * b.CELL
 	return fl
 
 
 ## 냥이 둘레를 잘라 한 칸 크기로 줄인다 (냥이가 칸의 아래쪽 65% 자리에 오게).
-func _grab(b: EscapeBoard) -> Image:
+func _grab(b: EscapeBoard, anchor: Variant = null) -> Image:
 	var img := get_viewport().get_texture().get_image()
 	var k := img.get_width() / get_viewport().get_visible_rect().size.x  # 창 px / 뷰포트 px
 	var at := b.player.get_global_transform_with_canvas().origin * k
-	var crop := CROP * k
+	if anchor != null:
+		at = (b.get_global_transform_with_canvas() * (anchor as Vector2)) * k
+	var crop := CROP * k * (SPRING_ZOOM if anchor != null else 1.0)
 	var vs := Vector2(img.get_size())
 	var o := (at - Vector2(crop.x * 0.5, crop.y * 0.65)).clamp(Vector2.ZERO, vs - crop)
 	var r := img.get_region(Rect2i(Vector2i(o), Vector2i(crop)))

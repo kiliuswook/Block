@@ -330,6 +330,24 @@ func _fever_motion(delta: float) -> void:
 			board.COLS * board.CELL - SIZE / 2.0)
 
 
+## 스프링 발판 (escape_board._weapon_spring) — 위로 vy(음수) 로 튀어 오른다. 갈고리·벽 붙기·풍선은 끊고,
+## 이단 점프·벽 점프를 다시 채운다(튀어 오른 꼭대기에서 이어 갈 수 있게).
+func spring_launch(vy: float) -> void:
+	hook_on = false
+	hook_wall = 0
+	hook_hold = 0.0
+	floating = false
+	dash_timer = 0.0
+	knockback_timer = 0.0
+	velocity.y = vy
+	on_floor = false
+	coyote_timer = 0.0
+	jump_buffer = 0.0
+	wall_jumps_left = 1
+	_reset_air_moves()
+	squash_timer = 0.0
+
+
 ## 갈고리가 쏘였다 — wait 초 뒤(줄이 닿으면) target 으로 끌려간다 (escape_board._weapon_hook).
 func hook_start(target: Vector2, wait: float, wall := 0) -> void:
 	hook_on = true
@@ -905,6 +923,9 @@ static func paint_held(ci: CanvasItem, center: Vector2, half: float, id: String,
 	if id in ["paw", "nade"]:
 		rot += 0.9 * f * kick  # 휘두르기·던지기
 		at.x += f * half * 0.25 * kick
+	elif id == "spring":
+		rot = -0.12 * f  # 발판은 세워 든다 — 쓰면 아래로 눌린다
+		at.y += half * 0.3 * kick
 	elif id == "drill":
 		at.x += f * half * 0.2 * kick + sin(kick * 60.0) * 2.0 * kick  # 앞으로 밀며 떤다
 	else:

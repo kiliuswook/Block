@@ -4797,12 +4797,16 @@ func weapon_fire(side := 0) -> bool:
 		"nade":
 			_weapon_nade(o, f, lv)
 			Sfx.play("jump", 0.8)
+		"spring":
+			_weapon_spring(o, lv)
+			Sfx.play("jump", 0.75)
+			shake(2.0)
 	weapon_uses += 1
-	if weapon_id == "hook":
+	if Weapons.chains(weapon_id):
 		if weapon_chain > 0:
 			weapon_chain -= 1  # 이어 쓴 몫
 		else:
-			weapon_chain = Weapons.stat("hook", "charges", lv) - 1
+			weapon_chain = Weapons.stat(weapon_id, "charges", lv) - 1
 		if weapon_chain > 0:
 			weapon_chain_t = Weapons.HOOK_CHAIN  # 쿨타임 없이 한 번 더
 		else:
@@ -4986,6 +4990,17 @@ func _hook_trace(o: Vector2, dir: Vector2, reach: float) -> Array:
 	return []
 
 
+## 스프링 발판 (2026-12-14 원더): 발밑에 발판을 깔고 height 칸 높이로 튀어 오른다 — 바닥에서도 공중에서도.
+## 발판은 그림뿐(밟을 수 있는 칸이 아니다). 튀어 오른 뒤 이단 점프·벽 점프가 다시 찬다.
+func _weapon_spring(o: Vector2, lv: int) -> void:
+	var h := float(Weapons.stat("spring", "height", lv)) * CELL
+	player.spring_launch(-sqrt(2.0 * Player.GRAVITY * h))
+	var feet := Vector2(o.x, o.y + Player.SIZE * 0.5)
+	wfx.append([6, feet, feet + Vector2(0.0, -h), 0.0])
+	land_dust(feet, 0.5)
+	rings.append([feet, 0.0, CELL * 1.2, Color(1.0, 0.75, 0.7)])
+
+
 ## 드릴: 옆(side)이나 아래로 cells 칸 안의 블록을 차례로 뚫는다. 뚫을 것이 없으면 거짓.
 func _weapon_drill(o: Vector2, side: int, lv: int) -> bool:
 	var dir := Vector2(float(side), 0.0) if side != 0 else Vector2(0.0, 1.0)
@@ -5142,6 +5157,22 @@ func _weapon_defuse(c: Vector2i) -> void:
 	_bomb_rec()
 
 
+## 스프링 발판 그림: 발판이 확 펴졌다가(0.12초) 눌린 채 남고, 끝에 옅어진다. 위로 짧은 속도선 셋.
+func _draw_spring_fx(feet: Vector2, age: float) -> void:
+	var life := Weapons.SPRING_PAD_TIME
+	var k := clampf(age / life, 0.0, 1.0)
+	var fade := 1.0 if k < 0.7 else 1.0 - (k - 0.7) / 0.3
+	var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - age / 0.12)
+	var tex := Weapons.icon_tex("spring", weapon_lv if held_weapon == "spring" else 1)
+	var s := CELL * 1.25 * pop
+	if tex != null:
+		draw_texture_rect(tex, Rect2(feet + Vector2(-s * 0.5, -s * 0.35), Vector2(s, s)), false, Color(1, 1, 1, fade))
+	for i in 3:
+		var x := feet.x + (float(i) - 1.0) * CELL * 0.35
+		var y0 := feet.y - CELL * (0.6 + k * 1.6)
+		draw_line(Vector2(x, y0), Vector2(x, y0 - CELL * 0.5), Color(1.0, 1.0, 1.0, 0.7 * fade), 4.0)
+
+
 ## 그림 하나가 사는 시간.
 func wfx_life(e: Array) -> float:
 	var code := int(e[0])
@@ -5154,6 +5185,8 @@ func wfx_life(e: Array) -> float:
 		return dist / (CELL / Weapons.DRILL_GAP) + WFX_HOLD
 	if code == 5:
 		return nade_time(e)
+	if code == 6:
+		return Weapons.SPRING_PAD_TIME
 	return (e[1] as Vector2).distance_to(e[2]) / Weapons.SHOT_SPEED + WFX_HOLD
 
 
@@ -5174,6 +5207,9 @@ func _draw_weapon_fx() -> void:
 			continue
 		if code == 5:
 			_draw_nade_fx(a, b, age, nade_time(e))
+			continue
+		if code == 6:
+			_draw_spring_fx(a, age)
 			continue
 		if age < 0.0:
 			continue  # 연사: 아직 안 나간 발

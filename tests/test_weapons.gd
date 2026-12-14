@@ -44,7 +44,7 @@ func _test_tables() -> void:
 		grows = grows and Weapons.stat("paw", "reach", lv) > Weapons.stat("paw", "reach", lv - 1) 				and Weapons.stat("paw", "arc", lv) > Weapons.stat("paw", "arc", lv - 1)
 	_check(grows, "paw: reach and arc grow every level")
 	# 원더 추가 3종 (2026-12-09): 갈고리 사거리·연속 2회 · 드릴 칸 수 · 수류탄 범위·폭탄
-	_check(Weapons.IDS.size() == 6 and Weapons.stat("hook", "range", 4) > Weapons.stat("hook", "range", 1)
+	_check(Weapons.IDS.size() == 7 and Weapons.stat("hook", "range", 4) > Weapons.stat("hook", "range", 1)
 			and Weapons.stat("hook", "charges", 1) == 1 and Weapons.stat("hook", "charges", 4) == 2, "hook: range grows, up to 2 in a row")
 	_check(Weapons.stat("drill", "cells", 4) > Weapons.stat("drill", "cells", 1), "drill: more cells")
 	_check(Weapons.stat("nade", "size", 1) == 3 and Weapons.stat("nade", "size", 4) > 3
@@ -276,6 +276,33 @@ func _test_new(mode: int, tag: String, r: int) -> void:
 	_check(board.weapon_cd == 0.0 and board.weapon_chain == 1, tag + ": hook Lv4 can go again")
 	_phys(0.5)
 	_check(board.weapon_fire() and board.weapon_cd > 9.0, tag + ": second hook, then cooldown")
+	# 스프링 발판 (2026-12-14): Lv1 = 4칸 높이로 튀어 오른다 — 바닥에서도 공중에서도, 블록은 그대로
+	_new_board(mode, "spring", 1)
+	board.playing = true
+	board.grid[Vector2i(3, r - 6)] = "I"
+	board.grid[Vector2i(4, r - 6)] = "I"
+	_cat_at(Vector2i(6, r), 1)
+	var ys: float = player.position.y
+	var n0: int = board.grid.size()
+	_check(board.weapon_fire(), tag + ": spring fires on the floor")
+	_check(board.weapon_cd > 9.0, tag + ": spring Lv1 = one use then cooldown")
+	var top: float = ys
+	for i in int(0.6 / DT):
+		board._weapon_step(DT)
+		player._physics_process(DT)
+		top = minf(top, player.position.y)
+	var rise: float = (ys - top) / EscapeBoard.CELL
+	_check(rise > 3.5 and rise < 4.6, tag + ": spring Lv1 rises about 4 tiles (%.2f)" % rise)
+	_check(board.grid.size() == n0, tag + ": spring breaks nothing")
+	_new_board(mode, "spring", 3)
+	board.playing = true
+	_cat_at(Vector2i(6, r - 3), 1)
+	player.on_floor = false
+	player.velocity.y = 600.0  # 떨어지는 중
+	_check(board.weapon_fire() and player.velocity.y < -1000.0, tag + ": spring works in mid-air (Lv3)")
+	_check(board.weapon_cd == 0.0 and board.weapon_chain == 1, tag + ": spring Lv3 can go again")
+	_phys(0.3)
+	_check(board.weapon_fire() and board.weapon_cd > 9.0, tag + ": second spring, then cooldown")
 	# 드릴 Lv2: 서서 쓰면 아래로 3칸, 옆으로 누르며 쓰면 옆으로
 	_new_board(mode, "drill", 2)
 	_cat_at(Vector2i(4, r - 4), 1)

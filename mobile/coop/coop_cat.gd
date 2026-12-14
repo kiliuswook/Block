@@ -527,12 +527,28 @@ func _weapon_plan(col: int, band: Vector2i, feet_row: int, s: float) -> Variant:
 		match gear_id:
 			"hook", "drill", "nade":
 				return int(_ax) if _ax != 0.0 else toward
+			"spring":
+				if _sky_clear(col, band):
+					return 0  # 튀어 올라 벽을 넘는다
 	# 4) 용암이 발밑까지 — 위로
+	if gear_id == "spring" and _sky_clear(col, band):
+		var lava_row2 := int(floor(board.lava_y / cell))
+		if lava_row2 - feet_row <= W_LAVA:
+			return 0
 	if gear_id == "hook":
 		var lava_row := int(floor(board.lava_y / cell))
 		if lava_row - feet_row <= W_LAVA:
 			return toward
 	return null
+
+
+## 스프링 발판을 써도 되나 — 머리 위 SPRING_SKY 줄에 쌓인 블록도, 떨어지는 블록도 없다.
+const SPRING_SKY := 3
+func _sky_clear(col: int, band: Vector2i) -> bool:
+	for y in range(band.x - SPRING_SKY, band.x):
+		if board.grid.has(Vector2i(col, y)):
+			return false
+	return _danger_at(col, band) >= W_DANGER * 2.0
 
 
 ## 몸 곁(가로 2칸 · 몸 위 3줄~발 아래 1줄)의 앉은 폭탄·가시 칸 — 가장 가까운 하나. 알아챈 것만(_sees).
