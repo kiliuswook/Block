@@ -63,6 +63,9 @@ const P_TROPHY_H := 0.0
 const P_MODE_H := 720.0
 const P_HERO := 360.0
 const P_START_H := 126.0
+const P_REWARD_W := 170.0  # 서바이벌 카드 아래 줄 [보상] 버튼
+const P_REWARD_H := 56.0
+const P_FOOT_UP := 44.0  # 아래 줄 기준선을 시작 버튼 위로 띄우는 거리 (버튼 테 + 틈)
 const P_CAT_H := 165.0
 const P_SOLO_H := 150.0
 const P_RANK_W := 170.0  # 위 줄 [순위]
@@ -129,8 +132,6 @@ func _ready() -> void:
 		Sfx.play("click")
 		reward_pressed.emit("multi"))
 	reward_btn.draw.connect(func() -> void:
-		if _hero_on():
-			return  # 시안 배치: 보상 줄 위 투명 버튼
 		var d := reward_btn.size.y * 0.66
 		var dy := 4.0 if reward_btn.is_pressed() else 0.0
 		UiKit.draw_tex(reward_btn, "gift.png", Rect2(Vector2(16.0, (reward_btn.size.y - d) / 2.0 - 4.0 + dy),
@@ -329,14 +330,14 @@ func _place() -> void:
 			_shift_label(start_btns[i], _badge_w(_scale()) + 22.0 * _scale() if Bm.plays_on() else 0.0)
 		var ix := m.position.x + 18.0 if BATTLE_ON else m.end.x - 18.0 - ICON
 		_put(info_btns[i], Rect2(ix, m.position.y + 18.0, ICON, ICON), 0)
-	if hero:  # [보상] = 카드 아래 보상 줄 위의 투명 버튼
+	if hero:  # [보상] = 카드 아래 줄 오른쪽의 노란 선물 버튼 (2026-12-14 원더 "서바이벌 보상정보 버튼이 사라졌어" — 12-13 시안 2차에서 글자 위 투명 버튼이 돼 안 보였다)
 		var m := mode_rect(0)
-		var foot := Rect2(m.position.x + m.size.x * 0.45, m.end.y - P_START_H - 26.0 - 64.0, m.size.x * 0.55 - 20.0, 56.0)
-		_put(reward_btn, foot, 0)
-		reward_btn.text = ""
-		reward_btn.flat = true
-		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-			reward_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		var bw := P_REWARD_W * _scale()
+		var bh := P_REWARD_H * _scale()
+		var cy := _hero_foot_y(m) - 10.0
+		_put(reward_btn, Rect2(m.end.x - 30.0 - bw, cy - bh / 2.0, bw, bh), 0)
+		reward_btn.text = "     " + tr("CHAR_REWARD")
+		reward_btn.add_theme_font_size_override("font_size", UiKit.fs(int(24 * _scale())))
 	var s := solo_rect()
 	var by := s.position.y + (s.size.y - SOLO_BTN.y) / 2.0
 	_put(solo_btn, Rect2(Vector2(s.end.x - 24.0 - SOLO_BTN.x, by), SOLO_BTN), 36)
@@ -483,10 +484,15 @@ func _draw_mode_hero(m: Rect2) -> void:
 	UiKit.text(self, tr("COOP_TITLE"), Vector2(cx, ty + 5.0), 60, UiKit.WHITE, true, 1, w - ICON * 2.0)
 	UiKit.text(self, tr("COOP_TITLE"), Vector2(cx, ty), 60, P_TITLE, true, 1, w - ICON * 2.0)
 	UiKit.draw_tex(self, "coop_hero.png", Rect2(cx - P_HERO / 2.0, ty + 18.0, P_HERO, P_HERO))
-	var y := m.end.y - P_START_H - 20.0 - 22.0
+	var y := _hero_foot_y(m)
 	UiKit.text(self, tr("COOP_LOBBY_BEST").format({"n": CoopRules.best()}), Vector2(m.position.x + 30.0, y), 24,
-			UiKit.MUTED, true, 0, w * 0.42)
-	UiKit.text(self, tr("MULTI_HERO_REWARD"), Vector2(m.end.x - 30.0, y), 24, UiKit.MUTED, true, 2, w * 0.56)
+			UiKit.MUTED, true, 0, w - P_REWARD_W - 40.0)
+	# 오른쪽은 노란 [보상] 버튼(reward_btn) — 누르면 보상 정보 팝업
+
+
+## 서바이벌 큰 카드 아래 줄(최고 기록 · [보상] 버튼)의 글자 기준선.
+func _hero_foot_y(m: Rect2) -> float:
+	return m.end.y - P_START_H - 20.0 - P_FOOT_UP
 
 
 ## 판 그림으로 바뀌지 않는 맨 둥근 상자.
