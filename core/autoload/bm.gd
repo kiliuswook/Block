@@ -26,7 +26,7 @@ const MORE_PLAYS := "more_plays"  # 하루 플레이 횟수를 다 썼을 때 �
 const FREE_GACHA_N := 10
 const FREE_GEAR_N := 1
 ## 자리별 하루 상한 (0 = 없음). VIP도 같다 — 골드 2배만 VIP는 상한 없이 매 판 자동(vip_gold2x).
-## MORE_PLAYS 는 여기서 세지 않는다 — 모드마다 하루 PLAY_ADS_PER_DAY 번(play_counts).
+## MORE_PLAYS 는 여기서 세지 않는다 — 횟수 제한 없음(2026-12-13 원더, play_counts 에 충전 수만 센다).
 const AD_CAPS := {GOLD2X: 8, FREE_GACHA: 1, FREE_GEAR: 1, DAILY_CAN: 1, LEVELUP2X: 0, REVIVE: 0,
 		MORE_PLAYS: 0}
 const GOLD2X_MIN := 50  # 정산 골드(하루 첫 판 2배를 곱하기 전)가 이만큼은 돼야 한다
@@ -65,9 +65,10 @@ var busy := false  # 광고·결제가 진행 중 (겹쳐 누르기 방지)
 var last_package := {}  # 마지막으로 준 패키지 {"id", "grade", "fresh"} — 상점이 결과 문구에 쓴다
 
 # --- 하루 플레이 횟수 (2026-12-07 원더: "일반·무한 각 하루 3번, VIP 무제한, 광고 보면 3회 더, 랭크 무제한") ---
-const PLAYS_PER_DAY := 3  # 모드마다 하루 기본 판 수
+const PLAYS_PER_DAY := 3  # 하루 무료 판 수 (싱글 무한모드 · PC 스테이지·무한)
+const PLAYS_PER_DAY_MULTI := 5  # 멀티(냥이 서바이벌) 하루 무료 판 수 (2026-12-13 원더 "멀티는 무료 하루 5판")
 const PLAYS_PER_AD := 3  # 광고 한 번에 더해지는 판 수
-const PLAY_ADS_PER_DAY := 3  # 모드마다 하루 광고 충전 상한 → 하루 최대 3 + 3×3 = 12판
+const PLAY_ADS_PER_DAY := 0  # 하루 광고 충전 상한, 0 = 없음 (2026-12-13 원더 "광고 충전으로 플레이는 무제한으로") — 예전 3
 ## 모바일 지금 모드 (2026-12-13 원더 "싱글, 멀티 각각 하루에 3판, 모두 소진 후 보상형 광고 시청 후 충전(3판), vip는 무제한").
 ## GameState.MODE_* 와 겹치지 않는 횟수 전용 번호 — 싱글 무한모드 · 멀티(냥이 서바이벌).
 const PLAY_SINGLE := 101
@@ -558,7 +559,12 @@ func play_ads_used(mode: int) -> int:
 
 ## 오늘 할 수 있는 판 수 (기본 + 광고 충전).
 func plays_cap(mode: int) -> int:
-	return PLAYS_PER_DAY + PLAYS_PER_AD * play_ads_used(mode)
+	return plays_free(mode) + PLAYS_PER_AD * play_ads_used(mode)
+
+
+## 그 모드의 하루 무료 판 수.
+static func plays_free(mode: int) -> int:
+	return PLAYS_PER_DAY_MULTI if mode == PLAY_MULTI else PLAYS_PER_DAY
 
 
 ## VIP·제한 없는 빌드·대전은 무제한.
@@ -592,11 +598,13 @@ func use_play(mode: int) -> bool:
 
 ## 광고 충전 버튼을 보일 것인가 (오늘 충전이 남았고 광고가 되는 빌드).
 func play_ad_offered(mode: int) -> bool:
-	return plays_on() and limited_mode(mode) and ads_on() and not showcase() 			and play_ads_used(mode) < PLAY_ADS_PER_DAY
+	return plays_on() and limited_mode(mode) and ads_on() and not showcase() 			and (PLAY_ADS_PER_DAY <= 0 or play_ads_used(mode) < PLAY_ADS_PER_DAY)
 
 
 ## 오늘 남은 광고 충전 수.
 func play_ads_left(mode: int) -> int:
+	if PLAY_ADS_PER_DAY <= 0:
+		return 9999  # 상한 없음
 	return maxi(PLAY_ADS_PER_DAY - play_ads_used(mode), 0)
 
 

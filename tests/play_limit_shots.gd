@@ -21,12 +21,16 @@ func _ready() -> void:
 	Bm.debug_day = "2026-12-07"
 	GameState.vip_until = ""
 	# 2026-12-13: 모바일은 싱글 무한모드·멀티(냥이 서바이벌) 두 카드 (로비 플레이 탭)
-	GameState.play_counts = {"day": "2026-12-07", "single": 1, "multi": 3}
+	GameState.play_counts = {"day": "2026-12-07", "single": 1, "multi": 1}
 	var t: Node = await _open()
 	await _shot("lobby")
+	t.queue_free()
+	GameState.play_counts = {"day": "2026-12-07", "single": 1, "multi": 5}
+	t = await _open()
+	await _shot("lobby_zero")
 	t._start_coop()
 	await _shot("out_ad")
-	GameState.play_counts = {"day": "2026-12-07", "single": 12, "single_ad": 3, "multi": 3}
+	GameState.play_counts = {"day": "2026-12-07", "single": 12, "single_ad": 3, "multi": 5}
 	t._plays_pop.visible = false
 	t._start_solo()
 	await _shot("out_done")

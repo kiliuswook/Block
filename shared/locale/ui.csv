@@ -307,6 +307,12 @@ PLAYS_OUT_AD,"You've used today's {mode} plays.
 Watch an ad for {add} more plays. ({left} left today)","오늘 {mode} 판을 다 했다냥.
 광고를 보면 {add}판 더 할 수 있다냥. (오늘 {left}번 남음)","[Ÿôü'ṽé üşéð ţôðàÿ'ş {mode} þłàÿş. ——————————————————————————]
 [Ŵàţçĥ àń àð ƒôř {add} ɱôřé þłàÿş. ({left} łéƒţ ţôðàÿ) ——————————————————————————————————————————]"
+PLAYS_OUT_AD_ANY,"You've used today's {mode} plays.
+Watch an ad for {add} more plays — as many times as you like.","오늘 {mode} 판을 다 했다냥.
+광고를 볼 때마다 {add}판 더 할 수 있다냥!","[Ÿôü'ṽé üşéð ţôðàÿ'ş {mode} þłàÿş. ——————————————————————————]
+[Ŵàţçĥ àń àð ƒôř {add} ɱôřé þłàÿş — àş ɱàńÿ ţïɱéş àş ÿôü łïķé. ————————————————————————————————————————————————]"
+PLAYS_LEFT_BADGE,left today,판 남음,[łéƒţ ţôðàÿ ————————]
+PLAYS_LEFT_ZERO,Watch ad +{add},광고 보고 +{add}판,[Ŵàţçĥ àð +{add} ————————————]
 PLAYS_OUT_DONE,"No more {mode} plays today.
 Come back tomorrow, or play unlimited with VIP!","오늘 {mode} 판은 여기까지다냥.
 내일 다시 오거나 VIP로 무제한 즐기라냥!","[Ńô ɱôřé {mode} þłàÿş ţôðàÿ. —————————————————————]

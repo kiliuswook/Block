@@ -146,6 +146,8 @@ func _ready() -> void:
 				battle_pressed.emit()
 			else:
 				coop_pressed.emit())
+		if mode == "coop":  # 남은 판 수 배지 — 시작 버튼 안 오른쪽 (2026-12-13 2차, play_limit.md 2절)
+			b.draw.connect(_draw_start_badge.bind(b))
 		add_child(b)
 		start_btns.append(b)
 		info_btns.append(_icon_btn(mode + "Info", "art_info.png", func() -> void: info_pressed.emit(mode)))
@@ -312,6 +314,8 @@ func _place() -> void:
 		if hero:
 			row = Rect2(m.position.x + 20.0, m.end.y - sh - 20.0, m.size.x - 40.0, sh)
 		_put(start_btns[i], row, 54 if hero else 44)
+		if MODES[i] == "coop":
+			_shift_label(start_btns[i], _badge_w(_scale()) + 22.0 * _scale() if Bm.plays_on() else 0.0)
 		var ix := m.position.x + 18.0 if BATTLE_ON else m.end.x - 18.0 - ICON
 		_put(info_btns[i], Rect2(ix, m.position.y + 18.0, ICON, ICON), 0)
 	if hero:  # [보상] = 카드 아래 보상 줄 위의 투명 버튼
@@ -326,6 +330,26 @@ func _place() -> void:
 	var by := s.position.y + (s.size.y - SOLO_BTN.y) / 2.0
 	_put(solo_btn, Rect2(Vector2(s.end.x - 24.0 - SOLO_BTN.x, by), SOLO_BTN), 36)
 	_put(solo_rank_btn, Rect2(Vector2(s.end.x - 24.0 - SOLO_BTN.x * 2.0 - BTN_GAP, by), SOLO_BTN), 30)
+
+
+## 버튼 글자를 오른쪽 배지만큼 왼쪽으로 — 스타일박스 오른쪽 여백을 늘린다(상태마다 복사본).
+## 스킨 스타일박스(jelly_box.gd)는 스크립트 변수라 duplicate() 가 옮기지 않아 손으로 옮긴다.
+func _shift_label(b: Button, px: float) -> void:
+	if not b.has_meta("base_boxes"):
+		var keep := {}
+		for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+			if b.has_theme_stylebox_override(st):
+				keep[st] = b.get_theme_stylebox(st)
+		b.set_meta("base_boxes", keep)
+	var base: Dictionary = b.get_meta("base_boxes")
+	for st: String in base:
+		var src: StyleBox = base[st]
+		var sb: StyleBox = src.duplicate()
+		for prop: Dictionary in src.get_property_list():
+			if int(prop.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				sb.set(str(prop.name), src.get(str(prop.name)))
+		sb.content_margin_right = src.content_margin_right + px
+		b.add_theme_stylebox_override(st, sb)
 
 
 func refresh() -> void:
@@ -347,12 +371,48 @@ func _draw() -> void:
 		_draw_mode(i)
 	_draw_solo()
 	# 하루 판 수 알약 (2026-12-13 원더 "싱글, 멀티 각각 하루에 3판" — docs/systems/play_limit.md 2절):
-	# 서바이벌 카드 왼쪽 위 모서리(가운데 리본·오른쪽 ⓘ 를 비킨다) · 싱글 카드 오른쪽 위 모서리, 카드 윗테에 걸친다.
-	for i in MODES.size():
-		if MODES[i] == "coop":
-			_draw_plays_tag(mode_rect(i), Bm.PLAY_MULTI, false)
+	# 싱글 카드 오른쪽 위 모서리, 카드 윗테에 걸친다. 멀티는 2차("멀티 남은 플레이수 표시가 잘 인지되지 않아")부터
+	# 카드 모서리가 아니라 [버티기 시작] 버튼 안 오른쪽의 큰 배지(_draw_start_badge).
 	_draw_plays_tag(solo_rect(), Bm.PLAY_SINGLE, true)
 	draw_set_transform(Vector2.ZERO)
+
+
+## 서바이벌 시작 버튼 안 오른쪽 배지 — 흰 알약 [노랑 원 큰 숫자] `판 남음`, 0이면 빨강 `광고 보고 +3판`,
+## VIP 는 `VIP 무제한`. 버튼 글자는 _place 가 배지 폭만큼 왼쪽으로 민다(_badge_w).
+func _draw_start_badge(b: Button) -> void:
+	if not Bm.plays_on():
+		return
+	var s := _scale()
+	var w := _badge_w(s)
+	var h := minf(b.size.y * 0.6, 76.0 * s)
+	var dy := 6.0 * s if b.is_pressed() else 0.0
+	var r := Rect2(b.size.x - w - 22.0 * s, (b.size.y - 10.0 * s - h) / 2.0 + dy, w, h)
+	var left := Bm.plays_left(Bm.PLAY_MULTI)
+	var fs := int(28 * s)
+	if Bm.plays_unlimited(Bm.PLAY_MULTI):
+		UiKit.round_rect_outline(b, r, UiKit.YELLOW, int(h / 2.0), 4)
+		UiKit.text(b, tr("PLAYS_TAG_VIP"), Vector2(r.get_center().x, r.position.y + h / 2.0 + fs * 0.42 * UiKit.text_k),
+				fs, UiKit.TEXT, true, 1, w - 20.0 * s)
+		return
+	if left <= 0:
+		UiKit.round_rect_outline(b, r, UiKit.RED, int(h / 2.0), 4)
+		UiKit.text(b, tr("PLAYS_LEFT_ZERO").format({"add": Bm.PLAYS_PER_AD}),
+				Vector2(r.get_center().x, r.position.y + h / 2.0 + fs * 0.42 * UiKit.text_k), fs, UiKit.WHITE, true, 1, w - 20.0 * s)
+		return
+	UiKit.round_rect_outline(b, r, UiKit.WHITE, int(h / 2.0), 4)
+	# 노랑 원 안 큰 숫자 + 옆 글자
+	var d := h - 14.0 * s
+	var c := Vector2(r.position.x + 7.0 * s + d / 2.0, r.get_center().y)
+	b.draw_circle(c, d / 2.0, UiKit.YELLOW)
+	UiKit.text(b, str(left), Vector2(c.x, c.y + int(36 * s) * 0.42 * UiKit.text_k), int(36 * s), UiKit.TEXT, true, 1)
+	UiKit.text(b, tr("PLAYS_LEFT_BADGE"),
+			Vector2(c.x + d / 2.0 + 10.0 * s, r.position.y + h / 2.0 + fs * 0.42 * UiKit.text_k), fs, UiKit.TEXT, true, 0,
+			r.end.x - c.x - d / 2.0 - 22.0 * s)
+
+
+## 서바이벌 시작 버튼 배지 폭 (내용 좌표 × s).
+func _badge_w(s: float) -> float:
+	return 250.0 * s
 
 
 ## `오늘 2/3` 흰 알약 (0이면 숫자가 빨갛다) · VIP 는 `VIP 무제한`. 제한 없는 빌드(스팀·테스트)는 그리지 않는다.

@@ -435,7 +435,8 @@ func _refresh_plays_pop() -> void:
 	(_plays_pop.get_meta("head") as Label).text = tr("PLAYS_OUT_TITLE")
 	var n := Bm.play_ads_left(_plays_mode)
 	if Bm.play_ad_offered(_plays_mode):
-		_plays_msg.text = tr("PLAYS_OUT_AD").format({"mode": m, "n": Bm.PLAYS_PER_DAY,
+		var key := "PLAYS_OUT_AD_ANY" if Bm.PLAY_ADS_PER_DAY <= 0 else "PLAYS_OUT_AD"  # 충전 상한이 없으면 남은 횟수를 안 쓴다
+		_plays_msg.text = tr(key).format({"mode": m, "n": Bm.plays_free(_plays_mode),
 				"add": Bm.PLAYS_PER_AD, "left": n})
 		var can := Bm.ad_ready(Bm.MORE_PLAYS) and not Bm.busy
 		BmUi.set_ad_button(_plays_ad, tr("PLAYS_MORE_BTN").format({"add": Bm.PLAYS_PER_AD}), "", "",

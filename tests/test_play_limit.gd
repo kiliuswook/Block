@@ -64,10 +64,10 @@ func _test_ads() -> void:
 	_impl.mock_result = false
 	_chk(not await Bm.claim_more_plays(E) and Bm.plays_cap(E) == 6, "광고 실패면 그대로")
 	_impl.mock_result = true
-	_chk(await Bm.claim_more_plays(E) and await Bm.claim_more_plays(E), "하루 세 번까지")
-	_chk(not Bm.play_ad_offered(E) and not await Bm.claim_more_plays(E) and Bm.plays_cap(E) == 12,
-			"네 번째 충전은 없다 (하루 최대 12판)")
-	_chk(Bm.play_ads_left(C) == 3, "충전 횟수도 모드마다 따로")
+	for i in 5:
+		await Bm.claim_more_plays(E)
+	_chk(Bm.play_ad_offered(E) and Bm.plays_cap(E) == 21, "광고 충전은 횟수 제한 없음 (2026-12-13 원더)")
+	_chk(Bm.play_ads_used(C) == 0, "충전 횟수는 모드마다 따로 센다")
 
 
 func _test_vip() -> void:
@@ -159,10 +159,10 @@ func _test_mobile_modes() -> void:
 	const S := Bm.PLAY_SINGLE
 	const M := Bm.PLAY_MULTI
 	_chk(Bm.limited_mode(S) and Bm.limited_mode(M), "싱글·멀티는 제한 모드")
-	_chk(Bm.plays_left(S) == 3 and Bm.plays_left(M) == 3, "싱글·멀티 각 3판")
+	_chk(Bm.plays_left(S) == 3 and Bm.plays_left(M) == 5, "싱글 3판 · 멀티 5판 (2026-12-13 2차)")
 	for i in 3:
 		Bm.use_play(S)
-	_chk(not Bm.play_ok(S) and Bm.plays_left(M) == 3, "싱글을 다 써도 멀티는 따로")
+	_chk(not Bm.play_ok(S) and Bm.plays_left(M) == 5, "싱글을 다 써도 멀티는 따로")
 	_chk(await Bm.claim_more_plays(S) and Bm.plays_left(S) == 3, "싱글 광고 충전 3판")
 	_chk(int(GameState.play_counts.get("single", 0)) == 3 and int(GameState.play_counts.get("single_ad", 0)) == 1,
 			"세이브 칸 single · single_ad")
@@ -170,7 +170,7 @@ func _test_mobile_modes() -> void:
 	_chk(Bm.plays_unlimited(S) and Bm.plays_unlimited(M), "VIP 는 싱글·멀티 무제한")
 	GameState.vip_until = ""
 	# 로비: 판이 없으면 싱글 [시작]·서바이벌 [시작] 모두 충전 창, 있으면 싱글은 시작할 때 한 판
-	GameState.play_counts = {"day": "2026-12-07", "single": 3, "multi": 3}
+	GameState.play_counts = {"day": "2026-12-07", "single": 3, "multi": 5}
 	var t: Node = load("res://mobile/ui/title_mobile.tscn").instantiate()
 	add_child(t)
 	await get_tree().process_frame
