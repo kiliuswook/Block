@@ -388,6 +388,13 @@ var _plays_mode := GameState.MODE_CLASSIC
 var _plays_msg: Label
 var _plays_ad: Button
 var _plays_vip: Button
+var _plays_buy: Button  # 행동력 창 — 캔으로 사기 (2026-12-14)
+var _plays_tick: Timer  # 행동력 창 — 다음 1개까지 남은 시간을 1초마다
+
+
+## 행동력 창 (위 바 행동력 알약을 눌렀을 때 · 행동력이 모자랄 때) — docs/systems/energy.md.
+func open_energy_pop() -> void:
+	_open_plays_pop(Bm.PLAY_MULTI)
 
 
 func _open_plays_pop(mode: int) -> void:
@@ -425,12 +432,68 @@ func _build_plays_pop() -> void:
 		_plays_pop.visible = false
 		_on_plus("cans"))  # 상점 (VIP 카드는 캔 절에 있다)
 	body.add_child(_plays_vip)
+	_plays_buy = BmUi.ad_button(28)
+	_plays_buy.size = Vector2(520.0, 84.0)
+	_plays_buy.position = Vector2((body.size.x - 520.0) / 2.0, 240.0)
+	_plays_buy.pressed.connect(_on_energy_buy)
+	body.add_child(_plays_buy)
+	_plays_tick = Timer.new()
+	_plays_tick.wait_time = 1.0
+	_plays_tick.timeout.connect(func() -> void:
+		if _plays_pop.visible:
+			_refresh_plays_pop())
+	_plays_pop.add_child(_plays_tick)
+	_plays_tick.start()
 	Bm.changed.connect(func() -> void:
 		if _plays_pop != null and _plays_pop.visible:
 			_refresh_plays_pop())
 
 
+## mm:ss (한 시간이 넘으면 h:mm:ss).
+static func _clock(sec: int) -> String:
+	sec = maxi(sec, 0)
+	if sec >= 3600:
+		return "%d:%02d:%02d" % [sec / 3600, (sec / 60) % 60, sec % 60]
+	return "%d:%02d" % [sec / 60, sec % 60]
+
+
+## 행동력 창 내용: 지금 n/10 · 다음 1개까지 · 광고(VIP 는 바로) +10 · 캔 3개로 +10.
+func _refresh_energy_pop() -> void:
+	(_plays_pop.get_meta("head") as Label).text = tr("ENERGY_TITLE")
+	var e := Bm.energy()
+	var lines: Array[String] = []
+	if e < Bm.ENERGY_COST:
+		lines.append(tr("ENERGY_OUT"))
+	lines.append(tr("ENERGY_NOW").format({"n": e, "max": Bm.ENERGY_MAX}))
+	var nxt := Bm.energy_next_sec()
+	lines.append(tr("ENERGY_NEXT").format({"t": _clock(nxt), "min": Bm.energy_regen_sec() / 60})
+			if nxt > 0 else tr("ENERGY_FULL"))
+	_plays_msg.text = "\n".join(lines)
+	if Bm.vip_on():
+		BmUi.set_ad_button(_plays_ad, tr("ENERGY_VIP_BTN"), "energy", "+%d" % Bm.ENERGY_REFILL,
+				BmUi.WAIT if Bm.busy else BmUi.READY, false)
+	elif Bm.play_ad_offered(Bm.PLAY_MULTI):
+		var can := Bm.ad_ready(Bm.MORE_PLAYS) and not Bm.busy
+		BmUi.set_ad_button(_plays_ad, tr("ENERGY_AD_BTN"), "energy", "+%d" % Bm.ENERGY_REFILL,
+				BmUi.READY if can else BmUi.WAIT)
+	else:
+		BmUi.set_ad_button(_plays_ad, tr("ENERGY_AD_BTN"), "energy", "+%d" % Bm.ENERGY_REFILL,
+				BmUi.DONE, false)
+	_plays_ad.visible = Bm.vip_on() or Bm.ads_on()
+	BmUi.set_ad_button(_plays_buy, tr("ENERGY_BUY_BTN").format({"n": Bm.ENERGY_BUY_CANS}), "energy",
+			"+%d" % Bm.ENERGY_REFILL, BmUi.READY if GameState.cans >= Bm.ENERGY_BUY_CANS else BmUi.WAIT, false)
+	UiKit.btn_cta(_plays_buy, 28)
+	_plays_buy.visible = true
+	_plays_vip.visible = false
+
+
 func _refresh_plays_pop() -> void:
+	if Bm.energy_mode(_plays_mode):
+		_refresh_energy_pop()
+		return
+	if _plays_buy != null:
+		_plays_buy.visible = false
+	_plays_ad.visible = true
 	var m := tr(Bm.play_mode_key(_plays_mode))
 	(_plays_pop.get_meta("head") as Label).text = tr("PLAYS_OUT_TITLE")
 	var n := Bm.play_ads_left(_plays_mode)
@@ -448,9 +511,33 @@ func _refresh_plays_pop() -> void:
 	_plays_vip.visible = Bm.iap_on()
 
 
+## 행동력 캔으로 사기.
+func _on_energy_buy() -> void:
+	Sfx.play("click")
+	if not Bm.buy_energy():
+		_show_toast(tr("ENERGY_NO_CANS").format({"n": Bm.ENERGY_BUY_CANS}), Color(1.0, 0.55, 0.5))
+		return
+	Sfx.play("record")
+	_plays_pop.visible = false
+	_show_toast(tr("ENERGY_ADDED").format({"n": Bm.ENERGY_REFILL}), UiKit.YELLOW)
+
+
 func _on_plays_ad() -> void:
 	Sfx.play("click")
 	var mode := _plays_mode
+	if Bm.energy_mode(mode):
+		if Bm.vip_on():
+			Bm.vip_refill_energy()
+		elif not await Bm.claim_more_plays(mode):
+			if is_inside_tree():
+				_show_toast(Bm.fail_text(true), Color(1.0, 0.55, 0.5))
+			return
+		if not is_inside_tree():
+			return
+		Sfx.play("record")
+		_plays_pop.visible = false
+		_show_toast(tr("ENERGY_ADDED").format({"n": Bm.ENERGY_REFILL}), UiKit.YELLOW)
+		return
 	if not await Bm.claim_more_plays(mode):
 		if is_inside_tree():
 			_show_toast(Bm.fail_text(true), Color(1.0, 0.55, 0.5))

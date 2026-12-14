@@ -266,7 +266,7 @@ func _draw_skin_card(ci: Control, card: Rect2, can_claim: bool, done: bool) -> v
 
 ## 보상 한 덩이 — 캔 아이콘 또는 냥이 얼굴 + ×n. at = 가운데.
 func _draw_reward(ci: Control, reward: Dictionary, at: Vector2, width: float) -> void:
-	var count := "×%d" % int(reward.get("n", reward.get("cans", 0)))
+	var count := "×%d" % int(reward.get("n", reward.get("cans", reward.get("energy", 0))))
 	var cw := UiKit.text_width(count, 36, true)
 	var icon := 68.0
 	var left := at.x - (icon + 8.0 + cw) / 2.0
@@ -278,6 +278,8 @@ func _draw_reward(ci: Control, reward: Dictionary, at: Vector2, width: float) ->
 		UiKit.round_rect(ci, r, UiKit.CARD_SKY, 11)
 		if t != null:
 			ci.draw_texture_rect_region(t, r, CatSprite.face_rect(char_id))
+	elif reward.has("energy"):  # 행동력 (2026-12-14)
+		UiKit.draw_tex(ci, "art_energy.png", Rect2(left, at.y - icon / 2.0, icon, icon))
 	else:
 		UiKit.can_icon(ci, Vector2(left + icon / 2.0, at.y), icon * 0.86)
 	UiKit.text(ci, count, Vector2(left + icon + 8.0, at.y + 13.0), 36, UiKit.TEXT, true, 0,
@@ -289,15 +291,19 @@ func _reward_line(got: Dictionary) -> String:
 	if got.has("cat"):
 		return tr("ACHV_GOT_CAT").format({"name": tr(str(GameState.get_cat(str(got.cat)).name)),
 				"n": int(got.n)})
+	if got.has("energy"):
+		return tr("ACHV_GOT_ENERGY").format({"n": int(got.energy)})
 	return tr("ACHV_GOT_CANS").format({"n": int(got.get("cans", 0))})
 
 
 ## 받은 보상을 냥이별·캔으로 묶는다 (모두 받기는 여러 단계가 한꺼번에 온다).
 func _fx_bundle(got: Array) -> Array[Dictionary]:
 	var cans := 0
+	var energy := 0
 	var cats := {}
 	for g: Dictionary in got:
 		cans += int(g.get("cans", 0))
+		energy += int(g.get("energy", 0))
 		if g.has("cat"):
 			cats[str(g.cat)] = int(cats.get(str(g.cat), 0)) + int(g.n)
 	var out: Array[Dictionary] = []
@@ -305,6 +311,8 @@ func _fx_bundle(got: Array) -> Array[Dictionary]:
 		out.append({"cat": id, "n": int(cats[id])})
 	if cans > 0:
 		out.append({"cat": "", "n": cans})
+	if energy > 0:
+		out.append({"cat": "", "n": energy, "energy": true})
 	return out
 
 
@@ -411,7 +419,10 @@ func _draw_fx() -> void:
 						Color(1, 1, 1, a))
 		else:
 			_fx.draw_set_transform(p, 0.0, Vector2(s, s) * (1.0 if a >= 1.0 else maxf(a, 0.01)))
-			UiKit.can_icon(_fx, r.get_center(), FX_ICON * 0.92)
+			if it.get("energy", false):
+				UiKit.draw_tex(_fx, "art_energy.png", r)
+			else:
+				UiKit.can_icon(_fx, r.get_center(), FX_ICON * 0.92)
 			_fx.draw_set_transform(p, 0.0, Vector2(s, s))
 		if u >= 1.0:
 			var pop := clampf((_fx_t - FX_STAGGER * i - FX_FLY) / 0.18, 0.0, 1.0)

@@ -374,6 +374,10 @@ var ad_counts: Dictionary = {}  # 오늘 받은 광고 보상 {"day": "2026-12-0
 ## 하루 플레이 횟수 (스테이지·무한) — {"day", "classic", "endless", "classic_ad", "endless_ad"}.
 ## 판정은 Bm.play_ok(). 게임 초기화(reset_all)로 지우지 않는다 — 초기화로 횟수를 되돌리지 못하게.
 var play_counts: Dictionary = {}
+## 행동력 (2026-12-14, Bm "행동력" 절) — 새 세이브는 가득(10). energy_at = 마지막으로 1개가 찬(센) 유닉스 초.
+## 게임 초기화로 되돌리지 않는다(초기화로 가득 채우지 못하게).
+var energy: int = 10
+var energy_at: int = 0
 var iap_first: Array = []  # 첫 구매 보너스를 이미 받은 캔 팩 sku
 var iap_orders: Array = []  # 스토어 결제 기록 [{sku, order, token, at}] — 서버 대조·고객 지원용 (mobile/play_billing.gd)
 var starter_bought: bool = false
@@ -1904,6 +1908,8 @@ func save_dict() -> Dictionary:
 		"vip_buys": vip_buys,
 		"ad_counts": ad_counts,
 		"play_counts": play_counts,
+		"energy": energy,
+		"energy_at": energy_at,
 		"free_gacha_at": free_gacha_at,
 		"iap_first": iap_first,
 		"iap_orders": iap_orders,
@@ -2128,6 +2134,8 @@ func load_game(path := save_path()) -> void:
 			for k in ads:
 				ad_counts[str(k)] = str(ads[k]) if str(k) == "day" else int(ads[k])
 		play_counts = merge_play_counts(play_counts, data.get("play_counts", {}))
+		energy = maxi(int(data.get("energy", 10)), 0)
+		energy_at = int(data.get("energy_at", 0))
 		locale = str(data.get("locale", ""))
 		vol_master = clampf(float(data.get("vol_master", 1.0)), 0.0, 1.0)
 		vol_bgm = clampf(float(data.get("vol_bgm", 0.8)), 0.0, 1.0)

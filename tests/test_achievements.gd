@@ -29,6 +29,7 @@ func _ready() -> void:
 	# 정의표 — 단계 id 중복 없음, 목표 오름차순, 보상 개수 = 단계 수, 보상 냥이는 출시 냥이
 	var ids := {}
 	var cans_total := 0
+	var energy_total := 0
 	var cards_total := 0
 	var open_ids: Array = []
 	for cat: Dictionary in GameState.design_cats():
@@ -42,16 +43,20 @@ func _ready() -> void:
 			if r.has("cat"):
 				_chk(str(r.cat) in open_ids, "%s 보상 냥이 %s 는 출시 냥이" % [c.id, r.cat])
 				cards_total += int(r.n)
+			elif r.has("energy"):  # 2026-12-14 행동력 — 예전 캔 1개 자리
+				_chk(int(r.energy) == Bm.ENERGY_ACHV, "%s 행동력 보상은 %d" % [c.id, Bm.ENERGY_ACHV])
+				energy_total += int(r.energy)
 			else:
-				_chk(int(r.get("cans", 0)) > 0, "%s 보상은 캔 또는 냥이 카드" % c.id)
+				_chk(int(r.get("cans", 0)) > 0, "%s 보상은 캔·행동력 또는 냥이 카드" % c.id)
 				cans_total += int(r.cans)
 		if not bool(c.get("single", false)):
 			_chk(TranslationServer.translate("ACHV_%s_DESC" % c.id).contains("{n}"),
 					"%s 설명에 목표 자리 {n}" % c.id)
 		_chk(tr("ACHV_%s_NAME" % c.id) != "ACHV_%s_NAME" % c.id, "%s 이름 번역" % c.id)
 	_chk(ids.size() == 62, "단계는 모두 62개 (숨긴 나만의 냥이 1개 포함) (지금 %d)" % ids.size())
-	_chk(cans_total == 256 and cards_total == 22,
-			"보상 합계 캔 256(숨긴 2 포함) · 카드 22 (지금 %d · %d)" % [cans_total, cards_total])
+	_chk(cans_total == 244 and cards_total == 22 and energy_total == 120,
+			"보상 합계 캔 244(숨긴 2 포함) · 카드 22 · 행동력 120 (지금 %d · %d · %d)"
+			% [cans_total, cards_total, energy_total])
 	_chk(GameState.MYCAT_HIDDEN == (Achv.chain(Achv.CUSTOM_CAT) not in Achv.chains()),
 			"나만의 냥이가 숨겨져 있으면 그 업적은 목록에 없다")
 	_chk(int(Achv.chain("CATS").goals[-1]) <= GameState.design_cats().size(),
@@ -74,11 +79,13 @@ func _ready() -> void:
 	var height := Achv.chain("HEIGHT")
 	_chk(Achv.claimable(height) and Achv.next_tier(height) == 0, "높이 1단계 보상을 받을 수 있다")
 	var cans := GameState.cans
-	_chk(Achv.claim(height) == {"cans": 1} and GameState.cans == cans + 1, "1단계 캔 1")
+	var en := GameState.energy
+	_chk(Achv.claim(height) == {"energy": 10} and GameState.energy == en + 10 and GameState.cans == cans,
+			"1단계 행동력 10")
 	_chk(Achv.next_tier(height) == 1 and Achv.claim(height) == {"cans": 2}
-			and GameState.cans == cans + 3, "2단계 캔 2")
+			and GameState.cans == cans + 2, "2단계 캔 2")
 	_chk(not Achv.claimable(height) and Achv.claim(height).is_empty()
-			and GameState.cans == cans + 3, "3단계는 100층 전에는 못 받는다")
+			and GameState.cans == cans + 2, "3단계는 100층 전에는 못 받는다")
 	GameState.best_height = 100
 	Achv.check()
 	var fairy := GameState.cat_copies("acorn_fairy")
@@ -94,7 +101,7 @@ func _ready() -> void:
 	Achv.claim(stage)
 	Achv.claim(stage)
 	got = Achv.claim(stage)
-	_chk(got.get("from_cat", "") == "pirate" and GameState.cans == cans + 1 + 2 + 3,
+	_chk(got.get("from_cat", "") == "pirate" and GameState.cans == cans + 2 + 3,
 			"만렙 냥이 카드 3장은 캔 3개")
 
 	# 모두 받기 — 밀린 단계를 끝까지

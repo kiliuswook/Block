@@ -377,8 +377,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-## 서바이벌 시작 버튼 안 오른쪽 배지 — 흰 알약 [노랑 원 큰 숫자] `판 남음`, 0이면 빨강 `광고 보고 +3판`,
-## VIP 는 `VIP 무제한`. 버튼 글자는 _place 가 배지 폭만큼 왼쪽으로 민다(_badge_w).
+## 서바이벌 시작 버튼 안 오른쪽 배지 — 한 판에 드는 행동력 `[번개 냥이] ×1` (2026-12-14 행동력, energy.md 3절).
+## 행동력이 모자라면 빨간 `[번개] 충전`(누르면 행동력 창). 버튼 글자는 _place 가 배지 폭만큼 왼쪽으로 민다(_badge_w).
 func _draw_start_badge(b: Button) -> void:
 	if not Bm.plays_on():
 		return
@@ -387,52 +387,37 @@ func _draw_start_badge(b: Button) -> void:
 	var h := minf(b.size.y * 0.6, 76.0 * s)
 	var dy := 6.0 * s if b.is_pressed() else 0.0
 	var r := Rect2(b.size.x - w - 22.0 * s, (b.size.y - 10.0 * s - h) / 2.0 + dy, w, h)
-	var left := Bm.plays_left(Bm.PLAY_MULTI)
-	var fs := int(28 * s)
-	if Bm.plays_unlimited(Bm.PLAY_MULTI):
-		UiKit.round_rect_outline(b, r, UiKit.YELLOW, int(h / 2.0), 4)
-		UiKit.text(b, tr("PLAYS_TAG_VIP"), Vector2(r.get_center().x, r.position.y + h / 2.0 + fs * 0.42 * UiKit.text_k),
-				fs, UiKit.TEXT, true, 1, w - 20.0 * s)
-		return
-	if left <= 0:
-		UiKit.round_rect_outline(b, r, UiKit.RED, int(h / 2.0), 4)
-		UiKit.text(b, tr("PLAYS_LEFT_ZERO").format({"add": Bm.PLAYS_PER_AD}),
-				Vector2(r.get_center().x, r.position.y + h / 2.0 + fs * 0.42 * UiKit.text_k), fs, UiKit.WHITE, true, 1, w - 20.0 * s)
-		return
-	UiKit.round_rect_outline(b, r, UiKit.WHITE, int(h / 2.0), 4)
-	# 노랑 원 안 큰 숫자 + 옆 글자
-	var d := h - 14.0 * s
-	var c := Vector2(r.position.x + 7.0 * s + d / 2.0, r.get_center().y)
-	b.draw_circle(c, d / 2.0, UiKit.YELLOW)
-	UiKit.text(b, str(left), Vector2(c.x, c.y + int(36 * s) * 0.42 * UiKit.text_k), int(36 * s), UiKit.TEXT, true, 1)
-	UiKit.text(b, tr("PLAYS_LEFT_BADGE"),
-			Vector2(c.x + d / 2.0 + 10.0 * s, r.position.y + h / 2.0 + fs * 0.42 * UiKit.text_k), fs, UiKit.TEXT, true, 0,
-			r.end.x - c.x - d / 2.0 - 22.0 * s)
+	var out := Bm.energy() < Bm.ENERGY_COST
+	UiKit.round_rect_outline(b, r, UiKit.RED if out else UiKit.WHITE, int(h / 2.0), 4)
+	var d := h - 10.0 * s
+	UiKit.draw_tex(b, "art_energy.png", Rect2(r.position.x + 8.0 * s, r.get_center().y - d / 2.0, d, d))
+	var fs := int((28 if out else 36) * s)
+	var txt := tr("ENERGY_TAG_OUT") if out else "×%d" % Bm.ENERGY_COST
+	UiKit.text(b, txt, Vector2(r.position.x + 14.0 * s + d, r.get_center().y + fs * 0.4 * UiKit.text_k), fs,
+			UiKit.WHITE if out else UiKit.TEXT, true, 0, r.end.x - 12.0 * s - (r.position.x + 14.0 * s + d))
 
 
 ## 서바이벌 시작 버튼 배지 폭 (내용 좌표 × s).
 func _badge_w(s: float) -> float:
-	return 250.0 * s
+	return 170.0 * s
 
 
-## `오늘 2/3` 흰 알약 (0이면 숫자가 빨갛다) · VIP 는 `VIP 무제한`. 제한 없는 빌드(스팀·테스트)는 그리지 않는다.
-func _draw_plays_tag(card: Rect2, mode: int, right: bool) -> void:
+## 싱글 카드 윗테 알약 `[번개] ×1` — 한 판에 드는 행동력 (2026-12-14). 모자라면 빨간 글자.
+func _draw_plays_tag(card: Rect2, _mode: int, right: bool) -> void:
 	if not Bm.plays_on():
 		return
-	var txt := tr("PLAYS_TAG_VIP")
-	var col := UiKit.TEXT
-	if not Bm.plays_unlimited(mode):
-		var left := Bm.plays_left(mode)
-		txt = tr("PLAYS_TAG").format({"n": left, "cap": Bm.plays_cap(mode)})
-		if left <= 0:
-			col = UiKit.RED
+	var out := Bm.energy() < Bm.ENERGY_COST
+	var txt := "×%d" % Bm.ENERGY_COST
 	var fs := 26
-	var w := UiKit.text_width(txt, fs, true) + 36.0
+	var ic := 34.0
+	var w := ic + 8.0 + UiKit.text_width(txt, fs, true) + 30.0
 	var x := card.end.x - 30.0 - w if right else card.position.x + 30.0
 	var r := Rect2(x, card.position.y - 20.0, w, 42.0)
 	UiKit.round_rect(self, Rect2(r.position + Vector2(0.0, 4.0), r.size), Color(0, 0, 0, 0.25), 21)
 	UiKit.round_rect_outline(self, r, UiKit.WHITE, 21, 3)
-	UiKit.text(self, txt, Vector2(r.position.x + 18.0, r.position.y + 31.0), fs, col, true)
+	UiKit.draw_tex(self, "art_energy.png", Rect2(r.position.x + 12.0, r.get_center().y - ic / 2.0, ic, ic))
+	UiKit.text(self, txt, Vector2(r.position.x + 20.0 + ic, r.position.y + 31.0), fs,
+			UiKit.RED if out else UiKit.TEXT, true)
 
 
 func _card(r: Rect2, face := UiKit.WHITE) -> void:

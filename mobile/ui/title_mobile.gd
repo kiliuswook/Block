@@ -88,6 +88,8 @@ var _gacha_building := false
 var _quit_pop: Control
 var _gear_btn: Button
 var _achv_btn: Button
+var _energy_btn: Button  # 위 줄 행동력 알약 (2026-12-14, docs/systems/energy.md) — Lv 카드와 톱니 사이
+const ENERGY_PILL := Vector2(236.0, 88.0)
 var _core_drop := false  # 모드 선택 페이지는 예전 헤더 자리를 그대로 쓴다
 var _tab_at := -1.0
 
@@ -708,6 +710,51 @@ func _build_corner_buttons() -> void:
 	_menu_nodes.append(_achv_btn)
 
 
+## 위 줄 행동력 알약: [번개 냥이] `7/10` + 아래 작은 `+1 12:34`(가득이면 `가득`). 누르면 행동력 창.
+## 자리: 톱니 왼쪽 16 · 위 줄 Lv 카드 높이 가운데. 세로 로비만(가로 레일은 위 줄에 지갑이 있다).
+func _build_energy_pill() -> void:
+	if _rail() or not Bm.plays_on():
+		return
+	_energy_btn = Button.new()
+	_energy_btn.name = "EnergyPill"
+	_energy_btn.size = ENERGY_PILL
+	_energy_btn.position = Vector2(_gear_btn.position.x - 16.0 - ENERGY_PILL.x,
+			_gear_btn.position.y + (GEAR_SIZE - ENERGY_PILL.y) / 2.0)
+	_energy_btn.focus_mode = Control.FOCUS_NONE
+	UiKit.style_button(_energy_btn, UiKit.WHITE, UiKit.BLUE_DEEP, UiKit.TEXT, 30, 36, true, 4, 6)
+	var face := Control.new()
+	face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.draw.connect(func() -> void:
+		var dy := 4.0 if _energy_btn.is_pressed() else 0.0
+		var f := Rect2(Vector2.ZERO, _energy_btn.size)
+		if UiKit.jelly_on() and UiKit.rimmed():
+			f = UiKit.skin_face(UiKit.skin_opt("pill_gold"), f)
+		var d := minf(f.size.y - 8.0, 64.0)
+		UiKit.draw_tex(face, "art_energy.png", Rect2(f.position.x + 10.0, f.get_center().y - d / 2.0 + dy, d, d))
+		var x := f.position.x + 18.0 + d
+		var room := f.end.x - 12.0 - x
+		var e := Bm.energy()
+		UiKit.text(face, "%d/%d" % [e, Bm.ENERGY_MAX], Vector2(x, f.get_center().y + 4.0 + dy), 30,
+				UiKit.RED if e < Bm.ENERGY_COST else UiKit.TEXT, true, 0, room)
+		var nxt := Bm.energy_next_sec()
+		var sub := tr("ENERGY_PILL_FULL") if nxt <= 0 else "+1 " + _clock(nxt)
+		UiKit.text(face, sub, Vector2(x, f.get_center().y + 30.0 + dy), 20, UiKit.MUTED, true, 0, room))
+	_energy_btn.add_child(face)
+	_energy_btn.button_down.connect(face.queue_redraw)
+	_energy_btn.button_up.connect(face.queue_redraw)
+	Bm.changed.connect(face.queue_redraw)
+	var t := Timer.new()
+	t.wait_time = 1.0
+	t.autostart = true
+	t.timeout.connect(face.queue_redraw)
+	_energy_btn.add_child(t)
+	_energy_btn.pressed.connect(func() -> void:
+		Sfx.play("click")
+		open_energy_pop())
+	_topbar.add_child(_energy_btn)
+
+
 # --- 로비 짓기 ----------------------------------------------------------------------
 
 
@@ -826,6 +873,7 @@ func _build_lobby() -> void:
 	$UI.add_child(_topbar)
 	$UI.move_child(_topbar, _pager.get_index() + 1)
 	_reparent(_gear_btn, _topbar)  # 가로 레일·세로 로비 모두 위 줄 오른쪽 끝 (2026-12-13)
+	_build_energy_pill()
 	# 아래 탭 바
 	_tabs = LOBBY_RAIL.new() if _rail() else LOBBY_TABS.new()
 	_tabs.name = "TabBar"

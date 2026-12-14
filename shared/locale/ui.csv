@@ -307,6 +307,19 @@ PLAYS_OUT_AD,"You've used today's {mode} plays.
 Watch an ad for {add} more plays. ({left} left today)","오늘 {mode} 판을 다 했다냥.
 광고를 보면 {add}판 더 할 수 있다냥. (오늘 {left}번 남음)","[Ÿôü'ṽé üşéð ţôðàÿ'ş {mode} þłàÿş. ——————————————————————————]
 [Ŵàţçĥ àń àð ƒôř {add} ɱôřé þłàÿş. ({left} łéƒţ ţôðàÿ) ——————————————————————————————————————————]"
+ENERGY_TITLE,Energy,행동력,[Éńéřğÿ ————]
+ENERGY_OUT,Out of energy!,행동력이 없다냥!,[Ôüţ ôƒ éńéřğÿ! ———————————]
+ENERGY_NOW,Energy {n} / {max},행동력 {n} / {max},[Éńéřğÿ {n} / {max} ——————————————]
+ENERGY_NEXT,+1 in {t} (1 every {min} min),{t} 뒤에 1개 차요 ({min}분에 1개),[+1 ïń {t} (1 éṽéřÿ {min} ɱïń) ———————————————————————]
+ENERGY_FULL,Full! Each game uses 1.,가득 찼어요! 한 판에 1개씩 써요.,[Ƒüłł! Éàçĥ ğàɱé üşéş 1. ——————————————————]
+ENERGY_AD_BTN,Refill,충전하기,[Řéƒïłł ————]
+ENERGY_VIP_BTN,VIP refill,VIP 바로 충전,[ṼÏÞ řéƒïłł ————————]
+ENERGY_BUY_BTN,Buy for {n} cans,캔 {n}개로 충전,[Ɓüÿ ƒôř {n} çàńş ————————————]
+ENERGY_NO_CANS,You need {n} cans.,캔이 {n}개 있어야 해요.,[Ÿôü ńééð {n} çàńş. ——————————————]
+ENERGY_ADDED,+{n} energy!,행동력 +{n}!,[+{n} éńéřğÿ! —————————]
+ENERGY_PILL_FULL,Full,가득,[Ƒüłł ———]
+ENERGY_TAG_OUT,Refill,충전,[Řéƒïłł ————]
+ACHV_GOT_ENERGY,Got {n} energy!,행동력 {n}개를 받았어요!,[Ğôţ {n} éńéřğÿ! ————————————]
 PLAYS_OUT_AD_ANY,"You've used today's {mode} plays.
 Watch an ad for {add} more plays — as many times as you like.","오늘 {mode} 판을 다 했다냥.
 광고를 볼 때마다 {add}판 더 할 수 있다냥!","[Ÿôü'ṽé üşéð ţôðàÿ'ş {mode} þłàÿş. ——————————————————————————]
@@ -358,7 +371,7 @@ BM_STARTER_DESC,{cans} cans + {gold} gold + ramen costume set. One per player.,�
 BM_STARTER_GOT,The starter pack is yours!,스타터 팩을 받았다냥!,[Ţĥé şţàřţéř þàçķ ïş ÿôüřş! ————————————————————]
 BM_DAYS_LEFT,{n} days left,{n}일 남음,[{n} ðàÿş łéƒţ ——————————]
 BM_VIP,VIP,VIP,[ṼÏÞ ——]
-BM_VIP_DESC,"{d}-day pass. Unlimited Solo and Survival plays, auto double gold every game, double level-up rewards, VIP frame. No auto-renewal.",{d}일 이용권. 싱글·서바이벌 무제한 플레이 + 게임이 끝날 때마다 광고 없이 골드 2배·레벨업 보상 2배 자동 + 프로필 VIP 테두리. 자동 결제 없음.,"[{d}-ðàÿ þàşş. Üńłïɱïţéð Şôłô àńð Şüřṽïṽàł þłàÿş, àüţô ðôüƀłé ğôłð éṽéřÿ ğàɱé, ðôüƀłé łéṽéł-üþ řéŵàřðş, ṼÏÞ ƒřàɱé. Ńô àüţô-řéńéŵàł. ————————————————————————————————————————————————————————————————————————————————————————————————————————]"
+BM_VIP_DESC,"{d}-day pass. Energy refills 10x faster and instantly without ads, auto double gold every game, double level-up rewards, VIP frame. No auto-renewal.",{d}일 이용권. 행동력이 10배 빨리 차고 광고 없이 바로 충전 + 게임이 끝날 때마다 광고 없이 골드 2배·레벨업 보상 2배 자동 + 프로필 VIP 테두리. 자동 결제 없음.,"[{d}-ðàÿ þàşş. Éńéřğÿ řéƒïłłş 10ẋ ƒàşţéř àńð ïńşţàńţłÿ ŵïţĥôüţ àðş, àüţô ðôüƀłé ğôłð éṽéřÿ ğàɱé, ðôüƀłé łéṽéł-üþ řéŵàřðş, ṼÏÞ ƒřàɱé. Ńô àüţô-řéńéŵàł. ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————]"
 BM_VIP_RATIO,{x}x value,가성비 {x}배,[{x}ẋ ṽàłüé ————————]
 BM_VIP_TOTAL,Up to {n} cans,캔 최대 {n}개,[Üþ ţô {n} çàńş ———————————]
 BM_VIP_TOTAL_SUB,{n} now + {m} a day x {d} days,바로 {n} + 매일 {m} × {d}일,[{n} ńôŵ + {m} à ðàÿ ẋ {d} ðàÿş ————————————————————————]
@@ -411,7 +424,7 @@ SHOP_VIP_TERM,{d}-day pass · no auto-renewal,{d}일 이용권 · 자동 결제 
 SHOP_VIP_B_GOLD,2x gold every game,판마다 골드 2배,[2ẋ ğôłð éṽéřÿ ğàɱé ——————————————]
 SHOP_VIP_B_LV,2x level-up rewards,레벨업 보상 2배,[2ẋ łéṽéł-üþ řéŵàřðş ———————————————]
 SHOP_VIP_B_REVIVE,Revive without ads,광고 없이 부활,[Řéṽïṽé ŵïţĥôüţ àðş ——————————————]
-SHOP_VIP_B_PLAYS,Unlimited plays,무제한 플레이,[Üńłïɱïţéð þłàÿş ————————————]
+SHOP_VIP_B_PLAYS,10x faster energy,행동력 10배 빨리,[10ẋ ƒàşţéř éńéřğÿ —————————————]
 SHOP_VIP_B_FRAME,VIP profile frame,프로필 VIP 테두리,[ṼÏÞ þřôƒïłé ƒřàɱé —————————————]
 SHOP_VIP_VALUE,{w} worth for {p},{w}어치를 {p}에,[{w} ŵôřţĥ ƒôř {p} —————————————]
 SHOP_CANS_N,{n} cans,{n}개,[{n} çàńş ——————]

@@ -151,10 +151,12 @@ func sync() -> Dictionary:
 		GameState.account_level += 1
 		levels.append(GameState.account_level)
 		gold += level_reward(GameState.account_level)
+	if not levels.is_empty():  # 행동력도 레벨마다 (2026-12-14 원더 "레벨업 등 초반 자잘한 보상으로 행동력")
+		Bm.add_energy(Bm.ENERGY_LEVELUP * levels.size(), false)
 	if gold > 0:
 		GameState.add_currency(gold)  # 안에서 저장한다
 	else:
 		GameState.save_game()
 	if not levels.is_empty():
 		Achv.check()
-	return {"xp": 0, "levels": levels, "gold": gold}
+	return {"xp": 0, "levels": levels, "gold": gold, "energy": Bm.ENERGY_LEVELUP * levels.size()}

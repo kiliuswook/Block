@@ -20,29 +20,35 @@ func _ready() -> void:
 	Bm.plays_force = 1
 	Bm.debug_day = "2026-12-07"
 	GameState.vip_until = ""
-	# 2026-12-13: 모바일은 싱글 무한모드·멀티(냥이 서바이벌) 두 카드 (로비 플레이 탭)
-	GameState.play_counts = {"day": "2026-12-07", "single": 1, "multi": 1}
+	# 2026-12-14 행동력: 위 줄 알약 · 시작 버튼 ×1 배지 · 행동력 창(남음/없음/VIP) · 업적 행동력 보상
+	Bm.debug_now = 1_800_000_000
+	GameState.energy = 7
+	GameState.energy_at = Bm.debug_now - 1000
+	GameState.cans = 9999
 	var t: Node = await _open()
 	await _shot("lobby")
+	t.open_energy_pop()
+	await _shot("energy_pop")
 	t.queue_free()
-	GameState.play_counts = {"day": "2026-12-07", "single": 1, "multi": 5}
+	GameState.energy = 0
 	t = await _open()
 	await _shot("lobby_zero")
 	t._start_coop()
 	await _shot("out_ad")
-	GameState.play_counts = {"day": "2026-12-07", "single": 12, "single_ad": 3, "multi": 5}
-	t._plays_pop.visible = false
-	t._start_solo()
-	await _shot("out_done")
 	t.queue_free()
 	GameState.vip_until = "2099-01-01"
 	t = await _open()
-	await _shot("lobby_vip")
+	t.open_energy_pop()
+	await _shot("energy_vip")
 	GameState.vip_until = ""
 	t.queue_free()
 	t = await _open()
 	t._on_plus("cans")
 	await _shot("shop_vip")
+	t.queue_free()
+	t = await _open()
+	t._open_achv()
+	await _shot("achv")
 	print("play_limit_shots done")
 	get_tree().quit()
 

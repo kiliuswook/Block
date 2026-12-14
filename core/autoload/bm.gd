@@ -73,6 +73,18 @@ const PLAY_ADS_PER_DAY := 0  # 하루 광고 충전 상한, 0 = 없음 (2026-12-
 ## GameState.MODE_* 와 겹치지 않는 횟수 전용 번호 — 싱글 무한모드 · 멀티(냥이 서바이벌).
 const PLAY_SINGLE := 101
 const PLAY_MULTI := 102
+## 행동력 (2026-12-14 원더 "싱글, 멀티를 플레이할 수 있는 행동력 시스템") — 모바일 싱글·멀티는 하루 판 수 대신
+## 행동력 1개로 한 판. 최대 10개까지 30분에 1개씩 저절로 차고, 그보다 많이 가질 수도 있다(보상·충전).
+## 광고·구매는 한 번에 최대치(10)만큼 더한다. VIP 는 개념은 그대로, 차는 속도가 10배(3분에 1개) + 충전이 광고 없이 바로.
+## PC 보류 모드(스테이지·무한)는 예전 하루 판 수 그대로. 명세 docs/systems/energy.md.
+const ENERGY_MAX := 10  # 저절로 차는 한도
+const ENERGY_REGEN_SEC := 1800  # 1개가 차는 시간 (30분)
+const ENERGY_VIP_K := 10  # VIP 는 이만큼 빨리 (원더 "VIP는 행동력 충전이 10배 빠르다면") ⚠ 제안 채택
+const ENERGY_COST := 1  # 한 판에 쓰는 양
+const ENERGY_REFILL := 10  # 광고·구매 한 번에 더하는 양 (= 최대치)
+const ENERGY_BUY_CANS := 3  # 캔으로 사는 값 ⚠ 제안값
+const ENERGY_LEVELUP := 5  # 레벨이 오를 때마다 ⚠ 제안값
+const ENERGY_ACHV := 10  # 업적 보상 {"energy": n} 의 기본 — 데이터는 achievements.gd CHAINS ⚠ 제안값
 ## 판을 다시 하려다 횟수가 없어 타이틀로 돌아왔다 — 타이틀이 이 모드의 충전 창을 연다 (-1 = 없음).
 var out_mode := -1
 ## 테스트용: 1 = 횟수 제한이 있는 척, 0 = 없는 척, -1 = 실제 환경대로.
@@ -488,6 +500,91 @@ func plays_on() -> bool:
 	return Platform.platform_name() == "mobile" and not DevRun.offline()  # tests/ 시험·캡처는 세지 않는다
 
 
+## 행동력을 쓰는 모드인가 (모바일 싱글·멀티).
+static func energy_mode(mode: int) -> bool:
+	return mode == PLAY_SINGLE or mode == PLAY_MULTI
+
+
+## 1개가 차는 초 (VIP 는 10배 빠르다).
+func energy_regen_sec() -> int:
+	return maxi(ENERGY_REGEN_SEC / (ENERGY_VIP_K if vip_on() else 1), 1)
+
+
+## 지난 시간만큼 채운다. 최대 이상이면 시계를 지금에 붙여 둔다(쓰는 순간부터 다시 센다).
+## 기기 시계를 되돌렸으면(기준이 미래) 기준만 지금으로 — 덜 차는 쪽으로만 틀린다.
+func _energy_tick() -> void:
+	var now := play_now()
+	if GameState.energy >= ENERGY_MAX or GameState.energy_at <= 0 or GameState.energy_at > now:
+		GameState.energy_at = now
+		return
+	var step := energy_regen_sec()
+	var n := (now - GameState.energy_at) / step
+	if n <= 0:
+		return
+	GameState.energy = mini(GameState.energy + n, ENERGY_MAX)
+	GameState.energy_at = now if GameState.energy >= ENERGY_MAX else GameState.energy_at + n * step
+
+
+## 지금 행동력.
+func energy() -> int:
+	_energy_tick()
+	return GameState.energy
+
+
+## 다음 1개까지 남은 초 (최대 이상이면 0).
+func energy_next_sec() -> int:
+	_energy_tick()
+	if GameState.energy >= ENERGY_MAX:
+		return 0
+	return maxi(energy_regen_sec() - (play_now() - GameState.energy_at), 0)
+
+
+## 최대까지 남은 초.
+func energy_full_sec() -> int:
+	var e := energy()
+	if e >= ENERGY_MAX:
+		return 0
+	return energy_next_sec() + (ENERGY_MAX - e - 1) * energy_regen_sec()
+
+
+## 행동력을 더한다 (최대를 넘어도 된다). 보상·광고·구매.
+func add_energy(n: int, save := true) -> void:
+	if n <= 0:
+		return
+	_energy_tick()
+	GameState.energy += n
+	if save:
+		GameState.save_game()
+	changed.emit()
+
+
+## 한 판 몫을 쓴다. 모자라면 거짓(아무것도 안 바뀜).
+func _spend_energy() -> bool:
+	_energy_tick()
+	if GameState.energy < ENERGY_COST:
+		return false
+	GameState.energy -= ENERGY_COST
+	GameState.save_game()
+	changed.emit()
+	return true
+
+
+## 캔으로 산다 (ENERGY_BUY_CANS 캔 → +10). 참 = 샀다.
+func buy_energy() -> bool:
+	if not GameState.spend_cans(ENERGY_BUY_CANS):
+		return false
+	add_energy(ENERGY_REFILL)
+	return true
+
+
+## VIP 는 광고 없이 바로 충전한다 (2026-12-14, 행동력 개념은 두고 '무제한 느낌').
+func vip_refill_energy() -> bool:
+	if not vip_on():
+		return false
+	add_energy(ENERGY_REFILL)
+	return true
+
+
 static func play_key(mode: int) -> String:
 	match mode:
 		PLAY_SINGLE:
@@ -567,15 +664,17 @@ static func plays_free(mode: int) -> int:
 	return PLAYS_PER_DAY_MULTI if mode == PLAY_MULTI else PLAYS_PER_DAY
 
 
-## VIP·제한 없는 빌드·대전은 무제한.
+## 제한 없는 빌드·대전은 무제한. VIP 는 PC 보류 모드만 무제한 — 행동력 모드는 VIP 도 행동력을 쓴다(빨리 찰 뿐).
 func plays_unlimited(mode: int) -> bool:
-	return not plays_on() or not limited_mode(mode) or vip_on()
+	return not plays_on() or not limited_mode(mode) or (vip_on() and not energy_mode(mode))
 
 
-## 오늘 남은 판 (무제한이면 아주 큰 수).
+## 오늘 남은 판 (무제한이면 아주 큰 수). 행동력 모드는 지금 행동력 ÷ 한 판 몫.
 func plays_left(mode: int) -> int:
 	if plays_unlimited(mode):
 		return 9999
+	if energy_mode(mode):
+		return energy() / ENERGY_COST
 	return maxi(plays_cap(mode) - plays_used(mode), 0)
 
 
@@ -587,6 +686,8 @@ func play_ok(mode: int) -> bool:
 func use_play(mode: int) -> bool:
 	if not plays_on() or not limited_mode(mode):
 		return true
+	if energy_mode(mode):
+		return _spend_energy()
 	if not play_ok(mode):
 		return false
 	var pc := _play_roll()
@@ -616,7 +717,9 @@ func claim_more_plays(mode: int) -> bool:
 	changed.emit()
 	var ok: bool = await Platform.show_rewarded(MORE_PLAYS)
 	busy = false
-	if ok:
+	if ok and energy_mode(mode):
+		add_energy(ENERGY_REFILL)
+	elif ok:
 		var pc := _play_roll()
 		var k := play_key(mode) + "_ad"
 		pc[k] = int(pc.get(k, 0)) + 1

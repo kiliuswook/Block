@@ -82,6 +82,9 @@ static func _draw_ad_button(ci: Control, b: Button) -> void:
 		var c := Vector2(x + (ic_w - 4.0) / 2.0, h / 2.0)
 		if reward == "can":
 			UiKit.can_icon(ci, c, ic_w - 6.0)
+		elif reward == "energy":  # 행동력 (2026-12-14)
+			var d := ic_w + 4.0
+			UiKit.draw_tex(ci, "art_energy.png", Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)))
 		else:
 			UiKit.coin_icon(ci, c, ic_w - 6.0)
 	UiKit.text(ci, amount, Vector2(x + ic_w, base), size, col, true)

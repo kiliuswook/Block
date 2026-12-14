@@ -6,6 +6,7 @@ extends "res://tests/visual_capture.gd"
 ##   -- --safe=90,48                 (위·아래 안전 여백을 뷰포트 px로 흉내)
 ##   -- --loc=en_XA                  (로케일 강제)
 ##   -- --out=E:/.../dir
+##   -- --plays                      (행동력 표시 켜기 — 시험 실행은 기본으로 꺼져 있다)
 ##   -- --audit                      (화면마다 UI 겹침 점검 → <out>/audit_<크기>.txt, 걸린 화면은 <화면>@<크기>_audit.png)
 ## → <out>/<화면>@<크기>.png
 
@@ -31,6 +32,8 @@ func _ready() -> void:
 			_only = a.get_slice("=", 1).split(",")
 		elif a == "--audit":
 			_audit = true
+		elif a == "--plays":  # 행동력·판 수 표시를 켜고 찍는다 (위 줄 행동력 알약 등, 2026-12-14)
+			Bm.plays_force = 1
 		elif a.begins_with("--out="):
 			_out = a.get_slice("=", 1)
 		elif a.begins_with("--loc="):

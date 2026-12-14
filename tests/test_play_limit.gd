@@ -36,6 +36,8 @@ func _reset() -> void:
 	Bm.debug_now = -1
 	Bm.busy = false
 	GameState.play_counts = {}
+	GameState.energy = Bm.ENERGY_MAX
+	GameState.energy_at = 0
 	GameState.vip_until = ""
 	_impl.mock = true
 	_impl.mock_result = true
@@ -154,48 +156,97 @@ func _test_title() -> void:
 
 
 ## 2026-12-13 원더 "싱글, 멀티 각각 하루에 3판 · 광고 보면 3판 충전 · VIP 무제한" — 로비 플레이 탭의 두 카드.
+## 행동력 (2026-12-14 원더) — 모바일 싱글·멀티는 하루 판 수 대신 행동력. docs/systems/energy.md
 func _test_mobile_modes() -> void:
 	_reset()
 	const S := Bm.PLAY_SINGLE
 	const M := Bm.PLAY_MULTI
-	_chk(Bm.limited_mode(S) and Bm.limited_mode(M), "싱글·멀티는 제한 모드")
-	_chk(Bm.plays_left(S) == 3 and Bm.plays_left(M) == 5, "싱글 3판 · 멀티 5판 (2026-12-13 2차)")
-	for i in 3:
+	const T0 := 1_800_000_000
+	Bm.debug_now = T0
+	_chk(Bm.energy_mode(S) and Bm.energy_mode(M) and not Bm.energy_mode(C), "싱글·멀티만 행동력")
+	_chk(Bm.energy() == 10 and Bm.plays_left(S) == 10 and Bm.plays_left(M) == 10, "새 세이브는 가득 10, 싱글·멀티 같은 주머니")
+	_chk(Bm.use_play(S) and Bm.use_play(M) and Bm.energy() == 8, "한 판에 1개씩")
+	_chk(not GameState.play_counts.has("single") and not GameState.play_counts.has("multi"),
+			"행동력 판은 하루 판 수를 세지 않는다")
+	Bm.debug_now = T0 + 1799
+	_chk(Bm.energy() == 8 and Bm.energy_next_sec() == 1, "30분이 안 되면 그대로")
+	Bm.debug_now = T0 + 1800
+	_chk(Bm.energy() == 9 and Bm.energy_next_sec() == 1800, "30분에 1개")
+	Bm.debug_now = T0 + 1800 * 10
+	_chk(Bm.energy() == 10 and Bm.energy_next_sec() == 0, "저절로는 10까지만")
+	for i in 10:
 		Bm.use_play(S)
-	_chk(not Bm.play_ok(S) and Bm.plays_left(M) == 5, "싱글을 다 써도 멀티는 따로")
-	_chk(await Bm.claim_more_plays(S) and Bm.plays_left(S) == 3, "싱글 광고 충전 3판")
-	_chk(int(GameState.play_counts.get("single", 0)) == 3 and int(GameState.play_counts.get("single_ad", 0)) == 1,
-			"세이브 칸 single · single_ad")
+	_chk(not Bm.play_ok(S) and not Bm.play_ok(M) and not Bm.use_play(M), "0이면 못 한다")
+	_chk(await Bm.claim_more_plays(M) and Bm.energy() == 10, "광고 한 번에 최대치(10)만큼")
+	_chk(await Bm.claim_more_plays(M) and Bm.energy() == 20, "최대 이상도 가질 수 있다")
+	Bm.debug_now += 1800 * 3
+	_chk(Bm.energy() == 20, "최대 이상이면 저절로 차지 않는다")
+	GameState.energy = 0
+	GameState.cans = 5
+	_chk(Bm.buy_energy() and Bm.energy() == 10 and GameState.cans == 2, "캔 3개로 +10")
+	_chk(not Bm.buy_energy() and Bm.energy() == 10, "캔이 모자라면 못 산다")
+	# VIP: 개념은 그대로(판마다 1개), 10배 빨리 차고 바로 충전
 	GameState.vip_until = "2099-01-01"
-	_chk(Bm.plays_unlimited(S) and Bm.plays_unlimited(M), "VIP 는 싱글·멀티 무제한")
+	_chk(not Bm.plays_unlimited(S) and Bm.energy_regen_sec() == 180, "VIP 도 행동력을 쓰고 3분에 1개")
+	GameState.energy = 0
+	GameState.energy_at = Bm.debug_now
+	Bm.debug_now += 180 * 4
+	_chk(Bm.energy() == 4, "VIP 3분에 1개")
+	_chk(Bm.vip_refill_energy() and Bm.energy() == 14, "VIP 는 광고 없이 바로 +10")
 	GameState.vip_until = ""
-	# 로비: 판이 없으면 싱글 [시작]·서바이벌 [시작] 모두 충전 창, 있으면 싱글은 시작할 때 한 판
-	GameState.play_counts = {"day": "2026-12-07", "single": 3, "multi": 5}
+	_chk(not Bm.vip_refill_energy(), "VIP 가 아니면 바로 충전 없음")
+	# 시계를 되돌리면 더 차지 않는다
+	GameState.energy = 0
+	GameState.energy_at = Bm.debug_now
+	Bm.debug_now -= 7200
+	_chk(Bm.energy() == 0 and GameState.energy_at == Bm.debug_now, "시계를 되돌리면 기준만 지금으로")
+	# 레벨업 +5 (오른 레벨마다)
+	GameState.energy = 0
+	GameState.xp = 0
+	GameState.account_level = 1
+	var got := Account.add_xp(Account.xp_need(1) + Account.xp_need(2))
+	var ups := (got.levels as Array).size()
+	_chk(Bm.energy() == Bm.ENERGY_LEVELUP * ups and int(got.get("energy", -1)) == Bm.ENERGY_LEVELUP * ups,
+			"레벨업마다 행동력 +5 (오른 레벨 %d)" % ups)
+	# 업적 캔 1개 자리 → 행동력 10
+	var g := Achv._grant({"energy": 10})
+	_chk(int(g.get("energy", 0)) == 10, "업적 행동력 보상")
+	# 세이브 왕복
+	GameState.energy = 13
+	GameState.energy_at = 1234
+	var d: Dictionary = GameState.save_dict()
+	_chk(int(d.get("energy", -1)) == 13 and int(d.get("energy_at", -1)) == 1234, "세이브에 energy·energy_at")
+	# 로비: 행동력이 없으면 싱글 [시작]·서바이벌 [시작] 모두 행동력 창
+	Bm.debug_now = T0
+	GameState.energy = 0
+	GameState.energy_at = T0
 	var t: Node = load("res://mobile/ui/title_mobile.tscn").instantiate()
 	add_child(t)
 	await get_tree().process_frame
+	_chk(t._energy_btn != null and t._energy_btn.visible, "위 줄 행동력 알약")
 	t._start_solo()
 	await get_tree().process_frame
-	_chk(t._plays_pop != null and t._plays_pop.visible and t._plays_mode == S, "싱글 판이 없으면 충전 창")
-	_chk(str(t._plays_msg.text).contains(tr("SOLO_TITLE")), "창 문구에 싱글 무한모드 이름")
+	_chk(t._plays_pop != null and t._plays_pop.visible and t._plays_mode == S, "싱글: 행동력이 없으면 행동력 창")
+	_chk(str(t._plays_msg.text).contains(tr("ENERGY_OUT")) and t._plays_buy.visible, "창 문구·캔 구매 버튼")
 	t._plays_pop.visible = false
 	t._start_coop()
 	await get_tree().process_frame
 	_chk(t._plays_pop.visible and t._plays_mode == M and (t._matching == null or not t._matching.visible),
-			"멀티 판이 없으면 대기룸 대신 충전 창")
+			"멀티: 행동력이 없으면 대기룸 대신 행동력 창")
 	t.queue_free()
 	await get_tree().process_frame
-	# 멀티는 판이 잡힐 때 한 판 (대기룸에 들어가기만 하면 쓰지 않는다)
-	GameState.play_counts = {"day": "2026-12-07"}
+	# 멀티는 판이 잡힐 때 1개 (대기룸에 들어가기만 하면 쓰지 않는다)
+	GameState.energy = 5
 	var mo: Control = load("res://mobile/battle/matching_overlay.gd").new()
 	mo.go_scene = false
 	mo.room_ok = 0
 	add_child(mo)
 	mo.coop = true
 	mo._on_matched({})
-	_chk(Bm.plays_used(M) == 1 and Bm.plays_used(S) == 0, "서바이벌 판이 잡히면 멀티 한 판")
+	_chk(Bm.energy() == 4, "서바이벌 판이 잡히면 행동력 1개")
 	mo.queue_free()
 	await get_tree().process_frame
+	Bm.debug_now = -1
 
 
 func _chk(ok: bool, msg: String) -> void:

@@ -431,9 +431,16 @@ func _draw_pay(base: Transform2D, box: Rect2) -> void:
 				true, 12.0)
 	var xl := tr("HUD_XP_EARNED").format({"xp": int(round(int(pay.get("xp", 0)) * k))})
 	var lv: Array = pay.get("levels", [])
+	var xr := box.end.x - 28.0
 	if not lv.is_empty() and k >= 1.0:
 		xl += "   Lv.%d" % int(lv[-1])
-	UiKit.text(self, xl, Vector2(box.end.x - 28.0, cy + 13.0), 34, UiKit.BLUE_DEEP, true, 2)
+		# 레벨업 행동력 (2026-12-14, Bm.ENERGY_LEVELUP × 오른 레벨) — 줄 오른쪽 끝에 번개 그림 + `+5`
+		var en := "+%d" % (Bm.ENERGY_LEVELUP * lv.size())
+		var ew := UiKit.text_width(en, 34, true)
+		UiKit.text(self, en, Vector2(xr, cy + 13.0), 34, UiKit.GREEN_DEEP, true, 2)
+		UiKit.draw_tex(self, "art_energy.png", Rect2(xr - ew - 50.0, cy - 23.0, 46.0, 46.0))
+		xr -= ew + 50.0 + 14.0
+	UiKit.text(self, xl, Vector2(xr, cy + 13.0), 34, UiKit.BLUE_DEEP, true, 2)
 	draw_set_transform_matrix(base)
 	if g > 0:
 		_coins(coin_c, FX_PAY + 0.1)

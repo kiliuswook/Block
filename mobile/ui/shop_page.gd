@@ -449,7 +449,7 @@ func _build_vip_compact(r: Rect2) -> void:
 				Color(UiKit.INK, 0.1), 2.0)
 		# 2) 2×2 혜택 — 2026-12-13 `광고 없이 부활` → `무제한 플레이`(하루 판 수, play_limit.md). 지금 모바일 두 모드는 부활이 꺼져 있다.
 		var items := [["coin", "SHOP_VIP_B_GOLD"], ["art_check.png", "SHOP_VIP_B_LV"],
-				["art_play.png", "SHOP_VIP_B_PLAYS"], ["art_crown.png", "SHOP_VIP_B_FRAME"]]
+				["art_energy.png", "SHOP_VIP_B_PLAYS"], ["art_crown.png", "SHOP_VIP_B_FRAME"]]
 		var cw := (box.size.x - 16.0) / 2.0
 		for i in items.size():
 			var c := Vector2(box.position.x + 8.0 + (i % 2) * cw, box.position.y + 100.0 + (i / 2) * 74.0)

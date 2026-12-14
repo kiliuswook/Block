@@ -26,6 +26,7 @@ const FEATURE_CAT := "FEATURE_CAT"
 
 ## 줄기 목록 — 순서가 곧 화면 순서(같은 상태끼리)다.
 ##  · goals: 단계별 목표 (오름차순). rewards: 단계별 보상 — {"cans": n} 또는 {"cat": 냥이 id, "n": 장수}
+##    또는 {"energy": n} 행동력 (2026-12-14 원더 "업적 등 초반 자잘한 보상으로 행동력" — 예전 캔 1개 자리를 모두 행동력 10으로)
 ##  · single: 단계가 하나뿐이고 단계 id가 줄기 id 그대로다. ev: 사건형. mycat: 나만의 냥이가 숨겨져 있으면 뺀다.
 ## 값을 바꾸면 docs/systems/achievements.md 표와 docs/steam_setup.md ③ 표도 같이 고친다.
 const CHAINS: Array[Dictionary] = [
@@ -33,35 +34,35 @@ const CHAINS: Array[Dictionary] = [
 		"rewards": [{"cat": "black", "n": 1}, {"cans": 2}, {"cat": "ninja", "n": 3}, {"cans": 5},
 				{"cans": 8}, {"cans": 15}]},
 	{"id": "HEIGHT", "goals": [25, 50, 100, 150, 200],
-		"rewards": [{"cans": 1}, {"cans": 2}, {"cat": "acorn_fairy", "n": 3}, {"cans": 5},
+		"rewards": [{"energy": 10}, {"cans": 2}, {"cat": "acorn_fairy", "n": 3}, {"cans": 5},
 				{"cans": 10}]},
 	{"id": "CLIMB", "goals": [100, 500, 2000, 5000, 10000],
-		"rewards": [{"cans": 1}, {"cans": 2}, {"cat": "knight", "n": 3}, {"cans": 5},
+		"rewards": [{"energy": 10}, {"cans": 2}, {"cat": "knight", "n": 3}, {"cans": 5},
 				{"cans": 10}]},
 	{"id": "STAGE", "goals": [3, 5, 10, 15, 20],
-		"rewards": [{"cans": 1}, {"cans": 2}, {"cat": "pirate", "n": 3}, {"cans": 5},
+		"rewards": [{"energy": 10}, {"cans": 2}, {"cat": "pirate", "n": 3}, {"cans": 5},
 				{"cans": 10}]},
 	{"id": "SCORE", "goals": [10000, 30000, 100000, 200000, 500000],
-		"rewards": [{"cans": 1}, {"cans": 2}, {"cans": 3}, {"cans": 5}, {"cans": 10}]},
+		"rewards": [{"energy": 10}, {"cans": 2}, {"cans": 3}, {"cans": 5}, {"cans": 10}]},
 	{"id": "LINES", "goals": [100, 500, 2000, 5000, 10000],
-		"rewards": [{"cans": 1}, {"cans": 2}, {"cat": "robot", "n": 3}, {"cans": 5},
+		"rewards": [{"energy": 10}, {"cans": 2}, {"cat": "robot", "n": 3}, {"cans": 5},
 				{"cans": 10}]},
 	{"id": "GACHA", "goals": [10, 50, 200, 500, 1000],
-		"rewards": [{"cans": 1}, {"cans": 2}, {"cat": "wizard", "n": 3}, {"cans": 5},
+		"rewards": [{"energy": 10}, {"cans": 2}, {"cat": "wizard", "n": 3}, {"cans": 5},
 				{"cans": 10}]},
 	{"id": "GOLD", "goals": [1000, 5000, 20000, 50000, 100000],
-		"rewards": [{"cans": 1}, {"cans": 2}, {"cans": 3}, {"cans": 5}, {"cans": 10}]},
+		"rewards": [{"energy": 10}, {"cans": 2}, {"cans": 3}, {"cans": 5}, {"cans": 10}]},
 	{"id": "CATS", "goals": [3, 5, 10, 15, 20],
-		"rewards": [{"cans": 1}, {"cans": 2}, {"cans": 3}, {"cans": 5}, {"cans": 15}]},
+		"rewards": [{"energy": 10}, {"cans": 2}, {"cans": 3}, {"cans": 5}, {"cans": 15}]},
 	{"id": "GRADE", "goals": [2, 3, 4],
 		"rewards": [{"cans": 2}, {"cans": 5}, {"cans": 15}]},
 	{"id": "LEVEL", "goals": [5, 10, 20, 30, 40, 50],
-		"rewards": [{"cans": 1}, {"cans": 2}, {"cat": "prince", "n": 3}, {"cans": 5},
+		"rewards": [{"energy": 10}, {"cans": 2}, {"cat": "prince", "n": 3}, {"cans": 5},
 				{"cans": 8}, {"cans": 15}]},
 	{"id": "REVIVE", "goals": [1, 10, 50, 200],
-		"rewards": [{"cans": 1}, {"cans": 2}, {"cans": 3}, {"cans": 5}]},
-	{"id": FEATURE_CAT, "single": true, "goals": [1], "rewards": [{"cans": 1}]},
-	{"id": REPLAY_WATCH, "single": true, "ev": true, "goals": [1], "rewards": [{"cans": 1}]},
+		"rewards": [{"energy": 10}, {"cans": 2}, {"cans": 3}, {"cans": 5}]},
+	{"id": FEATURE_CAT, "single": true, "goals": [1], "rewards": [{"energy": 10}]},
+	{"id": REPLAY_WATCH, "single": true, "ev": true, "goals": [1], "rewards": [{"energy": 10}]},
 	{"id": CUSTOM_CAT, "single": true, "ev": true, "mycat": true, "goals": [1],
 		"rewards": [{"cans": 2}]},
 ]
@@ -373,6 +374,9 @@ func _grant(reward: Dictionary) -> Dictionary:
 		if cards <= 0:
 			return {"cans": spill, "from_cat": cat}
 		return {"cat": cat, "n": cards, "cans": spill}
+	if reward.has("energy"):
+		Bm.add_energy(int(reward.energy), false)
+		return {"energy": int(reward.energy)}
 	var cans := int(reward.get("cans", 0))
 	GameState.add_cans(cans, false)
 	return {"cans": cans}
