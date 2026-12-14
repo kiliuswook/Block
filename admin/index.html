@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>캣트리스 운영툴</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1f2328;--sub:#59636e;--line:#d8dee4;--accent:#2f6fde;--accent-soft:#e6eefc;--bar:#3b74d9;--danger:#c4342d;--ok:#1a7f37;--warn:#9a6700}
+@media (prefers-color-scheme: dark){:root{--bg:#16181c;--card:#1f2228;--ink:#e6e8eb;--sub:#9aa3ad;--line:#353a42;--accent:#6ea0ff;--accent-soft:#25324a;--bar:#6ea0ff;--danger:#ff7b72;--ok:#4ac26b;--warn:#d4a72c}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 -apple-system,"Segoe UI","Noto Sans KR","Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:16px;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0}
+nav{display:flex;gap:4px;flex:1}
+nav button{border:0;background:none;padding:8px 12px;border-radius:6px;color:var(--sub);font:inherit;cursor:pointer}
+nav button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+main{padding:20px;max-width:1280px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 12px}
+.card h3{font-size:13px;margin:14px 0 8px;color:var(--sub)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.tile .k{color:var(--sub);font-size:12px}
+.tile .v{font-size:24px;font-weight:700;margin-top:2px}
+.tile .s{color:var(--sub);font-size:11px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+textarea{width:100%;min-height:60px}
+button.b{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:6px 12px;cursor:pointer}
+button.p{background:var(--accent);border-color:var(--accent);color:#fff}
+button.d{color:var(--danger);border-color:var(--danger)}
+button:disabled{opacity:.5;cursor:default}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}
+th{color:var(--sub);font-weight:600;font-size:12px}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--accent-soft)}
+.muted{color:var(--sub)}
+.tag{display:inline-block;padding:0 6px;border-radius:4px;font-size:11px;border:1px solid var(--line);color:var(--sub)}
+.tag.ok{color:var(--ok);border-color:var(--ok)}
+.tag.warn{color:var(--warn);border-color:var(--warn)}
+.tag.bad{color:var(--danger);border-color:var(--danger)}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:4px 12px}
+.kv div:nth-child(odd){color:var(--sub)}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;word-break:break-all}
+pre{white-space:pre-wrap;word-break:break-all;max-height:420px;overflow:auto;background:var(--bg);padding:8px;border-radius:6px;font-size:12px}
+#login{max-width:420px;margin:12vh auto;text-align:center}
+#toast{position:fixed;right:20px;bottom:20px;padding:10px 14px;border-radius:8px;background:var(--ink);color:var(--bg);display:none;z-index:20;max-width:420px}
+#tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px;display:none;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.chart svg{display:block;width:100%;height:auto}
+.chart .axis{fill:var(--sub);font-size:10px}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart rect.bar{fill:var(--bar)}
+.chart rect.hit{fill:transparent}
+.chart rect.hit:hover + rect.bar,.chart g:hover rect.bar{opacity:.75}
+.reward{display:grid;grid-template-columns:repeat(4,minmax(90px,1fr));gap:6px}
+.reward label{font-size:12px;color:var(--sub);display:flex;flex-direction:column}
+.reward .wide{grid-column:span 2}
+.split{display:grid;grid-template-columns:minmax(380px,1fr) minmax(420px,1.2fr);gap:16px;align-items:start}
+@media (max-width:900px){.split{grid-template-columns:1fr}.g2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="login" class="card" hidden>
+  <h2>캣트리스 운영툴</h2>
+  <p class="muted">운영자 구글 계정으로 로그인하세요.</p>
+  <button class="b p" id="btnLogin">구글로 로그인</button>
+  <p id="loginMsg" class="muted"></p>
+</div>
+<div id="app" hidden>
+  <header>
+    <h1>캣트리스 운영툴</h1>
+    <nav id="nav">
+      <button data-v="metrics" class="on">지표</button>
+      <button data-v="users">유저</button>
+      <button data-v="coupons">쿠폰</button>
+      <button data-v="mails">우편</button>
+      <button data-v="logs">운영 기록</button>
+    </nav>
+    <span id="me" class="muted"></span>
+    <button class="b" id="btnLogout">로그아웃</button>
+  </header>
+  <main id="view"></main>
+</div>
+<div id="toast"></div>
+<div id="tip"></div>
+<script>
+"use strict";
+// 공개 값만 둔다 — anon 키는 게임 빌드에도 들어가는 공개 키다. 권한은 서버 함수(adm_*)가 확인한다.
+const SB_URL = "https://snwhurmwwthfydtsvyaf.supabase.co";
+const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNud2h1cm13d3RoZnlkdHN2eWFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMzIyOTgsImV4cCI6MjExMTkwODI5OH0.nB7l7wN8d066bXe-jS43AEXiWYklovnnPGGxrJzKla0";
+const CATS = [["cream","크림"],["black","까망"],["cheese","치즈"],["sleepy","잠꾸러기"],["wizard","마법사"],["gray","회색"],
+  ["pirate","선장"],["ninja","그림자"],["painter","팔레트"],["prince","왕자"],["detective","단서"],["rockstar","락스타"],
+  ["mummy","붕대"],["gardener","새싹"],["robot","삐빅"],["vampire","드라큘"],["onsen","온천"],["knight","기사"],
+  ["cinema_clerk","매표"],["acorn_fairy","도토리"]];
+const GEAR = [["claw","발톱 빔"],["yarn","털실 산탄"],["paw","냥냥 펀치"],["hook","생선뼈 갈고리"],["drill","발톱 드릴"],["nade","캣닢 수류탄"]];
+const CAT_NAME = Object.fromEntries(CATS), GEAR_NAME = Object.fromEntries(GEAR);
+const MODE_NAME = {single:"싱글 무한", endless:"무한(옛)", classic:"스테이지(옛)"};
+
+// ---------- 작은 도우미 ----------
+const $ = (s, r=document) => r.querySelector(s);
+function h(tag, attrs={}, ...kids){
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs||{})){
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "html") e.innerHTML = v; // 고정 문자열에만 쓴다
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()){ if (k == null || k === false) continue; e.append(k instanceof Node ? k : String(k)); }
+  return e;
+}
+const fmt = n => (n == null ? "-" : Number(n).toLocaleString("ko-KR"));
+function dt(s){ if(!s) return "-"; const d = new Date(s); return d.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",year:"2-digit",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}); }
+function toast(msg, bad){ const t=$("#toast"); t.textContent=msg; t.style.background = bad ? "var(--danger)" : ""; t.style.display="block"; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display="none", bad?6000:2500); }
+function attachText(a){
+  if (!a || typeof a !== "object") return "";
+  const out=[];
+  if (a.gold) out.push(`골드 ${fmt(a.gold)}`);
+  if (a.cans) out.push(`캔 ${fmt(a.cans)}`);
+  if (a.energy) out.push(`행동력 ${fmt(a.energy)}`);
+  if (a.vip_days) out.push(`VIP ${a.vip_days}일`);
+  for (const [k,v] of Object.entries(a.cats||{})) out.push(`${CAT_NAME[k]||k} 카드 ${v}`);
+  for (const [k,v] of Object.entries(a.gear||{})) out.push(`${GEAR_NAME[k]||k} 카드 ${v}`);
+  if (a.bcards) out.push(`주간 냥이 카드 ${a.bcards.n||0}`);
+  return out.join(" · ");
+}
+
+// ---------- 로그인 (Supabase 구글 OAuth, 토큰은 이 탭에만) ----------
+const S = {
+  get(){ try { return JSON.parse(sessionStorage.getItem("cattris_adm")||"null"); } catch { return null; } },
+  set(v){ v ? sessionStorage.setItem("cattris_adm", JSON.stringify(v)) : sessionStorage.removeItem("cattris_adm"); }
+};
+function takeHash(){
+  if (!location.hash || location.hash.length < 2) return;
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.get("error")) $("#loginMsg").textContent = "로그인 실패: " + (p.get("error_description")||p.get("error"));
+  if (p.get("access_token")) S.set({at:p.get("access_token"), rt:p.get("refresh_token"), exp:Date.now()/1000 + Number(p.get("expires_in")||3600)});
+  history.replaceState(null, "", location.pathname + location.search);
+}
+function login(){
+  const back = location.origin + location.pathname;
+  location.href = `${SB_URL}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(back)}`;
+}
+async function logout(){
+  const s = S.get();
+  if (s) fetch(`${SB_URL}/auth/v1/logout`, {method:"POST", headers:{apikey:ANON, Authorization:`Bearer ${s.at}`}}).catch(()=>{});
+  S.set(null); location.reload();
+}
+async function refresh(){
+  const s = S.get(); if (!s || !s.rt) return false;
+  const r = await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`, {method:"POST", headers:{apikey:ANON,"Content-Type":"application/json"}, body:JSON.stringify({refresh_token:s.rt})});
+  if (!r.ok){ S.set(null); return false; }
+  const j = await r.json(); S.set({at:j.access_token, rt:j.refresh_token, exp:Date.now()/1000 + (j.expires_in||3600)}); return true;
+}
+async function rpc(fn, args={}, retry=true){
+  let s = S.get();
+  if (!s) throw new Error("로그인이 필요합니다");
+  if (s.exp - Date.now()/1000 < 60){ await refresh(); s = S.get(); if (!s) { showLogin(); throw new Error("로그인이 끝났습니다"); } }
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {method:"POST", headers:{apikey:ANON, Authorization:`Bearer ${s.at}`, "Content-Type":"application/json"}, body:JSON.stringify(args)});
+  if (r.status === 401 && retry && await refresh()) return rpc(fn, args, false);
+  const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch { j = txt; }
+  if (!r.ok) throw new Error((j && (j.message||j.hint)) || `${r.status}`);
+  return j;
+}
+async function safe(p){ try { return await p; } catch(e){ toast(e.message, true); throw e; } }
+
+function showLogin(){ $("#app").hidden = true; $("#login").hidden = false; }
+
+// ---------- 차트 (막대 하나 색, 마우스를 올리면 값) ----------
+function tipOn(ev, html){ const t=$("#tip"); t.textContent=""; t.append(...html); t.style.display="block"; t.style.left=(ev.clientX+12)+"px"; t.style.top=(ev.clientY+12)+"px"; }
+function tipOff(){ $("#tip").style.display="none"; }
+function barChart(rows, key, label, opts={}){
+  const W=560, H=180, L=36, B=22, T=8, R=8;
+  const vals = rows.map(r=>Number(r[key])||0), max = Math.max(1, ...vals);
+  const step = niceStep(max), top = Math.ceil(max/step)*step;
+  const NS="http://www.w3.org/2000/svg", svg=document.createElementNS(NS,"svg");
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("role","img"); svg.setAttribute("aria-label",label);
+  const mk=(t,a)=>{const e=document.createElementNS(NS,t); for(const k in a) e.setAttribute(k,a[k]); return e;};
+  for (let v=0; v<=top; v+=step){ const y = T + (H-T-B)*(1-v/top); svg.append(mk("line",{x1:L,x2:W-R,y1:y,y2:y,class:"grid"})); const tx=mk("text",{x:L-4,y:y+3,"text-anchor":"end",class:"axis"}); tx.textContent=fmt(v); svg.append(tx); }
+  const n = rows.length, bw = (W-L-R)/n, gap = Math.min(2, bw*.2);
+  rows.forEach((r,i)=>{
+    const v = vals[i], bh=(H-T-B)*(v/top), x=L+i*bw+gap/2, y=H-B-bh, w=Math.max(1,bw-gap);
+    const g = mk("g",{});
+    const rad = Math.min(4, w/2, bh);
+    g.append(mk("path",{d: bh<=0 ? "" : `M${x},${H-B} V${y+rad} Q${x},${y} ${x+rad},${y} H${x+w-rad} Q${x+w},${y} ${x+w},${y+rad} V${H-B} Z`, fill:"var(--bar)"}));
+    const hit = mk("rect",{x:L+i*bw,y:T,width:bw,height:H-T-B,class:"hit"});
+    hit.addEventListener("mousemove", ev=>tipOn(ev,[h("b",{},r.d), h("br"), `${label} ${fmt(v)}`]));
+    hit.addEventListener("mouseleave", tipOff);
+    g.append(hit); svg.append(g);
+    if (i===0 || i===n-1 || (n>14 && i%7===0 && n-1-i>3)){ const tx=mk("text",{x:L+i*bw+bw/2,y:H-6,"text-anchor":"middle",class:"axis"}); tx.textContent=String(r.d).slice(5); svg.append(tx); }
+  });
+  const sum = vals.reduce((a,b)=>a+b,0);
+  return h("div",{class:"card chart"}, h("h2",{}, label, h("span",{class:"muted", style:"font-weight:400;margin-left:8px"}, opts.note || `기간 합 ${fmt(sum)} · 하루 최고 ${fmt(Math.max(...vals))}`)), svg);
+}
+function niceStep(max){ const raw=max/4, p=Math.pow(10,Math.floor(Math.log10(raw))), m=raw/p; return Math.max(1,(m<=1?1:m<=2?2:m<=5?5:10)*p); }
+function hbars(obj, label){
+  const entries = Array.isArray(obj) ? obj : Object.entries(obj).map(([k,v])=>({k,v}));
+  const max = Math.max(1, ...entries.map(e=>e.v));
+  return h("div",{class:"card"}, h("h2",{},label),
+    ...entries.map(e=>h("div",{class:"row", style:"margin:4px 0"},
+      h("span",{style:"width:70px"}, e.k),
+      h("div",{style:`height:14px;border-radius:0 4px 4px 0;background:var(--bar);width:${Math.max(e.v?2:0, 300*e.v/max)}px`}),
+      h("span",{class:"muted"}, fmt(e.v)))));
+}
+
+// ---------- 화면: 지표 ----------
+let metricDays = 30;
+async function viewMetrics(el){
+  const m = await safe(rpc("adm_metrics", {p_days: metricDays}));
+  const t=m.totals, a=m.active;
+  const tile=(k,v,s)=>h("div",{class:"tile"}, h("div",{class:"k"},k), h("div",{class:"v"},typeof v==="string"?v:fmt(v)), s?h("div",{class:"s"},s):null);
+  const sel = h("select",{onchange:e=>{metricDays=Number(e.target.value); render();}}, ...[14,30,90].map(d=>h("option",{value:d, selected:d===metricDays},`최근 ${d}일`)));
+  el.append(
+    h("div",{class:"row", style:"justify-content:space-between;margin-bottom:12px"}, h("span",{class:"muted"}, `기준일 ${m.today} (한국 시간)`), sel),
+    h("div",{class:"tiles", style:"margin-bottom:16px"},
+      tile("총 가입 계정", t.users, `구글·애플 연동 ${fmt(t.linked)} · 익명 ${fmt(t.anon)}`),
+      tile("오늘 신규", t.new_today, `최근 7일 ${fmt(t.new_7d)}`),
+      tile("DAU", a.dau, a.since ? `${a.since}부터 집계` : "오늘부터 집계"),
+      tile("WAU / MAU", `${fmt(a.wau)} / ${fmt(a.mau)}`),
+      tile("세이브 올린 계정", a.save_1d, `7일 ${fmt(a.save_7d)} · 30일 ${fmt(a.save_30d)}`),
+      tile("VIP 이용 중", m.vip_now, "세이브 기준"),
+      tile("멀티 참가 계정", m.multi.players, `최근 7일 판 기록 ${fmt(m.multi.games_7d)}`),
+      tile("쿠폰 사용", m.coupon_total, "누적")),
+    h("div",{class:"grid g2"},
+      barChart(m.daily, "signups", "일별 신규 가입"),
+      barChart(m.daily, "dau", "일별 활성 유저(DAU)", {note: a.since ? `${a.since}부터 집계` : "오늘부터 집계"}),
+      barChart(m.daily, "multi_games", "일별 멀티 판 기록(사람 1명 = 1)"),
+      barChart(m.daily, "multi_players", "일별 멀티 참가 유저"),
+      barChart(m.daily, "mail_claims", "일별 우편 수령"),
+      barChart(m.daily, "coupon_uses", "일별 쿠폰 사용"),
+      hbars(m.tiers, "트로피 등급 분포"),
+      hbars((m.levels||[]).map(l=>({k:`Lv ${l.lv}${l.lv>=50?"+":"~"+(l.lv+4)}`, v:l.n})), "계정 레벨 분포")),
+    h("div",{class:"card"}, h("h2",{},"리텐션 (가입일별, 활동 기록 기준)"),
+      (m.retention||[]).length ? h("table",{}, h("tr",{},h("th",{},"가입일"),h("th",{},"가입"),h("th",{},"D+1 재방문"),h("th",{},"D+7 재방문")),
+        ...m.retention.slice().reverse().map(r=>h("tr",{},h("td",{},r.d),h("td",{},fmt(r.n)),h("td",{},`${fmt(r.d1)} (${r.n?Math.round(100*r.d1/r.n):0}%)`),h("td",{},`${fmt(r.d7)} (${r.n?Math.round(100*r.d7/r.n):0}%)`))))
+      : h("p",{class:"muted"},"활동 기록이 쌓이면 표시됩니다(이 기능을 켠 날부터).")),
+    h("p",{class:"muted"},"결제 매출은 서버에 기록이 없어 구글 플레이 콘솔·App Store Connect에서 확인합니다."));
+}
+
+// ---------- 보상 입력 묶음 ----------
+function rewardBox(){
+  const num = (ph)=>h("input",{type:"number", min:0, placeholder:ph, style:"width:100%"});
+  const f = {gold:num("0"), cans:num("0"), energy:num("0"), vip:num("0")};
+  const catSel = h("select",{}, h("option",{value:""},"냥이 카드 없음"), ...CATS.map(([id,n])=>h("option",{value:id},`${n} (${id})`)));
+  const catN = num("장수"), gearSel = h("select",{}, h("option",{value:""},"장비 카드 없음"), ...GEAR.map(([id,n])=>h("option",{value:id},`${n} (${id})`)));
+  const gearN = num("장수");
+  const el = h("div",{class:"reward"},
+    h("label",{},"골드",f.gold), h("label",{},"캔",f.cans), h("label",{},"행동력",f.energy), h("label",{},"VIP 일수(1~365)",f.vip),
+    h("label",{class:"wide"},"냥이 카드",catSel), h("label",{},"장수",catN), h("span"),
+    h("label",{class:"wide"},"장비 카드",gearSel), h("label",{},"장수",gearN));
+  return {el, get(){
+    const a={}; const n=x=>Math.max(0,Math.floor(Number(x.value)||0));
+    if (n(f.gold)) a.gold=n(f.gold); if (n(f.cans)) a.cans=n(f.cans); if (n(f.energy)) a.energy=n(f.energy);
+    if (n(f.vip)) a.vip_days=Math.min(365,n(f.vip));
+    if (catSel.value && n(catN)) a.cats={[catSel.value]:n(catN)};
+    if (gearSel.value && n(gearN)) a.gear={[gearSel.value]:n(gearN)};
+    return a;
+  }};
+}
+
+// ---------- 화면: 유저 ----------
+let userQ = "", userSort = "new", userPage = 0, userSel = null;
+async function viewUsers(el){
+  const q = h("input",{placeholder:"닉네임 · 이메일 · 유저 ID 앞자리", value:userQ, style:"flex:1;min-width:220px"});
+  const sort = h("select",{}, ...[["new","가입 최근순"],["active","최근 접속(세이브)순"],["trophy","트로피순"],["level","레벨순"]].map(([v,t])=>h("option",{value:v,selected:v===userSort},t)));
+  const go = ()=>{ userQ=q.value.trim(); userSort=sort.value; userPage=0; render(); };
+  q.addEventListener("keydown", e=>{ if(e.key==="Enter") go(); });
+  sort.addEventListener("change", go);
+  const listCard = h("div",{class:"card"}, h("div",{class:"row", style:"margin-bottom:10px"}, q, sort, h("button",{class:"b p", onclick:go},"검색")));
+  const detail = h("div",{});
+  el.append(h("div",{class:"split"}, listCard, detail));
+  const r = await safe(rpc("adm_users",{p_q:userQ, p_sort:userSort, p_limit:50, p_offset:userPage*50}));
+  listCard.append(h("p",{class:"muted"},`${fmt(r.total)}명`),
+    h("table",{}, h("tr",{},h("th",{},"닉네임"),h("th",{},"Lv"),h("th",{},"트로피"),h("th",{},"계정"),h("th",{},"가입"),h("th",{},"최근 세이브")),
+      ...r.rows.map(u=>h("tr",{class:"click", onclick:()=>{userSel=u.id; showUser(detail, u.id);}},
+        h("td",{}, u.name || h("span",{class:"muted"},"(없음)"), u.vip ? h("span",{class:"tag ok", style:"margin-left:4px"},"VIP"):null),
+        h("td",{},u.level||0), h("td",{},u.trophy==null?"-":fmt(u.trophy)),
+        h("td",{}, u.anon ? h("span",{class:"tag"},"익명") : h("span",{class:"tag ok"}, (u.providers||[]).filter(p=>p!=="anonymous").join(",")||"연동")),
+        h("td",{},dt(u.created_at)), h("td",{},dt(u.save_at))))),
+    h("div",{class:"row", style:"margin-top:10px"},
+      h("button",{class:"b", disabled:userPage===0, onclick:()=>{userPage--; render();}},"이전"),
+      h("span",{class:"muted"},`${userPage+1} / ${Math.max(1,Math.ceil(r.total/50))}`),
+      h("button",{class:"b", disabled:(userPage+1)*50>=r.total, onclick:()=>{userPage++; render();}},"다음")));
+  if (userSel) showUser(detail, userSel);
+}
+async function showUser(box, id){
+  box.textContent=""; box.append(h("div",{class:"card muted"},"불러오는 중…"));
+  const u = await safe(rpc("adm_user",{p_user:id}));
+  box.textContent="";
+  const s = (u.save && u.save.data) || {}, au = u.auth || {}, p = u.profile || {};
+  const ownedCats = Object.keys(s.cat_levels||s.copies||{}).length;
+  const vipOn = s.vip_until && s.vip_until >= new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Seoul"});
+  const info = h("div",{class:"card"}, h("h2",{}, p.name || s.nickname || "(닉네임 없음)", vipOn ? h("span",{class:"tag ok",style:"margin-left:6px"},"VIP"):null),
+    h("div",{class:"kv"},
+      h("div",{},"유저 ID"), h("div",{class:"mono"}, au.id),
+      h("div",{},"계정"), h("div",{}, au.anon ? "익명(앱 지우면 사라짐)" : `연동: ${(au.providers||[]).join(", ")}`, au.email ? h("span",{class:"muted"}," · "+au.email) : null),
+      h("div",{},"가입 / 마지막 로그인"), h("div",{}, `${dt(au.created_at)} / ${dt(au.last_sign_in_at)}`),
+      h("div",{},"세이브"), h("div",{}, u.save ? `rev ${u.save.rev} · ${dt(u.save.updated_at)}` : "없음"),
+      h("div",{},"레벨 · 경험치"), h("div",{}, `Lv ${s.account_level ?? p.level ?? 0} · XP ${fmt(s.xp)}`),
+      h("div",{},"골드 · 캔 · 행동력"), h("div",{}, `${fmt(s.gold)} · ${fmt(s.cans)} · ${fmt(s.energy)}`),
+      h("div",{},"누적 획득"), h("div",{}, `골드 ${fmt(s.gold_earned)} · 캔 ${fmt(s.cans_earned)}`),
+      h("div",{},"VIP 만료일"), h("div",{}, s.vip_until || "-", s.vip_buys ? h("span",{class:"muted"},` (구매 ${s.vip_buys}회)`):null),
+      h("div",{},"결제 기록"), h("div",{}, Array.isArray(s.iap_orders) ? `${s.iap_orders.length}건` : (s.iap_orders && typeof s.iap_orders==="object" ? `${Object.keys(s.iap_orders).length}건` : "-")),
+      h("div",{},"대표 냥이 · 보유"), h("div",{}, `${CAT_NAME[s.selected_cat]||s.selected_cat||"-"} · ${ownedCats}종`),
+      h("div",{},"장비"), h("div",{}, `장착 ${GEAR_NAME[s.weapon_equipped]||s.weapon_equipped||"없음"} · ` + Object.entries(s.weapon_levels||{}).map(([k,v])=>`${GEAR_NAME[k]||k} ${v}단계`).join(", ")),
+      h("div",{},"판 수"), h("div",{}, `${fmt(s.games_played)}판 · 최고 높이 ${fmt(s.best_height)}`),
+      h("div",{},"출석"), h("div",{}, `연속 ${s.attend_streak||0}일 · 총 ${s.attend_total||0}일`),
+      h("div",{},"설치일"), h("div",{}, s.install_day || "-")));
+
+  // 트로피
+  const tr = u.trophy;
+  const trIn = h("input",{type:"number", value: tr ? tr.trophy : "", style:"width:110px", disabled: !tr});
+  const trWhy = h("input",{placeholder:"사유", style:"flex:1", disabled: !tr});
+  const trophyCard = h("div",{class:"card"}, h("h2",{},"멀티 트로피"),
+    tr ? h("p",{}, `현재 ${fmt(tr.trophy)} · 최고 ${fmt(tr.best)} · 판 ${fmt(tr.games)} · 1등 ${fmt(tr.wins)}`) : h("p",{class:"muted"},"멀티 기록 없음"),
+    h("div",{class:"row"}, trIn, trWhy, h("button",{class:"b", disabled:!tr, onclick:async()=>{
+      const v = Math.floor(Number(trIn.value)); if (!(v>=0)) return toast("숫자를 넣으세요", true);
+      if (!confirm(`트로피를 ${fmt(tr.trophy)} → ${fmt(v)}로 바꿀까요?`)) return;
+      await safe(rpc("adm_set_trophy",{p_user:id, p_trophy:v, p_reason:trWhy.value})); toast("트로피를 바꿨습니다"); showUser(box,id);
+    }},"트로피 고치기")));
+
+  // 보상 우편
+  const rb = rewardBox(), mt = h("input",{value:"운영 보상", style:"flex:1"}), mb = h("textarea",{placeholder:"내용"}), md = h("input",{type:"number", value:30, style:"width:70px"});
+  const mailCard = h("div",{class:"card"}, h("h2",{},"보상 우편 보내기"),
+    h("div",{class:"row", style:"margin-bottom:6px"}, h("span",{class:"muted"},"제목"), mt, h("span",{class:"muted"},"보관(일)"), md), mb, h("div",{style:"margin:8px 0"}, rb.el),
+    h("button",{class:"b p", onclick:async()=>{
+      const a = rb.get(); const txt = attachText(a) || "첨부 없음";
+      if (!mt.value.trim()) return toast("제목을 넣으세요", true);
+      if (!confirm(`이 유저에게 우편을 보낼까요?\n\n${mt.value}\n${txt}`)) return;
+      const nid = await safe(rpc("adm_send_mail",{p_user:id, p_title:mt.value.trim(), p_body:mb.value, p_attach:a, p_days:Number(md.value)||30}));
+      toast(`우편 ${nid}번을 보냈습니다`); showUser(box,id);
+    }},"보내기"),
+    h("p",{class:"muted"},"재화·카드는 직접 고치지 않고 우편으로 줍니다. 지갑은 기기 세이브가 주인이라 서버에서 바로 바꾸면 덮어써질 수 있습니다."));
+
+  const tbl = (head, rows) => rows.length ? h("table",{}, h("tr",{}, ...head.map(x=>h("th",{},x))), ...rows) : h("p",{class:"muted"},"없음");
+  const games = h("div",{class:"card"}, h("h2",{},"최근 멀티 판"), tbl(["종류","등수","층","트로피","시각"],
+    (u.games||[]).slice(0,30).map(g=>h("tr",{}, h("td",{}, g.kind==="coop"?"서바이벌":"대전"), h("td",{},g.rank), h("td",{},fmt(g.floors)), h("td",{}, `${fmt(g.trophy)} (${g.delta>=0?"+":""}${g.delta})`), h("td",{},dt(g.at))))));
+  const scores = h("div",{class:"card"}, h("h2",{},"랭킹 기록"), tbl(["모드","주차","기록","시각",""],
+    (u.scores||[]).map(sc=>h("tr",{}, h("td",{},MODE_NAME[sc.mode]||sc.mode), h("td",{}, sc.week_id===-1?"시즌":sc.week_id), h("td",{},fmt(sc.value)), h("td",{},dt(sc.updated_at)),
+      h("td",{}, h("button",{class:"b d", onclick:async()=>{
+        const why = prompt(`${MODE_NAME[sc.mode]||sc.mode} ${sc.week_id===-1?"시즌":sc.week_id+"주차"} 기록 ${sc.value}을 지울까요?\n지우면 되돌릴 수 없습니다. 사유를 적어 주세요.`);
+        if (why == null) return;
+        await safe(rpc("adm_delete_score",{p_user:id, p_mode:sc.mode, p_week:sc.week_id, p_reason:why})); toast("기록을 지웠습니다"); showUser(box,id);
+      }},"지우기"))))));
+  const mails = h("div",{class:"card"}, h("h2",{},"받은 개인 우편", h("span",{class:"muted",style:"font-weight:400;margin-left:8px"},`전체 우편 받은 수 ${fmt(u.broadcast_claimed)}`)),
+    tbl(["번호","제목","첨부","보낸 시각","받음"], (u.mails||[]).map(m=>h("tr",{}, h("td",{},m.id), h("td",{},m.title, h("div",{class:"muted"},m.sender)), h("td",{},attachText(m.attach)), h("td",{},dt(m.created_at)),
+      h("td",{}, m.claimed_at ? h("span",{class:"tag ok"},dt(m.claimed_at)) : (new Date(m.expires_at)<new Date() ? h("span",{class:"tag"},"만료") : h("span",{class:"tag warn"},"안 받음")))))));
+  const etc = h("div",{class:"card"},
+    h("h3",{},"쿠폰 사용"), tbl(["코드","사용 시각","우편"], (u.coupons||[]).map(c=>h("tr",{},h("td",{class:"mono"},c.code),h("td",{},dt(c.used_at)),h("td",{},c.mail_id)))),
+    h("h3",{},"주간 랭킹 보상"), tbl(["주차","모드","순위","골드","캔","수령"], (u.rewards||[]).map(r=>h("tr",{},h("td",{},r.week_id),h("td",{},r.mode),h("td",{},r.rank),h("td",{},fmt(r.gold)),h("td",{},fmt(r.cans)),h("td",{},r.claimed_at?dt(r.claimed_at):"-")))),
+    h("h3",{},"활동한 날 (최근 60일)"), h("p",{}, (u.active_days||[]).join(", ") || h("span",{class:"muted"},"기록 없음")),
+    h("h3",{},"이 유저에 대한 운영 기록"), tbl(["시각","작업","내용"], (u.log||[]).map(l=>h("tr",{},h("td",{},dt(l.at)),h("td",{},l.action),h("td",{class:"mono"},JSON.stringify(l.detail))))),
+    h("details",{}, h("summary",{},"세이브 원본(JSON) 보기"), h("pre",{}, JSON.stringify(s, null, 2))));
+  box.append(info, trophyCard, mailCard, games, scores, mails, etc);
+}
+
+// ---------- 화면: 쿠폰 ----------
+let couponQ = "";
+async function viewCoupons(el){
+  // 하나 만들기
+  const code = h("input",{placeholder:"예: WELCOME2027 (대문자·숫자 4~16자)", style:"flex:1;min-width:220px"});
+  const maxU = h("input",{type:"number", min:1, placeholder:"무제한", style:"width:100px"});
+  const today = new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+  const plus = d=>new Date(Date.now()+9*3600e3+d*864e5).toISOString().slice(0,10);
+  const st = h("input",{type:"date", value:today}), ex = h("input",{type:"date", value:plus(30)});
+  const memo = h("input",{placeholder:"메모(어디에 뿌린 코드인지)", style:"flex:1"});
+  const rb = rewardBox();
+  const kst = (d, end)=> d ? new Date(`${d}T${end?"23:59:59":"00:00:00"}+09:00`).toISOString() : null;
+  const one = h("div",{class:"card"}, h("h2",{},"쿠폰 만들기 (코드 하나를 여러 명이)"),
+    h("div",{class:"row", style:"margin-bottom:8px"}, code, h("span",{class:"muted"},"최대 사용"), maxU),
+    h("div",{class:"row", style:"margin-bottom:8px"}, h("span",{class:"muted"},"시작"), st, h("span",{class:"muted"},"끝(그날 23:59 KST)"), ex, memo),
+    rb.el,
+    h("div",{style:"margin-top:8px"}, h("button",{class:"b p", onclick:async()=>{
+      const a = rb.get(); if (!Object.keys(a).length) return toast("보상을 하나 이상 넣으세요", true);
+      if (!confirm(`쿠폰 ${code.value}\n${attachText(a)}\n만들까요?`)) return;
+      const c = await safe(rpc("adm_coupon_create",{p_code:code.value, p_rewards:a, p_max_uses: maxU.value?Number(maxU.value):null, p_starts_at:kst(st.value), p_expires_at:kst(ex.value,true), p_memo:memo.value}));
+      toast(`쿠폰 ${c}를 만들었습니다`); render();
+    }},"만들기")));
+  // 1회용 여러 개
+  const cnt = h("input",{type:"number", min:1, max:2000, value:100, style:"width:90px"}), pre = h("input",{placeholder:"접두어(선택) 예: EV", style:"width:150px"});
+  const len = h("input",{type:"number", min:6, max:16, value:10, style:"width:70px"}), ex2 = h("input",{type:"date", value:plus(60)}), memo2 = h("input",{placeholder:"메모", style:"flex:1"});
+  const rb2 = rewardBox(), out = h("div",{});
+  const bulk = h("div",{class:"card"}, h("h2",{},"1회용 쿠폰 여러 개 만들기 (코드마다 1명)"),
+    h("div",{class:"row", style:"margin-bottom:8px"}, h("span",{class:"muted"},"개수"), cnt, h("span",{class:"muted"},"접두어"), pre, h("span",{class:"muted"},"길이"), len, h("span",{class:"muted"},"끝"), ex2, memo2),
+    rb2.el,
+    h("div",{style:"margin-top:8px"}, h("button",{class:"b p", onclick:async()=>{
+      const a = rb2.get(); if (!Object.keys(a).length) return toast("보상을 하나 이상 넣으세요", true);
+      if (!confirm(`1회용 쿠폰 ${cnt.value}개\n${attachText(a)}\n만들까요?`)) return;
+      const codes = await safe(rpc("adm_coupon_make",{p_count:Number(cnt.value), p_rewards:a, p_expires_at:kst(ex2.value,true), p_memo:memo2.value, p_prefix:pre.value, p_len:Number(len.value)}));
+      const csv = "code\n" + codes.join("\n");
+      out.textContent=""; out.append(h("p",{},`${codes.length}개를 만들었습니다. `,
+        h("a",{href:URL.createObjectURL(new Blob([csv],{type:"text/csv"})), download:`coupons_${Date.now()}.csv`},"CSV 내려받기"), " · ",
+        h("a",{href:"#", onclick:e=>{e.preventDefault(); navigator.clipboard.writeText(codes.join("\n")); toast("복사했습니다");}},"모두 복사")), h("pre",{}, codes.join("\n")));
+    }},"만들기")), out);
+  // 목록
+  const q = h("input",{placeholder:"코드·메모 검색", value:couponQ});
+  q.addEventListener("keydown", e=>{ if(e.key==="Enter"){ couponQ=q.value.trim(); render(); }});
+  const list = h("div",{class:"card"}, h("div",{class:"row", style:"justify-content:space-between"}, h("h2",{},"쿠폰 목록"), q));
+  el.append(h("div",{class:"grid g2"}, one, bulk), list);
+  const rows = await safe(rpc("adm_coupons",{p_q:couponQ, p_limit:300}));
+  const ST = {live:["사용 가능","ok"], soon:["시작 전","warn"], expired:["기간 끝","bad"], used_up:["다 씀","bad"], off:["꺼짐",""]};
+  const uses = h("div",{});
+  list.append(rows.length ? h("table",{}, h("tr",{}, ...["코드","상태","보상","사용","기간","메모",""].map(x=>h("th",{},x))),
+    ...rows.map(c=>h("tr",{},
+      h("td",{class:"mono"},c.code), h("td",{}, h("span",{class:"tag "+ST[c.state][1]}, ST[c.state][0])), h("td",{},attachText(c.rewards)),
+      h("td",{}, `${fmt(c.used_count)} / ${c.max_uses==null?"∞":fmt(c.max_uses)}`), h("td",{}, `${dt(c.starts_at)} ~ ${dt(c.expires_at)}`), h("td",{},c.memo),
+      h("td",{}, h("div",{class:"row"},
+        h("button",{class:"b", onclick:async()=>{ const r = await safe(rpc("adm_coupon_uses",{p_code:c.code})); uses.textContent="";
+          uses.append(h("h3",{},`${c.code} 사용 ${r.length}명`), r.length ? h("table",{}, h("tr",{},h("th",{},"닉네임"),h("th",{},"유저 ID"),h("th",{},"사용 시각"),h("th",{},"우편 받음")),
+            ...r.map(x=>h("tr",{class:"click", onclick:()=>{userSel=x.user_id; go("users");}}, h("td",{},x.name||"-"), h("td",{class:"mono"},x.user_id), h("td",{},dt(x.used_at)), h("td",{},x.claimed?"예":"아니요")))) : h("p",{class:"muted"},"아직 없음"));
+          uses.scrollIntoView({behavior:"smooth"}); }},"사용자"),
+        h("button",{class:"b "+(c.active?"d":""), onclick:async()=>{
+          if (!confirm(`${c.code}를 ${c.active?"끌":"다시 켤"}까요?`)) return;
+          await safe(rpc("adm_coupon_set_active",{p_code:c.code, p_active:!c.active})); render(); }}, c.active?"끄기":"켜기")))))) : h("p",{class:"muted"},"쿠폰이 없습니다"), uses);
+}
+
+// ---------- 화면: 우편 ----------
+let mailKind = "all";
+async function viewMails(el){
+  const rb = rewardBox(), mt = h("input",{placeholder:"제목(60자)", style:"flex:1"}), mb = h("textarea",{placeholder:"내용"});
+  const md = h("input",{type:"number", value:14, style:"width:70px"}), nu = h("input",{type:"checkbox"});
+  const send = h("div",{class:"card"}, h("h2",{},"전체 우편 보내기"),
+    h("div",{class:"row", style:"margin-bottom:6px"}, mt, h("span",{class:"muted"},"보관(일)"), md, h("label",{}, nu, " 보낸 뒤 가입한 계정도 받기")), mb,
+    h("div",{style:"margin:8px 0"}, rb.el),
+    h("button",{class:"b p", onclick:async()=>{
+      if (!mt.value.trim()) return toast("제목을 넣으세요", true);
+      const a = rb.get();
+      if (!confirm(`모든 유저에게 우편을 보냅니다. 되돌리면 기간만 끝나고 이미 받은 보상은 남습니다.\n\n${mt.value}\n${attachText(a)||"첨부 없음"}`)) return;
+      const nid = await safe(rpc("adm_broadcast_mail",{p_title:mt.value.trim(), p_body:mb.value, p_attach:a, p_days:Number(md.value)||14, p_new_users:nu.checked}));
+      toast(`전체 우편 ${nid}번을 보냈습니다`); render();
+    }},"전체에게 보내기"));
+  const kind = h("select",{onchange:e=>{mailKind=e.target.value; render();}}, ...[["all","전체"],["broadcast","전체 우편만"],["personal","개인 우편만"]].map(([v,t])=>h("option",{value:v,selected:v===mailKind},t)));
+  const list = h("div",{class:"card"}, h("div",{class:"row", style:"justify-content:space-between"}, h("h2",{},"보낸 우편"), kind));
+  el.append(send, list);
+  const rows = await safe(rpc("adm_mails",{p_kind:mailKind, p_limit:200}));
+  list.append(h("table",{}, h("tr",{}, ...["번호","받는 사람","제목","첨부","받은 수","보낸 시각","만료",""].map(x=>h("th",{},x))),
+    ...rows.map(m=>h("tr",{},
+      h("td",{},m.id), h("td",{}, m.user_id ? h("a",{href:"#", onclick:e=>{e.preventDefault(); userSel=m.user_id; go("users");}}, m.to_name||m.user_id.slice(0,8)) : h("b",{},"전체")),
+      h("td",{}, m.title, h("div",{class:"muted"},m.sender)), h("td",{},attachText(m.attach)), h("td",{},fmt(m.claimed)),
+      h("td",{},dt(m.created_at)), h("td",{}, m.live ? dt(m.expires_at) : h("span",{class:"tag"},"끝남")),
+      h("td",{}, m.live ? h("button",{class:"b d", onclick:async()=>{
+        if (!confirm(`${m.id}번 우편을 거둘까요? 아직 안 받은 사람은 못 받고, 이미 받은 보상은 남습니다.`)) return;
+        await safe(rpc("adm_recall_mail",{p_id:m.id})); toast("거뒀습니다"); render(); }},"거두기") : null)))));
+}
+
+// ---------- 화면: 운영 기록 ----------
+async function viewLogs(el){
+  const rows = await safe(rpc("adm_logs",{p_limit:300}));
+  el.append(h("div",{class:"card"}, h("h2",{},"운영 기록 (이 툴로 한 작업)"),
+    rows.length ? h("table",{}, h("tr",{}, ...["시각","운영자","작업","대상","내용"].map(x=>h("th",{},x))),
+      ...rows.map(l=>h("tr",{}, h("td",{},dt(l.at)), h("td",{},l.admin_email), h("td",{},l.action), h("td",{class:"mono"},l.target), h("td",{class:"mono"},JSON.stringify(l.detail))))) : h("p",{class:"muted"},"아직 없음")));
+}
+
+// ---------- 뼈대 ----------
+const VIEWS = {metrics:viewMetrics, users:viewUsers, coupons:viewCoupons, mails:viewMails, logs:viewLogs};
+let cur = "metrics";
+function go(v){ cur=v; for (const b of document.querySelectorAll("#nav button")) b.classList.toggle("on", b.dataset.v===v); render(); }
+async function render(){
+  const el = $("#view"); el.textContent=""; const box=h("div",{}); el.append(box);
+  try { await VIEWS[cur](box); } catch(e){ box.append(h("div",{class:"card"}, h("p",{class:"muted"},"불러오지 못했습니다: "+e.message))); }
+}
+async function boot(){
+  takeHash();
+  $("#btnLogin").onclick = login; $("#btnLogout").onclick = logout;
+  for (const b of document.querySelectorAll("#nav button")) b.onclick = ()=>go(b.dataset.v);
+  if (!S.get()) return showLogin();
+  let who;
+  try { who = await rpc("adm_whoami"); } catch(e){ S.set(null); $("#loginMsg").textContent = e.message; return showLogin(); }
+  if (!who || !who.admin){
+    showLogin(); $("#loginMsg").textContent = `${who && who.email || "이 계정"}은 운영자로 등록되어 있지 않습니다.`;
+    $("#btnLogin").textContent = "다른 계정으로 로그인"; $("#btnLogin").onclick = async()=>{ await logout(); };
+    return;
+  }
+  $("#me").textContent = who.email; $("#login").hidden = true; $("#app").hidden = false; render();
+}
+boot();
+</script>
+</body>
+</html>
