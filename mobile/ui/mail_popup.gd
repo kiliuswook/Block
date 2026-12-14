@@ -222,6 +222,12 @@ func _draw_cell(ci: CanvasItem, r: Rect2, it: Dictionary, fsz: int) -> void:
 			UiKit.can_icon(ci, c, d * 0.92)
 		"energy":
 			UiKit.draw_tex(ci, "art_energy.png", Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)))
+		"vip":  # VIP 이용 일수 — 왕관 그림 + "n일"
+			UiKit.draw_tex(ci, "art_crown.png", Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)))
+			UiKit.text(ci, tr("MAIL_VIP_DAYS").format({"n": int(it.get("n", 0))}),
+					Vector2(r.end.x - 10.0, r.get_center().y + fsz * 0.38), fsz, UiKit.GOLD_DEEP, true, 2,
+					r.size.x - d - 22.0)
+			return
 		"cat":
 			_face(ci, Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)), str(it.get("id", "")))
 		"gear":

@@ -12,6 +12,9 @@ const POLL_SEC := 120.0
 const KEEP_DAYS := 30
 ## 첨부 한 줄에 그리는 칸 수 (넘으면 "+n").
 const ATTACH_MAX := 4
+## 쿠폰 보상 우편 — 서버 redeem_coupon() 이 이 제목·보낸 이로 보낸다(ops/coupon.sql). 화면에서는 번역 문구로 바꾼다.
+const COUPON_TITLE := "쿠폰 보상"
+const COUPON_SENDER := "쿠폰"
 
 ## 마지막으로 받은 목록 · 상태 (idle · loading · ok · fail). 로비 버튼과 팝업이 같이 본다.
 static var mails: Array = []
@@ -158,6 +161,10 @@ static func apply(a: Dictionary) -> Array:
 	if en > 0:
 		Bm.add_energy(en, false)
 		out.append({"kind": "energy", "n": en})
+	var vip := clampi(int(a.get("vip_days", 0)), 0, 365)  # VIP 이용 일수 (쿠폰, docs/systems/coupon.md)
+	if vip > 0:
+		Bm.add_vip_days(vip)
+		out.append({"kind": "vip", "n": vip})
 	var cats: Dictionary = {}
 	var c: Variant = a.get("cats", {})
 	if c is Dictionary:
@@ -194,6 +201,8 @@ static func apply(a: Dictionary) -> Array:
 ## 화면에 그릴 첨부 칸 (지급 전 미리 보기) — apply 와 같은 모양, 단 지갑은 건드리지 않는다.
 static func preview(a: Dictionary) -> Array:
 	var out: Array = []
+	if int(a.get("vip_days", 0)) > 0:  # VIP 를 맨 앞에 — 첨부가 많아 "+n" 으로 접혀도 보이게
+		out.append({"kind": "vip", "n": int(a.get("vip_days", 0))})
 	for k: String in ["gold", "cans", "energy"]:
 		if int(a.get(k, 0)) > 0:
 			out.append({"kind": k, "n": int(a.get(k, 0))})
@@ -222,6 +231,8 @@ static func title_of(m: Dictionary) -> String:
 	if str(m.get("kind", "")) == "rank":
 		var key := "MAIL_RANK_TITLE_MULTI" if str(m.get("mode", "")) in ["battle", "coop"] else "MAIL_RANK_TITLE"
 		return TranslationServer.translate(key).format({"rank": int(m.get("rank", 0))})
+	if str(m.get("sender", "")) == COUPON_SENDER and str(m.get("title", "")) == COUPON_TITLE:
+		return TranslationServer.translate("MAIL_COUPON_TITLE")
 	return str(m.get("title", ""))
 
 
@@ -230,7 +241,10 @@ static func body_of(m: Dictionary) -> String:
 		return TranslationServer.translate("MAIL_TIER_BODY").format({"tier": _tier_name(m)})
 	if str(m.get("kind", "")) == "rank":
 		return TranslationServer.translate("MAIL_RANK_BODY").format({"rank": int(m.get("rank", 0))})
-	return str(m.get("body", ""))
+	var body := str(m.get("body", ""))
+	if str(m.get("sender", "")) == COUPON_SENDER and body.begins_with("쿠폰 "):  # "쿠폰 <코드> 보상이에요"
+		return TranslationServer.translate("MAIL_COUPON_BODY").format({"code": body.split(" ")[1]})
+	return body
 
 
 static func sender_of(m: Dictionary) -> String:
@@ -239,6 +253,8 @@ static func sender_of(m: Dictionary) -> String:
 	if str(m.get("kind", "")) == "rank":
 		return TranslationServer.translate("MAIL_SENDER_RANK")
 	var s := str(m.get("sender", ""))
+	if s == COUPON_SENDER:
+		return TranslationServer.translate("MAIL_SENDER_COUPON")
 	return TranslationServer.translate("MAIL_SENDER_OPS") if s == "" or s == "운영팀" else s
 
 

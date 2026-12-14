@@ -179,6 +179,17 @@ func vip_active() -> bool:
 	return GameState.vip_until != "" and today() <= GameState.vip_until
 
 
+## VIP 이용 기간을 days일 늘린다 (쿠폰 우편 첨부 vip_days, docs/systems/coupon.md).
+## 이용 중이면 마지막 날 뒤로 더하고, 아니면 오늘부터 — 결제와 같은 셈(오늘 + days일째 날까지).
+## 결제 횟수(vip_buys)는 건드리지 않는다 — 쿠폰으로 받아도 첫 결제 할인은 그대로다.
+func add_vip_days(days: int) -> void:
+	if days <= 0:
+		return
+	var base := GameState.vip_until if vip_active() else today()
+	GameState.vip_until = day_after(base, days)
+	changed.emit()
+
+
 ## VIP가 끝나기까지 남은 날 (마지막 날 = 0, 이용 중이 아니면 -1).
 func vip_days_left() -> int:
 	if not vip_active():

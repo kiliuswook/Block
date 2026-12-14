@@ -34,7 +34,7 @@ create table if not exists public.mail_box (
 alter table public.mail enable row level security;
 alter table public.mail_box enable row level security;
 
--- 2) 첨부 검사 — 아는 열쇠만: gold · cans · energy (0 이상 정수), cats · gear ({"id": 장수}) ----------------------
+-- 2) 첨부 검사 — 아는 열쇠만: gold · cans · energy (0 이상 정수), vip_days (1~365), cats · gear ({"id": 장수}) ----------------------
 create or replace function public.mail_attach_ok(a jsonb)
 returns boolean language plpgsql immutable as $$
 declare k text; v jsonb; k2 text; v2 jsonb;
@@ -45,6 +45,11 @@ begin
 	for k, v in select * from jsonb_each(a) loop
 		if k in ('gold', 'cans', 'energy') then
 			if jsonb_typeof(v) <> 'number' or (v::text)::numeric < 0 or (v::text)::numeric <> floor((v::text)::numeric) then
+				return false;
+			end if;
+		elsif k = 'vip_days' then  -- VIP 이용 일수 1~365 (2026-12-14 쿠폰, ops/coupon.sql)
+			if jsonb_typeof(v) <> 'number' or (v::text)::numeric < 1 or (v::text)::numeric > 365
+					or (v::text)::numeric <> floor((v::text)::numeric) then
 				return false;
 			end if;
 		elsif k in ('cats', 'gear') then

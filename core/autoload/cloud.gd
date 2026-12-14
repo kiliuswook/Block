@@ -18,6 +18,7 @@ extends Node
 signal auth_changed(ok: bool)
 signal save_pulled  ## 서버 세이브가 더 최신이라 로컬을 갈아 끼웠다
 signal account_changed  ## 로그인 계정(구글·애플)이 붙거나 떨어지거나 바뀌었다
+signal mail_arrived  ## 서버가 이 계정에 우편을 새로 보냈다(쿠폰 등) — 로비가 우편함을 다시 받는다
 
 const BmTest := preload("res://platform/bm_test.gd")
 const DevRun := preload("res://platform/dev_run.gd")
@@ -481,6 +482,26 @@ func mail_claim(ids: Array) -> Variant:
 	if code < 200 or code >= 300 or not (data is Array):
 		return null
 	return data
+
+
+## 쿠폰 쓰기 (docs/systems/coupon.md) → 서버 결과 코드 하나:
+## ok · not_found · expired · not_started · used_up · already_used · need_login · too_many,
+## 서버를 못 쓰는 빌드면 "off", 서버에 닿지 못하면 "net". ok 면 보상은 우편으로 온다(mail_arrived).
+func redeem_coupon(code: String) -> String:
+	if not enabled():
+		return "off"
+	if not await ensure_auth():
+		return "net"
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/redeem_coupon",
+			JSON.stringify({"p_code": code}))
+	var http := int(res.get("code", 0))
+	var data: Variant = res.get("data")
+	if http < 200 or http >= 300 or not (data is Dictionary):
+		return "net"
+	var r := str((data as Dictionary).get("result", "net"))
+	if r == "ok":
+		mail_arrived.emit()
+	return r
 
 
 ## 설정 > 게임 초기화: 보드에서 내 행을 전부 지운다 (RLS가 내 것만 허용).

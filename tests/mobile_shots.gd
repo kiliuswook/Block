@@ -119,6 +119,12 @@ const MAIL_SAMPLE := [
 ]
 
 
+## 쿠폰 보상 우편 — 서버가 보내는 제목·보낸 이·본문 그대로(앱이 번역 문구로 바꿔 보인다).
+const COUPON_MAIL := {"id": "m90", "kind": "admin", "title": "쿠폰 보상", "body": "쿠폰 TESTVIP 보상이에요",
+	"sender": "쿠폰", "left": 30 * 86400,
+	"attach": {"vip_days": 30, "gold": 1000, "cans": 10, "energy": 5, "cats": {"detective": 3}, "gear": {"claw": 2}}}
+
+
 func _run_all() -> void:
 	var caps: Dictionary = GameState.copies.duplicate(true)
 	var gold := GameState.gold
@@ -154,6 +160,16 @@ func _run_all() -> void:
 			i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true))
 			i._mail_pop.show_got([{"id": "m3", "items": MailBox.preview(MAIL_SAMPLE[1].attach)},
 					{"id": "r", "items": MailBox.preview(MAIL_SAMPLE[0].attach)}]))
+	# 쿠폰 보상 우편 (2026-12-14, docs/systems/coupon.md) — 서버 redeem_coupon() 이 보내는 꼴 그대로.
+	await _shot(T, "mail_coupon", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			i._mail_pop.open_with([COUPON_MAIL.duplicate(true)] + MAIL_SAMPLE.duplicate(true)))
+	await _shot(T, "mail_coupon_got", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			i._mail_pop.open_with([COUPON_MAIL.duplicate(true)])
+			i._mail_pop.show_got([{"id": "m90", "items": MailBox.preview(COUPON_MAIL.attach)}]))
 	await _shot(T, "mail_empty", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_BATTLE, false)
@@ -365,6 +381,23 @@ func _run_all() -> void:
 	GameState.gold_earned = keep[5]
 	GameState.lines_total = keep[6]
 	await _shot(T, "settings", func(i: Node) -> void: i._settings.open())
+	# 쿠폰 입력 (2026-12-14, docs/systems/coupon.md) — 빈 칸 · 코드 입력 · 성공 · 이미 쓴 쿠폰
+	await _shot(T, "coupon", func(i: Node) -> void:
+			i._settings.open()
+			i._settings._open_coupon())
+	await _shot(T, "coupon_typed", func(i: Node) -> void:
+			i._settings.open()
+			i._settings._open_coupon()
+			i._settings._coupon_pop._edit.text = "TESTVIP")
+	await _shot(T, "coupon_ok", func(i: Node) -> void:
+			i._settings.open()
+			i._settings._open_coupon()
+			i._settings._coupon_pop._show_result("ok"))
+	await _shot(T, "coupon_used", func(i: Node) -> void:
+			i._settings.open()
+			i._settings._open_coupon()
+			i._settings._coupon_pop._edit.text = "TESTVIP"
+			i._settings._coupon_pop._show_result("already_used"))
 	# 계정 줄 — 연결된 상태와 "기록 불러오기" 확인 팝업 (docs/systems/account.md)
 	await _shot(T, "set_account_linked", func(i: Node) -> void:
 			Cloud.provider = "google"

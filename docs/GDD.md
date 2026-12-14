@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-14 4차 (원더 출석체크: 상점 매일 무료 → 출석 팝업·주사위·7일 덤 — [systems/attendance.md](systems/attendance.md)) · 2026-12-14 3차 (원더 우편함 확정: 30일·랭킹 보상·대전 냥이 주 끝 등급 카드는 우편, 업적·레벨업은 즉시 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 서바이벌 판 음성 채팅 — [systems/voice_chat.md](systems/voice_chat.md)) · 2026-12-14 (원더 우편함 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 행동력 시스템 — [systems/energy.md](systems/energy.md)) · 2026-12-13 3차 (원더 뽑기 시스템 개선: 선택 뽑기 뺌 · 캐릭터 뽑기 주간 냥이 8마리 · 장비 뽑기 캔 전용 · 매일 무료 뽑기 — §4.5, [systems/gacha.md](systems/gacha.md) 0절) · 2026-12-13 (UI·아트 개선안 적용 — [art/ui_renewal_20261213.md](art/ui_renewal_20261213.md)) |
+| 최종 수정일 | 2026-12-14 5차 (원더 쿠폰: 설정 > 쿠폰 입력 → 보상은 우편으로, VIP 일수 첨부 — [systems/coupon.md](systems/coupon.md)) · 2026-12-14 4차 (원더 출석체크: 상점 매일 무료 → 출석 팝업·주사위·7일 덤 — [systems/attendance.md](systems/attendance.md)) · 2026-12-14 3차 (원더 우편함 확정: 30일·랭킹 보상·대전 냥이 주 끝 등급 카드는 우편, 업적·레벨업은 즉시 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 서바이벌 판 음성 채팅 — [systems/voice_chat.md](systems/voice_chat.md)) · 2026-12-14 (원더 우편함 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 행동력 시스템 — [systems/energy.md](systems/energy.md)) · 2026-12-13 3차 (원더 뽑기 시스템 개선: 선택 뽑기 뺌 · 캐릭터 뽑기 주간 냥이 8마리 · 장비 뽑기 캔 전용 · 매일 무료 뽑기 — §4.5, [systems/gacha.md](systems/gacha.md) 0절) · 2026-12-13 (UI·아트 개선안 적용 — [art/ui_renewal_20261213.md](art/ui_renewal_20261213.md)) |
 | 게임 버전 | 0.1.0 (`project.godot` `config/version`) |
 | 기준 브랜치 / 커밋 | `main` / `e59c1c8` |
 | 엔진 | Godot 4.6 (2D, `config/features` = 4.6 / Forward Plus, 모바일은 `gl_compatibility`) |
@@ -123,6 +123,8 @@
 콤보 카운터(`combo`)는 연출과 피버 게이지에만 쓰이고 점수 배율은 없다.
 
 **부활 (모바일, 2026-12-04)**: 두 모드 모두 쓰러지면 판마다 한 번 부활할 수 있다. 보상형 광고를 보고 부활하고 VIP는 광고 없이 부활한다. 머리 위 블록을 치우고(무한은 용암도 밀어내고) 점수·층수 그대로 이어서 한다 — [systems/bm.md](systems/bm.md) 2.1절.
+
+**쿠폰 (모바일, 2026-12-14)**: 설정 > `쿠폰 입력` 에 코드를 넣으면 보상(VIP 일수·냥이·장비·재화)이 우편함으로 온다 — [systems/coupon.md](systems/coupon.md).
 
 **우편함 (모바일, 2026-12-14)**: 플레이 탭 위 줄 `[업적][우편][순위]` — 운영자가 보낸 보상·공지, 주간 랭킹 보상, 대전 냥이 주 끝 등급 카드가 우편으로 오고 눌러서 받는다(30일, 원더 확정). 업적·레벨업 보상은 즉시 받는다. 서버 `ops/mail.sql` 운영 적용 — [systems/mail.md](systems/mail.md).
 
@@ -684,11 +686,13 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | [systems/solo_endless.md](systems/solo_endless.md) | **싱글 무한모드**: 층수별 난이도 값, 최고 층수 순위, 로비 카드 | 적용 (2026-12-12, 난이도 시험용 봇으로 맞춤, 부활 원더 확인 대기) |
 | [systems/profile.md](systems/profile.md) | **프로필 · 업적 트로피**: 업적 마지막 단계 트로피 10개, 프로필에 3개 걸기, 랭킹 줄 → 다른 유저 프로필, 주간 랭킹 역대 기록(서버 `week_ranks`) | 유효 (2026-12-08) |
 | [systems/run_suspend.md](systems/run_suspend.md) | **일시정지 설정·이어하기**: 세로 일시정지 카드(음량·진동·조작 — 규칙 줄은 12-09 없앰), 타이틀로 나가기 = 판 저장, 포기하기 = 정산, 타이틀 이어하기 창, 저장 정책 | 유효 (2026-12-07) |
+| [systems/coupon.md](systems/coupon.md) | **쿠폰**: 설정 오른쪽 위 `쿠폰 입력` → 코드 팝업 → 서버 `redeem_coupon()` 이 확인(기간·수량·계정당 1번·틀린 시도 한도)하고 보상을 우편으로. 보상 = 우편 첨부(VIP 일수·냥이 카드·장비 카드·골드·캔·행동력). iOS 도 표시(애플 3.1.1 위험, 끄는 값 `ENABLED_IOS`). 운영 발급은 SQL | 유효 (2026-12-14) |
 | [systems/mail.md](systems/mail.md) | **우편함**: 플레이 탭 위 줄 우편 버튼(빨간 점) → 목록 팝업, 받기·모두 받기. 운영 우편(개인·전체, SQL 발송) + 주간 랭킹 보상 + 대전 냥이 주 끝 등급 카드가 우편으로(자동 받기 멈춤, 업적·레벨업은 즉시). 첨부 골드·캔·행동력·냥이·장비 카드, 30일 | 유효 (2026-12-14) |
 | [systems/attendance.md](systems/attendance.md) | **출석체크**: 하루 첫 접속 팝업, 출석 캔 1(VIP 10) · 광고 보너스 주사위 캔 1~10 · 7일 연속 덤(캔 10 + 행동력 10), 상점 매일 무료를 대신함 | 유효 (2026-12-14) |
 | [systems/energy.md](systems/energy.md) | **행동력**: 싱글·멀티 한 판 1개, 최대 10·30분에 1개, 광고·캔 3개 +10, 레벨업 +5·업적 +10, VIP 3분에 1개·바로 충전 | 유효 (2026-12-14) |
 | [systems/play_limit.md](systems/play_limit.md) | **하루 플레이 횟수**: PC 보류 모드(스테이지·무한) 하루 판 수, 시계 조작 대책 · 12-13 모바일 판 수 기록(행동력으로 바뀜) | 일부 유효 (2026-12-14) |
 | [systems/build_size.md](systems/build_size.md) | **앱 용량 지침**: 출시 전 냥이 그림 빌드 제외(`build_excludes.py`)·큰 그림 손실 압축과 밉맵 끔(`image_budget.py`)·빌드 제외 폴더, 빌드 전 점검, 용량 측정, 앱을 켤 때 화면(iOS 엔진 로고 제거) | 유효 (2026-12-07) |
+| [systems/admin_tool.md](systems/admin_tool.md) | **운영툴(백오피스 웹)**: `Block/admin/`, 운영자 구글 로그인(서버 함수가 잠금), 지표·유저 상세·보상 우편·트로피 고치기·쿠폰 만들기/끄기·전체 우편·운영 기록 | 1차 (2026-12-14) |
 | [systems/voice_chat.md](systems/voice_chat.md) | 서바이벌 판 음성 채팅: WebRTC 데이터 채널·ADPCM 16 kHz 코덱, 마이크 버튼·음소거·설정, 권한, 대역폭 | 유효 (2026-12-14) |
 | [systems/sound.md](systems/sound.md) | 배경음악·효과음 파일, 루프·합성 도구, 힉스필드 생성 기록 | 유효 (2026-12-06) |
 | [economy.md](economy.md) | 재화 경제 설계 (2026-07-24) | **대부분 폐기**. 골드 정산식만 유효 |

@@ -22,6 +22,7 @@ const KeyBinds := preload("res://core/scripts/key_binds.gd")
 
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const TOUCH_EDITOR := preload("res://core/scripts/touch_layout_editor.gd")
+const COUPON_POPUP := preload("res://core/scripts/coupon_popup.gd")
 
 const PAGE_MAIN := 0
 const PAGE_PAD := 1
@@ -84,6 +85,8 @@ var _acct_btns: Control  # 상태에 따라 [구글로 계속하기][Apple로 �
 var _acct_hint: Label
 var _acct_busy := false
 var _ask_layer: Control  # 확인 팝업 (계정 전환 · 로그아웃 · 계정 삭제)
+var _coupon_btn: Button  # 오른쪽 위 [쿠폰 입력] — 세로(모바일) 타이틀만, 뒤로 버튼과 같은 줄 (docs/systems/coupon.md)
+var _coupon_pop: Control  # 쿠폰 입력 팝업 — 처음 열 때 짓는다
 
 ## 일시정지 오버레이 — 딤 위에 제목 + [타이틀로][이어하기].
 var _pause: Control
@@ -189,6 +192,24 @@ func _build_header() -> void:
 			UiKit.draw_tex(ic, "art_back.png", Rect2(Vector2(22.0, (_back_btn.size.y - d) / 2.0 - 4.0 + dy),
 					Vector2(d, d))))
 		_back_btn.add_child(ic)
+		# 쿠폰 입력 (2026-12-14) — 오른쪽 위, 뒤로 버튼과 같은 줄·같은 크기. 카드 안에 줄을 더하면 화면 밖으로 넘친다.
+		_coupon_btn = Button.new()
+		_coupon_btn.text = "       " + tr("SET_COUPON")
+		_coupon_btn.size = _back_btn.size
+		_coupon_btn.position = Vector2(vw - 52.0 - _back_btn.size.x, _back_btn.position.y)
+		_coupon_btn.focus_mode = Control.FOCUS_NONE
+		UiKit.btn_normal(_coupon_btn, 30)
+		_coupon_btn.pressed.connect(_open_coupon)
+		add_child(_coupon_btn)
+		var gi := Control.new()
+		gi.set_anchors_preset(Control.PRESET_FULL_RECT)
+		gi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gi.draw.connect(func() -> void:
+			var d := 56.0
+			var dy := 4.0 if _coupon_btn.is_pressed() else 0.0
+			UiKit.draw_tex(gi, "gift.png", Rect2(Vector2(20.0, (_coupon_btn.size.y - d) / 2.0 - 4.0 + dy),
+					Vector2(d, d))))
+		_coupon_btn.add_child(gi)
 
 
 ## 세로 화면 판 (2026-12-13 개선안: 뒤로 왼쪽 위 · 줄 아이콘 · 진동 칸 버튼 · 작은 초기화 글자).
@@ -1337,6 +1358,8 @@ func open(on_title := true) -> void:
 	_acct_row.visible = acct
 	_acct_btns.visible = acct
 	_acct_hint.visible = acct
+	if _coupon_btn != null:
+		_coupon_btn.visible = on_title and COUPON_POPUP.shown()
 	move_to_front()
 	visible = true
 	_show_page(PAGE_MAIN)
@@ -1456,6 +1479,14 @@ func _refresh_account() -> void:
 		row[i].size = Vector2(bw, 70.0)
 		row[i].disabled = _acct_busy
 		_acct_btns.add_child(row[i])
+
+
+func _open_coupon() -> void:
+	Sfx.play("click")
+	if _coupon_pop == null:
+		_coupon_pop = COUPON_POPUP.new()
+		add_child(_coupon_pop)
+	_coupon_pop.open()
 
 
 func _set_acct_busy(on: bool) -> void:
@@ -1618,6 +1649,8 @@ func close() -> void:
 		return
 	_cancel_capture()
 	_close_list()
+	if _coupon_pop != null:
+		_coupon_pop.visible = false
 	_res_idx = _res_applied
 	_lang_idx = _lang_applied
 	visible = false

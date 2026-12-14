@@ -2143,6 +2143,8 @@ func _build_mail(slot: Control) -> void:
 		return
 	Ranks.mail_claims = true  # 주간 시상은 우편함이 받는다
 	BATTLE_REWARD.to_mail = MAIL_BOX.available()  # 대전 냥이 주 끝 등급 카드도 우편으로 (시험 목록이면 그대로)
+	if not Cloud.mail_arrived.is_connected(_on_mail_arrived):
+		Cloud.mail_arrived.connect(_on_mail_arrived)  # 쿠폰 보상 우편 — 바로 빨간 점 (docs/systems/coupon.md)
 	_mail_btn = Button.new()
 	_mail_btn.name = "MailBtn"
 	_mail_btn.size = Vector2(96.0, 72.0)
@@ -2200,6 +2202,12 @@ func _tick_mail(delta: float) -> void:
 	if _mail_poll <= 0.0:
 		_mail_poll = MAIL_BOX.POLL_SEC
 		MAIL_BOX.refresh()
+
+
+## 서버가 우편을 새로 보냈다(쿠폰) — 기다리지 않고 목록을 다시 받는다.
+func _on_mail_arrived() -> void:
+	_mail_poll = MAIL_BOX.POLL_SEC
+	MAIL_BOX.refresh()
 
 
 ## 우편을 받았다 — 지갑·화면을 맞추고 단계가 오른 냥이는 해금 팝업으로.
