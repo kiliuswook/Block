@@ -964,10 +964,19 @@ func gacha_gears() -> Array[String]:
 # --- 상점 주간 패키지 (docs/systems/package.md) -------------------------------------
 
 const _PKG := preload("res://core/scripts/packages.gd")
+## 2주 단위 캐릭터 서비스 (2026-12-14 원더) — 2026-12-21 부터 패키지·보상 냥이·뽑기 냥이를 이 표가 정한다.
+const _PLAN := preload("res://core/scripts/service_plan.gd")
+
+
+## 그 주(기간)에 2주 단위 서비스 표를 쓰는가 — 모바일만 (PC 는 보류 중이라 예전 규칙).
+func plan_on(week := -1) -> bool:
+	return mobile_rules() and _PLAN.on(Ranks.week_id() if week < 0 else week)
 
 
 ## 패키지로만 파는 냥이인가 — 뽑기·픽업·선택 뽑기 풀에서 늘 빠진다.
 func is_package_cat(id: String) -> bool:
+	if plan_on():
+		return _PLAN.status(id, Ranks.week_id()) == _PLAN.STATUS_PACKAGE
 	return str(get_cat(id).get("char", "")) in CustomCat.PACKAGE_CHARS
 
 
@@ -979,7 +988,9 @@ func is_package_gear(id: String) -> bool:
 
 ## 이번 주(week_offset 0)·다음 주(1) 패키지 대상 id. kind = Packages.KIND_CAT / KIND_GEAR.
 func package_item(kind: String, week_offset := 0) -> String:
-	var week := Ranks.week_id() + week_offset
+	var week := _PLAN.shift(Ranks.week_id(), week_offset)
+	if plan_on(week):
+		return _PLAN.package_cat(week) if kind == _PKG.KIND_CAT else _PLAN.package_gear(week)
 	return _PKG.cat_at(week) if kind == _PKG.KIND_CAT else _PKG.gear_at(week)
 
 
@@ -1173,10 +1184,12 @@ func weekly_gacha_on() -> bool:
 ## week_offset 주(0 = 이번 주, 1 = 다음 주)의 캐릭터 뽑기 냥이 — 만렙 여부와 상관없이, 차례 순서.
 ## pickup_rotation 이 GACHA_WEEK_SIZE 마리보다 적으면 전부.
 func gacha_week_cats(week_offset := 0) -> Array[String]:
-	return gacha_week_cats_at(Ranks.week_id() + week_offset)
+	return gacha_week_cats_at(_PLAN.shift(Ranks.week_id(), week_offset))
 
 
 func gacha_week_cats_at(week: int) -> Array[String]:
+	if plan_on(week):
+		return _PLAN.gacha_cats(week)  # 2주 단위 뽑기 그룹 (service_plan.gd)
 	var ids := pickup_rotation(week)
 	if ids.size() <= GACHA_WEEK_SIZE:
 		return ids
@@ -1199,7 +1212,9 @@ func pickup_rotation(week := -1) -> Array[String]:
 	for cat in design_cats():
 		if split and str(cat.id) in BATTLE_CATS:
 			continue
-		if is_package_cat(str(cat.id)):
+		if str(cat.id) in _PLAN.NEW_CATS:
+			continue  # 2주 단위 신규 냥이는 예전 차례에 넣지 않는다 (예전 주의 차례가 바뀌지 않게)
+		if str(get_cat(str(cat.id)).get("char", "")) in CustomCat.PACKAGE_CHARS:
 			continue  # 패키지 전용 냥이는 픽업에 서지 않는다 (예전에도 미출시라 빠져 있었다 — 순서 그대로)
 		ids.append(str(cat.id))
 	var rng := RandomNumberGenerator.new()
@@ -1216,11 +1231,11 @@ func pickup_rotation(week := -1) -> Array[String]:
 ## 이번 주 픽업이 바뀌기까지 남은 초 (월요일 00:00 KST).
 func pickup_left_sec() -> int:
 	var now := int(Time.get_unix_time_from_system())
-	return Ranks.WEEK_LEN - posmod(now - Ranks.WEEK_ANCHOR, Ranks.WEEK_LEN)
+	return maxi(_PLAN.end_unix(Ranks.week_id()) - now, 0)  # 2026-12-21 부터 2주 기간 끝
 
 
 func pickup_cat(week_offset := 0) -> String:
-	return pickup_cat_at(Ranks.week_id() + week_offset)
+	return pickup_cat_at(_PLAN.shift(Ranks.week_id(), week_offset))
 
 
 ## week 주의 픽업 냥이 (테스트가 주를 골라 본다).
@@ -1241,15 +1256,19 @@ func battle_cats_on() -> bool:
 
 ## 뽑기에서 빠지고 대전으로만 모으는 냥이인가 (PC 에서는 늘 거짓).
 func is_battle_cat(id: String) -> bool:
+	if plan_on():
+		return _PLAN.status(id, Ranks.week_id()) == _PLAN.STATUS_REWARD
 	return battle_cats_on() and id in BATTLE_CATS
 
 
 ## 이번 주(week_offset 0) · 다음 주(1) 대전 냥이.
 func battle_cat(week_offset := 0) -> String:
-	return battle_cat_at(Ranks.week_id() + week_offset)
+	return battle_cat_at(_PLAN.shift(Ranks.week_id(), week_offset))
 
 
 func battle_cat_at(week: int) -> String:
+	if plan_on(week):
+		return _PLAN.reward_cat(week)  # 2주 단위: 지난 기간 신규 냥이 (service_plan.gd)
 	if BATTLE_CATS.is_empty():
 		return ""
 	return BATTLE_CATS[posmod(week - BATTLE_ANCHOR_WEEK, BATTLE_CATS.size())]
@@ -1259,7 +1278,7 @@ func battle_cat_at(week: int) -> String:
 func gacha_cats() -> Array:
 	var out: Array = []
 	for cat in design_cats():
-		if not is_battle_cat(str(cat.id)) and not is_package_cat(str(cat.id)):
+		if not is_battle_cat(str(cat.id)) and not is_package_cat(str(cat.id)) and not is_later_cat(str(cat.id)):
 			out.append(cat)
 	return out
 
@@ -1485,7 +1504,7 @@ func cat_tier(id: String) -> int:
 ## 나중 업데이트로 미룬 냥이인가 (CustomCat.LATER_CHARS) — 목록·뽑기에서 빠진다.
 ## has_cat()은 계속 참이라 세이브의 마릿수·꾸미기 기록은 지워지지 않는다.
 func is_later_cat(id: String) -> bool:
-	return str(get_cat(id).get("char", "")) in CustomCat.LATER_CHARS
+	return str(get_cat(id).get("char", "")) in CustomCat.LATER_CHARS or _PLAN.hidden(id, Ranks.week_id())
 
 
 ## 이 id의 냥이가 지금 있는가 (get_cat은 모르는 id에 첫 냥이를 돌려준다).
@@ -1557,8 +1576,8 @@ func custom_cat_def(n: int) -> Dictionary:
 func all_cats() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for cat in CATS:
-		if str(cat.get("char", "")) in CustomCat.LATER_CHARS:
-			continue
+		if is_later_cat(str(cat.id)):
+			continue  # 미출시 · 아직 차례가 안 온 2주 단위 신규 냥이
 		if MYCAT_HIDDEN and is_custom_cat(str(cat.id)):
 			continue
 		out.append(cat)
@@ -1604,7 +1623,7 @@ func set_feature_cat(id: String) -> void:
 func design_cats() -> Array:
 	var out: Array = []
 	for cat in CATS:
-		if not cat.get("custom", false) and not str(cat.get("char", "")) in CustomCat.LATER_CHARS:
+		if not cat.get("custom", false) and not is_later_cat(str(cat.id)):
 			out.append(cat)
 	return out
 

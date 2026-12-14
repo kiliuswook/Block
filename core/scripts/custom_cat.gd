@@ -1075,8 +1075,10 @@ const CHARS: Dictionary = {
 ## 순위표: docs/content/drive_cats.md "최종 선택 순위".
 ## 이 목록을 고치면 python tools/build_excludes.py 를 돌린다 — 여기 있는 냥이 그림은 모바일 빌드에 넣지 않는다
 ## (docs/systems/build_size.md 2.1절).
+## 2주 단위 신규 냥이(service_plan.gd NEW_CATS)는 패키지 기간 전에 여기서 빼 그림을 빌드에 넣는다 — 차례가
+## 오기 전에는 GameState.is_later_cat 이 계속 숨긴다. 2026-12-14: 첫 세 기간 제빵사(07)·딸기(12)·써니(14)를 뺐다.
 const LATER_CHARS: Array[String] = [
-	"char07", "char12", "char14", "char15", "char18", "char19",
+	"char15", "char18", "char19",
 	"char20", "char23", "char25", "char29", "char30", "char31", "char32",
 	"char35", "char36", "char37", "char39", "char40", "char41", "char42", "char43",
 	"char45", "char46", "char47", "char48", "char49"

@@ -11,6 +11,7 @@ extends Node
 const Store := preload("res://mobile/battle/trophy_store.gd")
 const Reward := preload("res://mobile/battle/battle_reward.gd")
 const Rules := preload("res://mobile/battle/battle_rules.gd")
+const Plan := preload("res://core/scripts/service_plan.gd")
 
 var failures := 0
 
@@ -58,13 +59,16 @@ func _test_pool() -> void:
 	var rot := GameState.pickup_rotation()
 	_check(pool == GameState.gacha_week_cats() and pool.size() == mini(GameState.GACHA_WEEK_SIZE, rot.size()),
 			"pool: 모바일 풀 = 이번 주 냥이 %d마리" % pool.size())
+	# 2026-12-14 원더: 2주 단위(service_plan.gd)부터는 뽑기 그룹 안에서 돈다 — 몇 기간 돌면 첫 그룹이 전부 나온다.
 	var seen := {}
-	var wk := Ranks.week_id()
-	for k in rot.size():
-		for id in GameState.gacha_week_cats_at(wk + k):
+	var pw := Plan.START_WEEK
+	var group := Plan.gacha_group(pw)
+	for k in group.size():
+		for id in GameState.gacha_week_cats_at(pw):
 			seen[id] = true
-	_check(seen.size() == rot.size() and rot.size() <= _gacha_design().size() - GameState.BATTLE_CATS.size(),
-			"pool: 주가 돌면 뽑기 냥이 전부(%d)가 나온다" % seen.size())
+		pw = Plan.shift(pw, 1)
+	var missing := group.filter(func(id: String) -> bool: return not seen.has(id))
+	_check(missing.is_empty(), "pool: 기간이 돌면 첫 뽑기 그룹 전부(%d)가 나온다 %s" % [group.size(), missing])
 	var next := GameState.gacha_week_cats(1)
 	var kept := pool.filter(func(id: String) -> bool: return id in next).size()
 	_check(rot.size() <= GameState.GACHA_WEEK_SIZE or kept == GameState.GACHA_WEEK_SIZE - GameState.GACHA_WEEK_STEP,
@@ -137,12 +141,19 @@ func _test_pickup() -> void:
 
 
 func _test_rotation() -> void:
+	GameState.mobile_override = 1
 	var a := GameState.BATTLE_ANCHOR_WEEK
-	for i in 8:
-		_check(GameState.battle_cat_at(a + i) == GameState.BATTLE_CATS[i % 4],
-				"rotation: %d 주 대전 냥이 %s" % [a + i, GameState.BATTLE_CATS[i % 4]])
+	for w in range(a, Plan.START_WEEK):  # 2주 단위 전: 예전 1주 차례
+		var i := w - a
+		_check(GameState.battle_cat_at(w) == GameState.BATTLE_CATS[i % 4],
+				"rotation: %d 주 대전 냥이 %s" % [w, GameState.BATTLE_CATS[i % 4]])
+	# 2주 단위(2972~): 멀티 보상 냥이 = 지난 기간 신규 냥이 (첫 기간은 음메)
+	var want := {2972: "cow", 2973: "cow", 2974: "baker", 2975: "baker", 2976: "strawberry"}
+	for w: int in want:
+		_check(GameState.battle_cat_at(w) == want[w], "rotation: %d 주 멀티 보상 냥이 %s (%s)" % [w, want[w], GameState.battle_cat_at(w)])
 	_check(GameState.battle_cat(1) == GameState.battle_cat_at(Ranks.week_id() + 1), "rotation: 다음 주")
-	_check(GameState.battle_cat() in GameState.BATTLE_CATS, "rotation: 이번 주 대전 냥이 " + GameState.battle_cat())
+	var now_cat := GameState.battle_cat()
+	_check(now_cat in GameState.BATTLE_CATS or now_cat == Plan.reward_cat(Ranks.week_id()), "rotation: 이번 주 대전 냥이 " + now_cat)
 
 
 func _test_rewards() -> void:

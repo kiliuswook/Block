@@ -76,7 +76,7 @@ static func tier_list() -> Array:
 		if not (m is Dictionary):
 			continue
 		var w := int(m.get("week", -1))
-		var end := Ranks.WEEK_ANCHOR + (w + 1) * Ranks.WEEK_LEN + KEEP_DAYS * 86400
+		var end := preload("res://core/scripts/service_plan.gd").end_unix(w) + KEEP_DAYS * 86400  # 2주 단위면 기간 끝
 		if end <= now:
 			old.append(w)
 			continue
@@ -176,7 +176,7 @@ static func apply(a: Dictionary) -> Array:
 			cats[str(id)] = int(cats.get(str(id), 0)) + maxi(int(c[id]), 0)
 	var bc: Variant = a.get("bcards", {})  # 대전·멀티 주간 랭킹 = 그 주 대전 냥이 카드
 	if bc is Dictionary and int(bc.get("n", 0)) > 0:
-		var cat := GameState.battle_cat_at(int(bc.get("week", Ranks.week_id() - 1)))
+		var cat := GameState.battle_cat_at(int(bc.get("week", Ranks.prev_week_id())))
 		if cat != "":
 			cats[cat] = int(cats.get(cat, 0)) + int(bc.get("n", 0))
 	for id: String in cats:
@@ -217,7 +217,7 @@ static func preview(a: Dictionary) -> Array:
 				out.append({"kind": "cat", "id": str(id), "n": int(c[id])})
 	var bc: Variant = a.get("bcards", {})
 	if bc is Dictionary and int(bc.get("n", 0)) > 0:
-		var cat := GameState.battle_cat_at(int(bc.get("week", Ranks.week_id() - 1)))
+		var cat := GameState.battle_cat_at(int(bc.get("week", Ranks.prev_week_id())))
 		if cat != "":
 			out.append({"kind": "cat", "id": cat, "n": int(bc.get("n", 0))})
 	var gear: Variant = a.get("gear", {})

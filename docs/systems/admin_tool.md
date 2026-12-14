@@ -71,3 +71,5 @@
 - 뽑기 차례는 Godot `RandomNumberGenerator`(PCG32, 씨앗 `PICKUP_SEED`)를 자바스크립트로 그대로 옮겼다. 2026-12-14 Godot 4.6.3 에서 섞은 결과와 같음을 확인.
 - **게임 쪽 표를 바꾸면 `tools/admin_web/index.html` 의 `SVC` 값도 같이 고친다**: packages.gd(CATS·GEARS·ANCHOR_WEEK·CARDS), package.md 값·덤, GameState(design_cats 순서·BATTLE_CATS·BATTLE_ANCHOR_WEEK·PICKUP_SEED·GACHA_WEEK_SIZE/STEP), battle_reward.gd(PLACE_CARDS·WEEK_CAP·TIER_CARDS·RANK_PRIZES), battle_rules.gd TIERS·week_drop().
 - 그림은 `tools/admin_web/img/`(게임 그림을 webp 로 줄인 것: 냥이 t0·t3, 장비 1·4단계, 등급, 캔). gh-pages 에 올릴 때 admin/img/ 도 함께 올린다.
+
+- 2026-12-14 원더 "캐릭터 서비스 계획"(2주 단위 로테이션·신규 냥이 파이프라인)으로 서비스 탭을 고쳤다: 서비스 방향 · 신규 냥이 파이프라인 표(지금부터 10기간: ① 패키지 ② 멀티 보상 ③ 뽑기 합류 · 그룹 크기 · 장비 패키지) · 기간 상세(앞뒤 넘김) · 신규 냥이 26종 계획(기간 날짜·지금 처지·앱 그림 포함 여부, 패키지 4주 전인데 빌드에 없으면 빨간 표시) · 멀티 보상 규칙. 계산은 [service_plan.md](service_plan.md) 와 같다.

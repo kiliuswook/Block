@@ -1660,7 +1660,7 @@ func _draw_gacha_week(ci: Control) -> void:
 				Vector2(next_r.get_center().x, h - 10.0), 18, INK, true, 1, next_r.size.x - 16.0)
 	# 남은 기간 게이지
 	var left := GameState.pickup_left_sec()
-	var frac := clampf(float(left) / float(Ranks.WEEK_LEN), 0.0, 1.0)
+	var frac := clampf(float(left) / float(preload("res://core/scripts/service_plan.gd").length(Ranks.week_id())), 0.0, 1.0)
 	var g := Rect2(0.0, h + 10.0, ci.size.x, gauge_h)
 	UiKit.round_rect(ci, g, Color("ece6d6"), int(gauge_h / 2.0))
 	var inner := g.grow(-4.0)

@@ -38,6 +38,7 @@ const STEAM_FETCH := 50
 # starts fresh. Weeks flip Monday 00:00 KST.
 const WEEK_ANCHOR := 313200  # unix time of Monday 1970-01-05 00:00 KST
 const WEEK_LEN := 604800
+const _PLAN := preload("res://core/scripts/service_plan.gd")
 const WEEKLY_REWARDS := [500, 300, 200]  # rank 1..3 gold
 ## 통조림 캔 — 주간 랭킹 **100위까지** 차등 지급한다 (1위 10캔 ~ 100위 1캔).
 ## 골드와 달리 캔은 이 자리 말고는 들어올 곳이 없다 (유니크 냥이·유니크 파츠 전용).
@@ -129,8 +130,16 @@ func cat_from_index(i: int) -> String:
 	return str(GameState.CATS[i].id) if i >= 0 and i < GameState.CATS.size() else ""
 
 
+## 주 번호 — 2026-12-21 부터는 **2주 기간의 첫 주 번호**(2972, 2974 …, service_plan.gd). 랭킹 보드·정산·
+## 보상 상한이 이 번호를 열쇠로 써서 모두 2주 단위가 된다 (2026-12-14 원더 "멀티 순위 보상도 2주단위").
+## 서버 public.week_id() 도 같은 계산이어야 한다 (server/supabase/ops/biweekly.sql).
 func week_id() -> int:
-	return (int(Time.get_unix_time_from_system()) - WEEK_ANCHOR) / WEEK_LEN
+	return _PLAN.period_of(_PLAN.raw_week(int(Time.get_unix_time_from_system())))
+
+
+## 바로 앞 기간(지난주 · 2주 단위에서는 지난 2주)의 주 번호.
+func prev_week_id() -> int:
+	return _PLAN.prev(week_id())
 
 
 ## 이 백엔드의 두 번째 보드가 시즌 보드인가. 모바일 서비스(서버)와 오프라인(봇 목업)은
@@ -160,7 +169,7 @@ func _sync_season() -> void:
 
 ## "3일 4시간" until the weekly boards reset (Monday 00:00 KST).
 func week_remaining_text() -> String:
-	var rem := WEEK_LEN - ((int(Time.get_unix_time_from_system()) - WEEK_ANCHOR) % WEEK_LEN)
+	var rem := maxi(_PLAN.end_unix(week_id()) - int(Time.get_unix_time_from_system()), 0)  # 2주 기간 끝까지
 	var d := rem / 86400
 	var h := (rem % 86400) / 3600
 	var m := (rem % 3600) / 60
@@ -438,7 +447,7 @@ func _claim_rewards_server() -> void:
 ## 스팀 주간 시상: 지난주 보드에서 내 순위를 찾아 골드(3위까지)와
 ## 캔(100위까지)을 준다. 한 주에 한 번, 랭킹 화면을 열었을 때만 확인한다.
 func _claim_rewards_steam() -> void:
-	var lw := week_id() - 1
+	var lw := prev_week_id()
 	if lw <= GameState.weekly_claimed:
 		return
 	var gold := 0

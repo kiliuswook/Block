@@ -121,7 +121,7 @@ static func mock_profile(base: Dictionary) -> Dictionary:
 	d["shown"] = shown
 	d["level"] = rng.randi_range(8, 50)
 	var weeks: Array = []
-	var w := Ranks.week_id() - 1
+	var w := Ranks.prev_week_id()
 	for i in 7:
 		for mode_key: String in ["classic", "endless"]:
 			if rng.randf() < 0.3:
