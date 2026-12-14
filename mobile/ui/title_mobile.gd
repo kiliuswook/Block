@@ -77,6 +77,8 @@ const PLAY_BOTTOM := 36.0  # 모드 버튼 ↔ 탭 바
 const TILE_RATIO := 1.3  # 캐릭터 카드 세로 / 가로
 const PILL_GAP := 24.0  # 위 바 ↔ 업적 알약
 const GEAR_SIZE := 96.0
+const TOP_BTN_GAP := 12.0  # 위 바 오른쪽 [우편][설정] 사이 (2026-12-14 원더 "우편, 설정이 우측상단에")
+const ENERGY_ROW := Vector2(176.0, 72.0)  # 플레이 탭 위 줄 행동력 알약 (위 바에서 옮김, 2026-12-14)
 const GEAR_PAD := 12.0  # 블록 스킨 톱니 둘레 여백 (면 안쪽)
 const HUD_MARGIN_R := 24.0  # user_hud 와 같은 오른쪽 여백
 
@@ -652,7 +654,16 @@ func _build_user_hud() -> void:
 	super()
 	# 2026-12-13 UI 개선 시안(원더 "시안이랑 맞게"): 세로 로비도 톱니를 위 줄 오른쪽 끝으로 — 12-10 의
 	# '아래 탭 바 오른쪽 끝'을 되돌렸다 (탭 바는 다섯 칸 균등)
-	_user_hud.reserve_right = GEAR_SIZE + 14.0
+	_user_hud.reserve_right = _top_reserve()
+	if not _rail():
+		# 2026-12-14 원더 "우편, 설정이 우측상단에 있으면 좋을것 같은데. 재화 UX 영역때문에 공간이 안나오고 있어":
+		# 위 바 = [Lv 카드][골드/캔 작게 위아래][우편][설정]. 행동력 알약은 플레이 탭 위 줄로 옮겼다.
+		_user_hud.stack_wallet = true
+
+
+## 위 바 오른쪽 [우편][설정] 자리 — 재화 알약은 그 왼쪽에서 끝난다.
+func _top_reserve() -> float:
+	return GEAR_SIZE + 14.0 + ((GEAR_SIZE + TOP_BTN_GAP) if MAIL_BOX.shown() else 0.0)
 
 
 ## 위 바 톱니(설정) + 대전 탭 왼쪽 위 업적 알약.
@@ -663,22 +674,13 @@ func _build_corner_buttons() -> void:
 	_gear_btn.size = Vector2(GEAR_SIZE, GEAR_SIZE)
 	_gear_btn.position = Vector2(vw - HUD_MARGIN_R - GEAR_SIZE, top + (118.0 - GEAR_SIZE) / 2.0 - 3.0)
 	_gear_btn.focus_mode = Control.FOCUS_NONE
-	UiKit.style_button(_gear_btn, UiKit.WHITE, UiKit.GRAY_DEEP, UiKit.TEXT, 30, 26, true, 4, 6)
-	if UiKit.jelly_on():  # 시안 B: 파란 젤리 동그라미 + 흰 톱니
-		UiKit.jelly_circle_button(_gear_btn, UiKit.skin_opt("gear"))
+	# 2026-12-14: 흰 빈칸으로 보이던 톱니(흰 면에 밝게 띄운 gear.svg)를 우편 버튼과 같은 노란 블록 + 그림 톱니(art_gear)로
+	_style_top_btn(_gear_btn)
 	var gear := Control.new()
 	gear.set_anchors_preset(Control.PRESET_FULL_RECT)
 	gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gear.draw.connect(func() -> void:
-		var dy := 4.0 if _gear_btn.is_pressed() else 0.0
-		var ir := Rect2(18.0, 18.0 + dy, GEAR_SIZE - 36.0, GEAR_SIZE - 36.0)
-		if UiKit.jelly_on() and UiKit.rimmed():
-			# 블록: 톱니를 면(아래 두께 제외) 가운데에 여백을 두고 앉힌다 (2026-12-06 원더: 상하좌우 여백 넉넉히)
-			var f := UiKit.skin_face(UiKit.skin_opt("gear"), Rect2(Vector2.ZERO, _gear_btn.size))
-			var d := minf(f.size.x, f.size.y) - GEAR_PAD * 2.0
-			ir = Rect2(f.get_center() - Vector2(d, d) / 2.0 + Vector2(0.0, dy), Vector2(d, d))
-		UiKit.draw_tex(gear, "gear.svg", ir,
-				Color(2.4, 2.4, 2.4) if UiKit.jelly_on() else Color.WHITE))
+		UiKit.draw_tex(gear, "art_gear.png", _top_btn_icon(_gear_btn).grow(6.0)))  # 그림 여백이 커서 조금 키운다
 	_gear_btn.add_child(gear)
 	_gear_btn.button_down.connect(gear.queue_redraw)
 	_gear_btn.button_up.connect(gear.queue_redraw)
@@ -688,7 +690,7 @@ func _build_corner_buttons() -> void:
 	$UI.add_child(_gear_btn)
 	_menu_nodes.append(_gear_btn)
 	if _user_hud != null and _rail():
-		_user_hud.reserve_right = GEAR_SIZE + 14.0  # 재화 알약이 톱니 왼쪽에서 끝나게
+		_user_hud.reserve_right = _top_reserve()  # 재화 알약이 [우편][톱니] 왼쪽에서 끝나게
 	_achv_btn = Button.new()
 	_achv_btn.name = "AchvPill"
 	_achv_btn.size = Vector2(220.0, 72.0)
@@ -719,6 +721,22 @@ func _build_corner_buttons() -> void:
 	_menu_nodes.append(_achv_btn)
 
 
+## 위 바 오른쪽 [우편][설정] 버튼 모양 — 노란 블록 (글자 없음, 가운데 그림).
+func _style_top_btn(b: Button) -> void:
+	UiKit.style_button(b, UiKit.YELLOW if UiKit.jelly_on() else UiKit.WHITE, UiKit.BLUE_DEEP,
+			UiKit.TEXT, 30, 36, true, 4, 6)
+
+
+## 위 바 버튼 안 그림 자리 — 면(테·아래 두께 뺀 곳) 가운데, 누르면 4 내려앉는다.
+func _top_btn_icon(b: Button) -> Rect2:
+	var dy := 4.0 if b.is_pressed() else 0.0
+	var f := Rect2(Vector2.ZERO, b.size)
+	if UiKit.jelly_on() and UiKit.rimmed():
+		f = UiKit.skin_face("btn_yellow", f)
+	var d := minf(f.size.x, f.size.y) - GEAR_PAD
+	return Rect2(f.get_center() - Vector2(d, d) / 2.0 + Vector2(0.0, dy), Vector2(d, d))
+
+
 ## 위 줄 행동력 알약: [번개 냥이] `7/10` + 아래 작은 `+1 12:34`(가득이면 `가득`). 누르면 행동력 창.
 ## 자리: 톱니 왼쪽 16 · 위 줄 Lv 카드 높이 가운데. 세로 로비만(가로 레일은 위 줄에 지갑이 있다).
 func _build_energy_pill() -> void:
@@ -726,9 +744,7 @@ func _build_energy_pill() -> void:
 		return
 	_energy_btn = Button.new()
 	_energy_btn.name = "EnergyPill"
-	_energy_btn.size = ENERGY_PILL
-	_energy_btn.position = Vector2(_gear_btn.position.x - 16.0 - ENERGY_PILL.x,
-			_gear_btn.position.y + (GEAR_SIZE - ENERGY_PILL.y) / 2.0)
+	_energy_btn.size = ENERGY_ROW  # 자리는 multi_lobby._place() 가 위 줄 [트로피][업적][행동력][순위]에 잡는다
 	_energy_btn.focus_mode = Control.FOCUS_NONE
 	UiKit.style_button(_energy_btn, UiKit.WHITE, UiKit.BLUE_DEEP, UiKit.TEXT, 30, 36, true, 4, 6)
 	var face := Control.new()
@@ -739,16 +755,16 @@ func _build_energy_pill() -> void:
 		var f := Rect2(Vector2.ZERO, _energy_btn.size)
 		if UiKit.jelly_on() and UiKit.rimmed():
 			f = UiKit.skin_face(UiKit.skin_opt("pill_gold"), f)
-		var d := minf(f.size.y - 8.0, 64.0)
-		UiKit.draw_tex(face, "art_energy.png", Rect2(f.position.x + 10.0, f.get_center().y - d / 2.0 + dy, d, d))
-		var x := f.position.x + 18.0 + d
-		var room := f.end.x - 12.0 - x
+		var d := minf(f.size.y + 4.0, 64.0)
+		UiKit.draw_tex(face, "art_energy.png", Rect2(f.position.x + 4.0, f.get_center().y - d / 2.0 + dy, d, d))
+		var x := f.position.x + 8.0 + d
+		var room := f.end.x - 8.0 - x
 		var e := Bm.energy()
-		UiKit.text(face, "%d/%d" % [e, Bm.ENERGY_MAX], Vector2(x, f.get_center().y + 4.0 + dy), 30,
+		UiKit.text(face, "%d/%d" % [e, Bm.ENERGY_MAX], Vector2(x, f.get_center().y + 2.0 + dy), 26,
 				UiKit.RED if e < Bm.ENERGY_COST else UiKit.TEXT, true, 0, room)
 		var nxt := Bm.energy_next_sec()
 		var sub := tr("ENERGY_PILL_FULL") if nxt <= 0 else "+1 " + _clock(nxt)
-		UiKit.text(face, sub, Vector2(x, f.get_center().y + 30.0 + dy), 20, UiKit.MUTED, true, 0, room))
+		UiKit.text(face, sub, Vector2(x, f.get_center().y + 22.0 + dy), 16, UiKit.MUTED, true, 0, room))
 	_energy_btn.add_child(face)
 	_energy_btn.button_down.connect(face.queue_redraw)
 	_energy_btn.button_up.connect(face.queue_redraw)
@@ -761,7 +777,9 @@ func _build_energy_pill() -> void:
 	_energy_btn.pressed.connect(func() -> void:
 		Sfx.play("click")
 		open_energy_pop())
-	_topbar.add_child(_energy_btn)
+	_pager.slots[TAB_BATTLE].add_child(_energy_btn)
+	_battle.energy = _energy_btn
+	_battle.refresh()
 
 
 # --- 로비 짓기 ----------------------------------------------------------------------
@@ -887,6 +905,11 @@ func _build_lobby() -> void:
 	$UI.add_child(_topbar)
 	$UI.move_child(_topbar, _pager.get_index() + 1)
 	_reparent(_gear_btn, _topbar)  # 가로 레일·세로 로비 모두 위 줄 오른쪽 끝 (2026-12-13)
+	_style_top_btn(_gear_btn)  # 톱니는 스킨이 서기 전(_ready)에 지어져 흰 면이 됐다 — 여기서 다시 입힌다
+	if _mail_btn != null:  # 우편은 톱니 바로 왼쪽 (2026-12-14 원더 — 플레이 탭 위 줄에서 옮김)
+		_reparent(_mail_btn, _topbar)
+		_mail_btn.size = Vector2(GEAR_SIZE, GEAR_SIZE)
+		_mail_btn.position = _gear_btn.position - Vector2(TOP_BTN_GAP + GEAR_SIZE, 0.0)
 	_build_energy_pill()
 	# 아래 탭 바
 	_tabs = LOBBY_RAIL.new() if _rail() else LOBBY_TABS.new()
@@ -2147,17 +2170,15 @@ func _build_mail(slot: Control) -> void:
 		Cloud.mail_arrived.connect(_on_mail_arrived)  # 쿠폰 보상 우편 — 바로 빨간 점 (docs/systems/coupon.md)
 	_mail_btn = Button.new()
 	_mail_btn.name = "MailBtn"
-	_mail_btn.size = Vector2(96.0, 72.0)
+	_mail_btn.size = Vector2(GEAR_SIZE, GEAR_SIZE)
 	_mail_btn.focus_mode = Control.FOCUS_NONE
-	UiKit.style_button(_mail_btn, UiKit.YELLOW if UiKit.jelly_on() else UiKit.WHITE, UiKit.BLUE_DEEP,
-			UiKit.TEXT, 30, 36, true, 4, 6)
+	_style_top_btn(_mail_btn)
 	var face := Control.new()
 	face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.draw.connect(func() -> void:
 		var dy := 4.0 if _mail_btn.is_pressed() else 0.0
-		var d := _mail_btn.size.y - 16.0
-		UiKit.draw_tex(face, "art_mail.png", Rect2(8.0, 6.0 + dy, d, d))
+		UiKit.draw_tex(face, "art_mail.png", _top_btn_icon(_mail_btn))
 		var n := MAIL_BOX.count()
 		if n > 0:  # 안 받은 우편 수 — 빨간 점 (버튼 테를 밟지 않게 얼굴 안 오른쪽 위)
 			var s := str(mini(n, 99))
@@ -2170,8 +2191,7 @@ func _build_mail(slot: Control) -> void:
 	_mail_btn.button_down.connect(face.queue_redraw)
 	_mail_btn.button_up.connect(face.queue_redraw)
 	_mail_btn.pressed.connect(_open_mail)
-	slot.add_child(_mail_btn)
-	_battle.mail = _mail_btn
+	slot.add_child(_mail_btn)  # 위 바가 서면 그쪽으로 옮긴다 (_build_lobby)
 	_mail_pop = MAIL_POPUP.new()
 	_mail_pop.name = "MailPopup"
 	$UI.add_child(_mail_pop)

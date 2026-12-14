@@ -68,6 +68,19 @@ func row2_bottom() -> float:
 	return _wallet.position.y + PILL_H
 
 
+## 세로 로비 위 바: 골드·캔 알약을 작게 위아래로 쌓아 Lv 카드 높이 안에 넣는다 — 오른쪽 위에 [우편][설정]
+## 두 버튼 자리(reserve_right)를 내기 위해 (2026-12-14 원더 "우편, 설정이 우측상단에 … 재화 UX 영역때문에 공간이
+## 안나오고 있어"). header "menu" 일 때만 — 페이지(뒤로가기)·인게임은 예전 한 줄 알약 그대로.
+var stack_wallet := false:
+	set(v):
+		stack_wallet = v
+		_layout()
+const PILL_S_H := 54.0  # 쌓은 알약 하나 높이 (둘 + 틈 = 116 ≈ Lv 카드 118)
+const PILL_S_GAP := 8.0
+const PILL_S_FONT := 26
+var _stacked := false
+
+
 var reserve_right := 0.0:
 	set(v):
 		reserve_right = v
@@ -225,7 +238,22 @@ func _layout() -> void:
 	if header == "page":
 		right -= BACK_W + HEADER_GAP
 	_wallet.position = Vector2(right - pw, top + (CARD.y - PILL_H) / 2.0)
-	if port:
+	_stacked = port and stack_wallet and header == "menu" and _placed == Vector2.INF and not align_right
+	if _stacked:
+		var sw := _pill_s_w()
+		var sh := PILL_S_H * 2.0 + PILL_S_GAP
+		_wallet.size = Vector2(sw, sh)
+		_wallet.position = Vector2(vp.x - 24.0 - reserve_right - sw, top + (CARD.y - sh) / 2.0)
+		var room := _wallet.position.x - 12.0 - MARGIN.x
+		if room < w:  # 왼쪽 여백 52 로 안 들어가면 28 까지 당긴다
+			_card.position.x = MARGIN_TIGHT
+			room = _wallet.position.x - 12.0 - MARGIN_TIGHT
+		w = maxf(CARD_MIN_W, minf(w, room))
+		_card.size.x = w
+		_card_hit.size = _card.size
+		_gear.position = Vector2(w - 16.0 - 38.0, 16.0)
+		_row2 = false
+	elif port:
 		# 세로 화면도 들어가면 Lv 카드와 같은 줄 오른쪽에 둔다(메뉴·페이지에서 자리가 안 바뀐다).
 		# 금액이 길어 카드와 부딪치면 아랫줄로 내려간다.
 		_wallet.position.x = vp.x - 24.0 - pw
@@ -518,6 +546,9 @@ func _draw_avatar_face(ci: CanvasItem, badge: Rect2, c: Vector2) -> void:
 
 func _draw_wallet() -> void:
 	var ci := _wallet
+	if _stacked:
+		_draw_wallet_stacked()
+		return
 	var gold := _gold_text()
 	var gw := _pill_w(gold)
 	_draw_pill(ci, Rect2(0.0, 0.0, gw, PILL_H), "coin.png", gold)
@@ -528,6 +559,48 @@ func _draw_wallet() -> void:
 	if _gain_a > 0.0 and _gain_text != "":
 		UiKit.text(ci, _gain_text, Vector2(_gold_rect.end.x, 12.0 - _gain_rise * 16.0),
 				22, Color(UiKit.GOLD_DEEP, clampf(_gain_a, 0.0, 1.0)), true, 2)
+
+
+## 쌓은 알약 폭 — 골드·캔 중 긴 숫자에 맞춰 둘이 같은 폭.
+func _pill_s_w() -> float:
+	var tw := maxf(UiKit.text_width(_gold_text(), PILL_S_FONT, true), UiKit.text_width(UiKit.commas(GameState.cans), PILL_S_FONT, true))
+	return maxf(150.0, 10.0 + (PILL_S_H - 8.0) + 8.0 + tw + 18.0 + (PILL_PAD.x * 2.0 if _block() else 0.0))
+
+
+## 세로 로비 위 바: 골드 위 · 캔 아래 작은 알약 두 개.
+func _draw_wallet_stacked() -> void:
+	var ci := _wallet
+	var w := _wallet.size.x
+	var gold := _gold_text()
+	var gr := Rect2(0.0, 0.0, w, PILL_S_H)
+	_draw_pill_s(ci, gr, "coin.png", gold)
+	var gi := _icon_s_rect(gr, "coin.png")
+	_gold_rect = Rect2(gi.end.x + 6.0, gr.position.y + 6.0, UiKit.text_width(gold, PILL_S_FONT, true), PILL_S_H - 12.0)
+	_draw_pill_s(ci, Rect2(0.0, PILL_S_H + PILL_S_GAP, w, PILL_S_H), "can.png", UiKit.commas(GameState.cans))
+	if _gain_a > 0.0 and _gain_text != "":
+		UiKit.text(ci, _gain_text, Vector2(_gold_rect.end.x, 4.0 - _gain_rise * 16.0),
+				22, Color(UiKit.GOLD_DEEP, clampf(_gain_a, 0.0, 1.0)), true, 2)
+
+
+func _icon_s_rect(r: Rect2, icon: String) -> Rect2:
+	var f := _pill_face(r, icon)
+	var d := r.size.y + 2.0  # 그림은 알약 테 위로 살짝 넘쳐 크게 (위 바 큰 알약과 같은 느낌)
+	return Rect2(r.position.x - 4.0, r.get_center().y - d / 2.0 - 2.0, d, d)
+
+
+func _draw_pill_s(ci: CanvasItem, r: Rect2, icon: String, num: String) -> void:
+	var f := _pill_face(r, icon)
+	if UiKit.jelly_on():
+		var pill: String = UiKit.skin_opt("pill_gold" if icon == "coin.png" else "pill_can")
+		UiKit.draw_jelly(ci, pill, r, true)
+		if pill != "btn_white":
+			var ix := _icon_s_rect(r, icon).end.x - 4.0
+			UiKit.round_rect(ci, Rect2(ix, f.position.y + 4.0, f.end.x - 5.0 - ix, f.size.y - 8.0), Color(1, 1, 1, 0.92), 10)
+	else:
+		UiKit.round_rect_outline(ci, r, UiKit.CARD_SKY, 16, 3, UiKit.WHITE)
+	var ir := _icon_s_rect(r, icon)
+	UiKit.draw_tex(ci, icon, ir)
+	UiKit.text(ci, num, Vector2(f.end.x - 14.0, f.get_center().y + 9.0), PILL_S_FONT, Color.BLACK, true, 2)
 
 
 ## 알약 하나 — 하늘색 판(흰 테두리 3) + 그림 60 + 숫자 (오른쪽 [+]는 버튼 노드).

@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-14 6차 (원더 뽑기 결과 캡슐 아래 모은 수·업그레이드 게이지 — [systems/gacha.md](systems/gacha.md) 3절) · 2026-12-14 5차 (원더 쿠폰: 설정 > 쿠폰 입력 → 보상은 우편으로, VIP 일수 첨부 — [systems/coupon.md](systems/coupon.md)) · 2026-12-14 4차 (원더 출석체크: 상점 매일 무료 → 출석 팝업·주사위·7일 덤 — [systems/attendance.md](systems/attendance.md)) · 2026-12-14 3차 (원더 우편함 확정: 30일·랭킹 보상·대전 냥이 주 끝 등급 카드는 우편, 업적·레벨업은 즉시 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 서바이벌 판 음성 채팅 — [systems/voice_chat.md](systems/voice_chat.md)) · 2026-12-14 (원더 우편함 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 행동력 시스템 — [systems/energy.md](systems/energy.md)) · 2026-12-13 3차 (원더 뽑기 시스템 개선: 선택 뽑기 뺌 · 캐릭터 뽑기 주간 냥이 8마리 · 장비 뽑기 캔 전용 · 매일 무료 뽑기 — §4.5, [systems/gacha.md](systems/gacha.md) 0절) · 2026-12-13 (UI·아트 개선안 적용 — [art/ui_renewal_20261213.md](art/ui_renewal_20261213.md)) |
+| 최종 수정일 | 2026-12-14 7차 (원더 위 바 개선: `[프로필][골드/캔 위아래][우편][설정]`, 행동력 알약은 플레이 탭 위 줄 — [systems/lobby.md](systems/lobby.md) 1-1절) · 2026-12-14 6차 (원더 뽑기 결과 캡슐 아래 모은 수·업그레이드 게이지 — [systems/gacha.md](systems/gacha.md) 3절) · 2026-12-14 5차 (원더 쿠폰: 설정 > 쿠폰 입력 → 보상은 우편으로, VIP 일수 첨부 — [systems/coupon.md](systems/coupon.md)) · 2026-12-14 4차 (원더 출석체크: 상점 매일 무료 → 출석 팝업·주사위·7일 덤 — [systems/attendance.md](systems/attendance.md)) · 2026-12-14 3차 (원더 우편함 확정: 30일·랭킹 보상·대전 냥이 주 끝 등급 카드는 우편, 업적·레벨업은 즉시 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 서바이벌 판 음성 채팅 — [systems/voice_chat.md](systems/voice_chat.md)) · 2026-12-14 (원더 우편함 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 행동력 시스템 — [systems/energy.md](systems/energy.md)) · 2026-12-13 3차 (원더 뽑기 시스템 개선: 선택 뽑기 뺌 · 캐릭터 뽑기 주간 냥이 8마리 · 장비 뽑기 캔 전용 · 매일 무료 뽑기 — §4.5, [systems/gacha.md](systems/gacha.md) 0절) · 2026-12-13 (UI·아트 개선안 적용 — [art/ui_renewal_20261213.md](art/ui_renewal_20261213.md)) |
 | 게임 버전 | 0.1.0 (`project.godot` `config/version`) |
 | 기준 브랜치 / 커밋 | `main` / `e59c1c8` |
 | 엔진 | Godot 4.6 (2D, `config/features` = 4.6 / Forward Plus, 모바일은 `gl_compatibility`) |
@@ -126,7 +126,7 @@
 
 **쿠폰 (모바일, 2026-12-14)**: 설정 > `쿠폰 입력` 에 코드를 넣으면 보상(VIP 일수·냥이·장비·재화)이 우편함으로 온다 — [systems/coupon.md](systems/coupon.md).
 
-**우편함 (모바일, 2026-12-14)**: 플레이 탭 위 줄 `[업적][우편][순위]` — 운영자가 보낸 보상·공지, 주간 랭킹 보상, 대전 냥이 주 끝 등급 카드가 우편으로 오고 눌러서 받는다(30일, 원더 확정). 업적·레벨업 보상은 즉시 받는다. 서버 `ops/mail.sql` 운영 적용 — [systems/mail.md](systems/mail.md).
+**우편함 (모바일, 2026-12-14)**: 위 바 오른쪽 위 `[우편][설정]`(12-14 3차, 처음엔 플레이 탭 위 줄) — 운영자가 보낸 보상·공지, 주간 랭킹 보상, 대전 냥이 주 끝 등급 카드가 우편으로 오고 눌러서 받는다(30일, 원더 확정). 업적·레벨업 보상은 즉시 받는다. 서버 `ops/mail.sql` 운영 적용 — [systems/mail.md](systems/mail.md).
 
 **출석체크 (모바일, 2026-12-14)**: 상점 `매일 무료`(매일 캔 광고)를 없애고 출석체크로 바꿨다. 하루 첫 접속에 팝업이 뜨고 열면 바로 출석 캔 1(VIP 10). 광고를 보면(VIP 는 바로) 보너스 주사위로 캔 1~10개(낮은 눈이 잦음, 기댓값 3.86), 7일 연속이면 덤 캔 10 + 행동력 10, 하루 건너뛰면 1일째부터. 기준은 기기 날짜 0시. 숫자는 대부분 제안값 — [systems/attendance.md](systems/attendance.md).
 
