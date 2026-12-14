@@ -1,10 +1,12 @@
 extends Node
 ## 서바이벌 AI 실력 시뮬레이션 (docs/systems/coop_ai.md) — 실제 판(coop_main.tscn)을 냥이 넷 모두 AI 로 돌린다.
 ##   godot --headless --fixed-fps 60 --path . res://tests/coop_ai_sim.tscn -- --trophy=1600 --skills=0.2,0.5,0.5,0.5 --runs=20 [--seed=1]
+## --no-ai-weapons: AI 가 장비를 쓰지 않는다(2026-12-14 전과 견주기). 판마다 AI 장비 사용 수(wpn)를 찍는다.
 ## --skills: 자리 0~3 의 실력(0~1). "auto" 면 자리 1~3 은 판 트로피로 정한 AI 실력(CoopRules.ai_skill)을 쓴다.
 ## 판마다 자리별 탈락 순서·버틴 시간·쓰러진 까닭(용암·막대·깔림)을 찍고, 끝에 자리별 평균 순위·1위 비율을 모은다.
 
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
+const CoopCat := preload("res://mobile/coop/coop_cat.gd")
 
 var _cause := {}
 var _watch := "--watch" in OS.get_cmdline_user_args()
@@ -13,6 +15,7 @@ var _hist := {}
 var _film := "--film" in OS.get_cmdline_user_args()
 var _deaths: Array = []
 var _trail := {}
+var _wpn_uses := 0
 
 
 func _ready() -> void:
@@ -40,6 +43,7 @@ func _ready() -> void:
 					skills.append(float(s))
 	while skills.size() < CoopRules.PLAYERS:
 		skills.append(-1.0)
+	CoopCat.ai_weapons = not ("--no-ai-weapons" in OS.get_cmdline_user_args())
 	var w := get_window()
 	w.size = Vector2i(540, 960)
 	w.content_scale_size = Vector2i(1080, 1920)
@@ -62,8 +66,8 @@ func _ready() -> void:
 			life_sum[s] += float(res.life[s])
 		for k: String in res.causes:
 			causes[k] = int(causes.get(k, 0)) + 1
-	print("== trophy %d head %d skills %s auto=%s runs %d" % [trophy, CoopRules.BattleRules.head_floors(float(trophy)),
-			skills, auto, runs])
+	print("== trophy %d head %d skills %s auto=%s runs %d ai_weapons %s uses/run %.1f" % [trophy,
+			CoopRules.BattleRules.head_floors(float(trophy)), skills, auto, runs, CoopCat.ai_weapons, float(_wpn_uses) / runs])
 	for s in CoopRules.PLAYERS:
 		print("  seat %d skill %.2f: avg place %.2f · 1st %d%% · avg life %.0fs" % [s, _skill_of(s, skills, trophy),
 				place_sum[s] / runs, 100 * wins[s] / runs, life_sum[s] / runs])
@@ -170,9 +174,12 @@ func _one(r: int, trophy: int, skills: Array) -> Dictionary:
 	for s in CoopRules.PLAYERS:
 		places.append(CoopRules.final_place(b.out_place, inst.peaks, inst.cat_downs, s))
 		life.append(float(died.get(s, b.run_time)))
-	print("  run %d: head %d time %.0fs floor %d places %s life %s causes %s skill %s saves %s used %d" % [r + 1,
+	var wpn: Array = b.cats.map(func(c: Player) -> String: return "%s%d" % [str(c.get("gear_id")), int(c.get("w_used"))])
+	for c: Player in b.cats:
+		_wpn_uses += int(c.get("w_used"))
+	print("  run %d: head %d time %.0fs floor %d places %s life %s causes %s skill %s saves %s used %d wpn %s" % [r + 1,
 			b.diff_head, b.run_time, b.best_height, places, life.map(func(x: float) -> int: return int(x)), causes,
-			b.cats.map(func(c: Player) -> String: return "%.2f" % float(c.get("skill"))), saves0, b.ai_saved])
+			b.cats.map(func(c: Player) -> String: return "%.2f" % float(c.get("skill"))), saves0, b.ai_saved, wpn])
 	var out := {"places": places, "life": life, "causes": causes, "time": b.run_time}
 	inst.queue_free()
 	for i in 3:

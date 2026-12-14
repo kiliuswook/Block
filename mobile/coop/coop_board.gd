@@ -950,6 +950,56 @@ func _bomb_explode(c: Vector2i) -> void:
 			ride.remove_at(i)
 
 
+## AI 냥이가 든 장비를 쓴다 (2026-12-14 원더 "AI도 무기 사용", coop_cat._weapon_think). 판의 무기 칸(내 몫)을 잠깐
+## 그 냥이 것으로 바꿔 쏘고 되돌린다 — 동료가 보낸 스킬을 방장이 대신 쏘는 길(coop_online._host_weapon)과 같다.
+## 쿨타임·갈고리 이어 쓰기는 냥이가 든다(w_cd·w_chain). AI 몫의 진동은 울리지 않는다(내 폰이 떨리면 내가 쏜 줄 안다).
+func ai_weapon_fire(c: Player, side: int) -> bool:
+	if not playing or not c.alive or str(c.get("gear_id")) == "":
+		return false
+	var keep := [weapon_id, weapon_lv, weapon_cd, weapon_chain, weapon_chain_t, weapon_uses]
+	weapon_id = str(c.get("gear_id"))
+	weapon_lv = maxi(int(c.get("gear_lv")), 1)
+	weapon_cd = 0.0
+	weapon_chain = int(c.get("w_chain"))
+	weapon_chain_t = Weapons.HOOK_CHAIN if weapon_chain > 0 else 0.0
+	var vib := GameState.vibration
+	GameState.vibration = 0
+	var ok: bool = bool(as_cat(c, func() -> Variant: return weapon_fire(side)))
+	GameState.vibration = vib
+	if ok:
+		c.set("w_cd", weapon_cd)
+		c.set("w_chain", weapon_chain)
+		c.set("w_chain_t", weapon_chain_t)
+		c.set("w_used", int(c.get("w_used")) + 1)
+	weapon_id = keep[0]
+	weapon_lv = keep[1]
+	weapon_cd = keep[2]
+	weapon_chain = keep[3]
+	weapon_chain_t = keep[4]
+	weapon_uses = keep[5]
+	return ok
+
+
+## 맨손이어도 남이 쏜 발사체는 닿아야 한다 — 판의 무기 걸음(escape_board._weapon_step)은 내 무기가 없으면
+## 통째로 쉬어서, 내가 맨손인 판에서는 AI·동료가 쏜 타격이 영영 안 닿았다.
+func _weapon_step(delta: float) -> void:
+	if weapon_id != "" or weapon_hits.is_empty():
+		super(delta)
+		return
+	var due: Array = []
+	for h: Array in weapon_hits:
+		h[0] = float(h[0]) - delta
+		if float(h[0]) <= 0.0:
+			due.append(h)
+	for h: Array in due:
+		weapon_hits.erase(h)
+		_weapon_land(h[1])
+	if weapon_hits.is_empty() and _wpn_dirty:
+		_wpn_dirty = false
+		if mode == Mode.ENDLESS:
+			_settle_grid()
+
+
 # 무기 — 날아가는 막대(경고·떨어짐)도 맞는다. 맞은 칸은 뚫리고, 그 아래 냥이는 안전하다 (대전과 같다).
 func _weapon_movers() -> Array:
 	var out: Array = super()

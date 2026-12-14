@@ -420,6 +420,140 @@ func _brain(delta: float) -> void:
 	_hold_t = maxf(_hold_t - delta, 0.0)
 	if _hold_t <= 0.0:
 		_jump_held = false
+	_weapon_think(delta, col, band, feet_row, blocked, want_up)
+
+
+# --- AI 장비 쓰기 (2026-12-14 원더 "AI도 무기 사용") — docs/systems/coop_ai.md 6절 ----------------------
+## AI 냥이도 든 장비(gear_id·gear_lv)의 스킬을 쓴다. 쿨타임(Weapons.COOLDOWN 10초)·갈고리 이어 쓰기는 사람과 같고
+## 냥이마다 따로 든다. 판을 굴리는 쪽(혼자·방장)만 쏘고, 맞은 칸·그림은 판 흐름으로 동료 기기에 간다.
+## 쓰는 때 (상황 → 장비):
+##   곧 깔린다(위에서 블록·막대)        → 총기·부채꼴(위로 쏴 부순다)·근접(앞 위를 친다)·갈고리(빠져나간다)
+##   곧 깔리는데 비킬 곳이 없다         → 드릴(옆 벽을 뚫어 자리를 낸다)
+##   곁에 폭탄·가시                     → 총기·부채꼴(위에 있으면)·근접(가까우면)·수류탄(바라보는 쪽에 있으면)·드릴(몸 옆이면)
+##   높은 벽에 막혀 못 오른다           → 갈고리(턱 위로) · 드릴(옆으로 뚫기) · 수류탄(벽에 던지기)
+##   용암이 발밑 가까이                 → 갈고리(위로 끌려 올라간다)
+## 실력(skill)이 바꾸는 것: 판을 살피는 간격(W_LOOK) · 기회를 알아채 쓰는 확률(W_USE) · 막힘을 견디는 시간(W_STUCK).
+static var ai_weapons := true  # 시험(coop_ai_sim --no-ai-weapons)이 끄고 견준다
+const W_LOOK := [0.7, 0.2]  # 살피는 간격 (초, 실력 0 → 1)
+const W_USE := [0.35, 0.95]  # 쓸 만한 때를 알아채 쓰는 확률
+const W_STUCK := [1.6, 0.5]  # 막혀 이만큼 못 움직이면 벽 뚫기·갈고리 (초)
+const W_DANGER := 0.9  # 이 초 안에 깔릴 참이면 위를 쏜다
+const W_LAVA := 3  # 발과 용암 사이가 이 칸 이하면 갈고리로 오른다
+var w_cd := 0.0  # 남은 쿨타임 (초)
+var w_chain := 0  # 갈고리 이어 쓰기 남은 횟수
+var w_chain_t := 0.0
+var w_used := 0  # 이 판에 쓴 횟수 (시험)
+var _w_look := 0.0
+var _w_stuck := 0.0
+var _w_last_x := 0.0
+
+
+func _weapon_think(delta: float, col: int, band: Vector2i, feet_row: int, blocked: bool, want_up: bool) -> void:
+	if mine or gear_id == "" or not ai_weapons:
+		return
+	w_cd = maxf(w_cd - delta, 0.0)
+	if w_chain > 0:
+		w_chain_t -= delta
+		if w_chain_t <= 0.0:
+			w_chain = 0
+			w_cd = Weapons.COOLDOWN
+	# 막힘: 바닥에서 가려는 쪽이 막혀 몸이 거의 안 움직인다
+	if on_floor and blocked and want_up and absf(position.x - _w_last_x) < 2.0:
+		_w_stuck += delta
+	else:
+		_w_stuck = maxf(_w_stuck - delta * 2.0, 0.0)
+	_w_last_x = position.x
+	if w_cd > 0.0 or not board.has_method("ai_weapon_fire"):
+		return
+	_w_look -= delta
+	if _w_look > 0.0:
+		return
+	var s := clampf(skill, 0.0, 1.0)
+	_w_look = lerpf(W_LOOK[0], W_LOOK[1], s) * _rng.randf_range(0.8, 1.2)
+	var side: Variant = _weapon_plan(col, band, feet_row, s)
+	if side == null or _rng.randf() > lerpf(W_USE[0], W_USE[1], s):
+		return
+	var dir := int(side)
+	if dir != 0:
+		facing = dir  # 근접·갈고리·수류탄은 바라보는 쪽으로 나간다
+	if bool(board.call("ai_weapon_fire", self, dir if gear_id == "drill" else 0)):
+		_w_stuck = 0.0
+		_think_t = 0.0  # 판이 바뀌었다 — 바로 다시 고른다
+
+
+## 지금 쓸 만한가 — 쓸 쪽(-1·0·1, 드릴은 0 = 아래), 아니면 null.
+func _weapon_plan(col: int, band: Vector2i, feet_row: int, s: float) -> Variant:
+	var cell: float = board.CELL
+	var face: int = facing if facing != 0 else 1
+	var toward := int(signf(_target_x - position.x))
+	if toward == 0:
+		toward = face
+	# 1) 곧 깔린다
+	var doom := _danger_at(col, band) < W_DANGER
+	if doom:
+		match gear_id:
+			"claw", "yarn":
+				return 0
+			"paw":
+				return face
+			"hook":
+				return toward
+			"drill":
+				if _escape_dir(col, band) == 0:
+					return toward  # 비킬 곳이 없다 — 옆 벽을 뚫어 자리를 낸다
+	# 2) 곁의 폭탄·가시
+	var near: Variant = _near_threat(col, band)
+	if near != null:
+		var q: Vector2i = near
+		var dx := q.x - col
+		match gear_id:
+			"claw":
+				if dx == 0 and q.y < band.x:
+					return 0
+			"yarn":
+				if absi(dx) <= 1 and q.y < band.x:
+					return 0
+			"paw":
+				if absi(dx) <= 1 and q.y <= band.y:
+					return signi(dx) if dx != 0 else face
+			"nade":
+				if dx != 0 and absi(dx) <= 4:
+					return signi(dx)
+			"drill":
+				if dx != 0 and q.y >= band.x and q.y <= band.y:
+					return signi(dx)  # 몸 옆 — 옆으로 뚫는다
+	# 3) 높은 벽에 막혔다
+	if _w_stuck >= lerpf(W_STUCK[0], W_STUCK[1], s):
+		match gear_id:
+			"hook", "drill", "nade":
+				return int(_ax) if _ax != 0.0 else toward
+	# 4) 용암이 발밑까지 — 위로
+	if gear_id == "hook":
+		var lava_row := int(floor(board.lava_y / cell))
+		if lava_row - feet_row <= W_LAVA:
+			return toward
+	return null
+
+
+## 몸 곁(가로 2칸 · 몸 위 3줄~발 아래 1줄)의 앉은 폭탄·가시 칸 — 가장 가까운 하나. 알아챈 것만(_sees).
+func _near_threat(col: int, band: Vector2i) -> Variant:
+	var best: Variant = null
+	var bd := 99
+	for b: Array in _bombs:
+		var c: Vector2i = b[0]
+		var d := absi(c.x - col) + absi(c.y - band.y)
+		if absi(c.x - col) <= 2 and c.y >= band.x - 3 and c.y <= band.y + 1 and d < bd:
+			bd = d
+			best = c
+	for dx in range(-2, 3):
+		for y in range(band.x - 3, band.y + 2):
+			var q := Vector2i(col + dx, y)
+			if board.grid.has(q) and str(board.grid[q]) == HAZ_SPIKE:
+				var d := absi(dx) + absi(y - band.y)
+				if d < bd:
+					bd = d
+					best = q
+	return best
 
 
 ## 열 x 에 몸 band 가 있으면 몇 초 뒤 깔리나 (블록·방해 막대). 안전하면 INF.
