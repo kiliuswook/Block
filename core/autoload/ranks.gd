@@ -68,6 +68,9 @@ var board := {}  # last fetched board: mode key -> Array of entries
 ## 서버가 알려 준 지금 시즌 번호 (0 = 아직 모름 / 서버에 시즌 표가 없음 → 시즌 1).
 var server_season := 0
 var busy := false
+## 우편함이 주간 시상을 맡는다 (모바일, 2026-12-14 docs/systems/mail.md 3절) — 켜지면 서버 rewards 를
+## 여기서 자동으로 받지 않고 우편함에 "랭킹 보상" 우편으로 남겨 둔다. title_mobile 이 켠다.
+var mail_claims := false
 var _submitting := false  # serializes read-modify-write submits
 
 
@@ -426,6 +429,8 @@ func _refresh_server() -> void:
 ## 미청구 상금을 받아 지갑에 넣기만 한다 — 클라이언트가 순위를 읽지 않으므로
 ## 주차를 넘기거나 순위를 지어내서 상금을 타낼 자리가 없다.
 func _claim_rewards_server() -> void:
+	if mail_claims:
+		return
 	var due := await Cloud.claim_rewards()
 	_pay(int(due.get("gold", 0)), int(due.get("cans", 0)))
 

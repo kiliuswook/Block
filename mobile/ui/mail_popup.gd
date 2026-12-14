@@ -1,0 +1,309 @@
+extends "res://core/scripts/bm_popup.gd"
+## 우편함 팝업 (2026-12-14, docs/systems/mail.md 4절) — 로비 플레이 탭 위 줄의 우편 버튼이 연다.
+## 위 안내 띠 · 우편 목록(제목 · 보낸 이 · 남은 기간 · 한 줄 내용 · 첨부 칸 · [받기]) · 아래 [모두 받기].
+## 받으면 목록 위에 "받은 보상" 판이 뜬다(누르면 닫힘). 서버에 닿지 못하면 안내 + [다시 시도].
+## 목록·받기·지급은 mobile/mail/mail_box.gd. class_name 없음 — preload.
+
+const MailBox := preload("res://mobile/mail/mail_box.gd")
+const CatSprite := preload("res://core/scripts/cat_sprite.gd")
+const Wpn := preload("res://core/scripts/weapons.gd")
+
+## 받은 냥이 카드로 단계가 오를 수 있다 — title_mobile 이 해금 팝업·지갑 갱신을 맡는다.
+signal claimed(results: Array)
+
+const INFO_H := 60.0
+const LIST_Y := 76.0
+const ROW_H := 236.0
+const ROW_GAP := 14.0
+const PAD := 20.0  # 줄 안쪽 여백 (docs/art/ui_spacing.md 2절)
+const ICON_BOX := 96.0
+const BTN := Vector2(150.0, 84.0)  # 줄의 [받기]
+const CELL := Vector2(118.0, 62.0)  # 첨부 한 칸
+const FOOT_H := 104.0  # 아래 [모두 받기]
+const FOOT_AIR := 18.0
+const INFO_BG := Color("fff8d6")
+const ROW_BG := Color("fffaf0")
+const RANK_BG := Color("fff3bf")
+
+var _info: Control
+var _scroll: ScrollContainer
+var _list: VBoxContainer
+var _empty: Label
+var _retry: Button
+var _all: Button
+var _got: Control  # 받은 보상 판
+var _got_items: Array = []
+var _seen := -1
+var _claiming := false
+
+
+func _card_size() -> Vector2:
+	return Vector2(900.0, 1400.0)
+
+
+func _ready() -> void:
+	super()
+	_set_title(tr("MAIL_TITLE"))
+	var w := _body.size.x
+	var h := _body.size.y
+	_info = _plate(Rect2(0.0, 0.0, w, INFO_H), _draw_info)
+	_scroll = ScrollContainer.new()
+	_scroll.position = Vector2(0.0, LIST_Y)
+	_scroll.size = Vector2(w, h - FOOT_H - FOOT_AIR - LIST_Y)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_body.add_child(_scroll)
+	_list = VBoxContainer.new()
+	_list.add_theme_constant_override("separation", int(ROW_GAP))
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_list)
+	_empty = _text_label(Rect2(30.0, LIST_Y + 260.0, w - 60.0, 200.0), "", 30, UiKit.MUTED, true, true)
+	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_retry = Button.new()
+	_retry.text = tr("MAIL_RETRY")
+	_retry.size = Vector2(300.0, 92.0)
+	_retry.position = Vector2((w - 300.0) / 2.0, LIST_Y + 500.0)
+	_retry.focus_mode = Control.FOCUS_NONE
+	UiKit.btn_yellow(_retry, 30)
+	_retry.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_load())
+	_body.add_child(_retry)
+	_all = Button.new()
+	_all.text = tr("MAIL_CLAIM_ALL")
+	_all.size = Vector2(w, FOOT_H - 10.0)
+	_all.position = Vector2(0.0, h - FOOT_H)
+	_all.focus_mode = Control.FOCUS_NONE
+	UiKit.btn_primary(_all, 36)
+	_all.pressed.connect(func() -> void: _claim(_claimable_ids()))
+	_body.add_child(_all)
+	_got = Control.new()
+	_got.position = Vector2(0.0, LIST_Y)
+	_got.size = Vector2(w, h - LIST_Y)
+	_got.visible = false
+	_got.mouse_filter = Control.MOUSE_FILTER_STOP
+	_got.draw.connect(_draw_got)
+	_got.gui_input.connect(func(e: InputEvent) -> void:
+		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+			_got.visible = false)
+	_body.add_child(_got)
+
+
+## 연다 — 지금 들고 있는 목록을 바로 보이고 서버에서 새로 받는다.
+func open() -> void:
+	_got.visible = false
+	_rebuild()
+	_show()
+	_load()
+
+
+## 받은 목록으로 바로 연다 (시험·캡처).
+func open_with(list: Array) -> void:
+	MailBox.set_local(list)
+	_got.visible = false
+	_rebuild()
+	_show()
+
+
+func _load() -> void:
+	await MailBox.refresh()
+	if is_inside_tree():
+		_rebuild()
+
+
+func _process(_d: float) -> void:
+	if visible and _seen != MailBox.stamp and not _claiming:
+		_rebuild()
+
+
+func _claimable_ids() -> Array:
+	var ids: Array = []
+	for m: Dictionary in MailBox.mails:
+		ids.append(str(m.get("id", "")))
+	return ids
+
+
+func _rebuild() -> void:
+	_seen = MailBox.stamp
+	for c in _list.get_children():
+		_list.remove_child(c)
+		c.queue_free()
+	_info.queue_redraw()
+	var st := MailBox.state
+	var list := MailBox.mails if st == "ok" else []
+	_empty.visible = list.is_empty()
+	_retry.visible = st == "fail"
+	match st:
+		"loading", "idle":
+			_empty.text = tr("MAIL_LOADING")
+		"fail":
+			_empty.text = tr("MAIL_FAIL")
+		_:
+			_empty.text = tr("MAIL_EMPTY")
+	_all.disabled = list.is_empty() or _claiming
+	_all.modulate = Color(1, 1, 1, 0.45) if _all.disabled else Color.WHITE
+	for m: Dictionary in list:
+		_list.add_child(_make_row(m))
+
+
+## 위 안내 띠: 안 받은 우편 수 · 기간이 지나면 사라진다는 안내.
+func _draw_info(ci: Control) -> void:
+	var w := ci.size.x
+	UiKit.round_rect(ci, Rect2(0.0, 0.0, w, INFO_H), INFO_BG, 16)
+	var left := tr("MAIL_COUNT").format({"n": MailBox.count()}) if MailBox.state == "ok" else tr("MAIL_TITLE")
+	var lw := UiKit.text(ci, left, Vector2(18.0, INFO_H / 2.0 + 9.0), 23, UiKit.TEXT, true, 0, w * 0.4)
+	UiKit.text(ci, tr("MAIL_EXPIRE_NOTE"), Vector2(w - 18.0, INFO_H / 2.0 + 8.0), 19, UiKit.GOLD_DEEP, true, 2,
+			w - lw - 60.0)
+
+
+## 우편 한 줄: [그림] 제목 / 보낸 이 · 남은 기간 / 한 줄 내용 / 첨부 칸 … [받기].
+func _make_row(m: Dictionary) -> Control:
+	var row := Control.new()
+	var rw := _body.size.x - 12.0
+	row.custom_minimum_size = Vector2(rw, ROW_H)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	var rank := str(m.get("kind", "")) == "rank"
+	var a: Variant = m.get("attach", {})
+	var items := MailBox.preview(a if a is Dictionary else {})
+	row.draw.connect(func() -> void:
+		UiKit.round_rect_outline(row, Rect2(0.0, 0.0, rw, ROW_H), RANK_BG if rank else ROW_BG, 22, 3,
+				Color(UiKit.INK, 0.25))
+		var box := Rect2(PAD, PAD, ICON_BOX, ICON_BOX)
+		UiKit.round_rect(row, box, UiKit.CARD_SKY, 20)
+		if not UiKit.art_icon(row, "art_trophy.png" if rank else "art_mail.png", box.get_center(), ICON_BOX - 14.0):
+			UiKit.draw_tex(row, "art_mail.png", box.grow(-7.0))
+		var x := box.end.x + 18.0
+		var room := rw - x - BTN.x - PAD - 16.0
+		UiKit.text(row, MailBox.title_of(m), Vector2(x, PAD + 30.0), 28, UiKit.TEXT, true, 0, room)
+		var sub := MailBox.sender_of(m) + "  ·  " + MailBox.left_text(int(m.get("left", 0)))
+		UiKit.text(row, sub, Vector2(x, PAD + 66.0), 19, UiKit.MUTED, true, 0, room)
+		var body := MailBox.body_of(m).replace("\n", " ")
+		if body != "":
+			UiKit.text(row, body, Vector2(x, PAD + 102.0), 20, UiKit.TEXT, false, 0, room)
+		_draw_items(row, Vector2(PAD, ROW_H - PAD - CELL.y), items, rw - BTN.x - PAD * 2.0 - 16.0))
+	var b := Button.new()
+	b.text = tr("MAIL_CLAIM") if not items.is_empty() else tr("MAIL_OK")
+	b.size = BTN
+	b.position = Vector2(rw - PAD - BTN.x, ROW_H - PAD - BTN.y)
+	b.focus_mode = Control.FOCUS_NONE
+	if items.is_empty():
+		UiKit.btn_yellow(b, 28)
+	else:
+		UiKit.btn_primary(b, 30)
+	b.disabled = _claiming
+	var id := str(m.get("id", ""))
+	b.pressed.connect(func() -> void: _claim([id]))
+	row.add_child(b)
+	return row
+
+
+## 첨부 칸들을 왼쪽부터 (CELL 크기, 넘치면 "+n").
+func _draw_items(ci: CanvasItem, at: Vector2, items: Array, room: float) -> void:
+	var fit := maxi(1, int((room + 10.0) / (CELL.x + 10.0)))
+	var shown := mini(items.size(), mini(fit, MailBox.ATTACH_MAX))
+	for i in shown:
+		var r := Rect2(at + Vector2(i * (CELL.x + 10.0), 0.0), CELL)
+		if i == shown - 1 and items.size() > shown:
+			UiKit.round_rect(ci, r, Color(UiKit.INK, 0.08), 16)
+			UiKit.text(ci, "+%d" % (items.size() - shown + 1), r.get_center() + Vector2(0.0, 9.0), 24, UiKit.MUTED,
+					true, 1)
+			break
+		_draw_cell(ci, r, items[i], 22)
+
+
+## 첨부 한 칸: 왼쪽 그림 + 오른쪽 ×n.
+func _draw_cell(ci: CanvasItem, r: Rect2, it: Dictionary, fsz: int) -> void:
+	UiKit.round_rect(ci, r, Color.WHITE, 16)
+	var d := r.size.y - 10.0
+	var c := Vector2(r.position.x + 6.0 + d / 2.0, r.get_center().y)
+	match str(it.get("kind", "")):
+		"gold":
+			UiKit.coin_icon(ci, c, d * 0.86)
+		"cans":
+			UiKit.can_icon(ci, c, d * 0.92)
+		"energy":
+			UiKit.draw_tex(ci, "art_energy.png", Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)))
+		"cat":
+			_face(ci, Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)), str(it.get("id", "")))
+		"gear":
+			var t := Wpn.icon_tex(str(it.get("id", "")), 1)
+			if t != null:
+				ci.draw_texture_rect(t, Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)), false)
+	UiKit.text(ci, "x" + UiKit.commas(int(it.get("n", 0))), Vector2(r.end.x - 10.0, r.get_center().y + fsz * 0.38),
+			fsz, UiKit.TEXT, true, 2, r.size.x - d - 22.0)
+
+
+func _face(ci: CanvasItem, r: Rect2, cat_id: String) -> void:
+	UiKit.round_rect(ci, r, UiKit.CARD_SKY, 12)
+	if cat_id == "" or not GameState.has_cat(cat_id):
+		return
+	var char_id := str(GameState.get_cat(cat_id).get("char", ""))
+	var t := CatSprite.face_texture(char_id)
+	if t != null:
+		ci.draw_texture_rect_region(t, r, CatSprite.face_rect(char_id))
+
+
+## 받기 — 서버가 한 번만 내준다. 받은 게 있으면 받은 보상 판을 띄운다.
+func _claim(ids: Array) -> void:
+	if _claiming or ids.is_empty():
+		return
+	Sfx.play("click")
+	_claiming = true
+	_rebuild()
+	var res: Variant = await MailBox.claim(ids)
+	_claiming = false
+	if not is_inside_tree():
+		return
+	if res == null:
+		MailBox.state = "ok"  # 목록은 그대로 두고 안내만
+		_rebuild()
+		_empty.visible = true
+		_empty.text = tr("MAIL_CLAIM_FAIL")
+		return
+	_rebuild()
+	show_got(res)
+	claimed.emit(res)
+
+
+## 받은 보상 판 — 같은 종류는 합쳐 보인다.
+func show_got(results: Array) -> void:
+	var sum := {}
+	var order: Array = []
+	for r: Dictionary in results:
+		for it: Dictionary in r.get("items", []):
+			var key := str(it.get("kind", "")) + ":" + str(it.get("id", ""))
+			if not sum.has(key):
+				sum[key] = it.duplicate()
+				sum[key]["n"] = 0
+				order.append(key)
+			sum[key]["n"] = int(sum[key]["n"]) + int(it.get("n", 0))
+	_got_items = []
+	for k: String in order:
+		_got_items.append(sum[k])
+	if _got_items.is_empty():
+		return  # 글만 있는 우편 — 판 없이 목록에서 빠지기만
+	Sfx.play("record")
+	_got.visible = true
+	_got.queue_redraw()
+
+
+func _draw_got() -> void:
+	var w := _got.size.x
+	var h := _got.size.y
+	_got.draw_rect(Rect2(Vector2.ZERO, _got.size), Color(1, 1, 1, 0.94))
+	var cols := 3
+	var cw := 250.0
+	var ch := 96.0
+	var gap := 20.0
+	var rows := ceili(_got_items.size() / float(cols))
+	var grid_h := rows * ch + (rows - 1) * gap
+	var top := maxf(200.0, (h - grid_h) / 2.0 - 40.0)
+	UiKit.art_icon(_got, "art_sparkle.png", Vector2(w / 2.0, top - 150.0), 96.0)
+	UiKit.text(_got, tr("MAIL_GOT"), Vector2(w / 2.0, top - 50.0), 40, UiKit.BROWN, true, 1)
+	for i in _got_items.size():
+		var row := i / cols
+		var n_in := mini(cols, _got_items.size() - row * cols)
+		var x0 := (w - (n_in * cw + (n_in - 1) * gap)) / 2.0
+		var r := Rect2(x0 + (i % cols) * (cw + gap), top + row * (ch + gap), cw, ch)
+		UiKit.round_rect_outline(_got, r, Color("fff8d6"), 20, 3, UiKit.GOLD_DEEP)
+		_draw_cell(_got, r.grow(-6.0), _got_items[i], 28)
+	UiKit.text(_got, tr("MAIL_TAP_CLOSE"), Vector2(w / 2.0, top + grid_h + 90.0), 22, UiKit.MUTED, true, 1)

@@ -364,7 +364,7 @@ Godot 를 사람 수만큼 띄워(headless, APPDATA 격리) 서버 대신 빈 �
 
 - 등급 카드와 **따로 더** 받는다. 카드는 그 주 대전 냥이.
 - 서버가 정한다(클라이언트는 받기만): 그 주에 **서버 판**(온라인, 과반 결과가 난 판 — `battle_settled`)을 **5판 이상**(`RANK_MIN_GAMES`) 친 사람을 그 주 마지막 판 뒤 트로피(높은 순, 같으면 먼저 그 점수에 닿은 사람) 순으로 줄 세워 50위(`RANK_TOP`)까지. AI 판(오프라인)은 서버 트로피를 바꾸지 않으므로 랭킹에 들어가지 않는다.
-- 정산: 월요일 00:06 KST cron(`battle_settle_week`). 받기: 로비 대전 탭에 들어올 때 `Cloud.claim_battle_rewards()` → `battle_reward.apply_rank_rewards()` → 한 줄 알림(`지난주 대전 랭킹 3위: 붕대 카드 40장 · 캔 15개`, `BATTLE_RANK_PRIZE`) + 단계가 오르면 해금 팝업. 받은 카드는 save.json(클라우드 세이브), 캔은 지갑.
+- 정산: 월요일 00:06 KST cron(`battle_settle_week`). 받기: **2026-12-14부터 우편함**(플레이 탭 위 줄 우편 버튼 → `랭킹 보상` 우편 `[받기]`, [mail.md](mail.md) 3절 — 같은 `rewards.claimed_at` 이라 한 번만). 예전(서버 없는 빌드·옛 앱): 로비 대전 탭에 들어올 때 `Cloud.claim_battle_rewards()` → `battle_reward.apply_rank_rewards()` → 한 줄 알림(`지난주 대전 랭킹 3위: 붕대 카드 40장 · 캔 15개`, `BATTLE_RANK_PRIZE`) + 단계가 오르면 해금 팝업. 받은 카드는 save.json(클라우드 세이브), 캔은 지갑.
 - 혼자 하는 판 주간 랭킹 캔(1위 10 ~ 100위 1)과 별개다. 같은 `rewards` 표를 쓰고 `mode = 'battle'` 로 가른다.
 - 로비 안내 카드 셋째 줄 설명: `트로피로 등급이 바뀌고, 주 끝에 등급·랭킹 50위까지 보상!`(`BATTLE_INFO_TROPHY_DESC`).
 - 아직 없는 것: 대전 랭킹 순위표 화면(지금은 받을 때 알림으로만 순위를 안다), 서버 매칭 대기열의 앱 버전 확인(8.3절).

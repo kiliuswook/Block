@@ -457,6 +457,32 @@ func claim_battle_rewards() -> Array:
 	return data
 
 
+## 우편함 목록 (docs/systems/mail.md) — [{id, kind, title, body, sender, attach, sent, left, mode, week, rank}].
+## 서버에 닿지 못하면 null (빈 배열 = 우편 없음과 가른다).
+func mail_list() -> Variant:
+	if not await ensure_auth():
+		return null
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/mail_list", "{}")
+	var code := int(res.get("code", 0))
+	var data: Variant = res.get("data")
+	if code < 200 or code >= 300 or not (data is Array):
+		return null
+	return data
+
+
+## 우편 받기 — 이번에 받은 것만 [{id, kind, attach, mode, week, rank}]. 서버가 한 번만 내준다. 실패하면 null.
+func mail_claim(ids: Array) -> Variant:
+	if ids.is_empty() or not await ensure_auth():
+		return null
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/mail_claim",
+			JSON.stringify({"p_ids": ids}))
+	var code := int(res.get("code", 0))
+	var data: Variant = res.get("data")
+	if code < 200 or code >= 300 or not (data is Array):
+		return null
+	return data
+
+
 ## 설정 > 게임 초기화: 보드에서 내 행을 전부 지운다 (RLS가 내 것만 허용).
 func wipe_scores() -> void:
 	if not await ensure_auth():

@@ -17,6 +17,7 @@ const T := "res://mobile/ui/title_mobile.tscn"
 const M := "res://mobile/ui/main_mobile.tscn"
 
 var _out := OUT + "/mobile"
+const MailBox := preload("res://mobile/mail/mail_box.gd")
 var _only: PackedStringArray = []
 var _tag := ""
 var _audit := false
@@ -104,9 +105,37 @@ func _shot(path: String, name: String, setup: Callable = Callable(), frames := 4
 	await get_tree().process_frame
 
 
+## 우편함 캡처용 우편 (2026-12-14, docs/systems/mail.md) — 랭킹 보상 · 운영 우편(첨부 여럿) · 글만 있는 공지.
+const MAIL_SAMPLE := [
+	{"id": "r2970_classic", "kind": "rank", "mode": "classic", "rank": 1, "left": 27 * 86400,
+		"attach": {"gold": 500, "cans": 10}},
+	{"id": "m3", "kind": "admin", "title": "점검 보상", "body": "12월 14일 서버 점검에 함께해 주셔서 고마워요.",
+		"sender": "운영팀", "left": 6 * 86400 + 3600,
+		"attach": {"cans": 30, "energy": 10, "cats": {"detective": 2}, "gear": {"claw": 1}, "gold": 1000}},
+	{"id": "m2", "kind": "admin", "title": "캣트리스 오픈 안내", "body": "새 시즌이 시작됐어요. 친구와 함께 올라 보세요!",
+		"sender": "운영팀", "left": 5 * 3600, "attach": {}},
+]
+
+
 func _run_all() -> void:
 	var caps: Dictionary = GameState.copies.duplicate(true)
 	var gold := GameState.gold
+	MailBox.set_local(MAIL_SAMPLE.duplicate(true))  # 플레이 탭 위 줄에 우편 버튼(빨간 점 3)이 선다
+	await _shot(T, "mail", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
+	await _shot(T, "mail_got", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true))
+			i._mail_pop.show_got([{"id": "m3", "items": MailBox.preview(MAIL_SAMPLE[1].attach)},
+					{"id": "r", "items": MailBox.preview(MAIL_SAMPLE[0].attach)}]))
+	await _shot(T, "mail_empty", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			i._mail_pop.open_with([]))
+	MailBox.set_local(MAIL_SAMPLE.duplicate(true))
 	await _shot(T, "splash")
 	await _shot(T, "menu", func(i: Node) -> void: i._dismiss_splash())
 	# 기록·주간 랭킹이 있는 플레이 탭 (모드 카드의 최고 기록 · 내 랭킹).

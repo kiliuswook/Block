@@ -1,0 +1,195 @@
+extends RefCounted
+## 우편함 (2026-12-14) — 서버 우편 목록·받기·첨부 지급. 화면은 mobile/ui/mail_popup.gd, 규칙은 docs/systems/mail.md.
+## 서버(Supabase ops/mail.sql)가 우편과 받음 표시를 들고 있고, 받은 첨부는 이 기기 지갑(GameState·Bm)에 넣는다
+## (A안 신뢰 모델 — 지갑 주인은 클라이언트, "한 번만 받기"는 서버가 지킨다). class_name 없음 — preload.
+
+const Reward := preload("res://mobile/battle/battle_reward.gd")
+const Wpn := preload("res://core/scripts/weapons.gd")
+
+## 우편함을 다시 받는 간격 (초, 로비에 있을 때) — 제안값.
+const POLL_SEC := 120.0
+## 첨부 한 줄에 그리는 칸 수 (넘으면 "+n").
+const ATTACH_MAX := 4
+
+## 마지막으로 받은 목록 · 상태 (idle · loading · ok · fail). 로비 버튼과 팝업이 같이 본다.
+static var mails: Array = []
+static var state := "idle"
+static var stamp := 0  # 목록이 바뀔 때마다 +1 — 그리는 쪽이 비교한다
+static var _busy := false
+static var local := false  # set_local 로 채운 목록 (시험·캡처) — 서버에 묻지 않는다
+
+
+## 서버 우편함을 쓸 수 있나 (스팀·서버 설정 없는 빌드·시험 실행은 아니다).
+static func available() -> bool:
+	return Cloud.enabled()
+
+
+## 로비에 우편 버튼을 세우나 (서버를 쓸 수 있거나, 시험이 목록을 넣었다).
+static func shown() -> bool:
+	return available() or local
+
+
+## 안 받은 우편 수 (빨간 점 숫자).
+static func count() -> int:
+	return mails.size() if state == "ok" else 0
+
+
+## 목록을 서버에서 다시 받는다. 받는 중이면 그대로 둔다.
+static func refresh() -> void:
+	if _busy or local:
+		return
+	if not available():
+		state = "fail"
+		stamp += 1
+		return
+	_busy = true
+	if state != "ok":
+		state = "loading"
+		stamp += 1
+	var got: Variant = await Cloud.mail_list()
+	_busy = false
+	if got is Array:
+		mails = (got as Array).filter(func(m: Variant) -> bool: return m is Dictionary)
+		state = "ok"
+	elif state != "ok":
+		state = "fail"
+	stamp += 1
+
+
+## 시험·캡처용: 서버 없이 목록을 넣는다.
+static func set_local(list: Array) -> void:
+	mails = list
+	local = true
+	state = "ok"
+	stamp += 1
+
+
+## 우편 ids 를 받는다 → 실제로 받은 것들의 지급 결과 [{id, items}] (실패하면 null). 받은 우편은 목록에서 뺀다.
+static func claim(ids: Array) -> Variant:
+	if local:  # 시험: 목록에 있는 것을 그대로 받은 셈 친다
+		return take_claimed(mails.filter(func(m: Dictionary) -> bool: return str(m.get("id", "")) in ids))
+	var got: Variant = await Cloud.mail_claim(ids)
+	if not (got is Array):
+		return null
+	return take_claimed(got as Array)
+
+
+## 서버가 내준 줄들을 지갑에 넣고 목록에서 뺀다 (claim 의 뒷부분 — 시험이 서버 없이 부른다).
+static func take_claimed(rows: Array) -> Array:
+	var out: Array = []
+	var done := {}
+	for row: Variant in rows:
+		if not (row is Dictionary):
+			continue
+		var a: Variant = row.get("attach", {})
+		out.append({"id": str(row.get("id", "")), "items": apply(a if a is Dictionary else {})})
+		done[str(row.get("id", ""))] = true
+	if not out.is_empty():
+		GameState.save_game()
+		Achv.check()
+	mails = mails.filter(func(m: Dictionary) -> bool: return not done.has(str(m.get("id", ""))))
+	stamp += 1
+	return out
+
+
+## 첨부를 지갑에 넣는다 → 화면에 보일 칸 [{kind: gold|cans|energy|cat|gear, n, id?, grade_up?, grade?}].
+## 모르는 열쇠·없는 냥이·없는 장비는 건너뛴다(서버 검사와 앱 버전이 어긋날 때).
+static func apply(a: Dictionary) -> Array:
+	var out: Array = []
+	var gold := maxi(int(a.get("gold", 0)), 0)
+	if gold > 0:
+		GameState.add_currency(gold, false)
+		out.append({"kind": "gold", "n": gold})
+	var cans := maxi(int(a.get("cans", 0)), 0)
+	if cans > 0:
+		GameState.add_cans(cans, false)
+		out.append({"kind": "cans", "n": cans})
+	var en := maxi(int(a.get("energy", 0)), 0)
+	if en > 0:
+		Bm.add_energy(en, false)
+		out.append({"kind": "energy", "n": en})
+	var cats: Dictionary = {}
+	var c: Variant = a.get("cats", {})
+	if c is Dictionary:
+		for id: Variant in c:
+			cats[str(id)] = int(cats.get(str(id), 0)) + maxi(int(c[id]), 0)
+	var bc: Variant = a.get("bcards", {})  # 대전·멀티 주간 랭킹 = 그 주 대전 냥이 카드
+	if bc is Dictionary and int(bc.get("n", 0)) > 0:
+		var cat := GameState.battle_cat_at(int(bc.get("week", Ranks.week_id() - 1)))
+		if cat != "":
+			cats[cat] = int(cats.get(cat, 0)) + int(bc.get("n", 0))
+	for id: String in cats:
+		if int(cats[id]) <= 0 or not GameState.has_cat(id):
+			continue
+		var g := Reward.grant(id, int(cats[id]))
+		out.append({"kind": "cat", "id": id, "n": int(g.n), "want": int(cats[id]),
+				"grade_up": bool(g.grade_up), "grade": int(g.grade)})
+	var gear: Variant = a.get("gear", {})
+	if gear is Dictionary:
+		for id: Variant in gear:
+			var wid := str(id)
+			var n := maxi(int(gear[id]), 0)
+			if n <= 0 or not (wid in Wpn.IDS):
+				continue
+			var give := mini(n, maxi(Wpn.copies_max() - int(GameState.weapon_copies.get(wid, 0)), 0))
+			if give > 0:
+				GameState._pin_weapon(wid)
+				GameState.weapon_copies[wid] = int(GameState.weapon_copies.get(wid, 0)) + give
+				if GameState.weapon_equipped == "" or GameState.weapon_level(GameState.weapon_equipped) <= 0:
+					GameState.weapon_equipped = wid
+			out.append({"kind": "gear", "id": wid, "n": give, "want": n})
+	return out
+
+
+## 화면에 그릴 첨부 칸 (지급 전 미리 보기) — apply 와 같은 모양, 단 지갑은 건드리지 않는다.
+static func preview(a: Dictionary) -> Array:
+	var out: Array = []
+	for k: String in ["gold", "cans", "energy"]:
+		if int(a.get(k, 0)) > 0:
+			out.append({"kind": k, "n": int(a.get(k, 0))})
+	var c: Variant = a.get("cats", {})
+	if c is Dictionary:
+		for id: Variant in c:
+			if GameState.has_cat(str(id)):
+				out.append({"kind": "cat", "id": str(id), "n": int(c[id])})
+	var bc: Variant = a.get("bcards", {})
+	if bc is Dictionary and int(bc.get("n", 0)) > 0:
+		var cat := GameState.battle_cat_at(int(bc.get("week", Ranks.week_id() - 1)))
+		if cat != "":
+			out.append({"kind": "cat", "id": cat, "n": int(bc.get("n", 0))})
+	var gear: Variant = a.get("gear", {})
+	if gear is Dictionary:
+		for id: Variant in gear:
+			if str(id) in Wpn.IDS:
+				out.append({"kind": "gear", "id": str(id), "n": int(gear[id])})
+	return out
+
+
+## 우편 제목 — 운영 우편은 서버 글 그대로, 랭킹 보상은 번역 문구.
+static func title_of(m: Dictionary) -> String:
+	if str(m.get("kind", "")) == "rank":
+		var key := "MAIL_RANK_TITLE_MULTI" if str(m.get("mode", "")) in ["battle", "coop"] else "MAIL_RANK_TITLE"
+		return TranslationServer.translate(key).format({"rank": int(m.get("rank", 0))})
+	return str(m.get("title", ""))
+
+
+static func body_of(m: Dictionary) -> String:
+	if str(m.get("kind", "")) == "rank":
+		return TranslationServer.translate("MAIL_RANK_BODY").format({"rank": int(m.get("rank", 0))})
+	return str(m.get("body", ""))
+
+
+static func sender_of(m: Dictionary) -> String:
+	if str(m.get("kind", "")) == "rank":
+		return TranslationServer.translate("MAIL_SENDER_RANK")
+	var s := str(m.get("sender", ""))
+	return TranslationServer.translate("MAIL_SENDER_OPS") if s == "" or s == "운영팀" else s
+
+
+## 남은 기간 글 — 1일 넘으면 "n일", 아니면 "n시간", 1시간 안이면 "곧 사라짐".
+static func left_text(sec: int) -> String:
+	if sec >= 86400:
+		return TranslationServer.translate("MAIL_LEFT_DAYS").format({"n": sec / 86400})
+	if sec >= 3600:
+		return TranslationServer.translate("MAIL_LEFT_HOURS").format({"n": sec / 3600})
+	return TranslationServer.translate("MAIL_LEFT_SOON")

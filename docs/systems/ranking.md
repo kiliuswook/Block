@@ -2,9 +2,11 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-12 (싱글 무한모드 순위 링크) · 2026-12-08 (주간 랭킹 리플레이 · 줄 누르면 프로필) |
+| 최종 수정일 | 2026-12-14 (주간 시상은 모바일에서 우편함으로 받음 — [mail.md](mail.md) 3절) · 2026-12-12 (싱글 무한모드 순위 링크) · 2026-12-08 (주간 랭킹 리플레이 · 줄 누르면 프로필) |
 | 게임 버전 | 0.1.0 |
 | 코드 | `core/autoload/ranks.gd`(보드·시상·시즌), `core/autoload/cloud.gd` `fetch_season()`, `server/supabase/ops/reset_season_ranking.sql`(시즌 초기화), `mobile/ui/rank_board.gd`(세로 팝업 본문), `mobile/ui/title_mobile.gd` `_build_ranks()`, `core/scripts/title.gd` `_build_ranks()`(가로) |
+
+> **2026-12-14 우편함**: 서버가 켜진 모바일 빌드는 주간 시상(`rewards` 행)을 로비에서 저절로 받지 않는다(`Ranks.mail_claims`). 같은 행이 우편함에 `주간 랭킹 n위 보상` 우편으로 보이고 눌러서 받는다 — [mail.md](mail.md).
 
 > **⚠ 2026-12-09 원더: 모바일에서 스테이지 모드와 혼자 하는 무한의 계단을 뺐다** — 로비에 입구가 없고 모바일에서 판을 여는 길은 대전(과 협동)뿐이다. 이 문서는 PC(보류 중)와 예전 기록으로 남긴다. 무한의 계단 판 코드(`escape_board.gd`)는 대전·협동이 그대로 쓴다. 로비 쪽은 [lobby.md](lobby.md) 5절. **2026-12-12: 싱글 무한모드의 최고 층수 순위(시즌 보드만, 보상 없음)가 생겼다 — [solo_endless.md](solo_endless.md) 2절.**
 

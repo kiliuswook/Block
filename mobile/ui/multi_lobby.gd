@@ -67,6 +67,8 @@ const P_CAT_H := 165.0
 const P_SOLO_H := 150.0
 const P_RANK_W := 170.0  # 위 줄 [순위]
 const P_ACHV_W := 190.0  # 위 줄 업적 알약 (title_mobile 이 지은 버튼을 achv 로 물려 받아 자리만 잡는다)
+const P_MAIL_W := 96.0  # 위 줄 우편 버튼 (업적과 순위 사이)
+const ROW_GAP := 14.0  # 위 줄 버튼 사이
 const P_RIBBON := Color("ff8a00")
 const P_TITLE := Color("2b5fd9")
 ## 이번 배치의 카드 높이 (_lay 가 세로·가로로 낸다)
@@ -96,6 +98,7 @@ var reward_btns: Array = []  # 예전 이름 (테스트) — [reward_btn] 하나
 ## 예전 이름(테스트·title_mobile 이 대전 시작 버튼을 찾는다)
 var start_btn: Button
 var achv: Control  # 업적 알약 (title_mobile) — 시안 배치에서 위 줄 가운데로 옮긴다
+var mail: Control  # 우편 버튼 (title_mobile, 2026-12-14 docs/systems/mail.md) — 위 줄 [업적][우편][순위]
 
 
 func _ready() -> void:
@@ -296,9 +299,14 @@ func _place() -> void:
 		rank_btn.size = Vector2(P_RANK_W, ROW_H)
 		rank_btn.text = "     " + tr("MULTI_RANK_BTN")
 		rank_btn.add_theme_font_size_override("font_size", UiKit.fs(26))
+		var x := rank_btn.position.x
+		if mail != null:
+			mail.size = Vector2(P_MAIL_W, ROW_H)
+			x -= ROW_GAP + P_MAIL_W
+			mail.position = Vector2(x, top)
 		if achv != null:
 			achv.size = Vector2(P_ACHV_W, ROW_H)
-			achv.position = Vector2(rank_btn.position.x - 14.0 - P_ACHV_W, top)
+			achv.position = Vector2(x - ROW_GAP - P_ACHV_W, top)
 	else:  # 업적 알약과 같은 줄, 오른쪽 끝을 알약 왼쪽 끝(52)과 같게 (코인·캔 알약은 2026-12-10부터 위 바 안)
 		rank_btn.position = Vector2(view.x - 52.0 - RANK_W, top)
 		rank_btn.size = Vector2(RANK_W, ROW_H)
@@ -306,6 +314,9 @@ func _place() -> void:
 		reward_btn.position = Vector2(rank_btn.position.x - 16.0 - REWARD_W, top)
 		reward_btn.size = Vector2(REWARD_W, ROW_H)
 		reward_btn.add_theme_font_size_override("font_size", UiKit.fs(28))
+		if mail != null:
+			mail.size = Vector2(P_MAIL_W, ROW_H)
+			mail.position = Vector2(reward_btn.position.x - 16.0 - P_MAIL_W, top)
 	var hero := _hero_on()
 	for i in MODES.size():
 		var m := mode_rect(i)
@@ -488,7 +499,7 @@ func _flat(r: Rect2, col: Color, radius: int) -> void:
 
 ## 시안 위 줄 왼쪽 트로피 알약 (화면 좌표): 등급 메달 · `평민 1,006` · 오른쪽 `다음 194`.
 func _draw_trophy_row(t: int) -> void:
-	var right := (achv.position.x if achv != null else view.x - 52.0 - P_RANK_W - 14.0 - P_ACHV_W) - 14.0
+	var right := (achv.position.x if achv != null else view.x - 52.0 - P_RANK_W - 14.0 - P_ACHV_W) - ROW_GAP
 	var r := Rect2(52.0, top, right - 52.0, ROW_H)
 	_flat(Rect2(r.position + Vector2(0.0, 6.0), r.size).grow(4.0), UiKit.BLUE_DEEP, 30)
 	_flat(r.grow(4.0), UiKit.INK, 30)

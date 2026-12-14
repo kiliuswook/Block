@@ -53,6 +53,8 @@ const PAGE_AIR := 24.0
 const MULTI_LOBBY := preload("res://mobile/ui/multi_lobby.gd")
 const BATTLE_INFO := preload("res://mobile/battle/battle_reward_info.gd")
 const BATTLE_RANK := preload("res://mobile/battle/battle_rank_view.gd")
+const MAIL_BOX := preload("res://mobile/mail/mail_box.gd")
+const MAIL_POPUP := preload("res://mobile/ui/mail_popup.gd")
 const MATCHING := preload("res://mobile/battle/matching_overlay.gd")
 const BATTLE_SERVER := preload("res://mobile/battle/battle_server.gd")
 const BATTLE_REWARD := preload("res://mobile/battle/battle_reward.gd")
@@ -88,6 +90,10 @@ var _gacha_building := false
 var _quit_pop: Control
 var _gear_btn: Button
 var _achv_btn: Button
+var _mail_btn: Button  # 플레이 탭 위 줄 우편 버튼 (2026-12-14, docs/systems/mail.md)
+var _mail_pop: Control
+var _mail_poll := 0.0
+var _mail_seen := -1
 var _energy_btn: Button  # 위 줄 행동력 알약 (2026-12-14, docs/systems/energy.md) — Lv 카드와 톱니 사이
 const ENERGY_PILL := Vector2(236.0, 88.0)
 var _core_drop := false  # 모드 선택 페이지는 예전 헤더 자리를 그대로 쓴다
@@ -172,6 +178,7 @@ func _process(delta: float) -> void:
 	super(delta)
 	if _lobby:
 		_tick_lobby()
+		_tick_mail(delta)
 	if _resize_wait <= 0.0:
 		return
 	_resize_wait -= delta
@@ -823,6 +830,7 @@ func _build_lobby() -> void:
 	_reparent(_achv_btn, play_slot)
 	_achv_btn.position = Vector2(52.0, _lobby_top() + PILL_GAP + 14.0)
 	_battle.achv = _achv_btn  # 시안 배치(세로 서바이벌 한 장)면 위 줄 [트로피][업적][순위] 가운데로 (2026-12-13)
+	_build_mail(play_slot)
 	_battle.refresh()
 	if _dev != null:  # [개발용] DEV 버튼 — 멀티 페이지 위 줄 가운데
 		for n: Control in _menu_nodes:
@@ -839,6 +847,8 @@ func _build_lobby() -> void:
 		if n != null:
 			_reparent(n, hold)
 	play_slot.move_child(_achv_btn, -1)
+	if _mail_btn != null:
+		play_slot.move_child(_mail_btn, -1)
 	# 3 캐릭터 · 1 뽑기 — core 가 지은 페이지를 옮겨 담는다.
 	var chars_slot: Control = _pager.slots[TAB_CHARS]
 	_reparent(_chars, chars_slot)
@@ -1139,7 +1149,8 @@ func _on_back() -> void:
 ## 판 결과창에서 단계가 오른 냥이를 뽑기와 같은 해금 팝업(_unlock_queue)·한 줄 알림으로 보인다.
 func _battle_rewards() -> void:
 	BATTLE_REWARD.roll_week()
-	_claim_battle_rank()
+	if not MAIL_BOX.available():  # 우편함이 있으면 주간 최종 랭킹 보상은 우편으로 온다 (mail.md 3절)
+		_claim_battle_rank()
 	var q: Array = Engine.get_meta("battle_unlocks", []) if Engine.has_meta("battle_unlocks") else []
 	if Engine.has_meta("battle_unlocks"):
 		Engine.remove_meta("battle_unlocks")
@@ -1300,6 +1311,8 @@ func _refresh_free_btn() -> void:
 ## 알림 점 — 뽑기: 오늘 무료 뽑기가 남았다 / 상점: 오늘 무료 캔을 아직 안 받았다.
 func tab_badge(kind: String) -> bool:
 	match kind:
+		"battle":  # 받지 않은 우편이 있다 (2026-12-14)
+			return MAIL_BOX.count() > 0
 		"gacha":  # 오늘 무료 뽑기(캐릭터 10장 · 장비 1장)가 남았다
 			return Bm.free_gacha_ready(Bm.FREE_GACHA) or Bm.free_gacha_ready(Bm.FREE_GEAR)
 		"chars":  # 업그레이드할 수 있는 냥이가 있다 (2026-12-11)
@@ -2107,3 +2120,87 @@ func _confirm_first_nick() -> void:
 	_sync_hud()
 	_refresh_currency()
 	_show_toast(tr("FIRST_NICK_DONE").format({"name": GameState.display_name()}), CREAM)
+
+
+# --- 우편함 (2026-12-14, docs/systems/mail.md) ---------------------------------------------------
+
+
+## 플레이 탭 위 줄 [업적][우편][순위]의 우편 버튼 + 우편함 팝업. 서버가 꺼져 있으면(스팀·오프라인) 만들지 않는다.
+func _build_mail(slot: Control) -> void:
+	if not MAIL_BOX.shown():
+		return
+	Ranks.mail_claims = true  # 주간 시상은 우편함이 받는다
+	_mail_btn = Button.new()
+	_mail_btn.name = "MailBtn"
+	_mail_btn.size = Vector2(96.0, 72.0)
+	_mail_btn.focus_mode = Control.FOCUS_NONE
+	UiKit.style_button(_mail_btn, UiKit.YELLOW if UiKit.jelly_on() else UiKit.WHITE, UiKit.BLUE_DEEP,
+			UiKit.TEXT, 30, 36, true, 4, 6)
+	var face := Control.new()
+	face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.draw.connect(func() -> void:
+		var dy := 4.0 if _mail_btn.is_pressed() else 0.0
+		var d := _mail_btn.size.y - 16.0
+		UiKit.draw_tex(face, "art_mail.png", Rect2(8.0, 6.0 + dy, d, d))
+		var n := MAIL_BOX.count()
+		if n > 0:  # 안 받은 우편 수 — 빨간 점 (버튼 테를 밟지 않게 얼굴 안 오른쪽 위)
+			var s := str(mini(n, 99))
+			var rr := 14.0 if n < 10 else 17.0
+			var c := Vector2(_mail_btn.size.x - rr - 10.0, rr + 8.0 + dy)
+			face.draw_circle(c, rr + 3.0, UiKit.INK)
+			face.draw_circle(c, rr, UiKit.RED)
+			UiKit.text(face, s, c + Vector2(0.0, 6.0), 16, UiKit.WHITE, true, 1))
+	_mail_btn.add_child(face)
+	_mail_btn.button_down.connect(face.queue_redraw)
+	_mail_btn.button_up.connect(face.queue_redraw)
+	_mail_btn.pressed.connect(_open_mail)
+	slot.add_child(_mail_btn)
+	_battle.mail = _mail_btn
+	_mail_pop = MAIL_POPUP.new()
+	_mail_pop.name = "MailPopup"
+	$UI.add_child(_mail_pop)
+	_overlays.append(_mail_pop)
+	_mail_pop.claimed.connect(_on_mail_claimed)
+	_mail_poll = 0.0  # 로비가 서면 바로 한 번 묻는다
+
+
+func _open_mail() -> void:
+	Sfx.play("click")
+	if _mail_pop != null:
+		_mail_pop.open()
+
+
+## 우편 목록을 주기적으로 새로 받는다(POLL_SEC) — 버튼의 빨간 점·플레이 탭 알림 점이 따라간다.
+func _tick_mail(delta: float) -> void:
+	if _mail_btn == null:
+		return
+	if _mail_seen != MAIL_BOX.stamp:
+		_mail_seen = MAIL_BOX.stamp
+		for c in _mail_btn.get_children():
+			(c as CanvasItem).queue_redraw()
+		if _tabs != null:
+			_tabs.queue_redraw()
+	if not MAIL_BOX.available() or MAIL_BOX.local:
+		return
+	_mail_poll -= delta
+	if _mail_poll <= 0.0:
+		_mail_poll = MAIL_BOX.POLL_SEC
+		MAIL_BOX.refresh()
+
+
+## 우편을 받았다 — 지갑·화면을 맞추고 단계가 오른 냥이는 해금 팝업으로.
+func _on_mail_claimed(results: Array) -> void:
+	for r: Dictionary in results:
+		for it: Dictionary in r.get("items", []):
+			if str(it.get("kind", "")) == "cat" and bool(it.get("grade_up", false)):
+				_unlock_queue.append({"cat": str(it.id), "grade": int(it.get("grade", 1))})
+	_refresh_currency()
+	if is_instance_valid(_battle):
+		_battle.refresh()
+	if _wpn != null:
+		_wpn.refresh()
+	if _tabs != null:
+		_tabs.queue_redraw()
+	if not _unlock_queue.is_empty():
+		_flush_unlocks()
