@@ -267,9 +267,12 @@ func _earn(placement: String) -> bool:
 		changed.emit()
 		var ok: bool = await Platform.show_rewarded(placement)
 		busy = false
+		Cloud.log_ad(placement, "watched" if ok else "failed")
 		if not ok:
 			changed.emit()
 			return false
+	else:
+		Cloud.log_ad(placement, "vip")
 	_count(placement)
 	return true
 
@@ -814,6 +817,7 @@ func claim_more_plays(mode: int) -> bool:
 	changed.emit()
 	var ok: bool = await Platform.show_rewarded(MORE_PLAYS)
 	busy = false
+	Cloud.log_ad(MORE_PLAYS, "watched" if ok else "failed")
 	if ok and energy_mode(mode):
 		add_energy(ENERGY_REFILL)
 	elif ok:

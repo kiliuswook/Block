@@ -51,6 +51,9 @@ var _pushing := false
 var _dirty := false
 var _push_at := 0.0
 var _suppress := false  # 우리가 부른 save_game()이 다시 푸시를 예약하지 않게
+var _events: Array = []  # 서버로 보낼 플레이·광고 기록 (운영툴 지표) — docs/systems/admin_tool.md 6절
+var _log_at := 0.0  # 0보다 크면 이만큼 뒤에 보낸다
+var _logging := false
 
 ## 계정 연결 상태 — docs/systems/account.md
 var provider := ""  ## 연결된 로그인 수단 ("google"/"apple", "" = 게스트(익명 계정))
@@ -100,6 +103,11 @@ func authed() -> bool:
 
 
 func _process(delta: float) -> void:
+	if _log_at > 0.0:
+		_log_at -= delta
+		if _log_at <= 0.0:
+			_log_at = 0.0
+			_flush_events()
 	if not _dirty or _pushing:
 		return
 	_push_at -= delta
@@ -115,6 +123,65 @@ func mark_dirty() -> void:
 		return
 	_dirty = true
 	_push_at = PUSH_DELAY
+
+
+# --- 플레이·광고 기록 (운영툴 유저별 지표) --------------------------------------
+# 판이 끝날 때·보상형 광고를 볼 때 한 줄씩 모아 몇 초 뒤 log_events 로 한꺼번에 보낸다.
+# 못 보내면 기기에 들고 있다가 30초 뒤 다시 (앱을 끄면 남은 줄은 버린다 — 지표용이라 괜찮다).
+const LOG_MAX := 60
+const LOG_SEND := 30
+
+
+## 판 하나가 끝났다. mode = "single"/"multi", sec = 판 길이(초), place = 멀티 등수(싱글 0),
+## humans = 판에 있던 사람 수(나 포함), cat = 고른 냥이 id, gear = "장비id:레벨"("" = 맨손).
+func log_play(mode: String, sec: int, floors: int, place: int, humans: int,
+		cat: String, gear: String) -> void:
+	_log({"t": "play", "mode": mode, "sec": sec, "floors": floors, "place": place,
+			"humans": humans, "cat": cat, "gear": gear,
+			"ver": str(ProjectSettings.get_setting("application/config/version", ""))})
+
+
+## 보상형 광고 하나. result = "watched"(끝까지 봄) / "failed"(못 봄) / "vip"(VIP라 광고 없이 받음).
+func log_ad(placement: String, result: String) -> void:
+	_log({"t": "ad", "placement": placement, "result": result})
+
+
+func _log(e: Dictionary) -> void:
+	if not enabled():
+		return
+	e["_t"] = int(Time.get_unix_time_from_system())
+	_events.append(e)
+	while _events.size() > LOG_MAX:
+		_events.pop_front()
+	if _log_at <= 0.0 and not _logging:
+		_log_at = 3.0
+
+
+func _flush_events() -> void:
+	if _logging or _events.is_empty():
+		return
+	_logging = true
+	if not await ensure_auth():
+		_logging = false
+		_log_at = 30.0
+		return
+	var now := int(Time.get_unix_time_from_system())
+	var batch: Array = []
+	for e: Dictionary in _events.slice(0, LOG_SEND):
+		var row := e.duplicate()
+		row["ago"] = maxi(0, now - int(row.get("_t", now)))
+		row.erase("_t")
+		batch.append(row)
+	var sent := batch.size()
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/log_events",
+			JSON.stringify({"p_events": batch}))
+	_logging = false
+	if int(res.get("code", 0)) == 200:
+		_events = _events.slice(sent)
+		if not _events.is_empty():
+			_log_at = 1.0
+	else:
+		_log_at = 30.0
 
 
 ## 부팅 동기화: 로그인 → 서버 세이브가 더 최신이면 받아서 갈아 끼운다.

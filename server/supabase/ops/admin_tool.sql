@@ -114,7 +114,9 @@ begin
 			coalesce(nullif(p.name, ''), s.data ->> 'nickname', bt.name, '') as name,
 			coalesce(p.level, (s.data ->> 'account_level')::int, 0) as level,
 			bt.trophy, s.updated_at as save_at,
-			case when (s.data ->> 'vip_until') >= to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM-DD') then true else false end as vip
+			case when (s.data ->> 'vip_until') >= to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM-DD') then true else false end as vip,
+			exists (select 1 from public.admin_excluded x where x.user_id = u.id) as excluded,
+			coalesce((s.data ->> 'games_played')::int, 0) > 0 or bt.user_id is not null as played
 		from auth.users u
 		left join public.profiles p on p.user_id = u.id
 		left join public.saves s on s.user_id = u.id
@@ -133,7 +135,9 @@ begin
 			coalesce(nullif(p.name, ''), s.data ->> 'nickname', bt.name, '') as name,
 			coalesce(p.level, (s.data ->> 'account_level')::int, 0) as level,
 			bt.trophy, s.updated_at as save_at,
-			case when (s.data ->> 'vip_until') >= to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM-DD') then true else false end as vip
+			case when (s.data ->> 'vip_until') >= to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM-DD') then true else false end as vip,
+			exists (select 1 from public.admin_excluded x where x.user_id = u.id) as excluded,
+			coalesce((s.data ->> 'games_played')::int, 0) > 0 or bt.user_id is not null as played
 		from auth.users u
 		left join public.profiles p on p.user_id = u.id
 		left join public.saves s on s.user_id = u.id
@@ -198,6 +202,7 @@ begin
 		'rewards', (select coalesce(jsonb_agg(to_jsonb(r) order by r.week_id desc), '[]'::jsonb)
 			from (select * from public.rewards where user_id = p_user order by week_id desc limit 20) r),
 		'coupons', coupons,
+		'excluded', (select reason from public.admin_excluded x where x.user_id = p_user),
 		'log', (select coalesce(jsonb_agg(to_jsonb(l) order by l.at desc), '[]'::jsonb)
 			from (select * from public.admin_log where target = p_user::text order by at desc limit 30) l)
 	) into out;
@@ -364,71 +369,128 @@ begin
 end $$;
 
 -- 6) 지표 --------------------------------------------------------------------------------------
--- 날짜는 모두 KST. DAU 는 activity_day(이 SQL 을 돌린 날부터), "최근 세이브" 는 saves.updated_at 기준 근사치.
+-- 날짜는 모두 KST. 집계에서 뺀 계정(admin_excluded — 12/4~6 시험 계정 등)은 모든 지표에서 빠진다.
+-- "플레이한 계정" = 1판 이상 한 계정: 세이브 games_played > 0 이거나 서버에 판 기록(멀티 트로피·순위·play_log)이 있다.
+-- DAU 는 activity_day(이 SQL 을 돌린 날부터), "최근 세이브" 는 saves.updated_at 기준 근사치.
+create table if not exists public.admin_excluded (
+	user_id  uuid primary key references auth.users(id) on delete cascade,
+	reason   text not null default '',
+	added_at timestamptz not null default now()
+);
+alter table public.admin_excluded enable row level security;
+-- 2026-12-14 원더 "12/4~6 시험 계정은 지우거나 집계에서 빼기" → 지우지 않고 집계에서 뺀다(되돌릴 수 있게).
+insert into public.admin_excluded (user_id, reason)
+select id, '12/4~6 시험 계정' from auth.users
+where (created_at at time zone 'Asia/Seoul')::date between date '2026-12-04' and date '2026-12-06'
+on conflict do nothing;
+
+-- 계정마다 한 줄: 만든 날(KST) · 익명 · 플레이 여부 · 집계 제외 여부.
+create or replace function public.admaccounts()
+returns table (user_id uuid, made date, anon boolean, played boolean, excluded boolean)
+language sql stable security definer set search_path = public, auth as $$
+	select u.id, (u.created_at at time zone 'Asia/Seoul')::date, coalesce(u.is_anonymous, false),
+		coalesce((s.data ->> 'games_played')::int, 0) > 0
+			or exists (select 1 from public.coop_trophy_log l where l.user_id = u.id)
+			or exists (select 1 from public.battle_settled b where b.user_id = u.id)
+			or exists (select 1 from public.scores c where c.user_id = u.id)
+			or exists (select 1 from public.play_log p where p.user_id = u.id),
+		exists (select 1 from public.admin_excluded x where x.user_id = u.id)
+	from auth.users u left join public.saves s on s.user_id = u.id;
+$$;
+
+create or replace function public.adm_set_excluded(p_user uuid, p_on boolean, p_reason text default '')
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+	perform public.adm_guard();
+	if p_on then
+		insert into public.admin_excluded (user_id, reason) values (p_user, coalesce(p_reason, '')) on conflict do nothing;
+	else
+		delete from public.admin_excluded where user_id = p_user;
+	end if;
+	get diagnostics n = row_count;
+	perform public.adm_log(case when p_on then 'exclude' else 'include' end, p_user::text, jsonb_build_object('reason', p_reason));
+	return n;
+end $$;
+
 create or replace function public.adm_metrics(p_days int default 30)
 returns json language plpgsql stable security definer set search_path = public, auth as $$
 declare n int := least(greatest(coalesce(p_days, 30), 7), 180);
 	today date := (now() at time zone 'Asia/Seoul')::date; res json; coupon_daily jsonb := '{}'::jsonb;
-	coupon_total int := 0;
+	coupon_total int := 0; since timestamptz := ((today - n + 1)::timestamp at time zone 'Asia/Seoul');
 begin
 	perform public.adm_guard();
 	if to_regclass('public.coupon_use') is not null then
 		execute 'select coalesce(jsonb_object_agg(d, c), ''{}''::jsonb) from (
-			select (used_at at time zone ''Asia/Seoul'')::date::text d, count(*) c from public.coupon_use
-			where used_at >= (($1 - $2 + 1)::timestamp at time zone ''Asia/Seoul'') group by 1) x'
-			into coupon_daily using today, n;
-		execute 'select count(*) from public.coupon_use' into coupon_total;
+			select (used_at at time zone ''Asia/Seoul'')::date::text d, count(*) c from public.coupon_use cu
+			where used_at >= $1 and not exists (select 1 from public.admin_excluded x where x.user_id = cu.user_id) group by 1) x'
+			into coupon_daily using since;
+		execute 'select count(*) from public.coupon_use cu where not exists (select 1 from public.admin_excluded x where x.user_id = cu.user_id)'
+			into coupon_total;
 	end if;
-	with days as (
+	with acc as (
+		select * from public.admaccounts()
+	), days as (
 		select generate_series(today - n + 1, today, interval '1 day')::date as d
 	), su as (
-		select (created_at at time zone 'Asia/Seoul')::date d, count(*) c,
-			count(*) filter (where not coalesce(is_anonymous, false)) linked
-		from auth.users where created_at >= ((today - n + 1)::timestamp at time zone 'Asia/Seoul') group by 1
+		select made d, count(*) c, count(*) filter (where played) played, count(*) filter (where not anon) linked
+		from acc where not excluded and made > today - n group by 1
 	), act as (
-		select day d, count(*) c from public.activity_day where day > today - n group by 1
+		select day d, count(*) c from public.activity_day a
+		where day > today - n and not exists (select 1 from public.admin_excluded x where x.user_id = a.user_id) group by 1
 	), mg as (
 		select d, sum(c) c, count(distinct u) players from (
-			select (created_at at time zone 'Asia/Seoul')::date d, 1 c, user_id u from public.coop_trophy_log
-				where created_at >= ((today - n + 1)::timestamp at time zone 'Asia/Seoul')
+			select (created_at at time zone 'Asia/Seoul')::date d, 1 c, user_id u from public.coop_trophy_log where created_at >= since
 			union all
-			select (created_at at time zone 'Asia/Seoul')::date, 1, user_id from public.battle_settled
-				where created_at >= ((today - n + 1)::timestamp at time zone 'Asia/Seoul')
-		) z group by d
+			select (created_at at time zone 'Asia/Seoul')::date, 1, user_id from public.battle_settled where created_at >= since
+		) z where not exists (select 1 from public.admin_excluded x where x.user_id = z.u) group by d
 	), mc as (
-		select (claimed_at at time zone 'Asia/Seoul')::date d, count(*) c from public.mail_box
-		where claimed_at >= ((today - n + 1)::timestamp at time zone 'Asia/Seoul') group by 1
+		select (claimed_at at time zone 'Asia/Seoul')::date d, count(*) c from public.mail_box b
+		where claimed_at >= since and not exists (select 1 from public.admin_excluded x where x.user_id = b.user_id) group by 1
 	), sv as (
-		select (updated_at at time zone 'Asia/Seoul')::date d, count(*) c from public.saves
-		where updated_at >= ((today - n + 1)::timestamp at time zone 'Asia/Seoul') group by 1
+		select (updated_at at time zone 'Asia/Seoul')::date d, count(*) c from public.saves s
+		where updated_at >= since and not exists (select 1 from public.admin_excluded x where x.user_id = s.user_id) group by 1
 	)
 	select json_build_object(
 		'today', today,
 		'totals', (select json_build_object(
-			'users', count(*),
-			'linked', count(*) filter (where not coalesce(is_anonymous, false)),
-			'anon', count(*) filter (where coalesce(is_anonymous, false)),
-			'new_today', count(*) filter (where (created_at at time zone 'Asia/Seoul')::date = today),
-			'new_7d', count(*) filter (where (created_at at time zone 'Asia/Seoul')::date > today - 7))
-			from auth.users),
+			'played', count(*) filter (where played and not excluded),
+			'created', count(*) filter (where not excluded),
+			'excluded', count(*) filter (where excluded),
+			'linked', count(*) filter (where played and not excluded and not anon),
+			'played_today', count(*) filter (where played and not excluded and made = today),
+			'played_7d', count(*) filter (where played and not excluded and made > today - 7),
+			'new_today', count(*) filter (where not excluded and made = today),
+			'new_7d', count(*) filter (where not excluded and made > today - 7))
+			from acc),
 		'active', json_build_object(
-			'dau', (select count(*) from public.activity_day where day = today),
-			'wau', (select count(distinct user_id) from public.activity_day where day > today - 7),
-			'mau', (select count(distinct user_id) from public.activity_day where day > today - 30),
+			'dau', (select count(*) from public.activity_day a where day = today
+				and not exists (select 1 from public.admin_excluded x where x.user_id = a.user_id)),
+			'wau', (select count(distinct user_id) from public.activity_day a where day > today - 7
+				and not exists (select 1 from public.admin_excluded x where x.user_id = a.user_id)),
+			'mau', (select count(distinct user_id) from public.activity_day a where day > today - 30
+				and not exists (select 1 from public.admin_excluded x where x.user_id = a.user_id)),
 			'since', (select min(day) from public.activity_day),
-			'save_1d', (select count(*) from public.saves where updated_at > now() - interval '1 day'),
-			'save_7d', (select count(*) from public.saves where updated_at > now() - interval '7 days'),
-			'save_30d', (select count(*) from public.saves where updated_at > now() - interval '30 days')),
+			'save_1d', (select count(*) from public.saves s where updated_at > now() - interval '1 day'
+				and not exists (select 1 from public.admin_excluded x where x.user_id = s.user_id)),
+			'save_7d', (select count(*) from public.saves s where updated_at > now() - interval '7 days'
+				and not exists (select 1 from public.admin_excluded x where x.user_id = s.user_id)),
+			'save_30d', (select count(*) from public.saves s where updated_at > now() - interval '30 days'
+				and not exists (select 1 from public.admin_excluded x where x.user_id = s.user_id))),
 		'multi', json_build_object(
-			'players', (select count(*) from public.battle_trophies),
-			'games_7d', (select count(*) from public.coop_trophy_log where created_at > now() - interval '7 days')
-				+ (select count(*) from public.battle_settled where created_at > now() - interval '7 days')),
-		'vip_now', (select count(*) from public.saves
-			where (data ->> 'vip_until') >= to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM-DD')),
+			'players', (select count(*) from public.battle_trophies t
+				where not exists (select 1 from public.admin_excluded x where x.user_id = t.user_id)),
+			'games_7d', (select count(*) from public.coop_trophy_log l where created_at > now() - interval '7 days'
+					and not exists (select 1 from public.admin_excluded x where x.user_id = l.user_id))
+				+ (select count(*) from public.battle_settled b where created_at > now() - interval '7 days'
+					and not exists (select 1 from public.admin_excluded x where x.user_id = b.user_id))),
+		'vip_now', (select count(*) from public.saves s
+			where (data ->> 'vip_until') >= to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM-DD')
+				and not exists (select 1 from public.admin_excluded x where x.user_id = s.user_id)),
 		'coupon_total', coupon_total,
 		'daily', (select json_agg(json_build_object(
 				'd', days.d,
-				'signups', coalesce(su.c, 0), 'linked', coalesce(su.linked, 0),
+				'signups', coalesce(su.c, 0), 'played', coalesce(su.played, 0), 'linked', coalesce(su.linked, 0),
 				'dau', coalesce(act.c, 0),
 				'saves', coalesce(sv.c, 0),
 				'multi_games', coalesce(mg.c, 0), 'multi_players', coalesce(mg.players, 0),
@@ -442,18 +504,17 @@ begin
 				'고수', count(*) filter (where trophy >= 1500 and trophy < 1800),
 				'초인', count(*) filter (where trophy >= 1800 and trophy < 2200),
 				'신', count(*) filter (where trophy >= 2200))
-			from public.battle_trophies),
+			from public.battle_trophies t where not exists (select 1 from public.admin_excluded x where x.user_id = t.user_id)),
 		'levels', (select coalesce(json_agg(json_build_object('lv', b, 'n', c) order by b), '[]'::json) from (
-				select least(level / 5 * 5, 50) b, count(*) c from public.profiles group by 1) l),
+				select least(level / 5 * 5, 50) b, count(*) c from public.profiles p
+				where not exists (select 1 from public.admin_excluded x where x.user_id = p.user_id) group by 1) l),
 		'retention', (select coalesce(json_agg(json_build_object('d', r.d, 'n', r.n, 'd1', r.d1, 'd7', r.d7) order by r.d), '[]'::json) from (
-				select (u.created_at at time zone 'Asia/Seoul')::date d, count(*) n,
-					count(*) filter (where exists (select 1 from public.activity_day a where a.user_id = u.id
-						and a.day = (u.created_at at time zone 'Asia/Seoul')::date + 1)) d1,
-					count(*) filter (where exists (select 1 from public.activity_day a where a.user_id = u.id
-						and a.day = (u.created_at at time zone 'Asia/Seoul')::date + 7)) d7
-				from auth.users u
-				where (u.created_at at time zone 'Asia/Seoul')::date >= coalesce((select min(day) from public.activity_day), today)
-					and (u.created_at at time zone 'Asia/Seoul')::date > today - n
+				select a.made d, count(*) n,
+					count(*) filter (where exists (select 1 from public.activity_day ad where ad.user_id = a.user_id and ad.day = a.made + 1)) d1,
+					count(*) filter (where exists (select 1 from public.activity_day ad where ad.user_id = a.user_id and ad.day = a.made + 7)) d7
+				from acc a
+				where not a.excluded and a.played
+					and a.made >= coalesce((select min(day) from public.activity_day), today) and a.made > today - n
 				group by 1) r)
 	) into res;
 	return res;
@@ -481,7 +542,7 @@ begin
 		'adm_mails(text, int)', 'adm_recall_mail(bigint)',
 		'adm_coupons(text, int)', 'adm_coupon_create(text, jsonb, int, timestamptz, timestamptz, text)',
 		'adm_coupon_make(int, jsonb, timestamptz, text, text, int)', 'adm_coupon_set_active(text, boolean)',
-		'adm_coupon_uses(text, int)', 'adm_metrics(int)', 'adm_logs(int)']
+		'adm_coupon_uses(text, int)', 'adm_metrics(int)', 'adm_logs(int)', 'adm_set_excluded(uuid, boolean, text)', 'admaccounts()']
 	loop
 		execute format('revoke execute on function public.%s from public, anon', f);
 	end loop;
@@ -493,11 +554,11 @@ begin
 		'adm_mails(text, int)', 'adm_recall_mail(bigint)',
 		'adm_coupons(text, int)', 'adm_coupon_create(text, jsonb, int, timestamptz, timestamptz, text)',
 		'adm_coupon_make(int, jsonb, timestamptz, text, text, int)', 'adm_coupon_set_active(text, boolean)',
-		'adm_coupon_uses(text, int)', 'adm_metrics(int)', 'adm_logs(int)']
+		'adm_coupon_uses(text, int)', 'adm_metrics(int)', 'adm_logs(int)', 'adm_set_excluded(uuid, boolean, text)']
 	loop
 		execute format('grant execute on function public.%s to authenticated', f);
 	end loop;
-	foreach f in array array['adm_is_admin()', 'adm_guard()', 'adm_log(text, text, jsonb)'] loop
+	foreach f in array array['adm_is_admin()', 'adm_guard()', 'adm_log(text, text, jsonb)', 'admaccounts()'] loop
 		execute format('revoke execute on function public.%s from authenticated', f);
 	end loop;
 end $$;

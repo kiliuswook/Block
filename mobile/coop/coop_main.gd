@@ -491,6 +491,7 @@ func _finish_solo(wait := 0.9) -> void:
 	var record := SoloRecord.note(solo_floor)
 	SoloRecord.submit()  # 못 올리면 로비·순위 창에서 다시
 	var pay := SoloReward.pay(solo_floor)  # 소량 골드·경험치, 하루 상한 (solo_endless.md 3절)
+	Cloud.log_play("single", sec, solo_floor, 0, 1, GameState.selected_cat, _my_gear())  # 운영툴 지표
 	if user_hud:
 		user_hud.hold(int(pay.gold_from), int(pay.xp_from))  # 연출이 끝날 때까지 판 전 값
 	var cols := [[tr("SOLO_STAT_FLOOR"), tr("HUD_FLOOR").format({"n": solo_floor})],
@@ -552,6 +553,10 @@ func _finish_coop(wait := 0.9) -> void:
 	# 판 순위 골드·경험치 — 대전과 같은 표 (2026-12-10 원더). 금 블록 몫은 판 중에 이미 지갑에 들어갔다.
 	var pay := BattleReward.pay_match(place, false)
 	GameState.save_game()
+	var seat := board.cats.find(board.me)
+	Cloud.log_play("multi", int(board.run_time),
+			int(peaks[seat]) if seat >= 0 and seat < peaks.size() else floors, place,
+			int(online.humans) if online != null else 1, GameState.selected_cat, _my_gear())  # 운영툴 지표
 	if wait < 0.0:
 		return
 	# 결과창 = 대전 결과창(battle_result.gd)에 협동 갈래 — 순위 발표 · 트로피 · 냥이 카드 · 골드·경험치가 차례로 (2026-12-10)
@@ -566,6 +571,14 @@ func _finish_coop(wait := 0.9) -> void:
 					{"coop": true, "floors": floors, "record": record,
 					"again": "COOP_ROOM_BACK" if room_id != "" else "POP_RETRY",
 					"auto_again": ROOM_BACK_AUTO if room_id != "" else 0.0}))
+
+
+## 이 판에서 내 냥이가 든 장비 ("장비id:레벨", 맨손이면 "") — 운영툴 지표용.
+func _my_gear() -> String:
+	var me: Player = board.me
+	if me == null:
+		return ""
+	return Weapons.gear_code(str(me.call("_held_id")), int(me.call("_held_lv")))
 
 
 ## 결과창 순위 줄 — 자리마다 판 순위(CoopRules.final_place) · 오른 최고 층. 순위 순.
