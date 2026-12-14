@@ -62,3 +62,12 @@
 - **실제 플레이한 계정** = 세이브 판 수(games_played) > 0, 또는 멀티 트로피 기록·대전 정산·랭킹 기록·play_log 가 하나라도 있는 계정. **생성된 계정** = 앱을 열어 만들어진 계정 전부(익명 포함).
 - **집계 제외** 표 `admin_excluded`: 12/4~6(한국 시간) 가입 계정 100개를 "12/4~6 시험 계정"으로 넣었다. **지우지 않고 빼기만** 한 이유: 그 기간에 원더 본인 구글 연동 계정도 들어 있어,
   지우면 운영툴 로그인 계정까지 사라진다. 제외 계정은 모든 지표·리텐션에서 빠지고, 유저 목록엔 "집계 제외" 표시. 유저 상세의 버튼(`adm_set_excluded`)으로 넣고 뺄 수 있다(운영 기록에 남음).
+
+## 7. 서비스 화면 (2026-12-14 원더 요청)
+
+원더: "이번주 패키지 상품, 다음주, 다다음주 예정도 표시 · 이번주, 다음주 뽑기 캐릭터 종류 · 서바이벌 보상 카드 · 이미지를 포함해서 보기좋게".
+
+- 운영툴 `서비스` 탭. 서버 기록이 아니라 **게임 코드와 같은 계산**으로 주차별 차례를 보여 준다(앞뒤 주로 넘겨 볼 수 있음): 상점 주간 패키지(이번 주·다음 주·다다음 주, 냥이·장비, 값·덤·카드 11→40→100), 캐릭터 뽑기 냥이(이번 주·다음 주 8마리, "이번 주까지"·"새로 들어옴" 표시), 서바이벌 보상 냥이(이번 주 + 다음 두 주)와 판 순위 카드·주 끝 등급 카드·주간 순위 보상 표.
+- 뽑기 차례는 Godot `RandomNumberGenerator`(PCG32, 씨앗 `PICKUP_SEED`)를 자바스크립트로 그대로 옮겼다. 2026-12-14 Godot 4.6.3 에서 섞은 결과와 같음을 확인.
+- **게임 쪽 표를 바꾸면 `tools/admin_web/index.html` 의 `SVC` 값도 같이 고친다**: packages.gd(CATS·GEARS·ANCHOR_WEEK·CARDS), package.md 값·덤, GameState(design_cats 순서·BATTLE_CATS·BATTLE_ANCHOR_WEEK·PICKUP_SEED·GACHA_WEEK_SIZE/STEP), battle_reward.gd(PLACE_CARDS·WEEK_CAP·TIER_CARDS·RANK_PRIZES), battle_rules.gd TIERS.
+- 그림은 `tools/admin_web/img/`(게임 그림을 webp 로 줄인 것: 냥이 t0·t3, 장비 1·4단계, 등급, 캔). gh-pages 에 올릴 때 admin/img/ 도 함께 올린다.

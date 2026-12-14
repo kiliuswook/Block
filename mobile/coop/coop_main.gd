@@ -553,7 +553,7 @@ func _finish_coop(wait := 0.9) -> void:
 	# 판 순위 골드·경험치 — 대전과 같은 표 (2026-12-10 원더). 금 블록 몫은 판 중에 이미 지갑에 들어갔다.
 	var pay := BattleReward.pay_match(place, false)
 	GameState.save_game()
-	var seat := board.cats.find(board.me)
+	var seat: int = board.cats.find(board.me)
 	Cloud.log_play("multi", int(board.run_time),
 			int(peaks[seat]) if seat >= 0 and seat < peaks.size() else floors, place,
 			int(online.humans) if online != null else 1, GameState.selected_cat, _my_gear())  # 운영툴 지표

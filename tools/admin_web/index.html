@@ -60,7 +60,33 @@ pre{white-space:pre-wrap;word-break:break-all;max-height:420px;overflow:auto;bac
 .reward label{font-size:12px;color:var(--sub);display:flex;flex-direction:column}
 .reward .wide{grid-column:span 2}
 .split{display:grid;grid-template-columns:minmax(380px,1fr) minmax(420px,1.2fr);gap:16px;align-items:start}
-@media (max-width:900px){.split{grid-template-columns:1fr}.g2{grid-template-columns:1fr}}
+.wk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.wk2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wcol{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg)}
+.wcol.now{border-color:var(--accent);background:var(--accent-soft)}
+.wcol h3{margin:0 0 2px;color:var(--ink);font-size:14px}
+.wcol .when{color:var(--sub);font-size:12px;margin-bottom:10px}
+.pk{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
+.pk img{width:84px;height:84px;object-fit:contain;flex:none;border-radius:8px;background:var(--bg)}
+.pk .nm{font-weight:700;font-size:15px}
+.pk .pr{font-weight:700;color:var(--accent)}
+.pk .ds{color:var(--sub);font-size:12px}
+.cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 4px 8px;text-align:center;position:relative}
+.cat img{width:100%;max-width:88px;aspect-ratio:1;object-fit:contain;display:block;margin:0 auto}
+.cat .nm{font-size:12px;font-weight:600}
+.cat .badge{position:absolute;top:4px;left:4px;font-size:10px;padding:0 5px;border-radius:4px;background:var(--card);border:1px solid var(--line);color:var(--sub)}
+.cat .badge.new{color:var(--ok);border-color:var(--ok)}
+.cat .badge.out{color:var(--warn);border-color:var(--warn)}
+.hero{display:flex;gap:16px;align-items:center}
+.hero img{width:140px;height:140px;object-fit:contain;flex:none;background:var(--card);border-radius:12px;border:1px solid var(--line)}
+.hero .nm{font-size:20px;font-weight:800}
+.mini{display:flex;gap:8px;align-items:center;margin-top:6px}
+.mini img{width:44px;height:44px;object-fit:contain;background:var(--card);border-radius:8px;border:1px solid var(--line)}
+.tiers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;text-align:center}
+.tiers img{width:56px;height:56px;object-fit:contain}
+.tiers .n{font-weight:700}
+@media (max-width:900px){.wk,.wk2{grid-template-columns:1fr}.split{grid-template-columns:1fr}.g2{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -76,6 +102,7 @@ pre{white-space:pre-wrap;word-break:break-all;max-height:420px;overflow:auto;bac
     <nav id="nav">
       <button data-v="metrics" class="on">지표</button>
       <button data-v="users">유저</button>
+      <button data-v="service">서비스</button>
       <button data-v="coupons">쿠폰</button>
       <button data-v="mails">우편</button>
       <button data-v="logs">운영 기록</button>
@@ -414,6 +441,135 @@ function userPlayCard(pl, tbl){
   return card;
 }
 
+
+// ---------- 화면: 서비스 (주간 패키지 · 뽑기 냥이 · 서바이벌 보상 카드) ----------
+// 서버 기록이 아니라 게임 코드와 같은 계산으로 주차별 차례를 보여 준다 (docs/systems/admin_tool.md 7절).
+// 게임 쪽 표를 바꾸면 여기 SVC 값도 같이 바꿔야 한다:
+//  · 주 = Ranks.week_id() — (유닉스 초 − 313200) ÷ 604800, 월요일 00:00 KST에 바뀜
+//  · 패키지 = core/scripts/packages.gd (CATS·GEARS·ANCHOR_WEEK·CARDS), 값은 docs/systems/package.md
+//  · 뽑기 = GameState.gacha_week_cats_at() — pickup_rotation()(고정 씨앗 PICKUP_SEED로 섞음)을 8마리 창으로 4마리씩
+//  · 대전·서바이벌 보상 냥이 = GameState.battle_cat_at() (BATTLE_CATS·BATTLE_ANCHOR_WEEK), 카드 수는 mobile/battle/battle_reward.gd
+const SVC = {
+  WEEK_ANCHOR: 313200, WEEK_LEN: 604800,
+  PKG_CATS: ["space","cow","mushroom","astronomer"], PKG_GEARS: ["hook","drill","nade"], PKG_ANCHOR: 2970, PKG_CARDS: [11,40,100],
+  PKG_CAT_PRICE: "₩5,900", PKG_CAT_BONUS: "캔 20개", PKG_GEAR_PRICE: "₩3,300", PKG_GEAR_BONUS: "골드 2,000",
+  // GameState.design_cats() 순서(출시 냥이) — 뽑기 차례는 여기서 대전·패키지 냥이를 뺀 것을 섞는다
+  DESIGN: ["cream","black","cheese","sleepy","wizard","gray","pirate","space","ninja","painter","prince","cow","detective","mushroom",
+    "rockstar","mummy","gardener","robot","vampire","onsen","knight","cinema_clerk","acorn_fairy","astronomer"],
+  BATTLE: ["rockstar","mummy","vampire","onsen"], BATTLE_ANCHOR: 2969, BATTLE_SPLIT: 2970,
+  PICKUP_SEED: 20261203, GACHA_SIZE: 8, GACHA_STEP: 4,
+  PLACE_CARDS: [2,1,0,0], WEEK_CAP: 30, TIER_CARDS: [6,12,20,30,40], TIER_MIN: [0,1200,1600,2000,2400], TIER_MIN_GAMES: 10,
+  TIER_NAME: ["평민","중수","고수","초인","신"],
+  RANK_PRIZES: [[1,50,20],[3,40,15],[10,30,10],[30,20,6],[50,15,3]], RANK_MIN_GAMES: 5,
+};
+const SVC_NAME = Object.assign({}, CAT_NAME, {space:"코스모", cow:"음메", mushroom:"버섯", astronomer:"별지기"});
+const posmod = (a,n)=>((a%n)+n)%n;
+function weekNow(){ return Math.floor((Date.now()/1000 - SVC.WEEK_ANCHOR) / SVC.WEEK_LEN); }
+function weekRange(w){
+  const start = new Date((SVC.WEEK_ANCHOR + w*SVC.WEEK_LEN) * 1000), end = new Date((SVC.WEEK_ANCHOR + (w+1)*SVC.WEEK_LEN - 1) * 1000);
+  const f = d=>d.toLocaleDateString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",weekday:"short"});
+  return `${f(start)} ~ ${f(end)}`;
+}
+function weekLeft(){
+  const left = SVC.WEEK_LEN - posmod(Math.floor(Date.now()/1000) - SVC.WEEK_ANCHOR, SVC.WEEK_LEN);
+  const d = Math.floor(left/86400), hh = Math.floor(left%86400/3600);
+  return d ? `${d}일 ${hh}시간 뒤 바뀜` : `${hh}시간 ${Math.floor(left%3600/60)}분 뒤 바뀜`;
+}
+// Godot RandomNumberGenerator (PCG32) 와 같은 계산 — seed 설정 후 randi_range(0, i)
+function godotRng(seed){
+  const M = (1n<<64n)-1n, MUL = 6364136223846793005n, INC = ((1442695040888963407n<<1n)|1n) & M;
+  let st = 0n;
+  const next = ()=>{ const old = st; st = (old*MUL + INC) & M;
+    const xs = Number(((old>>18n) ^ old) >> 27n & 0xffffffffn) >>> 0, rot = Number(old>>59n);
+    return ((xs >>> rot) | (xs << ((-rot) & 31))) >>> 0; };
+  next(); st = (st + BigInt(seed)) & M; next();
+  const bounded = b=>{ const th = ((0x100000000 - b) % b) >>> 0; for(;;){ const r = next(); if (r >= th) return r % b; } };
+  return { range:(a,b)=> a===b ? a : bounded(Math.abs(b-a)+1) + Math.min(a,b) };
+}
+function pickupRotation(w){
+  const split = w >= SVC.BATTLE_SPLIT;
+  const ids = SVC.DESIGN.filter(id=>!(split && SVC.BATTLE.includes(id)) && !SVC.PKG_CATS.includes(id));
+  const rng = godotRng(SVC.PICKUP_SEED);
+  for (let i=ids.length-1; i>0; i--){ const j = rng.range(0,i); [ids[i],ids[j]] = [ids[j],ids[i]]; }
+  return ids;
+}
+function gachaWeek(w){
+  const ids = pickupRotation(w); if (ids.length <= SVC.GACHA_SIZE) return ids;
+  const st = posmod(w*SVC.GACHA_STEP, ids.length);
+  return [...Array(SVC.GACHA_SIZE)].map((_,i)=>ids[(st+i)%ids.length]);
+}
+const pkgCat = w=>SVC.PKG_CATS[posmod(w-SVC.PKG_ANCHOR, SVC.PKG_CATS.length)];
+const pkgGear = w=>SVC.PKG_GEARS[posmod(w-SVC.PKG_ANCHOR, SVC.PKG_GEARS.length)];
+const battleCat = w=>SVC.BATTLE[posmod(w-SVC.BATTLE_ANCHOR, SVC.BATTLE.length)];
+const catImg = (id, t=0)=>h("img",{src:`img/cat_${id}_${t}.webp`, alt:SVC_NAME[id]||id, loading:"lazy", onerror:e=>{e.target.style.visibility="hidden";}});
+const WEEK_LABEL = ["이번 주","다음 주","다다음 주"];
+
+let svcOff = 0;
+async function viewService(el){
+  const w0 = weekNow() + svcOff;
+  const nav = h("div",{class:"row", style:"justify-content:space-between;margin-bottom:12px"},
+    h("span",{class:"muted"}, svcOff===0 ? `지금 ${weekRange(weekNow())} · ${weekLeft()} (월요일 0시, 한국 시간)` : `${svcOff>0?svcOff+"주 뒤":(-svcOff)+"주 전"} 기준으로 보는 중`),
+    h("div",{class:"row"},
+      h("button",{class:"b", onclick:()=>{svcOff--; render();}},"◀ 한 주 앞"),
+      svcOff ? h("button",{class:"b", onclick:()=>{svcOff=0; render();}},"이번 주로") : null,
+      h("button",{class:"b", onclick:()=>{svcOff++; render();}},"한 주 뒤 ▶")));
+  const lab = i=> svcOff===0 ? WEEK_LABEL[i] : `${weekRange(w0+i).split(" ~ ")[0]} 주`;
+
+  // 1) 주간 패키지
+  const pkgCol = i=>{ const w=w0+i, c=pkgCat(w), g=pkgGear(w);
+    return h("div",{class:"wcol"+(i===0&&svcOff===0?" now":"")}, h("h3",{},lab(i)), h("div",{class:"when"}, weekRange(w)),
+      h("div",{class:"pk"}, catImg(c,3),
+        h("div",{}, h("div",{class:"ds"},"냥이 패키지"), h("div",{class:"nm"}, SVC_NAME[c]||c),
+          h("div",{}, h("span",{class:"pr"}, SVC.PKG_CAT_PRICE), h("span",{class:"ds"}, ` · 덤 ${SVC.PKG_CAT_BONUS}`)),
+          h("div",{class:"ds"}, `카드 ${SVC.PKG_CARDS.join(" → ")}장 (3번 사면 최대 단계)`))),
+      h("div",{class:"pk"}, h("img",{src:`img/gear_${g}_4.webp`, alt:GEAR_NAME[g]}),
+        h("div",{}, h("div",{class:"ds"},"장비 패키지"), h("div",{class:"nm"}, GEAR_NAME[g]||g),
+          h("div",{}, h("span",{class:"pr"}, SVC.PKG_GEAR_PRICE), h("span",{class:"ds"}, ` · 덤 ${SVC.PKG_GEAR_BONUS}`)),
+          h("div",{class:"ds"}, `카드 ${SVC.PKG_CARDS.join(" → ")}장 (3번 사면 최대 단계)`))));
+  };
+  const pkgCard = h("div",{class:"card"}, h("h2",{},"상점 주간 패키지"),
+    h("div",{class:"wk"}, pkgCol(0), pkgCol(1), pkgCol(2)),
+    h("p",{class:"muted", style:"margin:10px 0 0"},"한 패키지는 계정당 3번까지 · 냥이 패키지 냥이는 패키지로만 얻습니다 · 장비는 장비 뽑기에서도 나옵니다. 그림은 최대 단계 모습입니다."));
+
+  // 2) 캐릭터 뽑기 냥이
+  const g0 = gachaWeek(w0), g1 = gachaWeek(w0+1);
+  const gCol = (i, list, other)=>h("div",{class:"wcol"+(i===0&&svcOff===0?" now":"")}, h("h3",{}, `${lab(i)} 뽑기 냥이 ${list.length}마리`), h("div",{class:"when"}, weekRange(w0+i)),
+    h("div",{class:"cats"}, ...list.map(id=>h("div",{class:"cat"}, catImg(id,0), h("div",{class:"nm"}, SVC_NAME[id]||id),
+      i===0 && !other.includes(id) ? h("span",{class:"badge out"},"이번 주까지") : null,
+      i===1 && !other.includes(id) ? h("span",{class:"badge new"},"새로 들어옴") : null))));
+  const gachaCard = h("div",{class:"card"}, h("h2",{},"캐릭터 뽑기 냥이"),
+    h("div",{class:"wk wk2"}, gCol(0, g0, g1), gCol(1, g1, g0)),
+    h("p",{class:"muted", style:"margin:10px 0 0"}, `매주 ${SVC.GACHA_STEP}마리가 빠지고 ${SVC.GACHA_STEP}마리가 들어옵니다 · 그 주 냥이 안에서 같은 확률(1/${SVC.GACHA_SIZE}) · 대전 보상 냥이와 패키지 냥이는 뽑기에 없습니다.`));
+
+  // 3) 서바이벌 보상 카드
+  const b0 = battleCat(w0);
+  const nextMini = [1,2].map(i=>{ const c=battleCat(w0+i);
+    return h("div",{class:"row"}, catImg(c,0), h("div",{}, h("div",{class:"muted",style:"font-size:11px"}, lab(i)), h("b",{}, SVC_NAME[c]||c))); });
+  const heroCol = h("div",{class:"wcol"+(svcOff===0?" now":"")},
+    h("h3",{}, `${lab(0)} 보상 냥이`), h("div",{class:"when"}, weekRange(w0)),
+    h("div",{class:"hero"}, catImg(b0,0),
+      h("div",{}, h("div",{class:"nm"}, SVC_NAME[b0]||b0), h("div",{class:"muted"},"서바이벌로만 모으는 카드 (뽑기에는 없음)"),
+        h("div",{class:"mini"}, ...nextMini))));
+  const tiers = h("div",{class:"tiers"}, ...SVC.TIER_NAME.map((n,i)=>h("div",{},
+    h("img",{src:`img/tier_${i+1}.webp`, alt:n}), h("div",{},n),
+    h("div",{class:"muted",style:"font-size:11px"},`트로피 ${fmt(SVC.TIER_MIN[i])}+`), h("div",{class:"n"},`${SVC.TIER_CARDS[i]}장`))));
+  const canIcon = ()=>h("img",{src:"img/can.webp",alt:"캔",style:"width:16px;height:16px;vertical-align:-3px;margin-right:3px"});
+  const prizeRows = SVC.RANK_PRIZES.map((r,i)=>{ const from = i ? SVC.RANK_PRIZES[i-1][0]+1 : 1;
+    return h("tr",{}, h("td",{}, from===r[0] ? `${r[0]}위` : `${from}~${r[0]}위`), h("td",{},`${r[1]}장`), h("td",{}, canIcon(), `${r[2]}개`)); });
+  const rulesCol = h("div",{},
+    h("h3",{style:"margin-top:0"},"판 순위 카드"),
+    h("p",{style:"margin:0"}, `1위 ${SVC.PLACE_CARDS[0]}장 · 2위 ${SVC.PLACE_CARDS[1]}장 · 3·4위 없음 (한 주 ${SVC.WEEK_CAP}장까지)`),
+    h("h3",{},`주 끝 등급 카드 (그 주 ${SVC.TIER_MIN_GAMES}판 이상)`), tiers,
+    h("h3",{},`주간 순위 보상 (서버 판 ${SVC.RANK_MIN_GAMES}판 이상, 등급 카드와 따로)`),
+    h("table",{}, h("tr",{},h("th",{},"순위"),h("th",{},"카드"),h("th",{},"캔")), ...prizeRows));
+  const rewardCard = h("div",{class:"card"}, h("h2",{},"서바이벌 보상 카드"),
+    h("div",{class:"grid g2"}, heroCol, rulesCol),
+    h("p",{class:"muted", style:"margin:10px 0 0"},"카드는 그 주 보상 냥이 카드입니다 · 주간 등급 카드와 순위 보상은 우편으로 갑니다."));
+
+  el.append(nav, pkgCard, gachaCard, rewardCard,
+    h("p",{class:"muted"},"이 화면은 게임 코드와 같은 계산으로 주차별 차례를 보여 줍니다. 게임에서 패키지·뽑기·보상 표를 바꾸면 운영툴도 함께 고쳐야 합니다."));
+}
+
 // ---------- 화면: 쿠폰 ----------
 let couponQ = "";
 async function viewCoupons(el){
@@ -512,7 +668,7 @@ async function viewLogs(el){
 }
 
 // ---------- 뼈대 ----------
-const VIEWS = {metrics:viewMetrics, users:viewUsers, coupons:viewCoupons, mails:viewMails, logs:viewLogs};
+const VIEWS = {metrics:viewMetrics, users:viewUsers, service:viewService, coupons:viewCoupons, mails:viewMails, logs:viewLogs};
 let cur = "metrics";
 function go(v){ cur=v; for (const b of document.querySelectorAll("#nav button")) b.classList.toggle("on", b.dataset.v===v); render(); }
 async function render(){
