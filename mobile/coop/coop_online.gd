@@ -482,7 +482,7 @@ func _host_weapon(seat: int, c: Player, e: Dictionary) -> void:
 	var reply := {"k": "wr", "s": seat, "ok": ok, "cd": b.weapon_cd, "ch": b.weapon_chain, "ct": b.weapon_chain_t}
 	if bool(c.get("hook_on")):
 		var tg: Vector2 = c.get("hook_target")
-		reply["hk"] = [tg.x, tg.y, float(c.get("hook_wait"))]
+		reply["hk"] = [tg.x, tg.y, float(c.get("hook_wait")), int(c.get("hook_wall"))]
 		c.set("hook_on", false)  # 끌려가는 몸은 그 사람 기기에서 움직인다
 	b.weapon_id = keep[0]
 	b.weapon_lv = keep[1]
@@ -703,7 +703,7 @@ func _on_weapon_reply(e: Dictionary) -> void:
 	GameState.haptic(0.5, 0.12)
 	if e.has("hk") and b.me != null:
 		var hk: Array = e.hk
-		b.me.hook_start(Vector2(float(hk[0]), float(hk[1])), float(hk[2]))
+		b.me.hook_start(Vector2(float(hk[0]), float(hk[1])), float(hk[2]), int(hk[3]) if hk.size() > 3 else 0)
 
 
 # --- 받기 -------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-13 |
+| 최종 수정일 | 2026-12-14 (갈고리로 판 양옆 벽에 걸면 그 벽에 붙음 — 누르지 않아도 0.8초, [weapons.md](weapons.md) 2.3절) · 2026-12-13 |
 | 게임 버전 | 0.1.0 |
 | 적용 | 모바일 규칙 판 — 세로 화면 · PC용 Google Play Games 가로 · 대전. 스테이지·무한·대전 모두 같다. PC(스팀·웹 가로)는 예전 그대로 |
 | 코드 | `core/scripts/player.gd` (`_air_move_jump()`·`_handle_input()` 벽 붙기 구획), 스위치 `EscapeBoard.air_moves` (`main.gd._rules_now()`, 대전은 `battle_main.gd`) |

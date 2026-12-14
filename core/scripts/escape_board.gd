@@ -4921,32 +4921,51 @@ func _weapon_paw(o: Vector2, f: float, lv: int) -> void:
 
 ## 갈고리: 바라보는 쪽 위로 줄을 쏘아 블록·벽에 걸리면 냥이를 그쪽으로 끌어당긴다.
 ## 걸린 블록이 옆에 있고 그 위에 설 자리가 있으면 그 위로, 아니면 걸린 곳 바로 앞에 매달린다.
+## 판 양옆 벽에 걸면 그 높이의 벽에 붙는다(높이가 같아도 옆으로 한 칸 넘게 가면 쓴다). 벽에 붙어 있을 때는
+## 붙은 벽 위쪽도 함께 잰다 (2026-12-14 원더 "갈고리 좀 더 멀리까지, 벽에도 사용").
 func _weapon_hook(o: Vector2, f: float, lv: int) -> bool:
 	var reach := Weapons.stat("hook", "range", lv) * CELL
-	var best: Array = []  # [점수, 끌려갈 곳, 닿은 점, 방향] — 가장 높이 올라가는 쪽, 턱 위가 먼저
-	for deg: float in Weapons.HOOK_ANGLES:
-		var a := deg_to_rad(deg)
-		var dir := Vector2(f * cos(a), -sin(a))
-		var hit: Array = _hook_trace(o, dir, reach)
-		if hit.is_empty():
-			continue
-		var p: Vector2 = hit[0]
-		var half := Player.SIZE * 0.5
-		var target := p - dir * (half + 4.0)
-		var c: Variant = hit[1]
-		if c is Vector2i and absf(dir.x) > 0.3:
-			var cell: Vector2i = c
-			var top := Vector2((cell.x + 0.5) * CELL, cell.y * CELL - half - 1.0)
-			if not rect_blocked_for_player(Rect2(top - Vector2.ONE * half, Vector2.ONE * Player.SIZE)):
-				target = top  # 턱 위로 올라선다
-		target.x = clampf(target.x, half, COLS * CELL - half)
-		var score := -target.y + (CELL if target.y < p.y else 0.0)
-		if best.is_empty() or score > float(best[0]):
-			best = [score, target, p, dir]
-	if best.is_empty() or (best[1] as Vector2).y > o.y - 4.0:
-		return false  # 걸 곳이 없거나 올라가지 못한다
+	var half := Player.SIZE * 0.5
+	var sides: Array[float] = [f]
+	if player.cling_side != 0 and float(player.cling_side) != f:
+		sides.append(float(player.cling_side))
+	var best: Array = []  # [점수, 끌려갈 곳, 닿은 점, 방향, 벽] — 가장 높이 올라가는 쪽, 턱 위가 먼저
+	for s: float in sides:
+		for deg: float in Weapons.HOOK_ANGLES:
+			var a := deg_to_rad(deg)
+			var dir := Vector2(s * cos(a), -sin(a))
+			var hit: Array = _hook_trace(o, dir, reach)
+			if hit.is_empty():
+				continue
+			var p: Vector2 = hit[0]
+			var target := p - dir * (half + 4.0)
+			var c: Variant = hit[1]
+			var wall := 0
+			if c is Vector2i and absf(dir.x) > 0.3:
+				var cell: Vector2i = c
+				var top := Vector2((cell.x + 0.5) * CELL, cell.y * CELL - half - 1.0)
+				if not rect_blocked_for_player(Rect2(top - Vector2.ONE * half, Vector2.ONE * Player.SIZE)):
+					target = top  # 턱 위로 올라선다
+			elif c == null:
+				wall = -1 if p.x < COLS * CELL * 0.5 else 1
+				var at := Vector2(half + 0.5 if wall < 0 else COLS * CELL - half - 0.5, p.y)
+				if not rect_blocked_for_player(Rect2(at - Vector2.ONE * half, Vector2.ONE * Player.SIZE)):
+					target = at  # 걸린 높이의 벽에 몸을 붙인다
+			target.x = clampf(target.x, half, COLS * CELL - half)
+			for k in 48:  # 끌려갈 곳이 블록에 박혀 있으면 줄을 따라 몸이 들어갈 자리까지 물린다
+				if not rect_blocked_for_player(Rect2(target - Vector2.ONE * half, Vector2.ONE * Player.SIZE)):
+					break
+				target -= dir * 2.0
+			var up := target.y <= o.y - Weapons.HOOK_MIN_UP
+			if not up and not (wall != 0 and absf(target.x - o.x) >= CELL):
+				continue  # 올라가지도, 벽으로 건너가지도 못한다
+			var score := -target.y + (CELL if target.y < p.y else 0.0)
+			if best.is_empty() or score > float(best[0]):
+				best = [score, target, p, dir, wall]
+	if best.is_empty():
+		return false  # 걸 곳이 없다
 	var hp: Vector2 = best[2]
-	player.hook_start(best[1], o.distance_to(hp) / Weapons.HOOK_SHOT)
+	player.hook_start(best[1], o.distance_to(hp) / Weapons.HOOK_SHOT, int(best[4]))
 	wfx.append([3, o + (best[3] as Vector2) * Player.SIZE * 0.45, hp, 0.0])
 	return true
 

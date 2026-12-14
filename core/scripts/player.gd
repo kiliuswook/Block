@@ -99,6 +99,9 @@ var hook_on := false
 var hook_wait := 0.0
 var hook_t := 0.0
 var hook_target := Vector2.ZERO
+var hook_wall := 0  # 벽에 건 갈고리 (-1/1) — 닿으면 그 벽에 붙는다 (2026-12-14 원더 "벽에도 사용")
+var hook_hold := 0.0  # 벽에 끌려가 붙은 뒤 누르지 않아도 붙어 있는 남은 시간
+const HOOK_WALL_HOLD := 0.8  # 그 시간 (초) — 그동안 벽 점프로 이어 갈 수 있다
 const HOOK_MAX_T := 0.7  # 이만큼 끌려가도 못 닿으면 거기서 놓는다
 var dj_ring_pos := Vector2.ZERO  # 고리 자리 (보드 좌표)
 var floating := false  # 풍선처럼 부풀어 떠 있는 중
@@ -224,6 +227,7 @@ func _physics_process(delta: float) -> void:
 			return
 	squash_timer = maxf(squash_timer - delta, 0.0)
 	flap_timer = maxf(flap_timer - delta, 0.0)
+	hook_hold = maxf(hook_hold - delta, 0.0)
 	var was_floating := floating
 	# 머리 위 블록: 놀라는 건 즉시, 푸는 건 천천히 — 스쳐 지나가도 여운이 남는다.
 	scare = maxf(board.overhead_threat(rect()), scare - delta * SCARE_EASE)
@@ -327,8 +331,10 @@ func _fever_motion(delta: float) -> void:
 
 
 ## 갈고리가 쏘였다 — wait 초 뒤(줄이 닿으면) target 으로 끌려간다 (escape_board._weapon_hook).
-func hook_start(target: Vector2, wait: float) -> void:
+func hook_start(target: Vector2, wait: float, wall := 0) -> void:
 	hook_on = true
+	hook_wall = wall
+	hook_hold = 0.0
 	hook_wait = wait
 	hook_t = 0.0
 	hook_target = target
@@ -353,6 +359,15 @@ func _hook_motion(delta: float) -> void:
 		on_floor = false
 		wall_jumps_left = 1
 		_reset_air_moves()  # 매달린 곳에서 다시 뛸 수 있다
+		if hook_wall != 0 and board.air_moves and _can_cling(hook_wall):
+			# 벽에 건 갈고리: 그 벽에 붙는다 — 누르지 않아도 HOOK_WALL_HOLD 동안, 벽 점프로 이어 간다.
+			velocity = Vector2.ZERO
+			wall_dir = hook_wall
+			cling_side = hook_wall
+			cling_t = 0.001
+			facing = -hook_wall
+			hook_hold = HOOK_WALL_HOLD
+		hook_wall = 0
 		board.land_dust(Vector2(position.x, rect().end.y), 0.3)
 		_sfx("land", 1.2)
 
@@ -461,7 +476,8 @@ func _handle_input(delta: float) -> void:
 	# 벽 붙기 (공중 동작 판): 공중에서 벽 쪽을 누르고 있으면 딱 붙어 멈췄다가(CLING_HOLD)
 	# 천천히 미끄러진다. 방금 차고 나온 벽에는 다시 붙지 않는다 — 한쪽 벽만 타고 오르는 길을 막는다.
 	cling_side = 0
-	if board.air_moves and not on_floor and wall_dir != 0 and int(signf(axis)) == wall_dir \
+	if board.air_moves and not on_floor and wall_dir != 0 \
+			and (int(signf(axis)) == wall_dir or (hook_hold > 0.0 and axis == 0.0)) \
 			and wall_dir != last_wall_side and knockback_timer <= 0.0 and dash_timer <= 0.0 \
 			and velocity.y >= 0.0 and _can_cling(wall_dir):
 		if cling_t <= 0.0:

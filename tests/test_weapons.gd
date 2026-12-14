@@ -234,7 +234,7 @@ func _phys(sec: float) -> void:
 
 
 func _test_new(mode: int, tag: String, r: int) -> void:
-	# 갈고리 Lv1: 오른쪽 위 블록 턱에 걸어 그 위로 올라선다 (4칸 안)
+	# 갈고리 Lv1: 오른쪽 위 블록 턱에 걸어 그 위로 올라선다 (6칸 안)
 	_new_board(mode, "hook", 1)
 	board.playing = true
 	_cat_at(Vector2i(2, r), 1)
@@ -244,12 +244,31 @@ func _test_new(mode: int, tag: String, r: int) -> void:
 	_check(board.weapon_cd > 9.0, tag + ": hook Lv1 = one use then cooldown")
 	_phys(0.6)
 	_check(player.position.y < y0 - EscapeBoard.CELL * 1.5, tag + ": hook pulls the cat up (%.0f → %.0f)" % [y0, player.position.y])
-	# 걸 곳이 없으면 쓰지 않은 것 — 쿨타임 안 듦
+	# 걸 곳이 없으면 쓰지 않은 것 — 쿨타임 안 듦 (위·옆이 모두 막힌 구석: 벽까지 못 간다)
 	_new_board(mode, "hook", 1)
 	board.playing = true
-	_cat_at(Vector2i(4, r), 1)
-	_check(not board.weapon_fire() and board.weapon_ready(), tag + ": hook with nothing in reach does not fire")
-	# 벽에도 걸린다 (Lv4 = 7칸)
+	_cat_at(Vector2i(0, r), -1)
+	for y in range(r - 3, r):
+		board.grid[Vector2i(0, y)] = "I"
+		board.grid[Vector2i(1, y)] = "I"
+	board.grid[Vector2i(1, r)] = "I"
+	var fired_nothing: bool = board.weapon_fire()
+	_check(not fired_nothing and board.weapon_ready(), tag + ": hook with nothing in reach does not fire")
+	# 판 가운데에서도 옆 벽까지 닿는다 (Lv1 = 6칸, 2026-12-14) — 공중 동작 판에서는 그 벽에 붙는다
+	_new_board(mode, "hook", 1)
+	board.playing = true
+	board.air_moves = true
+	_cat_at(Vector2i(4, r - 2), 1)
+	player.on_floor = false
+	var yw: float = player.position.y
+	_check(board.weapon_fire(), tag + ": hook reaches the side wall from the middle")
+	_phys(0.45)
+	_check(player.position.x > (EscapeBoard.COLS - 1) * EscapeBoard.CELL and player.position.y < yw - 4.0,
+			tag + ": pulled up to the wall (%.0f, %.0f)" % [player.position.x, player.position.y])
+	_check(player.cling_side == 1, tag + ": clings to the wall after the hook")
+	_phys(0.3)
+	_check(player.cling_side == 1 and absf(player.velocity.y) < 1.0, tag + ": stays on the wall without pressing")
+	# 벽에도 걸린다 (Lv4 = 10칸 — 벽에서 반대편 벽까지)
 	_new_board(mode, "hook", 4)
 	board.playing = true
 	_cat_at(Vector2i(EscapeBoard.COLS - 3, r), 1)
