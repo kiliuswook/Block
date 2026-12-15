@@ -202,7 +202,8 @@ func _run_all() -> void:
 			GameState.record_height(87)
 			GameState.record_weekly("endless", 87)
 			i._dismiss_splash()
-			i._on_lobby_page(i.TAB_BATTLE))
+			i._on_lobby_page(i.TAB_BATTLE)
+			i._battle.set_my_rank({"rank": 37, "trophy": 1420, "games": 12}))  # 서바이벌 카드 내 랭킹 (2026-12-15)
 	await _shot(T, "modes", func(i: Node) -> void: i._open_modes())
 	await _shot(T, "chars", func(i: Node) -> void: i._open_chars())
 	await _shot(T, "char_locked", func(i: Node) -> void: _view_cat(i, "baker"))
@@ -217,7 +218,8 @@ func _run_all() -> void:
 			i._customizer._pick("eyes", 12))
 	await _shot(T, "battle", func(i: Node) -> void:
 			i._dismiss_splash()
-			i._lobby_goto(i.TAB_BATTLE, false))
+			i._lobby_goto(i.TAB_BATTLE, false)
+			i._battle.set_my_rank({"rank": 0, "trophy": 1006, "games": 2}))  # 아직 순위 없음 = `- 2/5판`
 	for pop: Array in [["battle_info", "info", "battle"], ["coop_info", "info", "coop"],
 			["battle_reward", "reward", "battle"], ["coop_reward", "reward", "coop"]]:
 		await _shot(T, str(pop[0]), func(i: Node) -> void:
