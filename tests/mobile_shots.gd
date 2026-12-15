@@ -119,6 +119,11 @@ const MAIL_SAMPLE := [
 		"attach": {"cans": 30, "energy": 10, "cats": {"detective": 2}, "gear": {"claw": 1}, "gold": 1000}},
 	{"id": "m2", "kind": "admin", "title": "캣트리스 오픈 안내", "body": "새 시즌이 시작됐어요. 친구와 함께 올라 보세요!",
 		"sender": "운영팀", "left": 5 * 3600, "attach": {}},
+	# 받은 우편 — 기간 끝까지 아래에 [받음]으로 남는다 (2026-12-15)
+	{"id": "m1", "kind": "admin", "title": "출시 기념 선물", "body": "캣트리스를 찾아 주셔서 고마워요!",
+		"sender": "운영팀", "left": 22 * 86400, "claimed": true, "attach": {"cans": 10, "gold": 500}},
+	{"id": "r2968_battle", "kind": "rank", "mode": "battle", "rank": 12, "left": 13 * 86400, "claimed": true,
+		"attach": {"cans": 3}},
 ]
 
 
@@ -159,6 +164,14 @@ func _run_all() -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_BATTLE, false)
 			i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
+	# 받은 우편이 [받음]으로 아래에 남은 모습 — 목록 끝까지 내려 찍는다 (2026-12-15)
+	await _shot(T, "mail_kept", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true))
+			var sc: ScrollContainer = i._mail_pop._scroll
+			sc.get_tree().process_frame.connect(func() -> void: sc.scroll_vertical = 99999, CONNECT_ONE_SHOT)
+			sc.get_tree().create_timer(0.2).timeout.connect(func() -> void: sc.scroll_vertical = 99999))
 	await _shot(T, "mail_got", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_BATTLE, false)

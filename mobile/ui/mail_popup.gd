@@ -24,6 +24,7 @@ const FOOT_AIR := 18.0
 const INFO_BG := Color("fff8d6")
 const ROW_BG := Color("fffaf0")
 const RANK_BG := Color("fff3bf")
+const GOT_BG := Color("eeeeee")
 
 var _info: Control
 var _scroll: ScrollContainer
@@ -117,7 +118,7 @@ func _process(_d: float) -> void:
 
 func _claimable_ids() -> Array:
 	var ids: Array = []
-	for m: Dictionary in MailBox.mails:
+	for m: Dictionary in MailBox.unclaimed():
 		ids.append(str(m.get("id", "")))
 	return ids
 
@@ -129,7 +130,7 @@ func _rebuild() -> void:
 		c.queue_free()
 	_info.queue_redraw()
 	var st := MailBox.state
-	var list := MailBox.mails if st == "ok" else []
+	var list := MailBox.ordered() if st == "ok" else []
 	_empty.visible = list.is_empty()
 	_retry.visible = st == "fail"
 	match st:
@@ -139,7 +140,7 @@ func _rebuild() -> void:
 			_empty.text = tr("MAIL_FAIL")
 		_:
 			_empty.text = tr("MAIL_EMPTY")
-	_all.disabled = list.is_empty() or _claiming
+	_all.disabled = MailBox.count() == 0 or _claiming
 	_all.modulate = Color(1, 1, 1, 0.45) if _all.disabled else Color.WHITE
 	for m: Dictionary in list:
 		_list.add_child(_make_row(m))
@@ -162,10 +163,13 @@ func _make_row(m: Dictionary) -> Control:
 	row.custom_minimum_size = Vector2(rw, ROW_H)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	var rank := str(m.get("kind", "")) in ["rank", "tier"]  # 랭킹·등급 보상 = 노란 줄 + 트로피 그림
+	var got := MailBox.is_claimed(m)  # 받은 우편 — 흐린 회색 줄 + [받음] (2026-12-15, 기간 끝까지 남는다)
 	var a: Variant = m.get("attach", {})
 	var items := MailBox.preview(a if a is Dictionary else {})
+	if got:
+		row.modulate = Color(1, 1, 1, 0.6)
 	row.draw.connect(func() -> void:
-		UiKit.round_rect_outline(row, Rect2(0.0, 0.0, rw, ROW_H), RANK_BG if rank else ROW_BG, 22, 3,
+		UiKit.round_rect_outline(row, Rect2(0.0, 0.0, rw, ROW_H), GOT_BG if got else (RANK_BG if rank else ROW_BG), 22, 3,
 				Color(UiKit.INK, 0.25))
 		var box := Rect2(PAD, PAD, ICON_BOX, ICON_BOX)
 		UiKit.round_rect(row, box, UiKit.CARD_SKY, 20)
@@ -185,6 +189,13 @@ func _make_row(m: Dictionary) -> Control:
 	b.size = BTN
 	b.position = Vector2(rw - PAD - BTN.x, ROW_H - PAD - BTN.y)
 	b.focus_mode = Control.FOCUS_NONE
+	if got:  # 받은 우편: 누를 수 없는 회색 [받음]
+		b.text = tr("MAIL_CLAIMED")
+		UiKit.btn_card(b, UiKit.MUTED, 28)
+		b.disabled = true
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(b)
+		return row
 	if items.is_empty():
 		UiKit.btn_yellow(b, 28)
 	else:

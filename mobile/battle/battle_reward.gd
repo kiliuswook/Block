@@ -115,13 +115,31 @@ static var to_mail := false
 
 ## 우편으로 남은 주 끝 등급 카드 [{week, tier, n}] (받지 않은 것).
 static func tier_mails() -> Array:
+	return all_tier_mails().filter(func(m: Variant) -> bool: return m is Dictionary and not bool(m.get("got", false)))
+
+
+## 받은 것까지 전부 (받은 것은 got = true — 2026-12-15 원더: 받은 우편도 기간 끝까지 남긴다).
+static func all_tier_mails() -> Array:
 	var v: Variant = Store.week_get("mails", [])
-	return (v as Array).duplicate() if v is Array else []
+	return (v as Array).duplicate(true) if v is Array else []
 
 
-## 받았거나 기간이 지난 등급 카드 우편을 뺀다.
+## 등급 카드 우편을 받음으로 표시한다(지갑에 넣기 전에 — 두 번 받을 길을 막는다). 표시한 주를 돌려준다.
+static func mark_tier_mails(weeks: Array) -> Array:
+	var box := all_tier_mails()
+	var done: Array = []
+	for m: Variant in box:
+		if m is Dictionary and int(m.get("week", -1)) in weeks and not bool(m.get("got", false)):
+			m["got"] = true
+			done.append(int(m.get("week", -1)))
+	if not done.is_empty():
+		Store.week_set({"mails": box})
+	return done
+
+
+## 기간이 지난 등급 카드 우편을 뺀다 (받은 것도).
 static func drop_tier_mails(weeks: Array) -> void:
-	var keep := tier_mails().filter(func(m: Variant) -> bool:
+	var keep := all_tier_mails().filter(func(m: Variant) -> bool:
 		return m is Dictionary and not (int(m.get("week", -1)) in weeks))
 	Store.week_set({"mails": keep})
 

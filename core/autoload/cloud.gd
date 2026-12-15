@@ -530,7 +530,8 @@ func claim_battle_rewards() -> Array:
 func mail_list() -> Variant:
 	if not await ensure_auth():
 		return null
-	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/mail_list", "{}")
+	# 받은 우편도 기간 끝까지 claimed 로 든 목록 (2026-12-15, ops/mail_keep.sql — 옛 앱은 mail_list 그대로)
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/mail_list_kept", "{}")
 	var code := int(res.get("code", 0))
 	var data: Variant = res.get("data")
 	if code < 200 or code >= 300 or not (data is Array):

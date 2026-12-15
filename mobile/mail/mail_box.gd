@@ -38,9 +38,25 @@ static func shown() -> bool:
 	return available() or local
 
 
-## 안 받은 우편 수 (빨간 점 숫자).
+## 안 받은 우편 수 (빨간 점 숫자) — 받은 우편은 세지 않는다.
 static func count() -> int:
-	return mails.size() if state == "ok" else 0
+	return unclaimed().size() if state == "ok" else 0
+
+
+## 받은 우편인가 (2026-12-15 원더 "우편은 받으면 바로 사라지지 않게 남겨줘. 보관기간이 끝나면 사라져도 좋아( 30일? )"
+## — 받은 우편도 기간 끝까지 목록에 남고 [받음]으로 보인다. 서버 mail_list() 의 claimed, 기기 등급 우편의 got).
+static func is_claimed(m: Dictionary) -> bool:
+	return bool(m.get("claimed", false))
+
+
+## 안 받은 우편들.
+static func unclaimed() -> Array:
+	return mails.filter(func(m: Dictionary) -> bool: return not is_claimed(m))
+
+
+## 화면 순서: 안 받은 것 먼저, 받은 것은 아래 (각각 들어온 순서 그대로).
+static func ordered() -> Array:
+	return unclaimed() + mails.filter(func(m: Dictionary) -> bool: return is_claimed(m))
 
 
 ## 목록을 서버에서 다시 받는다. 받는 중이면 그대로 둔다.
@@ -72,7 +88,7 @@ static func tier_list() -> Array:
 	var out: Array = []
 	var old: Array = []
 	var now := int(Time.get_unix_time_from_system())
-	for m: Variant in Reward.tier_mails():
+	for m: Variant in Reward.all_tier_mails():
 		if not (m is Dictionary):
 			continue
 		var w := int(m.get("week", -1))
@@ -81,7 +97,8 @@ static func tier_list() -> Array:
 			old.append(w)
 			continue
 		out.append({"id": "t%d" % w, "kind": "tier", "tier": int(m.get("tier", 0)), "week": w,
-				"attach": {"bcards": {"week": w, "n": int(m.get("n", 0))}}, "left": end - now})
+				"attach": {"bcards": {"week": w, "n": int(m.get("n", 0))}}, "left": end - now,
+				"claimed": bool(m.get("got", false))})
 	if not old.is_empty():
 		Reward.drop_tier_mails(old)
 	return out
@@ -106,7 +123,7 @@ static func set_local(list: Array) -> void:
 	stamp += 1
 
 
-## 우편 ids 를 받는다 → 실제로 받은 것들의 지급 결과 [{id, items}] (실패하면 null). 받은 우편은 목록에서 뺀다.
+## 우편 ids 를 받는다 → 실제로 받은 것들의 지급 결과 [{id, items}] (실패하면 null). 받은 우편은 목록에 남고 받음 표시.
 static func claim(ids: Array) -> Variant:
 	# 기기가 들고 있는 대전 주 끝 등급 카드 우편(id 't<주>') — 서버에 묻지 않고 battle.cfg 에서 뺀다.
 	var tier_rows: Array = []
@@ -115,23 +132,25 @@ static func claim(ids: Array) -> Variant:
 	for id: Variant in ids:
 		if str(id).begins_with("t"):
 			for m: Dictionary in tier_list():
-				if str(m.id) == str(id):
+				if str(m.id) == str(id) and not is_claimed(m):
 					tier_rows.append(m)
 					weeks.append(int(m.week))
 		else:
 			rest.append(id)
 	if not weeks.is_empty():
-		Reward.drop_tier_mails(weeks)  # 지갑에 넣기 전에 먼저 지운다 — 두 번 받을 길을 막는다
-	if local or rest.is_empty():  # 시험: 목록에 있는 것을 그대로 받은 셈 친다
-		return take_claimed(tier_rows + mails.filter(func(m: Dictionary) -> bool:
-				return str(m.get("id", "")) in rest))
+		# 지갑에 넣기 전에 먼저 받음 표시 — 두 번 받을 길을 막는다. 표시가 실제로 된 주만 준다.
+		var done := Reward.mark_tier_mails(weeks)
+		tier_rows = tier_rows.filter(func(m: Dictionary) -> bool: return int(m.week) in done)
+	if local or rest.is_empty():  # 시험: 목록에 있는 안 받은 것을 그대로 받은 셈 친다
+		return take_claimed(tier_rows + unclaimed().filter(func(m: Dictionary) -> bool:
+				return str(m.get("id", "")) in rest and not str(m.get("id", "")).begins_with("t")))
 	var got: Variant = await Cloud.mail_claim(rest)
 	if not (got is Array):
 		return take_claimed(tier_rows) if not tier_rows.is_empty() else null
 	return take_claimed(tier_rows + (got as Array))
 
 
-## 서버가 내준 줄들을 지갑에 넣고 목록에서 뺀다 (claim 의 뒷부분 — 시험이 서버 없이 부른다).
+## 서버가 내준 줄들을 지갑에 넣고 목록에서 받음으로 표시한다 (claim 의 뒷부분 — 시험이 서버 없이 부른다).
 static func take_claimed(rows: Array) -> Array:
 	var out: Array = []
 	var done := {}
@@ -144,7 +163,9 @@ static func take_claimed(rows: Array) -> Array:
 	if not out.is_empty():
 		GameState.save_game()
 		Achv.check()
-	mails = mails.filter(func(m: Dictionary) -> bool: return not done.has(str(m.get("id", ""))))
+	for m: Dictionary in mails:
+		if done.has(str(m.get("id", ""))):
+			m["claimed"] = true
 	stamp += 1
 	return out
 

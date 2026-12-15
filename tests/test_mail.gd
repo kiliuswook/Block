@@ -36,9 +36,12 @@ func _ready() -> void:
 	_check(GameState.cat_copies(cat) > copies or GameState.cat_grade(cat) > 0, "냥이 카드가 들어온다")
 	_check(int(GameState.weapon_copies.get("claw", 0)) >= mini(claw + 1, preload("res://core/scripts/weapons.gd").copies_max()),
 			"장비 카드가 들어온다")
-	_check(MailBox.count() == 1, "받은 우편은 목록에서 빠진다")
+	_check(MailBox.count() == 1, "받은 우편은 빨간 점 수에서 빠진다")
+	_check(MailBox.mails.size() == 2 and MailBox.is_claimed(MailBox.mails[0]), "받은 우편은 목록에 [받음]으로 남는다")
+	_check(str(MailBox.ordered()[0].id) == "m2", "받은 우편은 목록 아래로 간다")
 	var again: Variant = await MailBox.claim(["m1"])
 	_check(again is Array and (again as Array).is_empty(), "같은 우편은 두 번 받지 못한다")
+	_check(GameState.gold == gold + 120, "두 번 눌러도 골드는 한 번만")
 	var bad := MailBox.apply({"gold": -50, "cans": -3})
 	_check(bad.is_empty(), "음수 첨부는 건너뛴다")
 	_check(MailBox.left_text(3 * 86400 + 5) != MailBox.left_text(2 * 3600), "남은 기간 글이 일·시간으로 갈린다")
@@ -62,9 +65,17 @@ func _ready() -> void:
 	_check(tgot is Array and (tgot as Array).size() == 1, "등급 카드 우편을 받는다")
 	_check(GameState.cat_copies(bcat) > before or GameState.cat_grade(bcat) > 0 or GameState.copies_left(bcat) == 0,
 			"그 주 대전 냥이 카드가 들어온다")
-	_check(Rw.tier_mails().is_empty() and MailBox.count() == 0, "받은 등급 우편은 기기에서도 지워진다")
+	_check(Rw.tier_mails().is_empty() and MailBox.count() == 0, "받은 등급 우편은 안 받은 수에서 빠진다")
+	_check(Rw.all_tier_mails().size() == 1 and MailBox.tier_list().size() == 1 and MailBox.is_claimed(MailBox.tier_list()[0]),
+			"받은 등급 우편도 기간 끝까지 [받음]으로 남는다")
+	var copies_after := GameState.cat_copies(bcat)
 	var tagain: Variant = await MailBox.claim(["t%d" % (now_w - 1)])
-	_check(tagain is Array and (tagain as Array).is_empty(), "등급 우편도 두 번 받지 못한다")
+	_check(tagain is Array and (tagain as Array).is_empty() and GameState.cat_copies(bcat) == copies_after,
+			"등급 우편도 두 번 받지 못한다")
+	MailBox.sync_tier()
+	var tagain2: Variant = await MailBox.claim(["t%d" % (now_w - 1)])
+	_check(tagain2 is Array and (tagain2 as Array).is_empty() and GameState.cat_copies(bcat) == copies_after,
+			"목록을 다시 받아도 받은 등급 우편은 다시 안 준다")
 	St.week_set({"mails": [{"week": now_w - 10, "tier": 0, "n": 6}]}, false)
 	_check(MailBox.tier_list().is_empty() and Rw.tier_mails().is_empty(), "30일 지난 등급 우편은 사라진다")
 	Rw.to_mail = false

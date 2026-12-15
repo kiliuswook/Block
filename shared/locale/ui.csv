@@ -881,7 +881,7 @@ VOICE_MIC_ON_TIP,Mic on · earphones cut the echo,마이크 켜짐 · 이어폰�
 VOICE_MIC_FAIL,Can't use the mic — check the permission,마이크를 쓸 수 없어요 · 권한을 확인해 주세요,[Çàń'ţ üşé ţĥé ɱïç — çĥéçķ ţĥé þéřɱïşşïôń ————————————————————————————————]
 MAIL_TITLE,Mailbox,우편함,[Ṁàïłƀôẋ —————]
 MAIL_COUNT,{n} unread,받지 않은 우편 {n}통,[{n} üńřéàð ————————]
-MAIL_EXPIRE_NOTE,Mail disappears when its time runs out,기간이 지나면 사라져요,[Ṁàïł ðïşàþþéàřş ŵĥéń ïţş ţïɱé řüńş ôüţ ——————————————————————————————]
+MAIL_EXPIRE_NOTE,Mail (even received) disappears when its time runs out,받은 우편도 기간이 지나면 사라져요,[Ṁàïł ðïşàþþéàřş ŵĥéń ïţş ţïɱé řüńş ôüţ ——————————————————————————————]
 MAIL_CLAIM,Claim,받기,[Çłàïɱ ————]
 MAIL_OK,OK,확인,[ÔĶ]
 MAIL_CLAIM_ALL,Claim all,모두 받기,[Çłàïɱ àłł ———————]
@@ -943,3 +943,4 @@ MAIL_COUPON_TITLE,Coupon reward,쿠폰 보상,[Çôüþôń řéŵàřð ——�
 MAIL_COUPON_BODY,Reward for coupon {code},쿠폰 {code} 보상이에요,[Řéŵàřð ƒôř çôüþôń {code} ———————————————————]
 MAIL_SENDER_COUPON,Coupon,쿠폰,[Çôüþôń ————]
 MAIL_VIP_DAYS,{n}d,{n}일,[{n}ð ———]
+MAIL_CLAIMED,Received,받음,[Řéçéïṽéð ——————]
