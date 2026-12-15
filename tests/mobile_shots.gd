@@ -293,6 +293,15 @@ func _run_all() -> void:
 				var sc: ScrollContainer = i._shop._scroll
 				var vmax := sc.get_v_scroll_bar().max_value - sc.size.y
 				sc.scroll_vertical = int(vmax * k / 2.0))
+	# 패키지 큰 카드 — 장비 · 캐릭터 (2026-12-15, docs/systems/package.md 6절)
+	for k in 2:
+		await _shot(T, "shop_pkg%d" % k, func(i: Node) -> void:
+				i._dismiss_splash()
+				i._lobby_goto(i.TAB_SHOP, false)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				var sh: Node = i._shop
+				sh._scroll.scroll_vertical = int((float(sh._sec_y.get(3, 0.0)) + k * (sh.PKG_BIG_H + 22.0)) * sh._k))
 	await _shot(T, "gacha", func(i: Node) -> void: i._open_gacha())
 	await _shot(T, "gacha_sel", func(i: Node) -> void:  # 2026-12-13: 둘째 열 = 장비 뽑기 (선택 뽑기 뺌)
 			i._open_gacha()

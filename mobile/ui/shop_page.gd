@@ -19,8 +19,8 @@ const VIP_FACE := Color("7448f0")
 const VIP_FACE_LIGHT := Color("9a6bff")
 const VIP_DEEP := Color("4425a8")
 const VIP_GOLD := Color("ffd84a")
-## 주간 패키지 카드 (docs/systems/package.md) — 면 높이. 두 장이 한 줄에 선다.
-const PKG_H := 540.0
+## 패키지 큰 카드 (docs/systems/package.md 6절) — VIP 처럼 한 줄에 한 장, 장비 → 캐릭터 (2026-12-15 원더).
+const PKG_BIG_H := 560.0
 const Packages := preload("res://core/scripts/packages.gd")
 const Weapons := preload("res://core/scripts/weapons.gd")
 
@@ -226,6 +226,12 @@ func _rebuild() -> void:
 	_clear_body()
 	var y := 0.0
 	var w := _body.size.x
+	var lobby := not _cat_btns.is_empty()  # 세로 로비 상점
+	# 2026-12-15 원더 "상점탭의 가장위에 출석체크 정보, VIP, 장비패키지, 캐릭터 패키지.. 순서로":
+	# 출석체크 → VIP → 장비 패키지 → 캐릭터 패키지 → 캔 → 스타터 → 골드.
+	_sec_y[0] = 0.0
+	if Bm.attend_on():  # 2026-12-14 원더: 매일 무료(매일 캔 광고)를 없애고 출석체크로
+		y = _build_attend(_section(y, "SHOP_SEC_ATTEND"))
 	if _side != null:  # PC 가로: VIP 는 왼쪽 열 (같은 짓기 함수를 왼쪽 판에 대고 부른다)
 		for c in _side.get_children():
 			_side.remove_child(c)
@@ -234,35 +240,30 @@ func _rebuild() -> void:
 		_body = _side
 		_build_vip_hero(Rect2(0.0, 4.0, w, VIP_H))
 		_body = main
-	elif Bm.iap_on() and not _cat_btns.is_empty():  # 세로 로비(시안 2026-12-13 2차): 짧은 VIP 카드
-		_sec_y[0] = 0.0
+	elif Bm.iap_on() and lobby:  # 세로 로비(시안 2026-12-13 2차): 혜택 목록 VIP 카드
 		_build_vip_compact(Rect2(0.0, y + 4.0, w, VIP_COMPACT_H))
 		y += 4.0 + VIP_COMPACT_H + GAP + 4.0
-	elif Bm.iap_on():  # VIP 가 맨 위 대표 상품 — 절 제목 없이 큰 카드 한 장
+	elif Bm.iap_on():  # VIP 대표 카드 — 절 제목 없이 큰 카드 한 장
 		_build_vip_hero(Rect2(0.0, y + 4.0, w, VIP_H))
 		y += 4.0 + VIP_H + GAP + 4.0
-	var cans_first := not _cat_btns.is_empty()  # 시안: VIP 바로 아래 캔 두 줄 격자, 패키지는 그 아래
-	if cans_first and Bm.iap_on():
-		_sec_y[1] = y
-		y = _section(y + 6.0, "SHOP_SEC_CANS")
-		for row: Array in [[0, 1], [2, 3], [4]]:
-			y = _build_pack_row2(y, w, row, 360.0)
-	if Bm.iap_on():  # 이번 주 패키지 — VIP 바로 아래 (2026-12-10 원더) · 세로 로비는 캔 아래 (12-13 시안)
+	if Bm.iap_on():  # 이번 기간 패키지 — VIP 바로 아래, 장비 → 캐릭터 (VIP 처럼 큰 카드)
 		_sec_y[3] = y
 		y = _build_packages(y)
-	if Bm.attend_on():  # 2026-12-14 원더: 매일 무료(매일 캔 광고)를 없애고 출석체크로
-		y = _build_attend(_section(y, "SHOP_SEC_ATTEND"))
-	elif Bm.ads_on() or Bm.vip_on():
+	if not Bm.attend_on() and (Bm.ads_on() or Bm.vip_on()):
 		y = _build_daily(_section(y, "SHOP_SEC_FREE"))
 	if Bm.iap_on():
+		_sec_y[1] = y
+		y = _section(y + 6.0, "SHOP_SEC_CANS")
+		if lobby:  # 시안: 캔 두 줄 격자
+			for row: Array in [[0, 1], [2, 3], [4]]:
+				y = _build_pack_row2(y, w, row, 360.0)
+		else:
+			for row: Array in [[0, 1, 2], [3, 4]]:
+				y = _build_pack_row(y, w, row, 390.0)  # 큰 카드 = 상품 그림 (charge_popup._draw_pack_big)
 		if Bm.on_sale(Bm.STARTER):
 			y = _section(y + 6.0, "SHOP_SEC_PICK")
 			_build_offer(Rect2(0.0, y, w, 150.0), Bm.STARTER)
 			y += 150.0 + GAP
-		if not cans_first:
-			y = _section(y + 6.0, "SHOP_SEC_CANS")
-			for row: Array in [[0, 1, 2], [3, 4]]:
-				y = _build_pack_row(y, w, row, 390.0)  # 큰 카드 = 상품 그림 (charge_popup._draw_pack_big)
 	else:
 		_sec_y[1] = y
 		y = _build_soon(_section(y, "SHOP_SEC_CANS"))
@@ -569,7 +570,7 @@ func _spark(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 # --- 주간 패키지 (docs/systems/package.md) ----------------------------------------------
 
 
-## 절 제목(오른쪽에 남은 기간) + 냥이·장비 패키지 두 장 + 안내 한 줄. 다음 내용이 시작하는 y.
+## 절 제목(오른쪽에 남은 기간) + 장비 패키지 · 캐릭터 패키지 큰 카드 (2026-12-15 원더 "VIP처럼 큰 UI로").
 func _build_packages(y: float) -> float:
 	var w := _body.size.x
 	var top := _section(y, "SHOP_SEC_PKG")
@@ -578,81 +579,115 @@ func _build_packages(y: float) -> float:
 	_plate(Rect2(w * 0.5, y, w * 0.5 - 4.0, SEC_H - 10.0), func(ci: Control) -> void:
 		UiKit.text(ci, t, Vector2(ci.size.x, ci.size.y / 2.0 + 9.0), 24, UiKit.RED_DEEP, true, 2,
 				ci.size.x))
-	var rh := UiKit.card_row_h(PKG_H)
-	var cells := UiKit.card_cells(Rect2(0.0, top, w, rh), 2, _cell_gap())
-	_build_package(cells[0], Packages.KIND_CAT)
-	_build_package(cells[1], Packages.KIND_GEAR)
-	var hy := top + rh + 8.0
-	_text_label(Rect2(0.0, hy, w, 40.0), tr("SHOP_PKG_HINT"), 20, UiKit.MUTED, false, true)
-	return hy + 40.0 + GAP
+	for kind in [Packages.KIND_GEAR, Packages.KIND_CAT]:
+		_build_package_big(Rect2(0.0, top + 4.0, w, PKG_BIG_H), kind)
+		top += 4.0 + PKG_BIG_H + GAP + 4.0
+	return top
 
 
-## 패키지 한 장 — 이름 · 그림 판(사면 될 단계의 모습, 왼쪽 위 `패키지 전용`) · 대상 이름 · 오를 단계 ·
-## 덤 · 구매 n/3 칸 셋 · 가격 버튼(다 사면 `최대 단계 완료`). 다음 주 대상은 판 아래 작은 글자.
-func _build_package(r: Rect2, kind: String) -> void:
+## 패키지 큰 카드 — 위 줄 = 그림 판(사면 될 단계의 모습) · 상품 이름 · 대상 이름 · 덤 · 오른쪽 `구매 n/3` 칸 셋 →
+## 3단계 표(회차 · 카드 장수 → 단계 · 값 · 구매 완료/지금 구매/다음 차례) → 카드 폭 큰 값 버튼.
+## '패키지 전용' 알약과 다음 기간 대상 표시는 2026-12-15 원더가 뺐다.
+func _build_package_big(r: Rect2, kind: String) -> void:
 	var sku := Packages.sku_of(kind)
 	var p: Dictionary = Bm.PRODUCTS[sku]
 	var id := GameState.package_item(kind)
-	var nxt := GameState.package_item(kind, 1)
 	var cat := kind == Packages.KIND_CAT
 	var g: Array = GameState.package_grade(kind, id)
 	var to := GameState.package_next_grade(kind)
 	var buys := GameState.package_buys(id)
-	var name_of := func(x: String) -> String:
-		return tr(str(GameState.get_cat(x).name)) if cat else tr(str(Weapons.NAME_KEY[x]))
-	UiKit.mark_card(_plate(r, func(ci: Control) -> void:
-		var w := ci.size.x
-		UiKit.round_rect_outline(ci, Rect2(Vector2.ZERO, ci.size), UiKit.WHITE, 16, 3, UiKit.PANEL_LINE)
-		UiKit.text(ci, tr(str(p.name)), Vector2(w / 2.0, 42.0), 28, UiKit.BROWN, true, 1, w - 28.0)
-		# 그림 판 — 사면 될 단계(다 샀으면 지금 단계)의 모습
-		var art := Rect2(16.0, 62.0, w - 32.0, 206.0)
-		UiKit.round_rect(ci, art, UiKit.LAVENDER if cat else UiKit.CARD_SKY, 18)
+	var steps: Array = GameState.package_steps(kind)
+	var price := Bm.price_text(sku)
+	var who := tr(str(GameState.get_cat(id).name)) if cat else tr(str(Weapons.NAME_KEY[id]))
+	var face := Color("c9b8ff") if cat else Color("9fdcf7")
+	var deep := Color("8b6fe0") if cat else Color("4fa6cf")
+	var ink := UiKit.PURPLE_DEEP if cat else Color("1d6f96")
+	var w := r.size.x
+	var h := r.size.y - 8.0
+	_plate(r, func(ci: Control) -> void:
+		UiKit.round_rect(ci, Rect2(0.0, 8.0, w, h), deep, 24)
+		UiKit.round_rect_outline(ci, Rect2(0.0, 0.0, w, h), face, 24, 4, UiKit.WHITE)
+		# 위 줄 — 그림 판
+		var art := Rect2(16.0, 16.0, 168.0, 168.0)
+		UiKit.round_rect(ci, art, Color(1, 1, 1, 0.85), 20)
 		var show := to if to > 0 else maxi(int(g[0]), 1)
 		if cat:
-			var body := minf(art.size.y / 1.9, art.size.x / 1.6)
+			var body := art.size.y / 1.9
 			Player.paint_cat(ci, Vector2(art.get_center().x, art.end.y - body * 0.62), body, 0.0, true,
 					false, GameState.cat_skin(id, show - 1))
 		else:
 			var tex := UiKit.tex(str(Weapons.ICON[id]))
 			if tex != null:
-				var s2 := art.size.y - 36.0
+				var s2 := art.size.y - 30.0
 				ci.draw_texture_rect(tex, Rect2(art.get_center() - Vector2(s2, s2) / 2.0, Vector2(s2, s2)), false)
-		if kind == Packages.KIND_CAT or Packages.GEAR_ONLY:  # 장비는 뽑기에도 나온다 (package.md)
-			UiKit.pill(ci, tr("PKG_ONLY"), art.position + Vector2(10.0, 10.0), 34.0, 18, UiKit.WHITE,
-					UiKit.PURPLE_DEEP, true, 12.0)
-		# 대상 이름 · 오를 단계 · 덤
-		UiKit.text(ci, name_of.call(id), Vector2(w / 2.0, 308.0), 30, UiKit.TEXT, true, 1, w - 28.0)
-		# 카드 몇 장을 주는지 + 받은 뒤 실제 단계 (이미 모은 카드에 따라 다르다 — 2026-12-10 밤 원더)
-		var gain := tr("PKG_DONE")
-		if to > 0:
-			var give := GameState.package_next_cards(kind)
-			gain = tr("PKG_CARDS_UP" if to > int(g[0]) else "PKG_CARDS").format({"n": give, "g": to})
-		UiKit.text(ci, gain, Vector2(w / 2.0, 346.0), 24, UiKit.PURPLE_DEEP if to > 0 else UiKit.GOLD_DEEP,
-				true, 1, w - 28.0)
-		var bonus := tr("PKG_BONUS_CANS").format({"n": int(p.cans)}) if int(p.cans) > 0 				else tr("PKG_BONUS_GOLD").format({"n": UiKit.commas(int(p.get("gold", 0)))})
-		UiKit.text(ci, bonus, Vector2(w / 2.0, 378.0), 20, UiKit.MUTED, false, 1, w - 28.0)
-		# 구매 n/3 — 칸 셋
+		var x := 204.0
+		var room := w - x - 20.0
+		# 오른쪽 위 구매 n/3 — 칸 셋
 		var label := tr("PKG_BUYS").format({"n": buys, "m": Packages.BUY_MAX})
 		var lw := UiKit.text_width(label, 20, true)
 		var pip := 22.0
-		var gap := 8.0
-		var total := lw + 12.0 + Packages.BUY_MAX * pip + (Packages.BUY_MAX - 1) * gap
-		var x := (w - total) / 2.0
-		UiKit.text(ci, label, Vector2(x, 418.0), 20, UiKit.TEXT, true)
-		x += lw + 12.0
+		var pgap := 8.0
+		var pw := lw + 12.0 + Packages.BUY_MAX * pip + (Packages.BUY_MAX - 1) * pgap
+		var px := w - 22.0 - pw
+		UiKit.text(ci, label, Vector2(px, 48.0), 20, ink, true)
+		px += lw + 12.0
 		for i in Packages.BUY_MAX:
-			UiKit.round_rect(ci, Rect2(x, 400.0, pip, pip), UiKit.GOLD if i < buys else Color("e1e7ee"), 6)
-			x += pip + gap
-		UiKit.text(ci, tr("PKG_NEXT").format({"n": "", "name": name_of.call(nxt)}),
-				Vector2(w / 2.0, ci.size.y - 92.0), 18, UiKit.MUTED, false, 1, w - 28.0)))
-	var at := Rect2(r.position.x + 18.0, r.end.y - 72.0, r.size.x - 36.0, 54.0)
+			UiKit.round_rect(ci, Rect2(px, 30.0, pip, pip), UiKit.GOLD if i < buys else Color(1, 1, 1, 0.75), 6)
+			px += pip + pgap
+		UiKit.text(ci, tr(str(p.name)), Vector2(x, 62.0), 40, ink, true, 0, w - x - pw - 40.0)
+		UiKit.text(ci, who, Vector2(x, 112.0), 32, UiKit.TEXT, true, 0, room)
+		var bonus := tr("PKG_BONUS_CANS").format({"n": int(p.cans)}) if int(p.cans) > 0 \
+				else tr("PKG_BONUS_GOLD").format({"n": UiKit.commas(int(p.get("gold", 0)))})
+		UiKit.text(ci, tr("PKG_EVERY_BUY").format({"b": bonus}), Vector2(x, 154.0), 21, UiKit.MUTED, true, 0, room)
+		# 3단계 표
+		var box := Rect2(16.0, 200.0, w - 32.0, 234.0)
+		UiKit.round_rect(ci, box, Color(1, 1, 1, 0.9), 18)
+		var rh := box.size.y / float(steps.size())
+		for i in steps.size():
+			var st: Dictionary = steps[i]
+			var state := str(st.state)
+			var ry := box.position.y + rh * i
+			var mid := ry + rh / 2.0
+			if i > 0:
+				ci.draw_line(Vector2(box.position.x + 16.0, ry), Vector2(box.end.x - 16.0, ry), Color(UiKit.INK, 0.1), 2.0)
+			if state == "now":
+				UiKit.round_rect(ci, Rect2(box.position.x + 6.0, ry + 6.0, box.size.x - 12.0, rh - 12.0),
+						Color(UiKit.YELLOW, 0.45), 14)
+			var dim := state == "done" or state == "none"
+			var tc := Color(UiKit.TEXT, 0.45) if dim else UiKit.TEXT
+			# 회차
+			UiKit.text(ci, tr("PKG_STEP").format({"n": int(st.n)}), Vector2(box.position.x + 22.0, mid + 9.0), 24,
+					ink if not dim else tc, true, 0, 110.0)
+			# 카드 장수 → 단계
+			var cards := tr("PKG_STEP_NONE")
+			if state != "none":
+				cards = tr("PKG_CARDS").format({"n": int(st.cards)})
+				if int(st.grade) > 0:
+					cards = tr("PKG_CARDS_UP").format({"n": int(st.cards), "g": int(st.grade)})
+			UiKit.text(ci, cards, Vector2(box.position.x + 140.0, mid + 10.0), 27, tc, true, 0, 300.0)
+			# 값
+			UiKit.text(ci, price, Vector2(box.position.x + 560.0, mid + 10.0), 27, tc, true, 2, 130.0)
+			# 상태
+			var tag := {"done": "PKG_STEP_DONE", "now": "PKG_STEP_NOW", "next": "PKG_STEP_NEXT",
+					"none": "PKG_STEP_SKIP"}[state] as String
+			var tag_t := tr(tag)
+			var tfs := UiKit.fit_size(UiKit.font_bold(), tag_t, 120.0, 19)
+			var tw := UiKit.text_width(tag_t, tfs, true) + 24.0
+			var bg := UiKit.GREEN_DEEP if state == "done" else (UiKit.RED if state == "now" else Color("b9c2cc"))
+			UiKit.pill(ci, tag_t, Vector2(box.end.x - 16.0 - tw, mid - 18.0), 36.0, tfs, UiKit.WHITE, bg, true, 12.0)
+		)
+	var at := Rect2(r.position + Vector2(24.0, h - 24.0 - 72.0 - 8.0 + 6.0), Vector2(w - 48.0, 72.0))
+	var b: Button
 	if to < 0:
-		var b := _buy_button(at, "")
+		b = _buy_button(at, "")
 		b.text = tr("PKG_DONE")
 		b.disabled = true
 	else:
-		_buy_button(at, sku)
-
+		b = _buy_button(at, sku)
+	var was_off := b.disabled
+	UiKit.style_button(b, UiKit.YELLOW, UiKit.YELLOW_DEEP, UiKit.BTN_TEXT, 34, 22, true, 4, 8)
+	b.add_theme_font_override("font", UiKit.font_extra())
+	b.disabled = was_off
 
 
 ## 패키지는 무엇이 몇 단계가 됐는지 알려 준다. 나머지 상품은 충전 팝업과 같다.

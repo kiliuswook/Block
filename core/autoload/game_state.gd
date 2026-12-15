@@ -1044,6 +1044,32 @@ func package_next_grade(kind: String) -> int:
 	return _package_grade_at(kind, int(package_cards(kind, package_item(kind))[0]) + give)
 
 
+## 상점 패키지 카드의 3단계 표 (2026-12-15 원더 "구매 3단계마다 몇 장씩 얼마에 판매되는지 정확히").
+## 회차마다 {"n": 1~3, "cards": 그 회차에 받는 장수, "grade": 받은 뒤 단계(산 회차는 -1), "state"}.
+## state: "done"(이미 산 회차 — 장수는 표 값) · "now"(지금 사면 이 회차) · "next"(그 뒤 회차) ·
+## "none"(이미 모은 카드로 최대에 닿아 살 수 없는 회차, cards 0). 장수는 이미 모은 카드만큼 줄어든다.
+func package_steps(kind: String) -> Array:
+	var id := package_item(kind)
+	var c := package_cards(kind, id)
+	var have := int(c[0])
+	var top := int(c[1])
+	var bought := package_buys(id)
+	var out: Array = []
+	for i in _PKG.BUY_MAX:
+		var n := i + 1
+		if n <= bought:
+			out.append({"n": n, "cards": _PKG.cards_at(n), "grade": -1, "state": "done"})
+			continue
+		var give := mini(_PKG.cards_at(n), top - have)
+		if give <= 0:
+			out.append({"n": n, "cards": 0, "grade": -1, "state": "none"})
+			continue
+		have += give
+		out.append({"n": n, "cards": give, "grade": _package_grade_at(kind, have),
+				"state": "now" if n == bought + 1 else "next"})
+	return out
+
+
 ## 결제가 확정된 패키지 하나를 준다 — 이번 주 대상 카드를 1번째 11장 · 2번째 40장 · 3번째 100장.
 ## 반환 {"id", "cards", "grade", "fresh"} (줄 것이 없으면 빈 사전 — 그래도 덤 재화는 Bm 이 준다).
 func grant_package(kind: String) -> Dictionary:

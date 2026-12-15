@@ -115,7 +115,14 @@ func _test_bm() -> void:
 	GameState.weapon_copies = {gear: lv3}  # 51장 = 3단계 시작
 	_check(GameState.package_next_cards(Packages.KIND_GEAR) == 11 and GameState.package_next_grade(Packages.KIND_GEAR) == 3,
 			"pre-owned 51 cards: buy 1 = 11 cards, still grade 3")
+	# 상점 3단계 표 (2026-12-15): 회차마다 받는 장수·받은 뒤 단계·상태
+	var st: Array = GameState.package_steps(Packages.KIND_GEAR)
+	_check(st.size() == 3 and st[0].state == "now" and int(st[0].cards) == 11 and int(st[0].grade) == 3
+			and st[1].state == "next" and int(st[1].cards) == 40 and int(st[2].cards) == 49 and int(st[2].grade) == 4,
+			"steps: 51 owned -> 11, 40, 49 (capped) cards")
 	GameState.weapon_copies = {gear: 145}
+	st = GameState.package_steps(Packages.KIND_GEAR)
+	_check(int(st[0].cards) == 6 and st[1].state == "none" and st[2].state == "none", "steps: near max -> 6 then none")
 	_check(GameState.package_next_cards(Packages.KIND_GEAR) == 6 and GameState.package_next_grade(Packages.KIND_GEAR) == 4,
 			"near max: only the missing 6 cards")
 	_check(Bm.PRODUCTS.has(Packages.SKU_CAT) and Bm.PRODUCTS.has(Packages.SKU_GEAR), "bm: products listed")
