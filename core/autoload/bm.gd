@@ -51,9 +51,11 @@ const PRODUCTS := {
 	VIP_FIRST: {"name": "BM_VIP", "krw": 2450, "cans": 50},
 	# 기간 패키지 (docs/systems/package.md 2절) — 회차마다 카드 11·40·100장 + 덤, 대상마다 3번까지.
 	# 2026-12-15 원더 "냥이보다 장비가 더 비싸야지, 전체적으로 가격도 내려줘" → 계단식 (값·덤은 제안값).
-	"pkg_cat_1": {"name": "BM_PKG_CAT", "krw": 1200, "cans": 5},
-	"pkg_cat_2": {"name": "BM_PKG_CAT", "krw": 3300, "cans": 15},
-	"pkg_cat_3": {"name": "BM_PKG_CAT", "krw": 5900, "cans": 30},
+	# 냥이 패키지 골드 (2026-12-15 원더 "냥이 패키지에 골드 추가"): 3회 합 4,800 이 냥이 만렙 업그레이드 3,800
+	# (GameState.UPGRADE_GOLD)을 덮는다 — 장비(합 7,000 / 만렙 5,400)와 비슷한 비율. ⚠ 제안값.
+	"pkg_cat_1": {"name": "BM_PKG_CAT", "krw": 1200, "cans": 5, "gold": 600},
+	"pkg_cat_2": {"name": "BM_PKG_CAT", "krw": 3300, "cans": 15, "gold": 1400},
+	"pkg_cat_3": {"name": "BM_PKG_CAT", "krw": 5900, "cans": 30, "gold": 2800},
 	"pkg_gear_1": {"name": "BM_PKG_GEAR", "krw": 2500, "cans": 0, "gold": 1000},
 	"pkg_gear_2": {"name": "BM_PKG_GEAR", "krw": 4900, "cans": 0, "gold": 2000},
 	"pkg_gear_3": {"name": "BM_PKG_GEAR", "krw": 9900, "cans": 0, "gold": 4000},

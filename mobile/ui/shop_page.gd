@@ -665,8 +665,12 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 				cards = tr("PKG_STEP_OWNED").format({"g": int(st.grade)})
 			# 회차 상품 — 값·덤이 회차마다 다르다 (2026-12-15 계단식)
 			var sp: Dictionary = Bm.PRODUCTS[Packages.sku_of(kind, int(st.n))]
-			var bonus := tr("PKG_BONUS_CANS").format({"n": int(sp.cans)}) if int(sp.cans) > 0 \
-					else tr("PKG_BONUS_GOLD").format({"n": UiKit.commas(int(sp.get("gold", 0)))})
+			var bonus_parts: Array[String] = []  # 덤 — 캔·골드 둘 다 있으면 `캔 5개 덤 · 골드 600 덤` (2026-12-15)
+			if int(sp.cans) > 0:
+				bonus_parts.append(tr("PKG_BONUS_CANS").format({"n": int(sp.cans)}))
+			if int(sp.get("gold", 0)) > 0:
+				bonus_parts.append(tr("PKG_BONUS_GOLD").format({"n": UiKit.commas(int(sp.gold))}))
+			var bonus := " · ".join(bonus_parts)
 			if int(st.get("refund", 0)) > 0:  # 장비: 최대를 넘는 카드는 캔으로 (2026-12-15)
 				bonus += " · " + tr("PKG_REFUND").format({"n": int(st.refund) * GameState.PKG_REFUND_CANS})
 			if state == "have":  # 살 필요 없는 회차 — 값·덤 없이 한 줄 (값 칸까지 쓴다)

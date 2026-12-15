@@ -165,7 +165,16 @@ func _test_bm() -> void:
 			and GameState.cans == cans_g + 5 and int(Bm.last_package.get("refund", 0)) == 5,
 			"bm grant: gear 145 + 11 -> max, 5 cards back as cans + gold bonus")
 	var cans := GameState.cans
+	var gold_c := GameState.gold
 	Bm._grant(Packages.sku_of(Packages.KIND_CAT, 1))
+	_check(GameState.gold == gold_c + 600, "bm grant: cat pack 1 gives 600 gold (2026-12-15)")
+	var pkg_gold := 0
+	for step_i in 3:
+		pkg_gold += int(Bm.PRODUCTS[Packages.sku_of(Packages.KIND_CAT, step_i + 1)].get("gold", 0))
+	var max_cost := 0
+	for c: int in GameState.UPGRADE_GOLD:
+		max_cost += c
+	_check(pkg_gold >= max_cost, "cat packs 1~3 gold covers max-upgrade gold")
 	# 냥이 단계는 캐릭터 화면에서 직접 올린다(2026-12-11) — 카드는 2단계 몫, 지금 단계는 합류한 1단계
 	var pc := GameState.package_item(Packages.KIND_CAT)
 	_check(GameState.cat_grade_ready(pc) == 2 and GameState.cat_grade(pc) == 1 and GameState.cat_cards_ready(pc)

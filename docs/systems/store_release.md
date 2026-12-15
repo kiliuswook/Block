@@ -140,7 +140,7 @@
 
 | 일 | 결과 |
 |---|---|
-| 패키지 상품 6개 등록 (`pkg_cat_1~3` ₩1,200·3,300·5,900, `pkg_gear_1~3` ₩2,500·4,900·9,900) | 플레이 ACTIVE · ASC READY_TO_SUBMIT(심사용 그림 `release/appstore/iap_review_pkg_1290x2796.png` = 상점 패키지 카드). 첫 상품이라 앱 버전과 함께 심사에 낸다 |
+| 패키지 상품 6개 등록 (`pkg_cat_1~3` ₩1,200·3,300·5,900, `pkg_gear_1~3` ₩2,500·4,900·9,900) | 플레이 ACTIVE · ASC READY_TO_SUBMIT(심사용 그림 `release/appstore/iap_review_pkg_1290x2796.png` = 상점 패키지 카드). 첫 상품이라 앱 버전과 함께 심사에 낸다 · 2026-12-15 냥이 패키지에 골드(600·1,400·2,800)를 넣어 `tools/play_products.py`·`asc_iap.py` 설명 글을 고쳤지만 **두 스토어 상품 설명은 아직 예전 글(캔만)** — 원더가 말하면 올린다 |
 | 모든 나라 판매 | 플레이: 상품 14개 모두 174개 지역(원화 값을 구글 환산표로, `tools/play_products.py 2026/01`), 프로덕션 트랙 국가 = 전부 선택·저장(게시 개요에서 검토 제출 대기). ASC: 앱 판매 지역 175개 중 중국 본토 뺌(게임 판호 없음), 새 나라 자동 포함, 가격 무료, 상품 14개 175개 나라 |
 | 언어 | 한국어 + 영어(en-US) 등록정보·상품 이름. 영어 글 `store/play/en-US.json`·`store/appstore/metadata/en-US/`, 영어 스크린샷은 게임을 영어로 찍은 `.tmp_shots_en`(`--loc=en`)로 `python tools/store_shots.py .tmp_shots_en ../release/play-store/en-US --en`, 올리기 `tools/play_images.py ../release/play-store/en-US --lang=en-US`. 다른 11개 언어 등록정보는 아직 없음(게임 안 글은 13개 언어) |
 | 음성 대화 | 꺼 둠(`GameState.VOICE_FEATURE`, [voice_chat.md](voice_chat.md) 0절), 안드로이드 마이크 권한 뺌, 설명 글·심사 메모·ASC 연령 등급(messagingAndChat 거짓)에서 뺌. 그래서 IARC 다시 답하기·데이터 보안 오디오·방침 음성 문단은 필요 없어짐 |
