@@ -523,8 +523,7 @@ func on_sale(sku: String) -> bool:
 		return not GameState.starter_bought and starter_days_left() > 0
 	var kind := Packages.kind_of(sku)
 	if kind != "":  # 지금 차례 회차 상품만 판다
-		return GameState.package_next_grade(kind) > 0 and Packages.step_of(sku) == \
-				GameState.package_buys(GameState.package_item(kind)) + 1
+		return GameState.package_next_grade(kind) > 0 and Packages.step_of(sku) == GameState.package_tier(kind)
 	return true
 
 

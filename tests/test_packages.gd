@@ -108,21 +108,26 @@ func _test_bm() -> void:
 	GameState.pkg_buys = {}
 	GameState.reset_all()
 	var gear := GameState.package_item(Packages.KIND_GEAR)
-	# 뽑기로 먼저 모은 장비: 카드 장수는 그대로 주고, 단계는 모은 카드에 따라 정해진다
+	# 뽑기로 먼저 모은 장비: 회차 목표까지 모자란 장수만 준다 (넘치는 카드 없음)
 	var lv3 := 0
 	for i in 3:
 		lv3 += Weapons.LV_COPIES[i]
 	GameState.weapon_copies = {gear: lv3}  # 51장 = 3단계 시작
-	_check(GameState.package_next_cards(Packages.KIND_GEAR) == 11 and GameState.package_next_grade(Packages.KIND_GEAR) == 3,
-			"pre-owned 51 cards: buy 1 = 11 cards, still grade 3")
-	# 상점 3단계 표 (2026-12-15): 회차마다 받는 장수·받은 뒤 단계·상태
+	# 회차 = 목표 단계 (2026-12-15 원더 "이미 소유하고 있으면 카드가 오버"): 51장이면 1·2회차는 이미 달성, 3회차 100장
+	_check(GameState.package_tier(Packages.KIND_GEAR) == 3 and GameState.package_next_cards(Packages.KIND_GEAR) == 100
+			and GameState.package_next_grade(Packages.KIND_GEAR) == 4, "pre-owned 51 cards: skip to buy 3 = 100 cards → grade 4")
 	var st: Array = GameState.package_steps(Packages.KIND_GEAR)
-	_check(st.size() == 3 and st[0].state == "now" and int(st[0].cards) == 11 and int(st[0].grade) == 3
-			and st[1].state == "next" and int(st[1].cards) == 40 and int(st[2].cards) == 49 and int(st[2].grade) == 4,
-			"steps: 51 owned -> 11, 40, 49 (capped) cards")
+	_check(st.size() == 3 and st[0].state == "have" and st[1].state == "have" and st[2].state == "now"
+			and int(st[2].cards) == 100 and int(st[2].grade) == 4, "steps: 51 owned -> have, have, now 100")
+	_check(Bm.on_sale(Packages.sku_of(Packages.KIND_GEAR, 3)) == Bm.iap_on()
+			and not Bm.on_sale(Packages.sku_of(Packages.KIND_GEAR, 1)), "bm: only the current tier sku is on sale")
+	GameState.weapon_copies = {gear: 20}  # 2단계 + 9장 → 2회차 31장만
+	st = GameState.package_steps(Packages.KIND_GEAR)
+	_check(st[0].state == "have" and st[1].state == "now" and int(st[1].cards) == 31 and int(st[1].grade) == 3
+			and st[2].state == "next" and int(st[2].cards) == 100, "steps: 20 owned -> have, now 31, next 100")
 	GameState.weapon_copies = {gear: 145}
 	st = GameState.package_steps(Packages.KIND_GEAR)
-	_check(int(st[0].cards) == 6 and st[1].state == "none" and st[2].state == "none", "steps: near max -> 6 then none")
+	_check(int(st[2].cards) == 6 and st[2].state == "now", "steps: near max -> 6 cards at buy 3")
 	_check(GameState.package_next_cards(Packages.KIND_GEAR) == 6 and GameState.package_next_grade(Packages.KIND_GEAR) == 4,
 			"near max: only the missing 6 cards")
 	_check(Bm.PRODUCTS.has(Packages.sku_of(Packages.KIND_CAT, 3)) and Bm.PRODUCTS.has(Packages.sku_of(Packages.KIND_GEAR, 3)),

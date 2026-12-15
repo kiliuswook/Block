@@ -302,6 +302,17 @@ func _run_all() -> void:
 				await get_tree().process_frame
 				var sh: Node = i._shop
 				sh._scroll.scroll_vertical = int((float(sh._sec_y.get(3, 0.0)) + k * (sh.PKG_BIG_H + 22.0)) * sh._k))
+	# 뽑기로 장비 카드를 20장 모아 둔 경우 — 1회차 이미 달성, 2회차 31장 (2026-12-15)
+	var wc_keep: Dictionary = GameState.weapon_copies.duplicate()
+	GameState.weapon_copies[GameState.package_item("gear")] = 20
+	await _shot(T, "shop_pkg_owned", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_SHOP, false)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var sh: Node = i._shop
+			sh._scroll.scroll_vertical = int(float(sh._sec_y.get(3, 0.0)) * sh._k))
+	GameState.weapon_copies = wc_keep
 	await _shot(T, "gacha", func(i: Node) -> void: i._open_gacha())
 	await _shot(T, "gacha_sel", func(i: Node) -> void:  # 2026-12-13: 둘째 열 = 장비 뽑기 (선택 뽑기 뺌)
 			i._open_gacha()

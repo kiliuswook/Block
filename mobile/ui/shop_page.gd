@@ -590,13 +590,16 @@ func _build_packages(y: float) -> float:
 ## '패키지 전용' 알약과 다음 기간 대상 표시는 2026-12-15 원더가 뺐다.
 func _build_package_big(r: Rect2, kind: String) -> void:
 	var id := GameState.package_item(kind)
-	var buys := GameState.package_buys(id)
-	var sku := Packages.sku_of(kind, buys + 1)  # 지금 차례 회차 상품 (회차마다 값이 다르다)
+	var sku := Packages.sku_of(kind, GameState.package_tier(kind))  # 지금 차례 회차 상품 (회차마다 값이 다르다)
 	var p: Dictionary = Bm.PRODUCTS[sku]
 	var cat := kind == Packages.KIND_CAT
 	var g: Array = GameState.package_grade(kind, id)
 	var to := GameState.package_next_grade(kind)
 	var steps: Array = GameState.package_steps(kind)
+	var reached := 0  # 끝난 회차 (산 것 + 이미 모은 카드로 닿은 것)
+	for st: Dictionary in steps:
+		if str(st.state) in ["done", "have"]:
+			reached += 1
 	var who := tr(str(GameState.get_cat(id).name)) if cat else tr(str(Weapons.NAME_KEY[id]))
 	var face := Color("c9b8ff") if cat else Color("9fdcf7")
 	var deep := Color("8b6fe0") if cat else Color("4fa6cf")
@@ -621,8 +624,8 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 				ci.draw_texture_rect(tex, Rect2(art.get_center() - Vector2(s2, s2) / 2.0, Vector2(s2, s2)), false)
 		var x := 204.0
 		var room := w - x - 20.0
-		# 오른쪽 위 구매 n/3 — 칸 셋
-		var label := tr("PKG_BUYS").format({"n": buys, "m": Packages.BUY_MAX})
+		# 오른쪽 위 진행 n/3 — 칸 셋 (산 회차 금색 · 이미 모은 카드로 닿은 회차 초록)
+		var label := tr("PKG_PROGRESS").format({"n": reached, "m": Packages.BUY_MAX})
 		var lw := UiKit.text_width(label, 20, true)
 		var pip := 22.0
 		var pgap := 8.0
@@ -631,7 +634,9 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 		UiKit.text(ci, label, Vector2(px, 48.0), 20, ink, true)
 		px += lw + 12.0
 		for i in Packages.BUY_MAX:
-			UiKit.round_rect(ci, Rect2(px, 30.0, pip, pip), UiKit.GOLD if i < buys else Color(1, 1, 1, 0.75), 6)
+			var ps := str(steps[i].state)
+			UiKit.round_rect(ci, Rect2(px, 30.0, pip, pip), UiKit.GOLD if ps == "done" \
+					else (UiKit.GREEN_DEEP if ps == "have" else Color(1, 1, 1, 0.75)), 6)
 			px += pip + pgap
 		UiKit.text(ci, tr(str(p.name)), Vector2(x, 78.0), 40, ink, true, 0, w - x - pw - 40.0)
 		UiKit.text(ci, who, Vector2(x, 136.0), 34, UiKit.TEXT, true, 0, room)
@@ -649,34 +654,36 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 			if state == "now":
 				UiKit.round_rect(ci, Rect2(box.position.x + 6.0, ry + 6.0, box.size.x - 12.0, rh - 12.0),
 						Color(UiKit.YELLOW, 0.45), 14)
-			var dim := state == "done" or state == "none"
+			var dim := state == "done" or state == "have"
 			var tc := Color(UiKit.TEXT, 0.45) if dim else UiKit.TEXT
 			# 회차
 			UiKit.text(ci, tr("PKG_STEP").format({"n": int(st.n)}), Vector2(box.position.x + 22.0, mid + 9.0), 24,
 					ink if not dim else tc, true, 0, 110.0)
 			# 카드 장수 → 단계
-			var cards := tr("PKG_STEP_NONE")
-			if state != "none":
-				cards = tr("PKG_CARDS").format({"n": int(st.cards)})
-				if int(st.grade) > 0:
-					cards = tr("PKG_CARDS_UP").format({"n": int(st.cards), "g": int(st.grade)})
+			var cards := tr("PKG_CARDS_UP").format({"n": int(st.cards), "g": int(st.grade)})
+			if state == "have":  # 뽑기 등으로 이미 그 단계 카드를 모았다 — 살 필요 없음
+				cards = tr("PKG_STEP_OWNED").format({"g": int(st.grade)})
 			# 회차 상품 — 값·덤이 회차마다 다르다 (2026-12-15 계단식)
 			var sp: Dictionary = Bm.PRODUCTS[Packages.sku_of(kind, int(st.n))]
 			var bonus := tr("PKG_BONUS_CANS").format({"n": int(sp.cans)}) if int(sp.cans) > 0 \
 					else tr("PKG_BONUS_GOLD").format({"n": UiKit.commas(int(sp.get("gold", 0)))})
-			UiKit.text(ci, cards, Vector2(box.position.x + 140.0, mid - 1.0), 26, tc, true, 0, 300.0)
-			UiKit.text(ci, bonus, Vector2(box.position.x + 140.0, mid + 26.0), 18,
-					Color(UiKit.TEXT, 0.35) if dim else UiKit.MUTED, true, 0, 300.0)
-			# 값
-			UiKit.text(ci, Bm.price_text(Packages.sku_of(kind, int(st.n))), Vector2(box.position.x + 560.0, mid + 10.0),
-					27, tc, true, 2, 130.0)
+			if state == "have":  # 살 필요 없는 회차 — 값·덤 없이 한 줄 (값 칸까지 쓴다)
+				UiKit.text(ci, cards, Vector2(box.position.x + 140.0, mid + 9.0), 24, tc, true, 0, 420.0)
+			else:
+				UiKit.text(ci, cards, Vector2(box.position.x + 140.0, mid - 1.0), 26, tc, true, 0, 300.0)
+				UiKit.text(ci, bonus, Vector2(box.position.x + 140.0, mid + 26.0), 18,
+						Color(UiKit.TEXT, 0.35) if dim else UiKit.MUTED, true, 0, 300.0)
+				# 값
+				UiKit.text(ci, Bm.price_text(Packages.sku_of(kind, int(st.n))),
+						Vector2(box.position.x + 560.0, mid + 10.0), 27, tc, true, 2, 130.0)
 			# 상태
 			var tag := {"done": "PKG_STEP_DONE", "now": "PKG_STEP_NOW", "next": "PKG_STEP_NEXT",
-					"none": "PKG_STEP_SKIP"}[state] as String
+					"have": "PKG_STEP_HAVE"}[state] as String
 			var tag_t := tr(tag)
 			var tfs := UiKit.fit_size(UiKit.font_bold(), tag_t, 120.0, 19)
 			var tw := UiKit.text_width(tag_t, tfs, true) + 24.0
-			var bg := UiKit.GREEN_DEEP if state == "done" else (UiKit.RED if state == "now" else Color("b9c2cc"))
+			var bg := UiKit.GOLD_DEEP if state == "done" else (UiKit.GREEN_DEEP if state == "have"
+					else (UiKit.RED if state == "now" else Color("b9c2cc")))
 			UiKit.pill(ci, tag_t, Vector2(box.end.x - 16.0 - tw, mid - 18.0), 36.0, tfs, UiKit.WHITE, bg, true, 12.0)
 		)
 	var at := Rect2(r.position + Vector2(24.0, h - 24.0 - 72.0 - 8.0 + 6.0), Vector2(w - 48.0, 72.0))

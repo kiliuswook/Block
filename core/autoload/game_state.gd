@@ -1026,17 +1026,28 @@ func _package_grade_at(kind: String, count: int) -> int:
 	return grade
 
 
-## 지금 사면 받는 카드 장수 (최대 단계를 넘는 몫은 빼고). 더 살 수 없으면 -1.
+## 패키지 회차 = 목표 단계 (2026-12-15 원더 "장비는 뽑기에서도 획득이 가능해서, 이미 소유하고 있으면 3단계까지
+## 구매하면 카드 갯수가 오버되어 문제"): n회차는 카드 합계를 Packages.cards_total(n)(11·51·151장 = 2·3·4단계)까지
+## 채운다. 이미 모은 카드로 닿은 회차는 건너뛰고(사지 않아도 달성), 지금 회차는 모자란 장수만 준다 —
+## 최대 단계를 넘는 카드도, 다음 단계로 넘쳐 버려지는 값도 없다.
+## 지금 차례 회차 (1~3). 최대 단계 카드를 다 모았으면 BUY_MAX + 1.
+func package_tier(kind: String) -> int:
+	var have := int(package_cards(kind, package_item(kind))[0])
+	for n in range(1, _PKG.BUY_MAX + 1):
+		if have < _PKG.cards_total(n):
+			return n
+	return _PKG.BUY_MAX + 1
+
+
+## 지금 사면 받는 카드 장수 (지금 회차 목표까지 모자란 수). 더 살 수 없으면 -1.
 func package_next_cards(kind: String) -> int:
-	var id := package_item(kind)
-	var c := package_cards(kind, id)
-	var n := package_buys(id)
-	if n >= _PKG.BUY_MAX or int(c[0]) >= int(c[1]):
+	var n := package_tier(kind)
+	if n > _PKG.BUY_MAX:
 		return -1
-	return mini(_PKG.cards_at(n + 1), int(c[1]) - int(c[0]))
+	return _PKG.cards_total(n) - int(package_cards(kind, package_item(kind))[0])
 
 
-## 지금 사면 카드를 받은 뒤의 단계 (더 살 수 없으면 -1). 이미 모은 카드에 따라 달라진다.
+## 지금 사면 카드를 받은 뒤의 단계 (더 살 수 없으면 -1) — 늘 지금 회차의 목표 단계(n + 1).
 func package_next_grade(kind: String) -> int:
 	var give := package_next_cards(kind)
 	if give < 0:
@@ -1045,32 +1056,28 @@ func package_next_grade(kind: String) -> int:
 
 
 ## 상점 패키지 카드의 3단계 표 (2026-12-15 원더 "구매 3단계마다 몇 장씩 얼마에 판매되는지 정확히").
-## 회차마다 {"n": 1~3, "cards": 그 회차에 받는 장수, "grade": 받은 뒤 단계(산 회차는 -1), "state"}.
-## state: "done"(이미 산 회차 — 장수는 표 값) · "now"(지금 사면 이 회차) · "next"(그 뒤 회차) ·
-## "none"(이미 모은 카드로 최대에 닿아 살 수 없는 회차, cards 0). 장수는 이미 모은 카드만큼 줄어든다.
+## 회차마다 {"n": 1~3, "cards": 그 회차에 받는 장수, "grade": 그 회차의 목표 단계(n + 1), "state"}.
+## state: "done"(산 회차) · "have"(이미 모은 카드로 닿아 살 필요 없는 회차) · "now"(지금 사면 이 회차 —
+## 장수는 목표까지 모자란 수) · "next"(그 뒤 회차 — 장수는 표 값 40·100).
 func package_steps(kind: String) -> Array:
 	var id := package_item(kind)
-	var c := package_cards(kind, id)
-	var have := int(c[0])
-	var top := int(c[1])
+	var have := int(package_cards(kind, id)[0])
 	var bought := package_buys(id)
+	var tier := package_tier(kind)
 	var out: Array = []
-	for i in _PKG.BUY_MAX:
-		var n := i + 1
-		if n <= bought:
-			out.append({"n": n, "cards": _PKG.cards_at(n), "grade": -1, "state": "done"})
-			continue
-		var give := mini(_PKG.cards_at(n), top - have)
-		if give <= 0:
-			out.append({"n": n, "cards": 0, "grade": -1, "state": "none"})
-			continue
-		have += give
-		out.append({"n": n, "cards": give, "grade": _package_grade_at(kind, have),
-				"state": "now" if n == bought + 1 else "next"})
+	for n in range(1, _PKG.BUY_MAX + 1):
+		var st := "next"
+		var give := _PKG.cards_at(n)
+		if n < tier:
+			st = "done" if n <= bought else "have"
+		elif n == tier:
+			st = "now"
+			give = _PKG.cards_total(n) - have
+		out.append({"n": n, "cards": give, "grade": n + 1, "state": st})
 	return out
 
 
-## 결제가 확정된 패키지 하나를 준다 — 이번 주 대상 카드를 1번째 11장 · 2번째 40장 · 3번째 100장.
+## 결제가 확정된 패키지 하나를 준다 — 지금 회차 목표(11·51·151장)까지 모자란 카드. 산 기록은 가장 높이 산 회차.
 ## 반환 {"id", "cards", "grade", "fresh"} (줄 것이 없으면 빈 사전 — 그래도 덤 재화는 Bm 이 준다).
 func grant_package(kind: String) -> Dictionary:
 	var id := package_item(kind)
@@ -1078,7 +1085,7 @@ func grant_package(kind: String) -> Dictionary:
 	if give < 0:
 		return {}
 	var fresh := int(package_grade(kind, id)[0]) == 0
-	pkg_buys[id] = package_buys(id) + 1
+	pkg_buys[id] = maxi(package_buys(id), package_tier(kind))
 	if kind == _PKG.KIND_CAT:
 		_pin_level(id)
 		copies[id] = maxi(0, int(copies.get(id, 0))) + give
