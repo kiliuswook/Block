@@ -180,7 +180,7 @@ func _apply_state(i: int) -> void:
 	b.loose.clear()
 	for j in range(_lo_at[i], _lo_at[i + 1], 7):
 		var lo: PackedInt32Array = data["lo"]
-		b.loose.append({"t": EscapeBoard.rec_piece(lo[j]), "r": lo[j + 1],
+		b.loose.append({"t": EscapeBoard.rec_piece(lo[j]), "r": lo[j + 1] & 3, "x": lo[j + 1] >> 4,
 				"p": Vector2i(lo[j + 2], lo[j + 3]), "s": lo[j + 4] as EscapeBoard.PieceState,
 				"ft": 0.0, "lt": float(lo[j + 6]) / 1000.0, "o": lo[j + 5], "f0": lo[j + 3]})
 	# 냥이

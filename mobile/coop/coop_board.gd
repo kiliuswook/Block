@@ -924,7 +924,7 @@ func _loose_blocked(i: int, dir: Vector2i) -> bool:
 	if ride.is_empty():
 		return false
 	var e: Dictionary = loose[i]
-	for c: Vector2i in _cells(e.t, e.r, e.p + dir):
+	for c: Vector2i in _loose_cells_at(e, e.p + dir):
 		if _ride_index(c) >= 0:
 			return true
 	return false
@@ -983,9 +983,10 @@ func ai_weapon_fire(c: Player, side: int) -> bool:
 ## 맨손이어도 남이 쏜 발사체는 닿아야 한다 — 판의 무기 걸음(escape_board._weapon_step)은 내 무기가 없으면
 ## 통째로 쉬어서, 내가 맨손인 판에서는 AI·동료가 쏜 타격이 영영 안 닿았다.
 func _weapon_step(delta: float) -> void:
-	if weapon_id != "" or weapon_hits.is_empty():
+	if weapon_id != "" or (weapon_hits.is_empty() and weapon_shots.is_empty()):
 		super(delta)
 		return
+	_weapon_shots_step(delta)  # AI·동료가 쏜 빔의 남은 발
 	var due: Array = []
 	for h: Array in weapon_hits:
 		h[0] = float(h[0]) - delta

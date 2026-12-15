@@ -381,7 +381,7 @@ func _stream() -> void:
 	for e: Dictionary in b.loose:
 		var p: Vector2i = e.p
 		lo.append([str(e.t), int(e.r), p.x, p.y, int(e.s), int(e.get("o", -1)), int(float(e.get("lt", 0.0)) * 1000.0),
-				1 if e.get("k", false) else 0])
+				1 if e.get("k", false) else 0, int(e.get("x", 0))])  # 9번째 = 장비에 부서진 칸 (2026-12-15)
 	var g: Array = []
 	for e: Dictionary in b.rec_events:
 		g.append({"a": e.get("a", PackedInt32Array()), "d": e.get("d", PackedInt32Array())})
@@ -557,7 +557,8 @@ func _apply_st(e: Dictionary) -> void:
 	for l: Array in e.get("lo", []):
 		b.loose.append({"t": str(l[0]), "r": int(l[1]), "p": Vector2i(int(l[2]), int(l[3])),
 				"s": int(l[4]) as EscapeBoard.PieceState, "ft": 0.0, "lt": float(l[6]) / 1000.0,
-				"o": int(l[5]), "f0": int(l[3]), "k": l.size() > 7 and int(l[7]) != 0})
+				"o": int(l[5]), "f0": int(l[3]), "k": l.size() > 7 and int(l[7]) != 0,
+				"x": int(l[8]) if l.size() > 8 else 0})
 	for fx: Array in e.get("fx", []):
 		_fire(fx)
 	var rv: Array = e.get("rv", [])

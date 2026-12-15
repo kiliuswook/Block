@@ -75,8 +75,8 @@ const NADE_G := 1800.0  # 수류탄 중력 (px/s²)
 const NADE_MAX_T := 1.4  # 이만큼 날아도 안 닿으면 그 자리에서 터진다 (초)
 ## 근접 부채꼴 가운데 = 바라보는 쪽에서 이만큼 위 (도). 넓어질수록 머리 위까지 덮는다.
 const PAW_TILT := 30.0
-## 직선 연사 간격 (초) — 한 발씩 잇달아 나가는 것이 보이게.
-const SHOT_GAP := 0.07
+## 빔 연사 간격 (초) — 한 발씩 끊어 나가는 것이 보이게 (2026-12-15 원더 "연속이 아닌 짧은 텀", 0.07 → 0.18 제안값).
+const SHOT_GAP := 0.18
 
 ## 이름·설명 번역 키, 그림 (shared/assets/ui/)
 const NAME_KEY := {"claw": "WPN_CLAW", "yarn": "WPN_YARN", "paw": "WPN_PAW",

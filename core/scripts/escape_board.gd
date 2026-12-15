@@ -163,7 +163,8 @@ var weapon_id := ""  # 이 판에 들고 나온 무기 ("" = 맨손 — 버튼�
 var held_weapon := ""  # 냥이가 들고 있는 그림 — 판은 weapon_id, 리플레이는 기록 규칙의 무기
 var weapon_lv := 0
 var weapon_cd := 0.0  # 남은 쿨타임 (초). 판 시작 = 바로 쓸 수 있다
-var weapon_hits: Array = []  # 발사체가 닿을 차례를 기다리는 타격 [남은 초, 칸(Vector2i) 또는 떨어지는 블록(Dictionary)]
+var weapon_hits: Array = []  # 발사체가 닿을 차례를 기다리는 타격 [남은 초, 칸(Vector2i) 또는 떨어지는 블록 한 칸({"lp": 블록, "i": 모양 칸 번호})]
+var weapon_shots: Array = []  # 빔 연사: 아직 안 나간 발 [남은 초, 사거리(px), 쏜 냥이] (2026-12-15)
 var wfx: Array = []  # [무기 번호, 시작점, 끝점, 경과] — 발사체·타격 그림 (REC_FX_ARRAYS 로 리플레이에도 남는다)
 var weapon_breaks := 0  # 이 판에 무기로 부순 칸 수 (시험·기록용)
 var weapon_uses := 0  # 이 판에 쓴 횟수
@@ -529,6 +530,7 @@ func revive() -> bool:
 		_impact(gone, Color.WHITE, 0.6)
 	loose.clear()
 	weapon_hits.clear()
+	weapon_shots.clear()
 	bomb_drops.clear()  # 떨어지던 폭탄도 치운다 — 다시 시작하자마자 맞지 않게
 	bomb_t = maxf(bomb_t, BOMB_FIRST_DELAY)
 	_bomb_rec()
@@ -598,6 +600,7 @@ func start_game() -> void:
 	held_weapon = weapon_id
 	weapon_cd = 0.0
 	weapon_hits.clear()
+	weapon_shots.clear()
 	wfx.clear()
 	weapon_breaks = 0
 	weapon_uses = 0
@@ -1537,7 +1540,21 @@ func _await_landing(delta: float = 0.0) -> void:
 
 
 func _loose_cells(e: Dictionary) -> Array:
-	return _cells(e.t, e.r, e.p)
+	return _loose_cells_at(e, e.p)
+
+
+## 떨어지는 블록이 pos 에 있을 때 남은 칸 — 장비에 맞아 부서진 칸("x", 모양 칸 번호 비트)은 뺀다
+## (2026-12-15 원더 "각각의 발사체가 블록 1×1 영역을 파괴, 블록 전체가 아닌 한 칸").
+func _loose_cells_at(e: Dictionary, pos: Vector2i) -> Array:
+	var all := _cells(e.t, e.r, pos)
+	var gone := int(e.get("x", 0))
+	if gone == 0:
+		return all
+	var out: Array = []
+	for i in all.size():
+		if gone & (1 << i) == 0:
+			out.append(all[i])
+	return out
 
 
 ## Any of the given cells occupied by a loose piece (other than #exclude)?
@@ -1555,7 +1572,7 @@ func _cells_hit_loose(cells: Array, exclude: int) -> bool:
 ## loose piece. dir (0,1) = falling, (±1,0) = shove.
 func _loose_blocked(i: int, dir: Vector2i) -> bool:
 	var e: Dictionary = loose[i]
-	var moved: Array = _cells(e.t, e.r, e.p + dir)
+	var moved: Array = _loose_cells_at(e, e.p + dir)
 	for c: Vector2i in moved:
 		if c.x < 0 or c.x >= COLS or c.y >= rows or grid.has(c):
 			return true
@@ -1595,7 +1612,7 @@ func _step_loose(delta: float) -> void:
 				# 턴 규칙은 밀 수단(대시)이 없어 닿는 즉시 박는다 — 냥이 차례가 곧바로 끝난다.
 				if e.lt >= (0.0 if turn else LOCK_GRACE):
 					loose.remove_at(i)
-					_merge_piece(e.t, e.r, e.p, int(e.get("o", -1)), bool(e.get("k", false)))
+					_merge_piece(e.t, e.r, e.p, int(e.get("o", -1)), bool(e.get("k", false)), int(e.get("x", 0)))
 					if not playing:
 						return
 					continue
@@ -1912,10 +1929,12 @@ func _lock_piece() -> void:
 ## Serves both the active piece and detached (loose) endless pieces. Returns
 ## false when the game ended — or a rescue already spawned the next piece —
 ## and the caller must not spawn another.
-func _merge_piece(t: String, r: int, pos: Vector2i, ore_idx := -1, spike := false) -> bool:
+func _merge_piece(t: String, r: int, pos: Vector2i, ore_idx := -1, spike := false, gone := 0) -> bool:
 	var overflow := false
 	var cells := _cells(t, r, pos)
 	for i in cells.size():
+		if gone & (1 << i) != 0:
+			continue  # 장비에 맞아 부서진 칸
 		var c: Vector2i = cells[i]
 		grid[c] = HAZARDS.SPIKE if spike else t  # 가시 블록은 앉으면 네 칸 모두 가시 칸 (hazards.gd 가 시간을 잰다)
 		cracked.erase(c)
@@ -2882,7 +2901,7 @@ func _rec_frame() -> void:
 	rec_ln.append(mini(loose.size(), 255))
 	for i in mini(loose.size(), 255):
 		var e: Dictionary = loose[i]
-		rec_lo.append_array(PackedInt32Array([rec_type(e.t), e.r, (e.p as Vector2i).x,
+		rec_lo.append_array(PackedInt32Array([rec_type(e.t), int(e.r) | (int(e.get("x", 0)) << 4), (e.p as Vector2i).x,
 				(e.p as Vector2i).y, int(e.s), int(e.get("o", -1)), _ms(float(e.get("lt", 0.0)))]))
 	if rec_frames.size() >= REC_MAX_FRAMES * REC_STRIDE:
 		_rec_on = false  # marathon runs: stop recording, keep what we have
@@ -4232,9 +4251,12 @@ func _draw_loose() -> void:
 		if e.s == PieceState.LANDED:
 			pulse = 0.5 + 0.5 * sin(e.lt * 16.0)
 			color = color.lightened(0.18 + 0.18 * pulse)
-		var cells := _loose_cells(e)
+		var cells := _cells(e.t, e.r, e.p)
 		var oi := int(e.get("o", -1))
+		var gone := int(e.get("x", 0))
 		for i in cells.size():
+			if gone & (1 << i) != 0:
+				continue  # 장비에 맞아 부서진 칸
 			var c: Vector2i = cells[i]
 			_draw_cell(c, color)
 			if i == oi:
@@ -4742,6 +4764,8 @@ func _weapon_step(delta: float) -> void:
 			if weapon_chain_t <= 0.0:
 				weapon_chain = 0
 				weapon_cd = Weapons.COOLDOWN  # 이어 쓰지 않았다 — 이제 쿨타임
+	if not _weapon_frozen():
+		_weapon_shots_step(delta)
 	if not weapon_hits.is_empty():
 		var due: Array = []
 		for h: Array in weapon_hits:
@@ -4771,7 +4795,6 @@ func weapon_fire(side := 0) -> bool:
 	match weapon_id:
 		"claw":
 			_weapon_burst(o, Weapons.stat("claw", "shots", lv), Weapons.stat("claw", "range", lv) * CELL)
-			Sfx.play("dash", 1.35)
 			shake(3.0)
 		"yarn":
 			var n := maxi(Weapons.stat("yarn", "rays", lv), 1)
@@ -4838,6 +4861,14 @@ func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
 	var seen := {}
 	var movers := _weapon_movers()
 	var stop := reach + Player.SIZE * 0.45
+	# 앞 발이 이미 노리고 날아가는 칸은 건너뛴다 — 연사의 다음 발은 그다음 칸을 맞힌다 (2026-12-15)
+	var held_cells := {}
+	var held_loose: Array = []
+	for w: Array in weapon_hits:
+		if w[1] is Vector2i:
+			held_cells[w[1]] = true
+		elif w[1] is Dictionary and (w[1] as Dictionary).has("lp"):
+			held_loose.append(w[1])
 	while d <= reach + Player.SIZE * 0.45:
 		var p := o + dir * d
 		if p.x < 0.0 or p.x >= COLS * CELL or p.y >= rows * CELL:
@@ -4850,15 +4881,17 @@ func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
 			if anchor.has(c):
 				stop = d
 				break  # 암반은 막는다
-			target = c
-		elif not grid.has(c):
+			if not held_cells.has(c):
+				target = c
+		elif not grid.has(c) and not seen.has(c):
 			for e: Dictionary in loose:
-				if seen.has(e):
+				var k := _loose_index_at(e, c)
+				if k < 0:
 					continue
-				if c in _loose_cells(e):
-					seen[e] = true
-					target = e
-					break
+				seen[c] = true
+				if not held_loose.any(func(h: Dictionary) -> bool: return is_same(h.lp, e) and int(h.i) == k):
+					target = {"lp": e, "i": k}  # 떨어지는 블록은 맞은 한 칸만 (2026-12-15)
+				break
 			if target == null:
 				for i in range(movers.size() - 1, -1, -1):
 					if (movers[i][0] as Rect2).has_point(p):
@@ -4883,19 +4916,57 @@ func _weapon_ray(o: Vector2, dir: Vector2, reach: float, pierce: int, code: int)
 	wfx.append([code, o + dir * Player.SIZE * 0.45, o + dir * float(tr[1]), 0.0])
 
 
-## 직선(총기): 냥이 위로 shots 발을 잇달아 쏜다. 한 발에 블록 1칸 — 다음 발은 그다음 칸을 맞힌다.
+## 직선(총기): 냥이 위로 shots 발을 SHOT_GAP 텀을 두고 한 발씩 쏜다 (2026-12-15 원더 "단계별 발 수대로,
+## 연속이 아닌 짧은 텀을 두고 연사"). 첫 발은 지금, 나머지는 weapon_shots 에 줄을 서 그때 냥이 자리에서 나간다.
+## 한 발에 블록 1칸 — 앞 발이 노리는 칸은 건너뛰어 다음 발은 그다음 칸을 맞힌다.
 func _weapon_burst(o: Vector2, shots: int, reach: float) -> void:
+	_weapon_shot(o, reach)
+	for k in range(1, shots):
+		weapon_shots.append([float(k) * Weapons.SHOT_GAP, reach, player])
+
+
+## 빔 한 발 — 위로 곧게, 블록 1칸.
+func _weapon_shot(o: Vector2, reach: float) -> void:
 	var up := Vector2(0.0, -1.0)
-	var tr: Array = _weapon_trace(o, up, reach, shots)
+	var tr: Array = _weapon_trace(o, up, reach, 1)
 	var hits: Array = tr[0]
-	var start := o + up * Player.SIZE * 0.45
-	for k in shots:
-		var delay := float(k) * Weapons.SHOT_GAP
-		var d := float(tr[1])
-		if k < hits.size():
-			d = float(hits[k][0])
-			weapon_hits.append([delay + d / Weapons.SHOT_SPEED, hits[k][1]])
-		wfx.append([0, start, o + up * d, -delay])  # 경과가 음수인 동안은 아직 안 나갔다
+	var d := float(tr[1])
+	if not hits.is_empty():
+		d = float(hits[0][0])
+		weapon_hits.append([d / Weapons.SHOT_SPEED, hits[0][1]])
+	wfx.append([0, o + up * Player.SIZE * 0.45, o + up * d, 0.0])
+	Sfx.play("dash", 1.35 + randf() * 0.1)
+
+
+## 줄 선 빔 발을 때가 되면 쏜 냥이 자리에서 쏜다 (쓰러졌거나 판이 끝났으면 버린다).
+func _weapon_shots_step(delta: float) -> void:
+	if weapon_shots.is_empty():
+		return
+	var due: Array = []
+	for s: Array in weapon_shots:
+		s[0] = float(s[0]) - delta
+		if float(s[0]) <= 0.0:
+			due.append(s)
+	for s: Array in due:
+		weapon_shots.erase(s)
+		var cat: Player = s[2]
+		if not is_instance_valid(cat) or not cat.alive or not playing:
+			continue
+		var keep := player
+		player = cat
+		_weapon_shot(cat.position, float(s[1]))
+		player = keep
+		shake(2.0)
+
+
+## 떨어지는 블록 e 에서 칸 c 를 차지한 모양 칸 번호 (없으면 -1, 부서진 칸 제외).
+func _loose_index_at(e: Dictionary, c: Vector2i) -> int:
+	var all := _cells(e.t, e.r, e.p)
+	var gone := int(e.get("x", 0))
+	for i in all.size():
+		if all[i] == c and gone & (1 << i) == 0:
+			return i
+	return -1
 
 
 ## 근접: 바라보는 쪽에서 PAW_TILT 위를 가운데로 한 짧은 부채꼴 안을 모두.
@@ -4918,8 +4989,7 @@ func _weapon_paw(o: Vector2, f: float, lv: int) -> void:
 	for e: Dictionary in loose:
 		for c: Vector2i in _loose_cells(e):
 			if hit_at.call(_cell_rect(c).get_center()):
-				weapon_hits.append([PAW_WINDUP, e])
-				break
+				weapon_hits.append([PAW_WINDUP, {"lp": e, "i": _loose_index_at(e, c)}])  # 맞은 칸만
 	wfx.append([2, o, Vector2(f * r, rad_to_deg(arc)), 0.0])  # 끝점 자리에 [방향 × 반지름, 각도(도)]
 
 
@@ -5079,8 +5149,7 @@ func _nade_boom(c: Vector2i, lv: int) -> void:
 	for e: Dictionary in loose.duplicate():
 		for q: Vector2i in _loose_cells(e):
 			if area.has(q):
-				_weapon_land(e)
-				break
+				_weapon_land({"lp": e, "i": _loose_index_at(e, q)})  # 범위 안 칸만
 	var center := _cell_rect(c).get_center()
 	booms.append([center, 0.0])
 	if n >= 5 and rnd != 2:
@@ -5132,19 +5201,29 @@ func _weapon_land(target: Variant) -> void:
 				return
 		if str(grid.get(c, "")) == BOMB:
 			_weapon_land(c)  # 발사체가 날아가는 사이 앉았다
-	elif target is Dictionary:
+	elif target is Dictionary and (target as Dictionary).has("lp"):
+		# 떨어지는 블록은 맞은 한 칸만 부서진다 (2026-12-15 원더) — 남은 칸은 그대로 떨어진다
+		var k := int(target.i)
 		for i in loose.size():
-			if is_same(loose[i], target):
+			if is_same(loose[i], target.lp):
 				var e: Dictionary = loose[i]
+				var gone := int(e.get("x", 0))
+				if k < 0 or gone & (1 << k) != 0:
+					return
+				var c: Vector2i = _cells(e.t, e.r, e.p)[k]
 				var col: Color = Board.COLORS.get(e.t, Color.WHITE)
-				for c: Vector2i in _loose_cells(e):
-					_spawn_shards(_cell_rect(c).get_center(), col, 3, 1.3)
-					break_fx.append([c, 0.0])
-				loose.remove_at(i)
-				_add_score(BREAK_SCORE * 4)
-				weapon_breaks += 4
-				shake(4.0)
-				Sfx.play("break", 0.85)
+				_spawn_shards(_cell_rect(c).get_center(), col, 3, 1.3)
+				break_fx.append([c, 0.0])
+				if int(e.get("o", -1)) == k:
+					_bank_ore(c, ORE_VALUE)
+					e.o = -1
+				gone |= 1 << k
+				e.x = gone
+				if _loose_cells(e).is_empty():
+					loose.remove_at(i)
+				_add_score(BREAK_SCORE)
+				weapon_breaks += 1
+				Sfx.play("break", 1.0 + randf() * 0.2)
 				break
 
 

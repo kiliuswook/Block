@@ -79,8 +79,12 @@ func check_place(id: String, grid: Dictionary, e: Dictionary) -> bool:
 		_reject(id, "bad piece")
 		return false
 	var after := grid.duplicate()
-	for o: Vector2i in Board.SHAPES[Board.PIECES[t]][r]:
-		var cell := at + o
+	var gone := int(e.get("g", 0))  # 장비에 부서져 빠진 모양 칸 (2026-12-15) — 그 칸은 놓이지 않는다
+	var shape: Array = Board.SHAPES[Board.PIECES[t]][r]
+	for k in shape.size():
+		if gone & (1 << k) != 0:
+			continue
+		var cell: Vector2i = at + (shape[k] as Vector2i)
 		if cell.x < 0 or cell.x >= COLS or cell.y >= FLOOR:
 			_reject(id, "piece %d outside" % i)
 			return false

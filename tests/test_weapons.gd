@@ -163,7 +163,12 @@ func _test_board(mode: int) -> void:
 	_cat_at(Vector2i(4, r), 1)
 	_stack(4, [r - 2, r - 3, r - 4, r - 5])
 	board.weapon_fire()
-	_check(board.wfx.size() == 3, tag + ": claw Lv3 = 3 shots")
+	# 2026-12-15: 한 발씩 SHOT_GAP 텀을 두고 — 처음엔 1발만, 텀마다 1발씩 늘어 3발
+	_check(board.wfx.size() == 1 and board.weapon_shots.size() == 2, tag + ": claw Lv3 fires 1 now, 2 queued")
+	_run(Weapons.SHOT_GAP + 0.02)
+	_check(board.wfx.size() == 2, tag + ": claw 2nd shot after gap")
+	_run(Weapons.SHOT_GAP)
+	_check(board.weapon_shots.is_empty(), tag + ": claw Lv3 = 3 shots (all left)")
 	_run(0.8)
 	_check(board.weapon_breaks == 3 and board.grid.has(Vector2i(4, r - 5)), tag + ": claw Lv3 digs 3 cells up")
 	# 암반은 막는다
@@ -211,7 +216,7 @@ func _test_board(mode: int) -> void:
 	board.weapon_fire()
 	_run(0.2)
 	_check(board.weapon_breaks == 2, tag + ": paw Lv4 reaches farther and wider (%d)" % board.weapon_breaks)
-	# 떨어지는 블록은 통째로
+	# 떨어지는 블록은 맞은 한 칸만 (2026-12-15 원더 "블록 전체가 아닌 한 칸")
 	_new_board(mode, "claw", 1)
 	board.loose.append({"t": "O", "r": 0, "p": Vector2i(4, r - 5), "s": 0, "ft": 0.0, "lt": 0.0, "o": -1, "f0": 0.0})
 	var cells: Array = board._loose_cells(board.loose[0])
@@ -219,7 +224,12 @@ func _test_board(mode: int) -> void:
 	_cat_at(Vector2i(cx, r), 1)
 	board.weapon_fire()
 	_run(0.5)
-	_check(board.loose.is_empty(), tag + ": falling piece shatters whole")
+	_check(board.loose.size() == 1 and board._loose_cells(board.loose[0]).size() == 3 and board.weapon_breaks == 1,
+			tag + ": falling piece loses 1 cell")
+	_run(Weapons.COOLDOWN)
+	board.weapon_fire()
+	_run(0.5)
+	_check(board.loose.size() == 1 and board._loose_cells(board.loose[0]).size() == 2, tag + ": next shot takes the next cell")
 	# 기록: 규칙에 무기가 남는다
 	var rules: Dictionary = board.rec_export().get("rules", {})
 	_check(bool(rules.get("weapons", false)) and str(rules.get("weapon", "")) == "claw", tag + ": replay rules carry weapon")
@@ -394,7 +404,8 @@ func _test_all_blocks(mode: int, tag: String, r: int) -> void:
 	_cat_at(Vector2i((board._loose_cells(board.loose[0])[0] as Vector2i).x, r), 1)
 	board.weapon_fire()
 	_run(0.5)
-	_check(board.loose.is_empty(), tag + ": falling spike piece breaks")
+	_check(board.loose.size() == 1 and board._loose_cells(board.loose[0]).size() == 3 and board.weapon_breaks == 1,
+			tag + ": falling spike piece loses 1 cell")
 
 
 func _test_keys() -> void:

@@ -117,13 +117,13 @@ func _spawn_piece() -> void:
 	piece_ore = -1
 
 
-func _merge_piece(t: String, r: int, pos: Vector2i, _ore_idx := -1, spike := false) -> bool:
+func _merge_piece(t: String, r: int, pos: Vector2i, _ore_idx := -1, spike := false, gone := 0) -> bool:
 	var before := total_lines
 	_cleared_now = 0
-	var ok := super(t, r, pos, -1, spike)
+	var ok := super(t, r, pos, -1, spike, gone)
 	placed += 1
 	stream.emit({"k": "place", "n": placed, "i": piece_no, "t": Feed.type_index(t), "r": r, "x": pos.x, "y": pos.y,
-			"c": total_lines - before})
+			"c": total_lines - before, "g": gone})  # g = 장비에 부서져 빠진 모양 칸 비트 (2026-12-15)
 	_send_grid()
 	# 공격(atk)은 블록 놓음(place) 뒤에 — 받는 쪽 검사기는 맞은 놓음이 쌓은 줄 안에서만 공격을 받는다.
 	if _cleared_now > 0 and on_clear.is_valid():
@@ -352,7 +352,7 @@ func _loose_blocked(i: int, dir: Vector2i) -> bool:
 	if ride.is_empty():
 		return false
 	var e: Dictionary = loose[i]
-	for c: Vector2i in _cells(e.t, e.r, e.p + dir):
+	for c: Vector2i in _loose_cells_at(e, e.p + dir):
 		if _ride_index(c) >= 0:
 			return true
 	return false
