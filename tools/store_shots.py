@@ -1,6 +1,6 @@
 # 플레이 스토어 휴대전화 스크린샷(1080x1920)과 그래픽 이미지(1024x500)를 만든다.
-# 입력: tests/mobile_shots.tscn 이 찍은 <shots>/<화면>@1080x1920.png
-# 사용: python tools/store_shots.py <shots 폴더> <출력 폴더>
+# 입력: .tmp_shots 아래 캡처(SHOTS 표)
+# 사용: python tools/store_shots.py .tmp_shots <출력 폴더>
 import os, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -12,14 +12,18 @@ INK = (44, 27, 23)
 BROWN = (110, 62, 30)
 W, H = 1080, 1920
 
-# (화면, 위 줄, 아래 줄) — 순서가 스토어 순서
+# (캡처 파일, 저장 이름, 위 줄, 아래 줄) — 순서가 스토어 순서. 캡처 파일은 <shots>(= .tmp_shots) 기준.
+# 2026-12-15 정식 출시용으로 다시 짬: 판 화면은 tests/store_ingame_cap.tscn(냥이 넷 AI 서바이벌),
+# 로비는 tests/mobile_shots.tscn(mobile/), 순위는 tests/battle_shots.tscn(battle/).
 SHOTS = [
-    ("endless", "용암을 피해", "블록 계단을 쌓아 올라가요"),
-    ("classic", "줄을 지우면", "다음 스테이지로!"),
-    ("gacha", "캡슐 뽑기로", "새 냥이를 만나요"),
-    ("chars", "냥이를 모을수록", "4단계까지 자라요"),
-    ("gacha_result", "제빵사부터 별지기까지", "개성 넘치는 냥이들"),
-    ("ranks_weekly", "주간 랭킹에 도전하고", "보상을 받아요"),
+    ("store_ingame/s11_18.png", "survival", "4마리가 함께 올라요", "끝까지 버티면 1등!"),
+    ("store_ingame/s7_14.png", "lava", "아래에서 용암이 차오른다냥", "블록을 밟고 더 위로!"),
+    ("store_ingame/s11_24.png", "hazard", "폭탄·가시·방해 줄", "아슬아슬 생존 경쟁"),
+    ("mobile/menu@1080x1920.png", "lobby", "실시간 냥이 서바이벌", "혼자서는 싱글 무한모드"),
+    ("mobile/gacha@1080x1920.png", "gacha", "캡슐 뽑기로", "새 냥이를 만나요"),
+    ("mobile/gacha_result@1080x1920.png", "newcat", "같은 냥이를 모으면", "4단계까지 자라요"),
+    ("mobile/gear_gacha_result@1080x1920.png", "gear", "발톱 빔·털실·드릴", "장비로 블록을 부숴요"),
+    ("battle/battle_rank@1080x1920.png", "rank", "주간 순위에 도전!", "평민에서 신까지"),
 ]
 
 
@@ -49,7 +53,7 @@ def rounded(im, r):
 
 
 def phone(name, top, bottom, src, out):
-    im = clean(name, Image.open(src).convert("RGB"))
+    im = Image.open(src).convert("RGB")
     c = Image.new("RGB", (W, H), SKY)
     d = ImageDraw.Draw(c)
     f1, f2 = font(78), font(92)
@@ -103,7 +107,7 @@ def logo(splash):
 
 
 def feature(shots, out):
-    sp = os.path.join(shots, "splash@1080x1920.png")
+    sp = os.path.join(shots, "mobile", "splash@1080x1920.png")
     bgsrc = Image.open(sp).convert("RGB")
     k = bgsrc.width / 731
     c = bgsrc.crop([int(v * k) for v in (0, 700, 731, 1057)]).resize((1024, 500), Image.LANCZOS)
@@ -112,12 +116,12 @@ def feature(shots, out):
     lg = lg.resize((int(lg.width * s), int(lg.height * s)), Image.LANCZOS)
     c.paste(lg, (40 + (560 - lg.width) // 2, 24), lg)
     d = ImageDraw.Draw(c)
-    t = "블록을 밟고 탈출하는 큐브 냥이"
+    t = "4마리 냥이 생존 경쟁"
     f = font(40)
     d.rounded_rectangle((60, 388, 580, 456), 34, fill=(255, 255, 255))
     d.text((40 + (560 - d.textlength(t, font=f)) / 2, 400), t, font=f, fill=INK)
-    for i, n in enumerate(("endless", "chars")):
-        im = Image.open(os.path.join(shots, n + "@1080x1920.png")).convert("RGB")
+    for i, n in enumerate(("store_ingame/s11_18.png", "mobile/gacha@1080x1920.png")):
+        im = Image.open(os.path.join(shots, n)).convert("RGB")
         h = 440
         w = int(im.width * h / im.height)
         im = rounded(im.resize((w, h), Image.LANCZOS), 22)
@@ -131,7 +135,10 @@ def feature(shots, out):
 if __name__ == "__main__":
     shots, outd = sys.argv[1], sys.argv[2]
     os.makedirs(os.path.join(outd, "screenshots"), exist_ok=True)
-    for i, (n, a, b) in enumerate(SHOTS, 1):
-        phone(n, a, b, os.path.join(shots, n + "@1080x1920.png"), os.path.join(outd, "screenshots", f"{i}-{n}.png"))
+    for f in os.listdir(os.path.join(outd, "screenshots")):
+        if f.endswith(".png"):
+            os.remove(os.path.join(outd, "screenshots", f))
+    for i, (src, n, a, b) in enumerate(SHOTS, 1):
+        phone(n, a, b, os.path.join(shots, src), os.path.join(outd, "screenshots", f"{i}-{n}.png"))
     feature(shots, os.path.join(outd, "feature-graphic-1024x500.png"))
     print("ok", outd)
