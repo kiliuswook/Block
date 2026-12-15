@@ -1,0 +1,1951 @@
+{
+ "date": "2026-12-15",
+ "model": "gpt_image_2_5",
+ "settings": {
+  "quality": "medium",
+  "resolution": "1k",
+  "aspect_ratio": "1:1",
+  "background": "transparent"
+ },
+ "input": "게임 4단계 그림(흰 바탕) 2배를 1024 판 (90,75)에 놓은 것",
+ "credits": "0.5 x 91 = 45.5",
+ "note": "char16_p3 는 첫 요청이 콘텐츠 필터에 막혀 프롬프트를 짧게 바꿔 한 번 다시 뽑음. cut 목록은 힉스필드 그림 대신 단계 그림 차이를 오려 씀.",
+ "media": {
+  "char07": "28a04e1d-484e-4fe9-a3a4-32e9447337af",
+  "char09": "6e63be68-4764-4438-8165-e3aec80f7e56",
+  "char12": "fb0041b8-439b-4712-a462-e5ff86d5b89a",
+  "char14": "3527b692-3a6f-4904-90c7-504670a96edf",
+  "char15": "6bb538df-b4d3-461f-9a9f-a1f81b4304f9",
+  "char16": "e88c0d12-4433-437e-b987-7bb8375bc563",
+  "char18": "6c42cf89-c565-4abc-97d3-d37a64d39c52",
+  "char19": "bac02ff9-3940-4d15-9e82-e366b3842e6b",
+  "char20": "8ac776ae-89a6-4232-8206-9da8bbe3731d",
+  "char21": "8bfc3731-8252-4820-8647-7a7e1a2c4032",
+  "char23": "1db0c3df-2163-410f-85f2-f8b257d069e2",
+  "char25": "618a470c-a126-45db-a351-ef9441aa8641",
+  "char29": "f3497d66-e0eb-4dee-a981-5f8e44802b5c",
+  "char30": "e17fab48-97b0-4c52-81f0-62da7dc6f419",
+  "char31": "7493f607-d97b-42f7-af9f-0278aee39ebc",
+  "char32": "7af13d44-b1e3-4daf-bfe0-126984e4f55c",
+  "char35": "a665ae31-1951-47b5-b566-73a1019248a8",
+  "char36": "772609b0-4f32-45ec-96c8-6f453ba481ce",
+  "char37": "47b0bd0a-b44a-4a83-803d-e8b60ce3d8b6",
+  "char39": "40bae32d-e7c2-4424-bb66-c2c600fd4119",
+  "char40": "24f2fddc-1230-4343-9682-5fabdb523b70",
+  "char41": "adc9c78c-46e6-4c11-bdaa-d7cb7440aca2",
+  "char42": "205e43a5-1c8a-4aba-a69d-1581c665fec4",
+  "char43": "46932ea3-edcb-456a-9236-b60d99ff7692",
+  "char45": "93ddd1bb-cd7a-4d82-b0d2-f70053a7c1a0",
+  "char46": "c90b360b-5650-46e6-b67d-aab1a6c78c23",
+  "char47": "91f0aca7-0294-4f83-91a1-715ecd0c141f",
+  "char48": "1d3ec588-4cb8-436d-b283-742108c6d6e6",
+  "char49": "f660af65-685a-4614-8cd5-d7803e0adfd4",
+  "char50": "2c07f33f-f452-443f-af94-0a9abbc190d6"
+ },
+ "cut": [
+  "char15_p1",
+  "char19_p2",
+  "char25_p1",
+  "char31_p2",
+  "char31_p3",
+  "char36_p3",
+  "char41_p1",
+  "char47_p1",
+  "char47_p3",
+  "char48_p2",
+  "char49_p2",
+  "char49_p3"
+ ],
+ "parts": [
+  {
+   "key": "char07_p1",
+   "job": "257cd0a3-6831-43a3-a7df-d1c8d7ad337c",
+   "prompt": "Edit this image: keep ONLY the white chef hat on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     367,
+     213,
+     617,
+     410
+    ],
+    "s": 0.4480000000000002,
+    "x": 141,
+    "y": 69,
+    "w": 112,
+    "h": 88,
+    "dice": 0.5191752314567566,
+    "err": 2142.71630859375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char07_p2",
+   "job": "4e4f73be-d3fc-493e-a10b-8930b7489d4b",
+   "prompt": "Edit this image: keep ONLY the pink cupcake with the red cherry held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     353,
+     372,
+     662,
+     739
+    ],
+    "s": 0.28400000000000003,
+    "x": 154,
+    "y": 248,
+    "w": 88,
+    "h": 104,
+    "dice": 0.6802794337272644,
+    "err": 3352.040283203125
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char07_p3",
+   "job": "e82e7fd2-98f4-4d3b-a14f-d96ea53cb275",
+   "prompt": "Edit this image: keep ONLY the orange striped tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     630,
+     608,
+     769,
+     783
+    ],
+    "s": 0.4840000000000002,
+    "x": 272,
+    "y": 266,
+    "w": 67,
+    "h": 85,
+    "dice": 0.882777214050293,
+    "err": 2297.87255859375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char09_p1",
+   "job": "a4c08d1a-27e0-4801-a098-f28064cdcd2c",
+   "prompt": "Edit this image: keep ONLY the headband with two yellow star antennae, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     283,
+     184,
+     685,
+     450
+    ],
+    "s": 0.4960000000000002,
+    "x": 97,
+    "y": 58,
+    "w": 199,
+    "h": 132,
+    "dice": 0.7448879480361938,
+    "err": 3640.43212890625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char09_p2",
+   "job": "80e3dd26-16c8-45c3-8741-d1f41de7343a",
+   "prompt": "Edit this image: keep ONLY the small white and red toy rocket held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     413,
+     451,
+     597,
+     738
+    ],
+    "s": 0.3800000000000001,
+    "x": 162,
+    "y": 248,
+    "w": 70,
+    "h": 109,
+    "dice": 0.5623627305030823,
+    "err": 2616.6162109375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char09_p3",
+   "job": "53979b00-8b54-43db-9115-f7cd780ff6fa",
+   "prompt": "Edit this image: keep ONLY the gray curled tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     584,
+     550,
+     803,
+     775
+    ],
+    "s": 0.4840000000000002,
+    "x": 250,
+    "y": 238,
+    "w": 106,
+    "h": 109,
+    "dice": 0.8292781710624695,
+    "err": 3392.7783203125
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char12_p1",
+   "job": "4f4b2b07-a005-483d-b357-3ef27acae03f",
+   "prompt": "Edit this image: keep ONLY the red strawberry knit hat with green leaves on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     268,
+     233,
+     714,
+     478
+    ],
+    "s": 0.4480000000000002,
+    "x": 98,
+    "y": 80,
+    "w": 200,
+    "h": 110,
+    "dice": 0.8113976716995239,
+    "err": 6246.505859375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char12_p2",
+   "job": "f324f3ac-3f19-44bd-bf8d-08fcd9ec850a",
+   "prompt": "Edit this image: keep ONLY the pink strawberry milk carton with a straw held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     386,
+     318,
+     635,
+     746
+    ],
+    "s": 0.272,
+    "x": 160,
+    "y": 236,
+    "w": 68,
+    "h": 116,
+    "dice": 0.5518791079521179,
+    "err": 17339.337890625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char12_p3",
+   "job": "d62038c5-0e67-409d-b7b5-dec7af252050",
+   "prompt": "Edit this image: keep ONLY the pink tail with the red ribbon bow, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     644,
+     537,
+     819,
+     775
+    ],
+    "s": 0.4720000000000002,
+    "x": 279,
+    "y": 233,
+    "w": 83,
+    "h": 112,
+    "dice": 0.6168935298919678,
+    "err": 3671.787109375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char14_p1",
+   "job": "5aa1b427-8e97-47a5-b7e0-e793c9350cf9",
+   "prompt": "Edit this image: keep ONLY the colorful flower lei necklace around the neck, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     268,
+     483,
+     756,
+     636
+    ],
+    "s": 0.41200000000000014,
+    "x": 97,
+    "y": 237,
+    "w": 201,
+    "h": 63,
+    "dice": 0.698906660079956,
+    "err": 24401.013671875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char14_p2",
+   "job": "671706d9-a44e-4a7f-a156-5ddf7945671f",
+   "prompt": "Edit this image: keep ONLY the watermelon slice held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     331,
+     555,
+     690,
+     751
+    ],
+    "s": 0.3480000000000001,
+    "x": 134,
+    "y": 278,
+    "w": 125,
+    "h": 68,
+    "dice": 0.8229382634162903,
+    "err": 16431.09765625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char14_p3",
+   "job": "f0f72b24-afe9-4d8b-b7b8-ef162a94a89d",
+   "prompt": "Edit this image: keep ONLY the orange leopard spotted tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     614,
+     542,
+     790,
+     775
+    ],
+    "s": 0.4880000000000002,
+    "x": 263,
+    "y": 234,
+    "w": 86,
+    "h": 114,
+    "dice": 0.7272881865501404,
+    "err": 791.560546875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char15_p1",
+   "job": "6b710dce-53b1-4f48-891e-d6e384d920cb",
+   "prompt": "Edit this image: keep ONLY the yellow rain hat on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     252,
+     195,
+     766,
+     483
+    ],
+    "s": 0.40400000000000014,
+    "x": 86,
+    "y": 79,
+    "w": 208,
+    "h": 116,
+    "dice": 0.7798746228218079,
+    "err": 28140.615234375
+   },
+   "used": "cut"
+  },
+  {
+   "key": "char15_p2",
+   "job": "cbe5ce82-997d-4f5d-a5d2-b790d76f89b9",
+   "prompt": "Edit this image: keep ONLY the open yellow umbrella behind the cat with its curved handle, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     253,
+     192,
+     788,
+     714
+    ],
+    "s": 0.4480000000000002,
+    "x": 100,
+    "y": 66,
+    "w": 240,
+    "h": 234,
+    "dice": 0.6790871620178223,
+    "err": 32313.494140625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char15_p3",
+   "job": "dff04059-6264-47e7-b1be-f23de5294114",
+   "prompt": "Edit this image: keep ONLY the gray tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     649,
+     539,
+     779,
+     757
+    ],
+    "s": 0.5040000000000002,
+    "x": 277,
+    "y": 231,
+    "w": 66,
+    "h": 110,
+    "dice": 0.593514621257782,
+    "err": 5101.25927734375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char16_p1",
+   "job": "e9dbd883-4b0f-4cb8-8b57-0f3ab0e7d518",
+   "prompt": "Edit this image: keep ONLY the red collar with the golden bell around the neck, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     283,
+     462,
+     741,
+     671
+    ],
+    "s": 0.29600000000000004,
+    "x": 128,
+    "y": 260,
+    "w": 136,
+    "h": 62,
+    "dice": 0.9036476612091064,
+    "err": 3879.473388671875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char16_p2",
+   "job": "3ef83ab3-98ea-4aed-b1d9-83e27c8a1437",
+   "prompt": "Edit this image: keep ONLY the green bucket hat with the small flower on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     250,
+     382,
+     770,
+     642
+    ],
+    "s": 0.42000000000000015,
+    "x": 88,
+    "y": 99,
+    "w": 218,
+    "h": 109,
+    "dice": 0.7152634859085083,
+    "err": 7447.74755859375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char16_p3",
+   "job": "9b64e889-800e-450a-910b-bdb0e4df20c3",
+   "prompt": "Edit this image: keep ONLY the black and white cow tail with the black tuft, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     625,
+     513,
+     821,
+     825
+    ],
+    "s": 0.3680000000000001,
+    "x": 280,
+    "y": 227,
+    "w": 72,
+    "h": 115,
+    "dice": 0.7654319405555725,
+    "err": 2076.60400390625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char18_p1",
+   "job": "2a9fe55e-722e-4a07-a894-6d599b680283",
+   "prompt": "Edit this image: keep ONLY the navy blue mail carrier cap with the envelope badge on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     319,
+     349,
+     697,
+     528
+    ],
+    "s": 0.3880000000000001,
+    "x": 124,
+    "y": 103,
+    "w": 147,
+    "h": 69,
+    "dice": 0.9560987949371338,
+    "err": 1847.1629638671875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char18_p2",
+   "job": "64731a03-732b-4139-92a7-2db6766e46be",
+   "prompt": "Edit this image: keep ONLY the brown messenger bag with its strap and the letter, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     290,
+     412,
+     704,
+     679
+    ],
+    "s": 0.3880000000000001,
+    "x": 96,
+    "y": 230,
+    "w": 161,
+    "h": 104,
+    "dice": 0.4933662712574005,
+    "err": 16884.080078125
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char18_p3",
+   "job": "c76666b4-4a02-4f38-8afb-c32776bedca7",
+   "prompt": "Edit this image: keep ONLY the light blue and white tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     634,
+     555,
+     809,
+     766
+    ],
+    "s": 0.4880000000000002,
+    "x": 273,
+    "y": 241,
+    "w": 85,
+    "h": 103,
+    "dice": 0.5117377042770386,
+    "err": 897.9738159179688
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char19_p1",
+   "job": "255b559e-8d76-4b1f-935b-379494c23375",
+   "prompt": "Edit this image: keep ONLY the black headband with two antennae with yellow balls, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     383,
+     327,
+     741,
+     597
+    ],
+    "s": 0.39600000000000013,
+    "x": 125,
+    "y": 77,
+    "w": 142,
+    "h": 107,
+    "dice": 0.7859184741973877,
+    "err": 9896.6279296875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char19_p2",
+   "job": "03dc3c94-c7ee-4d68-aa98-4e9c87b06ab1",
+   "prompt": "Edit this image: keep ONLY the pair of light blue translucent bee wings on both sides, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     277,
+     456,
+     748,
+     610
+    ],
+    "s": 0.30000000000000004,
+    "x": 241,
+    "y": 118,
+    "w": 141,
+    "h": 46,
+    "dice": 0.14945381879806519,
+    "err": 53344.6640625
+   },
+   "used": "cut"
+  },
+  {
+   "key": "char19_p3",
+   "job": "29f68934-1f10-4bc2-8933-730d5e2a9c08",
+   "prompt": "Edit this image: keep ONLY the yellow and brown striped bee tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     711,
+     575,
+     888,
+     764
+    ],
+    "s": 0.7320000000000004,
+    "x": 215,
+    "y": 195,
+    "w": 130,
+    "h": 138,
+    "dice": 0.33845993876457214,
+    "err": 37962.21484375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char20_p1",
+   "job": "b0d9bab0-4329-4278-b2c6-3627a4b51dc8",
+   "prompt": "Edit this image: keep ONLY the red firefighter helmet with the gold badge on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     250,
+     309,
+     775,
+     579
+    ],
+    "s": 0.3880000000000001,
+    "x": 94,
+    "y": 86,
+    "w": 204,
+    "h": 105,
+    "dice": 0.6659620404243469,
+    "err": 11690.0888671875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char20_p2",
+   "job": "e794cff1-13a0-414c-827d-3f3793caa2f5",
+   "prompt": "Edit this image: keep ONLY the coiled black fire hose with the brass nozzle held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     305,
+     367,
+     723,
+     711
+    ],
+    "s": 0.28400000000000003,
+    "x": 142,
+    "y": 249,
+    "w": 119,
+    "h": 98,
+    "dice": 0.8544032573699951,
+    "err": 5889.02587890625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char20_p3",
+   "job": "db0c8f92-a790-4bce-9e76-01b6f46a3174",
+   "prompt": "Edit this image: keep ONLY the red-brown tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     618,
+     539,
+     822,
+     768
+    ],
+    "s": 0.4920000000000002,
+    "x": 266,
+    "y": 232,
+    "w": 100,
+    "h": 113,
+    "dice": 0.9038928747177124,
+    "err": 395.0814208984375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char21_p1",
+   "job": "b3551c65-98de-47d9-b660-c109e8b71b4a",
+   "prompt": "Edit this image: keep ONLY the red mushroom cap with white spots on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     271,
+     361,
+     746,
+     601
+    ],
+    "s": 0.41200000000000014,
+    "x": 100,
+    "y": 85,
+    "w": 196,
+    "h": 99,
+    "dice": 0.6244412064552307,
+    "err": 8735.2041015625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char21_p2",
+   "job": "663c8888-4236-4337-b10e-9a3b4632a705",
+   "prompt": "Edit this image: keep ONLY the brown shoulder strap with the acorn pouch, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     251,
+     478,
+     762,
+     757
+    ],
+    "s": 0.3440000000000001,
+    "x": 95,
+    "y": 235,
+    "w": 176,
+    "h": 96,
+    "dice": 0.8173227310180664,
+    "err": 7604.37548828125
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char21_p3",
+   "job": "c21299fa-fe90-45da-b02a-26eca1f9eb7f",
+   "prompt": "Edit this image: keep ONLY the light green tail with the small green leaf, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     570,
+     508,
+     847,
+     784
+    ],
+    "s": 0.4800000000000002,
+    "x": 244,
+    "y": 218,
+    "w": 133,
+    "h": 132,
+    "dice": 0.7253603339195251,
+    "err": 4036.763916015625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char23_p1",
+   "job": "30e47275-7509-45ab-9acf-7e8367ae743a",
+   "prompt": "Edit this image: keep ONLY the orange diving mask goggles with the orange snorkel, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     272,
+     370,
+     735,
+     709
+    ],
+    "s": 0.42800000000000016,
+    "x": 107,
+    "y": 121,
+    "w": 198,
+    "h": 145,
+    "dice": 0.7886823415756226,
+    "err": 7321.06103515625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char23_p2",
+   "job": "0886c588-0119-4688-91c9-823206778fa1",
+   "prompt": "Edit this image: keep ONLY the cream seashell held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     344,
+     383,
+     680,
+     728
+    ],
+    "s": 0.264,
+    "x": 152,
+    "y": 261,
+    "w": 89,
+    "h": 91,
+    "dice": 0.47001004219055176,
+    "err": 9079.8447265625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char23_p3",
+   "job": "dd8fde67-e118-4c19-86ae-962b6c0484cd",
+   "prompt": "Edit this image: keep ONLY the dark teal tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     605,
+     548,
+     812,
+     776
+    ],
+    "s": 0.4840000000000002,
+    "x": 261,
+    "y": 237,
+    "w": 100,
+    "h": 110,
+    "dice": 0.40647614002227783,
+    "err": 475.97021484375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char25_p1",
+   "job": "b8696bac-7e84-435e-b296-42551395d818",
+   "prompt": "Edit this image: keep ONLY the small green party hat with the yellow pompom on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     386,
+     235,
+     658,
+     592
+    ],
+    "s": 0.28400000000000003,
+    "x": 171,
+    "y": 91,
+    "w": 77,
+    "h": 101,
+    "dice": 0.7323096394538879,
+    "err": 18622.6171875
+   },
+   "used": "cut"
+  },
+  {
+   "key": "char25_p2",
+   "job": "01f838db-c401-4e57-b639-31bfaf312115",
+   "prompt": "Edit this image: keep ONLY the red gift box with the gold ribbon held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     361,
+     459,
+     664,
+     742
+    ],
+    "s": 0.31600000000000006,
+    "x": 150,
+    "y": 263,
+    "w": 96,
+    "h": 89,
+    "dice": 0.9030771255493164,
+    "err": 7450.361328125
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char25_p3",
+   "job": "3f0c5f6c-1431-4e37-ae25-7efeaee13d67",
+   "prompt": "Edit this image: keep ONLY the pink tail with the green ribbon bow, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     455,
+     372,
+     803,
+     777
+    ],
+    "s": 0.28,
+    "x": 265,
+    "y": 236,
+    "w": 97,
+    "h": 113,
+    "dice": 0.7997258305549622,
+    "err": 5113.564453125
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char29_p1",
+   "job": "d23c778e-fe66-452e-a73d-463f0dda48c7",
+   "prompt": "Edit this image: keep ONLY the orange newsboy cap on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     340,
+     294,
+     642,
+     453
+    ],
+    "s": 0.4920000000000002,
+    "x": 121,
+    "y": 105,
+    "w": 149,
+    "h": 78,
+    "dice": 0.8278217315673828,
+    "err": 3990.103515625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char29_p2",
+   "job": "be79b5ef-e843-478f-be0d-fac43f124252",
+   "prompt": "Edit this image: keep ONLY the black camera with its strap held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     303,
+     371,
+     724,
+     688
+    ],
+    "s": 0.276,
+    "x": 141,
+    "y": 248,
+    "w": 116,
+    "h": 87,
+    "dice": 0.7609298825263977,
+    "err": 6236.11962890625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char29_p3",
+   "job": "43014205-c0c2-44ff-89f7-3b753a12b66c",
+   "prompt": "Edit this image: keep ONLY the blue-gray and white tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     647,
+     567,
+     792,
+     771
+    ],
+    "s": 0.4960000000000002,
+    "x": 278,
+    "y": 246,
+    "w": 72,
+    "h": 101,
+    "dice": 0.7799513339996338,
+    "err": 1808.16845703125
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char30_p1",
+   "job": "2aa89033-f707-4702-8b9c-9cf93b6d9778",
+   "prompt": "Edit this image: keep ONLY the beige safari pith helmet on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     241,
+     257,
+     735,
+     502
+    ],
+    "s": 0.3760000000000001,
+    "x": 105,
+    "y": 86,
+    "w": 186,
+    "h": 92,
+    "dice": 0.664124071598053,
+    "err": 32418.140625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char30_p2",
+   "job": "e74bef2c-10bc-4884-a6e6-0c6109301620",
+   "prompt": "Edit this image: keep ONLY the green treasure map with the red X held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     330,
+     398,
+     694,
+     693
+    ],
+    "s": 0.30000000000000004,
+    "x": 143,
+    "y": 260,
+    "w": 109,
+    "h": 89,
+    "dice": 0.580987811088562,
+    "err": 6200.38720703125
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char30_p3",
+   "job": "54fb618c-db63-4219-a90e-bb16264839ef",
+   "prompt": "Edit this image: keep ONLY the brown striped tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     602,
+     534,
+     814,
+     774
+    ],
+    "s": 0.4840000000000002,
+    "x": 258,
+    "y": 231,
+    "w": 103,
+    "h": 116,
+    "dice": 0.7888370156288147,
+    "err": 1142.4088134765625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char31_p1",
+   "job": "9d3fcfd1-2af4-4607-8419-403df3ba6661",
+   "prompt": "Edit this image: keep ONLY the small black top hat on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     388,
+     386,
+     633,
+     549
+    ],
+    "s": 0.3920000000000001,
+    "x": 150,
+    "y": 99,
+    "w": 96,
+    "h": 64,
+    "dice": 0.8692173361778259,
+    "err": 350.15972900390625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char31_p2",
+   "job": "9abf0a6e-5382-455f-afc4-5019485c24d3",
+   "prompt": "Edit this image: keep ONLY the red knitted scarf around the neck and the three black buttons on the belly, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     181,
+     72,
+     968,
+     1024
+    ],
+    "s": 0.264,
+    "x": 109,
+    "y": 165,
+    "w": 208,
+    "h": 251,
+    "dice": 0.3569803237915039,
+    "err": 15368.015625
+   },
+   "used": "cut"
+  },
+  {
+   "key": "char31_p3",
+   "job": "6f2159e9-fcff-4e60-a064-2c6c05f81b64",
+   "prompt": "Edit this image: keep ONLY the white tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     635,
+     566,
+     795,
+     767
+    ],
+    "s": 0.4440000000000002,
+    "x": 161,
+    "y": 95,
+    "w": 71,
+    "h": 89,
+    "dice": 0.2721537947654724,
+    "err": 70014.0078125
+   },
+   "used": "cut"
+  },
+  {
+   "key": "char32_p1",
+   "job": "ebe21151-8d40-4447-a823-755d0ac8547b",
+   "prompt": "Edit this image: keep ONLY the white curly powdered wig on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     244,
+     328,
+     751,
+     603
+    ],
+    "s": 0.42800000000000016,
+    "x": 85,
+    "y": 114,
+    "w": 217,
+    "h": 118,
+    "dice": 0.6564151048660278,
+    "err": 32707.130859375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char32_p2",
+   "job": "0d3aa415-1854-4127-b889-79d245bb1766",
+   "prompt": "Edit this image: keep ONLY the red bow tie, the white shirt collar and the violin bow on the chest, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     358,
+     403,
+     723,
+     682
+    ],
+    "s": 0.29600000000000004,
+    "x": 154,
+    "y": 255,
+    "w": 108,
+    "h": 83,
+    "dice": 0.728867769241333,
+    "err": 7582.9287109375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char32_p3",
+   "job": "b3fbde80-29f9-4241-9a39-a9f82dea25f0",
+   "prompt": "Edit this image: keep ONLY the black tail with the music note, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     648,
+     541,
+     837,
+     768
+    ],
+    "s": 0.4880000000000002,
+    "x": 280,
+    "y": 233,
+    "w": 92,
+    "h": 111,
+    "dice": 0.8089112639427185,
+    "err": 647.4653930664062
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char35_p1",
+   "job": "1f0ecfc6-ea1f-41b9-9c27-cab3c5e5f96a",
+   "prompt": "Edit this image: keep ONLY the brown cowboy hat on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     236,
+     377,
+     789,
+     619
+    ],
+    "s": 0.39600000000000013,
+    "x": 86,
+    "y": 94,
+    "w": 219,
+    "h": 96,
+    "dice": 0.733849287033081,
+    "err": 8151.0244140625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char35_p2",
+   "job": "3d3a5784-0dbe-41da-82ac-4e2975f8447c",
+   "prompt": "Edit this image: keep ONLY the red bandana around the neck and the coiled rope lasso, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     280,
+     514,
+     769,
+     804
+    ],
+    "s": 0.3680000000000001,
+    "x": 122,
+    "y": 256,
+    "w": 180,
+    "h": 107,
+    "dice": 0.7168969511985779,
+    "err": 20363.58984375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char35_p3",
+   "job": "abfe0e50-3ba7-4baf-91f8-01b2122cc0e7",
+   "prompt": "Edit this image: keep ONLY the tan tail with the gold star, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     582,
+     539,
+     838,
+     783
+    ],
+    "s": 0.4840000000000002,
+    "x": 249,
+    "y": 234,
+    "w": 124,
+    "h": 118,
+    "dice": 0.8041911125183105,
+    "err": 2241.861083984375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char36_p1",
+   "job": "551ba73a-3920-4b3d-911d-9a9aee45221b",
+   "prompt": "Edit this image: keep ONLY the mint chocolate chip ice cream scoop on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     373,
+     352,
+     639,
+     576
+    ],
+    "s": 0.3560000000000001,
+    "x": 151,
+    "y": 76,
+    "w": 95,
+    "h": 80,
+    "dice": 0.7051652669906616,
+    "err": 6988.90185546875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char36_p2",
+   "job": "997b9239-c8fe-4e6b-8750-b514b65f73f8",
+   "prompt": "Edit this image: keep ONLY the pink ice cream cup with scoops held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     347,
+     420,
+     675,
+     714
+    ],
+    "s": 0.3480000000000001,
+    "x": 139,
+    "y": 252,
+    "w": 114,
+    "h": 102,
+    "dice": 0.4905245900154114,
+    "err": 3410.47265625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char36_p3",
+   "job": "8fe0ff71-4ab7-4867-86f6-9b4f6e0df076",
+   "prompt": "Edit this image: keep ONLY the pink tail with the red cherry, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     530,
+     498,
+     858,
+     831
+    ],
+    "s": 0.26,
+    "x": 274,
+    "y": 236,
+    "w": 85,
+    "h": 87,
+    "dice": 0.7933996915817261,
+    "err": 22742.15625
+   },
+   "used": "cut"
+  },
+  {
+   "key": "char37_p1",
+   "job": "af079be2-cf4a-4d3a-84e0-04bcc0132d94",
+   "prompt": "Edit this image: keep ONLY the white headband visor on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     261,
+     379,
+     757,
+     529
+    ],
+    "s": 0.28,
+    "x": 132,
+    "y": 134,
+    "w": 139,
+    "h": 42,
+    "dice": 0.7170743942260742,
+    "err": 36844.4765625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char37_p2",
+   "job": "6cfa5091-d984-493e-b522-f4b76618fed6",
+   "prompt": "Edit this image: keep ONLY the tennis racket and the green tennis ball held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     299,
+     362,
+     764,
+     746
+    ],
+    "s": 0.3480000000000001,
+    "x": 147,
+    "y": 221,
+    "w": 162,
+    "h": 134,
+    "dice": 0.6419044137001038,
+    "err": 38582.0390625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char37_p3",
+   "job": "15aeddae-6f55-4cf3-be18-43f247d2db85",
+   "prompt": "Edit this image: keep ONLY the green tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     532,
+     545,
+     808,
+     783
+    ],
+    "s": 0.4840000000000002,
+    "x": 225,
+    "y": 236,
+    "w": 134,
+    "h": 115,
+    "dice": 0.6506913900375366,
+    "err": 1851.7744140625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char39_p1",
+   "job": "9d0ccb74-1f9e-4321-8995-666171f5220a",
+   "prompt": "Edit this image: keep ONLY the popcorn pieces on top of the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     366,
+     263,
+     593,
+     410
+    ],
+    "s": 0.43200000000000016,
+    "x": 146,
+    "y": 88,
+    "w": 98,
+    "h": 64,
+    "dice": 0.7403442859649658,
+    "err": 9208.7099609375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char39_p2",
+   "job": "0dbd72b5-192a-42e0-a05c-559e975f6f9a",
+   "prompt": "Edit this image: keep ONLY the yellow and white striped popcorn bucket held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     303,
+     414,
+     674,
+     772
+    ],
+    "s": 0.30800000000000005,
+    "x": 139,
+    "y": 249,
+    "w": 114,
+    "h": 110,
+    "dice": 0.5869109630584717,
+    "err": 19209.453125
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char39_p3",
+   "job": "1e28b87e-1494-4028-b329-f4c63ba62673",
+   "prompt": "Edit this image: keep ONLY the yellow tail with the popcorn, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     640,
+     531,
+     809,
+     774
+    ],
+    "s": 0.4960000000000002,
+    "x": 275,
+    "y": 228,
+    "w": 84,
+    "h": 121,
+    "dice": 0.828818678855896,
+    "err": 562.5993041992188
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char40_p1",
+   "job": "22787669-39b1-4db9-95af-3496fb6206c4",
+   "prompt": "Edit this image: keep ONLY the caramel popcorn pile on top of the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     357,
+     340,
+     625,
+     547
+    ],
+    "s": 0.30000000000000004,
+    "x": 157,
+    "y": 98,
+    "w": 80,
+    "h": 62,
+    "dice": 0.7589882612228394,
+    "err": 4029.912353515625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char40_p2",
+   "job": "27243cb5-8d7e-4bed-b870-3abc26f166d3",
+   "prompt": "Edit this image: keep ONLY the orange and white striped caramel popcorn bucket held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     353,
+     361,
+     671,
+     693
+    ],
+    "s": 0.3320000000000001,
+    "x": 142,
+    "y": 242,
+    "w": 106,
+    "h": 110,
+    "dice": 0.7595851421356201,
+    "err": 9909.4326171875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char40_p3",
+   "job": "0c5c3ae9-4413-4c08-8367-aa7c128836b8",
+   "prompt": "Edit this image: keep ONLY the orange tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     607,
+     576,
+     788,
+     765
+    ],
+    "s": 0.4640000000000002,
+    "x": 264,
+    "y": 253,
+    "w": 84,
+    "h": 88,
+    "dice": 0.8473979830741882,
+    "err": 1894.5472412109375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char41_p1",
+   "job": "e9494f9d-50f4-420d-afcd-092a9a00627f",
+   "prompt": "Edit this image: keep ONLY the small red bellhop cap on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     398,
+     293,
+     576,
+     395
+    ],
+    "s": 0.6960000000000004,
+    "x": 133,
+    "y": 106,
+    "w": 124,
+    "h": 71,
+    "dice": 0.5447143912315369,
+    "err": 30869.1171875
+   },
+   "used": "cut"
+  },
+  {
+   "key": "char41_p2",
+   "job": "ecf3d342-e556-44a2-beeb-7849adf2b29c",
+   "prompt": "Edit this image: keep ONLY the red bellhop jacket with gold buttons on the body and the item held in the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     246,
+     426,
+     778,
+     655
+    ],
+    "s": 0.31600000000000006,
+    "x": 109,
+    "y": 247,
+    "w": 168,
+    "h": 72,
+    "dice": 0.8238781690597534,
+    "err": 17307.80859375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char41_p3",
+   "job": "0b06ce5b-739b-4efc-aad0-75e0c74f3020",
+   "prompt": "Edit this image: keep ONLY the dark tail with the small bell, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     615,
+     562,
+     794,
+     787
+    ],
+    "s": 0.3840000000000001,
+    "x": 274,
+    "y": 259,
+    "w": 69,
+    "h": 86,
+    "dice": 0.9093215465545654,
+    "err": 3858.45068359375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char42_p1",
+   "job": "0f35a349-3976-40f7-abe6-bbe46ef8076a",
+   "prompt": "Edit this image: keep ONLY the red and blue 3D glasses on the forehead, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     347,
+     331,
+     677,
+     438
+    ],
+    "s": 0.40400000000000014,
+    "x": 131,
+    "y": 133,
+    "w": 133,
+    "h": 43,
+    "dice": 0.7014009356498718,
+    "err": 2159.81201171875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char42_p2",
+   "job": "853703f1-9cf9-4e07-9df2-6feac856e059",
+   "prompt": "Edit this image: keep ONLY the blue and white striped popcorn bucket held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     359,
+     378,
+     660,
+     707
+    ],
+    "s": 0.30400000000000005,
+    "x": 150,
+    "y": 253,
+    "w": 92,
+    "h": 100,
+    "dice": 0.6244922280311584,
+    "err": 3996.54638671875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char42_p3",
+   "job": "479054a2-5903-4233-9a2b-7938d3208f73",
+   "prompt": "Edit this image: keep ONLY the gray striped tail with the white star, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     587,
+     569,
+     805,
+     784
+    ],
+    "s": 0.4800000000000002,
+    "x": 252,
+    "y": 248,
+    "w": 105,
+    "h": 103,
+    "dice": 0.7911761403083801,
+    "err": 1580.6126708984375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char43_p1",
+   "job": "a05bfe44-d5de-45ff-8b02-b9cd61fe59b5",
+   "prompt": "Edit this image: keep ONLY the olive green cap with the pencil on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     356,
+     267,
+     622,
+     408
+    ],
+    "s": 0.44000000000000017,
+    "x": 139,
+    "y": 96,
+    "w": 117,
+    "h": 62,
+    "dice": 0.7178419828414917,
+    "err": 4468.70654296875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char43_p2",
+   "job": "8118c14e-36bd-43de-a1f0-9bc4b07395cf",
+   "prompt": "Edit this image: keep ONLY the brown leather tool belt apron with the hammer and tools, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     247,
+     395,
+     778,
+     692
+    ],
+    "s": 0.32000000000000006,
+    "x": 109,
+    "y": 240,
+    "w": 170,
+    "h": 95,
+    "dice": 0.8930073976516724,
+    "err": 8233.9482421875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char43_p3",
+   "job": "9d027e10-fd79-4dac-9990-ae0366d2b656",
+   "prompt": "Edit this image: keep ONLY the orange striped tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     599,
+     551,
+     811,
+     780
+    ],
+    "s": 0.4840000000000002,
+    "x": 256,
+    "y": 239,
+    "w": 103,
+    "h": 111,
+    "dice": 0.8507406711578369,
+    "err": 1737.662109375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char45_p1",
+   "job": "af72da8c-64af-49ef-b915-8cf0c8f19165",
+   "prompt": "Edit this image: keep ONLY the lemon slices and mint leaves on top of the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     351,
+     278,
+     629,
+     461
+    ],
+    "s": 0.3680000000000001,
+    "x": 136,
+    "y": 104,
+    "w": 102,
+    "h": 67,
+    "dice": 0.5438750982284546,
+    "err": 8532.3837890625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char45_p2",
+   "job": "f78e57e9-34f7-4c92-ad86-5bd0115e7bc0",
+   "prompt": "Edit this image: keep ONLY the glass of lemonade with ice and a straw held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     368,
+     381,
+     656,
+     738
+    ],
+    "s": 0.31600000000000006,
+    "x": 153,
+    "y": 243,
+    "w": 91,
+    "h": 113,
+    "dice": 0.6675111055374146,
+    "err": 15078.6826171875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char45_p3",
+   "job": "ff49ad99-28cb-41d9-a3f7-29a106e96038",
+   "prompt": "Edit this image: keep ONLY the yellow tail with the lemon, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     608,
+     550,
+     780,
+     777
+    ],
+    "s": 0.4960000000000002,
+    "x": 260,
+    "y": 237,
+    "w": 85,
+    "h": 113,
+    "dice": 0.8847302794456482,
+    "err": 996.1760864257812
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char46_p1",
+   "job": "f59371d4-37fb-4abf-9885-9ce96d9672a2",
+   "prompt": "Edit this image: keep ONLY the teal flat cap on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     331,
+     286,
+     643,
+     465
+    ],
+    "s": 0.3880000000000001,
+    "x": 137,
+    "y": 103,
+    "w": 121,
+    "h": 69,
+    "dice": 0.962411642074585,
+    "err": 2316.344970703125
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char46_p2",
+   "job": "b4112408-04d4-49f1-a348-fbeb47bc8ec9",
+   "prompt": "Edit this image: keep ONLY the teal overalls with straps on the body and the clay pot held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     322,
+     430,
+     700,
+     746
+    ],
+    "s": 0.32800000000000007,
+    "x": 133,
+    "y": 248,
+    "w": 124,
+    "h": 104,
+    "dice": 0.6618456244468689,
+    "err": 9323.6181640625
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char46_p3",
+   "job": "e7ff4f8c-9517-46db-84f4-c9c73e0d2db3",
+   "prompt": "Edit this image: keep ONLY the white tail with the orange tip, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     618,
+     592,
+     760,
+     749
+    ],
+    "s": 0.42800000000000016,
+    "x": 272,
+    "y": 260,
+    "w": 61,
+    "h": 67,
+    "dice": 0.7938007712364197,
+    "err": 6047.1591796875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char47_p1",
+   "job": "360b7d80-0d88-40e0-aa4f-3df850f8e2ed",
+   "prompt": "Edit this image: keep ONLY the brown aviator leather cap with blue goggles on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     320,
+     302,
+     697,
+     618
+    ],
+    "s": 0.42800000000000016,
+    "x": 116,
+    "y": 103,
+    "w": 161,
+    "h": 135,
+    "dice": 0.6822995543479919,
+    "err": 5496.0205078125
+   },
+   "used": "cut"
+  },
+  {
+   "key": "char47_p2",
+   "job": "6d3d3a63-b2b7-4e54-a0a1-313eb3b340c0",
+   "prompt": "Edit this image: keep ONLY the brown leather bomber jacket with the fur collar on the body, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     281,
+     465,
+     743,
+     759
+    ],
+    "s": 0.26,
+    "x": 126,
+    "y": 270,
+    "w": 120,
+    "h": 76,
+    "dice": 0.6944568753242493,
+    "err": 11729.0205078125
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char47_p3",
+   "job": "3a8531ae-184d-4896-bfc7-54c884d2b337",
+   "prompt": "Edit this image: keep ONLY the blue tail with the paper airplane, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     638,
+     601,
+     741,
+     736
+    ],
+    "s": 0.42800000000000016,
+    "x": 279,
+    "y": 267,
+    "w": 44,
+    "h": 58,
+    "dice": 0.8571428656578064,
+    "err": 4621.57958984375
+   },
+   "used": "cut"
+  },
+  {
+   "key": "char48_p1",
+   "job": "b1e16bf1-aed6-448c-bd0c-0cefd4718623",
+   "prompt": "Edit this image: keep ONLY the caramel pudding with the cherry on top of the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     360,
+     360,
+     653,
+     625
+    ],
+    "s": 0.3400000000000001,
+    "x": 145,
+    "y": 75,
+    "w": 100,
+    "h": 90,
+    "dice": 0.943193256855011,
+    "err": 3561.58935546875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char48_p2",
+   "job": "c5c95acf-7d5b-4dc9-8550-54f6eca86b84",
+   "prompt": "Edit this image: keep ONLY the caramel pudding with the cherry on a plate held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     282,
+     285,
+     741,
+     717
+    ],
+    "s": 0.30000000000000004,
+    "x": 120,
+    "y": 220,
+    "w": 138,
+    "h": 130,
+    "dice": 0.6453894972801208,
+    "err": 32259.314453125
+   },
+   "used": "cut"
+  },
+  {
+   "key": "char48_p3",
+   "job": "4d7b7a2d-63cf-42d5-8ee6-a7bd7c04a8e6",
+   "prompt": "Edit this image: keep ONLY the orange tail with the cherry, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     606,
+     524,
+     772,
+     737
+    ],
+    "s": 0.4760000000000002,
+    "x": 261,
+    "y": 226,
+    "w": 79,
+    "h": 101,
+    "dice": 0.8360328078269958,
+    "err": 685.07177734375
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char49_p1",
+   "job": "8e15b3e3-a86d-4922-9ba1-019efa9571c9",
+   "prompt": "Edit this image: keep ONLY the dark brown beret with the coffee bean on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     304,
+     379,
+     718,
+     600
+    ],
+    "s": 0.3400000000000001,
+    "x": 131,
+    "y": 113,
+    "w": 141,
+    "h": 75,
+    "dice": 0.7875201106071472,
+    "err": 1128.33154296875
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char49_p2",
+   "job": "094e8380-6524-4bb3-a3a5-84bd86c74dd9",
+   "prompt": "Edit this image: keep ONLY the green barista apron and the latte cup held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     273,
+     558,
+     713,
+     785
+    ],
+    "s": 0.28800000000000003,
+    "x": 132,
+    "y": 242,
+    "w": 127,
+    "h": 65,
+    "dice": 0.6064717173576355,
+    "err": 56076.51171875
+   },
+   "used": "cut"
+  },
+  {
+   "key": "char49_p3",
+   "job": "5f0490e7-ed6f-44d0-8d19-e9e8ca1a72f1",
+   "prompt": "Edit this image: keep ONLY the brown tail, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     569,
+     398,
+     1024,
+     862
+    ],
+    "s": 0.28,
+    "x": 252,
+    "y": 239,
+    "w": 127,
+    "h": 130,
+    "dice": 0.32259833812713623,
+    "err": 52888.01953125
+   },
+   "used": "cut"
+  },
+  {
+   "key": "char50_p1",
+   "job": "6446b1af-51ec-4c91-aa7a-24e77ffa005f",
+   "prompt": "Edit this image: keep ONLY the navy night cap with the yellow crescent moon on the head, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     311,
+     250,
+     749,
+     488
+    ],
+    "s": 0.3680000000000001,
+    "x": 135,
+    "y": 73,
+    "w": 161,
+    "h": 88,
+    "dice": 0.9522765874862671,
+    "err": 927.1159057617188
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char50_p2",
+   "job": "588643b1-203f-4004-9774-d415a8d03597",
+   "prompt": "Edit this image: keep ONLY the brass telescope on a stand held between the paws, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     325,
+     342,
+     714,
+     735
+    ],
+    "s": 0.26,
+    "x": 151,
+    "y": 254,
+    "w": 101,
+    "h": 102,
+    "dice": 0.8698659539222717,
+    "err": 5053.2001953125
+   },
+   "used": "higgsfield"
+  },
+  {
+   "key": "char50_p3",
+   "job": "c2f5bbaf-7e8f-4cce-aae9-f56195a6256a",
+   "prompt": "Edit this image: keep ONLY the navy tail with the gold star, at exactly the same position and size. Draw it COMPLETE and solid: any part of it hidden behind the cat's body or front paws must be drawn in fully, with a clean continuous thick black outline all around it, solid flat cartoon colors, fully opaque, no blur, no soft edges, the same style and colors as now. Erase everything else (the cat's body, head, face, ears, front paws and all other accessories) and the white background. Transparent background. Do not move, resize or redesign it.",
+   "fit": {
+    "gb": [
+     620,
+     513,
+     759,
+     754
+    ],
+    "s": 0.4960000000000002,
+    "x": 265,
+    "y": 219,
+    "w": 69,
+    "h": 120,
+    "dice": 0.6773282289505005,
+    "err": 409.0583801269531
+   },
+   "used": "higgsfield"
+  }
+ ]
+}

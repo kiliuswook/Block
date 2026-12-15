@@ -92,13 +92,30 @@ def groups_base(cid, t0):
 	return out, paws
 
 
+# 2026-12-03~07 에 오려 낸 첫 14종 — 1·2 맨 위, 3 뒤, 앞발 다시 덮기 없음(파츠에서 앞발 자리를 이미 지웠다).
+FIRST14 = {'char08', 'char10', 'char11', 'char13', 'char17', 'char22', 'char24', 'char26', 'char27', 'char28',
+		'char33', 'char34', 'char38', 'char44'}
+# 2026-12-15 에 뗀 나머지 30종 — 1(머리) 맨 위 · 2(든 것·옷) 몸 위·앞발 아래 · 3(꼬리) 뒤가 기본, 다른 것만 적는다.
+PART_Z = {
+	'char15': {2: -1},  # 우산은 몸 뒤
+	'char16': {1: 1, 2: 1},  # 1 = 목 방울, 2 = 모자
+	'char19': {2: -1},  # 벌 날개는 몸 뒤
+}
+
+
 def groups_drive(cid, t0):
 	out = {}
+	z_of = {1: 1, 2: 1, 3: -1} if cid in FIRST14 else {**{1: 1, 2: 0, 3: -1}, **PART_Z.get(cid, {})}
 	for k in (1, 2, 3):
 		p = os.path.join(DRIVE_PARTS, '%s_part%d.png' % (cid, k))
 		if os.path.exists(p):
-			out[(-1 if k == 3 else 1, tuple(range(k, 4)))] = load(p)
-	return out, None
+			out[(z_of[k], tuple(range(k, 4)))] = load(p)
+	if cid in FIRST14:
+		return out, None
+	from stage_parts import paw_mask
+	paws = t0.copy()
+	paws[..., 3] = t0[..., 3] * paw_mask(t0)
+	return out, paws
 
 
 def compose(t0, groups, paws, tier):
@@ -136,8 +153,26 @@ def save_trim(cid, name, img):
 	return int(x0), int(y0)
 
 
+def save_preview(rows):
+	"""냥이마다 한 줄: 예전 2~4단계 | 조립한 2~4단계 → .tmp_shots/stage_preview.png"""
+	W = 180
+	by = {}
+	for cid, t, ref, got in rows:
+		by.setdefault(cid, {})[t] = (ref, got)
+	sheet = Image.new('RGB', (W * 6 + 10, int(W * 1.04) * len(by)), (255, 255, 255))
+	for r, cid in enumerate(sorted(by)):
+		for t, (ref, got) in by[cid].items():
+			for j, im in enumerate((ref, got)):
+				a = Image.fromarray(np.clip(np.round(im), 0, 255).astype(np.uint8), 'RGBA')
+				bg = Image.new('RGBA', a.size, (200, 225, 245, 255))
+				bg.alpha_composite(a)
+				sheet.paste(bg.convert('RGB').resize((W, int(W * a.size[1] / a.size[0]))), ((t - 1) * W + j * (3 * W + 10), r * int(W * 1.04)))
+	sheet.save(os.path.join(ROOT, '.tmp_shots', 'stage_preview.png'))
+
+
 def main():
 	delete = '--delete' in sys.argv
+	only = [a for a in sys.argv[1:] if a.startswith('char')]
 	cats = {}
 	for n in range(1, 7):
 		cats['char%02d' % n] = groups_base
@@ -146,7 +181,10 @@ def main():
 	rows = []
 	bad = []
 	saved = 0
+	preview = []
 	for cid in sorted(cats):
+		if only and cid not in only:
+			continue
 		t0 = load(os.path.join(CATS, cid + '_t0.png'))
 		groups, paws = cats[cid](cid, t0)
 		ents = []
@@ -169,14 +207,19 @@ def main():
 			diff = np.abs(got - ref).max(2) > 8
 			n_bad = int(diff.sum())
 			print('%s t%d: 다른 px %d' % (cid, t, n_bad))
-			if n_bad > 200:
+			preview.append((cid, t, ref, got))
+			# 새로 뗀 냥이(첫 14종·기본 6종 밖)는 예전 그림이 단계마다 따로 그린 것이라 다른 게 당연하다 — 미리보기로 본다.
+			if n_bad > 200 and (cid in FIRST14 or groups is not None and cats[cid] is groups_base):
 				bad.append('%s_t%d' % (cid, t))
 	src = ('extends RefCounted\n'
 		'## 자동 생성 — tools/stage_pack.py. 직접 고치지 말 것.\n'
 		'## 냥이 단계 파츠: 1단계 그림(charNN_t0.png) 위에 단계마다 얹는 파츠의 자리(캔버스 좌표)·층·보이는 단계.\n'
 		'## z: -1 몸 뒤 · 0 몸 위·앞발 아래(있으면 paws 를 다시 덮는다) · 1 맨 위. 그림은 shared/assets/cats/stage/<id>/.\n\n'
 		'const STAGES := {\n' + '\n'.join(rows) + '\n}\n')
-	open(GD, 'w', encoding='utf-8', newline='\n').write(src)
+	if not only:
+		open(GD, 'w', encoding='utf-8', newline='\n').write(src)
+	if preview:
+		save_preview(preview)
 	print('냥이 %d종 → %s' % (len(rows), os.path.relpath(GD, ROOT)))
 	if bad:
 		print('어긋남:', bad)
