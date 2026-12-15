@@ -113,23 +113,39 @@ func _test_bm() -> void:
 	for i in 3:
 		lv3 += Weapons.LV_COPIES[i]
 	GameState.weapon_copies = {gear: lv3}  # 51장 = 3단계 시작
-	# 회차 = 목표 단계 (2026-12-15 원더 "이미 소유하고 있으면 카드가 오버"): 51장이면 1·2회차는 이미 달성, 3회차 100장
-	_check(GameState.package_tier(Packages.KIND_GEAR) == 3 and GameState.package_next_cards(Packages.KIND_GEAR) == 100
-			and GameState.package_next_grade(Packages.KIND_GEAR) == 4, "pre-owned 51 cards: skip to buy 3 = 100 cards → grade 4")
+	# 장비 = 고정 장수 + 넘친 카드는 캔 (2026-12-15 원더): 51장이면 11 → 40 → 100장, 마지막에 51장이 넘쳐 캔 51개
+	_check(GameState.package_tier(Packages.KIND_GEAR) == 1 and GameState.package_next_cards(Packages.KIND_GEAR) == 11
+			and GameState.package_next_refund(Packages.KIND_GEAR) == 0 and GameState.package_next_grade(Packages.KIND_GEAR) == 3,
+			"pre-owned 51 cards: buy 1 = 11 cards, no refund, grade 3")
 	var st: Array = GameState.package_steps(Packages.KIND_GEAR)
-	_check(st.size() == 3 and st[0].state == "have" and st[1].state == "have" and st[2].state == "now"
-			and int(st[2].cards) == 100 and int(st[2].grade) == 4, "steps: 51 owned -> have, have, now 100")
-	_check(Bm.on_sale(Packages.sku_of(Packages.KIND_GEAR, 3)) == Bm.iap_on()
-			and not Bm.on_sale(Packages.sku_of(Packages.KIND_GEAR, 1)), "bm: only the current tier sku is on sale")
-	GameState.weapon_copies = {gear: 20}  # 2단계 + 9장 → 2회차 31장만
-	st = GameState.package_steps(Packages.KIND_GEAR)
-	_check(st[0].state == "have" and st[1].state == "now" and int(st[1].cards) == 31 and int(st[1].grade) == 3
-			and st[2].state == "next" and int(st[2].cards) == 100, "steps: 20 owned -> have, now 31, next 100")
+	_check(st.size() == 3 and st[0].state == "now" and int(st[0].cards) == 11 and int(st[1].cards) == 40
+			and int(st[1].refund) == 0 and int(st[2].cards) == 100 and int(st[2].refund) == 51 and int(st[2].grade) == 4,
+			"steps: 51 owned -> 11, 40, 100 (51 back as cans)")
+	_check(Bm.on_sale(Packages.sku_of(Packages.KIND_GEAR, 1)) == Bm.iap_on()
+			and not Bm.on_sale(Packages.sku_of(Packages.KIND_GEAR, 2)), "bm: only the current tier sku is on sale")
+	GameState.weapon_copies = {gear: 30}  # 원더 예시: 30장 → 3번 다 사면 181장, 30장은 캔 30개
+	var cans0 := GameState.cans
+	var added := 0
+	for i in 3:
+		var g: Dictionary = GameState.grant_package(Packages.KIND_GEAR)
+		added += int(g.cards)
+	_check(int(GameState.weapon_copies[gear]) == Weapons.copies_max() and added == 121 and GameState.cans == cans0 + 30
+			and GameState.package_next_cards(Packages.KIND_GEAR) == -1, "30 owned + 3 buys = max, 30 cards back as 30 cans")
+	GameState.pkg_buys = {}
 	GameState.weapon_copies = {gear: 145}
 	st = GameState.package_steps(Packages.KIND_GEAR)
-	_check(int(st[2].cards) == 6 and st[2].state == "now", "steps: near max -> 6 cards at buy 3")
-	_check(GameState.package_next_cards(Packages.KIND_GEAR) == 6 and GameState.package_next_grade(Packages.KIND_GEAR) == 4,
-			"near max: only the missing 6 cards")
+	_check(int(st[0].cards) == 11 and int(st[0].refund) == 5 and int(st[1].refund) == 40 and int(st[2].refund) == 100,
+			"steps: near max -> 6 cards + 5 back, then all back as cans")
+	_check(GameState.package_next_grade(Packages.KIND_GEAR) == 4, "near max: grade 4")
+	GameState.weapon_copies = {gear: lv3}
+	GameState.pkg_buys = {}
+	# 냥이는 목표 단계 그대로: 20장이면 1차 이미 달성, 2차 31장
+	var pc0 := GameState.package_item(Packages.KIND_CAT)
+	GameState.copies[pc0] = 20
+	st = GameState.package_steps(Packages.KIND_CAT)
+	_check(st[0].state == "have" and st[1].state == "now" and int(st[1].cards) == 31 and int(st[1].refund) == 0,
+			"cat steps: 20 owned -> have, now 31")
+	GameState.copies.erase(pc0)
 	_check(Bm.PRODUCTS.has(Packages.sku_of(Packages.KIND_CAT, 3)) and Bm.PRODUCTS.has(Packages.sku_of(Packages.KIND_GEAR, 3)),
 			"bm: products listed")
 	# 계단식 값 (2026-12-15): 회차마다 오르고, 같은 회차는 장비가 냥이보다 비싸다
@@ -140,10 +156,14 @@ func _test_bm() -> void:
 		if n > 1:
 			_check(kc > int(Bm.PRODUCTS[Packages.sku_of(Packages.KIND_CAT, n - 1)].krw), "price: cat step %d rises" % n)
 	_check(Packages.step_of("pkg_gear_2") == 2 and Packages.kind_of("pkg_cat_3") == Packages.KIND_CAT, "sku: step/kind")
+	GameState.weapon_copies = {gear: 145}
 	var gold := GameState.gold
-	Bm._grant(Packages.sku_of(Packages.KIND_GEAR, 3))
-	_check(GameState.weapon_level_ready(gear) == 4 and int(GameState.weapon_copies[gear]) == Weapons.copies_max() and GameState.gold == gold + int(Bm.PRODUCTS[Packages.sku_of(Packages.KIND_GEAR, 3)].gold),
-			"bm grant: gear cards to max (manual upgrade) + gold bonus")
+	var cans_g := GameState.cans
+	Bm._grant(Packages.sku_of(Packages.KIND_GEAR, 1))
+	_check(GameState.weapon_level_ready(gear) == 4 and int(GameState.weapon_copies[gear]) == Weapons.copies_max()
+			and GameState.gold == gold + int(Bm.PRODUCTS[Packages.sku_of(Packages.KIND_GEAR, 1)].gold)
+			and GameState.cans == cans_g + 5 and int(Bm.last_package.get("refund", 0)) == 5,
+			"bm grant: gear 145 + 11 -> max, 5 cards back as cans + gold bonus")
 	var cans := GameState.cans
 	Bm._grant(Packages.sku_of(Packages.KIND_CAT, 1))
 	# 냥이 단계는 캐릭터 화면에서 직접 올린다(2026-12-11) — 카드는 2단계 몫, 지금 단계는 합류한 1단계

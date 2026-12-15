@@ -667,6 +667,8 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 			var sp: Dictionary = Bm.PRODUCTS[Packages.sku_of(kind, int(st.n))]
 			var bonus := tr("PKG_BONUS_CANS").format({"n": int(sp.cans)}) if int(sp.cans) > 0 \
 					else tr("PKG_BONUS_GOLD").format({"n": UiKit.commas(int(sp.get("gold", 0)))})
+			if int(st.get("refund", 0)) > 0:  # 장비: 최대를 넘는 카드는 캔으로 (2026-12-15)
+				bonus += " · " + tr("PKG_REFUND").format({"n": int(st.refund) * GameState.PKG_REFUND_CANS})
 			if state == "have":  # 살 필요 없는 회차 — 값·덤 없이 한 줄 (값 칸까지 쓴다)
 				UiKit.text(ci, cards, Vector2(box.position.x + 140.0, mid + 9.0), 24, tc, true, 0, 420.0)
 			else:
@@ -721,8 +723,11 @@ func _on_buy(sku: String) -> void:
 		_say(tr("PKG_GOT_CAT").format({"name": tr(str(GameState.get_cat(id).name)), "n": int(got.cards),
 				"g": int(got.grade)}))
 	else:
-		_say(tr("PKG_GOT_GEAR").format({"name": tr(str(Weapons.NAME_KEY[id])), "n": int(got.cards),
-				"g": int(got.grade)}))
+		var msg := tr("PKG_GOT_GEAR").format({"name": tr(str(Weapons.NAME_KEY[id])), "n": int(got.cards),
+				"g": int(got.grade)})
+		if int(got.get("refund", 0)) > 0:
+			msg += " " + tr("PKG_GOT_REFUND").format({"n": int(got.refund) * GameState.PKG_REFUND_CANS})
+		_say(msg)
 
 
 ## 상점은 본문을 _k 배로 줄여 그리므로, 줄어든 뒤에도 화면에서 CARD_GAP 이상이 되게 짓는 틈을 늘린다

@@ -302,9 +302,9 @@ func _run_all() -> void:
 				await get_tree().process_frame
 				var sh: Node = i._shop
 				sh._scroll.scroll_vertical = int((float(sh._sec_y.get(3, 0.0)) + k * (sh.PKG_BIG_H + 22.0)) * sh._k))
-	# 뽑기로 장비 카드를 20장 모아 둔 경우 — 1회차 이미 달성, 2회차 31장 (2026-12-15)
+	# 뽑기로 장비 카드를 30장 모아 둔 경우 — 11·40·100장, 3차에서 넘친 30장은 캔 30개 (2026-12-15 원더 예시)
 	var wc_keep: Dictionary = GameState.weapon_copies.duplicate()
-	GameState.weapon_copies[GameState.package_item("gear")] = 20
+	GameState.weapon_copies[GameState.package_item("gear")] = 30
 	await _shot(T, "shop_pkg_owned", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_SHOP, false)
