@@ -34,6 +34,7 @@ const HI_STEP := 1.0  # 판 규칙 버전 인사("hi") 간격 (시작 전)
 const CAT_STEP := 0.05  # 내 냥이 자리 보내기 간격 (초)
 const ALIVE_STEP := 1.0  # 탈락해 관전하는 동안 '아직 있다'("bk") 보내기 간격 — LOST_AFTER 보다 훨씬 짧게
 const LAVA_EASE := 10.0  # 받은 용암 높이로 부드럽게 따라가는 빠르기
+const HT_STEP := 0.3  # 가시 닿음 알림("ht")을 다시 보내기까지 (방장이 쓰러짐을 알리기 전 중복 방지)
 const WF_WAIT := 1.0  # 무기 부탁의 답을 기다리는 최대 시간 (그동안 다시 못 쓴다)
 ## 네트워크 문제 대응 (2026-12-11 원더 "멀티 플레이 네트워크 이슈상황 대응", coop.md 6.5절) — ⚠ 제안값
 const LAG_WARN := 2.0  # 한 사람에게서 이만큼 소식이 없으면 '연결 불안정' 표시 (방장이면 우물 위 알림)
@@ -54,6 +55,7 @@ var _gone := {}  # 자리 -> true (나간 사람 — AI 가 맡았다)
 var _ver := {}  # 자리 -> 받은 판 규칙 버전
 var _hi_t := 0.0
 var _cat_t := 0.0
+var _ht_t := 0.0  # 가시 닿음 알림 간격
 var _alive_t := 0.0
 var _full_next := true  # 다음 "st" 는 격자 전체 (받는 쪽이 비우고 넣는다)
 var _lava_to := NAN
@@ -183,6 +185,7 @@ func _process(delta: float) -> void:
 	else:
 		_follow_flow(delta)
 		_follow_weapon(delta)
+		_follow_spike(delta)
 
 
 # --- 연결 · 방장 ---------------------------------------------------------------
@@ -451,11 +454,29 @@ func _on_game_over() -> void:
 
 
 ## 방장: 동료가 부탁한 일 (블록 깨기·밀기·무기).
+## 따라가는 기기: 내 냥이가 가시에 닿으면 방장에게 알린다 ("ht", 2026-12-15 원더 "멀티에서 가시블록을 밟았는데 죽지 않았어").
+## 쓰러짐은 방장이 정하는데, 방장 화면의 내 냥이는 받은 자리를 부드럽게 따라가느라 몇 px~반 칸 늦어서
+## 가시를 살짝 밟고 떠나면 방장 판에서는 닿지 않은 것으로 끝났다. 닿았는지는 내 냥이가 정확히 있는 이 기기가 본다.
+func _follow_spike(delta: float) -> void:
+	_ht_t = maxf(_ht_t - delta, 0.0)
+	var me: Player = board.me
+	if _ht_t > 0.0 or me == null or not me.alive or float(me.get("invuln")) > 0.0 or board.haz == null:
+		return
+	if board.haz.spike_hit(me):
+		_ht_t = HT_STEP
+		_send({"k": "ht", "w": "spike", "n": int(me.get("life"))})
+
+
 func _host_request(from_seat: int, e: Dictionary) -> void:
 	if from_seat < 0 or from_seat >= board.cats.size() or not board.playing:
 		return
 	var c: Player = board.cats[from_seat]
 	match str(e.get("k", "")):
+		"ht":
+			# 동료 기기가 본 가시 닿음
+			# 목숨 번호는 자리 알림("s")과 같은 기준 — 받은 번호가 방장이 아는 지금 목숨보다 작으면 쓰러지기 전에 보낸 늦은 알림
+			if bool(c.get("remote")) and not bool(c.get("ai")) and c.alive and int(e.get("n", -1)) >= int(c.get("life")):
+				board.hazard_kill(c, "spike")
 		"brk":
 			var r: Array = e.get("r", [0, 0, 0, 0])
 			var rect := Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
@@ -779,6 +800,6 @@ func _on_received(from_seat: int, e: Dictionary) -> void:
 		"wr":
 			if int(e.get("s", -1)) == my_seat:
 				_on_weapon_reply(e)
-		"brk", "shv", "wf":
+		"brk", "shv", "wf", "ht":
 			if is_host():
 				_host_request(from_seat, e)

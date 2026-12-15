@@ -25,6 +25,10 @@ var after := ""  # 판 끝 뒤 하는 일 ("" = 바로 끈다)
 var after_s := 3.0
 var down_seat := -1  # --down=2:5 — 방장이 판 시간 5초에 2번 냥이를 탈락시킨다 (오래 관전하는 사람 시험, 2026-12-12)
 var down_at := 0.0
+var spike_seat := -1  # --spike=1:6 — 방장이 판 시간 6초 뒤 1번 냥이가 땅을 디딜 때 발밑 칸을 가시로 바꾼다 (2026-12-15)
+var spike_at := 0.0
+var _spiked := -1.0
+var spike_lift := false  # --spike=1:6:lift — 방장 화면의 그 냥이를 늘 20px 들어 올려 둔다(늦게 따라가는 모습) → 방장 판정은 못 닿고 동료 기기 알림("ht")만 남는다
 var _ended := -1.0
 var _acted := false
 var shots: Array = []  # 이 초들에 화면을 찍는다 (--shot=8,14 — 창을 띄운 시험만)
@@ -58,6 +62,10 @@ func _ready() -> void:
 		elif a.begins_with("--down="):
 			down_seat = v.get_slice(":", 0).to_int()
 			down_at = v.get_slice(":", 1).to_float()
+		elif a.begins_with("--spike="):
+			spike_seat = v.get_slice(":", 0).to_int()
+			spike_at = v.get_slice(":", 1).to_float()
+			spike_lift = v.get_slice(":", 2) == "lift"
 		elif a.begins_with("--after="):
 			after = v.get_slice(":", 0)
 			after_s = v.get_slice(":", 1).to_float()
@@ -110,6 +118,8 @@ func _process(delta: float) -> void:
 	if down_seat >= 0 and o.started and b.playing and o.is_host() and b.run_time >= down_at:
 		b._kill_cat(b.cats[down_seat], true)
 		down_seat = -1
+	if spike_seat >= 0 and o.started and b.playing and o.is_host() and b.run_time >= spike_at:
+		_plant_spike(b)
 	if o.voice != null and o.voice.tone and o.started and not o.voice.mic_on and not o.out:
 		o.voice.set_mic(true)  # --voice-tone: 마이크 대신 시험음 (음성 채팅 실연결 시험, 2026-12-14)
 	var rt := int(round(b.run_time * 1000.0))
@@ -165,6 +175,35 @@ func _tick_after(delta: float) -> void:
 	if _ended >= after_s + 8.0:
 		print("[peer %d] clean exit" % seat)
 		get_tree().quit()
+
+
+## 가시 밟기 시험: 냥이가 디딘 칸(발밑 가운데)을 가시 칸으로 바꾸고, 쓰러질 때까지 걸린 시간을 찍는다.
+func _plant_spike(b: Node) -> void:
+	var c: Player = b.cats[spike_seat]
+	if _spiked < 0.0:
+		if not c.alive or not c.on_floor:
+			return
+		var r := c.rect()
+		var cell := Vector2i(int(floor(r.get_center().x / b.CELL)), int(floor((r.end.y + 1.0) / b.CELL)))
+		if not b.grid.has(cell):
+			cell.y += 1  # 방장 화면의 동료 냥이는 받은 자리를 따라가는 중이라 반 칸쯤 떠 있을 수 있다
+		if not b.grid.has(cell) or float(cell.y * b.CELL) - r.end.y > b.CELL:
+			return
+		b.grid[cell] = EscapeBoard.HAZARDS.SPIKE
+		_spiked = b.run_time
+		print("[peer %d] spike planted under seat %d at %s (rect %s) t=%.2f" % [seat, spike_seat, cell, r, b.run_time])
+		if spike_lift:
+			c.position.y = float(c.get("_net_pos").y) - 20.0
+		return
+	if spike_lift and c.alive:
+		c.position.y = float(c.get("_net_pos").y) - 20.0
+	if not c.alive:
+		print("[peer %d] SPIKE KILL seat %d after %.2fs why=%s" % [seat, spike_seat, b.run_time - _spiked,
+				b.down_why.get(spike_seat, "?")])
+		spike_seat = -1
+	elif b.run_time - _spiked > 6.0:
+		print("[peer %d] SPIKE NO KILL seat %d (6s) rect=%s" % [seat, spike_seat, c.rect()])
+		spike_seat = -1
 
 
 func _grid_hash(b: Node) -> int:

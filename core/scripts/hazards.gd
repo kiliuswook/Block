@@ -194,6 +194,25 @@ func _spike_pieces() -> Array:
 	return out
 
 
+## 이 냥이가 가시에 닿았나 — 떠 있는 가시 블록(칸 안쪽 88%) · 앉은 가시 칸(칸 테두리 2px 까지).
+## 앉은 칸은 격자 "K" 와 남은 시간표(spike_life)를 함께 본다: 서바이벌 온라인의 따라가는 기기는 격자가 판 흐름으로
+## 와서 가시 칸이 방해 블록("G")으로 들어 있고, 가시 자리는 "hz.sl" 로 받은 spike_life 에만 있다 (2026-12-15).
+func spike_hit(p: Player) -> bool:
+	var cell := float(board.CELL)
+	var r := p.rect()
+	for cells: Array in _spike_pieces():
+		for c: Vector2i in cells:
+			if board._cell_rect(c).grow(-cell * 0.12).intersects(r):
+				return true
+	for c: Vector2i in spike_life:
+		if board._cell_rect(c).grow(2.0).intersects(r):
+			return true
+	for c: Vector2i in board.grid:
+		if str(board.grid[c]) == SPIKE and board._cell_rect(c).grow(2.0).intersects(r):
+			return true
+	return false
+
+
 func _step_spikes(delta: float) -> void:
 	var cell := float(board.CELL)
 	# 떨어지는(매달린) 가시 블록도 닿으면 즉사 — 일반 블록처럼 깔리지 않아도
