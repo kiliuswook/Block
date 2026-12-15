@@ -2,7 +2,7 @@ extends Node
 ## 출석체크(2026-12-14, docs/systems/attendance.md) 회귀 테스트 — 모의 광고 플랫폼으로.
 ## Run: godot --headless --path . res://tests/test_attend.tscn → ALL TESTS PASSED
 ##  · 하루 한 번 출석, 캔 1 (VIP 10) · 연속 일수 · 하루 건너뛰면 1일째 · 7일째 덤 뒤 다시 1일째
-##  · 주사위는 출석 뒤 하루 한 번, 눈 1~10 만큼 캔 · 무게 합 1000 · 세이브 왕복
+##  · 주사위는 출석 뒤 하루 한 번, 눈 3~10 만큼 캔 · 무게 합 1000 · 세이브 왕복
 ## 세이브는 쓰지 않는다 (save_enabled = false).
 
 const MOBILE := "res://mobile/mobile_platform.gd"
@@ -35,10 +35,10 @@ func _ready() -> void:
 	var w := 0
 	for x in Bm.DICE_WEIGHTS:
 		w += x
-	_chk(w == 1000 and Bm.DICE_WEIGHTS.size() == 10, "주사위 무게 합 1000 · 눈 10개")
+	_chk(w == 1000 and Bm.DICE_WEIGHTS.size() == 8 and Bm.DICE_MIN == 3 and Bm.dice_max() == 10, "주사위 무게 합 1000 · 눈 3~10")
 	for i in 300:
 		var n := Bm.roll_dice()
-		if n < 1 or n > 10:
+		if n < 3 or n > 10:
 			_chk(false, "주사위 눈 범위 %d" % n)
 			break
 	_day("2026-12-01")

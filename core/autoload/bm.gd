@@ -392,7 +392,7 @@ func claim_daily_can() -> int:
 # --- 출석체크 (2026-12-14 원더, docs/systems/attendance.md) -------------------------------
 ## 모바일은 상점 `매일 무료`(매일 캔 광고)를 없애고 출석체크로 바꿨다: 하루 첫 접속에 팝업이 뜨고
 ## 열면 바로 출석(캔 1, VIP 는 10 — 예전 VIP `매일 캔 10` 약속을 여기로 옮겼다). 광고를 보면(VIP 는 바로)
-## 주사위를 굴려 캔 1~10개를 더 받는다(하루 한 번). 7일 연속 출석한 날은 덤(ATTEND_BONUS).
+## 주사위를 굴려 캔 3~10개를 더 받는다(하루 한 번). 7일 연속 출석한 날은 덤(ATTEND_BONUS).
 ## 하루 기준은 다른 광고 상한과 같은 기기 날짜(today()) ⚠ 제안. PC(보류)는 예전 매일 캔 그대로.
 const ATTEND_CANS := 1  # 날마다 출석 캔 (원더)
 const ATTEND_CYCLE := 7  # 연속 출석 한 바퀴 — 7일째에 덤, 다음 날은 1일째부터 (원더 7일 · 되풀이는 제안)
@@ -400,8 +400,10 @@ const ATTEND_BONUS := {"cans": 10, "energy": 10}  # 7일째 덤 ⚠ 제안값
 ## 주사위 광고 자리 — 예전 상점 매일 캔과 같은 자리(`daily_can`, AdMob `rewarded_daily_can`)를 그대로 쓴다.
 ## 하루 상한 1(AD_CAPS). 모바일에는 매일 캔 버튼이 없어 겹치지 않는다.
 const ATTEND_DICE := DAILY_CAN
-## 주사위 눈 1~10 의 무게(합 1000) — 낮은 눈이 잦다. 기댓값 3.86캔 ⚠ 제안값 (원더 "1~10 랜덤, 주사위")
-const DICE_WEIGHTS: Array[int] = [200, 180, 150, 120, 100, 80, 60, 50, 35, 25]
+## 주사위 눈은 DICE_MIN 부터 (2026-12-15 원더 "보너스 통조림 3~10개로", 예전 1~10)
+const DICE_MIN := 3
+## 눈 3~10 의 무게(합 1000) — 낮은 눈이 잦다. 기댓값 5.285캔 ⚠ 제안값
+const DICE_WEIGHTS: Array[int] = [240, 200, 160, 130, 100, 80, 55, 35]
 var dice_force := 0  # 테스트용 — 0 이 아니면 이 눈이 나온다
 
 
@@ -453,16 +455,20 @@ func dice_left() -> bool:
 	return attend_done() and offered(ATTEND_DICE)
 
 
-## 주사위 눈 하나 (DICE_WEIGHTS).
+## 주사위 가장 큰 눈.
+func dice_max() -> int:
+	return DICE_MIN + DICE_WEIGHTS.size() - 1
+
+## 주사위 눈 하나 (DICE_MIN~dice_max(), 무게 DICE_WEIGHTS).
 func roll_dice() -> int:
 	if dice_force > 0:
-		return clampi(dice_force, 1, DICE_WEIGHTS.size())
+		return clampi(dice_force, DICE_MIN, dice_max())
 	var r := randi() % 1000
 	for i in DICE_WEIGHTS.size():
 		r -= DICE_WEIGHTS[i]
 		if r < 0:
-			return i + 1
-	return 1
+			return DICE_MIN + i
+	return DICE_MIN
 
 
 ## 주사위 — 광고를 끝까지 보면(VIP 는 바로) 굴려서 그 눈만큼 캔. 받은 캔 (0 = 못 받음).

@@ -1,7 +1,7 @@
 extends "res://core/scripts/bm_popup.gd"
 ## 출석체크 팝업 (2026-12-14 원더, docs/systems/attendance.md) — 하루 첫 접속에 로비가 띄우고(title_mobile
 ## `_maybe_attend()`), 상점 `출석체크` 카드로도 다시 연다. 열면 바로 출석(Bm.attend_check) — 오늘 칸에 체크가 찍힌다.
-## 위 띠(달력 그림 · 연속 n일째) · 7일 칸(4 + 3, 7일째는 두 칸 폭 선물) · 보너스 주사위 판(광고 → 굴림 → 캔 1~10)
+## 위 띠(달력 그림 · 연속 n일째) · 7일 칸(4 + 3, 7일째는 두 칸 폭 선물) · 보너스 주사위 판(광고 → 굴림 → 캔 3~10)
 ## · 아래 [확인]. 간격은 docs/art/ui_spacing.md (안쪽 여백 PAD, 칸 사이 GAP). class_name 없음 — preload.
 
 ## 받은 뒤 지갑·알림 점을 맞추라고 로비에 알린다.
@@ -106,7 +106,7 @@ func _refresh() -> void:
 	_band.queue_redraw()
 	_grid.queue_redraw()
 	_dice_box.queue_redraw()
-	var amount := "1~%d" % Bm.DICE_WEIGHTS.size()
+	var amount := "%d~%d" % [Bm.DICE_MIN, Bm.dice_max()]
 	if _roll_t >= 0.0:
 		BmUi.set_ad_button(_dice_btn, tr("ATTEND_DICE_ROLLING"), "", "", BmUi.DONE, false)
 	elif _got > 0 or (Bm.attend_done() and not Bm.offered(Bm.ATTEND_DICE)):
@@ -133,7 +133,7 @@ func _process(delta: float) -> void:
 			if _roll_t >= _flip_at:
 				var nxt := _shown
 				while nxt == _shown:
-					nxt = randi() % Bm.DICE_WEIGHTS.size() + 1
+					nxt = randi_range(Bm.DICE_MIN, Bm.dice_max())
 				_shown = nxt
 				Sfx.play("click")
 				_flip_at = _roll_t + lerpf(0.05, 0.22, _roll_t / ROLL_TIME)
@@ -268,7 +268,7 @@ func _draw_dice_box(ci: Control) -> void:
 	UiKit.round_rect(ci, Rect2(0.0, 0.0, w, DICE_H), UiKit.PANEL, 24)
 	UiKit.text(ci, tr("ATTEND_DICE_TITLE"), Vector2(w / 2.0, PAD + 34.0), 32, UiKit.BROWN, true, 1, w - PAD * 2.0)
 	var note := str(ci.get_meta("note", ""))
-	var sub := note if note != "" else tr("ATTEND_DICE_DESC").format({"max": Bm.DICE_WEIGHTS.size()})
+	var sub := note if note != "" else tr("ATTEND_DICE_DESC").format({"min": Bm.DICE_MIN, "max": Bm.dice_max()})
 	UiKit.text(ci, sub, Vector2(w / 2.0, PAD + 76.0), 21, UiKit.RED if note != "" else UiKit.MUTED, true, 1,
 			w - PAD * 2.0)
 	ci.set_meta("note", "")

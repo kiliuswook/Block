@@ -914,7 +914,7 @@ ATTEND_BONUS_TODAY,7 days in a row! Gift received,7일 연속 출석! 선물을 
 ATTEND_DAY,Day {n},{n}일,[Ðàÿ {n} —————]
 ATTEND_PLUS_DAILY,+ daily can x{n},+ 출석 캔 x{n},[+ ðàïłÿ çàń ẋ{n} ————————————]
 ATTEND_DICE_TITLE,Bonus Dice,보너스 주사위,[Ɓôńüş Ðïçé ————————]
-ATTEND_DICE_DESC,Roll once a day for 1~{max} cans,하루 한 번 굴려서 통조림 1~{max}개,[Řôłł ôńçé à ðàÿ ƒôř 1~{max} çàńş —————————————————————————]
+ATTEND_DICE_DESC,Roll once a day for {min}~{max} cans,하루 한 번 굴려서 통조림 {min}~{max}개,[Řôłł ôńçé à ðàÿ ƒôř {min}~{max} çàńş ——————————————————————————]
 ATTEND_DICE_BTN,Roll,굴리기,[Řôłł ———]
 ATTEND_DICE_ROLLING,Rolling...,굴러가는 중...,[Řôłłïńğ... ————————]
 ATTEND_DICE_DONE,Rolled today,오늘 주사위 끝,[Řôłłéð ţôðàÿ —————————]
