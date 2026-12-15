@@ -121,6 +121,8 @@ func begin(main_node: Node, board_node: Node, setup: Dictionary, sig: RefCounted
 		_start_go.call_deferred()
 		return
 	_set_host(0)
+	if not GameState.voice_feature():  # 2026-12-15 원더 "음성대화 잠시 막아줘" — 음성 노드 없음 = 마이크·받기 없음
+		return
 	voice = VOICE.new()
 	voice.name = "Voice"
 	voice.my_seat = my_seat

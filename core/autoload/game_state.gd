@@ -395,6 +395,14 @@ var vol_sfx: float = 1.0
 var vibration: int = 2
 ## 서바이벌 판 음성 채팅을 쓴다 (끄면 듣지도 말하지도 않는다, 2026-12-14 — docs/systems/voice_chat.md).
 var voice_chat: bool = true
+## 서바이벌 음성 대화 기능 스위치 (2026-12-15 원더 "음성대화 잠시 막아줘" — 정식 출시에서 뺌, 신고·차단이 없어서).
+## 거짓이면 판에 음성 노드를 만들지 않고(마이크 버튼·스피커 표시·받기 없음) 설정 줄도 숨는다.
+## 시험용으로 켜려면 실행 인자 `--voice-on`. 다시 켤 때 docs/systems/voice_chat.md 0절과 스토어 신고(데이터 보안·등급)를 같이 바꾼다.
+const VOICE_FEATURE := false
+
+
+static func voice_feature() -> bool:
+	return VOICE_FEATURE or OS.get_cmdline_user_args().has("--voice-on")
 ## 창 해상도 "1920x1080" ("" = project.godot 기본값 그대로).
 var resolution: String = ""
 ## 사용자가 바꾼 키 바인딩 {"<액션>#<슬롯>": physical_keycode}. 빈 값 = 기본.

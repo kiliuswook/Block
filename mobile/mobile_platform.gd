@@ -138,6 +138,10 @@ const AUTH_SINGLETON := "CatTrisAuth"
 
 
 func sign_in_providers() -> PackedStringArray:
+	# 2026-12-15 정식 출시: 로그인 플러그인(CatTrisAuth)이 없는 빌드는 버튼을 아예 숨긴다 — 눌러도 "아직 로그인할 수 없음"만 나오므로.
+	# 시험용으로 보이게 하려면 실행 인자 `--auth-buttons`. docs/systems/account.md
+	if not Engine.has_singleton(AUTH_SINGLETON) and not OS.get_cmdline_user_args().has("--auth-buttons"):
+		return PackedStringArray()
 	var out := PackedStringArray(["google"])
 	if OS.get_name() == "iOS":
 		out.append("apple")

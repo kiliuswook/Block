@@ -17,11 +17,11 @@
   "lootBox": true,
   "unrestrictedWebAccess": false,
   "userGeneratedContent": false,
-  "messagingAndChat": true,
+  "messagingAndChat": false,
   "advertising": true,
   "parentalControls": false,
   "ageAssurance": false,
   "socialMedia": false,
   "healthOrWellnessTopics": false,
-  "_캣트리스": "2026-12-15: 블록에 깔리는 만화 폭력 가벼움, 캡슐 뽑기(lootBox), 판 안 음성 대화(messagingAndChat), 보상형 광고"
+  "_캣트리스": "2026-12-15: 블록에 깔리는 만화 폭력 가벼움, 캡슐 뽑기(lootBox), 보상형 광고"
 }

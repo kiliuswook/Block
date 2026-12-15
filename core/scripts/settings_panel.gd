@@ -88,6 +88,7 @@ var _reset_btn: Button
 var _main_card_h := 0.0
 
 ## 계정 (구글 · 애플 로그인) — 세로(모바일)만. docs/systems/account.md
+var _acct_head: Control  # 세로 '계정' 묶음 제목 — 계정 줄이 숨으면 같이 숨는다
 var _acct_row: Control  # 라벨 + 지금 상태 ("게스트" / "구글 · 메일")
 var _acct_state: Label
 var _acct_btns: Control  # 상태에 따라 [구글로 계속하기][Apple로 계속하기] 또는 [로그아웃][계정 삭제]
@@ -253,7 +254,7 @@ func _build_main_page() -> Control:
 		_build_vib_segments(vib, ctrl_w)
 	# 음성 채팅 [켜기|끄기] (2026-12-14, 모바일 세로만 — 서바이벌 판, docs/systems/voice_chat.md)
 	_voice_row = _build_dropdown(page, "SET_VOICE_CHAT", ctrl_w, func() -> void: pass)
-	if _tall():
+	if _tall() and GameState.voice_feature():  # 2026-12-15 음성 대화 막음 — GameState.VOICE_FEATURE
 		_build_voice_segments(_voice_row, ctrl_w)
 	else:
 		_voice_row.visible = false
@@ -356,6 +357,7 @@ func _order_tall(page: Control, inner: float, vol_nodes: Array, vib: Control, di
 		take.call(n)
 	var acct_at := out.size()
 	head.call("SET_SEC_ACCOUNT")
+	_acct_head = out[acct_at].node
 	var before := out.size()
 	for r: Dictionary in _main_rows:
 		if r.node != divider and r.node != _reset_btn:
@@ -364,6 +366,7 @@ func _order_tall(page: Control, inner: float, vol_nodes: Array, vib: Control, di
 		var h: Control = out[acct_at].node
 		h.queue_free()
 		out.remove_at(acct_at)
+		_acct_head = null
 	take.call(divider)
 	take.call(_reset_btn)
 	_main_rows = out
@@ -1395,6 +1398,8 @@ func open(on_title := true) -> void:
 	_acct_row.visible = acct
 	_acct_btns.visible = acct
 	_acct_hint.visible = acct
+	if _acct_head != null:  # 2026-12-15 로그인 버튼을 숨긴 빌드는 '계정' 묶음 제목도 숨긴다
+		_acct_head.visible = acct
 	if _coupon_btn != null:
 		_coupon_btn.visible = on_title and COUPON_POPUP.shown()
 	move_to_front()

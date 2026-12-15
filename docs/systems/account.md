@@ -2,9 +2,9 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-04 |
-| 게임 버전 | 0.1.0 |
-| 상태 | 2026-12-04 서버 연결. **모바일 웹판 구글 로그인 켜짐**(구글 OAuth 앱이 '테스트 중'이라 등록한 테스트 사용자만). 애플·앱(Android·iOS) 로그인 플러그인은 아직 — 아래 6절 |
+| 최종 수정일 | 2026-12-15 (정식 출시: 로그인 플러그인이 없는 앱 빌드는 계정 줄을 숨김) · 2026-12-04 |
+| 게임 버전 | 1.0.0 |
+| 상태 | **2026-12-15 정식 출시 1.0.0 앱(Android·iOS)에는 로그인 플러그인(`CatTrisAuth`)이 없어 설정의 `계정` 묶음(제목·줄·버튼)을 통째로 숨긴다** — `mobile_platform.gd` `sign_in_providers()` 가 플러그인이 없으면 빈 목록(시험용 `--auth-buttons`), `settings_panel.gd` 가 계정 줄이 숨으면 묶음 제목도 숨김. 기록은 익명 계정으로 계속 서버에 남는다. 2026-12-04 서버 연결. **모바일 웹판 구글 로그인 켜짐**(구글 OAuth 앱이 '테스트 중'이라 등록한 테스트 사용자만). 애플·앱(Android·iOS) 로그인 플러그인은 아직 — 아래 6절 |
 | 코드 | `core/autoload/cloud.gd`(계정 연결 절) · `core/scripts/settings_panel.gd`(계정 줄) · `platform/platform_base.gd`·`mobile/mobile_platform.gd`(`sign_in_providers`·`native_sign_in`) · `mobile/ui/title_mobile.gd`(돌아왔을 때 설정 다시 열기) · `server/supabase/schema.sql`(`delete_my_account`) |
 | 테스트 | `res://tests/test_cloud.tscn` (계정 읽기·오류 판정·리디렉트 주소 읽기) · `res://tests/mobile_shots.tscn -- --mobile --only=settings,set_account*` |
 
