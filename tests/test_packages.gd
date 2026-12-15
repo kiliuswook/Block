@@ -125,17 +125,26 @@ func _test_bm() -> void:
 	_check(int(st[0].cards) == 6 and st[1].state == "none" and st[2].state == "none", "steps: near max -> 6 then none")
 	_check(GameState.package_next_cards(Packages.KIND_GEAR) == 6 and GameState.package_next_grade(Packages.KIND_GEAR) == 4,
 			"near max: only the missing 6 cards")
-	_check(Bm.PRODUCTS.has(Packages.SKU_CAT) and Bm.PRODUCTS.has(Packages.SKU_GEAR), "bm: products listed")
+	_check(Bm.PRODUCTS.has(Packages.sku_of(Packages.KIND_CAT, 3)) and Bm.PRODUCTS.has(Packages.sku_of(Packages.KIND_GEAR, 3)),
+			"bm: products listed")
+	# 계단식 값 (2026-12-15): 회차마다 오르고, 같은 회차는 장비가 냥이보다 비싸다
+	for n in range(1, 4):
+		var kc := int(Bm.PRODUCTS[Packages.sku_of(Packages.KIND_CAT, n)].krw)
+		var kg := int(Bm.PRODUCTS[Packages.sku_of(Packages.KIND_GEAR, n)].krw)
+		_check(kg > kc, "price: gear > cat at step %d" % n)
+		if n > 1:
+			_check(kc > int(Bm.PRODUCTS[Packages.sku_of(Packages.KIND_CAT, n - 1)].krw), "price: cat step %d rises" % n)
+	_check(Packages.step_of("pkg_gear_2") == 2 and Packages.kind_of("pkg_cat_3") == Packages.KIND_CAT, "sku: step/kind")
 	var gold := GameState.gold
-	Bm._grant(Packages.SKU_GEAR)
-	_check(GameState.weapon_level_ready(gear) == 4 and int(GameState.weapon_copies[gear]) == Weapons.copies_max() and GameState.gold == gold + int(Bm.PRODUCTS[Packages.SKU_GEAR].gold),
+	Bm._grant(Packages.sku_of(Packages.KIND_GEAR, 3))
+	_check(GameState.weapon_level_ready(gear) == 4 and int(GameState.weapon_copies[gear]) == Weapons.copies_max() and GameState.gold == gold + int(Bm.PRODUCTS[Packages.sku_of(Packages.KIND_GEAR, 3)].gold),
 			"bm grant: gear cards to max (manual upgrade) + gold bonus")
 	var cans := GameState.cans
-	Bm._grant(Packages.SKU_CAT)
+	Bm._grant(Packages.sku_of(Packages.KIND_CAT, 1))
 	# 냥이 단계는 캐릭터 화면에서 직접 올린다(2026-12-11) — 카드는 2단계 몫, 지금 단계는 합류한 1단계
 	var pc := GameState.package_item(Packages.KIND_CAT)
 	_check(GameState.cat_grade_ready(pc) == 2 and GameState.cat_grade(pc) == 1 and GameState.can_upgrade_cat(pc)
-			and GameState.cans == cans + int(Bm.PRODUCTS[Packages.SKU_CAT].cans), "bm grant: cat cards for grade 2 (manual upgrade) + cans")
+			and GameState.cans == cans + int(Bm.PRODUCTS[Packages.sku_of(Packages.KIND_CAT, 1)].cans), "bm grant: cat cards for grade 2 (manual upgrade) + cans")
 
 
 func _check(ok: bool, what: String) -> void:

@@ -585,19 +585,18 @@ func _build_packages(y: float) -> float:
 	return top
 
 
-## 패키지 큰 카드 — 위 줄 = 그림 판(사면 될 단계의 모습) · 상품 이름 · 대상 이름 · 덤 · 오른쪽 `구매 n/3` 칸 셋 →
-## 3단계 표(회차 · 카드 장수 → 단계 · 값 · 구매 완료/지금 구매/다음 차례) → 카드 폭 큰 값 버튼.
+## 패키지 큰 카드 — 위 줄 = 그림 판(사면 될 단계의 모습) · 상품 이름 · 대상 이름 · 오른쪽 `구매 n/3` 칸 셋 →
+## 3단계 표(회차 · 카드 장수 → 단계 + 덤 · 회차 값 · 구매 완료/지금 구매/다음 차례) → 지금 회차 값 버튼.
 ## '패키지 전용' 알약과 다음 기간 대상 표시는 2026-12-15 원더가 뺐다.
 func _build_package_big(r: Rect2, kind: String) -> void:
-	var sku := Packages.sku_of(kind)
-	var p: Dictionary = Bm.PRODUCTS[sku]
 	var id := GameState.package_item(kind)
+	var buys := GameState.package_buys(id)
+	var sku := Packages.sku_of(kind, buys + 1)  # 지금 차례 회차 상품 (회차마다 값이 다르다)
+	var p: Dictionary = Bm.PRODUCTS[sku]
 	var cat := kind == Packages.KIND_CAT
 	var g: Array = GameState.package_grade(kind, id)
 	var to := GameState.package_next_grade(kind)
-	var buys := GameState.package_buys(id)
 	var steps: Array = GameState.package_steps(kind)
-	var price := Bm.price_text(sku)
 	var who := tr(str(GameState.get_cat(id).name)) if cat else tr(str(Weapons.NAME_KEY[id]))
 	var face := Color("c9b8ff") if cat else Color("9fdcf7")
 	var deep := Color("8b6fe0") if cat else Color("4fa6cf")
@@ -634,11 +633,8 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 		for i in Packages.BUY_MAX:
 			UiKit.round_rect(ci, Rect2(px, 30.0, pip, pip), UiKit.GOLD if i < buys else Color(1, 1, 1, 0.75), 6)
 			px += pip + pgap
-		UiKit.text(ci, tr(str(p.name)), Vector2(x, 62.0), 40, ink, true, 0, w - x - pw - 40.0)
-		UiKit.text(ci, who, Vector2(x, 112.0), 32, UiKit.TEXT, true, 0, room)
-		var bonus := tr("PKG_BONUS_CANS").format({"n": int(p.cans)}) if int(p.cans) > 0 \
-				else tr("PKG_BONUS_GOLD").format({"n": UiKit.commas(int(p.get("gold", 0)))})
-		UiKit.text(ci, tr("PKG_EVERY_BUY").format({"b": bonus}), Vector2(x, 154.0), 21, UiKit.MUTED, true, 0, room)
+		UiKit.text(ci, tr(str(p.name)), Vector2(x, 78.0), 40, ink, true, 0, w - x - pw - 40.0)
+		UiKit.text(ci, who, Vector2(x, 136.0), 34, UiKit.TEXT, true, 0, room)
 		# 3단계 표
 		var box := Rect2(16.0, 200.0, w - 32.0, 234.0)
 		UiKit.round_rect(ci, box, Color(1, 1, 1, 0.9), 18)
@@ -664,9 +660,16 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 				cards = tr("PKG_CARDS").format({"n": int(st.cards)})
 				if int(st.grade) > 0:
 					cards = tr("PKG_CARDS_UP").format({"n": int(st.cards), "g": int(st.grade)})
-			UiKit.text(ci, cards, Vector2(box.position.x + 140.0, mid + 10.0), 27, tc, true, 0, 300.0)
+			# 회차 상품 — 값·덤이 회차마다 다르다 (2026-12-15 계단식)
+			var sp: Dictionary = Bm.PRODUCTS[Packages.sku_of(kind, int(st.n))]
+			var bonus := tr("PKG_BONUS_CANS").format({"n": int(sp.cans)}) if int(sp.cans) > 0 \
+					else tr("PKG_BONUS_GOLD").format({"n": UiKit.commas(int(sp.get("gold", 0)))})
+			UiKit.text(ci, cards, Vector2(box.position.x + 140.0, mid - 1.0), 26, tc, true, 0, 300.0)
+			UiKit.text(ci, bonus, Vector2(box.position.x + 140.0, mid + 26.0), 18,
+					Color(UiKit.TEXT, 0.35) if dim else UiKit.MUTED, true, 0, 300.0)
 			# 값
-			UiKit.text(ci, price, Vector2(box.position.x + 560.0, mid + 10.0), 27, tc, true, 2, 130.0)
+			UiKit.text(ci, Bm.price_text(Packages.sku_of(kind, int(st.n))), Vector2(box.position.x + 560.0, mid + 10.0),
+					27, tc, true, 2, 130.0)
 			# 상태
 			var tag := {"done": "PKG_STEP_DONE", "now": "PKG_STEP_NOW", "next": "PKG_STEP_NEXT",
 					"none": "PKG_STEP_SKIP"}[state] as String

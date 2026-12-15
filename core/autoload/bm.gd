@@ -49,9 +49,14 @@ const PRODUCTS := {
 	STARTER: {"name": "BM_STARTER", "krw": 3300, "cans": 40, "gold": 3000},
 	VIP: {"name": "BM_VIP", "krw": 4900, "cans": 50},
 	VIP_FIRST: {"name": "BM_VIP", "krw": 2450, "cans": 50},
-	# 주간 패키지 (docs/systems/package.md) — 이번 주 냥이·장비를 한 단계 + 덤. 대상마다 3번까지.
-	Packages.SKU_CAT: {"name": "BM_PKG_CAT", "krw": 5900, "cans": 20},
-	Packages.SKU_GEAR: {"name": "BM_PKG_GEAR", "krw": 3300, "cans": 0, "gold": 2000},
+	# 기간 패키지 (docs/systems/package.md 2절) — 회차마다 카드 11·40·100장 + 덤, 대상마다 3번까지.
+	# 2026-12-15 원더 "냥이보다 장비가 더 비싸야지, 전체적으로 가격도 내려줘" → 계단식 (값·덤은 제안값).
+	"pkg_cat_1": {"name": "BM_PKG_CAT", "krw": 1200, "cans": 5},
+	"pkg_cat_2": {"name": "BM_PKG_CAT", "krw": 3300, "cans": 15},
+	"pkg_cat_3": {"name": "BM_PKG_CAT", "krw": 5900, "cans": 30},
+	"pkg_gear_1": {"name": "BM_PKG_GEAR", "krw": 2500, "cans": 0, "gold": 1000},
+	"pkg_gear_2": {"name": "BM_PKG_GEAR", "krw": 4900, "cans": 0, "gold": 2000},
+	"pkg_gear_3": {"name": "BM_PKG_GEAR", "krw": 9900, "cans": 0, "gold": 4000},
 }
 const STARTER_DAYS := 7
 ## 스타터 팩의 라면 세트 — 히든 파츠 A 줄(a01~a03) 전부.
@@ -517,8 +522,9 @@ func on_sale(sku: String) -> bool:
 	if sku == STARTER:
 		return not GameState.starter_bought and starter_days_left() > 0
 	var kind := Packages.kind_of(sku)
-	if kind != "":
-		return GameState.package_next_grade(kind) > 0
+	if kind != "":  # 지금 차례 회차 상품만 판다
+		return GameState.package_next_grade(kind) > 0 and Packages.step_of(sku) == \
+				GameState.package_buys(GameState.package_item(kind)) + 1
 	return true
 
 
