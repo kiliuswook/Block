@@ -221,17 +221,18 @@ func _place_coop_hud() -> void:
 	var vp := get_viewport_rect().size
 	var deck_top := vp.y - _deck_h
 	coop.strip = Rect2() if solo else Rect2(SIDE, deck_top + STRIP_AIR, vp.x - SIDE * 2.0, STRIP_H)
-	if solo:  # 지금 층 판 — 왼쪽 띠, ⏸ 아래 (순위가 층수라 혼자 판에서는 보여 준다)
-		var nx := _next_rect()
-		var menu := $TouchControls.get_node_or_null("MenuButton") as Control
-		var fy := (menu.position.y + menu.size.y if menu != null else nx.position.y) + 24.0
-		coop.floor_rect = Rect2(EDGE, fy, nx.size.x, 132.0)
-	coop.center = Vector2(vp.x * 0.5, (board.portrait_top + deck_top) * 0.5)
-	if mic_btn != null:  # ⏸ 바로 아래, 같은 띠 가운데
+	# 왼쪽 띠: ⏸ → NEXT 판(+ NEXT 글자) → 아래 칸(싱글 = 지금 층 판, 서바이벌 = 마이크)
+	var nx := _next_rect()
+	var below := nx.end.y + NEXT_LABEL_H + COL_AIR
+	if solo:  # 지금 층 판 (순위가 층수라 혼자 판에서는 보여 준다)
+		coop.floor_rect = Rect2(EDGE, below, nx.size.x, 132.0)
+	var well := _well_rect()
+	coop.center = Vector2(well.get_center().x, (board.portrait_top + deck_top) * 0.5)
+	if mic_btn != null:  # NEXT 아래, 같은 띠 가운데
 		var menu := $TouchControls.get_node_or_null("MenuButton") as Control
 		if menu != null:
 			mic_btn.size = menu.size
-			mic_btn.position = Vector2(menu.position.x, menu.position.y + menu.size.y + MIC_AIR)
+			mic_btn.position = Vector2(menu.position.x, below)
 	coop.toast_y = board.portrait_top + 60.0
 	if see_btn != null:
 		# 탈락 상자(가운데 위 160·아래 140, coop_hud._draw) 바로 아래 — 틈 28
@@ -241,22 +242,28 @@ func _place_coop_hud() -> void:
 
 # --- 세로 배치: 플레이 영역 넓히기 (2026-12-11 원더 "게임 플레이 화면 공간을 조금 더 확보") ---------
 # 위: 계기판 줄이 없다(2026-12-11 원더 2차 "최고층·현재층 표시는 하지 말고 다음 블록만"). 우물이
-#     화면 맨 위(안전 여백 아래)에서 시작하고, ⏸ 는 왼쪽 · NEXT 는 오른쪽 — 우물 옆 빈 띠(배율 상한 때문에
-#     생기는 좌우 여백)에 선다. 지금 층·최고 층 카드, 층 +n 알림, 우물 속 최고 층 점선은 그리지 않는다.
+#     화면 맨 위(안전 여백 아래)에서 시작한다. 지금 층·최고 층 카드, 층 +n 알림, 우물 속 최고 층 점선은 그리지 않는다.
 #     SCORE · LINES 도 없다(판 순위는 층수·탈락 순서로 정한다 — 결과창이 보여 준다).
+# 옆: ⏸ · NEXT 판 · (마이크 / 싱글은 지금 층 판)은 모두 왼쪽 띠 한 줄기에 서고, 우물은 그 오른쪽부터 화면 오른쪽 끝
+#     가까이까지 가로를 꽉 채운다(2026-12-15 원더 3차 "Next 블록 UI 를 왼쪽으로 이동하여 영역 확보, 가로를 늘려서
+#     플레이 화면 꽉 차게" — 1080 폭에서 칸 77 → 89px). 우물이 화면 가운데에서 오른쪽으로 비켜 서므로
+#     카메라를 escape_board.portrait_shift_x 만큼 민다.
 # 아래: 덱은 버튼 한 줄 높이(touch_layout.gd DECK_H_NO_SPIN) + 그 위 팀 줄. 팀 줄은 덱 위에 앉아
 #     더는 우물 아랫부분을 가리지 않는다.
 # 값은 docs/systems/mobile_layout.md 2.1절, 간격은 docs/art/ui_spacing.md.
-const SIDE := 24.0  # 화면 옆 여백 (우물 배율 계산)
-const EDGE := 14.0  # 옆 띠 안: 화면 끝 ↔ ⏸·NEXT
-const WELL_AIR := 10.0  # 옆 띠 안: ⏸·NEXT ↔ 우물 테
+const SIDE := 24.0  # 팀 줄 옆 여백
+const EDGE := 14.0  # 화면 끝 ↔ 왼쪽 띠 칸(⏸·NEXT), 우물 테 ↔ 화면 오른쪽 끝
+const COL_W := 112.0  # 왼쪽 띠 칸 폭 (NEXT 판 폭, ⏸ 96 은 이 안 가운데)
+const WELL_AIR := 10.0  # 왼쪽 띠 칸 ↔ 우물 테
+const COL_AIR := 20.0  # 왼쪽 띠 안 칸 사이 (⏸ ↔ NEXT ↔ 아래 칸)
+const NEXT_LABEL_H := 34.0  # NEXT 판 아래 글자 줄 (틈 4 + 글자 30)
 const WELL_TOP := 16.0  # 화면 위(안전 여백 아래) ↔ 우물 위 끝
 const NEXT_H := 1.2  # NEXT 판 높이 = 폭 × 이 값
 const STRIP_H := 96.0  # 팀 줄 칸 높이 (coop_hud.gd)
 const STRIP_AIR := 16.0  # 덱 윗선 ↔ 팀 줄
 const STRIP_ZONE := STRIP_AIR + STRIP_H + 8.0  # 덱에 더하는 높이 (팀 줄 아래 8 + 버튼 칸 EDGE)
-const COOP_MAX_ZOOM := 1.2  # 우물 배율 상한 — 칸 77 px (예전 59 px). 더 키우면 한 화면에 보이는 줄이 줄어든다
-const COOP_CAT_AT := 0.72  # 냥이가 서는 높이(덱 윗선까지의 비율) — 머리 위로 보이는 줄을 예전만큼 남긴다
+const COOP_MAX_ZOOM := 1.5  # 우물 배율 상한 (넓은 태블릿용) — 1080 폭 휴대폰은 폭에 맞춘 1.4(칸 89px)가 먼저 걸린다
+const COOP_CAT_AT := 0.72  # 냥이가 서는 높이(덱 윗선까지의 비율) — 머리 위로 보이는 줄을 넉넉히 남긴다
 
 
 func _layout_portrait() -> void:
@@ -275,39 +282,48 @@ func _layout_portrait() -> void:
 		deck.queue_redraw()
 	_place_skip_button()
 	milestone_label.offset_bottom = -_deck_h - 120.0
-	# 우물: 화면 위 ~ 덱 위, 화면 폭에 맞춘 배율 (상한 COOP_MAX_ZOOM)
+	# 우물: 화면 위 ~ 덱 위, 왼쪽 띠 오른쪽 ~ 화면 오른쪽 끝에 맞춘 배율 (상한 COOP_MAX_ZOOM)
 	var frame := EscapeBoard.FRAME_OUT
-	var fit := (vp.x - SIDE * 2.0 - frame * 2.0) / (EscapeBoard.COLS * EscapeBoard.CELL)
+	var fit := (vp.x - _left_w() - EDGE - frame * 2.0) / (EscapeBoard.COLS * EscapeBoard.CELL)
 	_p_strip = false
 	_p_scale = minf(fit, COOP_MAX_ZOOM)
 	board.portrait_top = _safe.x + WELL_TOP
 	board.portrait_zoom = _p_scale
 	board.portrait_cat_at = COOP_CAT_AT
+	board.set("portrait_shift_x", _well_rect().get_center().x - vp.x / 2.0)
+	board.refit()
 	_layout_coop_bar()
 	_place_coop_hud()
 
 
-## 우물 옆 빈 띠의 폭 (화면 끝 ~ 우물 테 바깥). 우물은 가운데 선다.
-func _gutter_w() -> float:
+## 왼쪽 띠 폭 (화면 끝 ~ 우물 테 바깥).
+func _left_w() -> float:
+	return EDGE + COL_W + WELL_AIR
+
+
+## 우물 테 바깥 상자(화면 좌표, 가로만 뜻이 있다) — 왼쪽 띠 오른쪽에 붙고, 배율 상한에 걸리면 남는 폭의 가운데.
+func _well_rect() -> Rect2:
 	var vp := get_viewport_rect().size
-	var well := EscapeBoard.COLS * EscapeBoard.CELL * _p_scale + EscapeBoard.FRAME_OUT * 2.0
-	return maxf((vp.x - well) / 2.0, 0.0)
+	var w := EscapeBoard.COLS * EscapeBoard.CELL * _p_scale + EscapeBoard.FRAME_OUT * 2.0
+	var room := vp.x - _left_w() - EDGE
+	var x := _left_w() + maxf((room - w) / 2.0, 0.0)
+	return Rect2(x, board.portrait_top, w, vp.y - _deck_h - board.portrait_top)
 
 
-## NEXT 판 자리 — 오른쪽 띠 맨 위.
+## NEXT 판 자리 — 왼쪽 띠, ⏸ 바로 아래.
 func _next_rect() -> Rect2:
-	var vp := get_viewport_rect().size
-	var w := maxf(_gutter_w() - EDGE - WELL_AIR, 80.0)
-	return Rect2(vp.x - EDGE - w, _safe.x + WELL_TOP, w, roundf(w * NEXT_H))
+	var menu := $TouchControls.get_node_or_null("MenuButton") as Control
+	var top := _safe.x + WELL_TOP
+	var y := (top + menu.size.y if menu != null else top + 96.0) + COL_AIR
+	return Rect2(EDGE, y, COL_W, roundf(COL_W * NEXT_H))
 
 
 func _layout_coop_bar() -> void:
 	var menu := $TouchControls.get_node_or_null("MenuButton") as Control
 	var top := _safe.x + WELL_TOP
-	if menu != null:  # ⏸ — 왼쪽 띠 맨 위, 띠 가운데
-		var gw := _gutter_w()
-		menu.position = Vector2(maxf((gw - menu.size.x) / 2.0, EDGE * 0.5), top)
-	# NEXT 판 하나만 — 카드 없이 남색 판(= 다음 블록)이 우물 옆에 붙고, 판 바로 아래 작은 NEXT 글자.
+	if menu != null:  # ⏸ — 왼쪽 띠 맨 위, 칸 가운데
+		menu.position = Vector2(EDGE + (COL_W - menu.size.x) / 2.0, top)
+	# NEXT 판 하나만 — 카드 없이 남색 판(= 다음 블록)이 ⏸ 아래에 서고, 판 바로 아래 작은 NEXT 글자.
 	var next_prev: Control = $UI/NextPreview
 	var nx := _next_rect()
 	var next_title: Label = $UI/NextTitle
@@ -335,7 +351,7 @@ func _rebuild_hud_groups() -> void:
 	if vp.y <= vp.x:
 		super()
 		return
-	hud_groups = []  # 계기판 카드 없음 — ⏸·NEXT 만 우물 옆 띠에 선다
+	hud_groups = []  # 계기판 카드 없음 — ⏸·NEXT 만 왼쪽 띠에 선다
 
 
 func _process(delta: float) -> void:

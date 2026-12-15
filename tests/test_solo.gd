@@ -170,7 +170,7 @@ func _hazard_order() -> void:
 	var n := 0
 	while b.playing and b.jam_t < 150.0:
 		b.me.set("invuln", 1.0)
-		if b.jam_t > 5.0 and b.grid.size() > 60:  # 판이 넘치지 않게 비운다
+		if b.jam_t > 5.0 and b.grid.size() > 40:  # 판이 넘치지 않게 비운다 (2026-12-15 칸이 커져 보이는 줄이 16줄 — 60 이면 넘친다)
 			for c: Vector2i in b.grid.keys():
 				if c.y < b.rows - 3 and not b.bomb_fuse.has(c) and str(b.grid[c]) != "K":
 					b.grid.erase(c)

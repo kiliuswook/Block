@@ -335,6 +335,9 @@ var pace_seen := 0  # 턴 규칙: 지금까지 알린 난이도 단계 (pace)
 ## 세로 화면에서 우물이 보이기 시작하는 화면 y (계기판 카드 아래) — 무한의 블록은 이 줄 바로
 ## 아래에서 기다린다. 0 = 예전 규칙(카메라 가운데에서 ENDLESS_SPAWN_AHEAD칸 위). main.gd가 넣는다.
 var portrait_top := 0.0
+## 세로 화면에서 우물을 화면 가운데에서 오른쪽으로 미는 거리(화면 px). 판 쪽이 왼쪽 띠에 ⏸·NEXT 를 두고
+## 우물을 넓힐 때 쓴다(mobile/coop/coop_main.gd, docs/systems/mobile_layout.md 2.1절). 0 = 가운데.
+var portrait_shift_x := 0.0
 var track_move_timer := 0.0
 var fall_timer := 0.0
 var land_timer := 0.0
@@ -1044,7 +1047,15 @@ func refit() -> void:
 	view_below = _view_reach() / view_zoom
 	if cam:
 		cam.zoom = Vector2(view_zoom, view_zoom)
+		cam.position.x = _cam_x()
 	queue_redraw()
+
+
+## 카메라 가로 자리 — 우물 가운데, 세로 화면은 portrait_shift_x 만큼 우물이 오른쪽으로 가게.
+func _cam_x() -> float:
+	var vp := get_viewport_rect().size
+	var shift := portrait_shift_x if vp.y > vp.x else 0.0
+	return COLS * CELL / 2.0 - shift / maxf(view_zoom, 0.05)
 
 
 func _fit_zoom() -> float:
@@ -1099,6 +1110,7 @@ func _follow_cam(delta: float) -> void:
 	var cam_floor := rows * CELL + LAVA_START_OFFSET + CELL * 0.6 \
 			- (_view_bottom_sy() - vp.y / 2.0) / view_zoom
 	cam.position.y = minf(player.position.y - cam_offset, cam_floor)
+	cam.position.x = _cam_x()
 	# 피버 동안 카메라를 살짝 당긴다 — 시야가 좁아지면 같은 속도도 더 빨라 보인다.
 	var want_zoom := view_zoom / (FEVER_ZOOM if fever_on() else 1.0)
 	cam.zoom = cam.zoom.lerp(Vector2(want_zoom, want_zoom), clampf(delta * 6.0, 0.0, 1.0))
