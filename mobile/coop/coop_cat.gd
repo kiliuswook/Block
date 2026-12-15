@@ -40,6 +40,11 @@ const LOOK_UP := 8  # 발 위로 몇 줄까지 디딜 곳을 찾나
 const LOOK_DOWN := 8
 const REACH := 3  # 한 번에 확실히 오르는 칸 (점프 2.4칸 + 이단 점프 1.9칸 — 4칸은 아슬아슬해 벽 타기 후보로만)
 const HAZ_SPIKE := "K"  # hazards.gd SPIKE — 격자의 가시 칸
+const URG_ROWS := 5  # 발과 용암 사이가 이 줄 이하면 급해지기 시작 (2026-12-15)
+const URG_WALL := 0.6  # 가장 급할 때 벽 타기 감점을 이만큼 덜어 준다
+const URG_CLIMB := 0.8  # 가장 급할 때 오르는 한 칸에 더 주는 값 (한 칸 값의 배수)
+const URG_STAY := 30.0  # 가장 급할 때 제자리 감점
+var _urg := 0.0  # 지금 급한 정도 0~1
 ## 실력 (0~1, 2026-12-11) — 판을 열 때 coop_board.setup_team 이 넣는다 (CoopRules.ai_skill, coop_ai.md).
 var skill := 0.5
 var saves := 0  # 남은 버팀 (CoopRules.ai_saves — AI 만 쓴다)
@@ -225,11 +230,11 @@ func _surface(x: int, feet_row: int, future := false) -> int:
 ## 실력 → 머리 수치. setup 이 skill 을 넣은 뒤 한 번 (값은 Claude 제안값, coop_ai.md 2절).
 func _tune() -> void:
 	var s := clampf(skill, 0.0, 1.0)
-	_think_lo = lerpf(0.40, 0.06, s)
-	_think_hi = lerpf(0.62, 0.12, s)
-	_noise = lerpf(26.0, 1.5, s)
-	_notice = lerpf(0.45, 1.0, s)
-	_margin = lerpf(0.0, 0.30, s)
+	_think_lo = lerpf(0.32, 0.06, s)
+	_think_hi = lerpf(0.50, 0.12, s)
+	_noise = lerpf(20.0, 1.5, s)
+	_notice = lerpf(0.60, 1.0, s)
+	_margin = lerpf(0.10, 0.32, s)
 	_climb_w = lerpf(10.0, 15.0, s)
 	_keep = lerpf(0.0, 6.0, s)
 	_crowd = lerpf(6.0, 26.0, s)
@@ -413,6 +418,8 @@ func _brain(delta: float) -> void:
 		# 꼭대기쯤에서 아직 모자라면 이단 점프, 벽에 닿아 있으면 벽 점프
 		var low := position.y > float(_jump_row) * cell - SIZE * 0.6
 		press = (velocity.y > -160.0 and low and air_jumps_left > 0) or wall_dir != 0
+	if press and not blocked and _jump_into_block(col, band):
+		press = false  # 위로 뛰면 떨어지는 블록에 머리를 들이민다 — 옆으로 비키기만 (2026-12-15)
 	if press and _hold_t <= 0.0:
 		_jump_now = true
 		_jump_held = true
@@ -598,6 +605,15 @@ func _danger_at(x: int, band: Vector2i) -> float:
 	return eta
 
 
+## 지금 열에서 뛰어오르면(몸 위 JUMP_LOOK 줄) 곧 내려오는 블록에 닿나 — 실력이 낮으면 덜 살핀다(_notice 확률).
+const JUMP_LOOK := 3
+const JUMP_RISK := 0.7  # 이 초 안에 몸 위 줄을 쓸고 갈 블록이 있으면 뛰지 않는다
+func _jump_into_block(col: int, band: Vector2i) -> bool:
+	if _hit_eta(col, band.x - JUMP_LOOK, band.x - 1) >= JUMP_RISK:
+		return false
+	return _rng.randf() < _notice
+
+
 ## 깔릴 자리에서 빠져나갈 쪽 (-1 · 1 · 0 = 못 찾음): 걸어서 닿는 열 가운데 안전하고, 가깝고, 덜 내려가는 곳.
 func _escape_dir(col: int, band: Vector2i) -> int:
 	var stand := band.y + 1
@@ -647,6 +663,10 @@ func _spot_score(x: int, s: int, wait: float, col: int, stand_row: int, lava_row
 		score += float(gain) * _climb_w
 	else:
 		score += float(maxi(gain, -6)) * _climb_w * 1.5  # 내려가는 것은 더 아깝다
+	if gain > 0:
+		score += float(mini(gain, REACH)) * _climb_w * URG_CLIMB * _urg  # 용암이 가까우면 한 칸이라도 위로
+	elif gain == 0 and x == col and _urg >= 1.0:
+		score -= URG_STAY  # 용암이 코앞인데 제자리 — 어디든 오를 곳을 찾는다
 	if x == _keep_x:
 		score += _keep  # 고른 곳을 자꾸 바꾸지 않는다
 	var dist := absf(float(x - col))
@@ -697,9 +717,20 @@ func _surface_from(x: int, h: int, future := false) -> int:
 		var above := _fsolid(x, y - 1) if future else _solid(x, y - 1)
 		if here and not above:
 			return y
-		if y < h and above and here:
-			continue
+		if y >= h and above:
+			# 몸 높이부터 아래까지 막힌 벽이다 — 벽 밑 빈 굴은 걸어서 못 간다 (2026-12-15: 예전엔 굴 바닥을 "내려갈 곳"으로
+			# 봐서 높은 벽이 막힌 벽(벽 타기 후보)으로 안 잡혔고, 구덩이에 선 채 용암을 기다리다 쓰러졌다)
+			return -1
 	return -1
+
+
+## 열 px 의 면 h 에서 옆 열의 더 높은 면 s 로 뛰어오를 때 머리 위(px 열의 s−1 ~ h−2 줄)가 비었나.
+## 예전엔 처마 밑 굴에서 처마 너머 높은 면으로 오를 수 있다고 보고 처마에 머리를 박으며 용암을 기다렸다 (2026-12-15).
+func _headroom(px: int, s: int, h: int) -> bool:
+	for y in range(s - 1, h - 1):
+		if _solid(px, y):
+			return false
+	return true
 
 
 ## 지금 자리에서 걸어서(점프·이단 점프로) 닿는 열마다 [지금 면, 앉은 뒤 면, 지나온 앞 열 면] — 왼쪽·오른쪽으로 이어 간다.
@@ -711,6 +742,8 @@ func _reach_map(col: int, stand_row: int) -> Dictionary:
 		var x := col + dir
 		while x >= 0 and x < board.COLS:
 			var s := _surface_from(x, h, false)
+			if s >= 0 and s < h and not _headroom(x - dir, s, h):
+				s = -1  # 머리 위가 막혀(처마 밑) 뛰어오를 수 없다 (2026-12-15)
 			if s < 0:
 				out[x] = [-1, -1, h]  # 막혔다 — 벽 타기 후보
 				break
@@ -730,6 +763,8 @@ func _pick_target(col: int, feet_row: int) -> void:
 			y += 1
 		stand_row = mini(y, board.rows)
 	var lava_row := int(floor(board.lava_y / cell))
+	# 용암이 발밑 가까이 오면 급하다 — 오르기 값을 올리고 벽 타기 감점을 줄인다 (2026-12-15, coop_ai.md 2.3절)
+	_urg = clampf((float(URG_ROWS) - float(lava_row - stand_row)) / float(URG_ROWS - 1), 0.0, 1.0)
 	var best := -INF
 	var best_x := col
 	var best_row := stand_row
@@ -748,7 +783,7 @@ func _pick_target(col: int, feet_row: int) -> void:
 			# 막힌 벽 — 벽 점프로 타 볼 수는 있다 (그 열 맨 위 면, 크게 덜)
 			var top := _surface(x, feet_row, false)
 			if top >= 0 and top < int(r[2]):
-				opts.append([top, 0.0, 35.0 + float(int(r[2]) - REACH - top) * 8.0])
+				opts.append([top, 0.0, (35.0 + float(int(r[2]) - REACH - top) * 8.0) * (1.0 - URG_WALL * _urg)])
 		for o: Array in opts:
 			var sc := _spot_score(x, int(o[0]), float(o[1]), col, stand_row, lava_row) - float(o[2])
 			sc += _rng.randf_range(0.0, _noise)  # 실력이 낮을수록 엉뚱한 곳도 고른다

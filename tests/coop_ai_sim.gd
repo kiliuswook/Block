@@ -16,6 +16,9 @@ var _film := "--film" in OS.get_cmdline_user_args()
 var _deaths: Array = []
 var _trail := {}
 var _wpn_uses := 0
+var _ai_causes := {}  # AI 자리(1~3)만 — 쓰러진 까닭 (2026-12-15 AI 생존력)
+var _ai_early := [0, 0]  # AI 가 20초 안 · 30초 안에 쓰러진 수
+var _ai_n := 0
 
 
 func _ready() -> void:
@@ -78,6 +81,8 @@ func _ready() -> void:
 	for d: float in _deaths:
 		bins[mini(int(d / 15.0), 4)] += 1
 	print("  deaths by time 0-15/15-30/30-45/45-60/60+: %s" % [bins])
+	print("  AI seats: n %d · died<20s %d%% · died<30s %d%% · causes %s" % [_ai_n,
+			100 * _ai_early[0] / maxi(_ai_n, 1), 100 * _ai_early[1] / maxi(_ai_n, 1), _ai_causes])
 	get_tree().quit(0)
 
 
@@ -169,6 +174,16 @@ func _one(r: int, trophy: int, skills: Array) -> Dictionary:
 						print(row)
 	for s in b.down_why:
 		causes.append(str(b.down_why[s]))
+		if int(s) != 0:
+			var why := str(b.down_why[s])
+			_ai_causes[why] = int(_ai_causes.get(why, 0)) + 1
+	for s in range(1, CoopRules.PLAYERS):
+		_ai_n += 1
+		if died.has(s) and str(b.down_why.get(s, "")) != "wipe":
+			if float(died[s]) < 20.0:
+				_ai_early[0] += 1
+			if float(died[s]) < 30.0:
+				_ai_early[1] += 1
 	var places := []
 	var life := []
 	for s in CoopRules.PLAYERS:
