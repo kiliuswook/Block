@@ -90,6 +90,36 @@ const PILL_S_FONT := 26
 var _stacked := false
 
 
+## 화면 위 카드(대기룸 등)가 떠서 로비가 딤 아래 있을 때 — HUD 를 숨기지 않고 같은 딤 아래 있는 것처럼 어둡게 그리고
+## 누르지 못하게 한다 (2026-12-15 원더 "대기룸 화면에서 왼쪽위에 프로필 UI가 사라지고 있어 … 사라지지 않도록").
+## HUD 는 제 층(LAYER)이라 딤 위에 떠서, 그냥 두면 어두운 위 바 위에 밝게 튀고 누르면 아래 화면이 열린다.
+var dimmed := false:
+	set(v):
+		if dimmed == v:
+			return
+		dimmed = v
+		var a := UiKit.DIM.a
+		var tint := Color(1.0 - a + UiKit.DIM.r * a, 1.0 - a + UiKit.DIM.g * a, 1.0 - a + UiKit.DIM.b * a)
+		for c in get_children():
+			if c is CanvasItem:
+				(c as CanvasItem).modulate = tint if v else Color.WHITE
+		_block_input(self, v)
+
+
+func _block_input(n: Node, on: bool) -> void:
+	for c in n.get_children():
+		if c is Control:
+			var ctl := c as Control
+			if on:
+				if not ctl.has_meta("dim_mf"):
+					ctl.set_meta("dim_mf", ctl.mouse_filter)
+				ctl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			elif ctl.has_meta("dim_mf"):
+				ctl.mouse_filter = int(ctl.get_meta("dim_mf"))
+				ctl.remove_meta("dim_mf")
+		_block_input(c, on)
+
+
 var reserve_right := 0.0:
 	set(v):
 		reserve_right = v

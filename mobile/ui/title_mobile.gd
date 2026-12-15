@@ -1126,9 +1126,10 @@ func _tick_flow() -> void:
 
 func _sync_hud() -> void:
 	super()
-	if _user_hud != null and _matching != null and _matching.visible:
-		_user_hud.visible = false  # 매칭 대기 카드와 겹친다 (다른 팝업과 같다)
-		return
+	# 대기룸(매칭 대기 카드)이 떠 있어도 프로필은 숨기지 않는다 — 위 바처럼 딤 아래 어둡게, 누를 수 없게
+	# (2026-12-15 원더 "대기룸 화면에서 왼쪽위에 프로필 UI가 사라지고 있어"). 카드는 위 바 아래에서 시작해 겹치지 않는다.
+	if _user_hud != null:
+		_user_hud.dimmed = _matching != null and _matching.visible
 	if not _lobby or _user_hud == null or not _user_hud.visible:
 		return
 	if _user_hud.header != "lv_only":
