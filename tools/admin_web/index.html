@@ -473,7 +473,7 @@ const SVC = {
   OLD_PKG_CATS: ["space","cow","mushroom","astronomer"], OLD_PKG_ANCHOR: 2970, OLD_BATTLE: ["rockstar","mummy","vampire","onsen"], OLD_BATTLE_ANCHOR: 2969,
   PKG_CARDS: [11,40,100], PKG_CAT_PRICE: "₩5,900", PKG_CAT_BONUS: "캔 20개", PKG_GEAR_PRICE: "₩3,300", PKG_GEAR_BONUS: "골드 2,000",
   PLACE_CARDS: [2,1,0,0], WEEK_CAP: 30, TIER_CARDS: [6,12,20,30,40], TIER_MIN: [0,1200,1600,2000,2400], TIER_MIN_GAMES: 10,
-  TIER_NAME: ["평민","중수","고수","초인","신"], RANK_PRIZES: [[1,50,20],[3,40,15],[10,30,10],[30,20,6],[50,15,3]], RANK_MIN_GAMES: 5,
+  TIER_NAME: ["평민","중수","고수","초인","신"], RANK_PRIZES: [[1,0,20],[3,0,15],[10,0,10],[30,0,6],[50,0,3]], RANK_MIN_GAMES: 5,
 };
 const SVC_NAME = Object.assign({}, CAT_NAME, {space:"코스모", cow:"음메", mushroom:"버섯", astronomer:"별지기",
   baker:"제빵사", strawberry:"딸기", summer:"써니", rainy:"보슬", postal:"우편", bee:"붕붕", firefighter:"소방", diver:"퐁당", birthday:"생일",
@@ -615,15 +615,15 @@ async function viewService(el){
     h("img",{src:`img/tier_${i+1}.webp`, alt:n}), h("div",{},n), h("div",{class:"muted",style:"font-size:11px"},`트로피 ${fmt(SVC.TIER_MIN[i])}+`), h("div",{class:"n"},`${SVC.TIER_CARDS[i]}장`))));
   const canIcon = ()=>h("img",{src:"img/can.webp",alt:"캔",style:"width:16px;height:16px;vertical-align:-3px;margin-right:3px"});
   const prizeRows = SVC.RANK_PRIZES.map((r,i)=>{ const from = i ? SVC.RANK_PRIZES[i-1][0]+1 : 1;
-    return h("tr",{}, h("td",{}, from===r[0] ? `${r[0]}위` : `${from}~${r[0]}위`), h("td",{},`${r[1]}장`), h("td",{}, canIcon(), `${r[2]}개`)); });
+    return h("tr",{}, h("td",{}, from===r[0] ? `${r[0]}위` : `${from}~${r[0]}위`), h("td",{}, canIcon(), `${r[2]}개`)); });
   const rules = h("div",{class:"card"}, h("h2",{},"멀티 보상 카드 규칙 (기간마다)"),
     h("div",{class:"grid g2"},
       h("div",{}, h("h3",{style:"margin-top:0"},"판 순위 카드"),
         h("p",{style:"margin:0"}, `1위 ${SVC.PLACE_CARDS[0]}장 · 2위 ${SVC.PLACE_CARDS[1]}장 · 3·4위 없음 (한 기간 ${SVC.WEEK_CAP}장까지)`),
         h("h3",{},`기간 끝 등급 카드 (그 기간 ${SVC.TIER_MIN_GAMES}판 이상)`), tiers),
-      h("div",{}, h("h3",{style:"margin-top:0"},`순위 보상 (서버 판 ${SVC.RANK_MIN_GAMES}판 이상, 등급 카드와 따로)`),
-        h("table",{}, h("tr",{},h("th",{},"순위"),h("th",{},"카드"),h("th",{},"캔")), ...prizeRows))),
-    h("p",{class:"muted", style:"margin:10px 0 0"},"카드는 그 기간 멀티 보상 냥이 카드 · 정산은 2주마다 월요일 0시(서버) · 등급 카드와 순위 보상은 우편으로 갑니다. 카드 수·상한은 1주 때 값 그대로입니다(조정 필요하면 말씀)."));
+      h("div",{}, h("h3",{style:"margin-top:0"},`순위 보상 · 통조림만 (서버 판 ${SVC.RANK_MIN_GAMES}판 이상, 등급 카드와 따로)`),
+        h("table",{}, h("tr",{},h("th",{},"순위"),h("th",{},"캔")), ...prizeRows))),
+    h("p",{class:"muted", style:"margin:10px 0 0"},"판 순위·등급 카드는 그 기간 멀티 보상 냥이 카드 · 순위 보상은 통조림만(2026-12-15부터 카드 없음) · 정산은 2주마다 월요일 0시(서버) · 등급 카드와 순위 보상은 우편으로 갑니다. 카드 수·상한은 1주 때 값 그대로입니다(조정 필요하면 말씀)."));
 
   el.append(dir, tl, detail, list, rules);
 }

@@ -86,7 +86,7 @@ func _draw_tiers(ci: Control) -> void:
 				Vector2(r.end.x - 20.0, r.position.y + 40.0), 26, UiKit.TEXT, true, 2, 150.0)
 
 
-## 주간 최종 랭킹: 다섯 줄 (순위 · 카드 · 캔).
+## 주간 최종 랭킹: 다섯 줄 (순위 · 캔 — 2026-12-15부터 카드 없음, 카드가 있는 줄만 카드 표시).
 func _draw_ranks(ci: Control) -> void:
 	_section_head(ci, tr("BATTLE_RW_TOP").format({"min": Reward.RANK_MIN_GAMES, "top": Reward.RANK_TOP}))
 	var from := 1
@@ -98,8 +98,9 @@ func _draw_ranks(ci: Control) -> void:
 		var label := tr("BATTLE_RW_RANK_ONE").format({"a": to}) if from == to \
 				else tr("BATTLE_RW_RANK_RANGE").format({"a": from, "b": to})
 		UiKit.text(ci, label, Vector2(24.0, r.position.y + 40.0), 26, UiKit.TEXT, true, 0, 220.0)
-		UiKit.text(ci, tr("BATTLE_RW_CARDS").format({"n": int(row[1])}),
-				Vector2(r.end.x - 200.0, r.position.y + 40.0), 26, UiKit.TEXT, true, 2, 170.0)
+		if int(row[1]) > 0:
+			UiKit.text(ci, tr("BATTLE_RW_CARDS").format({"n": int(row[1])}),
+					Vector2(r.end.x - 200.0, r.position.y + 40.0), 26, UiKit.TEXT, true, 2, 170.0)
 		UiKit.can_icon(ci, Vector2(r.end.x - 150.0, r.get_center().y), 40.0)
 		UiKit.text(ci, "x%d" % int(row[2]), Vector2(r.end.x - 122.0, r.position.y + 40.0), 26,
 				UiKit.TEXT, true, 0, 100.0)

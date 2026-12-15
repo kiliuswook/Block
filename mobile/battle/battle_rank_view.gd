@@ -209,9 +209,11 @@ func _prize(ci: Control, right: float, mid_y: float, rank: int, fs: int) -> floa
 	x -= UiKit.text(ci, "x%d" % int(p[1]), Vector2(x, mid_y + fs * 0.36), fs, UiKit.TEXT, true, 2)
 	x -= 2.0 + fs * 0.7
 	UiKit.can_icon(ci, Vector2(x, mid_y), fs * 1.4)
-	x -= fs * 0.7 + 12.0
-	x -= UiKit.text(ci, tr("BATTLE_RW_CARDS").format({"n": int(p[0])}), Vector2(x, mid_y + fs * 0.36), fs,
-			UiKit.ORANGE_DEEP, true, 2)
+	x -= fs * 0.7
+	if int(p[0]) > 0:
+		x -= 12.0
+		x -= UiKit.text(ci, tr("BATTLE_RW_CARDS").format({"n": int(p[0])}), Vector2(x, mid_y + fs * 0.36), fs,
+				UiKit.ORANGE_DEEP, true, 2)
 	return right - x
 
 

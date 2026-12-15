@@ -733,11 +733,11 @@ create or replace function public.battle_rank_prize(rnk int)
 returns int[] language sql immutable as $$
 	select case
 		when rnk < 1 then array[0, 0]
-		when rnk <= 1 then array[50, 20]
-		when rnk <= 3 then array[40, 15]
-		when rnk <= 10 then array[30, 10]
-		when rnk <= 30 then array[20, 6]
-		when rnk <= 50 then array[15, 3]
+		when rnk <= 1 then array[0, 20]
+		when rnk <= 3 then array[0, 15]
+		when rnk <= 10 then array[0, 10]
+		when rnk <= 30 then array[0, 6]
+		when rnk <= 50 then array[0, 3]
 		else array[0, 0] end;
 $$;
 

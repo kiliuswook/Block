@@ -218,8 +218,9 @@ func _test_rewards() -> void:
 	r = Reward.award_match(1, false, w2)
 	_check(int(r.n) == 1 and bool(r.maxed), "reward: 만렙까지 1마리 남으면 1장만")
 	# 주간 최종 랭킹 (50위까지, 서버 정산 — 값은 schema.sql battle_rank_prize 와 같아야 한다)
-	var prizes := {1: [50, 20], 2: [40, 15], 3: [40, 15], 4: [30, 10], 10: [30, 10], 11: [20, 6],
-			30: [20, 6], 31: [15, 3], 50: [15, 3], 51: [0, 0], 0: [0, 0]}
+	# 2026-12-15 원더: 순위 보상은 통조림만 (카드 0)
+	var prizes := {1: [0, 20], 2: [0, 15], 3: [0, 15], 4: [0, 10], 10: [0, 10], 11: [0, 6],
+			30: [0, 6], 31: [0, 3], 50: [0, 3], 51: [0, 0], 0: [0, 0]}
 	for rk: int in prizes:
 		_check(Reward.rank_prize(rk) == prizes[rk], "rank: %d위 = 카드 %d · 캔 %d" % [rk, prizes[rk][0], prizes[rk][1]])
 	GameState.copies = {}
