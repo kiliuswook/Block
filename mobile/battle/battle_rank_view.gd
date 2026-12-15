@@ -16,18 +16,19 @@ const TOP := 10
 const NEAR := 10
 
 const INFO_H := 56.0
-## 표 머리 줄 (순위 · 등급 · 트로피 · 닉네임) — 2026-12-15 원더 "왼쪽부터 순위, 등급, 점수, 오른쪽 끝에 닉네임".
+## 표 머리 줄 (순위 · 등급 · 닉네임 · 트로피) — 2026-12-15 원더 승인 추천안: 순위 · 등급 그림 · 얼굴+닉네임 ··· 트로피(오른쪽 끝).
 ## 칸 자리는 줄 · 머리 줄 · 내 줄이 모두 같은 값을 쓴다 (docs/art/ui_spacing.md 3절 5).
 const HEAD_Y := 64.0
 const HEAD_H := 36.0
 const LIST_Y := HEAD_Y + HEAD_H + 8.0
 const COL_RANK_C := 46.0  # 순위 칸 가운데 (메달 70 폭)
-const COL_TIER_X := 98.0  # 등급 그림 왼쪽
+const COL_TIER_C := 122.0  # 등급 그림 가운데
 const TIER_ICON := 46.0
-const COL_SCORE_R := 404.0  # 트로피 숫자 오른쪽 끝
-const COL_NAME_X := 432.0  # 냥이 얼굴 왼쪽 — 그 뒤 닉네임
+const COL_NAME_X := 162.0  # 냥이 얼굴 왼쪽 — 그 뒤 닉네임
+const SCORE_W := 130.0  # 트로피 칸 폭 (오른쪽 맞춤)
 const FACE := 56.0
-const PAD := 18.0  # 줄 안쪽 여백 (오른쪽 끝)
+const PAD := 22.0  # 줄 안쪽 여백 (오른쪽 끝)
+const BAND_H := 40.0  # 등급이 바뀌는 자리의 구분 띠 `── 고수 ──`
 const ROW_H := 84.0
 const ROW_GAP := 8.0
 const GAP_H := 44.0  # 상위권과 내 주변 사이 "⋯" 줄
@@ -141,6 +142,7 @@ func _rebuild() -> void:
 		return
 	var my_rank := int(_me().get("rank", 0))
 	var prev := 0
+	var band := -1  # 지금 띠의 등급 — ⋯ 뒤에는 같은 등급이어도 띠를 다시 단다
 	var focus: Control = null
 	for e: Variant in rows:
 		if not (e is Dictionary):
@@ -148,7 +150,13 @@ func _rebuild() -> void:
 		var rank := int(e.get("rank", 0))
 		if prev > 0 and rank > prev + 1:
 			_list.add_child(_make_gap())
+			band = -1
 		prev = rank
+		if _has_tier():
+			var t := Rules.tier_index(_row_value(e))
+			if t != band:
+				_list.add_child(_make_band(_row_value(e)))
+				band = t
 		var row := _make_row(e, rank == my_rank)
 		_list.add_child(row)
 		if rank == my_rank:
@@ -183,6 +191,33 @@ func _make_gap() -> Control:
 	return c
 
 
+## 등급 구분 띠 — `── (그림) 고수 ──`. 그 등급이 시작되는 줄 위에 한 번 (줄마다 등급 이름을 되풀이하지 않는다).
+func _make_band(trophy: int) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(_list_w(), BAND_H)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void:
+		var mid := BAND_H / 2.0
+		var nm := tr(Rules.tier_key(trophy))
+		var icon := 28.0
+		var tw := UiKit.text_width(nm, 18, true)
+		var cw := icon + 8.0 + tw
+		var x0 := (c.size.x - cw) / 2.0
+		var line := Color(UiKit.MUTED, 0.35)
+		c.draw_line(Vector2(PAD, mid), Vector2(x0 - 14.0, mid), line, 2.0)
+		c.draw_line(Vector2(x0 + cw + 14.0, mid), Vector2(c.size.x - PAD, mid), line, 2.0)
+		var tex := UiKit.tex(Rules.tier_image(Rules.tier_index(trophy)))
+		if tex != null:
+			c.draw_texture_rect(tex, Rect2(x0, mid - icon / 2.0, icon, icon), false)
+		UiKit.text(c, nm, Vector2(x0 + icon + 8.0, mid + 8.0), 18, Rules.tier_color(trophy).darkened(0.25), true))
+	return c
+
+
+## 목록 줄 폭 (스크롤 막대 자리를 뺀 폭) — 내 줄도 이 폭에 칸을 맞춘다.
+func _list_w() -> float:
+	return _body.size.x - 12.0
+
+
 ## 냥이 얼굴 한 칸 (없는 냥이면 빈 칸).
 func _face(ci: Control, r: Rect2, cat_id: String) -> void:
 	UiKit.round_rect(ci, r, UiKit.CARD_SKY, 14)
@@ -201,14 +236,11 @@ func _rank_no(ci: Control, c: Vector2, rank: int) -> void:
 		UiKit.text(ci, str(rank), c + Vector2(0.0, 10.0), 28, Color(UiKit.TEXT, 0.75), true, 1, 70.0)
 
 
-## 등급 칸 — 등급 그림 + 이름 (평민 · 중수 · 고수 · 초인 · 신). 등급이 없는 순위(싱글)는 덮어써 비운다.
-func _tier(ci: Control, mid_y: float, trophy: int, fs: int) -> void:
+## 등급 칸 — 등급 그림만 (이름은 등급 구분 띠와 내 줄이 보여 준다).
+func _tier(ci: Control, mid_y: float, trophy: int) -> void:
 	var tex := UiKit.tex(Rules.tier_image(Rules.tier_index(trophy)))
 	if tex != null:
-		ci.draw_texture_rect(tex, Rect2(COL_TIER_X, mid_y - TIER_ICON / 2.0, TIER_ICON, TIER_ICON), false)
-	var x := COL_TIER_X + TIER_ICON + 8.0
-	UiKit.text(ci, tr(Rules.tier_key(trophy)), Vector2(x, mid_y + fs * 0.42), fs, UiKit.TEXT, true, 0,
-			_score_left() - x - 12.0)
+		ci.draw_texture_rect(tex, Rect2(COL_TIER_C - TIER_ICON / 2.0, mid_y - TIER_ICON / 2.0, TIER_ICON, TIER_ICON), false)
 
 
 ## 등급 칸이 있나 (싱글 순위는 없다).
@@ -216,23 +248,23 @@ func _has_tier() -> bool:
 	return true
 
 
-## 점수 칸 오른쪽 끝 · 왼쪽 끝 (등급 칸이 없으면 순위 바로 옆으로 당긴다).
-func _score_right() -> float:
-	return COL_SCORE_R
-
-
-func _score_left() -> float:
-	return COL_SCORE_R - 112.0
-
-
+## 닉네임 칸 왼쪽 (등급 칸이 없으면 순위 바로 옆으로 당긴다).
 func _name_x() -> float:
 	return COL_NAME_X
 
 
-## 점수 칸 — 트로피 숫자 (오른쪽 맞춤).
+## 트로피 칸 오른쪽 끝 · 왼쪽 끝 — 목록 줄 오른쪽 끝에 맞춘다.
+func _score_right() -> float:
+	return _list_w() - PAD
+
+
+func _score_left() -> float:
+	return _score_right() - SCORE_W
+
+
+## 점수 칸 — 트로피 숫자 (오른쪽 맞춤, 이름보다 한 단계 작게).
 func _score(ci: Control, mid_y: float, v: int, fs: int) -> void:
-	UiKit.text(ci, UiKit.commas(v), Vector2(_score_right(), mid_y + fs * 0.42), fs, UiKit.TEXT, true, 2,
-			_score_right() - _score_left())
+	UiKit.text(ci, UiKit.commas(v), Vector2(_score_right(), mid_y + fs * 0.42), fs, UiKit.GOLD_DEEP, true, 2, SCORE_W)
 
 
 func _score_head() -> String:
@@ -267,9 +299,9 @@ func _draw_head(ci: Control) -> void:
 	var col := UiKit.MUTED
 	UiKit.text(ci, tr("RANK_COL_RANK"), Vector2(COL_RANK_C, y), 18, col, true, 1, 88.0)
 	if _has_tier():
-		UiKit.text(ci, tr("RANK_COL_TIER"), Vector2(COL_TIER_X, y), 18, col, true, 0, _score_left() - COL_TIER_X)
-	UiKit.text(ci, _score_head(), Vector2(_score_right(), y), 18, col, true, 2, _score_right() - _score_left())
-	UiKit.text(ci, tr("RANK_COL_NAME"), Vector2(_name_x(), y), 18, col, true, 0, ci.size.x - PAD - _name_x())
+		UiKit.text(ci, tr("RANK_COL_TIER"), Vector2(COL_TIER_C, y), 18, col, true, 1, 70.0)
+	UiKit.text(ci, tr("RANK_COL_NAME"), Vector2(_name_x(), y), 18, col, true, 0, _score_left() - _name_x())
+	UiKit.text(ci, _score_head(), Vector2(_score_right(), y), 18, col, true, 2, SCORE_W)
 
 
 ## 닉네임 칸 — 냥이 얼굴 + 이름 (+ 내 줄이면 `나` 알약). r 안에서 세로 가운데.
@@ -285,11 +317,11 @@ func _name_cell(ci: Control, r: Rect2, nm: String, cat: String, mine: bool) -> v
 		UiKit.pill(ci, me, Vector2(x + nw + 10.0, mid - 16.0), 32.0, 18, UiKit.WHITE, UiKit.GOLD_DEEP, true, 12.0)
 
 
-## 순위 한 줄 — 순위 · 등급 · 트로피 · 얼굴 + 닉네임 (2026-12-15 원더). 누르면 프로필.
+## 순위 한 줄 — 순위 · 등급 그림 · 얼굴 + 닉네임 ··· 트로피 (2026-12-15 원더). 누르면 프로필.
 ## 주간 보상은 줄마다 그리지 않는다 — 내 줄(아래)과 `보상` 팝업이 보여 준다.
 func _make_row(e: Dictionary, mine: bool) -> Control:
 	var row := Control.new()
-	var rw := _body.size.x - 12.0
+	var rw := _list_w()
 	row.custom_minimum_size = Vector2(rw, ROW_H)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	var rank := int(e.get("rank", 0))
@@ -312,9 +344,9 @@ func _make_row(e: Dictionary, mine: bool) -> Control:
 		var mid := ROW_H / 2.0
 		_rank_no(row, Vector2(COL_RANK_C, mid), rank)
 		if _has_tier():
-			_tier(row, mid, _row_value(e), 22)
-		_score(row, mid, _row_value(e), 28)
-		_name_cell(row, Rect2(_name_x(), 0.0, rw - PAD - _name_x(), ROW_H), nm, cat, mine))
+			_tier(row, mid, _row_value(e))
+		_name_cell(row, Rect2(_name_x(), 0.0, _score_left() - 12.0 - _name_x(), ROW_H), nm, cat, mine)
+		_score(row, mid, _row_value(e), 24))
 	var hit := Button.new()
 	hit.flat = true
 	hit.focus_mode = Control.FOCUS_NONE
@@ -329,8 +361,8 @@ func _make_row(e: Dictionary, mine: bool) -> Control:
 	return row
 
 
-## 늘 보이는 내 순위 줄 — 위 줄과 같은 칸(순위 · 등급 · 트로피 · 닉네임). 닉네임 아래 한 줄에 지금 순위 보상,
-## 순위에 없으면 이번 주 판 수와 조건.
+## 늘 보이는 내 순위 줄 — 위 줄과 같은 칸(순위 · 등급 · 닉네임 · 트로피). 등급 그림 아래에 등급 이름,
+## 닉네임 아래 한 줄에 지금 순위 보상(캔) 또는 순위 밖 안내.
 func _draw_mine(ci: Control) -> void:
 	var w := ci.size.x
 	var h := MINE_H - 6.0
@@ -341,20 +373,18 @@ func _draw_mine(ci: Control) -> void:
 	var trophy := int(me.get("trophy", Store.trophy())) if state == "ok" else Store.trophy()
 	var mid := h / 2.0
 	_mine_rank(ci, h, rank)
-	_tier(ci, mid, trophy, 22)
+	_tier(ci, mid - 10.0, trophy)
+	UiKit.text(ci, tr(Rules.tier_key(trophy)), Vector2(COL_TIER_C, h - 14.0), 16, Rules.tier_color(trophy).darkened(0.25),
+			true, 1, 70.0)
 	_score(ci, mid, trophy, 28)
 	var sub := ""
-	var prize_w := 0.0
-	var right := w - PAD - 4.0
+	var prize := false
 	if rank > 0:
-		prize_w = _prize(ci, right, 74.0, rank, 19)
-		if prize_w > 0.0:
-			sub = tr("RANK_EXPECT")
-		else:
-			sub = tr("BATTLE_RANK_NO_PRIZE").format({"n": Reward.RANK_TOP})
+		prize = int(Reward.rank_prize(rank)[1]) > 0
+		sub = tr("RANK_EXPECT") if prize else tr("BATTLE_RANK_NO_PRIZE").format({"n": Reward.RANK_TOP})
 	elif state == "ok":
 		sub = tr("BATTLE_RANK_NEED").format({"n": int(me.get("games", 0)), "min": _min_games()})
-	_mine_name(ci, Rect2(_name_x(), 0.0, right - _name_x(), h), sub, prize_w)
+	_mine_name(ci, Rect2(_name_x(), 0.0, _score_left() - 12.0 - _name_x(), h), sub, rank if prize else 0)
 
 
 ## 내 줄 순위 칸 — 작은 `내 랭킹` + 큰 `n위`.
@@ -364,13 +394,17 @@ func _mine_rank(ci: Control, h: float, rank: int) -> void:
 			Vector2(COL_RANK_C, h - 22.0), 30, UiKit.TEXT, true, 1, 88.0)
 
 
-## 내 줄 닉네임 칸 — 아랫줄(sub)이 있으면 이름은 위, sub 는 아래 (오른쪽 prize_w 만큼은 보상 그림 자리).
-func _mine_name(ci: Control, r: Rect2, sub: String, prize_w: float) -> void:
+## 내 줄 닉네임 칸 — 아랫줄(sub)이 있으면 이름은 위, sub 는 아래. prize_rank > 0 이면 sub 뒤에 그 순위 보상(캔).
+func _mine_name(ci: Control, r: Rect2, sub: String, prize_rank: int) -> void:
 	if sub == "":
 		_name_cell(ci, r, GameState.display_name(), GameState.selected_cat, false)
 		return
 	_face(ci, Rect2(r.position.x, (r.size.y - FACE) / 2.0, FACE, FACE), GameState.selected_cat)
 	var x := r.position.x + FACE + 12.0
 	UiKit.text(ci, GameState.display_name(), Vector2(x, 46.0), 26, UiKit.TEXT, true, 0, r.end.x - x)
-	var room := r.end.x - x - (prize_w + 10.0 if prize_w > 0.0 else 0.0)
-	UiKit.text(ci, sub, Vector2(x, 81.0), 17, UiKit.MUTED, true, 0, maxf(room, 60.0))
+	var pw := 0.0  # 캔 그림 + xN 자리 (_prize 와 같은 셈)
+	if prize_rank > 0:
+		pw = 12.0 + UiKit.text_width("x%d" % int(Reward.rank_prize(prize_rank)[1]), 19, true) + 2.0 + 19 * 1.4
+	var sw := UiKit.text(ci, sub, Vector2(x, 81.0), 17, UiKit.MUTED, true, 0, maxf(r.end.x - x - pw, 60.0))
+	if prize_rank > 0:
+		_prize(ci, x + sw + pw, 75.0, prize_rank, 19)

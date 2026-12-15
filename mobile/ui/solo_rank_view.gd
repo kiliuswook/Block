@@ -43,21 +43,13 @@ func _row_value(e: Dictionary) -> int:
 	return int(e.get("floors", 0))
 
 
-## 싱글 순위는 등급 칸이 없다 — 층수를 순위 바로 옆으로 당긴다 (2026-12-15, 멀티 순위와 같은 칸 짜임).
+## 싱글 순위는 등급 칸이 없다 — 닉네임을 순위 바로 옆으로 당긴다 (2026-12-15, 멀티 순위와 같은 칸 짜임: 순위 · 닉네임 ··· 최고 층).
 func _has_tier() -> bool:
 	return false
 
 
-func _score_right() -> float:
-	return COL_TIER_X + 150.0
-
-
-func _score_left() -> float:
-	return COL_TIER_X
-
-
 func _name_x() -> float:
-	return _score_right() + 34.0
+	return COL_TIER_C - TIER_ICON / 2.0
 
 
 func _score_head() -> String:
@@ -67,7 +59,7 @@ func _score_head() -> String:
 ## 점수 칸 — 층수.
 func _score(ci: Control, mid_y: float, floors: int, fs: int) -> void:
 	UiKit.text(ci, tr("HUD_FLOOR").format({"n": UiKit.commas(floors)}), Vector2(_score_right(), mid_y + fs * 0.42),
-			fs, UiKit.TEXT, true, 2, _score_right() - _score_left())
+			fs, UiKit.GOLD_DEEP, true, 2, SCORE_W)
 
 
 func _draw_mine(ci: Control) -> void:
@@ -80,4 +72,4 @@ func _draw_mine(ci: Control) -> void:
 	_mine_rank(ci, h, rank)
 	if floors > 0:
 		_score(ci, h / 2.0, floors, 28)
-	_mine_name(ci, Rect2(_name_x(), 0.0, w - PAD - 4.0 - _name_x(), h), "" if floors > 0 else tr("SOLO_RANK_NONE"), 0.0)
+	_mine_name(ci, Rect2(_name_x(), 0.0, _score_left() - 12.0 - _name_x(), h), "" if floors > 0 else tr("SOLO_RANK_NONE"), 0)
