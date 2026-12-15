@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-15 출석 보너스 주사위 캔 3~10 (원더 "출석체크 보너스 통조림을 3~10개로 변경", 기댓값 5.285 — [systems/attendance.md](systems/attendance.md)) · 2026-12-15 냥이 단계 그림 2차 (원더 "미출시 캐릭터까지 모두 파츠분리": 나머지 30종도 1단계 + 파츠, 힉스필드 45 크레딧 — [systems/cat_stages.md](systems/cat_stages.md) 4절) · 2026-12-15 냥이 단계 그림 (원더: 단계마다 통그림 4장 대신 1단계 + 파츠 덮어쓰기, 지금 단계만 조립 통그림 캐시 — [systems/cat_stages.md](systems/cat_stages.md)) · 2026-12-15 냥이 몸짓 (원더 "캐릭터 이미지 애니메이션을 좀더 과장되고 찰지게": 용수철 눌림·출렁임, 달리기 통통·기울기 — [systems/cat_motion.md](systems/cat_motion.md)) · 2026-12-15 장비 (원더 "총 장비 개선": 발톱 빔은 단계 발 수만큼 0.18초 텀 연사, 발사체마다 블록 1칸 — 떨어지는 블록도 맞은 칸만 — [systems/weapons.md](systems/weapons.md) 2·2.1절) · 2026-12-15 우편 (원더: 받은 우편도 보관 기간 끝까지 `[받음]`으로 남김 — [systems/mail.md](systems/mail.md)) · 2026-12-14 장비 (원더 "스프링 발판 장비 추가": 7번째 장비, 제안값 — [systems/weapons.md](systems/weapons.md) 2.4절) · 2026-12-14 위 바 탭별 (원더: 플레이 탭은 행동력만, 다른 탭은 골드·캔만 — [systems/lobby.md](systems/lobby.md) 1-1절) · 2026-12-14 프로필 (원더 프로필 줄이기: 위 바 `[큰 얼굴 + 경험치 원 게이지 + Lv 배지][행동력][골드/캔 위아래][우편][설정]`, 닉네임 표시 없음 — [systems/lobby.md](systems/lobby.md) 1-1절) · 2026-12-14 8차 (주간 보상 뒤 트로피 한 등급 내리기 — [systems/battle.md](systems/battle.md) 4.2절) · 2026-12-14 7차 (원더 위 바 개선: `[프로필][골드/캔 위아래][우편][설정]`, 행동력 알약은 플레이 탭 위 줄 — [systems/lobby.md](systems/lobby.md) 1-1절) · 2026-12-14 6차 (원더 뽑기 결과 캡슐 아래 모은 수·업그레이드 게이지 — [systems/gacha.md](systems/gacha.md) 3절) · 2026-12-14 5차 (원더 쿠폰: 설정 > 쿠폰 입력 → 보상은 우편으로, VIP 일수 첨부 — [systems/coupon.md](systems/coupon.md)) · 2026-12-14 4차 (원더 출석체크: 상점 매일 무료 → 출석 팝업·주사위·7일 덤 — [systems/attendance.md](systems/attendance.md)) · 2026-12-14 3차 (원더 우편함 확정: 30일·랭킹 보상·대전 냥이 주 끝 등급 카드는 우편, 업적·레벨업은 즉시 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 서바이벌 판 음성 채팅 — [systems/voice_chat.md](systems/voice_chat.md)) · 2026-12-14 (원더 우편함 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 행동력 시스템 — [systems/energy.md](systems/energy.md)) · 2026-12-13 3차 (원더 뽑기 시스템 개선: 선택 뽑기 뺌 · 캐릭터 뽑기 주간 냥이 8마리 · 장비 뽑기 캔 전용 · 매일 무료 뽑기 — §4.5, [systems/gacha.md](systems/gacha.md) 0절) · 2026-12-13 (UI·아트 개선안 적용 — [art/ui_renewal_20261213.md](art/ui_renewal_20261213.md)) |
+| 최종 수정일 | 2026-12-15 번역 (원더 "고치고 냥체로 변경해줘, 번역이 안된 다른 모든 언어도": 한국어 냥체 통일·오역 수정, 11개 언어 번역 추가 — §4.12) · 2026-12-15 출석 보너스 주사위 캔 3~10 (원더 "출석체크 보너스 통조림을 3~10개로 변경", 기댓값 5.285 — [systems/attendance.md](systems/attendance.md)) · 2026-12-15 냥이 단계 그림 2차 (원더 "미출시 캐릭터까지 모두 파츠분리": 나머지 30종도 1단계 + 파츠, 힉스필드 45 크레딧 — [systems/cat_stages.md](systems/cat_stages.md) 4절) · 2026-12-15 냥이 단계 그림 (원더: 단계마다 통그림 4장 대신 1단계 + 파츠 덮어쓰기, 지금 단계만 조립 통그림 캐시 — [systems/cat_stages.md](systems/cat_stages.md)) · 2026-12-15 냥이 몸짓 (원더 "캐릭터 이미지 애니메이션을 좀더 과장되고 찰지게": 용수철 눌림·출렁임, 달리기 통통·기울기 — [systems/cat_motion.md](systems/cat_motion.md)) · 2026-12-15 장비 (원더 "총 장비 개선": 발톱 빔은 단계 발 수만큼 0.18초 텀 연사, 발사체마다 블록 1칸 — 떨어지는 블록도 맞은 칸만 — [systems/weapons.md](systems/weapons.md) 2·2.1절) · 2026-12-15 우편 (원더: 받은 우편도 보관 기간 끝까지 `[받음]`으로 남김 — [systems/mail.md](systems/mail.md)) · 2026-12-14 장비 (원더 "스프링 발판 장비 추가": 7번째 장비, 제안값 — [systems/weapons.md](systems/weapons.md) 2.4절) · 2026-12-14 위 바 탭별 (원더: 플레이 탭은 행동력만, 다른 탭은 골드·캔만 — [systems/lobby.md](systems/lobby.md) 1-1절) · 2026-12-14 프로필 (원더 프로필 줄이기: 위 바 `[큰 얼굴 + 경험치 원 게이지 + Lv 배지][행동력][골드/캔 위아래][우편][설정]`, 닉네임 표시 없음 — [systems/lobby.md](systems/lobby.md) 1-1절) · 2026-12-14 8차 (주간 보상 뒤 트로피 한 등급 내리기 — [systems/battle.md](systems/battle.md) 4.2절) · 2026-12-14 7차 (원더 위 바 개선: `[프로필][골드/캔 위아래][우편][설정]`, 행동력 알약은 플레이 탭 위 줄 — [systems/lobby.md](systems/lobby.md) 1-1절) · 2026-12-14 6차 (원더 뽑기 결과 캡슐 아래 모은 수·업그레이드 게이지 — [systems/gacha.md](systems/gacha.md) 3절) · 2026-12-14 5차 (원더 쿠폰: 설정 > 쿠폰 입력 → 보상은 우편으로, VIP 일수 첨부 — [systems/coupon.md](systems/coupon.md)) · 2026-12-14 4차 (원더 출석체크: 상점 매일 무료 → 출석 팝업·주사위·7일 덤 — [systems/attendance.md](systems/attendance.md)) · 2026-12-14 3차 (원더 우편함 확정: 30일·랭킹 보상·대전 냥이 주 끝 등급 카드는 우편, 업적·레벨업은 즉시 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 서바이벌 판 음성 채팅 — [systems/voice_chat.md](systems/voice_chat.md)) · 2026-12-14 (원더 우편함 — [systems/mail.md](systems/mail.md)) · 2026-12-14 (원더 행동력 시스템 — [systems/energy.md](systems/energy.md)) · 2026-12-13 3차 (원더 뽑기 시스템 개선: 선택 뽑기 뺌 · 캐릭터 뽑기 주간 냥이 8마리 · 장비 뽑기 캔 전용 · 매일 무료 뽑기 — §4.5, [systems/gacha.md](systems/gacha.md) 0절) · 2026-12-13 (UI·아트 개선안 적용 — [art/ui_renewal_20261213.md](art/ui_renewal_20261213.md)) |
 | 게임 버전 | 0.1.0 (`project.godot` `config/version`) |
 | 기준 브랜치 / 커밋 | `main` / `e59c1c8` |
 | 엔진 | Godot 4.6 (2D, `config/features` = 4.6 / Forward Plus, 모바일은 `gl_compatibility`) |
@@ -428,13 +428,16 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 
 | 항목 | 내용 |
 |---|---|
-| 번역 파일 | `shared/locale/ui.csv`(293행), `content.csv`(44행), `flavor.csv`(36행) |
-| **실제 번역 열** | `en`, `ko`, `en_XA`(레이아웃 점검용 의사 로케일, 디버그 빌드에서만 선택 가능) |
+| 번역 파일 | `shared/locale/ui.csv`(904키), `content.csv`(112키), `flavor.csv`(36키) |
+| **번역 열** | 13개 언어 전부 채움(2026-12-15): en, ko, zh_CN, zh_TW, ja, ru, es_MX, pt_BR, fr, it, de, tr, pl + `en_XA`(레이아웃 점검용 의사 로케일, 디버그 빌드에서만 선택 가능) |
 | 언어 선택 목록 | `I18n.LOCALES` 13개: en, ko, zh_CN, ja, ru, es_MX, de, fr, pt_BR, tr, pl, it, zh_TW |
+| 등록 | `project.godot` `locale/translations` 에 3파일 × 14로케일 = 42개 `.translation` (여기 빠지면 그 언어는 안 나온다) |
 | 기본 | 시스템 언어 자동 감지, 없으면 영어 (`core/autoload/i18n.gd`) |
-| 폰트 | Paperlogy 5굵기 + Noto Sans KR 폴백 (`shared/assets/fonts/`) |
+| 폰트 | Paperlogy 5굵기 + Noto Sans KR 폴백 + 시스템 글꼴 (`shared/assets/fonts/`). 폰은 시스템 글꼴이 한자·가나·키릴·ğ·ł 을 채운다. **웹 빌드는 시스템 글꼴 폴백이 약해 중·일 글자가 빠질 수 있다**(웹은 점검용이라 보류) |
 
-en·ko 외 11개 언어는 선택 목록에는 있으나 CSV에 번역 열이 없다.
+**말투**: 한국어는 냥체(…냥/…다냥/…하자냥, 짧은 버튼 이름은 명사형). 단 환불 안내(`BM_REFUND`)는 법적 안내라 합니다체를 유지한다. 다른 언어도 고양이 말투를 가볍게 섞되(ja …にゃ 등) 버튼·숫자 표기는 그 언어 관례를 따른다.
+
+**번역 넣는 법**: 키<TAB>문구 TSV 를 만들어 `python tools/locale_apply.py <열> <파일.tsv>` (자리표시 `{x}`·`%d` 가 en 과 맞는지 검사하고 틀리면 거부) → `--script res://tools/locale_tool.gd` → `--import`. 새 키를 넣을 때는 13개 열을 다 채운다.
 
 ### 4.13 사운드
 
@@ -656,7 +659,6 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 모바일 플랫폼 업적 (Play Games / Game Center) | TODO, 게임 안 기록만 | 같은 파일 |
 | 구글/애플 로그인 (기기 이전) | 게임 코드·설정 화면·Supabase·구글 웹 설정 완료(2026-12-04). 남음: 구글 OAuth 앱 게시, 애플, Android·iOS 로그인 플러그인 | [systems/account.md](systems/account.md), [cloud_setup.md](cloud_setup.md) ⑤ |
 | Supabase 서버 연결 | 연결됨(2026-12-04) | `project.godot` `cattris/cloud/*` |
-| 번역 11개 언어 | 선택 목록만 있고 번역 열 없음 | `shared/locale/*.csv` |
 | 스팀 클라우드 업로드 호출 | 함수는 있으나 호출부 없음 | `platform/platform.gd` `sync_cloud_save()` |
 | 홀드, 전용 하드드롭 키 | 입력 액션만 정의 | `project.godot` `[input]` |
 | iOS 빌드 | 프리셋 없음 | `export_presets.cfg` |
@@ -784,7 +786,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 | 4 | `KEYCAP_FRESH_CHANCE`만큼 빈 글자 우선, 나머지는 중복 | 그 상수가 없다. 중복은 나오지 않는다 (`_roll_letter()`) |
 | 5 | 캐릭터 격자 "한 줄 5칸" (한 곳), `CHAR_LEFT_RATIO_V` 0.58 | `CHAR_GRID_COLS` = 4, `CHAR_LEFT_RATIO_V` = 0.55 (`title.gd`) |
 | 6 | "렌더링은 텍스처 없이 `_draw()`로 직접 그림" | 캐릭터 스프라이트·UI 그림은 PNG/SVG 텍스처를 쓴다 (`shared/assets/cats`, `shared/assets/ui`) |
-| 7 | 스팀 출시 목표 13개국어 | 번역 열은 en·ko(+의사 로케일)뿐 |
+| 7 | 스팀 출시 목표 13개국어 | 해결(2026-12-15): 13개 열 모두 채움 |
 | 8 | 피버 설명의 "별길"·"별" 표현이 일부 남음 | 코인 비로 대체됨. 코드 주석에도 "6초"·"골드러시" 같은 옛 표현이 남아 있다 (실제 3.4초) |
 | 9 | 타이틀 메뉴 서술이 두 가지 (옛 "PLAY + 카드 4장 + 키캡 알약", 새 피그마 CTA 열) | 피그마 적용본이 현행 |
 

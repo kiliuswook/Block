@@ -60,7 +60,7 @@ const CAN_RANKS := 100
 ## with these bot entries (deterministic per mode) plus the real local record.
 const MOCK_NAMES := ["츄르대장", "골골송장인", "캣타워폭격기", "우다다다", "식빵굽는냥",
 		"까칠한젤리", "높이높이", "츄르에진심", "안자는고양이", "꾹꾹이달인", "그르렁",
-		"수염봉봉", "방울이", "호랑무늬", "낮잠금지", "점프좀치는냥", "테트리스냥",
+		"수염봉봉", "방울이", "호랑무늬", "낮잠금지", "점프좀치는냥", "블록쌓는냥",
 		"용암싫어", "골드사냥꾼", "계단오르미", "블록부수기", "살금살금", "야옹백작",
 		"츄르한입만"]
 const MOCK_CATS := ["cream", "black", "cheese", "sleepy", "wizard", "gray"]

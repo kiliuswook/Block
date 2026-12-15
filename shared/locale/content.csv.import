@@ -6,10 +6,10 @@ uid="uid://d1ghysqgrycp8"
 
 [deps]
 
-files=["res://shared/locale/content.en.translation", "res://shared/locale/content.ko.translation", "res://shared/locale/content.en_XA.translation"]
+files=["res://shared/locale/content.en.translation", "res://shared/locale/content.ko.translation", "res://shared/locale/content.zh_CN.translation", "res://shared/locale/content.zh_TW.translation", "res://shared/locale/content.ja.translation", "res://shared/locale/content.ru.translation", "res://shared/locale/content.es_MX.translation", "res://shared/locale/content.pt_BR.translation", "res://shared/locale/content.fr.translation", "res://shared/locale/content.it.translation", "res://shared/locale/content.de.translation", "res://shared/locale/content.tr.translation", "res://shared/locale/content.pl.translation", "res://shared/locale/content.en_XA.translation"]
 
 source_file="res://shared/locale/content.csv"
-dest_files=["res://shared/locale/content.en.translation", "res://shared/locale/content.ko.translation", "res://shared/locale/content.en_XA.translation"]
+dest_files=["res://shared/locale/content.en.translation", "res://shared/locale/content.ko.translation", "res://shared/locale/content.zh_CN.translation", "res://shared/locale/content.zh_TW.translation", "res://shared/locale/content.ja.translation", "res://shared/locale/content.ru.translation", "res://shared/locale/content.es_MX.translation", "res://shared/locale/content.pt_BR.translation", "res://shared/locale/content.fr.translation", "res://shared/locale/content.it.translation", "res://shared/locale/content.de.translation", "res://shared/locale/content.tr.translation", "res://shared/locale/content.pl.translation", "res://shared/locale/content.en_XA.translation"]
 
 [params]
 
