@@ -134,6 +134,120 @@ func _ready() -> void:
 	_refresh_stats()
 
 
+# --- 몸짓 (그림만, 판정과 무관) — docs/systems/cat_motion.md -------------------------
+## 2026-12-15 원더 "캐릭터 이미지 애니메이션을 좀더 과장되고 찰지게": 몸 크기를 용수철로 몰아
+## 착지·도약·머리 박기·방향 전환에 한 번 크게 눌렸다가 출렁이며 돌아온다. 달릴 땐 통통 튀고
+## 가는 쪽으로 기울며, 서 있으면 숨을 쉰다. 내 냥이·동료·AI·리플레이 모두 같은 _process 로 돈다.
+const MOTION_K := 520.0  # 용수철 세기 — 클수록 빨리 돌아온다
+const MOTION_DAMP := 13.0  # 감쇠 — 작을수록 더 오래 출렁인다 (임계 감쇠 ≈ 45.6)
+const LAND_KICK := 16.0  # 착지 눌림 세기 (× 떨어진 속도 비율)
+const TAKEOFF_KICK := 9.0  # 도약 늘어남 세기
+const RUN_HOP := 7.0  # 달릴 때 통통 튀는 높이 (px)
+const RUN_HOP_RATE := 15.0  # 그 빠르기 (rad/s)
+const LEAN_MAX := 0.2  # 달릴 때 기울기 최대 (rad ≈ 11°)
+const DASH_LEAN := 0.34  # 대시 기울기 (rad ≈ 19°)
+const BREATH := 0.035  # 서 있을 때 숨쉬기 폭
+var _m_scale := Vector2.ONE  # 지금 몸 크기 배율 (용수철)
+var _m_vel := Vector2.ZERO  # 그 속도
+var _m_lean := 0.0  # 지금 기울기 (rad)
+var _m_hop := 0.0  # 달리기 통통 위상
+var _m_breath := 0.0  # 숨쉬기 위상
+var _m_floor := true  # 지난 프레임 상태 — 사건(착지·도약) 알아채기
+var _m_vy := 0.0
+var _m_vx := 0.0
+var _m_dash := 0.0
+
+
+func _process(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	_motion_step(minf(delta, 1.0 / 30.0))
+
+
+## 상태 변화를 사건으로 읽어 용수철을 튕기고, 상태에 맞는 목표 몸 크기로 끌어당긴다.
+func _motion_step(delta: float) -> void:
+	if not alive:
+		_m_scale = Vector2.ONE
+		_m_vel = Vector2.ZERO
+		_m_lean = 0.0
+		_m_floor = on_floor
+		return
+	var vy := velocity.y
+	var vx := velocity.x
+	# 착지: 떨어진 속도만큼 납작하게 퍼진다.
+	if on_floor and not _m_floor and _m_vy > 120.0:
+		var p := clampf(_m_vy / 1300.0, 0.25, 1.0)
+		_m_vel += Vector2(0.7, -1.0) * LAND_KICK * p
+	# 도약 (땅·벽·이단·풍선 점프): 위로 쭉 늘어난다.
+	elif vy < -300.0 and _m_vy > -120.0:
+		_m_vel += Vector2(-0.6, 1.0) * TAKEOFF_KICK
+	# 머리 박기: 위로 가다 딱 멈추면 위아래로 찌그러진다.
+	elif not on_floor and _m_vy < -300.0 and absf(vy) < 1.0:
+		_m_vel += Vector2(0.6, -1.0) * TAKEOFF_KICK * 0.8
+	# 대시 시작: 옆으로 쭉 늘어난다.
+	if dash_timer > 0.0 and _m_dash <= 0.0:
+		_m_vel += Vector2(1.0, -0.7) * TAKEOFF_KICK
+	# 땅에서 방향을 홱 바꾸면 한 번 휘청.
+	if on_floor and signf(vx) != 0.0 and signf(_m_vx) == -signf(vx) and absf(vx) > 150.0:
+		_m_vel += Vector2(0.4, -0.5) * TAKEOFF_KICK * 0.5
+	# 목표 몸 크기: 공중에서는 오를 때 길쭉, 꼭대기에서 살짝 동그랗게, 빨리 떨어지면 다시 길쭉.
+	var want := Vector2.ONE
+	if dash_timer > 0.0:
+		want = Vector2(1.22, 0.84)
+	elif not on_floor and not floating and cling_side == 0:
+		if vy < -150.0:
+			var u := clampf(-vy / 840.0, 0.0, 1.0)
+			want = Vector2(1.0 - 0.16 * u, 1.0 + 0.22 * u)
+		elif vy < 200.0:
+			want = Vector2(1.06, 0.95)  # 꼭대기 — 잠깐 붕 뜬다
+		else:
+			var u := clampf((vy - 200.0) / 1000.0, 0.0, 1.0)
+			want = Vector2(1.0 - 0.12 * u, 1.0 + 0.18 * u)
+	# 용수철 (반암시적 오일러).
+	_m_vel += ((want - _m_scale) * MOTION_K - _m_vel * MOTION_DAMP) * delta
+	_m_scale += _m_vel * delta
+	_m_scale = _m_scale.clamp(Vector2(0.55, 0.55), Vector2(1.6, 1.6))
+	# 달리기 통통 + 기울기.
+	var run := on_floor and absf(vx) > 40.0
+	var spd := clampf(absf(vx) / RUN_SPEED, 0.0, 1.0)
+	if run:
+		_m_hop += delta * RUN_HOP_RATE * (0.7 + 0.3 * spd)
+	else:
+		# 내려앉을 때 통통이 바닥(0)으로 마저 떨어지게 위상을 반 바퀴 끝까지 민다.
+		var rest := ceilf(_m_hop / PI) * PI
+		_m_hop = move_toward(_m_hop, rest, delta * RUN_HOP_RATE)
+	var lean_want := 0.0
+	if dash_timer > 0.0:
+		lean_want = DASH_LEAN * float(dash_dir)
+	elif cling_side == 0:
+		lean_want = LEAN_MAX * clampf(vx / RUN_SPEED, -1.3, 1.3) * (1.0 if on_floor else 0.6)
+	_m_lean = lerpf(_m_lean, lean_want, clampf(delta * 14.0, 0.0, 1.0))
+	_m_breath = fmod(_m_breath + delta * TAU / 1.7, TAU)
+	_m_floor = on_floor
+	_m_vy = vy
+	_m_vx = vx
+	_m_dash = dash_timer
+	queue_redraw()
+
+
+## 그릴 때 쓰는 몸짓: [크기 배율, 기울기(rad), 위로 뜬 높이(px)].
+func _motion_pose() -> Array:
+	var sc := _m_scale
+	var lift := 0.0
+	if on_floor and alive:
+		var hop := absf(sin(_m_hop))
+		lift = hop * RUN_HOP * (0.6 + 0.4 * clampf(absf(velocity.x) / RUN_SPEED, 0.0, 1.0))
+		# 통통 튈 때 바닥에 닿는 순간 살짝 눌린다.
+		var touch := 1.0 - hop
+		if absf(velocity.x) > 40.0:
+			sc *= Vector2(1.0 + 0.08 * touch * touch, 1.0 - 0.1 * touch * touch)
+		elif absf(_m_scale.y - 1.0) < 0.02:
+			# 서 있을 땐 숨을 쉰다.
+			var b := sin(_m_breath) * BREATH
+			sc *= Vector2(1.0 - b * 0.6, 1.0 + b)
+	return [sc, _m_lean, lift]
+
+
 ## Reads the selected (or override) cat's stat multipliers.
 func _refresh_stats() -> void:
 	var skin_id := skin_override
@@ -718,16 +832,11 @@ func _draw() -> void:
 			var ghost := body
 			ghost.position.x -= dash_dir * i * 16.0
 			draw_rect(ghost, Color(trail, 0.2 - i * 0.05))
-	# Squash on landing, stretch while airborne.
-	var scale_xy := Vector2.ONE
-	if squash_timer > 0.0:
-		var t := squash_timer / SQUASH_TIME
-		scale_xy = Vector2(1.0 + 0.2 * t, 1.0 - 0.24 * t)
-	elif not on_floor:
-		if velocity.y < -220.0:
-			scale_xy = Vector2(0.9, 1.13)
-		elif velocity.y > 500.0:
-			scale_xy = Vector2(0.94, 1.07)
+	# 몸짓 (용수철 눌림·늘어남, 달리기 통통·기울기, 숨쉬기) — _motion_step() 이 몬다.
+	var pose := _motion_pose()
+	var scale_xy: Vector2 = pose[0]
+	var lean: float = pose[1]
+	var lift: float = pose[2]
 	# 풍선 점프: 빵 하고 부풀었다(살짝 넘쳤다 돌아온다) 날갯짓마다 위로 출렁인다.
 	# 벽 붙기: 벽 쪽으로 납작 달라붙는다.
 	var cling_shift := 0.0
@@ -748,7 +857,11 @@ func _draw() -> void:
 	var jitter := Vector2.ZERO
 	if jolt > 0.0:
 		jitter = Vector2(sin(jolt * 47.0), cos(jolt * 61.0)) * 3.5 * jolt
-	draw_set_transform(jitter + Vector2(cling_shift, half * (1.0 - scale_xy.y)), 0.0, scale_xy)
+	# 발밑 가운데를 축으로 눌리고 기운다 — 발은 바닥에 붙은 채 몸만 출렁인다.
+	var pivot := Vector2(0.0, half)
+	var xf := Transform2D(lean, scale_xy, 0.0, Vector2.ZERO)
+	xf.origin = pivot - xf.basis_xform(pivot) + jitter + Vector2(cling_shift, -lift)
+	draw_set_transform_matrix(xf)
 	var mouth_open := (not on_floor and not floating and velocity.y < -100.0) or scare > 0.45
 	if puff > 0.0:
 		_draw_balloon_back(half, inflate, skin)
