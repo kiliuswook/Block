@@ -1,7 +1,8 @@
 {
   "bundle_id": "com.wonderwheel.cattris",
   "locales": {
-    "ko": "ko"
+    "ko": "ko",
+    "en-US": "en-US"
   },
   "version": "1.0.0"
 }

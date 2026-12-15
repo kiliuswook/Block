@@ -134,20 +134,29 @@
 - 스크린샷 8장 + 그래픽 이미지: `tools/store_shots.py .tmp_shots ../release/play-store`. 판 화면 3장은 새 캡처 `tests/store_ingame_cap.tscn`(냥이 넷 AI 서바이벌, 닉네임 치즈냥·Mango·구름빵·Tofu, 1초마다 찍음 — seed 11 의 18초·24초, seed 7 의 14초), 로비 4장은 `tests/mobile_shots.tscn --only=menu,gacha,gacha_result,gear_gacha_result`, 순위 1장은 `tests/battle_shots.tscn` 의 `battle_rank`. 문구는 SHOTS 표.
 - App Store 등록정보: `store/appstore/`(app.json 버전 1.0.0 · 이름 캣트리스 · 부제 · 키워드 · 홍보 문구 · 설명 = 플레이 글 · 지원/개인정보 주소 · 카테고리 게임 > 액션·퍼즐, 보조 엔터테인먼트 · 연령 등급 설문(만화 폭력 가벼움·뽑기·음성 대화·광고) · 심사 메모 · 스크린샷 iPhone 1290x2796 8장·iPad 2048x2732 8장). 도구 `tools/appstore.py`·`appstore_screens.py` 는 스킬 폴더에서 복사. `python tools/appstore.py check` 오류 0.
 
-**출시 전에 할 일 (원더 확인 필요한 것은 ⚠)**
+**원더 결정 (2026-12-15)**: "추천대로 진행 / 국가는 글로벌 서비스로 모든국가로 / 음성대화 잠시 막아줘 / 슈퍼베이스 무료로 진행".
+
+**한 것 (2026-12-15)**
+
+| 일 | 결과 |
+|---|---|
+| 패키지 상품 6개 등록 (`pkg_cat_1~3` ₩1,200·3,300·5,900, `pkg_gear_1~3` ₩2,500·4,900·9,900) | 플레이 ACTIVE · ASC READY_TO_SUBMIT(심사용 그림 `release/appstore/iap_review_pkg_1290x2796.png` = 상점 패키지 카드). 첫 상품이라 앱 버전과 함께 심사에 낸다 |
+| 모든 나라 판매 | 플레이: 상품 14개 모두 174개 지역(원화 값을 구글 환산표로, `tools/play_products.py 2026/01`), 프로덕션 트랙 국가 = 전부 선택·저장(게시 개요에서 검토 제출 대기). ASC: 앱 판매 지역 175개 중 중국 본토 뺌(게임 판호 없음), 새 나라 자동 포함, 가격 무료, 상품 14개 175개 나라 |
+| 언어 | 한국어 + 영어(en-US) 등록정보·상품 이름. 영어 글 `store/play/en-US.json`·`store/appstore/metadata/en-US/`, 영어 스크린샷은 게임을 영어로 찍은 `.tmp_shots_en`(`--loc=en`)로 `python tools/store_shots.py .tmp_shots_en ../release/play-store/en-US --en`, 올리기 `tools/play_images.py ../release/play-store/en-US --lang=en-US`. 다른 11개 언어 등록정보는 아직 없음(게임 안 글은 13개 언어) |
+| 음성 대화 | 꺼 둠(`GameState.VOICE_FEATURE`, [voice_chat.md](voice_chat.md) 0절), 안드로이드 마이크 권한 뺌, 설명 글·심사 메모·ASC 연령 등급(messagingAndChat 거짓)에서 뺌. 그래서 IARC 다시 답하기·데이터 보안 오디오·방침 음성 문단은 필요 없어짐 |
+| 계정 로그인 버튼 | 앱 빌드에서 숨김([account.md](account.md)). 구글 OAuth 프로덕션 게시는 로그인을 실제로 붙일 때로 미룸 |
+| 버전 | 1.0.0, 안드로이드 코드 21 (`export_presets.cfg`, `project.godot`) |
+| 등록정보 올림 | 플레이 ko·en 글·스크린샷·그래픽(검토 중), ASC `appstore.py push`(버전 1.0 → 1.0.0, ko·en 글·스크린샷·연령 등급·심사 정보), 콘텐츠 권한 = 제3자 콘텐츠 없음 |
+| Supabase | 무료 플랜 유지 (원더) |
+
+**남은 일**
 
 | 일 | 상태 |
 |---|---|
-| ⚠ 패키지 상품 6개(`pkg_cat_1~3` ₩1,200·3,300·5,900, `pkg_gear_1~3` ₩2,500·4,900·9,900) 플레이·ASC 등록 | 원더 확인 대기 (`tools/play_products.py`·`tools/asc_iap.py` 에 표는 있다) |
-| ⚠ 출시 국가·언어 — 상품이 원화만이고 번역이 기계 번역 수준 | 제안: 1차는 한국만, ko 등록정보만 |
-| ⚠ 음성 대화 신고·차단 — 애플 1.2·구글 UGC 정책 | 제안: 출시 전에 넣기(프로필 신고 → Supabase 표, 차단 = 그 계정 계속 음소거) |
-| ⚠ 계정 화면 구글·애플 버튼 — 눌러도 "아직 로그인할 수 없음"(로그인 플러그인 없음). 애플 2.1(미완성 기능)·4.8 위험 | 제안: 앱 빌드에서는 숨기기. 그러면 구글 OAuth 프로덕션 게시는 로그인을 실제로 붙일 때로 미룸 |
-| 콘텐츠 등급(IARC) 다시 답하기 — 12-05 답은 "사용자 상호작용 없음"인데 지금은 음성 대화가 있다 | 해야 함 |
-| 데이터 보안에 오디오(음성) 항목, 개인정보처리방침에 음성 대화 문단 | 해야 함 (방침은 회사 사이트 저장소 푸시 필요) |
-| ASC: 판매 지역·가격 무료, 앱 개인정보 보호 설문, 콘텐츠 권한, 상품 심사용 그림 | 해야 함 |
-| 출시 빌드: 버전 1.0.0, 안드로이드 코드 21, iOS 는 테스트 광고가 아닌 `ios-testflight` 워크플로 | 해야 함 |
-| ⚠ 웹(m/) BM 모의 모드(`bm.gd` `WEB_PREVIEW="mock"`) 를 show/hide 로 되돌릴지 | 원더 확인 대기 (앱 빌드와 무관) |
-| ⚠ Supabase 무료 → Pro($25/월) | 원더 확인 대기 |
+| 출시 빌드: 푸시, AAB 1.0.0 (21), iOS 는 테스트 광고가 아닌 `ios-testflight` 워크플로 | 진행 |
+| ASC 앱 개인정보 보호 설문(API 없음 — 웹) | 진행 |
+| 플레이 프로덕션 출시·ASC 심사 제출 | 원더 최종 확인 뒤 |
+| 웹(m/) BM 모의 모드(`bm.gd` `WEB_PREVIEW="mock"`) | 출시 직전에 정함 (앱 빌드와 무관) |
 | 출시 뒤: AdMob 앱을 두 스토어에 연결, `app-ads.txt` 확인 | 출시 뒤 |
 | 쿠폰 칸 iOS 표시(`coupon_popup.gd` `ENABLED_IOS`) — 3.1.1 로 거절되면 끄고 다시 낸다 | 그대로 냄 |
 

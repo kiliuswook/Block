@@ -21,3 +21,4 @@ Thumbs.db
 # Python (gdtoolkit cache)
 __pycache__/
 *.pyc
+/.tmp_shots_en/

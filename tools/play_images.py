@@ -1,10 +1,11 @@
 # 플레이 스토어 그림을 올린다(종류마다 기존 것을 지우고 새로). 사용:
-#   python tools/play_images.py <release/play-store 폴더> [icon]
+#   python tools/play_images.py <release/play-store 폴더> [icon] [--lang=en-US]
 # featureGraphic = feature-graphic-1024x500.png, phoneScreenshots = screenshots/*.png(이름 순), icon = icon-512.png (인자 icon 일 때만)
 import sys, os, glob
 sys.path.insert(0, os.path.expandvars(r"%USERPROFILE%\.claude\tools\play"))
 from play_auth import session
-PKG, LANG = "com.wonderwheel.cattris", "ko-KR"
+PKG = "com.wonderwheel.cattris"
+LANG = next((a.split("=", 1)[1] for a in sys.argv[2:] if a.startswith("--lang=")), "ko-KR")  # 영어: --lang=en-US
 root = sys.argv[1]
 jobs = [("featureGraphic", [os.path.join(root, "feature-graphic-1024x500.png")]),
         ("phoneScreenshots", sorted(glob.glob(os.path.join(root, "screenshots", "*.png"))))]
