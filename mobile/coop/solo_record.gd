@@ -5,6 +5,7 @@ extends RefCounted
 ## 주간 보드는 settle_week() 가 골드·캔 상금을 주므로 "소량 보상" 이 깨진다.
 ## class_name 없음 — preload.
 
+const RankCache := preload("res://mobile/battle/rank_cache.gd")
 const MODE := "single"
 const SENT := "single_sent"  # 서버가 받은 값 — 못 올렸으면 다음에 로비·순위 창을 열 때 다시
 
@@ -41,4 +42,11 @@ static func board(top: int, near: int) -> Dictionary:
 	if not available():
 		return {}
 	await submit()
-	return await Cloud.fetch_solo_board(top, near)
+	# 1분 안에 다시 열고 내 최고 층수가 그대로면 받아 둔 결과를 쓴다 (rank_cache.gd)
+	var key := [Ranks.my_id(), best(), top, near]
+	var kept := RankCache.take("single", key)
+	if not kept.is_empty():
+		return kept
+	var d := await Cloud.fetch_solo_board(top, near)
+	RankCache.keep("single", key, d)
+	return d

@@ -7,6 +7,7 @@ extends RefCounted
 
 
 const Store := preload("res://mobile/battle/trophy_store.gd")
+const RankCache := preload("res://mobile/battle/rank_cache.gd")
 
 
 static func available() -> bool:
@@ -35,10 +36,18 @@ static func my_trophy() -> Dictionary:
 
 ## 이번 주 대전 순위 — 상위 top 명 + 내 위아래 near 명만 (server battle_rank_board, battle.md 11절).
 ## {"week","total","min_games","me":{rank,trophy,games},"rows":[{rank,id,name,cat,trophy,games}, ...]} · 실패면 {}.
+## 1분 안에 다시 열고 내 트로피가 그대로면 받아 둔 결과를 쓴다 (rank_cache.gd).
 static func rank_board(top: int, near: int) -> Dictionary:
+	var key := [Ranks.my_id(), Store.trophy(), top, near]
+	var kept := RankCache.take("multi", key)
+	if not kept.is_empty():
+		return kept
 	var res := await _call("battle_rank_board", {"p_top": top, "p_near": near})
 	var d: Variant = res.get("data")
-	return d if _ok(res) and d is Dictionary else {}
+	if not (_ok(res) and d is Dictionary):
+		return {}
+	RankCache.keep("multi", key, d)
+	return d
 
 
 static func join(nick: String, cat: String) -> bool:

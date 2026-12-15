@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-14 (주간 시상은 모바일에서 우편함으로 받음 — [mail.md](mail.md) 3절) · 2026-12-12 (싱글 무한모드 순위 링크) · 2026-12-08 (주간 랭킹 리플레이 · 줄 누르면 프로필) |
+| 최종 수정일 | 2026-12-15 (순위 창 1분 보관 · 멀티 순위 요약표 — 7절) · 2026-12-14 (주간 시상은 모바일에서 우편함으로 받음 — [mail.md](mail.md) 3절) · 2026-12-12 (싱글 무한모드 순위 링크) · 2026-12-08 (주간 랭킹 리플레이 · 줄 누르면 프로필) |
 | 게임 버전 | 0.1.0 |
 | 코드 | `core/autoload/ranks.gd`(보드·시상·시즌), `core/autoload/cloud.gd` `fetch_season()`, `server/supabase/ops/reset_season_ranking.sql`(시즌 초기화), `mobile/ui/rank_board.gd`(세로 팝업 본문), `mobile/ui/title_mobile.gd` `_build_ranks()`, `core/scripts/title.gd` `_build_ranks()`(가로) |
 
@@ -79,3 +79,16 @@
 - 내 시즌 기록: `GameState.season = {"season", "endless", "classic"}`(save.json, 클라우드 세이브에도 실린다). 판이 끝나면 `record_season()`(`main.gd`, 기록 갱신·주간보다 먼저). 이 저장이 없던 세이브는 시즌 1 에서 지금까지의 최고 기록을 이어받는다. 시즌 번호가 오르면 0부터.
 - 시즌 보드에 올리는 값은 이번 시즌 최고 기록이다(`_submit_server()` — 올리기 전에 시즌 번호를 먼저 받는다, 0이면 올리지 않는다). 모바일은 이번 시즌 최고 판이 오를 때 리플레이를 저장한다.
 - 회귀: `res://tests/test_cloud.tscn`(시즌 번호·오프라인에서 뒤로 안 감·초기화 뒤 기록 비움·시즌 1 이어받기) → `ALL TESTS PASSED`.
+
+## 7. 순위 창 불러오기 — 잠시 보관 · 서버 요약표 (2026-12-15, 모바일)
+
+원더 "순위보기 했을때 매번 DB에서 데이터를 가져오는거야?" → "1,2 개선 적용해줘".
+
+| 항목 | 지금 동작 |
+|---|---|
+| 앱 보관 | 멀티 순위(`battle_server.gd` `rank_board()`)·싱글 무한 순위(`solo_record.gd` `board()`)는 받은 결과를 **1분**(`rank_cache.gd` `KEEP_MSEC` 60000) 기기 메모리에 둔다. 그 안에 다시 열면 서버를 부르지 않고 바로 보여 준다. 앱을 끄면 사라진다(저장 안 함) |
+| 다시 받는 때 | 1분이 지났을 때 · 내 값이 바뀌었을 때(멀티 = 기기 트로피 `trophy_store.trophy()`, 싱글 = 내 최고 층수) · 계정(`Ranks.my_id()`)이 바뀌었을 때 · 받기에 실패했을 때(실패 결과는 보관하지 않는다). 다른 사람 순위는 최대 1분 늦게 보일 수 있다 |
+| 서버 요약표 | `multi_week_stats`(기간 번호 · 사람마다 한 줄: 마지막 판 뒤 트로피 · 마지막 판 시각 · 판 수 · 대전 판 · 협동 판). 대전 결과(`battle_settled`)·협동 결과(`coop_trophy_log`)가 들어올 때 트리거가 한 줄씩 고친다. `multi_week_last(w)` 는 이 표를 읽기만 하므로, 순위 창(`battle_rank_board`)과 주간 정산(`battle_settle_week`)이 판 기록 전체를 훑지 않는다. 결과 모양·순서는 그대로 |
+| 서버 파일 | `server/supabase/ops/multi_week_stats.sql`(먼저 `ops/biweekly.sql` 필요, 여러 번 실행해도 요약표를 기록에서 다시 만든다). **2026-12-15 운영 적용 끝**(Claude, SQL Editor) — 적용 전에 예전 계산과 새 계산을 최근 세 기간(2969·2970·2971)으로 비교해 줄 수·값이 모두 같았다(4·16·4줄, 차이 0) |
+| 싱글 순위 | `solo_rank_board` 는 `scores` 표(싱글 시즌 한 보드)에서 바로 줄 세운다 — 따로 요약표 없음 |
+| 회귀 | `res://tests/test_rank_cache.tscn` → `ALL TESTS PASSED` |
