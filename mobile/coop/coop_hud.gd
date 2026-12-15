@@ -17,6 +17,16 @@ signal mute_pressed(seat: int)
 
 var board: Node  # coop_board
 var strip := Rect2()  # 팀 줄 자리 (화면 좌표)
+## 팀 줄을 왼쪽 띠에 세로 아이콘 카드로 세운다(2026-12-15 원더 "하단 캐릭터 정보 4인을 아이콘화해서 왼쪽에 상태 표시,
+## 세로 길이를 더 확보") — 카드 하나 = 얼굴 + 이름 한 줄, 상태는 얼굴 옆 배지·카드 색. 거짓이면 예전 가로 줄.
+var column := false
+const CARD_GAP := 14.0  # 세로 카드 사이
+const CARD_PAD := 8.0  # 세로 카드 안쪽 여백
+const CARD_FACE := 70.0  # 세로 카드 얼굴 칸
+const CARD_NAME := 26.0  # 세로 카드 이름 줄 (글자 20)
+const CARD_VOICE := 30.0  # 세로 카드 오른쪽 위 스피커
+## 세로 카드 높이 = 여백 + 얼굴 + 이름 줄 + 여백 (coop_main 이 띠 높이를 잴 때 쓴다)
+const CARD_H := CARD_PAD + CARD_FACE + CARD_NAME + CARD_PAD
 var center := Vector2()  # 우물 가운데 (화면 좌표) — 3·2·1 · 부활 카운트
 var count := 0.0  # 남은 3·2·1 (0 = 끝)
 var count_word := ""  # 비어 있지 않으면 숫자 대신 이 말 (대기룸 판의 '시작!', 2026-12-13)
@@ -57,6 +67,8 @@ func toast(text: String) -> void:
 
 ## 팀 줄의 i 번째 칸 (화면 좌표).
 func slot_rect(i: int, n: int) -> Rect2:
+	if column:
+		return Rect2(strip.position + Vector2(0.0, (CARD_H + CARD_GAP) * float(i)), Vector2(strip.size.x, CARD_H))
 	var gap := 12.0
 	var w := (strip.size.x - gap * float(n - 1)) / float(n)
 	return Rect2(strip.position + Vector2((w + gap) * float(i), 0.0), Vector2(w, strip.size.y))
@@ -90,11 +102,15 @@ func _voice_seat(i: int) -> bool:
 
 func _voice_rect(i: int, n: int) -> Rect2:
 	var r := slot_rect(i, n)
+	if column:
+		return Rect2(Vector2(r.end.x - CARD_PAD - CARD_VOICE + 4.0, r.position.y + CARD_PAD - 2.0), Vector2(CARD_VOICE, CARD_VOICE))
 	return Rect2(Vector2(r.end.x - PAD - VOICE_ICON + 4.0, r.position.y + PAD - 4.0), Vector2(VOICE_ICON, VOICE_ICON))
 
 
 func _voice_hit(i: int, n: int) -> Rect2:
 	var r := slot_rect(i, n)
+	if column:
+		return Rect2(Vector2(r.end.x - 52.0, r.position.y), Vector2(52.0, 52.0))
 	return Rect2(Vector2(r.end.x - VOICE_HIT, r.position.y), Vector2(VOICE_HIT, VOICE_HIT))
 
 
@@ -256,6 +272,10 @@ func _draw_strip() -> void:
 	if strip.size.x <= 0.0:
 		return
 	var n: int = board.cats.size()
+	if column:
+		for i in n:
+			_draw_card(i, n)
+		return
 	for i in n:
 		var c: Player = board.cats[i]
 		var r := slot_rect(i, n)
@@ -321,3 +341,61 @@ func _draw_strip() -> void:
 			if lives <= 0:
 				UiKit.text(self, tr("COOP_LAST"), Vector2(tx + CoopRules.MAX_REVIVES * (PIP + 4.0) + 4.0,
 						row.position.y + 23.0), 20, UiKit.RED, true, 0, tw - CoopRules.MAX_REVIVES * (PIP + 4.0))
+
+
+## 왼쪽 띠의 세로 카드 하나 (column) — 얼굴 · 이름(나는 `나`) 한 줄, 상태는 그림으로:
+##  버티는 중 = 얼굴 오른쪽 아래 초록 점 · 위험 = 카드 붉게 + 빨간 `!` 배지 · 연결 확인 중 = 주황 `…` 배지 ·
+##  쓰러짐(부활 대기) = 이름 자리에 부활 막대 · 탈락 = 회색 카드 + 쓰러진 얼굴 + 이름 자리에 `n위`.
+func _draw_card(i: int, n: int) -> void:
+	var c: Player = board.cats[i]
+	var r := slot_rect(i, n)
+	var down := not c.alive
+	var seat := int(c.get("seat"))
+	var out := bool(c.get("out"))
+	var danger := not down and not (seat in lag) and float(c.get("scare")) > 0.55
+	draw_style_box(_slot_box(down), r)
+	if danger:
+		UiKit.round_rect(self, r.grow(-3.0), Color(1.0, 0.3, 0.25, 0.28), 20)
+	if bool(c.get("mine")):
+		var ring := StyleBoxFlat.new()
+		ring.draw_center = false
+		ring.set_corner_radius_all(24)
+		ring.border_color = UiKit.YELLOW
+		ring.set_border_width_all(5)
+		draw_style_box(ring, r.grow(3.0))
+	var face_c := Vector2(r.get_center().x, r.position.y + CARD_PAD + CARD_FACE * 0.5)
+	var skin_id: String = c.skin_override if c.skin_override != "" else GameState.selected_cat
+	Player.paint_cat(self, face_c, CARD_FACE * 0.86, 0.0, not down, false, GameState.cat_skin(skin_id))
+	if _voice_seat(i):
+		_draw_voice(i, n)
+	# 상태 배지 — 얼굴 오른쪽 아래
+	var badge := face_c + Vector2(CARD_FACE * 0.42, CARD_FACE * 0.32)
+	if not down:
+		if seat in lag:
+			_badge(badge, UiKit.ORANGE, "…")
+		elif danger:
+			_badge(badge, UiKit.RED, "!")
+		else:
+			_badge(badge, UiKit.GREEN, "")
+	# 이름 줄 (아래 여백 위)
+	var line := Rect2(r.position.x + CARD_PAD, r.end.y - CARD_PAD - CARD_NAME, r.size.x - CARD_PAD * 2.0, CARD_NAME)
+	var base_y := line.position.y + 20.0
+	if out:
+		UiKit.text(self, tr("RANK_POSITION").format({"rank": int(board.out_place.get(seat, 0))}),
+				Vector2(line.get_center().x, base_y), 22, UiKit.MUTED, true, 1, line.size.x)
+	elif down:
+		var left := maxf(float(c.get("revive_left")), 0.0)
+		var frac := clampf(1.0 - left / CoopRules.REVIVE_TIME, 0.0, 1.0)
+		UiKit.progress_bar(self, Rect2(line.position.x, line.get_center().y - 7.0, line.size.x, 14.0), frac, UiKit.ORANGE)
+	else:
+		var nick := tr("BATTLE_ME") if bool(c.get("mine")) else str(c.get("nick"))
+		UiKit.text(self, nick, Vector2(line.get_center().x, base_y), 20, UiKit.TEXT, true, 1, line.size.x)
+
+
+## 얼굴 옆 동그란 상태 배지 (잉크 테 + 색, 가운데 기호 하나).
+func _badge(at: Vector2, col: Color, mark: String) -> void:
+	var rad := 13.0
+	draw_circle(at, rad + 3.0, UiKit.INK)
+	draw_circle(at, rad, col)
+	if mark != "":
+		UiKit.text(self, mark, at + Vector2(0.0, 8.0), 20, UiKit.WHITE, true, 1, rad * 2.0 + 8.0)

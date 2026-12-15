@@ -220,10 +220,16 @@ func _place_coop_hud() -> void:
 		return
 	var vp := get_viewport_rect().size
 	var deck_top := vp.y - _deck_h
-	coop.strip = Rect2() if solo else Rect2(SIDE, deck_top + STRIP_AIR, vp.x - SIDE * 2.0, STRIP_H)
-	# 왼쪽 띠: ⏸ → NEXT 판(+ NEXT 글자) → 아래 칸(싱글 = 지금 층 판, 서바이벌 = 마이크)
+	# 왼쪽 띠: ⏸ → NEXT 판(+ NEXT 글자) → 아래 칸(싱글 = 지금 층 판, 서바이벌 = 마이크 → 팀 카드 넷)
 	var nx := _next_rect()
 	var below := nx.end.y + NEXT_LABEL_H + COL_AIR
+	coop.column = true
+	if solo:
+		coop.strip = Rect2()
+	else:
+		var n := CoopRules.PLAYERS
+		var team_y := below + (96.0 + COL_AIR if mic_btn != null else 0.0)
+		coop.strip = Rect2(EDGE, team_y, COL_W, COOP_HUD.CARD_H * n + COOP_HUD.CARD_GAP * (n - 1))
 	if solo:  # 지금 층 판 (순위가 층수라 혼자 판에서는 보여 준다)
 		coop.floor_rect = Rect2(EDGE, below, nx.size.x, 132.0)
 	var well := _well_rect()
@@ -248,10 +254,9 @@ func _place_coop_hud() -> void:
 #     가까이까지 가로를 꽉 채운다(2026-12-15 원더 3차 "Next 블록 UI 를 왼쪽으로 이동하여 영역 확보, 가로를 늘려서
 #     플레이 화면 꽉 차게" — 1080 폭에서 칸 77 → 89px). 우물이 화면 가운데에서 오른쪽으로 비켜 서므로
 #     카메라를 escape_board.portrait_shift_x 만큼 민다.
-# 아래: 덱은 버튼 한 줄 높이(touch_layout.gd DECK_H_NO_SPIN) + 그 위 팀 줄. 팀 줄은 덱 위에 앉아
-#     더는 우물 아랫부분을 가리지 않는다.
+# 아래: 덱은 버튼 한 줄 높이(touch_layout.gd DECK_H_NO_SPIN)뿐. 팀 넷은 왼쪽 띠에 세로 아이콘 카드로 선다
+#     (2026-12-15 원더 4차 "하단 캐릭터 정보 4인을 아이콘화해서 왼쪽에 상태 표시 — 세로 길이 확보", coop_hud.column).
 # 값은 docs/systems/mobile_layout.md 2.1절, 간격은 docs/art/ui_spacing.md.
-const SIDE := 24.0  # 팀 줄 옆 여백
 const EDGE := 14.0  # 화면 끝 ↔ 왼쪽 띠 칸(⏸·NEXT), 우물 테 ↔ 화면 오른쪽 끝
 const COL_W := 112.0  # 왼쪽 띠 칸 폭 (NEXT 판 폭, ⏸ 96 은 이 안 가운데)
 const WELL_AIR := 10.0  # 왼쪽 띠 칸 ↔ 우물 테
@@ -259,9 +264,6 @@ const COL_AIR := 20.0  # 왼쪽 띠 안 칸 사이 (⏸ ↔ NEXT ↔ 아래 칸)
 const NEXT_LABEL_H := 34.0  # NEXT 판 아래 글자 줄 (틈 4 + 글자 30)
 const WELL_TOP := 16.0  # 화면 위(안전 여백 아래) ↔ 우물 위 끝
 const NEXT_H := 1.2  # NEXT 판 높이 = 폭 × 이 값
-const STRIP_H := 96.0  # 팀 줄 칸 높이 (coop_hud.gd)
-const STRIP_AIR := 16.0  # 덱 윗선 ↔ 팀 줄
-const STRIP_ZONE := STRIP_AIR + STRIP_H + 8.0  # 덱에 더하는 높이 (팀 줄 아래 8 + 버튼 칸 EDGE)
 const COOP_MAX_ZOOM := 1.5  # 우물 배율 상한 (넓은 태블릿용) — 1080 폭 휴대폰은 폭에 맞춘 1.4(칸 89px)가 먼저 걸린다
 const COOP_CAT_AT := 0.72  # 냥이가 서는 높이(덱 윗선까지의 비율) — 머리 위로 보이는 줄을 넉넉히 남긴다
 
@@ -271,9 +273,7 @@ func _layout_portrait() -> void:
 	var vp := get_viewport_rect().size
 	if vp.y <= vp.x:
 		return
-	# 덱 = 버튼 한 줄 + 팀 줄 (싱글 무한모드는 혼자라 팀 줄이 없다)
-	if not solo:
-		_deck_h += STRIP_ZONE
+	# 덱 = 버튼 한 줄뿐 — 팀 줄은 왼쪽 띠의 세로 카드로 옮겼다 (2026-12-15)
 	board.portrait_deck = _deck_h
 	var deck := $TouchControls.get_node_or_null("Deck") as Control
 	if deck != null:
