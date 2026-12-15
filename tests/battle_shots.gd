@@ -64,6 +64,13 @@ func _run_all() -> void:
 		i._lobby_goto(i.TAB_BATTLE, false)
 		i._battle.refresh()
 		(i.get_node("UI/BattleRankView") as Node).open_with(_rank_data(0, 37, 2)))
+	await _shot(T, "solo_rank", func(i: Node) -> void:  # 싱글 순위 — 같은 칸 짜임, 등급 칸 없음 (2026-12-15)
+		i._dismiss_splash()
+		i._lobby_goto(i.TAB_BATTLE, false)
+		var rows: Array = []
+		for r: int in range(1, 11) + range(27, 48):
+			rows.append({"rank": r, "id": "u%d" % r, "name": "냥이-%d" % (2000 + r), "cat": "cream", "floors": 180 - r * 3})
+		(i.get_node("UI/SoloRankView") as Node).open_with({"total": 1234, "me": {"rank": 37, "floors": 69}, "rows": rows}))
 	await _shot(T, "matching", func(i: Node) -> void:
 		i._dismiss_splash()
 		i._lobby_goto(i.TAB_BATTLE, false)

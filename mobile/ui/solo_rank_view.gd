@@ -43,14 +43,31 @@ func _row_value(e: Dictionary) -> int:
 	return int(e.get("floors", 0))
 
 
-func _has_prize(_rank: int) -> bool:
+## 싱글 순위는 등급 칸이 없다 — 층수를 순위 바로 옆으로 당긴다 (2026-12-15, 멀티 순위와 같은 칸 짜임).
+func _has_tier() -> bool:
 	return false
 
 
-## 줄 오른쪽 값 — 층수.
-func _trophy(ci: Control, right: float, base_y: float, floors: int, fs: int) -> float:
-	return UiKit.text(ci, tr("HUD_FLOOR").format({"n": UiKit.commas(floors)}), Vector2(right, base_y), fs + 4,
-			UiKit.TEXT, true, 2)
+func _score_right() -> float:
+	return COL_TIER_X + 150.0
+
+
+func _score_left() -> float:
+	return COL_TIER_X
+
+
+func _name_x() -> float:
+	return _score_right() + 34.0
+
+
+func _score_head() -> String:
+	return tr("RANK_COL_FLOORS")
+
+
+## 점수 칸 — 층수.
+func _score(ci: Control, mid_y: float, floors: int, fs: int) -> void:
+	UiKit.text(ci, tr("HUD_FLOOR").format({"n": UiKit.commas(floors)}), Vector2(_score_right(), mid_y + fs * 0.42),
+			fs, UiKit.TEXT, true, 2, _score_right() - _score_left())
 
 
 func _draw_mine(ci: Control) -> void:
@@ -60,14 +77,7 @@ func _draw_mine(ci: Control) -> void:
 	UiKit.round_rect_outline(ci, Rect2(0.0, 0.0, w, h), MINE_BG, 22, 4, UiKit.INK)
 	var rank := int(_me().get("rank", 0)) if state == "ok" else 0
 	var floors := maxi(int(_me().get("floors", 0)), Record.best())
-	UiKit.text(ci, tr("RANK_MINE"), Vector2(22.0, 36.0), 20, UiKit.MUTED, true)
-	UiKit.text(ci, tr("RANK_POSITION").format({"rank": UiKit.commas(rank)}) if rank > 0 else "-",
-			Vector2(22.0, 80.0), 36, UiKit.TEXT, true, 0, 130.0)
-	_face(ci, Rect2(162.0, (h - 64.0) / 2.0, 64.0, 64.0), GameState.selected_cat)
-	var vw := _trophy(ci, w - 22.0, h / 2.0 + 12.0, floors, 32) if floors > 0 else 0.0
-	var room := maxf(w - 244.0 - vw - 52.0, 120.0)
+	_mine_rank(ci, h, rank)
 	if floors > 0:
-		UiKit.text(ci, GameState.display_name(), Vector2(244.0, h / 2.0 + 10.0), 28, UiKit.TEXT, true, 0, room)
-	else:
-		UiKit.text(ci, GameState.display_name(), Vector2(244.0, 44.0), 26, UiKit.TEXT, true, 0, room)
-		UiKit.text(ci, tr("SOLO_RANK_NONE"), Vector2(244.0, 82.0), 19, UiKit.MUTED, true, 0, room)
+		_score(ci, h / 2.0, floors, 28)
+	_mine_name(ci, Rect2(_name_x(), 0.0, w - PAD - 4.0 - _name_x(), h), "" if floors > 0 else tr("SOLO_RANK_NONE"), 0.0)
