@@ -36,8 +36,17 @@ const VIBRATION_MAX := 3
 
 const CARD_W := 880.0  # 기본 페이지 카드
 const CARD_PAD := 40.0
-const LABEL_W := 200.0  # 줄 왼쪽 라벨
-const CTRL_X := 240.0  # 컨트롤이 시작하는 x (카드 안쪽 기준)
+const LABEL_W := 200.0  # 줄 왼쪽 라벨 (가로 · 세로 최소 폭)
+const CTRL_GAP := 40.0  # 라벨 칸 ↔ 컨트롤
+## 세로 줄 라벨 (2026-12-15 원더 "설정에 텍스트가 짤리고 있어"): 모든 줄을 같은 크기로 쓰고,
+## 라벨 칸 폭은 지금 언어의 가장 긴 라벨에 맞춘다(카드 안쪽 폭의 LABEL_MAX_K 까지).
+## 그래도 넘는 번역은 그 줄만 글자를 줄인다(LABEL_MIN_FS 까지). docs/art/ui_spacing.md 2절.
+const LABEL_FS_TALL := 34
+const LABEL_MIN_FS := 24
+const LABEL_MAX_K := 0.42
+const ICON_PAD := "      "  # 줄 앞 그림 아이콘 자리
+var _label_w := LABEL_W
+var _ctrl_x := LABEL_W + CTRL_GAP  # 컨트롤이 시작하는 x (카드 안쪽 기준)
 const ROW_H := 98.0
 const BIND_CARD_W := 1300.0  # 컨트롤러·키보드 카드
 const CHIP_W := 350.0
@@ -225,7 +234,9 @@ func _build_main_page() -> Control:
 	var cw := minf(CARD_W, vw - 80.0)
 	var inner := cw - CARD_PAD * 2.0
 	page.size = Vector2(cw, 0.0)
-	var ctrl_w := inner - CTRL_X
+	_fit_label_column(inner, ["SET_LANGUAGE", "SET_VOL_MASTER", "SET_VOL_BGM", "SET_VOL_SFX",
+			"SET_VIBRATION", "SET_VOICE_CHAT", _touch_key(), "SET_ACCOUNT"])
+	var ctrl_w := inner - _ctrl_x
 	_res_row = _build_dropdown(page, "SET_RESOLUTION", ctrl_w,
 			func() -> void: _open_res_list())
 	_res_label = _res_row.get_meta("value")
@@ -254,7 +265,7 @@ func _build_main_page() -> Control:
 	# 적용 — 해상도·언어는 고르는 즉시가 아니라 여기서 반영한다.
 	_apply_btn = Button.new()
 	_apply_btn.text = tr("SET_APPLY")
-	_apply_btn.position = Vector2(CARD_PAD + CTRL_X, 0.0)
+	_apply_btn.position = Vector2(CARD_PAD + _ctrl_x, 0.0)
 	_apply_btn.size = Vector2(ctrl_w, 56.0)
 	UiKit.btn_primary(_apply_btn, 24)
 	_apply_btn.pressed.connect(_on_apply)
@@ -369,7 +380,7 @@ func _build_vib_segments(row: Control, ctrl_w: float) -> void:
 	for i in VIBRATION_MAX + 1:
 		var b := Button.new()
 		b.text = tr(["SET_VIBRATION_OFF", "SET_VIB_LOW", "SET_VIB_MID", "SET_VIB_HIGH"][i])
-		b.position = Vector2(CTRL_X + i * (w + gap), 0.0)
+		b.position = Vector2(_ctrl_x + i * (w + gap), 0.0)
 		b.size = Vector2(w, 66.0)
 		b.focus_mode = Control.FOCUS_NONE
 		var lv := i
@@ -395,7 +406,7 @@ func _build_voice_segments(row: Control, ctrl_w: float) -> void:
 	for i in 2:
 		var b := Button.new()
 		b.text = tr("SET_VOICE_ON" if i == 0 else "SET_VOICE_OFF")
-		b.position = Vector2(CTRL_X + i * (w + gap), 0.0)
+		b.position = Vector2(_ctrl_x + i * (w + gap), 0.0)
 		b.size = Vector2(w, 66.0)
 		b.focus_mode = Control.FOCUS_NONE
 		var on := i == 0
@@ -467,7 +478,7 @@ func _build_dropdown(page: Control, label_key: String, ctrl_w: float,
 		_main_rows.append({"node": row, "h": ROW_H})
 	row.add_child(_row_label(label_key))
 	var value := Button.new()
-	value.position = Vector2(CTRL_X, 0.0)
+	value.position = Vector2(_ctrl_x, 0.0)
 	value.size = Vector2(ctrl_w, 66.0)
 	value.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	value.clip_text = true
@@ -512,7 +523,7 @@ func _build_slider(page: Control, label_key: String, kind: String,
 	s.min_value = 0.0
 	s.max_value = 1.0
 	s.step = 0.05
-	s.position = Vector2(CTRL_X, 11.0)
+	s.position = Vector2(_ctrl_x, 11.0)
 	s.size = Vector2(ctrl_w, 44.0)
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color("ededed")
@@ -572,21 +583,46 @@ static func _knob_texture() -> Texture2D:
 func _row_label(label_key: String) -> Label:
 	var l := Label.new()
 	l.text = tr(label_key)
-	l.size = Vector2(LABEL_W, 66.0)
+	l.size = Vector2(_label_w, 66.0)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.clip_text = true
 	UiKit.label(l, 40, UiKit.TEXT)  # 피그마 설정 라벨 40
+	if not _tall():
+		return l
 	var icon: String = ROW_ICONS.get(label_key, "")
-	if _tall() and icon != "" and UiKit.tex(icon) != null:  # 세로: 줄 앞 그림 아이콘 (2026-12-13)
-		l.text = "      " + l.text
-		UiKit.label(l, 34, UiKit.TEXT)
+	var has_icon := icon != "" and UiKit.tex(icon) != null
+	if has_icon:  # 세로: 줄 앞 그림 아이콘 (2026-12-13)
+		l.text = ICON_PAD + l.text
 		var ic := Control.new()
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ic.position = Vector2(-6.0, 9.0)
 		ic.size = Vector2(48.0, 48.0)
 		ic.draw.connect(func() -> void: UiKit.draw_tex(ic, icon, Rect2(Vector2.ZERO, ic.size)))
 		l.add_child(ic)
+	UiKit.label(l, _label_fs(l.text), UiKit.TEXT)
 	return l
+
+
+## 세로 라벨 글자 크기 — 라벨 칸에 다 들어가는 가장 큰 크기 (LABEL_FS_TALL ~ LABEL_MIN_FS).
+func _label_fs(text: String) -> int:
+	var size := LABEL_FS_TALL
+	while size > LABEL_MIN_FS and UiKit.text_width(text, size) > _label_w:
+		size -= 1
+	return size
+
+
+## 세로 라벨 칸 폭을 지금 언어의 가장 긴 라벨에 맞춘다 (가로는 예전 값 그대로).
+func _fit_label_column(inner: float, keys: Array) -> void:
+	_label_w = LABEL_W
+	if _tall():
+		var widest := 0.0
+		for k: String in keys:
+			var t := tr(k)
+			if ROW_ICONS.has(k):
+				t = ICON_PAD + t
+			widest = maxf(widest, UiKit.text_width(t, LABEL_FS_TALL))
+		_label_w = clampf(ceilf(widest) + 6.0, LABEL_W, floorf(inner * LABEL_MAX_K))
+	_ctrl_x = _label_w + CTRL_GAP
 
 
 const ROW_ICONS := {"SET_VOL_MASTER": "art_sound.png", "SET_VOL_BGM": "art_music.png",
@@ -721,7 +757,8 @@ func _build_pause_card() -> void:
 	var cw := minf(CARD_W, vw - 80.0)
 	_pause_card.size = Vector2(cw, 0.0)
 	var inner := cw - CARD_PAD * 2.0
-	var ctrl_w := inner - CTRL_X
+	_fit_label_column(inner, ["SET_VOL_BGM", "SET_VOL_SFX", "SET_VIBRATION", _touch_key()])
+	var ctrl_w := inner - _ctrl_x
 	var y := CARD_PAD
 	var t := Label.new()
 	t.text = tr("SET_PAUSE_TITLE")
@@ -1415,7 +1452,7 @@ func _build_account_rows(page: Control, inner: float, ctrl_w: float) -> void:
 	_main_rows.append({"node": _acct_row, "h": 84.0})
 	_acct_row.add_child(_row_label("SET_ACCOUNT"))
 	_acct_state = Label.new()
-	_acct_state.position = Vector2(CTRL_X, 0.0)
+	_acct_state.position = Vector2(_ctrl_x, 0.0)
 	_acct_state.size = Vector2(ctrl_w, 66.0)
 	_acct_state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_acct_state.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
