@@ -29,7 +29,7 @@ def later_chars() -> list[str]:
 def cat_patterns(chars: list[str]) -> list[str]:
     out = []
     for c in chars:
-        out += [f"{MARK}{c}_*", f"{MARK}gray/{c}_*", f"{MARK}parts/{c}/*"]
+        out += [f"{MARK}{c}_*", f"{MARK}gray/{c}_*", f"{MARK}parts/{c}/*", f"{MARK}stage/{c}/*"]
     return out
 
 

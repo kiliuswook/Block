@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-10 (3순위 4종 = 상점 패키지 전용) |
+| 최종 수정일 | 2026-12-15 (단계 그림은 게임이 조립 — [../systems/cat_stages.md](../systems/cat_stages.md)) · 2026-12-10 (3순위 4종 = 상점 패키지 전용) |
 | 게임 버전 | 0.1.0 |
 | 데이터 | `core/autoload/game_state.gd` `CATS` · `core/scripts/custom_cat.gd` `CHARS` · 이름·소개 `shared/locale/content.csv` (`CAT_<KEY>`, `CAT_<KEY>_DESC`) |
 | 그림 | `shared/assets/cats/charNN_t0~t3.png` + `gray/` (완성 렌더만, 파츠 레이어 없음) |
@@ -88,6 +88,8 @@
 흰 배경 시트라 테두리에 닿은 밝은 영역을 배경으로 지우고(외곽선이 닫혀 있어 몸 안의 흰색은 남는다), 가장 큰 연결 성분 네 개를 단계 1~4로, 그 세로 범위 안의 작은 조각(장식)은 가까운 판에 붙이고, 제목·라벨 글자는 버린다. 몸통 폭·발 위치를 `import_gen_cats.py`와 같은 방식(`body_fit`)으로 재서 기존 캔버스(278×293 + 사방 72px)에 맞춘다. 34종 × 4단계 모두 캔버스 안에 들어온다(잘림 없음). 새로 뽑은 뒤엔 `--import` → `python tools/image_budget.py` → 다시 `--import`(밉맵 끔·큰 그림 손실 압축 — `docs/systems/build_size.md`). 출시 전(`LATER_CHARS`) 냥이 그림은 모바일 빌드에서 빠진다 — 출시할 때 `LATER_CHARS` 에서 지우고 `python tools/build_excludes.py`.
 
 ## 단계 파츠 (1단계 몸 + 파츠, 2026-12-03)
+
+> **2026-12-15부터 2~4단계 통그림 파일이 없다** — 게임이 1단계 그림 위에 이 파츠를 얹어 조립한다(`tools/stage_pack.py`, [../systems/cat_stages.md](../systems/cat_stages.md)). 아래의 `stage_parts.py`·`base_stages.py`로 t1~t3 을 굽던 설명은 옛 기록이다.
 
 드라이브 그림은 단계마다 따로 그린 4장이라 **단계가 오를 때 몸·얼굴·발이 미묘하게 달라졌다**(원더 지적). 그래서 출시 1순위 중 드라이브 그림을 쓰는 14종(08 선장 · 10 그림자 · 11 팔레트 · 13 왕자 · 17 단서 · 22 락스타 · 24 붕대 · 26 새싹 · 27 삐빅 · 28 드라큘 · 33 온천 · 34 기사 · 38 매표 · 44 도토리)을 다시 만들었다. 01~06번은 원래 파츠를 겹친 그림이라 해당 없다.
 

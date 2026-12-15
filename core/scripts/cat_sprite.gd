@@ -23,6 +23,11 @@ const HiddenLayouts := preload("res://core/scripts/hidden_layouts.gd")
 ## 신규 냥이 10종(char07~16)의 배치표 — Higgsfield로 부위를 떼어 내 완성 렌더에 정합한 것
 ## (tools/gen_cat_layers.py 자동 생성). 좌표계는 위 둘과 같다.
 const GenLayouts := preload("res://core/scripts/gen_layouts.gd")
+## 단계 파츠 (2026-12-15 원더 "단계가 넘어가면서 파츠 이미지가 덮어써져야 해, 단계별 그림 4장은 비효율"):
+## 여기 있는 냥이는 2~4단계 완성 그림이 없다 — 1단계 그림(charNN_t0) 위에 단계 파츠(stage/<id>/)를
+## 얹어 조립하고, 조립한 통그림은 _stage_tex 에 둔다 (tools/stage_pack.py 자동 생성, docs/systems/cat_stages.md).
+const StageLayouts := preload("res://core/scripts/stage_layouts.gd")
+const STAGE_CACHE_MAX := 48  # 조립해 둔 통그림 수 상한 — 넘으면 오래된 것부터 버린다
 
 const CANVAS := CatLayouts.CANVAS  # 완성 렌더 한 장의 크기
 ## 캔버스 안에서 "고양이_몸통_아웃라인"이 차지하는 칸 — 코드 렌더의 몸통 사각형과 맞춘다.
@@ -47,6 +52,8 @@ const FEET_BOTTOM := 285.0  # 앞발 레이어 아래 끝
 const FACE := Rect2(BODY.position.x + 18.0, BODY.position.y + 16.0, 194.0, 150.0)
 
 static var _tex: Dictionary = {}  # 경로 → Texture2D (없으면 null 캐시)
+static var _stage_tex: Dictionary = {}  # "id/단계/회색" → 조립한 통그림 (ImageTexture)
+static var _stage_order: Array[String] = []  # 조립한 순서 (상한 넘으면 앞에서 버린다)
 
 
 static func _load(path: String) -> Texture2D:
@@ -112,14 +119,78 @@ static func paint(ci: CanvasItem, center: Vector2, s: float, char_id: String,
 	tier = clampi(tier, 0, TIER_MAX)
 	if is_layered(char_id) and alive and (not tints.is_empty() or wave >= 0.0):
 		return _paint_layers(ci, center, s, char_id, tier, tints, wave)
-	var sub := "gray/" if not alive else ""
-	var tex := _load(DIR + "%s%s_t%d.png" % [sub, char_id, tier])
+	var tex := tier_texture(char_id, tier, not alive)
 	if tex == null:
 		return false
 	var tf := _place(center, s)
 	var k := tf.get_scale()
 	ci.draw_texture_rect(tex, Rect2(tf.origin - _pad(tex) * k, tex.get_size() * k), false)
 	return true
+
+
+## 이 단계의 완성 그림 한 장. 단계 파츠가 있는 냥이는 1단계 그림 + 파츠를 조립해 캐시하고,
+## 없는 냥이(아직 파츠를 못 뗀 냥이)는 예전처럼 단계별 완성 그림(charNN_tT.png)을 읽는다.
+static func tier_texture(char_id: String, tier: int, gray := false) -> Texture2D:
+	tier = clampi(tier, 0, TIER_MAX)
+	var sub := "gray/" if gray else ""
+	if tier == 0 or not StageLayouts.STAGES.has(char_id):
+		return _load(DIR + "%s%s_t%d.png" % [sub, char_id, tier])
+	var key := "%s/%d/%s" % [char_id, tier, "g" if gray else "c"]
+	if _stage_tex.has(key):
+		return _stage_tex[key]
+	var img := _stage_image(char_id, tier, gray)
+	var tex: Texture2D = ImageTexture.create_from_image(img) if img != null else null
+	_stage_tex[key] = tex
+	_stage_order.append(key)
+	while _stage_order.size() > STAGE_CACHE_MAX:
+		_stage_tex.erase(_stage_order.pop_front())
+	return tex
+
+
+## 단계 그림 조립: 몸 뒤 파츠 → 1단계 그림 → 몸 위 파츠 → (있으면) 1단계 앞발 → 맨 위 파츠.
+## 파츠는 stage_layouts.gd 목록 순서대로 얹는다 (tools/stage_pack.py 가 예전 단계 그림과 픽셀까지 같음을 확인).
+static func _stage_image(char_id: String, tier: int, gray: bool) -> Image:
+	var base := _image(DIR + ("gray/" if gray else "") + "%s_t0.png" % char_id)
+	if base == null:
+		return null
+	var st: Dictionary = StageLayouts.STAGES[char_id]
+	var dir := DIR + "stage/%s/" % char_id
+	var suf := "_gray" if gray else ""
+	var out := Image.create_empty(base.get_width(), base.get_height(), false, Image.FORMAT_RGBA8)
+	var mid := false
+	for z in [-1, 0, 1]:
+		if z == 0:
+			_blend(out, base, Vector2.ZERO)
+		for p: Dictionary in st.parts:
+			if int(p.z) != z or not (tier in (p.tiers as Array)):
+				continue
+			var im := _image(dir + str(p.n) + suf + ".png")
+			if im != null:
+				_blend(out, im, p.at)
+				mid = mid or z == 0
+		if z == 0 and mid and st.paws != null:
+			var paws := _image(dir + "paws" + suf + ".png")
+			if paws != null:
+				_blend(out, paws, st.paws)
+	return out
+
+
+static func _image(path: String) -> Image:
+	var t := _load(path)
+	if t == null:
+		return null
+	var im := t.get_image()
+	if im == null:
+		return null
+	if im.is_compressed():
+		im.decompress()
+	if im.get_format() != Image.FORMAT_RGBA8:
+		im.convert(Image.FORMAT_RGBA8)
+	return im
+
+
+static func _blend(dst: Image, src: Image, at: Vector2) -> void:
+	dst.blend_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i(at))
 
 
 static func _paint_layers(ci: CanvasItem, center: Vector2, s: float, char_id: String,
