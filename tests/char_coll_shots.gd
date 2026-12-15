@@ -71,7 +71,7 @@ func _run(tag: String) -> void:
 	GameState.copies = {}
 	GameState.cat_levels = {}
 	for pair: Array in [["cream", 4, 0], ["cheese", 1, 14], ["black", 1, 4], ["gray", 2, 3],
-			["pirate", 3, 2], ["ninja", 1, 0], ["strawberry", 2, 50]]:
+			["pirate", 3, 99], ["ninja", 3, 151], ["strawberry", 2, 50]]:  # 세 자리 수 99/100·151/100 (2026-12-15 게이지)
 		var id := str(pair[0])
 		GameState.copies[id] = GameState.copies_for(id, int(pair[1]), int(pair[2]))
 		GameState.cat_levels[id] = int(pair[1])  # 단계를 박아 둔다 — cheese·strawberry 는 업그레이드 가능

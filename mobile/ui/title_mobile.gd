@@ -1600,17 +1600,9 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	var need := 1 if maxed else GameState.copies_need(id)
 	var ring := 1 if maxed else GameState.copies_have(id)
 	var prog := "MAX" if maxed else "%d/%d" % [GameState.copies_have_raw(id), need]
-	var pfs := int(17.0 * k)
-	var pw := UiKit.text_width("50/50", pfs, true)
-	var gy := card.end.y - 15.0 * k - 12.0 * k
-	var gauge := Rect2(15.0 * k, gy, ts.x - 30.0 * k - pw - 8.0 * k, 12.0 * k)
-	UiKit.round_rect(ci, gauge, Color("e7ecf1"), 6)
-	if ring > 0:
-		var fill := gauge
-		fill.size.x = maxf(gauge.size.y, gauge.size.x * ring / need)
-		UiKit.round_rect(ci, fill, Color("8ed62f") if unlocked else Color("b9c2cc"), 6)
-	UiKit.text(ci, prog, Vector2(ts.x - 15.0 * k, gy + 12.0 * k), pfs,
-			Color("6b7480") if unlocked else Color("a3abb5"), true, 2)
+	var gy := card.end.y - 13.0 * k - 22.0 * k
+	WEAPON_PANEL.draw_count_bar(ci, Rect2(15.0 * k, gy, ts.x - 30.0 * k, 22.0 * k), float(ring) / need if unlocked else 0.0,
+			prog, int(16.0 * k))
 
 
 ## 젤리 스킨의 캐릭터 카드 (시안 B): 카드 자체가 젤리 타일이다 — 데리고 나갈 냥이 = 노랑,
@@ -1631,9 +1623,7 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 			GameState.cat_skin(id) if unlocked else GameState.cat_shadow_skin(id))
 	var corner := Vector2(plate.end.x - 16.0 * k, plate.position.y + 16.0 * k)
 	# 카드에는 `대전`·`패키지` 알약을 달지 않는다 (2026-12-15 원더) — 얻는 곳은 정보 창 안내 글로 본다
-	if unlocked:  # 시안(2026-12-13 2차): 판 왼쪽 위 `Lv n` 알약 = 지금 단계
-		UiKit.pill(ci, "Lv %d" % GameState.cat_grade(id), plate.position + Vector2(10.0, 12.0) * k, 30.0 * k,
-				int(18.0 * k), UiKit.WHITE, Color("3b4a6b"), true, 9.0 * k)
+	# 판 왼쪽 위 `Lv n` 알약은 뺐다 (2026-12-15 원더 "이미 별로 등급을 표시중이야") — 단계는 이름 아래 별 넷이 보여 준다
 	if chosen:
 		UiKit.check_badge(ci, corner, 15.0 * k, Color("272727"))
 		var tag := tr("CHAR_FEATURE_TAG")  # 대표 리본
@@ -1659,22 +1649,19 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 	var need := 1 if maxed else GameState.copies_need(id)
 	var ring := 1 if maxed else GameState.copies_have(id)
 	var prog := "MAX" if maxed else "%d/%d" % [GameState.copies_have_raw(id), need]
-	var pfs := int(17.0 * k)
-	var pw := UiKit.text_width("50/50", pfs, true)
-	var gy := card.end.y - 20.0 * k - 16.0 * k
-	var gauge := Rect2(16.0 * k, gy, ts.x - 32.0 * k - pw - 6.0 * k, 18.0 * k)
+	# 막대가 칸 폭을 다 쓰고 수는 막대 한가운데 (2026-12-15 원더 — 옆 숫자 자리가 "50/50" 폭이라 99/100 이 잘렸다)
+	var gy := card.end.y - 20.0 * k - 28.0 * k
+	var gauge := Rect2(16.0 * k, gy, ts.x - 32.0 * k, 28.0 * k)
 	var ready := GameState.can_upgrade_cat(id)
+	var ratio := float(ring) / need if unlocked else 0.0
 	if ready:
-		# 업그레이드할 수 있다 — 꽉 찬 초록 막대 + 왼쪽 끝 업그레이드 그림 (2026-12-11, 누르면 정보 팝업에서 올린다)
-		gauge.position.x += 14.0 * k
-		gauge.size.x -= 14.0 * k
-		UiKit.draw_jelly_bar(ci, gauge, 1.0)
-		if not UiKit.art_icon(ci, "art_upgrade.png", Vector2(gauge.position.x, gauge.get_center().y), 40.0 * k):
-			ci.draw_circle(Vector2(gauge.position.x, gauge.get_center().y), 14.0 * k, UiKit.GREEN_DEEP)
-	else:
-		UiKit.draw_jelly_bar(ci, gauge, float(ring) / need if unlocked else 0.0)
-	UiKit.text(ci, prog, Vector2(ts.x - 15.0 * k, gy + 15.0 * k), pfs,
-			UiKit.GREEN_DEEP if ready else (Color("5b6472") if unlocked else Color("9aa1b5")), true, 2)
+		# 업그레이드할 수 있다 — 꽉 찬 막대 + 왼쪽 끝 업그레이드 그림 (2026-12-11, 누르면 정보 팝업에서 올린다)
+		gauge.position.x += 22.0 * k
+		gauge.size.x -= 22.0 * k
+		ratio = 1.0
+	WEAPON_PANEL.draw_count_bar(ci, gauge, ratio, prog, int(15.0 * k))
+	if ready and not UiKit.art_icon(ci, "art_upgrade.png", Vector2(gauge.position.x, gauge.get_center().y), 40.0 * k):
+		ci.draw_circle(Vector2(gauge.position.x, gauge.get_center().y), 14.0 * k, UiKit.GREEN_DEEP)
 
 
 func _draw_star(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:

@@ -79,7 +79,8 @@ func _run(tag: String) -> void:
 	GameState.mobile_override = 1
 	GameState.weapon_copies = {}
 	GameState.weapon_levels = {}
-	for pair: Array in [["claw", 2, 14], ["yarn", 1, 3], ["paw", 4, 0], ["hook", 1, 0]]:
+	for pair: Array in [["claw", 2, 14], ["yarn", 1, 3], ["paw", 4, 0], ["hook", 1, 0],
+			["nade", 3, 99], ["spring", 3, 151]]:  # 세 자리 수 99/100·151/100 (2026-12-15 게이지)
 		var id := str(pair[0])
 		var n := 0
 		for i in int(pair[1]):

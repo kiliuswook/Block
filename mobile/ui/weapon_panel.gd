@@ -428,6 +428,32 @@ func _do_upgrade() -> void:
 	upgraded.emit(id, lv)
 
 
+## 카드 수 게이지 — 냥이·장비 목록 칸 공통 (2026-12-15 원더 "3단계가 넘어가면 99/100 처럼 텍스트 공간이 부족해").
+## 막대가 칸 폭을 다 쓰고 `모은 수/필요 수`(만렙은 MAX)는 막대 한가운데에 잉크 테 흰 글자로 얹는다 — 옆에 숫자 자리를
+## 따로 두지 않아 151/151 같은 세 자리 수도 잘리지 않는다(넘치면 막대 폭에 맞춰 글자를 줄인다).
+static func draw_count_bar(ci: CanvasItem, r: Rect2, ratio: float, s: String, size: int) -> void:
+	if UiKit.jelly_on():
+		# UiKit.draw_jelly_bar 와 같은 그림. 차오른 몫은 홈 안에 들어앉은 그림이라 UI 점검(JellyBox.audit)에는 홈만
+		# 남긴다 — 안 그러면 가운데 숫자가 차오른 몫의 끝을 지날 때마다 '글자가 테를 밟음'으로 잡힌다.
+		UiKit.draw_jelly(ci, "bar_track", r, true)
+		if ratio > 0.0:
+			var fill := r.grow(-maxf(2.0, r.size.y * 0.12))
+			fill.size.x = maxf(fill.size.y, fill.size.x * clampf(ratio, 0.0, 1.0))
+			var was: bool = UiKit.JellyBox.audit_on
+			UiKit.JellyBox.audit_on = false
+			UiKit.draw_jelly(ci, "bar_fill", fill, true, 40.0)
+			UiKit.JellyBox.audit_on = was
+	else:
+		UiKit.progress_bar(ci, r, ratio, UiKit.GREEN)
+	# 글자는 막대 안쪽 면(둥근 끝·테 안) 가운데에 — 글자 윗선~밑줄(ascent×0.78)을 세로 가운데에 맞춘다
+	var f := UiKit.font_bold()
+	var px := UiKit.fs(size)
+	var base := r.get_center().y + f.get_ascent(px) * 0.39
+	var side := r.size.y * 0.45
+	UiKit.center_text_outlined(ci, s, base, r.size.x - side * 2.0, size, UiKit.WHITE, r.position.x + side,
+			maxi(4, int(px * 0.3)))
+
+
 ## 업그레이드 버튼 얼굴 — 냥이·장비 팝업 공통 (2026-12-15 원더 "업그레이드를 할때도 골드 재화가 필요하도록").
 ## 윗줄 = 업그레이드 그림 + 글자, 아랫줄 = 코인 + 골드 값. 골드가 모자라면(카드는 다 모았는데 ok 거짓) 값이 빨강,
 ## 카드가 모자라 꺼진 버튼은 흐리게. cost 0(만렙)이면 글자 한 줄만. 버튼 text 는 비워 두고 이걸로 그린다.
@@ -832,7 +858,7 @@ func _draw_tile(ci: Control, id: String) -> void:
 	var f := _tile(ci, "tile_yellow" if equipped else ("tile_peach" if have else "tile_gray"), r.grow(-2.0),
 			Color("fff3c4") if have else Color("eceff3"))
 	# 아래에서 위로 쌓는다 (ui_spacing.md 3절 규칙 4): 게이지 → 별 → 이름 → 남는 자리에 그림
-	var gy := f.end.y - 12.0 - 16.0
+	var gy := f.end.y - 10.0 - 26.0
 	var star_y := gy - 22.0
 	var ny := star_y - 20.0
 	var a := minf(f.size.x - 36.0, ny - 30.0 - f.position.y - 10.0)
@@ -858,19 +884,13 @@ func _draw_tile(ci: Control, id: String) -> void:
 	var prog := "MAX" if maxed else "%d/%d" % [int(p[0]), maxi(1, int(p[1]))]
 	if not have:
 		prog = "0/1"
-	var pw := UiKit.text_width("100/100", 16, true)
 	var gx := f.position.x + 12.0
 	if ready:  # 업그레이드 기다림 — 게이지 왼쪽 끝에 업그레이드 그림
-		UiKit.art_icon(ci, "art_upgrade.png", Vector2(gx + 13.0, gy + 8.0), 30.0)
+		UiKit.art_icon(ci, "art_upgrade.png", Vector2(gx + 13.0, gy + 13.0), 32.0)
 		gx += 30.0
-	var gauge := Rect2(gx, gy, f.end.x - 12.0 - pw - 6.0 - gx, 16.0)
+	var gauge := Rect2(gx, gy, f.end.x - 12.0 - gx, 26.0)
 	var ratio := 1.0 if maxed or ready else minf(1.0, float(p[0]) / maxf(float(p[1]), 1.0))
-	if UiKit.jelly_on():
-		UiKit.draw_jelly_bar(ci, gauge, ratio if have else 0.0)
-	else:
-		UiKit.progress_bar(ci, gauge, ratio if have else 0.0, UiKit.GREEN)
-	UiKit.text(ci, prog, Vector2(f.end.x - 10.0, gy + 14.0), 16,
-			UiKit.GREEN_DEEP if ready else (Color("5b6472") if have else Color("9aa1b5")), true, 2)
+	draw_count_bar(ci, gauge, ratio if have else 0.0, prog, 15)
 	if viewing:
 		UiKit.select_rim_end(ci)
 
