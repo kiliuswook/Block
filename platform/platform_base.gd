@@ -132,3 +132,15 @@ func sign_in_providers() -> PackedStringArray:
 ## 반환: {"id_token": "...", "access_token": "..."(있으면)} 또는 {"error": "cancel"|"unsupported"|"..."}
 func native_sign_in(_provider: String, _nonce_hash: String) -> Dictionary:
 	return {"error": "unsupported"}
+
+
+## 휴대폰 알림(행동력 가득 참 예약·우편 푸시)을 쓸 수 있는 빌드인가 — 설정 '알림' 줄이 이걸 본다.
+## 모바일 앱에 알림 플러그인이 들어 있을 때만 참 (docs/systems/push.md).
+func notify_supported() -> bool:
+	return false
+
+
+## 설정에서 알림을 켜고 끈다 (지원하지 않는 빌드는 값만 저장).
+func notify_set_enabled(on: bool) -> void:
+	GameState.push_on = on
+	GameState.save_game()

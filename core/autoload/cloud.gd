@@ -539,6 +539,17 @@ func mail_list() -> Variant:
 	return data
 
 
+## 푸시 토큰 올리기 (docs/systems/push.md, 서버 ops/push.sql) — 이 계정·이 기기의 FCM 토큰, 기기 종류, 언어, 켜짐.
+## 끔(on=false)이면 서버가 이 토큰으로 우편 푸시를 보내지 않는다. 참 = 올렸다.
+func push_register(token: String, platform: String, lang: String, on: bool) -> bool:
+	if token == "" or not await ensure_auth():
+		return false
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/push_register",
+			JSON.stringify({"p_token": token, "p_platform": platform, "p_lang": lang, "p_on": on}))
+	var code := int(res.get("code", 0))
+	return code >= 200 and code < 300
+
+
 ## 우편 받기 — 이번에 받은 것만 [{id, kind, attach, mode, week, rank}]. 서버가 한 번만 내준다. 실패하면 null.
 func mail_claim(ids: Array) -> Variant:
 	if ids.is_empty() or not await ensure_auth():

@@ -14,6 +14,9 @@ const AdmobAds := preload("res://mobile/admob_ads.gd")
 const PlayBilling := preload("res://mobile/play_billing.gd")
 const IosBilling := preload("res://mobile/ios_billing.gd")
 const BmTest := preload("res://platform/bm_test.gd")
+const PushNotify := preload("res://mobile/push/push_notify.gd")
+
+var push: Node = null  ## mobile/push/push_notify.gd (앱에서만)
 
 
 ## 화면이 눕거나(휴대폰 웹) 정사각형에 가까워지면(폴드) 세로 판을 가운데에 둔다.
@@ -27,10 +30,25 @@ func setup() -> void:
 	billing.changed.connect(func() -> void: store_state_changed.emit())
 	billing.recovered.connect(func(sku: String) -> void: Bm.grant_recovered(sku))
 	billing.start(PackedStringArray(Bm.PRODUCTS.keys()))
+	# 휴대폰 알림 (2026-12-15, docs/systems/push.md) — 앱(안드로이드·iOS)에서만. 웹·PC용 플레이 게임즈는 없다.
+	if OS.get_name() in ["Android", "iOS"] and not Platform.is_play_pc():
+		push = PushNotify.new()
+		win.add_child.call_deferred(push)
 
 
 func platform_name() -> String:
 	return "mobile"
+
+
+func notify_supported() -> bool:
+	return push != null and push.supported()
+
+
+func notify_set_enabled(on: bool) -> void:
+	if push != null:
+		push.set_enabled(on)
+	else:
+		super(on)
 
 
 ## 앱이 뜰 때·포그라운드로 돌아올 때 부르면 서버 세이브를 확인한다.

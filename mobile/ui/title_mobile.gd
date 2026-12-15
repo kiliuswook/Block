@@ -128,6 +128,7 @@ func _ready() -> void:
 	_shop = SHOP_PAGE.new()
 	if _lobby:
 		_build_lobby()
+		_push_on_lobby()
 	else:
 		$UI.add_child(_shop)
 	# 터치 전용 화면에는 키보드 번호가 의미 없다 — "1. " 접두사 제거.
@@ -2180,6 +2181,14 @@ func _confirm_first_nick() -> void:
 	_refresh_currency()
 	_show_toast(tr("FIRST_NICK_DONE").format({"name": GameState.display_name()}), CREAM)
 	_maybe_attend.call_deferred()
+
+
+## 휴대폰 알림 (2026-12-15, docs/systems/push.md) — 로비가 서면 알림 권한(첫 판 뒤 한 번)·푸시 토큰을 챙긴다.
+func _push_on_lobby() -> void:
+	var impl: Object = Platform.impl
+	var push: Variant = impl.get("push") if impl != null else null
+	if push is Node:
+		(push as Node).call("on_lobby")
 
 
 # --- 우편함 (2026-12-14, docs/systems/mail.md) ---------------------------------------------------

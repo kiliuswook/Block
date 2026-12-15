@@ -399,6 +399,10 @@ var vol_sfx: float = 1.0
 var vibration: int = 2
 ## 서바이벌 판 음성 채팅을 쓴다 (끄면 듣지도 말하지도 않는다, 2026-12-14 — docs/systems/voice_chat.md).
 var voice_chat: bool = true
+## 휴대폰 알림 (행동력 가득 참·우편 도착, 2026-12-15 — docs/systems/push.md). 끄면 예약도 서버 푸시도 없다.
+var push_on: bool = true
+## 알림 권한을 한 번 물었다 (첫 판을 하고 로비에 돌아왔을 때 한 번만).
+var push_asked: bool = false
 ## 서바이벌 음성 대화 기능 스위치 (2026-12-15 원더 "음성대화 잠시 막아줘" — 정식 출시에서 뺌, 신고·차단이 없어서).
 ## 거짓이면 판에 음성 노드를 만들지 않고(마이크 버튼·스피커 표시·받기 없음) 설정 줄도 숨는다.
 ## 시험용으로 켜려면 실행 인자 `--voice-on`. 다시 켤 때 docs/systems/voice_chat.md 0절과 스토어 신고(데이터 보안·등급)를 같이 바꾼다.
@@ -2054,6 +2058,8 @@ func save_dict() -> Dictionary:
 		"vol_sfx": vol_sfx,
 		"vibration": vibration,
 		"voice_chat": voice_chat,
+		"push_on": push_on,
+		"push_asked": push_asked,
 		"resolution": resolution,
 		"keybinds": keybinds,
 		"padbinds": padbinds,
@@ -2282,6 +2288,8 @@ func load_game(path := save_path()) -> void:
 		vol_sfx = clampf(float(data.get("vol_sfx", 1.0)), 0.0, 1.0)
 		vibration = clampi(int(data.get("vibration", 2)), 0, 3)
 		voice_chat = bool(data.get("voice_chat", true))
+		push_on = bool(data.get("push_on", true))
+		push_asked = bool(data.get("push_asked", false))
 		resolution = str(data.get("resolution", ""))
 		touch_scheme = clampi(int(data.get("touch_scheme", TOUCH_BUTTONS)),
 				TOUCH_BUTTONS, TOUCH_MAX)

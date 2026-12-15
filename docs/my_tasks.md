@@ -95,6 +95,14 @@ Supabase 프로젝트 `cattris` 연결, 모바일 웹판(m/)에서 구글 계정
 
 - [x] (2026-12-09 Claude 실행 끝) 운영 Supabase(cattris) SQL Editor 에서 `server/supabase/ops/coop_rank.sql` 실행 — 협동 갈래 `이번 주 순위`·`순위` 팝업, 협동 판 서버 트로피(대전과 함께), 협동 주간 보상 정산 cron·받기가 이것으로 돈다(`docs/systems/coop.md` 2·8절). 원더가 말하면 Claude 가 대신 실행해도 된다.
 
+## 휴대폰 알림 (2026-12-15) — [systems/push.md](systems/push.md) 5·6절
+
+- [ ] 알림 플러그인 두 개 설치 승인 (Notification Scheduler · Godotx Firebase Messaging — 둘 다 MIT, Claude 가 내려받아 넣는다)
+- [ ] Firebase 프로젝트 만들기 → 안드로이드·iOS 앱 `com.wonderwheel.cattris` 등록 → `google-services.json` · `GoogleService-Info.plist` 받아 두기
+- [ ] Firebase 서비스 계정 키(JSON, FCM 보내기 권한) — Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 용 (조직 정책이 막으면 알려 주기)
+- [ ] APNs 인증 키(.p8) 만들어 Firebase 콘솔 > 클라우드 메시징 > Apple 앱에 올리기, 앱 ID 에 Push Notifications 켜기
+- [ ] (Claude) Edge Function `push-mail` 배포 · 시크릿 · `server/supabase/ops/push.sql` 실행 — 실행 전 보고
+
 ## 참고 — 이건 내가 한다 (사용자 작업 아님)
 
 - 위 값들을 받아 `project.godot`(`cattris/steam/app_id`, `cattris/cloud/url`, `cattris/cloud/anon_key`)에 넣고 검증

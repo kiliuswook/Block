@@ -105,6 +105,15 @@ func supports_ads() -> bool:
 	return impl.supports_ads()
 
 
+## 휴대폰 알림을 쓸 수 있는가 (설정 '알림' 줄). 시험·캡처는 실행 인자 `--notify-row` 로 줄을 보인다.
+func notify_supported() -> bool:
+	return impl.notify_supported() or OS.get_cmdline_user_args().has("--notify-row")
+
+
+func notify_set_enabled(on: bool) -> void:
+	impl.notify_set_enabled(on)
+
+
 func rewarded_ready(placement := "") -> bool:
 	return impl.rewarded_ready(placement)
 

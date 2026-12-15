@@ -236,7 +236,7 @@ func _build_main_page() -> Control:
 	var inner := cw - CARD_PAD * 2.0
 	page.size = Vector2(cw, 0.0)
 	_fit_label_column(inner, ["SET_LANGUAGE", "SET_VOL_MASTER", "SET_VOL_BGM", "SET_VOL_SFX",
-			"SET_VIBRATION", "SET_VOICE_CHAT", _touch_key(), "SET_ACCOUNT"])
+			"SET_VIBRATION", "SET_VOICE_CHAT", "SET_NOTIFY", _touch_key(), "SET_ACCOUNT"])
 	var ctrl_w := inner - _ctrl_x
 	_res_row = _build_dropdown(page, "SET_RESOLUTION", ctrl_w,
 			func() -> void: _open_res_list())
@@ -258,6 +258,12 @@ func _build_main_page() -> Control:
 		_build_voice_segments(_voice_row, ctrl_w)
 	else:
 		_voice_row.visible = false
+	# 휴대폰 알림 [켜기|끄기] (2026-12-15, 모바일 세로 · 알림 플러그인이 든 앱만 — docs/systems/push.md)
+	_notify_row = _build_dropdown(page, "SET_NOTIFY", ctrl_w, func() -> void: pass)
+	if _tall() and Platform.notify_supported():
+		_build_notify_segments(_notify_row, ctrl_w)
+	else:
+		_notify_row.visible = false
 	_touch_row = _build_dropdown(page, _touch_key(), ctrl_w,
 			func() -> void: _on_touch_row())
 	_touch_label = _touch_row.get_meta("value")
@@ -353,7 +359,7 @@ func _order_tall(page: Control, inner: float, vol_nodes: Array, vib: Control, di
 	take.call(vib)
 	take.call(_voice_row)
 	head.call("SET_SEC_GAME")
-	for n in [_lang_row, _apply_btn, _res_row, _touch_row, _rules_row, _links_row]:
+	for n in [_lang_row, _apply_btn, _res_row, _touch_row, _rules_row, _notify_row, _links_row]:
 		take.call(n)
 	var acct_at := out.size()
 	head.call("SET_SEC_ACCOUNT")
@@ -422,7 +428,33 @@ func _build_voice_segments(row: Control, ctrl_w: float) -> void:
 		_voice_segs.append(b)
 
 
+## 휴대폰 알림 [켜기|끄기] 두 칸 — 음성 채팅 칸과 같은 모양. 끄면 행동력 예약을 지우고 서버에도 '끔'을 올린다.
+var _notify_row: Control
+var _notify_segs: Array[Button] = []
+
+
+func _build_notify_segments(row: Control, ctrl_w: float) -> void:
+	(row.get_meta("value") as Button).visible = false
+	var gap := 8.0
+	var w := (ctrl_w - gap) / 2.0
+	for i in 2:
+		var b := Button.new()
+		b.text = tr("SET_VOICE_ON" if i == 0 else "SET_VOICE_OFF")
+		b.position = Vector2(_ctrl_x + i * (w + gap), 0.0)
+		b.size = Vector2(w, 66.0)
+		b.focus_mode = Control.FOCUS_NONE
+		var on := i == 0
+		b.pressed.connect(func() -> void:
+			Platform.notify_set_enabled(on)
+			Sfx.play("click")
+			_refresh())
+		row.add_child(b)
+		_notify_segs.append(b)
+
+
 func _style_vib_segments() -> void:
+	for i in _notify_segs.size():
+		UiKit.btn_tab(_notify_segs[i], (i == 0) == GameState.push_on, UiKit.YELLOW, 26, 14, false)
 	for i in _voice_segs.size():
 		UiKit.btn_tab(_voice_segs[i], (i == 0) == GameState.voice_chat, UiKit.YELLOW, 26, 14, false)
 	for i in _vib_segs.size():
