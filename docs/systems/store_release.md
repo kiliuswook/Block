@@ -148,13 +148,14 @@
 | 버전 | 1.0.0, 안드로이드 코드 21 (`export_presets.cfg`, `project.godot`) |
 | 등록정보 올림 | 플레이 ko·en 글·스크린샷·그래픽(검토 중), ASC `appstore.py push`(버전 1.0 → 1.0.0, ko·en 글·스크린샷·연령 등급·심사 정보), 콘텐츠 권한 = 제3자 콘텐츠 없음 |
 | Supabase | 무료 플랜 유지 (원더) |
+| AAB | `../release/cattris-1.0.0+21.aab`(119MB, 커밋 59bd7ba, 마이크 권한 없음 확인) → 플레이 프로덕션 초안 `1.0.0 (21)`, 출시 노트 `store/release_notes/1.0.0/`(ko·en) — `python tools/play_upload.py <aab> production 1.0.0 store/release_notes/1.0.0` |
+| ASC 앱 개인정보(웹, 게시함) | 신원에 연결됨: 사용자 ID·게임 플레이 콘텐츠·구입 내역(앱 기능), 제품 상호 작용(분석·앱 기능·타사 광고). 연결 안 됨: 대략적인 위치·기기 ID(타사 광고·분석), 광고 데이터(타사 광고), 충돌·실적 데이터(분석). 추적 = 모두 아니요(ATT 창을 띄우지 않으므로). 플레이 데이터 보안 표와 같은 범위 |
 
 **남은 일**
 
 | 일 | 상태 |
 |---|---|
-| 출시 빌드: 푸시, AAB 1.0.0 (21), iOS 는 테스트 광고가 아닌 `ios-testflight` 워크플로 | 진행 |
-| ASC 앱 개인정보 보호 설문(API 없음 — 웹) | 진행 |
+| 푸시 후 iOS Codemagic `ios-testflight` 빌드 → 1.0.0 빌드를 ASC 버전에 붙이고 상품 14개 함께 제출 | 원더 확인 뒤 |
 | 플레이 프로덕션 출시·ASC 심사 제출 | 원더 최종 확인 뒤 |
 | 웹(m/) BM 모의 모드(`bm.gd` `WEB_PREVIEW="mock"`) | 출시 직전에 정함 (앱 빌드와 무관) |
 | 출시 뒤: AdMob 앱을 두 스토어에 연결, `app-ads.txt` 확인 | 출시 뒤 |
