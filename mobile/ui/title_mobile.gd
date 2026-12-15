@@ -1556,12 +1556,7 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false,
 			GameState.cat_skin(id) if unlocked else GameState.cat_shadow_skin(id))
 	var corner := Vector2(plate.end.x - 22.0 * k, plate.position.y + 22.0 * k)
-	if GameState.is_battle_cat(id):  # 대전 보상 냥이 — 판 왼쪽 위 알약 (battle.md 10절)
-		UiKit.pill(ci, tr("CHAR_BATTLE_PILL"), plate.position + Vector2(8.0, 8.0) * k, 30.0 * k,
-				int(18.0 * k), UiKit.WHITE, UiKit.ORANGE_DEEP, true, 9.0 * k)
-	elif GameState.is_package_cat(id):  # 상점 주간 패키지 전용 냥이 (package.md)
-		UiKit.pill(ci, tr("CHAR_PKG_PILL"), plate.position + Vector2(8.0, 8.0) * k, 30.0 * k,
-				int(18.0 * k), UiKit.WHITE, UiKit.PURPLE_DEEP, true, 9.0 * k)
+	# 카드에는 `대전`·`패키지` 알약을 달지 않는다 (2026-12-15 원더) — 얻는 곳은 정보 창 안내 글로 본다
 	if chosen:
 		UiKit.check_badge(ci, corner, 15.0 * k, Color("272727"))
 	elif not unlocked:
@@ -1616,13 +1611,8 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 	Player.paint_cat(ci, fit[1], fit[0], 0.0, true, false,
 			GameState.cat_skin(id) if unlocked else GameState.cat_shadow_skin(id))
 	var corner := Vector2(plate.end.x - 16.0 * k, plate.position.y + 16.0 * k)
-	if GameState.is_battle_cat(id):  # 대전 보상 냥이 — 판 왼쪽 위 알약 (battle.md 10절)
-		UiKit.pill(ci, tr("CHAR_BATTLE_PILL"), plate.position + Vector2(8.0, 8.0) * k, 30.0 * k,
-				int(18.0 * k), UiKit.WHITE, UiKit.ORANGE_DEEP, true, 9.0 * k)
-	elif GameState.is_package_cat(id):  # 상점 주간 패키지 전용 냥이 (package.md)
-		UiKit.pill(ci, tr("CHAR_PKG_PILL"), plate.position + Vector2(8.0, 8.0) * k, 30.0 * k,
-				int(18.0 * k), UiKit.WHITE, UiKit.PURPLE_DEEP, true, 9.0 * k)
-	elif unlocked:  # 시안(2026-12-13 2차): 판 왼쪽 위 `Lv n` 알약 = 지금 단계
+	# 카드에는 `대전`·`패키지` 알약을 달지 않는다 (2026-12-15 원더) — 얻는 곳은 정보 창 안내 글로 본다
+	if unlocked:  # 시안(2026-12-13 2차): 판 왼쪽 위 `Lv n` 알약 = 지금 단계
 		UiKit.pill(ci, "Lv %d" % GameState.cat_grade(id), plate.position + Vector2(10.0, 12.0) * k, 30.0 * k,
 				int(18.0 * k), UiKit.WHITE, Color("3b4a6b"), true, 9.0 * k)
 	if chosen:
