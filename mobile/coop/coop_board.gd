@@ -953,6 +953,15 @@ func _bomb_explode(c: Vector2i) -> void:
 ## AI 냥이가 든 장비를 쓴다 (2026-12-14 원더 "AI도 무기 사용", coop_cat._weapon_think). 판의 무기 칸(내 몫)을 잠깐
 ## 그 냥이 것으로 바꿔 쏘고 되돌린다 — 동료가 보낸 스킬을 방장이 대신 쏘는 길(coop_online._host_weapon)과 같다.
 ## 쿨타임·갈고리 이어 쓰기는 냥이가 든다(w_cd·w_chain). AI 몫의 진동은 울리지 않는다(내 폰이 떨리면 내가 쏜 줄 안다).
+## 갈고리 줄 주인 = 이 갈고리(박힌 곳 hp)를 따라 끌려가는 냥이 (escape_board._hook_owner, 2026-12-15 원더 제보:
+## 판의 내 냥이로 정해 AI 가 쓴 갈고리 줄이 내 냥이에서 나갔다). 없으면(동료 몸은 그 사람 기기에서 움직인다) 쏜 자리에서.
+func _hook_owner(hp: Vector2) -> Player:
+	for c: Player in cats:
+		if c != null and c.alive and c.hook_on and c.hook_target.distance_to(hp) < CELL * 2.5:
+			return c
+	return null
+
+
 func ai_weapon_fire(c: Player, side: int) -> bool:
 	if not playing or not c.alive or str(c.get("gear_id")) == "":
 		return false

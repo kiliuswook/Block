@@ -5343,8 +5343,9 @@ func _draw_hook_fx(a: Vector2, b: Vector2, age: float) -> void:
 	var head := a.lerp(b, clampf(age / travel, 0.0, 1.0))
 	var alpha := 1.0 if age < life - 0.12 else clampf((life - age) / 0.12, 0.0, 1.0)
 	var from := a
-	if player != null and player.alive:
-		from = player.position + Vector2(0.0, -Player.SIZE * 0.1)
+	var owner := _hook_owner(b)
+	if owner != null:
+		from = owner.position + Vector2(0.0, -Player.SIZE * 0.1)
 	draw_line(from, head, Color(UiKit.INK, alpha), 7.0)
 	draw_line(from, head, Color(0.92, 0.3, 0.28, alpha), 3.5)
 	var dir := (b - a).normalized() if a != b else Vector2.UP
@@ -5356,6 +5357,13 @@ func _draw_hook_fx(a: Vector2, b: Vector2, age: float) -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		draw_circle(head, sz * 0.3, Color(1, 1, 1, alpha))
+
+
+## 갈고리 줄을 잇는 냥이. 혼자 판·대전 판은 갈고리를 쓰는 냥이가 내 냥이뿐이라 그대로(리플레이도).
+## 냥이가 여럿인 서바이벌 판은 coop_board 가 덮어써 끌려가는 냥이를 찾는다 — 내 냥이로 정하면 AI·동료가 쏜
+## 갈고리 줄이 내 냥이에서 나간 것처럼 그려졌다(2026-12-15 원더 제보). null = 줄은 쏜 자리에서.
+func _hook_owner(_hp: Vector2) -> Player:
+	return player if player != null and player.alive else null
 
 
 ## 드릴: 드릴 그림이 칸을 파고들며 떨고, 뒤로 부스러기가 튄다.

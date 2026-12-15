@@ -127,6 +127,7 @@ func _one_run(r: int) -> void:
 	_check(b.best_height > 0, "층수 기록 %d" % b.best_height)
 	if r == 0:
 		_hard_jam(b)
+		_hook_rope(b)
 	await get_tree().create_timer(2.5).timeout
 	var pop: Control = inst.get_node("PopupLayer/CoopResult")  # 대전과 같은 결과창 (2026-12-10)
 	_check(pop.visible, "결과창이 떴다")
@@ -167,6 +168,24 @@ func _hard_jam(b: Node) -> void:
 	b.grid[c + Vector2i.UP] = EscapeBoard.BOMB
 	b._bomb_explode(c + Vector2i.UP)
 	_check(not b.grid.has(c), "폭탄으로는 방해 블록이 부서진다")
+
+
+## 갈고리 줄은 끌려가는 냥이에서 나간다 — AI 가 쓴 갈고리가 내 냥이에서 나가던 것 (2026-12-15 원더 제보).
+func _hook_rope(b: Node) -> void:
+	var mine: Player = b.player
+	var other: Player = null
+	for c: Player in b.cats:
+		if c != mine:
+			other = c
+			break
+	var was_alive := other.alive
+	other.alive = true  # 판 끝이라 쓰러져 있을 수 있다
+	var hp := other.position + Vector2(0.0, -EscapeBoard.CELL * 4.0)
+	other.hook_start(hp, 0.3)
+	_check(b._hook_owner(hp) == other, "AI 갈고리 줄 = AI 냥이에서")
+	_check(b._hook_owner(mine.position + Vector2(0.0, -EscapeBoard.CELL * 30.0)) == null, "끌려가는 냥이가 없으면 줄 주인 없음")
+	other.hook_on = false
+	other.alive = was_alive
 
 
 ## 먼저 탈락 → 관전 중 [결과 보기] (2026-12-11 원더): 판 끝을 기다리지 않고 결과창, 내 순위 = 탈락 순위.
