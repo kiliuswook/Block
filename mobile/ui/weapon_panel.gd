@@ -44,6 +44,7 @@ const RESULT_CELL := 150.0
 signal closed
 signal gacha_wanted  # 장비가 하나도 없을 때 대표 칸 [장비 뽑기 가기] — 타이틀이 뽑기 탭 장비 열을 연다 (2026-12-13)
 signal upgraded(id: String, lv: int)  # 장비를 한 단계 올렸다 — 타이틀이 업그레이드 연출을 띄우고 탭 알림 점을 갱신한다
+signal notice(text: String)  # 팝업 위로 한 줄 알림 (골드 부족) — 타이틀이 토스트로 띄운다
 
 ## 팝업을 지어 주는 함수 (타이틀 _make_overlay: (제목, 닫기, 크기, ✕) → 메타 body/card 를 단 루트).
 var overlay_maker: Callable
@@ -284,13 +285,10 @@ func _build_pop() -> void:
 	_upg_btn.position = Vector2(hw + 20.0, by)
 	_upg_btn.size = Vector2(hw, POP_BTN_H)
 	_upg_btn.pressed.connect(_do_upgrade)
-	_upg_btn.draw.connect(func() -> void:  # 글자 왼쪽에 업그레이드 그림 (캐릭터 팝업과 같다)
-		if not _upg_btn.disabled:
-			var d := _upg_btn.size.y * 0.6
-			var tw := UiKit.text_width(_upg_btn.text, 32, true)
-			var cx := maxf(14.0 + d / 2.0, _upg_btn.size.x / 2.0 - tw / 2.0 - 10.0 - d / 2.0)
-			UiKit.art_icon(_upg_btn, "art_upgrade.png",
-					Vector2(cx, _upg_btn.size.y * 0.46 + (5.0 if _upg_btn.is_pressed() else 0.0)), d))
+	_upg_btn.draw.connect(func() -> void:  # 윗줄 업그레이드 그림 + 글자, 아랫줄 골드 값 (캐릭터 팝업과 같다)
+		var lv := GameState.weapon_level(_view)
+		draw_upgrade_btn(_upg_btn, tr("CHAR_UPGRADE_MAX") if lv >= Weapons.LV_MAX else tr("CHAR_UPGRADE"),
+				GameState.weapon_upgrade_gold(_view), GameState.can_upgrade_weapon(_view)))
 	_detail.add_child(_upg_btn)
 
 
@@ -414,17 +412,49 @@ func pop_open() -> bool:
 	return _pop != null and _pop.visible
 
 
-## [업그레이드] — 다음 단계 몫을 다 모았을 때만 눌린다. 비용 없음 (GameState.upgrade_weapon).
+## [업그레이드] — 다음 단계 몫을 다 모았을 때만 눌린다. 카드 + 골드(Weapons.LV_GOLD), GameState.upgrade_weapon.
+## 골드가 모자라면 `골드가 부족하다냥!` (뽑기와 같은 알림).
 func _do_upgrade() -> void:
 	var id := _view
 	if not GameState.upgrade_weapon(id):
 		Sfx.play("error")
+		if GameState.weapon_cards_ready(id):
+			notice.emit(tr("SHOP_NO_GOLD"))
 		return
 	var lv := GameState.weapon_level(id)
 	_stage = lv
 	Achv.check()
 	refresh()
 	upgraded.emit(id, lv)
+
+
+## 업그레이드 버튼 얼굴 — 냥이·장비 팝업 공통 (2026-12-15 원더 "업그레이드를 할때도 골드 재화가 필요하도록").
+## 윗줄 = 업그레이드 그림 + 글자, 아랫줄 = 코인 + 골드 값. 골드가 모자라면(카드는 다 모았는데 ok 거짓) 값이 빨강,
+## 카드가 모자라 꺼진 버튼은 흐리게. cost 0(만렙)이면 글자 한 줄만. 버튼 text 는 비워 두고 이걸로 그린다.
+static func draw_upgrade_btn(b: Button, label: String, cost: int, ok: bool) -> void:
+	var dy := 5.0 if b.is_pressed() else 0.0
+	var on := not b.disabled
+	var ink := Color(UiKit.BTN_TEXT, 1.0 if on else 0.4)
+	var room := b.size.x - 32.0
+	if cost <= 0:
+		UiKit.text(b, label, Vector2(b.size.x / 2.0, b.size.y / 2.0 + 11.0 + dy), 30, ink, true, 1, room)
+		return
+	var d := 40.0 if on else 0.0  # 업그레이드 그림 (꺼진 버튼은 그림 없이)
+	var lw := minf(UiKit.text_width(label, 30, true), room - (d + 8.0 if on else 0.0))
+	var y1 := b.size.y * 0.42 + dy
+	var x := b.size.x / 2.0 - (lw + (d + 8.0 if on else 0.0)) / 2.0
+	if on:
+		UiKit.art_icon(b, "art_upgrade.png", Vector2(x + d / 2.0, y1 - 11.0), d)
+		x += d + 8.0
+	UiKit.text(b, label, Vector2(x, y1), 30, ink, true, 0, lw)
+	var cs := UiKit.commas(cost)
+	var ch := 30.0
+	var cw := UiKit.text_width(cs, 26, true)
+	var y2 := b.size.y * 0.80 + dy
+	var cx := b.size.x / 2.0 - (ch + 6.0 + cw) / 2.0
+	UiKit.coin_icon(b, Vector2(cx + ch / 2.0, y2 - 10.0), ch)
+	UiKit.text(b, cs, Vector2(cx + ch + 6.0, y2), 26,
+			UiKit.RED_DEEP if on and not ok else ink, true)
 
 
 ## 그림만 그리는 누름 칸 — 끌어 넘기기는 drag_scroll 이 맡는다.
@@ -507,8 +537,8 @@ func refresh() -> void:
 	UiKit.btn_yellow(_equip_btn, 30)
 	var ready := GameState.can_upgrade_weapon(_view)
 	_upg_btn.visible = lv > 0
-	_upg_btn.disabled = not ready
-	_upg_btn.text = tr("CHAR_UPGRADE_MAX") if lv >= Weapons.LV_MAX else tr("CHAR_UPGRADE")
+	_upg_btn.disabled = not GameState.weapon_cards_ready(_view)  # 골드만 모자라면 눌려서 `골드 부족` 알림
+	_upg_btn.text = ""  # 글자·골드 값은 draw_upgrade_btn 이 그린다
 	if ready:
 		UiKit.btn_primary(_upg_btn, 32)
 	else:
@@ -631,17 +661,20 @@ func _draw_prog(ci: Control, r: Rect2, id: String) -> void:
 	var have := int(p[0])
 	var need := maxi(int(p[1]), 1)
 	var ready := GameState.can_upgrade_weapon(id)
+	var cards := GameState.weapon_cards_ready(id)
 	var hint := tr("WPN_COPIES_NEXT").format({"left": maxi(0, need - have), "grade": lv + 1})
 	if ready:
 		hint = tr("CHAR_UPGRADE_READY")
+	elif cards:
+		hint = tr("UPG_NEED_GOLD").format({"g": UiKit.commas(GameState.weapon_upgrade_gold(id) - GameState.gold)})
 	elif lv <= 0:
 		hint = tr("WPN_PKG_LOCKED" if GameState.is_package_gear(id) else "WPN_LOCKED")
 	var by := r.position.y + 6.0 + 22.0
 	var lw := UiKit.text(ci, tr("WPN_COPIES_LABEL"), Vector2(r.position.x + pad, by), 26, UiKit.INK, true, 0, w * 0.4)
 	var cw := UiKit.text(ci, "%d / %d" % [have, need], Vector2(r.position.x + pad + lw + 12.0, by), 26,
-			UiKit.GREEN_DEEP if ready else UiKit.INK, true)
-	UiKit.text(ci, hint, Vector2(r.end.x - pad, by), 21, UiKit.GREEN_DEEP if ready else UiKit.MUTED, ready, 2,
-			w - lw - cw - 30.0)
+			UiKit.GREEN_DEEP if cards else UiKit.INK, true)
+	UiKit.text(ci, hint, Vector2(r.end.x - pad, by), 21,
+			UiKit.GREEN_DEEP if ready else (UiKit.RED_DEEP if cards else UiKit.MUTED), cards, 2, w - lw - cw - 30.0)
 	var bh := minf(22.0, r.end.y - by - 12.0)
 	var bar := Rect2(r.position.x + pad, r.end.y - 6.0 - bh, w, bh)
 	if UiKit.jelly_on():

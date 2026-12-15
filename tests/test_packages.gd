@@ -168,7 +168,7 @@ func _test_bm() -> void:
 	Bm._grant(Packages.sku_of(Packages.KIND_CAT, 1))
 	# 냥이 단계는 캐릭터 화면에서 직접 올린다(2026-12-11) — 카드는 2단계 몫, 지금 단계는 합류한 1단계
 	var pc := GameState.package_item(Packages.KIND_CAT)
-	_check(GameState.cat_grade_ready(pc) == 2 and GameState.cat_grade(pc) == 1 and GameState.can_upgrade_cat(pc)
+	_check(GameState.cat_grade_ready(pc) == 2 and GameState.cat_grade(pc) == 1 and GameState.cat_cards_ready(pc)
 			and GameState.cans == cans + int(Bm.PRODUCTS[Packages.sku_of(Packages.KIND_CAT, 1)].cans), "bm grant: cat cards for grade 2 (manual upgrade) + cans")
 
 

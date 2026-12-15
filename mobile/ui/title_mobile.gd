@@ -993,10 +993,28 @@ func _wire_wpn() -> void:
 	_wpn.gacha_wanted.connect(func() -> void:
 		_open_gacha()
 		_set_gacha_tab(_gacha_modes().find(GameState.GACHA_GEAR)))
+	_wpn.notice.connect(_upg_toast)
+	GameState.wallet_changed.connect(_on_wallet_upg)
 	_wpn.upgraded.connect(func(id: String, lv: int) -> void:
 		_play_upgrade("gear", id, lv)
 		if _tabs != null:
 			_tabs.queue_redraw())
+
+
+## 골드가 바뀌면 업그레이드 가능 여부(카드 + 골드)가 바뀐다 — 탭 알림 점·열린 팝업의 골드 값 색을 다시 그린다.
+func _on_wallet_upg() -> void:
+	if _tabs != null:
+		_tabs.queue_redraw()
+	if _char_pop != null and _char_pop.visible:
+		_refresh_char_page()
+	if _wpn != null and _wpn.pop_open():
+		_wpn.refresh()
+
+
+## 업그레이드 팝업 위 한 줄 알림 (골드 부족) — 토스트를 팝업 위로 올려 띄운다.
+func _upg_toast(text: String) -> void:
+	_raise(_toast)
+	_show_toast(text, Color(1.0, 0.55, 0.5))
 
 
 ## 아이템 탭 말고 예전처럼 덮는 무기 화면이 떠 있나 (가로 태블릿 메뉴).
@@ -1760,13 +1778,11 @@ func _build_char_collection() -> void:
 	_char_upg.position = (lay.upg as Rect2).position
 	_char_upg.size = (lay.upg as Rect2).size
 	_char_upg.pressed.connect(_do_char_upgrade)
-	_char_upg.draw.connect(func() -> void:  # 버튼 왼쪽에 업그레이드 그림
-		if not _char_upg.disabled:  # 글자 왼쪽에 붙인다 (글자는 가운데 그대로)
-			var d := _char_upg.size.y * 0.6
-			var tw := UiKit.text_width(_char_upg.text, 32, true)
-			var cx := maxf(14.0 + d / 2.0, _char_upg.size.x / 2.0 - tw / 2.0 - 10.0 - d / 2.0)
-			UiKit.art_icon(_char_upg, "art_upgrade.png",
-					Vector2(cx, _char_upg.size.y * 0.46 + (5.0 if _char_upg.is_pressed() else 0.0)), d))
+	_char_upg.draw.connect(func() -> void:  # 윗줄 업그레이드 그림 + 글자, 아랫줄 골드 값 (장비 팝업과 같은 그림)
+		var id := _char_view
+		WEAPON_PANEL.draw_upgrade_btn(_char_upg, tr("CHAR_UPGRADE_MAX")
+				if GameState.cat_grade(id) >= GameState.GRADE_MAX else tr("CHAR_UPGRADE"),
+				GameState.cat_upgrade_gold(id), GameState.can_upgrade_cat(id)))
 	_char_left.add_child(_char_upg)
 	_build_char_tiles()
 	_layout_char_body()
@@ -1847,11 +1863,10 @@ func _refresh_char_page() -> void:
 	_sort_char_tiles()
 	var id := _char_view
 	var unlocked := GameState.is_unlocked(id)
-	var maxed := GameState.cat_grade(id) >= GameState.GRADE_MAX
 	var ready := GameState.can_upgrade_cat(id)
 	_char_upg.visible = unlocked
-	_char_upg.disabled = not ready
-	_char_upg.text = tr("CHAR_UPGRADE_MAX") if maxed else tr("CHAR_UPGRADE")
+	_char_upg.disabled = not GameState.cat_cards_ready(id)  # 골드만 모자라면 눌려서 `골드 부족` 알림
+	_char_upg.text = ""  # 글자·골드 값은 WEAPON_PANEL.draw_upgrade_btn 이 그린다 (만렙 `최대 단계` 도)
 	_char_upg.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if ready:
 		UiKit.btn_primary(_char_upg, 32)
@@ -1898,11 +1913,14 @@ func _close_char_pop() -> void:
 	_sync_hud()
 
 
-## [업그레이드] — 다음 단계 몫을 다 모았을 때만 눌린다. 비용 없음(모은 냥이 수가 조건), GameState.upgrade_cat.
+## [업그레이드] — 다음 단계 몫을 다 모았을 때만 눌린다. 모은 냥이 + 골드(GameState.UPGRADE_GOLD), GameState.upgrade_cat.
+## 골드가 모자라면 `골드가 부족하다냥!` (뽑기와 같은 알림).
 func _do_char_upgrade() -> void:
 	var id := _char_view
 	if not GameState.upgrade_cat(id):
 		Sfx.play("error")
+		if GameState.cat_cards_ready(id):
+			_upg_toast(tr("SHOP_NO_GOLD"))
 		return
 	var g := GameState.cat_grade(id)
 	_char_stage = g
@@ -2005,9 +2023,12 @@ func _draw_char_prog(ci: Control) -> void:
 	var raw := GameState.copies_have_raw(id)
 	var need := maxi(1, GameState.copies_need(id))
 	var ready := GameState.can_upgrade_cat(id)
+	var cards := GameState.cat_cards_ready(id)
 	var hint := tr("CHAR_COPIES_NEXT").format({"left": need - raw, "grade": grade + 1})
 	if ready:
 		hint = tr("CHAR_UPGRADE_READY")
+	elif cards:
+		hint = tr("UPG_NEED_GOLD").format({"g": UiKit.commas(GameState.cat_upgrade_gold(id) - GameState.gold)})
 	elif grade == 0:
 		hint = tr("CHAR_COPIES_LOCKED")
 		if GameState.is_battle_cat(id):
@@ -2018,9 +2039,9 @@ func _draw_char_prog(ci: Control) -> void:
 	var lw := UiKit.text(ci, tr("CHAR_COPIES_LABEL"), Vector2(r.position.x + pad, by), 26, UiKit.INK, true,
 			0, w * 0.4)
 	var cw := UiKit.text(ci, "%d / %d" % [raw, need], Vector2(r.position.x + pad + lw + 12.0, by), 26,
-			UiKit.GREEN_DEEP if ready else UiKit.INK, true)
-	UiKit.text(ci, hint, Vector2(r.end.x - pad, by), 21, UiKit.GREEN_DEEP if ready else UiKit.MUTED,
-			ready, 2, w - lw - cw - 30.0)
+			UiKit.GREEN_DEEP if cards else UiKit.INK, true)
+	UiKit.text(ci, hint, Vector2(r.end.x - pad, by), 21,
+			UiKit.GREEN_DEEP if ready else (UiKit.RED_DEEP if cards else UiKit.MUTED), cards, 2, w - lw - cw - 30.0)
 	var bh := minf(22.0, r.end.y - by - 12.0)
 	UiKit.draw_jelly_bar(ci, Rect2(r.position.x + pad, r.end.y - 6.0 - bh, w, bh), minf(1.0, float(raw) / need))
 

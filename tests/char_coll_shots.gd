@@ -49,11 +49,16 @@ func _rules() -> void:
 	for i in 12:
 		GameState.add_copy("pirate", false)
 	_check(GameState.cat_grade("pirate") == 1, "10마리를 넘게 모아도 저절로 오르지 않는다")
+	GameState.gold = GameState.UPGRADE_GOLD[0] - 1
+	_check(GameState.cat_cards_ready("pirate") and not GameState.can_upgrade_cat("pirate")
+			and not GameState.upgrade_cat("pirate") and GameState.cat_grade("pirate") == 1, "골드가 모자라면 못 올린다")
+	GameState.gold = 99999
 	_check(GameState.cat_grade_ready("pirate") == 2 and GameState.can_upgrade_cat("pirate"), "업그레이드 가능")
 	_check(GameState.copies_have_raw("pirate") == 12 and GameState.copies_have("pirate") == 10,
 			"게이지는 필요 수에서 멈추고 숫자는 12/10")
 	_check(GameState.copies_to_next("pirate") == 0, "더 모을 것 없음")
-	_check(GameState.upgrade_cat("pirate") and GameState.cat_grade("pirate") == 2, "업그레이드 → 2단계")
+	_check(GameState.upgrade_cat("pirate") and GameState.cat_grade("pirate") == 2
+			and GameState.gold == 99999 - GameState.UPGRADE_GOLD[0], "업그레이드 → 2단계, 골드 차감")
 	_check(not GameState.upgrade_cat("pirate"), "다음 몫이 모자라면 못 올린다")
 	_check(GameState.copies_have_raw("pirate") == 2, "남은 2마리는 다음 단계 몫으로")
 	GameState.add_copy("black", false)
@@ -71,6 +76,7 @@ func _run(tag: String) -> void:
 		GameState.copies[id] = GameState.copies_for(id, int(pair[1]), int(pair[2]))
 		GameState.cat_levels[id] = int(pair[1])  # 단계를 박아 둔다 — cheese·strawberry 는 업그레이드 가능
 	GameState.selected_cat = "cheese"
+	GameState.gold = 99999
 	var t: Node = (load("res://mobile/ui/title_mobile.tscn") as PackedScene).instantiate()
 	get_tree().root.add_child(t)
 	await _wait()
@@ -81,6 +87,16 @@ func _run(tag: String) -> void:
 	await _snap("list_end", tag)
 	t._char_scroll.scroll_vertical = 0
 	(t._tiles["cheese"] as Button).pressed.emit()
+	GameState.gold = GameState.UPGRADE_GOLD[0] - 120  # 카드는 됐는데 골드가 모자람
+	GameState.notify_wallet()  # 탭 알림 점도 다시 그린다
+	t._refresh_char_page()
+	await _snap("pop_gold_short", tag)
+	_check(not t._char_upg.disabled and not GameState.can_upgrade_cat("cheese"), "골드만 모자라면 버튼은 눌린다")
+	t._char_upg.pressed.emit()
+	await _snap("pop_gold_toast", tag)
+	_check(GameState.cat_grade("cheese") == 1 and t._toast.visible, "골드 부족 알림, 단계 그대로")
+	GameState.gold = 99999
+	t._refresh_char_page()
 	await _snap("pop_ready", tag)
 	_check(t._char_pop.visible and not t._char_upg.disabled, "업그레이드 가능한 냥이 팝업의 버튼이 살아 있다")
 	t._char_upg.pressed.emit()

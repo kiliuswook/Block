@@ -28,6 +28,9 @@ const COOLDOWN := 10.0
 const LV_COPIES: Array[int] = [1, 10, 40, 100]
 const LV_OLD: Array[int] = [1, 4, 10, 25]  # 2026-12-10 전 저장 변환용
 const LV_MAX := 4
+## 장비 업그레이드 골드 [1→2, 2→3, 3→4단계] — 냥이(GameState.UPGRADE_GOLD 300·1000·2500)보다 조금 비싸게
+## (2026-12-15 원더 "업그레이드를 할때도 골드 재화가 필요하도록"). ⚠ 제안값. 표: docs/systems/upgrade_gold.md
+const LV_GOLD: Array[int] = [400, 1500, 3500]
 
 ## 장비 뽑기 — **통조림 캔으로만** (2026-12-13 원더 "장비 뽑기는 통조림으로만 뽑기 가능"). 만렙 장비는 빠지고
 ## 남은 장비끼리 균등. 값은 작업자 제안: 한 장 1캔 · 10장 9캔(없앤 선택 뽑기와 같은 장당 1캔, 10장은 한 캔 할인).
@@ -148,6 +151,11 @@ static func convert_old(count: int) -> int:
 	if lv < LV_MAX and left > 0:
 		out += int(floor(float(left) / LV_OLD[lv] * LV_COPIES[lv]))
 	return out
+
+
+## lv 단계에서 다음 단계로 올리는 골드 (0·만렙이면 0).
+static func upgrade_gold(lv: int) -> int:
+	return LV_GOLD[lv - 1] if lv >= 1 and lv < LV_MAX else 0
 
 
 static func copies_max() -> int:

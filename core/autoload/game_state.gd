@@ -222,6 +222,10 @@ const ACHV_RENAMED := {"KEYCAP_RING": "GRADE_2", "CAT_STAGE_2": "GRADE_2", "CAT_
 const GRADE_COPIES: Array[int] = [1, 10, 40, 100]
 ## 세이브의 마릿수 기준 — 2 = 필요 수 2배(2026-12-04). 그 전 저장은 불러올 때 단계·진행 비율을 지켜 옮긴다.
 const COPIES_VERSION := 2
+## 냥이 업그레이드 골드 [1→2, 2→3, 3→4단계] — 카드와 골드를 함께 낸다 (2026-12-15 원더 "업그레이드를 할때도 골드
+## 재화가 필요하도록"). ⚠ 제안값(원더 미확정): 하루 골드 수입 약 600~800(서바이벌 판 평균 35 G × 15판 + 레벨업 +
+## 싱글 최대 100) 기준 2단계 반나절 · 3단계 1.5일 · 4단계 4일쯤. 장비 값은 Weapons.LV_GOLD. 표: docs/systems/upgrade_gold.md
+const UPGRADE_GOLD: Array[int] = [300, 1000, 2500]
 ## 캡슐 뽑기 — 상점에서 골드로 뽑는다. 10연차는 한 장 값을 깎아 준다.
 const GACHA_PRICE := 30
 const GACHA_BULK := 10
@@ -796,9 +800,20 @@ func cat_grade_ready(id: String) -> int:
 	return grade
 
 
-## 지금 업그레이드 버튼을 누를 수 있나 (다음 단계 몫을 다 모았다).
-func can_upgrade_cat(id: String) -> bool:
+## 다음 단계 몫의 카드를 다 모았나 (골드는 따지지 않는다 — 버튼을 살릴지).
+func cat_cards_ready(id: String) -> bool:
 	return cat_grade(id) >= 1 and cat_grade_ready(id) > cat_grade(id)
+
+
+## 지금 단계에서 다음 단계로 올리는 골드 (잠김·만렙이면 0).
+func cat_upgrade_gold(id: String) -> int:
+	var g := cat_grade(id)
+	return UPGRADE_GOLD[g - 1] if g >= 1 and g < GRADE_MAX else 0
+
+
+## 지금 업그레이드할 수 있나 — 카드도 다 모았고 골드도 있다 (알림 점·초록 표시는 이것).
+func can_upgrade_cat(id: String) -> bool:
+	return cat_cards_ready(id) and gold >= cat_upgrade_gold(id)
 
 
 ## 업그레이드 가능한 냥이 수 — 캐릭터 탭 알림 점.
@@ -810,11 +825,14 @@ func upgradable_cats() -> int:
 	return n
 
 
-## 한 단계 올린다 (유저가 누른 업그레이드 버튼). 올렸으면 참. 비용은 없다 — 모은 냥이 수가 조건이다.
+## 한 단계 올린다 (유저가 누른 업그레이드 버튼). 올렸으면 참. 모은 냥이 수 + 골드(UPGRADE_GOLD)를 낸다.
 func upgrade_cat(id: String) -> bool:
 	if not can_upgrade_cat(id):
 		return false
+	var cost := cat_upgrade_gold(id)
 	cat_levels[id] = cat_grade(id) + 1
+	gold -= cost
+	notify_wallet()
 	save_game()
 	return true
 
@@ -908,9 +926,20 @@ func weapon_progress(id: String) -> Array:
 	return [maxi(0, have), _WPN.LV_COPIES[lv]]
 
 
-func can_upgrade_weapon(id: String) -> bool:
+## 다음 단계 몫의 장비 카드를 다 모았나 (골드는 따지지 않는다).
+func weapon_cards_ready(id: String) -> bool:
 	var lv := weapon_level(id)
 	return lv > 0 and lv < _WPN.LV_MAX and weapon_level_ready(id) > lv
+
+
+## 지금 단계에서 다음 단계로 올리는 골드 (없음·만렙이면 0) — Weapons.LV_GOLD.
+func weapon_upgrade_gold(id: String) -> int:
+	return _WPN.upgrade_gold(weapon_level(id))
+
+
+## 지금 업그레이드할 수 있나 — 카드 + 골드.
+func can_upgrade_weapon(id: String) -> bool:
+	return weapon_cards_ready(id) and gold >= weapon_upgrade_gold(id)
 
 
 ## 업그레이드할 수 있는 장비 수 — 장비 탭 알림 점.
@@ -922,11 +951,14 @@ func upgradable_weapons() -> int:
 	return n
 
 
-## 장비 한 단계 올리기 (유저가 누른 업그레이드 버튼, 비용 없음). 올렸으면 참.
+## 장비 한 단계 올리기 (유저가 누른 업그레이드 버튼, 카드 + 골드). 올렸으면 참.
 func upgrade_weapon(id: String) -> bool:
 	if not can_upgrade_weapon(id):
 		return false
+	var cost := weapon_upgrade_gold(id)
 	weapon_levels[id] = weapon_level(id) + 1
+	gold -= cost
+	notify_wallet()
 	save_game()
 	return true
 
