@@ -70,10 +70,16 @@ const LAVA_RATE := 0.6
 
 ## 트로피
 const TROPHY_START := 1000
-const RANK_DELTA := [0, 30, 10, -10, -25]  # 1~4위 기본 증감
-const ADJ_DIV := 25.0  # 보정 = (상대 평균 − 내 점수) ÷ 25
-const ADJ_MAX := 10
-const AI_SHARE := 0.5  # AI 상대 몫은 절반
+const RANK_DELTA := [0, 30, 10, -10, -25]  # 1~4위 증감 — 상대 트로피가 나와 같을 때 (= RANK_WIN − RANK_LOSS)
+## 상대 트로피 반영 (2026-12-16 원더 "매칭된 유저의 점수를 영향으로"): 순위 몫을 이긴 몫 · 진 몫으로 나눠
+## 이긴 몫 × 2(1 − 기대 승률), 진 몫 × 2 × 기대 승률. 기대 승률 = 엘로 1 / (1 + 10^((상대 − 나) / ELO_D)).
+## 같은 점수면 기대 0.5 → 배수 1 → RANK_DELTA 그대로. docs/systems/battle.md 4절.
+const RANK_WIN := [0, 30, 20, 10, 0]  # 이긴 상대 셋 · 둘 · 하나 · 없음
+const RANK_LOSS := [0, 0, 10, 20, 25]
+const ELO_D := 800.0  # 제안값 — 400점 차 = 기대 승률 0.76
+const FACTOR_MIN := 0.2  # 배수 하한·상한 (제안값) — 1위는 늘 오르고 4위는 늘 내려간다
+const FACTOR_MAX := 1.8
+const AI_SHARE := 0.5  # AI 상대 몫은 절반. AI 는 트로피를 보지 않고 나와 같은 점수로 친다(기대 0.5)
 ## 등급: [번역 키, 시작 점수, 색] — 평민 · 중수 · 고수 · 초인 · 신 (2026-12-12 원더)
 const TIERS: Array = [
 	["BATTLE_TIER_1", 0, Color("b98a5a")],
@@ -192,22 +198,32 @@ static func tier_span(trophy: int) -> Array:
 	return [int(TIERS[i][1]), nxt]
 
 
-## 트로피 증감. rank 1~4, opp = 상대들의 [트로피, AI인가] 목록.
-## 기본 + 보정(상대 평균 − 내 점수)/25 (±10) → AI 상대 몫은 절반 → 평민 감점 절반 → 0 아래 없음.
+## 트로피 증감. rank 1~4, opp = 상대들의 [트로피, AI인가] 목록. 서버 battle_delta() 와 같은 식.
+## 평균 기대 승률 e(AI 는 0.5) → 이긴 몫 × clamp(2(1−e)) − 진 몫 × clamp(2e) → × AI 몫(사람 1 · AI 0.5 의 평균)
+## → 평민 감점 절반 → 반올림(0 에서 먼 쪽) → 0 아래 없음.
 static func trophy_delta(mine: int, rank: int, opp: Array) -> int:
-	var base := int(RANK_DELTA[clampi(rank, 1, 4)])
-	var sum := 0.0
+	if opp.is_empty():
+		return 0
+	var r := clampi(rank, 1, 4)
+	var e := 0.0
 	var share := 0.0
 	for o: Array in opp:
-		sum += float(o[0])
-		share += AI_SHARE if bool(o[1]) else 1.0
-	var avg := sum / maxf(1.0, float(opp.size()))
-	var adj := clampf((avg - float(mine)) / ADJ_DIV, -ADJ_MAX, ADJ_MAX)
-	var d := (float(base) + adj) * share / maxf(1.0, float(opp.size()))
+		var ai := bool(o[1])
+		e += 0.5 if ai else expect(mine, int(o[0]))
+		share += AI_SHARE if ai else 1.0
+	e /= float(opp.size())
+	var win_f := clampf(2.0 * (1.0 - e), FACTOR_MIN, FACTOR_MAX)
+	var loss_f := clampf(2.0 * e, FACTOR_MIN, FACTOR_MAX)
+	var d := (float(RANK_WIN[r]) * win_f - float(RANK_LOSS[r]) * loss_f) * share / float(opp.size())
 	if d < 0.0 and tier_index(mine) == 0:
 		d /= 2.0
 	var out := int(round(d))
 	return maxi(out, -mine)
+
+
+## 엘로 기대 승률 — 트로피 mine 이 other 를 이길 확률 (같으면 0.5).
+static func expect(mine: int, other: int) -> float:
+	return 1.0 / (1.0 + pow(10.0, float(other - mine) / ELO_D))
 
 
 ## AI 실력 0~1 — 판 평균 트로피에 맞춘다 (1000 → 0.35, 2000 → 0.75, 2400 → 0.91).

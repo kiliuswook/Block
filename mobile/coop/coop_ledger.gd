@@ -70,9 +70,10 @@ static func _set_queue(q: Array) -> void:
 
 
 ## 판 결과를 서버에 올린다. 못 올리면 남겨 두고 다음 flush 에서 다시.
-static func submit(floors: int, place: int) -> void:
+## match = 온라인 판 id (서버가 동료 트로피를 읽는다, 2026-12-16). 혼자·오프라인 판은 "".
+static func submit(floors: int, place: int, match := "") -> void:
 	var q := queued()
-	q.append({"f": maxi(floors, 0), "p": clampi(place, 1, 4), "at": _now()})
+	q.append({"f": maxi(floors, 0), "p": clampi(place, 1, 4), "m": match, "at": _now()})
 	_set_queue(q)
 	await flush()
 
@@ -93,7 +94,7 @@ static func flush() -> void:
 			q.pop_front()
 			_set_queue(q)
 			continue
-		var code: int = await CoopServer.submit(int(e.get("f", 0)), int(e.get("p", 4)))
+		var code: int = await CoopServer.submit(int(e.get("f", 0)), int(e.get("p", 4)), str(e.get("m", "")))
 		if not answered(code):
 			break  # 아직 연결이 안 된다 — 다음에 다시
 		q = queued()
@@ -114,12 +115,13 @@ static func _settle_abandoned() -> void:
 	if not c.has_section("match"):
 		return
 	var mates: Array = c.get_value("match", "mates", [])
+	var mid := str(c.get_value("match", "id", ""))
 	c.erase_section("match")
 	var d := CoopRules.trophy_delta(TrophyStore.trophy(), ABANDON_PLACE, mates)
 	if d != 0:
 		TrophyStore.add(d)
 	var q := queued()
-	q.append({"f": 0, "p": ABANDON_PLACE, "at": _now()})
+	q.append({"f": 0, "p": ABANDON_PLACE, "m": mid, "at": _now()})
 	_set_queue(q)  # _save 도 여기서
 
 

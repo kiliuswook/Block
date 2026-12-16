@@ -85,7 +85,8 @@ func _draw_tiers(ci: Control) -> void:
 			ci.size.x - 10.0)
 
 
-## 협동 트로피: 판 순위(탈락 순서)별 1~4위 칸 — 값은 지금 내 트로피로 CoopRules.trophy_delta 를 돌린 것.
+## 협동 트로피: 판 순위(탈락 순서)별 1~4위 칸 — 값은 지금 내 트로피와 같은 점수의 사람 상대 셋으로
+## CoopRules.trophy_delta 를 돌린 것(2026-12-16 상대 트로피 반영 — 그 아래 한 줄이 높은·낮은 상대를 알린다).
 func _draw_coop_trophy(ci: Control) -> void:
 	UiKit.text(ci, tr("COOP_INFO_TROPHY"), Vector2(4.0, 34.0), 28, UiKit.BROWN, true, 0, ci.size.x - 8.0)
 	UiKit.text(ci, tr("COOP_INFO_PLACE"), Vector2(4.0, 80.0), 22, UiKit.MUTED, false, 0, ci.size.x - 8.0)
@@ -94,11 +95,13 @@ func _draw_coop_trophy(ci: Control) -> void:
 	var cw := (ci.size.x - gap * 3.0) / 4.0
 	for i in 4:
 		var cell := Rect2(i * (cw + gap), 120.0, cw, 150.0)
-		var d := CoopRules.trophy_delta(t, i + 1)
+		var d := CoopRules.trophy_delta(t, i + 1, [[t, false], [t, false], [t, false]])
 		UiKit.round_rect(ci, cell, Color("fff4d6") if i == 0 else UiKit.PANEL, 14)
 		UiKit.text(ci, tr("RANK_POSITION").format({"rank": i + 1}), Vector2(cell.get_center().x, cell.position.y + 50.0),
 				28, UiKit.TEXT, true, 1, cw - 10.0)
 		UiKit.text(ci, ("+%d" % d) if d > 0 else str(d), Vector2(cell.get_center().x, cell.position.y + 112.0), 40,
 				UiKit.GREEN_DEEP if d > 0 else UiKit.RED, true, 1, cw - 10.0)
-	UiKit.text(ci, tr("COOP_INFO_PLACE_DESC"), Vector2(ci.size.x / 2.0, 320.0), 20, UiKit.MUTED, false, 1,
+	UiKit.text(ci, tr("COOP_INFO_ELO"), Vector2(ci.size.x / 2.0, 306.0), 20, UiKit.MUTED, false, 1,
+			ci.size.x - 10.0)
+	UiKit.text(ci, tr("COOP_INFO_PLACE_DESC"), Vector2(ci.size.x / 2.0, 340.0), 20, UiKit.MUTED, false, 1,
 			ci.size.x - 10.0)

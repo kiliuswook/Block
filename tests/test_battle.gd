@@ -79,21 +79,44 @@ func _test_rules() -> void:
 
 
 func _test_trophy() -> void:
-	# 사람 셋, 상대 평균이 나보다 100 높으면 보정 +4 → 34 / 14 / -6 / -21
-	var opp := [[1300, false], [1300, false], [1300, false]]
+	# 같은 점수면 순위별 기본 그대로 (docs/systems/battle.md 4절 표)
+	var eq := [[1500, false], [1500, false], [1500, false]]
 	var got := []
 	for r in range(1, 5):
-		got.append(Rules.trophy_delta(1200, r, opp))
-	_check("trophy: humans +100 avg -> %s" % str(got), got == [34, 14, -6, -21])
-	# AI 셋 = 절반
+		got.append(Rules.trophy_delta(1500, r, eq))
+	_check("trophy: equal -> %s" % str(got), got == [30, 10, -10, -25])
+	# 낮은 내가 높은 상대들과: 이기면 더, 지면 덜
+	var hi := [[1400, false], [1400, false], [1400, false]]
+	got = []
+	for r in range(1, 5):
+		got.append(Rules.trophy_delta(1000, r, hi))
+	_check("trophy: 1000 vs 1400 -> %s" % str(got), got == [46, 26, 6, -6])
+	# 높은 내가 낮은 상대들과: 이기면 덜, 지면 더
+	var lo := [[1000, false], [1000, false], [1000, false]]
+	got = []
+	for r in range(1, 5):
+		got.append(Rules.trophy_delta(1400, r, lo))
+	_check("trophy: 1400 vs 1000 -> %s" % str(got), got == [14, -6, -26, -38])
+	# 차이가 아주 커도 배수 0.2~1.8 — 1위는 오르고 4위는 내려간다
+	var far := [[1200, false], [1200, false], [1200, false]]
+	_check("trophy: 2400 1st still up (+6)", Rules.trophy_delta(2400, 1, far) == 6)
+	_check("trophy: 2400 4th capped (-45)", Rules.trophy_delta(2400, 4, far) == -45)
+	var far2 := [[2400, false], [2400, false], [2400, false]]
+	_check("trophy: 1200 1st capped (+54)", Rules.trophy_delta(1200, 1, far2) == 54)
+	_check("trophy: 1200 4th still down (-5)", Rules.trophy_delta(1200, 4, far2) == -5)
+	# AI 셋 = 절반, AI 트로피는 보지 않는다(나와 같은 점수로 친다)
 	var ai := [[1200, true], [1200, true], [1200, true]]
 	_check("trophy: all AI halves (1st +15)", Rules.trophy_delta(1200, 1, ai) == 15)
+	var ai_low := [[100, true], [100, true], [100, true]]
+	_check("trophy: weak AI gives no extra", Rules.trophy_delta(1200, 4, ai_low) == Rules.trophy_delta(1200, 4, ai))
+	# 사람 하나(2000) + AI 둘
+	_check("trophy: 1500 vs 2000+AI 1st +24",
+			Rules.trophy_delta(1500, 1, [[2000, false], [1500, true], [1500, true]]) == 24)
 	# 평민은 잃는 것만 절반
 	var br := [[1000, false], [1000, false], [1000, false]]
 	_check("trophy: bronze loss halved (4th -13)", Rules.trophy_delta(1000, 4, br) == -13)
 	_check("trophy: bronze win not halved (1st +30)", Rules.trophy_delta(1000, 1, br) == 30)
-	_check("trophy: never below 0", Rules.trophy_delta(5, 4, br) == -5)
-	_check("trophy: adj clamped at +10", Rules.trophy_delta(1200, 1, [[2400, false]]) == 40)
+	_check("trophy: never below 0", Rules.trophy_delta(2, 4, [[2, false], [2, false], [2, false]]) == -2)
 
 
 ## 판 평균 트로피로 난이도 앞당김 (docs/systems/match_difficulty.md).
