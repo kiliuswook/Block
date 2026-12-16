@@ -121,6 +121,9 @@ workflows:
           set -e
           perl -0pi -e 's/^\[cattris\]\n/[cattris]\nreview_demo=true\nads\/force_test=true\n/m' project.godot
           grep -q '^review_demo=true' project.godot
+          # CI 시뮬레이터에는 소리 장치가 없어 CoreAudio 초기화가 시간 초과로 앱을 죽인다(AURemoteIO RPC timeout) — 소리 없는 드라이버로
+          perl -0pi -e 's/^\[audio\]\n/[audio]\ndriver\/driver="Dummy"\n/m' project.godot
+          grep -q '^driver/driver="Dummy"' project.godot
           # 시뮬레이터에는 WebRTC 확장(iOS 기기용 arm64 만 있다)을 링크할 수 없다 — 빼면 대기룸·매칭이 AI 판으로 바로 넘어간다
           # (프리셋의 no-webrtc 태그로는 iOS 내보내기에서 빠지지 않아 확장 파일에서 iOS 줄을 지운다)
           sed -i '' '/^ios\./d' addons/webrtc_native/webrtc_native.gdextension
@@ -168,6 +171,7 @@ workflows:
           APP_PID=$!
           for i in $(seq 1 600); do
             grep -q "\[ReviewDemo\] done" recording/app.log && break
+            kill -0 $APP_PID 2>/dev/null || { echo "앱이 꺼졌다"; break; }
             sleep 1
           done
           sleep 3
