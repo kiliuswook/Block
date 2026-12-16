@@ -16,7 +16,8 @@ func _ready() -> void:
 			_dir = a.get_slice("=", 1)
 		elif a.begins_with("--count="):
 			_count = int(a.get_slice("=", 1))
-	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	# 창은 화면에 맞게 작게(window_*_override) 띄우고 그림은 viewport 모드로 영상 크기 그대로 그린다.
+	# 창 = 영상 크기로 두면 화면보다 큰 1080x1920 등은 OS 가 창을 줄여 그림이 잘린다(2026-12-16).
 	_rect = TextureRect.new()
 	_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_rect.stretch_mode = TextureRect.STRETCH_SCALE
