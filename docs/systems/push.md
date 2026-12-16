@@ -92,7 +92,7 @@ mail / rewards insert ──(문장 단위 트리거, 받을 계정 모음)─�
 2. **iOS 켜기**: Codemagic 워크플로 `ios-push-test`("캣트리스 iOS 알림 시험 빌드 (업로드 안 함)", 2026-12-16 원더 "지금 돌리기") — 빌드 안에서만 프리셋 `plugins/NotificationSchedulerPlugin` 을 true 로 바꿔 IPA 까지 만들고 App Store Connect 에는 올리지 않는다(publishing 은 메일만). **⚠ Codemagic 은 GitHub 저장소에서 빌드하므로 dev main 을 푸시해야 돌릴 수 있다 — 푸시 대기.** 되면 프리셋 true 로 바꿔 TestFlight 에서 행동력 알림 확인. (출시 심사 중이라 iOS 빌드를 깨지 않도록 꺼 둔 채로 넣었다.)
 3. 원더 준비물(아래) → `google-services.json` 을 `res://` 에 두고(`.gitignore` 여부 결정), `android/build/build.gradle` 에 google-services Gradle 플러그인 줄 추가(`android/build` 는 저장소 밖이라 빌드 PC 마다), iOS 는 `GoogleService-Info.plist` + 프리셋 Firebase 두 줄 true + Push Notifications capability·`UIBackgroundModes remote-notification` → `cattris/push/remote=true`.
 4. ~~Edge Function 배포~~ (2026-12-16: `push-mail` 을 대시보드 편집기로 배포, Verify JWT 끔 — 시크릿 없이 부르면 403 확인) · ~~`PUSH_HOOK_SECRET`·Vault `push_hook_secret`/`push_hook_url`~~ (같은 무작위 64자, 값은 어디에도 남기지 않았다) · `FCM_SERVICE_ACCOUNT` 대기(아래 서버 키) → `ops/push.sql` 실행(실행 전 보고) → 테스트 계정으로 개인 우편 1통 보내 알림 확인.
-5. 스토어 데이터 보안·개인정보 신고 갱신.
+5. 스토어 데이터 보안·개인정보 신고 갱신 — 해야 할 항목은 6-1.
 
 **원더가 할 일 (준비물)** — `docs/my_tasks.md` "휴대폰 알림" 절
 - ~~Firebase 프로젝트 만들기~~ (2026-12-16 Claude, firebase CLI·contact@ 계정): 프로젝트 `cattris-wonderwheel`(표시 이름 CatTris, 번호 230654339264), 안드로이드 앱 `1:230654339264:android:6dc53d9680f4f5155c2525`, iOS 앱 `1:230654339264:ios:8f76ae3820c1d74c5c2525`(App Store ID 6843327708). FCM API 켜져 있음. 설정 파일 두 개는 dev 루트(`res://`)에 받아 두었고 **저장소가 공개라 `.gitignore` 로 뺐다** — 다시 받기: `firebase --account contact@wonderwheel.co.kr --project cattris-wonderwheel apps:sdkconfig ANDROID|IOS <앱 id> -o <파일>`. iOS 빌드(Codemagic)에는 나중에 파일을 Codemagic 비밀 환경변수로 넣어 빌드 안에서 풀어야 한다.
@@ -102,7 +102,17 @@ mail / rewards insert ──(문장 단위 트리거, 받을 계정 모음)─�
 
 - **안드로이드 빌드에 Firebase 붙이기 (2026-12-16)**: `android/build/`(저장소 밖, 빌드 PC 마다) `settings.gradle` 의 plugins 에 `id 'com.google.gms.google-services' version '4.4.2'`, `build.gradle` 의 plugins 에 `id 'com.google.gms.google-services'` 를 넣고 dev 루트에 `google-services.json` 을 둔다(원래 파일은 `*.bak_20261216`). 이게 없으면 "Default FirebaseApp failed to initialize" 로 토큰이 안 온다. 안드로이드 빌드 템플릿을 다시 깔면 다시 넣어야 한다.
 - **코드 고침 (2026-12-16)**: ① 메시징 `initialize` 를 코어 `core_initialized` 뒤로(먼저 부르면 토큰 신호가 오지 않았다, 5초 뒤 예비 시작) ② 기능 태그 덮어쓰기 `push/remote.android` 가 먹지 않아 `push/remote_android` 설정을 코드가 안드로이드에서만 읽는다 ③ 디버그 빌드에서 토큰 받음·올림 결과를 `[Push]` 로그로 찍는다.
-- 남은 것: 알림 작은 아이콘이 흰 원으로 나온다(FCM 기본 아이콘 미지정 — 매니페스트 `com.google.firebase.messaging.default_notification_icon` 에 `assets/NotificationSchedulerPlugin` 아이콘을 지정할 것) · 실기기 확인 · 스토어 데이터 보안 신고.
+- **알림 작은 아이콘 (2026-12-16, 코디네이터 브리프)**: 행동력·우편 알림 둘 다 앱 아이콘의 흰 실루엣(블록 위 고양이)이다. `assets/NotificationSchedulerPlugin/drawable-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_default_notification.png`(24·36·48·72·96px, 흰색 + 투명)를 `mobile/icons/android_mono_432.png` 에서 잘라 만들었다(실루엣 둘레 6% 여백). 플러그인 기본 그림(벡터 `drawable-anydpi-v24`, 글자 모양)은 지웠다 — API 24 이상에서 PNG 보다 먼저 쓰여서다. 빌드 때 플러그인이 이 폴더를 `android/build/res` 로 **덮어쓰기만** 하므로 빌드 PC 의 `android/build/res/drawable-anydpi-v24/ic_default_notification.xml` 도 지워야 한다. 우편(FCM)은 `push-mail` 이 `android.notification.icon = "ic_default_notification"` 를 실어 보낸다(2026-12-16 재배포) — 안 실으면 컬러 앱 아이콘이 흰 원으로 나온다. 에뮬레이터 확인 캡처 `Games/CatTris/.tmp_push_icon_emulator_20261216.png`.
+- 남은 것: 실기기 확인 · 스토어 데이터 보안 신고(아래 6-1).
+
+### 6-1. 스토어 신고 — 해야 할 항목 (⚠ 원더 확인 전, 아직 안 함)
+
+푸시 토큰(FCM 등록 토큰)을 서버 `push_tokens` 에 계정(user_id)과 함께 저장하므로 신고를 고쳐야 한다. 지금 신고 내용은 [store_release.md](store_release.md) 데이터 보안 표.
+
+1. **구글 플레이 데이터 보안**: 이미 있는 '기기 또는 기타 ID' 행의 수집 목적에 **앱 기능** 을 더한다(지금은 애널리틱스·광고·사기 예방). 공유는 그대로(FCM 은 Google 이 처리 위탁으로 전달만 한다). 필수 여부는 그대로 '필수'(알림을 꺼도 토큰은 '끔' 상태로 올라간다 — 끈 사람의 토큰까지 안 올리려면 코드를 바꿔야 한다).
+2. **App Store 앱 개인정보**: '식별자 > 기기 ID' 를 **신원에 연결됨 · 앱 기능** 으로 하나 더 넣는다(지금은 연결 안 됨 · 광고·분석만). iOS 우편 푸시를 켜는 빌드를 낼 때 고친다. Firebase core 가 FirebaseAnalytics·GoogleAppMeasurement 를 같이 싣는다 — Analytics 를 초기화하지 않아 수집은 없지만, 심사 전 Info.plist 에 `FIREBASE_ANALYTICS_COLLECTION_ENABLED=false` 를 넣을지 정한다. 개인정보 매니페스트(PrivacyInfo.xcprivacy)는 Firebase 프레임워크가 자기 것을 담고 있다.
+3. **개인정보처리방침 `store/privacy.html`**: 수집 항목에 '푸시 알림 토큰(행동력·우편 알림을 보내는 데만 사용, Google Firebase Cloud Messaging·Apple 푸시 서비스로 전달, 계정 삭제 시 함께 삭제)' 한 문단을 넣고 회사 사이트(`Homepage/company` 의 `cattris/privacy.html`)에 다시 올린다. 계정 삭제 때 `push_tokens` 는 `auth.users` 연쇄 삭제로 지워진다(`ops/push.sql` 의 `on delete cascade`).
+4. **안드로이드 권한**: `POST_NOTIFICATIONS`(Android 13+) 는 플레이 콘솔 신고 대상이 아니다. 정확한 알람 권한은 쓰지 않는다(부정확 알람으로 예약 — 몇 분 늦을 수 있음).
 
 ## 7. 시험
 

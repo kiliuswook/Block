@@ -91,7 +91,8 @@ async function send(project: string, bearer: string, row: Row, kind: string): Pr
 			notification: { title, body },
 			data: { kind },
 			// 같은 종류는 하나로 합친다 (여러 통이 와도 알림은 한 줄)
-			android: { collapse_key: "mail", notification: { tag: "mail", channel_id: "cattris_main" } },
+			// icon = 앱 안 흰 실루엣 그림(assets/NotificationSchedulerPlugin, 행동력 알림과 같은 것) — 없으면 컬러 앱 아이콘이 흰 원으로 나온다
+			android: { collapse_key: "mail", notification: { tag: "mail", channel_id: "cattris_main", icon: "ic_default_notification" } },
 			apns: { headers: { "apns-collapse-id": "mail" }, payload: { aps: { sound: "default" } } },
 		},
 	};
