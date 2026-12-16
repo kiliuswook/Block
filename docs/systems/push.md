@@ -89,7 +89,7 @@ mail / rewards insert ──(문장 단위 트리거, 받을 계정 모음)─�
 ## 6. 남은 일
 
 1. ~~플러그인 두 개 설치·4.6.3 빌드 확인~~ (2026-12-16) · ~~안드로이드 예약 알림 확인~~(에뮬레이터, 7절) · 실기기 안드로이드 확인은 다음 테스트 빌드 때.
-2. **iOS 켜기**: iOS 프리셋 `plugins/NotificationSchedulerPlugin=true` 로 Codemagic 시험 빌드 한 번 → 되면 TestFlight 에서 행동력 알림 확인. (출시 심사 중이라 iOS 빌드를 깨지 않도록 꺼 둔 채로 넣었다.)
+2. **iOS 켜기**: Codemagic 워크플로 `ios-push-test`("캣트리스 iOS 알림 시험 빌드 (업로드 안 함)", 2026-12-16 원더 "지금 돌리기") — 빌드 안에서만 프리셋 `plugins/NotificationSchedulerPlugin` 을 true 로 바꿔 IPA 까지 만들고 App Store Connect 에는 올리지 않는다(publishing 은 메일만). **⚠ Codemagic 은 GitHub 저장소에서 빌드하므로 dev main 을 푸시해야 돌릴 수 있다 — 푸시 대기.** 되면 프리셋 true 로 바꿔 TestFlight 에서 행동력 알림 확인. (출시 심사 중이라 iOS 빌드를 깨지 않도록 꺼 둔 채로 넣었다.)
 3. 원더 준비물(아래) → `google-services.json` 을 `res://` 에 두고(`.gitignore` 여부 결정), `android/build/build.gradle` 에 google-services Gradle 플러그인 줄 추가(`android/build` 는 저장소 밖이라 빌드 PC 마다), iOS 는 `GoogleService-Info.plist` + 프리셋 Firebase 두 줄 true + Push Notifications capability·`UIBackgroundModes remote-notification` → `cattris/push/remote=true`.
 4. Edge Function 배포·시크릿 → `ops/push.sql` 실행(실행 전 보고) → 테스트 계정으로 개인 우편 1통 보내 알림 확인.
 5. 스토어 데이터 보안·개인정보 신고 갱신.

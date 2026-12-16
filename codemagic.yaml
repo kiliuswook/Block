@@ -100,3 +100,32 @@ workflows:
       - *export_xcode
       - *signing
       - *build_ipa
+
+  # 휴대폰 알림 iOS 시험 빌드 (2026-12-16) — 행동력 알림 플러그인(Notification Scheduler)만 켜서 빌드가 되는지 본다.
+  # 프리셋의 plugins/NotificationSchedulerPlugin 을 빌드 안에서만 true 로 바꾼다(저장소 파일은 그대로 false).
+  # App Store Connect·TestFlight 에 올리지 않는다(publishing 은 메일만). 설명은 docs/systems/push.md 6절
+  ios-push-test:
+    <<: *ios_testflight
+    name: 캣트리스 iOS 알림 시험 빌드 (업로드 안 함)
+    scripts:
+      - *get_godot
+      - name: 행동력 알림 플러그인 켜기
+        script: |
+          set -e
+          sed -i '' 's/^plugins\/NotificationSchedulerPlugin=false$/plugins\/NotificationSchedulerPlugin=true/' export_presets.cfg
+          grep -q '^plugins/NotificationSchedulerPlugin=true$' export_presets.cfg
+      - *export_xcode
+      - *signing
+      - *build_ipa
+      - name: 알림 플러그인이 들어갔는지 확인
+        script: |
+          set -e
+          grep -q 'NotificationSchedulerPlugin' build/ios/cattris.xcodeproj/project.pbxproj
+          unzip -l build/ios/ipa/*.ipa | grep -i 'NotificationSchedulerPlugin\|cattris.app/cattris$' || true
+    publishing:
+      email:
+        recipients:
+          - contact@wonderwheel.co.kr
+        notify:
+          success: true
+          failure: true
