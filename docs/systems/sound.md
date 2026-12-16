@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-08 (무한 폭탄 bomb·fuse) |
+| 최종 수정일 | 2026-12-16 (6절 광고 뒤 소리 되살리기) |
 | 게임 버전 | 0.1.0 |
 | 코드 | `core/autoload/sfx.gd` (autoload `Sfx`) |
 | 음원 | `shared/assets/audio/bgm/*.ogg`, `shared/assets/audio/sfx/*.ogg` |
@@ -73,3 +73,13 @@ python tools/make_bgm_loop.py <원본.mp3> shared/assets/audio/bgm/game.ogg
 
 - 배경음악 A/B 최종 선택(원더 확인 대기). 대전 화면 전용 곡은 없다(대전도 `game`).
 - 실제 폰 스피커에서 크기 균형 확인. 너무 크거나 작으면 `BGM_FILE_DB` 와 `make_sfx.py` 의 피크 값을 고친다.
+
+## 6. 광고 뒤 소리 되살리기 (2026-12-16, 아이폰 "보상형 광고 본 뒤 가끔 소리가 꺼짐")
+
+- 게임 코드는 광고 동안 버스를 끄거나 `get_tree().paused` 를 켜거나 BGM 을 멈추지 않는다(확인함). 꺼지는 쪽은 iOS 네이티브다.
+- 원인(추정): iOS AdMob SDK 는 기본으로 오디오 세션(AVAudioSession)을 직접 다룬다 — 소리 있는 광고를 틀 때 카테고리를 Ambient/SoloAmbient 로 바꾸고, 끝나면 세션을 끌 수 있다. 게임은 광고 뒤에서 계속 돌고 있어(플러그인 기본값) Godot 의 CoreAudio 출력 장치가 멈춘 채로 다시 켜지지 않는다. 소리 없는 광고에서는 안 생겨 "가끔"이다.
+- 고침:
+  - `mobile/admob_ads.gd` `start()`: iOS 에서 `MobileAds.set_ios_app_pause_on_background(true)`. Poing 플러그인이 광고가 뜰 때 Godot 를 포커스 아웃(화면·오디오 출력 정지), 닫힐 때 포커스 인(오디오 출력 다시 시작 → 세션도 다시 켜짐)시킨다. 광고 동안 게임 루프는 멈춘다(광고는 로비·결과창에서만 나온다).
+  - `Sfx.recover()`: 0.3초(`RECOVER_DELAY`) 뒤 Master·BGM 버스 음소거를 풀고 볼륨을 설정값(`GameState.vol_*`)으로 다시 넣고, BGM 을 같은 자리에서 다시 튼다. 광고가 끝날 때마다(닫힘·표시 실패·보상만 받음 모두, `mobile_platform.show_rewarded()`)와 모바일에서 앱이 다시 앞으로 올 때(`NOTIFICATION_APPLICATION_RESUMED`·`FOCUS_IN`) 부른다.
+- 남은 위험: SDK 가 바꾼 카테고리(Ambient/SoloAmbient)는 게임 스크립트로 되돌릴 수 없다. 그 카테고리는 무음 스위치를 따르므로, **무음 모드 아이폰에서 광고 뒤에만 소리가 안 나면** 네이티브에서 `GADMobileAds.sharedInstance.audioVideoManager.audioSessionIsApplicationManaged = YES` 를 켜거나 광고 뒤 카테고리를 PlayAndRecord(프로젝트 설정 `audio/general/ios/session_category=2`)로 되돌리는 작은 iOS 플러그인이 필요하다(지금 Poing 플러그인은 이 설정을 내주지 않는다).
+- 테스트: `tests/test_sound.tscn` 이 Master 음소거·BGM 볼륨 틀어짐·BGM 정지 상태에서 `recover()` 로 되돌아오는지 본다.

@@ -101,11 +101,21 @@ func rewarded_ready(placement := "") -> bool:
 
 func show_rewarded(placement: String) -> bool:
 	if _ads_plugin_ready():
-		return await ads.show(placement)
+		var ok: bool = await ads.show(placement)
+		_recover_sound()
+		return ok
 	if not mock or not mock_ready:
 		return false
 	await _wait(MOCK_AD_SEC)
 	return mock_result
+
+
+## 광고가 끝나면(닫힘·실패·보상만 받음 모두) 소리 상태를 설정값대로 되돌린다 — Sfx.recover(), sound.md 6절.
+func _recover_sound() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sfx: Node = tree.root.get_node_or_null("Sfx") if tree else null
+	if sfx and sfx.has_method("recover"):
+		sfx.recover()
 
 
 func purchase(sku: String) -> bool:

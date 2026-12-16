@@ -87,6 +87,11 @@ func available() -> bool:
 func start() -> void:
 	if not available():
 		return
+	if _ios():
+		# 광고가 화면을 덮는 동안 Godot 를 멈춤(오디오 출력 정지) → 닫히면 다시 켬(오디오 출력 재시작).
+		# 끄면(기본값) 게임이 광고 뒤에서 계속 돌고, 소리 있는 광고가 끝날 때 SDK 가 오디오 세션을
+		# 바꾸거나 끄면 Godot 출력이 멈춘 채로 남는다 — 2026-12-16 아이폰 "광고 뒤 소리 꺼짐". sound.md 6절.
+		_mods.mobile_ads.set_ios_app_pause_on_background(true)
 	var l: Object = _mods.init_listener.new()
 	l.on_initialization_complete = func(_status: Variant) -> void: load_all()
 	_mods.mobile_ads.initialize(l)

@@ -111,6 +111,48 @@ func stop_bgm() -> void:
 	_bgm_player.stop()
 
 
+# --- 소리 되살리기 (광고·앱 전환 뒤) -----------------------------------------------
+## 2026-12-16: 아이폰에서 보상형 광고를 본 뒤 가끔 소리가 완전히 꺼졌다. 광고 SDK 가 iOS 오디오 세션을
+## 건드려 Godot 출력이 멈추는 것 — 출력 장치 재시작은 admob_ads.gd(광고 동안 앱 멈춤 켜기)가 맡고,
+## 여기서는 게임 쪽 상태(버스 음소거·볼륨·BGM)를 설정값대로 다시 맞춘다. docs/systems/sound.md 6절.
+
+const RECOVER_DELAY := 0.3  # 앱이 돌아오고 오디오 세션이 다시 켜질 틈(초)
+
+var _recover_pending := false
+
+
+## 광고가 끝났을 때(mobile_platform.show_rewarded)와 모바일에서 앱이 다시 앞으로 왔을 때 부른다.
+func recover() -> void:
+	if _recover_pending or not is_inside_tree():
+		return
+	_recover_pending = true
+	await get_tree().create_timer(RECOVER_DELAY, true, false, true).timeout
+	_recover_pending = false
+	var master := AudioServer.get_bus_index("Master")
+	if master >= 0:
+		AudioServer.set_bus_mute(master, false)  # 게임은 Master 를 음소거하지 않는다 — 꺼져 있으면 바깥 탓
+	var bgm := AudioServer.get_bus_index("BGM")
+	if bgm >= 0:
+		AudioServer.set_bus_mute(bgm, false)
+	apply_volumes()
+	if _bgm_name == "" or _bgm_player.stream == null:
+		return
+	# 플레이어가 멈췄거나(재생 끝으로 잘못 판정) 출력이 끊긴 채면 같은 자리에서 다시 튼다.
+	var at := _bgm_player.get_playback_position() if _bgm_player.playing else 0.0
+	if _bgm_tween:
+		_bgm_tween.kill()
+	_bgm_player.stream_paused = false
+	_bgm_player.volume_db = BGM_FILE_DB if _bgm_player.stream is AudioStreamOggVorbis else 0.0
+	_bgm_player.play(at)
+
+
+func _notification(what: int) -> void:
+	if not OS.has_feature("mobile"):
+		return
+	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		recover()
+
+
 # --- Sound files ---------------------------------------------------------------
 
 

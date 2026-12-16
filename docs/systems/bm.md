@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-15 2차 (원더 "냥이보다 장비가 더 비싸야지, 전체적으로 가격도 내려줘": 패키지 계단식 상품 6개 — [package.md](package.md) 2절) · 2026-12-15 (원더: 출석 보너스 주사위 캔 3~10, 기댓값 5.285 — [attendance.md](attendance.md)) · 2026-12-14 (원더: 상점 매일 무료(매일 캔) 없애고 출석체크로 — `daily_can` 자리는 출석 보너스 주사위, VIP 매일 캔 10은 출석 캔으로 — [attendance.md](attendance.md)) · 2026-12-13 (원더: 매일 무료 뽑기 = 캐릭터 10회·장비 1회, 광고 보고 · VIP 광고 없이 — 무료 뽑기 절, 광고 단위 `free_gacha`·`free_gear`) · 2026-12-10 밤 (패키지는 카드 장수로 지급) · 2026-12-10 (주간 패키지 `pkg_cat`·`pkg_gear` — [package.md](package.md)) |
+| 최종 수정일 | 2026-12-16 (iOS 광고 뒤 소리 꺼짐: 광고 동안 앱 멈춤·소리 되살리기, 4절) |
 | 게임 버전 | 0.1.0 |
 | 상태 | 안드로이드: AdMob 플러그인(v5.1.0)·구글 플레이 결제 플러그인(3.3.0) 설치, 실제 광고·실제 결제 연결(2026-12-05). 플레이 콘솔에 상품 8개 등록·활성화, 공개 테스트 준비 중 — 출시 과정은 [store_release.md](store_release.md). 서버 영수증 확인은 없음(앱 안 소모 확인만). iOS: AdMob iOS 와 StoreKit 2 결제 연결(2026-12-07), App Store Connect 에 같은 id 로 상품 8개 등록 |
 
@@ -144,8 +144,8 @@ iOS 디버그 빌드는 구글 공개 테스트 단위 `ca-app-pub-3940256099942
 - `platform/platform_base.gd`: `show_rewarded(placement)`, `rewarded_ready(placement)`(비우면 아무 자리나), `purchase(sku)`, `restore_purchases()`, `price_text(sku)` + 결과 신호. 기본 구현은 no-op/실패.
 - `mobile/mobile_platform.gd`: 실제 SDK 플러그인이 없으면 **디버그 빌드에서만** 모의 광고·모의 결제로 성공 처리한다. **릴리스 빌드에서 플러그인이 없으면 `supports_*()`가 거짓**이다(공짜 캔 방지).
 - `mobile/admob_ads.gd`: AdMob 어댑터. Poing Studios `godot-admob-plugin` **v5.1.0**의 애드온 API에 맞췄고, 애드온이 없어도 파싱되게 스크립트를 경로로 `load()`한다. 안드로이드 + 네이티브 싱글턴 `PoingGodotAdMobRewardedAd` + 애드온 스크립트가 다 있을 때만 켜진다(`available()`).
-  - 시작: `MobileAds.initialize()` 완료 → 네 자리 광고를 미리 불러온다(`RewardedAdLoader.load`).
-  - 보기: 보상 신호(`on_user_earned_reward`)가 온 뒤에만 참. 닫힘이 먼저 오면 0.5초 더 기다린다. 10초 안에 광고 화면이 안 뜨거나 표시 실패면 거짓. 끝나면 `destroy()` 하고 그 자리를 다시 불러온다.
+  - 시작: `MobileAds.initialize()` 완료 → 네 자리 광고를 미리 불러온다(`RewardedAdLoader.load`). iOS 는 그 전에 `set_ios_app_pause_on_background(true)` — 광고 동안 게임을 멈추고 닫히면 오디오 출력을 다시 켠다(2026-12-16 광고 뒤 소리 꺼짐, [sound.md](sound.md) 6절).
+  - 보기: 보상 신호(`on_user_earned_reward`)가 온 뒤에만 참. 닫힘이 먼저 오면 0.5초 더 기다린다. 10초 안에 광고 화면이 안 뜨거나 표시 실패면 거짓. 끝나면 `destroy()` 하고 그 자리를 다시 불러온다. 결과와 상관없이 `mobile_platform.show_rewarded()` 가 `Sfx.recover()` 로 소리 상태를 설정값대로 되돌린다.
   - 불러오기 실패: 30초부터 두 배씩(최대 10분) 늘려 다시 시도. 불러온 지 55분 지난 광고는 버리고 다시 불러온다.
   - 준비 상태가 바뀌면 `store_state_changed` → `Bm.changed`로 버튼을 다시 그린다. 버튼은 자리별로 준비를 본다(`Bm.ad_ready(자리)`).
 - `mobile/play_billing.gd`: 구글 플레이 결제 어댑터(godot-google-play-billing 3.3.0, Billing Library 9.1). 애드온 스크립트를 경로로 `load()`한다. 안드로이드 + 싱글턴 `GodotGooglePlayBilling`이 있을 때만 켜진다. 시작하면 상품 정보(가격 글자)와 소모 안 된 구매를 조회하고, `buy(sku)`는 결제 → `consume` 성공까지 기다려 참을 돌려준다. 결제 중 앱이 꺼져 지급이 빠진 구매는 다음 연결 때 찾아 `Bm.grant_recovered(sku)`로 지급한다. 주문 기록은 세이브 `iap_orders`. 연결이 끊기면 5초부터 두 배씩(최대 5분) 다시 붙는다.
