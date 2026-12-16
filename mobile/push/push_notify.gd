@@ -41,6 +41,7 @@ var _local: Node = null  # NotificationScheduler 노드
 var _local_ready := false
 var _msg: Object = null  # GodotxFirebaseMessaging
 var _token := ""
+var _msg_started := false
 var _sent_token := ""  # 마지막으로 서버에 올린 "토큰|켜짐|언어"
 var _scheduled := false
 
@@ -237,20 +238,39 @@ func _ask_permission() -> void:
 
 
 func _setup_remote() -> void:
-	if not bool(ProjectSettings.get_setting(REMOTE_SETTING, false)):
+	var on := bool(ProjectSettings.get_setting(REMOTE_SETTING, false))
+	# 안드로이드만 따로 켠다 — iOS 는 GoogleService-Info.plist 없이 켜면 앱이 꺼진다 (기능 태그 덮어쓰기 .android 는 이 설정에 먹지 않았다)
+	if OS.get_name() == "Android" and bool(ProjectSettings.get_setting(REMOTE_SETTING + "_android", false)):
+		on = true
+	if OS.is_debug_build():
+		print("[Push] remote setting=%s msg=%s" % [on, Engine.has_singleton(FB_MSG)])
+	if not on:
 		return
 	if not Engine.has_singleton(FB_MSG):
 		return
-	if Engine.has_singleton(FB_CORE):
-		var core: Object = Engine.get_singleton(FB_CORE)
-		core.call("initialize")
 	_msg = Engine.get_singleton(FB_MSG)
-	_msg.call("initialize")
 	_msg.connect("messaging_permission_granted", func() -> void: _msg.call("get_token"))
+	_msg.connect("messaging_permission_denied", func() -> void: print("[Push] fcm permission denied"))
 	_msg.connect("messaging_token_received", _on_token)
 	_msg.connect("messaging_message_received", _on_message)
+	_msg.connect("messaging_error", func(e: Variant = null) -> void: print("[Push] fcm error ", e))
 	if Cloud.has_signal("auth_changed"):
 		Cloud.auth_changed.connect(func(_ok: bool) -> void: _upload_token())
+	# 코어가 다 뜬 뒤에 메시징을 켠다 — 먼저 켜면 firebase_not_initialized 로 토큰이 안 온다
+	if Engine.has_singleton(FB_CORE):
+		var core: Object = Engine.get_singleton(FB_CORE)
+		core.connect("core_initialized", func(_ok: Variant = null) -> void: _start_messaging())
+		core.call("initialize")
+		get_tree().create_timer(5.0).timeout.connect(_start_messaging)  # 신호를 못 받아도 5초 뒤엔 켠다
+	else:
+		_start_messaging()
+
+
+func _start_messaging() -> void:
+	if _msg_started:
+		return
+	_msg_started = true
+	_msg.call("initialize")
 	if GameState.push_asked:
 		_remote_permission()
 
@@ -262,6 +282,7 @@ func _remote_permission() -> void:
 
 
 func _on_token(token: String) -> void:
+	print("[Push] fcm token received (%d chars)" % token.length())
 	_token = token
 	_upload_token()
 
@@ -282,5 +303,6 @@ func _upload_token() -> void:
 		return
 	var plat := "ios" if OS.get_name() == "iOS" else "android"
 	var ok: bool = await Cloud.push_register(token, plat, lang, GameState.push_on)
+	print("[Push] token upload ok=%s" % ok)
 	if ok:
 		_sent_token = key

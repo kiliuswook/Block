@@ -1,4 +1,4 @@
--- 우편 도착 푸시 (2026-12-15, docs/systems/push.md) — ⚠ 초안, 아직 운영 서버(cattris)에 실행하지 않았다.
+-- 우편 도착 푸시 (2026-12-15, docs/systems/push.md) — 2026-12-16 운영 서버(cattris)에 실행했다(pg_net 확장 + Vault 두 값 포함).
 -- 실행 전 준비: ① Edge Function `push-mail` 배포 + 시크릿(FCM_SERVICE_ACCOUNT, PUSH_HOOK_SECRET)
 --               ② Vault 에 같은 PUSH_HOOK_SECRET 과 함수 주소를 넣는다(아래 0절).
 -- 여러 번 돌려도 안전하다. 데이터를 지우지 않는다.

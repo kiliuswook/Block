@@ -66,6 +66,7 @@ ads/ios/free_gear="ca-app-pub-8781487635021961/6069903994"
 ads/ios/levelup2x="ca-app-pub-8781487635021961/9439796657"
 ads/ios/more_plays="ca-app-pub-8781487635021961/6813633312"
 push/remote=false
+push/remote_android=true
 
 [display]
 

@@ -2,12 +2,12 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-16 2단계 (원더 "둘 다 설치": 플러그인 두 개 설치, 안드로이드 빌드·에뮬레이터 알림 확인) · 2026-12-15 (원더 "모바일 푸쉬알림 시스템 추가 — 행동력이 다 찼을때, 우편이 왔을때(멀티 보상, 이벤트 보상 우편 등)" — 1단계: 플러그인 없이 들어갈 수 있는 코드·문구·서버 초안) |
+| 최종 수정일 | 2026-12-16 3단계 (원더 "직접 해줘"·"캣트리스 프로젝트만 정책 풀기"·"역할 주고 진행": Firebase·APNs·서버 키·서버 함수·push.sql, 안드로이드 에뮬레이터 우편 푸시 수신 확인) · 2026-12-16 2단계 (원더 "둘 다 설치": 플러그인 두 개 설치, 안드로이드 빌드·에뮬레이터 알림 확인) · 2026-12-15 (원더 "모바일 푸쉬알림 시스템 추가 — 행동력이 다 찼을때, 우편이 왔을때(멀티 보상, 이벤트 보상 우편 등)" — 1단계: 플러그인 없이 들어갈 수 있는 코드·문구·서버 초안) |
 | 게임 버전 | 1.0.0 |
 | 적용 | 모바일 **앱**(안드로이드·iOS)만. 모바일 웹 `m/`·PC용 구글 플레이 게임즈·스팀·PC 웹은 아무것도 하지 않는다 |
-| 상태 | **2단계 (2026-12-16)** — 플러그인 두 개를 넣었다. **안드로이드 앱: 행동력 알림 동작**(에뮬레이터 확인, 7절). 우편 푸시는 Firebase 설정 파일이 없어 꺼 둠(`cattris/push/remote=false`). **iOS 는 아직 꺼 둠**(Codemagic 시험 빌드 전) — 6절 |
+| 상태 | **3단계 (2026-12-16)** — **안드로이드 앱: 행동력 알림 + 우편 푸시 동작**(에뮬레이터, 7절). 우편 푸시는 안드로이드만 켬(`cattris/push/remote_android=true`, `remote=false` 그대로). **iOS 는 아직 꺼 둠**(행동력 알림은 Codemagic 시험 빌드 `ios-push-test` 대기, 우편 푸시는 `GoogleService-Info.plist`·Push capability 필요) — 6절 |
 | 코드 | `mobile/push/push_notify.gd`(알림 노드) · `mobile/mobile_platform.gd`(앱에서 노드를 붙임, `notify_supported()`) · `platform/platform_base.gd`·`platform.gd`(`notify_supported()`·`notify_set_enabled()`) · 설정 줄 `core/scripts/settings_panel.gd` `_build_notify_segments()` · 로비 훅 `mobile/ui/title_mobile.gd` `_push_on_lobby()` · 저장 `GameState.push_on`·`push_asked` · 토큰 올리기 `Cloud.push_register()` |
-| 서버 | `server/supabase/ops/push.sql`(표·함수·트리거, **⚠ 미실행**) · `server/supabase/functions/push-mail/index.ts`(Edge Function, **⚠ 미배포**) |
+| 서버 | `server/supabase/ops/push.sql`(표·함수·트리거, 2026-12-16 운영 cattris 실행) · `server/supabase/functions/push-mail/index.ts`(Edge Function, 2026-12-16 배포) · Firebase 프로젝트 `cattris-wonderwheel` · 발송 서비스 계정 `fcm-sender@cattris-wonderwheel.iam.gserviceaccount.com`(역할 Firebase Cloud Messaging Admin, 키는 Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 에만) |
 
 ⚠ = 원더가 정하지 않아 Claude 가 잡은 제안값.
 
@@ -96,10 +96,17 @@ mail / rewards insert ──(문장 단위 트리거, 받을 계정 모음)─�
 
 **원더가 할 일 (준비물)** — `docs/my_tasks.md` "휴대폰 알림" 절
 - ~~Firebase 프로젝트 만들기~~ (2026-12-16 Claude, firebase CLI·contact@ 계정): 프로젝트 `cattris-wonderwheel`(표시 이름 CatTris, 번호 230654339264), 안드로이드 앱 `1:230654339264:android:6dc53d9680f4f5155c2525`, iOS 앱 `1:230654339264:ios:8f76ae3820c1d74c5c2525`(App Store ID 6843327708). FCM API 켜져 있음. 설정 파일 두 개는 dev 루트(`res://`)에 받아 두었고 **저장소가 공개라 `.gitignore` 로 뺐다** — 다시 받기: `firebase --account contact@wonderwheel.co.kr --project cattris-wonderwheel apps:sdkconfig ANDROID|IOS <앱 id> -o <파일>`. iOS 빌드(Codemagic)에는 나중에 파일을 Codemagic 비밀 환경변수로 넣어 빌드 안에서 풀어야 한다.
-- Firebase 서비스 계정 키(JSON, "Firebase Cloud Messaging API Admin" 권한) — Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 에 넣는다. ⚠ 2026-12-16 확인: 조직(wonderwheel.co.kr)의 `iam.disableServiceAccountKeyCreation` 이 켜져 있어 키를 만들 수 없다 — 원더 결정(2026-12-16): ① `cattris-wonderwheel` 프로젝트에만 정책 예외. **contact@ 는 조직 관리자지만 조직 정책 관리자(`roles/orgpolicy.policyAdmin`) 권한이 없어 예외를 못 걸었다 — 권한 부여 승인 대기.** (다른 안:  ② 조직 밖 계정 프로젝트로 옮기기 ③ 키 없는 방식(Workload Identity 등, 손이 많이 든다).
+- Firebase 서비스 계정 키(JSON, "Firebase Cloud Messaging API Admin" 권한) — Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 에 넣는다. ⚠ 2026-12-16 확인: 조직(wonderwheel.co.kr)의 `iam.disableServiceAccountKeyCreation` 이 켜져 있어 키를 만들 수 없다 — 원더 결정(2026-12-16): ① `cattris-wonderwheel` 프로젝트에만 정책 예외. **적용(2026-12-16 원더 "역할 주고 진행")**: contact@ 에 `roles/orgpolicy.policyAdmin` 을 조직 단위로 주고(이 역할은 프로젝트 단위로 줄 수 없다) `cattris-wonderwheel` 프로젝트에만 `iam.disableServiceAccountKeyCreation` 강제를 껐다(조직 전체·다른 프로젝트는 그대로, managed 버전은 원래 비어 있었다). 서비스 계정 `fcm-sender` 키를 만들어 Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 에 넣고 파일은 지웠다. (다른 안:  ② 조직 밖 계정 프로젝트로 옮기기 ③ 키 없는 방식(Workload Identity 등, 손이 많이 든다).
 - ~~APNs 인증 키~~ (2026-12-16 Claude, Chrome): 키 "CatTris Push APNs" Key ID `8AFKKL8FN3`(Sandbox & Production, 팀 `8Z97K9QV65`)를 Firebase 개발·프로덕션 두 칸에 올렸고 PC 사본은 지웠다(다시 받을 수 없다 — 필요하면 새로 만든다). 남은 것: 앱 ID 에 Push Notifications capability 켜기(iOS 원격 푸시 켤 때).
 
+
+- **안드로이드 빌드에 Firebase 붙이기 (2026-12-16)**: `android/build/`(저장소 밖, 빌드 PC 마다) `settings.gradle` 의 plugins 에 `id 'com.google.gms.google-services' version '4.4.2'`, `build.gradle` 의 plugins 에 `id 'com.google.gms.google-services'` 를 넣고 dev 루트에 `google-services.json` 을 둔다(원래 파일은 `*.bak_20261216`). 이게 없으면 "Default FirebaseApp failed to initialize" 로 토큰이 안 온다. 안드로이드 빌드 템플릿을 다시 깔면 다시 넣어야 한다.
+- **코드 고침 (2026-12-16)**: ① 메시징 `initialize` 를 코어 `core_initialized` 뒤로(먼저 부르면 토큰 신호가 오지 않았다, 5초 뒤 예비 시작) ② 기능 태그 덮어쓰기 `push/remote.android` 가 먹지 않아 `push/remote_android` 설정을 코드가 안드로이드에서만 읽는다 ③ 디버그 빌드에서 토큰 받음·올림 결과를 `[Push]` 로그로 찍는다.
+- 남은 것: 알림 작은 아이콘이 흰 원으로 나온다(FCM 기본 아이콘 미지정 — 매니페스트 `com.google.firebase.messaging.default_notification_icon` 에 `assets/NotificationSchedulerPlugin` 아이콘을 지정할 것) · 실기기 확인 · 스토어 데이터 보안 신고.
+
 ## 7. 시험
+
+- **우편 푸시 에뮬레이터 확인 (2026-12-16)**: 디버그 APK(Android 14 google_apis 에뮬레이터, 저장의 `push_asked` 를 true 로) → `[Push] fcm token received`·`token upload ok=true` → `push_tokens` 1행 → 홈으로 보낸 뒤 운영 SQL 로 그 계정에만 첨부 없는 시험 우편 1통 insert(mail id 6, 하루 뒤 만료) → 몇 초 안에 알림 "You've got mail! / There's news in your mailbox."(에뮬레이터가 영어라 영어 문구, 채널 cattris_main, tag mail). 캡처 `Games/CatTris/.tmp_push_mail_emulator_20261216.png`.
 
 - `res://tests/test_push.tscn` → `ALL TESTS PASSED` (2026-12-15): 2분 안이면 예약 안 함 · 낮은 그대로 · 22시 → 다음날 8시 · 새벽 2시 → 그날 8시 · 8시 정각 그대로 · 줄어든 행동력 → 알림 하나(시각 = 가득 찰 시각) · 제목 번역 · 앞으로 오면 지움 · 가득이면 없음 · 끄면 없음·저장 · 첫 판 뒤 로비에서 권한 한 번만.
 - **에뮬레이터 (2026-12-16, Android 14 x86_64, 디버그 APK)**: 앱 실행 → 채널 `cattris_main`("Game alerts") 생성 → 홈으로 나가면 1001번 예약 → 20초 뒤 알림 "Energy is full! / Your cats are waiting. Come climb a round!" 이 뜸(dumpsys notification 으로 확인). 나갔다가 4초 만에 돌아오면 `cancel(1001)` 로 지워져 알림이 뜨지 않음. Firebase 는 설정 파일 없이 로드만 되고 앱은 정상.
