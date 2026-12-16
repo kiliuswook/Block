@@ -104,7 +104,7 @@ workflows:
   # 앱 심사 녹화 (2026-12-16, App Store 2.1 "Information Needed") — 심사에 낸 코드 그대로를 iOS 시뮬레이터에서
   # 켜고, 앱이 스스로 화면 흐름을 지나가게 해(mobile/review_demo.gd) 그 화면을 녹화한다. 업로드하지 않는다.
   # 빌드 안에서만 project.godot 에 cattris/review_demo=true(자동 진행)·ads/force_test=true(테스트 광고)를 넣고,
-  # WebRTC 확장을 뺀다(no-webrtc — 시뮬레이터용 라이브러리가 없다. 서바이벌은 AI 판으로 진행).
+  # WebRTC 확장의 iOS 줄을 지운다(시뮬레이터용 라이브러리가 없다. 서바이벌은 AI 판으로 진행).
   # 결과: 아티팩트 recording/review-demo.mp4 · app.log. 설명은 docs/systems/store_release.md 7.1절
   ios-review-recording:
     <<: *ios_testflight
@@ -121,8 +121,9 @@ workflows:
           perl -0pi -e 's/^\[cattris\]\n/[cattris]\nreview_demo=true\nads\/force_test=true\n/m' project.godot
           grep -q '^review_demo=true' project.godot
           # 시뮬레이터에는 WebRTC 확장(iOS 기기용 arm64 만 있다)을 링크할 수 없다 — 빼면 대기룸·매칭이 AI 판으로 바로 넘어간다
-          perl -0pi -e 's/(name="iOS".*?custom_features=")mobile"/$1mobile,no-webrtc"/s' export_presets.cfg
-          grep -q 'custom_features="mobile,no-webrtc"' export_presets.cfg
+          # (프리셋의 no-webrtc 태그로는 iOS 내보내기에서 빠지지 않아 확장 파일에서 iOS 줄을 지운다)
+          sed -i '' '/^ios\./d' addons/webrtc_native/webrtc_native.gdextension
+          ! grep -q '^ios\.' addons/webrtc_native/webrtc_native.gdextension
       - *export_xcode
       - name: 시뮬레이터용 빌드
         script: |
