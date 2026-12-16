@@ -16,9 +16,9 @@ const PLACE_CARDS: Array[int] = [2, 1, 0, 0]
 ## 2026-12-16 원더 "멀티플레이 골드 보상 방식 변경 — 지금 지급 방식에서 반으로 줄이고, 대신 내가 올라간 최대층수
 ## 만큼 +골드" — 예전 [60, 40, 25, 15] 의 절반(0.5 는 올림) + 판에서 내가 오른 최고 층 1층당 FLOOR_GOLD.
 const PLACE_GOLD: Array[int] = [30, 20, 13, 8]
-## 최고 층 1층당 골드, 한 판 층 골드 상한(기기가 세는 값이라 터무니없는 값만 막는다 — 보통 판은 100층 안팎).
+## 최고 층 1층당 골드, 한 판 층 골드 상한 (2026-12-16 원더 "최대는 100골드로 해줘").
 const FLOOR_GOLD := 1
-const FLOOR_GOLD_MAX := 500
+const FLOOR_GOLD_MAX := 100
 const PLACE_XP: Array[int] = [60, 45, 35, 25]
 ## 한 주에 판 순위로 받는 카드 상한.
 const WEEK_CAP := 30

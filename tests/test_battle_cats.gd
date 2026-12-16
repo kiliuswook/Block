@@ -254,12 +254,12 @@ func _gacha_design() -> Array:
 	return out
 
 
-## 판 골드 (2026-12-16 원더 "반으로 줄이고 최고 층수만큼 +골드") — 순위 몫 [30, 20, 13, 8] + 층 × 1 (상한 500).
+## 판 골드 (2026-12-16 원더 "반으로 줄이고 최고 층수만큼 +골드") — 순위 몫 [30, 20, 13, 8] + 층 × 1 (상한 100).
 func _test_match_gold() -> void:
 	_check(Reward.PLACE_GOLD == [30, 20, 13, 8], "gold: 순위 골드는 예전 [60, 40, 25, 15] 의 절반")
 	_check(Reward.floor_gold(0) == 0 and Reward.floor_gold(37) == 37 and Reward.floor_gold(-5) == 0,
 			"gold: 층 골드 = 층수")
-	_check(Reward.floor_gold(9999) == Reward.FLOOR_GOLD_MAX, "gold: 층 골드 상한")
+	_check(Reward.floor_gold(9999) == 100 and Reward.floor_gold(150) == 100, "gold: 층 골드 상한 100")
 	var keep_gold: int = GameState.gold
 	var keep_xp: int = GameState.xp
 	var keep_lv: int = GameState.account_level
