@@ -174,11 +174,18 @@ workflows:
           kill -INT $REC_PID; wait $REC_PID
           kill $APP_PID 2>/dev/null
           grep -E "ReviewDemo|SCRIPT ERROR|ERROR" recording/app.log | head -60
+          # 앱이 죽었으면 원인을 남긴다: 시스템 로그와 크래시 보고서
+          xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate 'process == "cattris"' > recording/sys.log 2>&1
+          tail -80 recording/sys.log
+          cp ~/Library/Logs/DiagnosticReports/cattris* recording/ 2>/dev/null
+          for f in recording/cattris*; do [ -f "$f" ] && head -120 "$f"; done
           ls -la recording
           grep -q "\[ReviewDemo\] done" recording/app.log
     artifacts:
       - recording/*.mp4
       - recording/app.log
+      - recording/sys.log
+      - recording/cattris*
       - build/sim_build.log
     publishing: {}
 
