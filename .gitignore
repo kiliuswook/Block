@@ -25,3 +25,7 @@ Thumbs.db
 __pycache__/
 *.pyc
 /.tmp_shots_en/
+
+# Firebase 설정 파일 — 저장소가 공개라 넣지 않는다(docs/systems/push.md 5절). 빌드 PC·Codemagic 에 따로 둔다
+/google-services.json
+/GoogleService-Info.plist

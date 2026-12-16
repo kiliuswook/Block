@@ -95,8 +95,8 @@ mail / rewards insert ──(문장 단위 트리거, 받을 계정 모음)─�
 5. 스토어 데이터 보안·개인정보 신고 갱신.
 
 **원더가 할 일 (준비물)** — `docs/my_tasks.md` "휴대폰 알림" 절
-- Firebase 프로젝트 만들기(원더휠 구글 계정) → 안드로이드 앱 `com.wonderwheel.cattris`·iOS 앱 `com.wonderwheel.cattris` 등록 → `google-services.json`·`GoogleService-Info.plist` 받기.
-- Firebase 서비스 계정 키(JSON, "Firebase Cloud Messaging API Admin" 권한) — Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 에 넣는다. ⚠ 조직 정책이 서비스 계정 키 만들기를 막을 수 있다(플레이 API 키를 못 만든 것과 같은 정책) — 막히면 Firebase 프로젝트를 조직 밖 계정으로 만들거나 정책 예외가 필요하다.
+- ~~Firebase 프로젝트 만들기~~ (2026-12-16 Claude, firebase CLI·contact@ 계정): 프로젝트 `cattris-wonderwheel`(표시 이름 CatTris, 번호 230654339264), 안드로이드 앱 `1:230654339264:android:6dc53d9680f4f5155c2525`, iOS 앱 `1:230654339264:ios:8f76ae3820c1d74c5c2525`(App Store ID 6843327708). FCM API 켜져 있음. 설정 파일 두 개는 dev 루트(`res://`)에 받아 두었고 **저장소가 공개라 `.gitignore` 로 뺐다** — 다시 받기: `firebase --account contact@wonderwheel.co.kr --project cattris-wonderwheel apps:sdkconfig ANDROID|IOS <앱 id> -o <파일>`. iOS 빌드(Codemagic)에는 나중에 파일을 Codemagic 비밀 환경변수로 넣어 빌드 안에서 풀어야 한다.
+- Firebase 서비스 계정 키(JSON, "Firebase Cloud Messaging API Admin" 권한) — Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 에 넣는다. ⚠ 2026-12-16 확인: 조직(wonderwheel.co.kr)의 `iam.disableServiceAccountKeyCreation` 이 켜져 있어 키를 만들 수 없다 — 원더 결정 대기: ① `cattris-wonderwheel` 프로젝트에만 정책 예외 ② 조직 밖 계정 프로젝트로 옮기기 ③ 키 없는 방식(Workload Identity 등, 손이 많이 든다).
 - APNs 인증 키(.p8, Apple Developer > Keys > Apple Push Notifications service) → Firebase 콘솔 > 프로젝트 설정 > 클라우드 메시징 > Apple 앱에 올리기. 앱 ID 에 Push Notifications capability 켜기.
 
 ## 7. 시험
