@@ -25,6 +25,7 @@ func _ready() -> void:
 	_test_pickup()
 	_test_rotation()
 	_test_rewards()
+	_test_match_gold()
 	GameState.copies = keep_copies
 	GameState.mobile_override = -1
 	print("ALL TESTS PASSED" if failures == 0 else "FAILED: %d" % failures)
@@ -251,3 +252,25 @@ func _gacha_design() -> Array:
 		if not GameState.is_package_cat(str(cat.id)):
 			out.append(cat)
 	return out
+
+
+## 판 골드 (2026-12-16 원더 "반으로 줄이고 최고 층수만큼 +골드") — 순위 몫 [30, 20, 13, 8] + 층 × 1 (상한 500).
+func _test_match_gold() -> void:
+	_check(Reward.PLACE_GOLD == [30, 20, 13, 8], "gold: 순위 골드는 예전 [60, 40, 25, 15] 의 절반")
+	_check(Reward.floor_gold(0) == 0 and Reward.floor_gold(37) == 37 and Reward.floor_gold(-5) == 0,
+			"gold: 층 골드 = 층수")
+	_check(Reward.floor_gold(9999) == Reward.FLOOR_GOLD_MAX, "gold: 층 골드 상한")
+	var keep_gold: int = GameState.gold
+	var keep_xp: int = GameState.xp
+	var keep_lv: int = GameState.account_level
+	var vip: bool = Bm.vip_on()
+	var p1 := Reward.pay_match(1, false, 40)
+	_check(int(p1.place_gold) == 30 and int(p1.floor_gold) == 40 and int(p1.base) == 70
+			and int(p1.gold) == (140 if vip else 70), "gold: 1위 40층 = 30 + 40")
+	var p4 := Reward.pay_match(4, false, 12)
+	_check(int(p4.base) == 20, "gold: 4위 12층 = 8 + 12")
+	var pf := Reward.pay_match(2, true, 50)
+	_check(int(pf.gold) == 0, "gold: 판 도중 나가면 0")
+	GameState.gold = keep_gold
+	GameState.xp = keep_xp
+	GameState.account_level = keep_lv

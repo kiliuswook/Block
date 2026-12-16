@@ -434,7 +434,7 @@ func _record(forfeit := false) -> void:
 	var d: int = battle.my_delta(rank)
 	# 대전 냥이 카드 — 트로피를 적기 전에(주가 바뀌었으면 지난주 끝 트로피로 주 끝 보상을 먼저 정산한다).
 	var cards := Reward.award_match(rank, forfeit)
-	var pay := Reward.pay_match(rank, forfeit)  # 판 순위 골드·경험치 (2026-12-10)
+	var pay := Reward.pay_match(rank, forfeit, int(battle.me().floors))  # 판 순위 골드 + 최고 층 골드·경험치 (2026-12-10, 12-16)
 	_setup["result"] = {"rank": rank, "delta": d, "before": battle.me().trophy, "cards": cards, "pay": pay}
 	Store.record(rank, d)
 	if bool(cards.get("grade_up", false)):

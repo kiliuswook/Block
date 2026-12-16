@@ -567,9 +567,11 @@ func _finish_coop(wait := 0.9) -> void:
 		q.append({"cat": str(cards.cat), "grade": int(cards.grade)})
 		Engine.set_meta("battle_unlocks", q)  # 로비로 돌아가면 해금 팝업 (대전과 같다)
 	# 판 순위 골드·경험치 — 대전과 같은 표 (2026-12-10 원더). 금 블록 몫은 판 중에 이미 지갑에 들어갔다.
-	var pay := BattleReward.pay_match(place, false)
-	GameState.save_game()
+	# 2026-12-16 원더: 순위 골드는 반으로 + 내가 오른 최고 층만큼 골드 (팀 기록이 아니라 내 냥이의 최고 층).
 	var seat: int = board.cats.find(board.me)
+	var my_floors: int = int(peaks[seat]) if seat >= 0 and seat < peaks.size() else floors
+	var pay := BattleReward.pay_match(place, false, my_floors)
+	GameState.save_game()
 	Cloud.log_play("multi", int(board.run_time),
 			int(peaks[seat]) if seat >= 0 and seat < peaks.size() else floors, place,
 			int(online.humans) if online != null else 1, GameState.selected_cat, _my_gear())  # 운영툴 지표

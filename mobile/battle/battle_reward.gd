@@ -13,7 +13,12 @@ const PLACE_CARDS: Array[int] = [2, 1, 0, 0]
 ## 판 순위별 골드·경험치 [1등, 2등, 3등, 4등] — 대전·협동 같다 (2026-12-10 원더 "대전, 협동 모두 결과시
 ## 일정 골드와 경험치를 획득하도록 해줘"). 값은 Claude 제안값. 판 도중 나가면(forfeit) 0.
 ## VIP 는 골드·경험치 모두 2배(같은 날 원더 "vip는 골드, 경험치 획득이 2배") — 레벨업 보상 골드도 2배(Bm.vip_levelup2x).
-const PLACE_GOLD: Array[int] = [60, 40, 25, 15]
+## 2026-12-16 원더 "멀티플레이 골드 보상 방식 변경 — 지금 지급 방식에서 반으로 줄이고, 대신 내가 올라간 최대층수
+## 만큼 +골드" — 예전 [60, 40, 25, 15] 의 절반(0.5 는 올림) + 판에서 내가 오른 최고 층 1층당 FLOOR_GOLD.
+const PLACE_GOLD: Array[int] = [30, 20, 13, 8]
+## 최고 층 1층당 골드, 한 판 층 골드 상한(기기가 세는 값이라 터무니없는 값만 막는다 — 보통 판은 100층 안팎).
+const FLOOR_GOLD := 1
+const FLOOR_GOLD_MAX := 500
 const PLACE_XP: Array[int] = [60, 45, 35, 25]
 ## 한 주에 판 순위로 받는 카드 상한.
 const WEEK_CAP := 30
@@ -202,11 +207,14 @@ static func take_pending() -> Dictionary:
 ## 판 하나의 카드. forfeit(⏸ → 타이틀로 · 판 도중 나감)이면 0장이고 판 수에도 넣지 않는다.
 ## 돌려줌: grant() 사전 + rank · week_cards(받은 뒤 이번 주 합) · capped(주 상한에 걸려 덜 받음).
 ## 판 순위 골드·경험치를 지갑·계정에 넣는다. 돌려주는 값: {gold, xp, gold_from, xp_from, levels, level_gold,
-## vip, base} — gold·xp 는 VIP 2배를 넣은 값, base = 2배 전 골드.
+## vip, base, place_gold, floor_gold, floors} — gold·xp 는 VIP 2배를 넣은 값, base = 2배 전 골드(순위 몫 + 층 몫).
+## floors = 이 판에서 내가 오른 최고 층 — 층 몫 = floors × FLOOR_GOLD (상한 FLOOR_GOLD_MAX). VIP 2배는 합 전체에.
 ## 레벨이 오르면 레벨 보상 골드는 Account 가 따로 넣는다(level_gold). 저장까지 한다.
-static func pay_match(rank: int, forfeit: bool) -> Dictionary:
+static func pay_match(rank: int, forfeit: bool, floors := 0) -> Dictionary:
 	var i := clampi(rank, 1, 4) - 1
-	var g := 0 if forfeit else PLACE_GOLD[i]
+	var pg := 0 if forfeit else PLACE_GOLD[i]
+	var fg := 0 if forfeit else floor_gold(floors)
+	var g := pg + fg
 	var x := 0 if forfeit else PLACE_XP[i]
 	var base := g
 	var vip: bool = Bm.vip_on() and not forfeit
@@ -214,7 +222,8 @@ static func pay_match(rank: int, forfeit: bool) -> Dictionary:
 		g *= 2
 		x *= 2
 	var out := {"gold": g, "xp": x, "gold_from": GameState.gold, "xp_from": GameState.xp,
-			"levels": [], "level_gold": 0, "vip": vip, "base": base}
+			"levels": [], "level_gold": 0, "vip": vip, "base": base,
+			"place_gold": pg, "floor_gold": fg, "floors": maxi(0, floors)}
 	if g > 0:
 		GameState.add_currency(g, false)
 	var got := Account.add_xp(x)  # 안에서 저장한다 (x 가 0 이면 저장 안 함)
@@ -224,6 +233,11 @@ static func pay_match(rank: int, forfeit: bool) -> Dictionary:
 		out["level_gold"] = int(out.level_gold) + Bm.vip_levelup2x(int(out.level_gold))
 	GameState.save_game()
 	return out
+
+
+## 최고 층 골드 (2026-12-16 원더) — 1층당 FLOOR_GOLD, 0 ~ FLOOR_GOLD_MAX.
+static func floor_gold(floors: int) -> int:
+	return clampi(floors * FLOOR_GOLD, 0, FLOOR_GOLD_MAX)
 
 
 static func award_match(rank: int, forfeit: bool, week := -1) -> Dictionary:
