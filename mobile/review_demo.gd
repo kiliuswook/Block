@@ -98,8 +98,7 @@ func _run() -> void:
 		t.call("_on_gacha", GameState.GACHA_RANDOM)
 		await _sec(7.0)
 		await _shot("gacha_result")
-		t.call("_close_gacha_result")
-		await _sec(1.5)
+		await _close_gacha_flow(t)
 	# 캐릭터 탭
 	t.call("_lobby_goto", 3)
 	await _sec(3.0)
@@ -149,10 +148,9 @@ func _play(g: Node, ai_time: float, solo: bool) -> void:
 		await _sec(0.5)
 		wait += 0.5
 		if solo:
-			var down: Node = g.get("solo_down")
-			if down != null and (down as CanvasItem).visible:
+			# 싱글은 쓰러지면 곧 결과창(판이 멈춘다) — 그걸로 끝을 안다
+			if not bool(board.get("playing")):
 				await _sec(2.0)
-				down.emit_signal("quit_pressed")
 				break
 		elif g.call("can_see_result") or bool(g.get("_coop_done")):
 			if not bool(g.get("_coop_done")):
@@ -162,6 +160,27 @@ func _play(g: Node, ai_time: float, solo: bool) -> void:
 	await _sec(9.0)  # 결과창 보상 연출
 	await _shot("solo_result" if solo else "match_result")
 	g.call("_to_title")
+
+
+## 뽑기 뒤 차례로 뜨는 것(기계 연출 → 새 냥이 안내 → 결과 트레이)을 하나씩 닫는다.
+func _close_gacha_flow(t: Node) -> void:
+	for i in 12:
+		var show_: Variant = t.get("_gacha_show")
+		var unlock: Variant = t.get("_unlock_pop")
+		var result: Variant = t.get("_gacha_result")
+		if show_ is CanvasItem and (show_ as CanvasItem).visible:
+			show_.call("skip")
+			await _sec(2.5)
+		elif unlock is CanvasItem and (unlock as CanvasItem).visible:
+			await _sec(2.0)
+			await _shot("unlock")
+			t.call("_next_unlock")
+			await _sec(1.5)
+		elif result is CanvasItem and (result as CanvasItem).visible:
+			t.call("_close_gacha_result")
+			await _sec(1.5)
+		else:
+			return
 
 
 func _close_popups(t: Node) -> void:
