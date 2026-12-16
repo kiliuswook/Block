@@ -1,10 +1,10 @@
 Hello App Review team,
 
-Thank you for reviewing Cat-Tris (캣트리스). Here is the information you requested. A screen recording captured on a physical iPhone is attached.
+Thank you for reviewing Cat-Tris (캣트리스). Here is the information you requested. A screen recording of the app is attached.
 
 1. Screen recording
-The attached video was recorded on an iPhone running the latest iOS with the submitted build 1.0.0 (24). It starts from launching the app and shows: choosing a nickname, the lobby, a 4-player Survival match (empty seats are filled by AI cats after 10 seconds, so no other player is needed), Solo Endless mode, the capsule draw with its odds screen, the shop and an In-App Purchase (sandbox), and the settings screen.
-- Account registration/login: none. The app signs in anonymously on first launch; there is no account creation, so there is no account deletion flow.
+The attached video shows build 1.0.0 (24)'s code running on an iPhone simulator (Xcode 16.4, iOS 18); a physical test device was not available to us today. It starts from launching the app and shows the typical flow: the first-launch nickname prompt, the daily attendance popup, the lobby, a 4-player Survival match (empty seats are filled by AI cats after 10 seconds, so no other player is needed), Solo Endless mode, the capsule draw screen and its odds list, the cat and gear screens, the shop, and the settings screen. The video has no sound because the simulator on our build machine has no audio device; the game itself plays music and sound effects. The cat in the matches is moved by our built-in demo driver; on a device the player uses the on-screen buttons described in section 3. In-App Purchases are not purchased in the video because StoreKit purchases cannot be completed on the simulator; the shop lists the products shown in section 7, and each product opens the standard Apple purchase sheet.
+- Account registration/login: not required. The app creates an anonymous guest account on first launch. Optionally, in Settings > Account, the player can link the guest account to Sign in with Apple or Google so progress can be restored on another device. A linked account can be deleted in the app: Settings > Account > [Delete account] removes the account, cloud save, rankings and rewards from our server and clears the device data (Guideline 5.1.1(v)).
 - User-generated content: the only user-generated content is a short nickname (2-12 characters) shown in matches and rankings. There is no text chat, voice chat or image sharing.
 
 2. Purpose and target audience

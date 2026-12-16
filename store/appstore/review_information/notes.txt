@@ -1,8 +1,35 @@
-캣트리스는 떨어지는 블록을 밟고 올라가며 용암을 피하는 4인 실시간 생존 게임입니다.
+Cat-Tris (캣트리스) - information for App Review
 
-- 로그인 없이 바로 플레이할 수 있습니다(익명 계정, 서버 Supabase).
-- 플레이 탭의 [버티기 시작]을 누르면 매칭되고, 10초 안에 사람이 없으면 빈자리를 AI 냥이가 채워 혼자서도 바로 심사할 수 있습니다. [싱글 무한모드]는 혼자 하는 모드입니다.
-- 서바이벌 판은 다른 플레이어와 실시간으로 같은 판을 하지만, 채팅·음성 대화 기능은 없습니다(주고받는 것은 게임 동작뿐이며 닉네임만 보입니다). 앱은 마이크를 쓰지 않습니다.
-- 인앱 구매는 모두 소모성 상품(캔 묶음, 스타터 팩, VIP 30일 이용권, 패키지)입니다. VIP 는 자동 갱신 구독이 아닙니다.
-- 캡슐 뽑기는 나올 수 있는 캐릭터·장비와 확률을 뽑기 화면의 [확률 보기]에서 보여 줍니다.
-- 광고는 사용자가 버튼을 눌러 보는 보상형 광고뿐이며, 추적(ATT)을 하지 않습니다.
+1. Accounts and user content
+- Account registration/login: not required. The app creates an anonymous guest account on first launch. Optionally, in Settings > Account, the player can link the guest account to Sign in with Apple or Google so progress can be restored on another device. A linked account can be deleted in the app: Settings > Account > [Delete account] removes the account, cloud save, rankings and rewards from our server and clears the device data (Guideline 5.1.1(v)).
+- User-generated content: the only user-generated content is a short nickname (2-12 characters) shown in matches and rankings. There is no text chat, voice chat or image sharing.
+
+2. Purpose and target audience
+Cat-Tris is a casual arcade game for teens and adults who enjoy quick arcade games. Falling Tetris-like blocks pile up in a well while lava rises from below; players control a cube cat that jumps on the blocks to climb and survive. It offers short (2-5 minute) sessions, cute collectible cats and friendly real-time competition.
+
+3. How to access the main features
+No login or sample files are needed.
+- Launch the app, enter any nickname and tap OK.
+- Play tab > [Start surviving]: starts matchmaking; if no other players join within 10 seconds, AI cats fill the seats and the match starts.
+- Play tab > [Solo Endless]: single-player mode, climb as high as you can.
+- Controls: left/right buttons move the cat, the jump button jumps; jump again in the air to double jump or wall jump.
+- Draw tab: capsule draws for cats and gear ([Odds] shows all items and probabilities). Shop tab: In-App Purchases.
+
+4. External services
+- Supabase (anonymous authentication, cloud save backup, rankings, matchmaking and match results)
+- WebRTC peer-to-peer connection for real-time match data, using Google public STUN servers
+- Google AdMob (user-initiated rewarded ads only; no tracking, no ATT)
+- Apple In-App Purchase (StoreKit)
+
+5. Regional differences
+The app functions the same in all regions. Only the UI language changes with the device language (13 languages).
+
+6. Regulated industry / third-party material
+Not applicable. All characters, art, music and sound were created for this game by our team (WonderWheel).
+
+7. In-App Purchases (all consumable, no subscriptions)
+- Cans (premium currency) packs: cans_10, cans_55, cans_120, cans_260, cans_700
+- Starter pack (starter)
+- VIP 30-day pass (vip, vip_first): rewarded-ad rewards without watching ads for 30 days. It does not auto-renew.
+- Weekly cat packages (pkg_cat_1-3) and gear packages (pkg_gear_1-3): cat/gear cards, cans and gold
+Cans are spent on gear draws, refilling energy and other in-game items. Capsule draw odds are shown in the app.
