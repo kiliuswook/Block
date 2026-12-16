@@ -100,3 +100,75 @@ workflows:
       - *export_xcode
       - *signing
       - *build_ipa
+
+  # 앱 심사 녹화 (2026-12-16, App Store 2.1 "Information Needed") — 심사에 낸 코드 그대로를 iOS 시뮬레이터에서
+  # 켜고, 앱이 스스로 화면 흐름을 지나가게 해(mobile/review_demo.gd) 그 화면을 녹화한다. 업로드하지 않는다.
+  # 빌드 안에서만 project.godot 에 cattris/review_demo=true(자동 진행)·ads/force_test=true(테스트 광고)를 넣는다.
+  # 결과: 아티팩트 recording/review-demo.mp4 · app.log. 설명은 docs/systems/store_release.md 7.1절
+  ios-review-recording:
+    <<: *ios_testflight
+    name: 캣트리스 iOS 심사 녹화(시뮬레이터)
+    environment:
+      xcode: latest
+      vars:
+        GODOT_VERSION: 4.6.3
+    scripts:
+      - *get_godot
+      - name: 자동 진행·테스트 광고 켜기
+        script: |
+          set -e
+          perl -0pi -e 's/^\[cattris\]\n/[cattris]\nreview_demo=true\nads\/force_test=true\n/m' project.godot
+          grep -q '^review_demo=true' project.godot
+      - *export_xcode
+      - name: 시뮬레이터용 빌드
+        script: |
+          set -o pipefail
+          xcodebuild -project build/ios/cattris.xcodeproj -scheme cattris -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build/sim_build.log 2>&1 || {
+              grep -n -E "error:|fatal|Undefined symbol|ld:" build/sim_build.log | head -80
+              tail -n 80 build/sim_build.log
+              exit 1
+            }
+          APP=$(find build/sim/Build/Products -maxdepth 2 -name "*.app" | head -n 1)
+          test -n "$APP"
+          echo "APP=$APP" >> $CM_ENV
+          echo "앱: $APP"
+      - name: 시뮬레이터 켜기
+        script: |
+          set -e
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[x for k in sorted(d,reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']];print(c[0]['udid'])")
+          echo "UDID=$UDID" >> $CM_ENV
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array en-US
+          xcrun simctl spawn "$UDID" defaults write -g AppleLocale en_US
+          xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+          xcrun simctl install "$UDID" "$APP"
+          sleep 5
+      - name: 녹화
+        script: |
+          set +e
+          mkdir -p recording
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force recording/review-demo.mp4 &
+          REC_PID=$!
+          sleep 3
+          # 홈 화면에서 앱을 띄운다(아이콘을 눌러 켜는 것과 같다). Godot print 는 app.log 로
+          xcrun simctl launch --console-pty "$UDID" com.wonderwheel.cattris > recording/app.log 2>&1 &
+          APP_PID=$!
+          for i in $(seq 1 600); do
+            grep -q "\[ReviewDemo\] done" recording/app.log && break
+            sleep 1
+          done
+          sleep 3
+          kill -INT $REC_PID; wait $REC_PID
+          kill $APP_PID 2>/dev/null
+          grep -E "ReviewDemo|SCRIPT ERROR|ERROR" recording/app.log | head -60
+          ls -la recording
+          grep -q "\[ReviewDemo\] done" recording/app.log
+    artifacts:
+      - recording/*.mp4
+      - recording/app.log
+      - build/sim_build.log
+    publishing: {}
