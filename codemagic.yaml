@@ -110,7 +110,8 @@ workflows:
     <<: *ios_testflight
     name: 캣트리스 iOS 심사 녹화(시뮬레이터)
     environment:
-      xcode: latest
+      # iOS 26 시뮬레이터는 x86_64 앱을 받지 않는다("Needs to Be Updated") — iOS 18 시뮬레이터가 있는 Xcode 16.4 로 Rosetta 실행
+      xcode: 16.4
       vars:
         GODOT_VERSION: 4.6.3
     scripts:
@@ -145,7 +146,7 @@ workflows:
       - name: 시뮬레이터 켜기
         script: |
           set -e
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[x for k in sorted(d,reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']];print(c[0]['udid'])")
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[x for k in sorted(d,reverse=True) if 'iOS-18' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']];print(c[0]['udid'])")
           echo "UDID=$UDID" >> $CM_ENV
           xcrun simctl boot "$UDID" || true
           xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array en-US
