@@ -16,7 +16,7 @@ general/ios/app_id="ca-app-pub-8781487635021961~3257531689"
 [application]
 
 config/name="Cat-Tris"
-config/version="1.0.0"
+config/version="1.0.1"
 run/main_scene="res://core/scenes/wonderwheel_boot.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 boot_splash/bg_color=Color(0.0706, 0.0588, 0.1412, 1)

@@ -1,0 +1,3 @@
+· Google Play Games on PC now uses the same portrait screen as phones, with keyboard keys shown on each button
+· Multiplayer trophies now change based on your opponents' trophies
+· Multiplayer gold rewards are now split between rank and floors climbed
