@@ -7,8 +7,10 @@ extends Node
 ##   ② 우편 도착 = 서버가 보내는 원격 푸시(FCM, iOS 는 FCM → APNs). 앱은 토큰을 서버 push_tokens 에 올리기만 한다.
 ##      플러그인: Godotx Firebase (godot-x/firebase, MIT) — 엔진 싱글턴 GodotxFirebaseCore · GodotxFirebaseMessaging.
 ##
-## 플러그인이 빌드에 없으면(지금) 아무것도 하지 않는다 — supported() 가 거짓이라 설정 줄도 숨는다.
-## 플러그인 API 이름은 각 README(2026-12-15 기준)를 옮긴 것이다. 설치 뒤 실제 이름과 다르면 아래 _local_* · _remote_* 만 고친다.
+## 2026-12-16 설치: Notification Scheduler v5.2 · Godotx Firebase 2.4.1(core·messaging) — 둘 다 Godot 4.6 용 판.
+## 플러그인 네이티브 쪽(엔진 싱글턴)이 빌드에 없으면 아무것도 하지 않는다 — supported() 가 거짓이라 설정 줄도 숨는다.
+## 원격 푸시는 프로젝트 설정 cattris/push/remote 가 참일 때만 켠다 — Firebase 설정 파일(google-services.json ·
+## GoogleService-Info.plist)이 들어가기 전에 Firebase 를 초기화하면 iOS 는 앱이 죽는다.
 
 
 ## 알림 id (로컬 예약)
@@ -25,6 +27,10 @@ const QUIET_TO := 8
 const LOCAL_CLASS := "NotificationScheduler"
 const FB_CORE := "GodotxFirebaseCore"
 const FB_MSG := "GodotxFirebaseMessaging"
+## 로컬 알림 플러그인의 네이티브 싱글턴 (안드로이드 AAR · iOS xcframework)
+const LOCAL_SINGLETON := "NotificationSchedulerPlugin"
+## 원격 푸시 켜기 (Firebase 설정 파일을 넣은 뒤 true)
+const REMOTE_SETTING := "cattris/push/remote"
 
 ## 시험용: 실제 플러그인 대신 예약 기록만 남긴다 (tests/test_push.gd)
 var fake := false
@@ -82,6 +88,9 @@ func schedule_energy() -> void:
 	if not GameState.push_on or not supported() or not Bm.plays_on():
 		return
 	var sec := energy_delay(Bm.energy_full_sec(), int(Time.get_unix_time_from_system()))
+	var test_sec := _debug_test_sec()
+	if test_sec > 0:
+		sec = test_sec  # 디버그 빌드 기기 시험: 행동력과 상관없이 n초 뒤 (docs/systems/push.md 7절)
 	if sec <= 0:
 		return
 	_local_schedule(ID_ENERGY, tr("PUSH_ENERGY_TITLE"), tr("PUSH_ENERGY_BODY"), sec)
@@ -113,6 +122,20 @@ static func energy_delay(full_sec: int, now: int) -> int:
 	return at - now
 
 
+## 디버그 빌드에서만: 실행 인자 --push-test=<초> 나 파일 user://push_test_sec(안에 초) 가 있으면
+## 앱이 뒤로 갈 때 행동력과 상관없이 그 초 뒤에 행동력 알림을 예약한다.
+## 안드로이드 디버그 APK: adb shell "echo 20 | run-as com.wonderwheel.cattris sh -c 'cat > files/push_test_sec'"
+func _debug_test_sec() -> int:
+	if not OS.is_debug_build():
+		return 0
+	for a: String in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+		if a.begins_with("--push-test="):
+			return maxi(1, a.get_slice("=", 1).to_int())
+	if FileAccess.file_exists("user://push_test_sec"):
+		return maxi(1, FileAccess.get_file_as_string("user://push_test_sec").strip_edges().to_int())
+	return 0
+
+
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -126,6 +149,8 @@ func _notification(what: int) -> void:
 
 
 func _setup_local() -> void:
+	if not Engine.has_singleton(LOCAL_SINGLETON):
+		return
 	var path := ""
 	for c: Dictionary in ProjectSettings.get_global_class_list():
 		if str(c.get("class", "")) == LOCAL_CLASS:
@@ -154,7 +179,10 @@ func _on_local_init() -> void:
 		ch.call("set_id", CHANNEL_ID)
 		ch.call("set_name", tr("PUSH_CHANNEL_NAME"))
 		ch.call("set_description", tr("PUSH_CHANNEL_DESC"))
-		_local.call("create_notification_channel", ch)
+		ch.call("set_importance", 3)  # NotificationChannel.Importance.DEFAULT — 빼면 채널이 안 만들어진다(2026-12-16 에뮬레이터)
+		ch.call("set_badge_enabled", true)
+		var err: int = _local.call("create_notification_channel", ch)
+		print("[Push] channel %s err=%d" % [CHANNEL_ID, err])
 
 
 func _local_schedule(id: int, title: String, body: String, delay: int) -> void:
@@ -209,6 +237,8 @@ func _ask_permission() -> void:
 
 
 func _setup_remote() -> void:
+	if not bool(ProjectSettings.get_setting(REMOTE_SETTING, false)):
+		return
 	if not Engine.has_singleton(FB_MSG):
 		return
 	if Engine.has_singleton(FB_CORE):

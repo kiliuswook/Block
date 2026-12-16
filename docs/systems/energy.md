@@ -7,7 +7,7 @@
 | 적용 | 모바일만 (안드로이드·iOS 앱, 모바일 웹 `m/`, PC용 구글 플레이 게임즈). 스팀·PC 웹·시험 실행(`DevRun.offline()`)은 제한 없음(`Bm.plays_on()`) |
 | 코드 | `core/autoload/bm.gd` "행동력" 상수(`ENERGY_*`)·`energy()`·`energy_next_sec()`·`add_energy()`·`buy_energy()`·`vip_refill_energy()`·`use_play()`·`claim_more_plays()` · 세이브 `GameState.energy`·`energy_at` · 행동력 창 `title.gd` `_refresh_energy_pop()` · 위 줄 알약 `title_mobile.gd` `_build_energy_pill()` · 시작 버튼 배지 `multi_lobby.gd` `_draw_start_badge()`·`_draw_plays_tag()` · 레벨업 `account.gd` `sync()` · 업적 `achievements.gd` `{"energy": n}` · 결과창 `battle_result.gd` `_draw_pay()` |
 | 그림 | `shared/assets/ui/art_energy.png` (192, 번개 냥이) |
-| 알림 | 가득 차면 휴대폰 알림(앱이 뒤로 갈 때 예약) — [push.md](push.md) 2절 (2026-12-15, 플러그인 설치 전) |
+| 알림 | 가득 차면 휴대폰 알림(앱이 뒤로 갈 때 예약) — [push.md](push.md) 2절 (2026-12-15 · 2026-12-16 안드로이드 앱에서 동작, iOS 는 아직) |
 
 원더 지시(2026-12-14):
 - 싱글, 멀티를 플레이할 수 있는 행동력 시스템 적용.

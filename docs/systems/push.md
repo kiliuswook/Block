@@ -2,10 +2,10 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-15 (원더 "모바일 푸쉬알림 시스템 추가 — 행동력이 다 찼을때, 우편이 왔을때(멀티 보상, 이벤트 보상 우편 등)" — 1단계: 플러그인 없이 들어갈 수 있는 코드·문구·서버 초안) |
+| 최종 수정일 | 2026-12-16 2단계 (원더 "둘 다 설치": 플러그인 두 개 설치, 안드로이드 빌드·에뮬레이터 알림 확인) · 2026-12-15 (원더 "모바일 푸쉬알림 시스템 추가 — 행동력이 다 찼을때, 우편이 왔을때(멀티 보상, 이벤트 보상 우편 등)" — 1단계: 플러그인 없이 들어갈 수 있는 코드·문구·서버 초안) |
 | 게임 버전 | 1.0.0 |
 | 적용 | 모바일 **앱**(안드로이드·iOS)만. 모바일 웹 `m/`·PC용 구글 플레이 게임즈·스팀·PC 웹은 아무것도 하지 않는다 |
-| 상태 | **1단계 — 알림 플러그인이 아직 없다.** 코드는 플러그인을 찾아 쓰도록 들어가 있고, 플러그인이 없는 지금 빌드에서는 아무 동작도 없고 설정 줄도 숨는다. 플러그인 설치(원더 승인 필요)·Firebase 준비·서버 적용이 남았다 — 6절 |
+| 상태 | **2단계 (2026-12-16)** — 플러그인 두 개를 넣었다. **안드로이드 앱: 행동력 알림 동작**(에뮬레이터 확인, 7절). 우편 푸시는 Firebase 설정 파일이 없어 꺼 둠(`cattris/push/remote=false`). **iOS 는 아직 꺼 둠**(Codemagic 시험 빌드 전) — 6절 |
 | 코드 | `mobile/push/push_notify.gd`(알림 노드) · `mobile/mobile_platform.gd`(앱에서 노드를 붙임, `notify_supported()`) · `platform/platform_base.gd`·`platform.gd`(`notify_supported()`·`notify_set_enabled()`) · 설정 줄 `core/scripts/settings_panel.gd` `_build_notify_segments()` · 로비 훅 `mobile/ui/title_mobile.gd` `_push_on_lobby()` · 저장 `GameState.push_on`·`push_asked` · 토큰 올리기 `Cloud.push_register()` |
 | 서버 | `server/supabase/ops/push.sql`(표·함수·트리거, **⚠ 미실행**) · `server/supabase/functions/push-mail/index.ts`(Edge Function, **⚠ 미배포**) |
 
@@ -67,27 +67,32 @@ mail / rewards insert ──(문장 단위 트리거, 받을 계정 모음)─�
 ## 4. 권한·설정
 
 - **권한 묻기**: 첫 실행에 바로 묻지 않는다. **한 판이라도 하고(행동력이 10 아래로 내려감) 로비에 처음 섰을 때 한 번**(`GameState.push_asked`) — 행동력이 준 걸 본 뒤라 알림이 왜 필요한지 안다. 안드로이드 13+ 는 `POST_NOTIFICATIONS`, iOS 는 한 번 물으면 로컬·원격 모두. 거절하면 다시 묻지 않는다(OS 가 막는다). 설정 앱에서 켜면 다음 실행부터 토큰이 올라간다.
-- **설정 > 게임 > 알림 `[켜기|끄기]`** (세로 설정, 음성 채팅 칸과 같은 모양, 기본 켜기): 끄면 행동력 예약을 지우고 서버에 `enabled = false` 를 올려 우편 푸시도 오지 않는다. **알림 플러그인이 든 앱에서만 보인다**(`Platform.notify_supported()`) — 지금 빌드에는 없다. 캡처용 실행 인자 `--notify-row`.
+- **설정 > 게임 > 알림 `[켜기|끄기]`** (세로 설정, 음성 채팅 칸과 같은 모양, 기본 켜기): 끄면 행동력 예약을 지우고 서버에 `enabled = false` 를 올려 우편 푸시도 오지 않는다. **알림 플러그인의 네이티브 쪽이 든 앱에서만 보인다**(`Platform.notify_supported()`) — 2026-12-16 부터 안드로이드 앱에 보인다(iOS 는 아직). 캡처용 실행 인자 `--notify-row`.
 - 저장: `GameState.push_on`(기본 true)·`push_asked`(기본 false), save.json.
 
-## 5. 플러그인 (원더 승인 후 설치)
+## 5. 플러그인 (2026-12-16 설치, 원더 "둘 다 설치")
 
-1단계 조사(2026-12-15). 둘 다 MIT. 아직 내려받지 않았다.
+둘 다 MIT. **Godot 4.6 용 판을 골랐다** — 두 저장소 모두 최신판(v6.0 · 2.5.0~3.1.0)은 Godot 4.7 용이다.
 
-| 쓰임 | 추천 | 저장소 | 지원 | 쓰는 API(코드가 찾는 이름) |
-|---|---|---|---|---|
-| 로컬 예약 알림 | **Notification Scheduler** (Cengiz) | github.com/godot-mobile-plugins/godot-notification-scheduler (예전 cengiz-pz 저장소 둘은 2026-01 보관 처리) | 안드로이드·iOS 한 GDScript 인터페이스. 에셋 라이브러리 iOS 판 Godot 4.6 표기, 안드로이드 판은 4.3 표기 — 설치 때 4.6 동작 확인 필요 | 전역 클래스 `NotificationScheduler`(노드) · `initialize()`/`initialization_completed` · `NotificationChannel`·`create_notification_channel()` · `NotificationData.set_id/set_channel_id/set_title/set_content/set_delay` · `schedule()` · `cancel(id)` · `has_/request_post_notifications_permission()` |
-| 원격 푸시(FCM) | **Godotx Firebase** (Messaging 모듈만) | github.com/godot-x/firebase | 안드로이드(minSdk 24)·iOS(13.0). **⚠ README 는 "Godot 4.7 이상"** — 에셋 라이브러리 2.4.1 은 4.6 표기. 4.6.3 에 맞는 판을 골라 시험해야 한다 | 싱글턴 `GodotxFirebaseCore`·`GodotxFirebaseMessaging` · `initialize()` · `request_permission()` · `get_token()` · 신호 `messaging_permission_granted`·`messaging_token_received(token)`·`messaging_message_received(title, body)` |
+| 쓰임 | 플러그인 · 판 | 넣은 곳 | 켜는 곳 |
+|---|---|---|---|
+| 로컬 예약 알림 | **Notification Scheduler v5.2** (godot-mobile-plugins/godot-notification-scheduler, `NotificationSchedulerPlugin-Multi-v5.2.zip` — "tested against Godot 4.6") | `addons/NotificationSchedulerPlugin/`(전역 클래스 `NotificationScheduler`·`NotificationChannel`·`NotificationData`·`CustomData`, 안드로이드 AAR `bin/`) · `assets/NotificationSchedulerPlugin/`(알림 작은 아이콘 — 내보낼 때 `android/build/res` 로 복사) · `ios/plugins/NotificationSchedulerPlugin.*`(xcframework·gdip) | `project.godot` 편집기 플러그인 · 안드로이드는 자동 · iOS 프리셋 `plugins/NotificationSchedulerPlugin` (**지금 false**) |
+| 원격 푸시(FCM) | **Godotx Firebase 2.4.1** (godot-x/firebase, `godotx_firebase.zip` — "Godot 4.6-stable"), **core·messaging 만** | `addons/godotx_firebase/`(내보내기 플러그인) · `android/firebase_core/`·`android/firebase_messaging/`(AAR — `.gitignore` 의 `/android/*` 예외로 저장소에 둔다) · `ios/plugins/firebase_core/`·`firebase_messaging/` | 안드로이드 프리셋 Mobile·PlayStore `firebase/enable_core`·`enable_messaging` = true, `firebase/android_config_file` = `res://google-services.json` · iOS 프리셋 `plugins/GodotxFirebaseCore`·`GodotxFirebaseMessaging` (**지금 false**) · 앱 코드 `cattris/push/remote` (**지금 false**) |
 
-- 다른 후보: kyoz/godot-local-notification(MIT, 로컬만, 한 플러그인), syntaxerror247/GodotFirebaseAndroid(MIT, 안드로이드만, 메시징 "준비 중"), somnigamestudios/godot-firebase-ios(iOS만).
-- 설치 때 할 일: Godotx Firebase 는 안드로이드 Gradle 빌드(이미 켜져 있음)·`build.gradle` 에 google-services 플러그인 줄·내보내기 설정 "Firebase Core/Messaging" 켜기·`google-services.json`·`GoogleService-Info.plist`·iOS `UIBackgroundModes remote-notification`·Push Notifications capability(Codemagic). 내보내기 필터에 플러그인 폴더 제외 규칙. 플러그인 API 이름이 표와 다르면 `push_notify.gd` 의 `_local_*`·`_remote_*` 만 고친다.
-- 스토어 신고: 구글 플레이 데이터 보안에 "기기 또는 기타 ID(푸시 토큰) — 앱 기능" 추가, App Store 개인정보에 같은 항목. 안드로이드 13+ 권한 `POST_NOTIFICATIONS`(플러그인이 매니페스트에 넣는다).
+- **iOS xcframework 는 기기용 `ios-arm64` 한 벌만 남겼다**: 원본 zip 은 macOS·Mac Catalyst·tvOS·watchOS·시뮬레이터 판을 다 담아 core 94MB + messaging 33MB 이고, macOS·Catalyst 판의 심볼릭 링크(108개)가 윈도우에서 풀리지 않는다. 기기용 판에는 링크가 없어 21MB 로 줄였고, 각 `Info.plist` 의 `AvailableLibraries` 도 `ios-arm64` 하나로 고쳤다. 그래서 **iOS 시뮬레이터 빌드에는 쓸 수 없다**(Codemagic 은 기기용만 만든다). analytics·crashlytics 모듈은 넣지 않았다 — 단 core 의 gdip 가 FirebaseAnalytics·GoogleAppMeasurement 프레임워크를 같이 싣는다(iOS 를 켤 때 App Store 개인정보 항목 확인).
+- 플러그인 쓰는 이름(코드 `push_notify.gd`, 설치본에서 확인): `NotificationScheduler.initialize()`/`initialization_completed` · `NotificationChannel.set_id/set_name/set_description/set_importance/set_badge_enabled` → `create_notification_channel()` (**중요도를 안 넣으면 채널이 만들어지지 않는다** — 에뮬레이터에서 "Channel missing" 으로 확인, DEFAULT=3 을 넣음) · `NotificationData.set_id/set_channel_id/set_title/set_content/set_delay` → `schedule()` · `cancel(id)` · `has_/request_post_notifications_permission()` / Firebase 싱글턴 `GodotxFirebaseCore.initialize()` · `GodotxFirebaseMessaging.initialize()/request_permission()/get_token()` · 신호 `messaging_permission_granted`·`messaging_token_received(token)`·`messaging_message_received(title, body)`.
+- 앱 코드의 문: 로컬은 엔진 싱글턴 `NotificationSchedulerPlugin` 이 있을 때만(웹·PC·iOS 지금 빌드는 없다), 원격은 `cattris/push/remote` 가 참일 때만 초기화한다 — **Firebase 설정 파일 없이 iOS 에서 Firebase 를 초기화하면 앱이 죽는다.** 안드로이드는 설정 파일이 없어도 죽지 않는다(로그 "Default FirebaseApp failed to initialize" 만, 2026-12-16 에뮬레이터).
+- 내보내기 필터: Web·WebMobile·Steam 은 `addons/NotificationSchedulerPlugin/*`·`addons/godotx_firebase/*` 를 뺀다, iOS 는 `addons/godotx_firebase/*` 를 뺀다(편집기 전용).
+- 안드로이드 매니페스트(플러그인이 넣는다): `POST_NOTIFICATIONS` 권한, 알림 받는 리시버·부팅 뒤 다시 거는 `BootReceiver`, FCM 서비스. 정확한 알람 권한(`SCHEDULE_EXACT_ALARM`)은 넣지 않았다 — **예약 알림은 "정확하지 않은 알람"이라 몇 분 늦게 뜰 수 있다**(행동력 알림에는 충분하다).
+- 스토어 신고: 구글 플레이 데이터 보안에 "기기 또는 기타 ID(푸시 토큰) — 앱 기능" 추가는 **원격 푸시를 켤 때**, App Store 개인정보도 iOS 를 켤 때.
 
 ## 6. 남은 일
 
-1. 원더 승인 → 플러그인 두 개 설치·4.6.3 빌드 확인·실기기(안드로이드·iOS)에서 예약 알림 확인.
-2. 원더 준비물(아래) → Edge Function 배포·시크릿 → `ops/push.sql` 실행(실행 전 보고) → 테스트 계정으로 개인 우편 1통 보내 알림 확인.
-3. 스토어 데이터 보안·개인정보 신고 갱신.
+1. ~~플러그인 두 개 설치·4.6.3 빌드 확인~~ (2026-12-16) · ~~안드로이드 예약 알림 확인~~(에뮬레이터, 7절) · 실기기 안드로이드 확인은 다음 테스트 빌드 때.
+2. **iOS 켜기**: iOS 프리셋 `plugins/NotificationSchedulerPlugin=true` 로 Codemagic 시험 빌드 한 번 → 되면 TestFlight 에서 행동력 알림 확인. (출시 심사 중이라 iOS 빌드를 깨지 않도록 꺼 둔 채로 넣었다.)
+3. 원더 준비물(아래) → `google-services.json` 을 `res://` 에 두고(`.gitignore` 여부 결정), `android/build/build.gradle` 에 google-services Gradle 플러그인 줄 추가(`android/build` 는 저장소 밖이라 빌드 PC 마다), iOS 는 `GoogleService-Info.plist` + 프리셋 Firebase 두 줄 true + Push Notifications capability·`UIBackgroundModes remote-notification` → `cattris/push/remote=true`.
+4. Edge Function 배포·시크릿 → `ops/push.sql` 실행(실행 전 보고) → 테스트 계정으로 개인 우편 1통 보내 알림 확인.
+5. 스토어 데이터 보안·개인정보 신고 갱신.
 
 **원더가 할 일 (준비물)** — `docs/my_tasks.md` "휴대폰 알림" 절
 - Firebase 프로젝트 만들기(원더휠 구글 계정) → 안드로이드 앱 `com.wonderwheel.cattris`·iOS 앱 `com.wonderwheel.cattris` 등록 → `google-services.json`·`GoogleService-Info.plist` 받기.
@@ -97,4 +102,6 @@ mail / rewards insert ──(문장 단위 트리거, 받을 계정 모음)─�
 ## 7. 시험
 
 - `res://tests/test_push.tscn` → `ALL TESTS PASSED` (2026-12-15): 2분 안이면 예약 안 함 · 낮은 그대로 · 22시 → 다음날 8시 · 새벽 2시 → 그날 8시 · 8시 정각 그대로 · 줄어든 행동력 → 알림 하나(시각 = 가득 찰 시각) · 제목 번역 · 앞으로 오면 지움 · 가득이면 없음 · 끄면 없음·저장 · 첫 판 뒤 로비에서 권한 한 번만.
+- **에뮬레이터 (2026-12-16, Android 14 x86_64, 디버그 APK)**: 앱 실행 → 채널 `cattris_main`("Game alerts") 생성 → 홈으로 나가면 1001번 예약 → 20초 뒤 알림 "Energy is full! / Your cats are waiting. Come climb a round!" 이 뜸(dumpsys notification 으로 확인). 나갔다가 4초 만에 돌아오면 `cancel(1001)` 로 지워져 알림이 뜨지 않음. Firebase 는 설정 파일 없이 로드만 되고 앱은 정상.
+  - 시험용 문(디버그 빌드에서만): 실행 인자 `--push-test=<초>` 나 파일 `user://push_test_sec` 가 있으면 행동력과 상관없이 그 초 뒤로 건다 — `adb shell "run-as com.wonderwheel.cattris sh -c 'echo 20 > files/push_test_sec'"` 후 앱을 열고 홈으로. 권한은 `adb shell pm grant com.wonderwheel.cattris android.permission.POST_NOTIFICATIONS`.
 - 캡처: `res://tests/mobile_shots.tscn -- --mobile --only=settings --notify-row --audit --sizes=1080x1920,1080x2400,1080x1620` → 설정 게임 묶음 `알림 [켜기|끄기]`, 간격 검사 0건 (2026-12-15).

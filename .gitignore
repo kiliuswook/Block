@@ -1,6 +1,9 @@
 # Godot 4+ specific ignores
 .godot/
-/android/
+/android/*
+# 원격 푸시 플러그인(Godotx Firebase) AAR 은 저장소에 둔다 — docs/systems/push.md
+!/android/firebase_core/
+!/android/firebase_messaging/
 
 # Build artifacts
 /build/

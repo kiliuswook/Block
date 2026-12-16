@@ -97,7 +97,8 @@ Supabase 프로젝트 `cattris` 연결, 모바일 웹판(m/)에서 구글 계정
 
 ## 휴대폰 알림 (2026-12-15) — [systems/push.md](systems/push.md) 5·6절
 
-- [ ] 알림 플러그인 두 개 설치 승인 (Notification Scheduler · Godotx Firebase Messaging — 둘 다 MIT, Claude 가 내려받아 넣는다)
+- [x] 알림 플러그인 두 개 설치 승인 → 2026-12-16 설치 (Notification Scheduler v5.2 · Godotx Firebase 2.4.1)
+- [ ] (Claude) iOS 알림 켜기 — Codemagic 시험 빌드 한 번 돌려도 되는지 알려 주기
 - [ ] Firebase 프로젝트 만들기 → 안드로이드·iOS 앱 `com.wonderwheel.cattris` 등록 → `google-services.json` · `GoogleService-Info.plist` 받아 두기
 - [ ] Firebase 서비스 계정 키(JSON, FCM 보내기 권한) — Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 용 (조직 정책이 막으면 알려 주기)
 - [ ] APNs 인증 키(.p8) 만들어 Firebase 콘솔 > 클라우드 메시징 > Apple 앱에 올리기, 앱 ID 에 Push Notifications 켜기
