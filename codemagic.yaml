@@ -126,12 +126,15 @@ workflows:
           ! grep -q '^ios\.' addons/webrtc_native/webrtc_native.gdextension
       - *export_xcode
       - name: 시뮬레이터용 빌드
+        # Godot 4.6.3 공식 템플릿의 시뮬레이터 libgodot.a 는 x86_64 만 들어 있다 — x86_64 로 빌드해 Rosetta 로 돌린다
         script: |
           set -o pipefail
           xcodebuild -project build/ios/cattris.xcodeproj -scheme cattris -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO EXCLUDED_ARCHS="" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build/sim_build.log 2>&1 || {
-              grep -n -E "error:|fatal|Undefined symbol|ld:" build/sim_build.log | head -80
+              grep -n -E "error:|fatal|Undefined symbol|ld: [^w]" build/sim_build.log | head -40
+              grep -n -A12 "Undefined symbols" build/sim_build.log | head -40
               tail -n 80 build/sim_build.log
               exit 1
             }
