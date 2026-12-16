@@ -79,43 +79,43 @@ func _test_rules() -> void:
 
 
 func _test_trophy() -> void:
-	# 같은 점수면 순위별 기본 그대로 (docs/systems/battle.md 4절 표)
+	# 같은 점수면 순위별 기본 그대로 (2026-12-16 2차 반값) (docs/systems/battle.md 4절 표)
 	var eq := [[1500, false], [1500, false], [1500, false]]
 	var got := []
 	for r in range(1, 5):
 		got.append(Rules.trophy_delta(1500, r, eq))
-	_check("trophy: equal -> %s" % str(got), got == [30, 10, -10, -25])
+	_check("trophy: equal -> %s" % str(got), got == [15, 5, -5, -13])
 	# 낮은 내가 높은 상대들과: 이기면 더, 지면 덜
 	var hi := [[1400, false], [1400, false], [1400, false]]
 	got = []
 	for r in range(1, 5):
 		got.append(Rules.trophy_delta(1000, r, hi))
-	_check("trophy: 1000 vs 1400 -> %s" % str(got), got == [46, 26, 6, -6])
+	_check("trophy: 1000 vs 1400 -> %s" % str(got), got == [23, 13, 3, -3])
 	# 높은 내가 낮은 상대들과: 이기면 덜, 지면 더
 	var lo := [[1000, false], [1000, false], [1000, false]]
 	got = []
 	for r in range(1, 5):
 		got.append(Rules.trophy_delta(1400, r, lo))
-	_check("trophy: 1400 vs 1000 -> %s" % str(got), got == [14, -6, -26, -38])
+	_check("trophy: 1400 vs 1000 -> %s" % str(got), got == [7, -3, -13, -19])
 	# 차이가 아주 커도 배수 0.2~1.8 — 1위는 오르고 4위는 내려간다
 	var far := [[1200, false], [1200, false], [1200, false]]
-	_check("trophy: 2400 1st still up (+6)", Rules.trophy_delta(2400, 1, far) == 6)
-	_check("trophy: 2400 4th capped (-45)", Rules.trophy_delta(2400, 4, far) == -45)
+	_check("trophy: 2400 1st still up (+3)", Rules.trophy_delta(2400, 1, far) == 3)
+	_check("trophy: 2400 4th capped (-23)", Rules.trophy_delta(2400, 4, far) == -23)
 	var far2 := [[2400, false], [2400, false], [2400, false]]
-	_check("trophy: 1200 1st capped (+54)", Rules.trophy_delta(1200, 1, far2) == 54)
-	_check("trophy: 1200 4th still down (-5)", Rules.trophy_delta(1200, 4, far2) == -5)
+	_check("trophy: 1200 1st capped (+27)", Rules.trophy_delta(1200, 1, far2) == 27)
+	_check("trophy: 1200 4th still down (-3)", Rules.trophy_delta(1200, 4, far2) == -3)
 	# AI 셋 = 절반, AI 트로피는 보지 않는다(나와 같은 점수로 친다)
 	var ai := [[1200, true], [1200, true], [1200, true]]
-	_check("trophy: all AI halves (1st +15)", Rules.trophy_delta(1200, 1, ai) == 15)
+	_check("trophy: all AI halves (1st +8)", Rules.trophy_delta(1200, 1, ai) == 8)
 	var ai_low := [[100, true], [100, true], [100, true]]
 	_check("trophy: weak AI gives no extra", Rules.trophy_delta(1200, 4, ai_low) == Rules.trophy_delta(1200, 4, ai))
 	# 사람 하나(2000) + AI 둘
-	_check("trophy: 1500 vs 2000+AI 1st +24",
-			Rules.trophy_delta(1500, 1, [[2000, false], [1500, true], [1500, true]]) == 24)
+	_check("trophy: 1500 vs 2000+AI 1st +12",
+			Rules.trophy_delta(1500, 1, [[2000, false], [1500, true], [1500, true]]) == 12)
 	# 평민은 잃는 것만 절반
 	var br := [[1000, false], [1000, false], [1000, false]]
-	_check("trophy: bronze loss halved (4th -13)", Rules.trophy_delta(1000, 4, br) == -13)
-	_check("trophy: bronze win not halved (1st +30)", Rules.trophy_delta(1000, 1, br) == 30)
+	_check("trophy: bronze loss halved (4th -6)", Rules.trophy_delta(1000, 4, br) == -6)
+	_check("trophy: bronze win not halved (1st +15)", Rules.trophy_delta(1000, 1, br) == 15)
 	_check("trophy: never below 0", Rules.trophy_delta(2, 4, [[2, false], [2, false], [2, false]]) == -2)
 
 

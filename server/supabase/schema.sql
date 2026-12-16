@@ -2514,7 +2514,8 @@ select cron.schedule('cattris-battle-weekly-settle', '6 15 * * 0',
 --
 --   e      = 상대들과의 평균 기대 승률. 사람 상대 = 1 / (1 + 10^((상대 − 나) / 800)), AI 상대 = 0.5(트로피를 보지 않는다)
 --   증감   = (이긴 몫[순위] × clamp(2(1−e), 0.2, 1.8) − 진 몫[순위] × clamp(2e, 0.2, 1.8)) × AI 몫 평균(사람 1 · AI 0.5)
---   이긴 몫 = 30 · 20 · 10 · 0, 진 몫 = 0 · 10 · 20 · 25 (1~4위) → 같은 점수면 +30 · +10 · −10 · −25 (지금과 같다)
+--   이긴 몫 = 15 · 10 · 5 · 0, 진 몫 = 0 · 5 · 10 · 12.5 (1~4위) → 같은 점수면 +15 · +5 · −5 · −13
+--   (2026-12-16 2차 원더 "점수 변동량이 너무 커. 반으로 줄이자 +,- 모두 반값으로" — 처음 값의 절반)
 --   평민(1200 미만)은 잃을 때 절반, 0 아래 없음, 반올림은 0 에서 먼 쪽(GDScript round 와 같다).
 --
 -- 서바이벌(coop_submit)은 이제 판 id(p_match)를 받아 그 판 battle_matches.trophies(판을 만들 때의 사람 트로피)를 읽는다.
@@ -2527,8 +2528,8 @@ create or replace function public.battle_delta(mine int, p_rank int, opp int[], 
 returns int language plpgsql immutable as $$
 declare
 	r      int := greatest(1, least(4, coalesce(p_rank, 4)));
-	win_w  int := (array[30, 20, 10, 0])[greatest(1, least(4, coalesce(p_rank, 4)))];
-	loss_w int := (array[0, 10, 20, 25])[greatest(1, least(4, coalesce(p_rank, 4)))];
+	win_w  float8 := (array[15, 10, 5, 0]::float8[])[greatest(1, least(4, coalesce(p_rank, 4)))];
+	loss_w float8 := (array[0, 5, 10, 12.5]::float8[])[greatest(1, least(4, coalesce(p_rank, 4)))];
 	n      int := coalesce(array_length(opp, 1), 0);
 	e      float8 := 0;
 	share  float8 := 0;

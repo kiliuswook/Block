@@ -4,7 +4,8 @@
 --
 --   e      = 상대들과의 평균 기대 승률. 사람 상대 = 1 / (1 + 10^((상대 − 나) / 800)), AI 상대 = 0.5(트로피를 보지 않는다)
 --   증감   = (이긴 몫[순위] × clamp(2(1−e), 0.2, 1.8) − 진 몫[순위] × clamp(2e, 0.2, 1.8)) × AI 몫 평균(사람 1 · AI 0.5)
---   이긴 몫 = 30 · 20 · 10 · 0, 진 몫 = 0 · 10 · 20 · 25 (1~4위) → 같은 점수면 +30 · +10 · −10 · −25 (지금과 같다)
+--   이긴 몫 = 15 · 10 · 5 · 0, 진 몫 = 0 · 5 · 10 · 12.5 (1~4위) → 같은 점수면 +15 · +5 · −5 · −13
+--   (2026-12-16 2차 원더 "점수 변동량이 너무 커. 반으로 줄이자 +,- 모두 반값으로" — 처음 값 30·20·10·0 / 0·10·20·25 의 절반)
 --   평민(1200 미만)은 잃을 때 절반, 0 아래 없음, 반올림은 0 에서 먼 쪽(GDScript round 와 같다).
 --
 -- 서바이벌(coop_submit)은 이제 판 id(p_match)를 받아 그 판 battle_matches.trophies(판을 만들 때의 사람 트로피)를 읽는다.
@@ -17,8 +18,8 @@ create or replace function public.battle_delta(mine int, p_rank int, opp int[], 
 returns int language plpgsql immutable as $$
 declare
 	r      int := greatest(1, least(4, coalesce(p_rank, 4)));
-	win_w  int := (array[30, 20, 10, 0])[greatest(1, least(4, coalesce(p_rank, 4)))];
-	loss_w int := (array[0, 10, 20, 25])[greatest(1, least(4, coalesce(p_rank, 4)))];
+	win_w  float8 := (array[15, 10, 5, 0]::float8[])[greatest(1, least(4, coalesce(p_rank, 4)))];
+	loss_w float8 := (array[0, 5, 10, 12.5]::float8[])[greatest(1, least(4, coalesce(p_rank, 4)))];
 	n      int := coalesce(array_length(opp, 1), 0);
 	e      float8 := 0;
 	share  float8 := 0;
@@ -143,8 +144,8 @@ grant execute on function public.coop_submit(int, int, text, text, uuid) to auth
 
 notify pgrst, 'reload schema';
 
--- 확인: 같은 점수 1500 → 30 · 10 · −10 · −25 / 1000 vs 1400 셋 → 46 · 26 · 6 · −6 / 1400 vs 1000 셋 → 14 · −6 · −26 · −38
---       2400 vs 1200 셋 → 6 · −45(1·4위) / AI 셋 1000 → 15 · −6 (지금과 같다) / submit 인자
+-- 확인: 같은 점수 1500 → 15 · 5 · −5 · −13 / 1000 vs 1400 셋 → 23 · 13 · 3 · −3 / 1400 vs 1000 셋 → 7 · −3 · −13 · −19
+--       2400 vs 1200 셋 → 3 · −23(1·4위) / AI 셋 1000 → 8 · −3 / submit 인자
 select
 	(select array_agg(public.battle_delta(1500, r, array[1500, 1500, 1500], array[false, false, false]) order by r)
 		from generate_series(1, 4) r) as eq_1500,
