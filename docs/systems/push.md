@@ -5,7 +5,7 @@
 | 최종 수정일 | 2026-12-16 3단계 (원더 "직접 해줘"·"캣트리스 프로젝트만 정책 풀기"·"역할 주고 진행": Firebase·APNs·서버 키·서버 함수·push.sql, 안드로이드 에뮬레이터 우편 푸시 수신 확인) · 2026-12-16 2단계 (원더 "둘 다 설치": 플러그인 두 개 설치, 안드로이드 빌드·에뮬레이터 알림 확인) · 2026-12-15 (원더 "모바일 푸쉬알림 시스템 추가 — 행동력이 다 찼을때, 우편이 왔을때(멀티 보상, 이벤트 보상 우편 등)" — 1단계: 플러그인 없이 들어갈 수 있는 코드·문구·서버 초안) |
 | 게임 버전 | 1.0.0 |
 | 적용 | 모바일 **앱**(안드로이드·iOS)만. 모바일 웹 `m/`·PC용 구글 플레이 게임즈·스팀·PC 웹은 아무것도 하지 않는다 |
-| 상태 | **3단계 (2026-12-16)** — **안드로이드 앱: 행동력 알림 + 우편 푸시 동작**(에뮬레이터, 7절). 우편 푸시는 안드로이드만 켬(`cattris/push/remote_android=true`, `remote=false` 그대로). **iOS 는 아직 꺼 둠**(행동력 알림은 Codemagic 시험 빌드 `ios-push-test` 대기, 우편 푸시는 `GoogleService-Info.plist`·Push capability 필요) — 6절 |
+| 상태 | **3단계 (2026-12-16)** — **안드로이드 앱: 행동력 알림 + 우편 푸시 동작**(에뮬레이터, 7절). 우편 푸시는 안드로이드만 켬(`cattris/push/remote_android=true`, `remote=false` 그대로). **iOS 는 아직 꺼 둠**(행동력 알림 플러그인을 켠 Codemagic 시험 빌드 `ios-push-test` 는 2026-12-16 성공 — 실기기 확인 전이라 프리셋은 아직 false, 우편 푸시는 `GoogleService-Info.plist`·Push capability 필요) — 6절 |
 | 코드 | `mobile/push/push_notify.gd`(알림 노드) · `mobile/mobile_platform.gd`(앱에서 노드를 붙임, `notify_supported()`) · `platform/platform_base.gd`·`platform.gd`(`notify_supported()`·`notify_set_enabled()`) · 설정 줄 `core/scripts/settings_panel.gd` `_build_notify_segments()` · 로비 훅 `mobile/ui/title_mobile.gd` `_push_on_lobby()` · 저장 `GameState.push_on`·`push_asked` · 토큰 올리기 `Cloud.push_register()` |
 | 서버 | `server/supabase/ops/push.sql`(표·함수·트리거, 2026-12-16 운영 cattris 실행) · `server/supabase/functions/push-mail/index.ts`(Edge Function, 2026-12-16 배포) · Firebase 프로젝트 `cattris-wonderwheel` · 발송 서비스 계정 `fcm-sender@cattris-wonderwheel.iam.gserviceaccount.com`(역할 Firebase Cloud Messaging Admin, 키는 Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 에만) |
 
@@ -89,7 +89,7 @@ mail / rewards insert ──(문장 단위 트리거, 받을 계정 모음)─�
 ## 6. 남은 일
 
 1. ~~플러그인 두 개 설치·4.6.3 빌드 확인~~ (2026-12-16) · ~~안드로이드 예약 알림 확인~~(에뮬레이터, 7절) · 실기기 안드로이드 확인은 다음 테스트 빌드 때.
-2. **iOS 켜기**: Codemagic 워크플로 `ios-push-test`("캣트리스 iOS 알림 시험 빌드 (업로드 안 함)", 2026-12-16 원더 "지금 돌리기") — 빌드 안에서만 프리셋 `plugins/NotificationSchedulerPlugin` 을 true 로 바꿔 IPA 까지 만들고 App Store Connect 에는 올리지 않는다(publishing 은 메일만). **⚠ Codemagic 은 GitHub 저장소에서 빌드하므로 dev main 을 푸시해야 돌릴 수 있다 — 푸시 대기.** 되면 프리셋 true 로 바꿔 TestFlight 에서 행동력 알림 확인. (출시 심사 중이라 iOS 빌드를 깨지 않도록 꺼 둔 채로 넣었다.)
+2. **iOS 켜기**: Codemagic 워크플로 `ios-push-test`("캣트리스 iOS 알림 시험 빌드 (업로드 안 함)", 2026-12-16 원더 "지금 돌리기") — 빌드 안에서만 프리셋 `plugins/NotificationSchedulerPlugin` 을 true 로 바꿔 IPA 까지 만들고 App Store Connect 에는 올리지 않는다(publishing 은 메일만). **2026-12-16 결과(원더 "푸쉬" 뒤, 커밋 71c278b, Codemagic Block 빌드 #1, id 6b2235a450f74aa39577d722): 성공 2분 48초, `cattris.ipa` 85.8MB, IPA 안에 `NotificationSchedulerPlugin.xcframework` 서명이 들어간 것 확인.** 업로드하지 않았으니 기기에서 보려면 TestFlight 빌드가 필요하다 — 다음 테스트 배포 때 프리셋 true 로 바꿔 TestFlight 에서 행동력 알림 확인. (출시 심사 중이라 iOS 빌드를 깨지 않도록 꺼 둔 채로 넣었다.)
 3. 원더 준비물(아래) → `google-services.json` 을 `res://` 에 두고(`.gitignore` 여부 결정), `android/build/build.gradle` 에 google-services Gradle 플러그인 줄 추가(`android/build` 는 저장소 밖이라 빌드 PC 마다), iOS 는 `GoogleService-Info.plist` + 프리셋 Firebase 두 줄 true + Push Notifications capability·`UIBackgroundModes remote-notification` → `cattris/push/remote=true`.
 4. ~~Edge Function 배포~~ (2026-12-16: `push-mail` 을 대시보드 편집기로 배포, Verify JWT 끔 — 시크릿 없이 부르면 403 확인) · ~~`PUSH_HOOK_SECRET`·Vault `push_hook_secret`/`push_hook_url`~~ (같은 무작위 64자, 값은 어디에도 남기지 않았다) · `FCM_SERVICE_ACCOUNT` 대기(아래 서버 키) → `ops/push.sql` 실행(실행 전 보고) → 테스트 계정으로 개인 우편 1통 보내 알림 확인.
 5. 스토어 데이터 보안·개인정보 신고 갱신 — 해야 할 항목은 6-1.
