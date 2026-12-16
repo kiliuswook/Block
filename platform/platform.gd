@@ -23,9 +23,11 @@ func _ready() -> void:
 	# 익스포트 필터로 빠진 구현체를 강제로 부르면 null이 오므로 존재를 확인한다.
 	impl = load(path).new() if path != "" and ResourceLoader.exists(path) \
 			else PlatformBase.new()
-	# PC용 Google Play Games 는 가로 화면으로 (docs/systems/play_pc.md) — 구현체 setup() 이
-	# 창 맞춤(ScreenFit.fit_window)을 하기 전에 정한다.
-	if path.ends_with("mobile_platform.gd") and is_play_pc():
+	# PC용 Google Play Games 가로 화면 (docs/systems/play_pc.md 9~11절) — 구현체 setup() 이
+	# 창 맞춤(ScreenFit.fit_window)을 하기 전에 정한다. 2026-12-16 원더: PC 도 휴대폰과 같은 세로 화면으로
+	# → `PLAY_PC_LANDSCAPE` 가 거짓이면 쓰지 않는다(가로 코드는 남겨 둠, 시험은 `-- --play-pc-land`).
+	if path.ends_with("mobile_platform.gd") and is_play_pc() \
+			and (ScreenFit.PLAY_PC_LANDSCAPE or _forced("--play-pc-land")):
 		ScreenFit.landscape = true
 		if OS.get_name() == "Android":
 			DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
@@ -80,7 +82,7 @@ var _play_pc := -1
 ## 안드로이드 PackageManager 의 HPE_EXPERIENCE 기능으로 판단한다(구글 공식 방법).
 func is_play_pc() -> bool:
 	if _play_pc < 0:
-		_play_pc = 1 if _forced("--play-pc") else 0  # 데스크톱에서 흉내: -- --mobile --play-pc
+		_play_pc = 1 if (_forced("--play-pc") or _forced("--play-pc-land")) else 0  # 데스크톱에서 흉내: -- --mobile --play-pc (가로는 --play-pc-land)
 		if _play_pc == 0 and OS.get_name() == "Android" and Engine.has_singleton("AndroidRuntime"):
 			var act: Object = Engine.get_singleton("AndroidRuntime").getActivity()
 			if act != null and act.getPackageManager().hasSystemFeature(

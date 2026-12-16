@@ -93,3 +93,45 @@ static func draw_ring(ci: CanvasItem, c: Vector2, r0: float, t: float, col: Colo
 static func squash(ci: CanvasItem, pivot: Vector2, sx: float, sy: float) -> void:
 	var tf := Transform2D(0.0, Vector2(sx, sy), 0.0, pivot) * Transform2D(0.0, -pivot)
 	ci.draw_set_transform_matrix(tf)
+
+
+## PC용 Google Play Games 세로 화면 (2026-12-16, docs/systems/play_pc.md 12절) — 터치 버튼 위에
+## 그 동작의 키보드 키를 작은 키캡 칩으로 얹는다. 휴대폰에서는 그리지 않는다.
+static func key_chips_on() -> bool:
+	var pf: Node = Engine.get_main_loop().root.get_node_or_null("Platform") \
+			if Engine.get_main_loop() is SceneTree else null
+	return pf != null and pf.has_method("is_play_pc") and pf.is_play_pc()
+
+
+## 동작에 달린 키 이름 (입력 맵 첫 키, 점프는 SPACE 를 먼저).
+static func key_label(action: String) -> String:
+	if not InputMap.has_action(action):
+		return ""
+	var names: Array[String] = []
+	for e: InputEvent in InputMap.action_get_events(action):
+		if e is InputEventKey:
+			var code: int = e.physical_keycode if e.physical_keycode != 0 else e.keycode
+			names.append(OS.get_keycode_string(code).to_upper())
+	if names.is_empty():
+		return ""
+	if "SPACE" in names:
+		return "SPACE"
+	var n := names[0]
+	return {"LEFT": "←", "RIGHT": "→", "UP": "↑", "DOWN": "↓"}.get(n, n)
+
+
+## 키캡 칩 하나 — 가운데 `c`, 글자 높이 `fs`.
+static func draw_key_chip(ci: CanvasItem, c: Vector2, text: String, fs: int) -> void:
+	if text == "":
+		return
+	var font := UiKit.font_bold()
+	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var r := Rect2(c - Vector2(tw / 2.0 + fs * 0.45, fs * 0.72), Vector2(tw + fs * 0.9, fs * 1.44))
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(UiKit.INK, 0.82)
+	box.set_corner_radius_all(int(fs * 0.4))
+	box.border_color = Color(1, 1, 1, 0.9)
+	box.set_border_width_all(2)
+	ci.draw_style_box(box, r)
+	ci.draw_string(font, Vector2(r.position.x + fs * 0.45, c.y + fs * 0.36), text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)

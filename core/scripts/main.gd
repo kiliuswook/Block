@@ -1003,7 +1003,7 @@ func _draw_key_hint() -> void:
 		# 회전·내리기 없는 판 (Play PC 가로): 안내에서 그 줄을 뺀다
 		var gone := [tr("HUD_KEYS_ROTATE"), tr("TOUCH_PLACE"), tr("SET_ACT_SOFT_DROP")]
 		rows = rows.filter(func(r: Array) -> bool: return not str(r[1]) in gone)
-	if not board.weapons:  # 무기 없는 판은 무기 줄을 뺀다 (2026-12-16 Play PC 가로)
+	if not board.weapons or board.weapon_id == "" or replaying:  # 무기 없는 판(싱글 등)은 무기 줄을 뺀다 (2026-12-16 Play PC 가로)
 		rows = rows.filter(func(r: Array) -> bool: return str(r[1]) != tr("TOUCH_SKILL"))
 	for i in rows.size():
 		var col := i / 3

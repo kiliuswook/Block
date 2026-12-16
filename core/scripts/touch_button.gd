@@ -173,6 +173,7 @@ func _draw() -> void:
 		_draw_icon(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y))
 		_draw_cool(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y) / 2.0)
 		_end_fx(jr.get_center(), minf(body.size.x, body.size.y) / 2.0)
+		_draw_key(body, lift)
 		return
 	# 아래 두께 → 얼굴 → 잉크 외곽선. 눌리면 두께가 접히며 얼굴이 내려앉는다.
 	_begin_squash()
@@ -183,6 +184,16 @@ func _draw() -> void:
 	_draw_icon(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y))
 	_draw_cool(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y) / 2.0)
 	_end_fx(body.get_center() + Vector2(0.0, lift), minf(body.size.x, body.size.y) / 2.0)
+	_draw_key(body, lift)
+
+
+## PC용 플레이 게임즈: 버튼 아래 가장자리에 키보드 키 칩 (2026-12-16, play_pc.md 12절).
+func _draw_key(body: Rect2, lift: float) -> void:
+	if not TouchFx.key_chips_on():
+		return
+	var fs := int(clampf(minf(body.size.x, body.size.y) * 0.17, 16.0, 26.0))
+	TouchFx.draw_key_chip(self, Vector2(body.get_center().x, body.end.y + lift - fs * 0.3),
+			TouchFx.key_label(action), fs)
 
 
 ## 쿨타임 덮개 — 남은 몫만큼 어두운 부채꼴(12시부터 시계 방향으로 걷힌다) + 남은 초.

@@ -191,6 +191,11 @@ func _draw() -> void:
 				c + Vector2(-dir * sz * 0.7, sz * 0.9)])
 		draw_colored_polygon(tri, col)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if TouchFx.key_chips_on():  # PC용 플레이 게임즈: 키보드 키 칩 (2026-12-16, play_pc.md 12절)
+		var fs := int(clampf(h * 0.17, 16.0, 26.0))
+		for dir: int in [-1, 1]:
+			TouchFx.draw_key_chip(self, Vector2(w / 2.0 + dir * w * 0.25, h - fs * 0.3),
+					TouchFx.key_label("move_left" if dir < 0 else "move_right"), fs)
 	_fx.draw_bits(self)
 
 

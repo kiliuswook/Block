@@ -31,6 +31,8 @@ static var debug_safe := Vector2(-1.0, -1.0)
 ## PC용 Google Play Games 가로 화면 (docs/systems/play_pc.md). 참이면 모바일 빌드도
 ## 1920×1080 가로 판으로 그린다 — `Platform` 이 PC 를 알아채거나 `--play-pc` 인자로 켠다.
 const LAND_BASE := Vector2i(1920, 1080)
+## 2026-12-16 원더: PC용 플레이 게임즈도 휴대폰과 같은 세로 화면으로. 참으로 바꾸면 가로 판(9~11절)이 다시 켜진다.
+const PLAY_PC_LANDSCAPE := false
 static var landscape := false
 ## PC 가로 로비의 왼쪽 탭 레일 폭 (docs/systems/play_pc.md 10절). 타이틀(로비)만 켠다 — 그동안
 ## 타이틀 UI 층은 이만큼 오른쪽으로 밀려 있고, 화면 크기를 재는 페이지는 `ui_size()` 로 그만큼 좁게 본다.
