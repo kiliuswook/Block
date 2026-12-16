@@ -37,6 +37,9 @@ workflows:
         script: |
           set -e
           mkdir -p build/ios
+          # 개발용 의사 로케일 en_XA 는 iOS 빌드에서 뺀다 — en_XA.lproj 가 ITMS-90176(잘못된 로케일) 경고를 낸다
+          sed -i '' 's/, "res:\/\/shared\/locale\/[a-z]*\.en_XA\.translation"//g' project.godot
+          ! grep -q 'en_XA.translation' project.godot
           $GODOT --headless --path . --import || true
           $GODOT --headless --path . --export-release "iOS" build/ios/cattris.xcodeproj
           test -d build/ios/cattris.xcodeproj
