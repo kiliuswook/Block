@@ -338,6 +338,11 @@ var portrait_top := 0.0
 ## 세로 화면에서 우물을 화면 가운데에서 오른쪽으로 미는 거리(화면 px). 판 쪽이 왼쪽 띠에 ⏸·NEXT 를 두고
 ## 우물을 넓힐 때 쓴다(mobile/coop/coop_main.gd, docs/systems/mobile_layout.md 2.1절). 0 = 가운데.
 var portrait_shift_x := 0.0
+## PC용 Google Play Games 가로(ScreenFit.landscape)의 서바이벌·싱글 판 — 가로 화면에서도 위의 세로
+## 배치 값(portrait_top · portrait_zoom · portrait_deck · portrait_cat_at · portrait_shift_x)을 쓴다.
+## 휴대폰 세로와 같은 줄 수가 보이게 우물을 키운다 (mobile/coop/coop_main.gd `_layout_land()`,
+## docs/systems/play_pc.md 11절). 스팀·웹 가로는 거짓 그대로.
+var fit_land := false
 var track_move_timer := 0.0
 var fall_timer := 0.0
 var land_timer := 0.0
@@ -1036,7 +1041,7 @@ func land_dust(at: Vector2, power: float) -> void:
 ## 그대로 두면 우물 윗부분이 화면 중간에서 끊긴다.
 func _view_reach() -> float:
 	var vp := get_viewport_rect().size
-	return maxf(VIEW_BELOW, vp.y / 2.0 + 120.0) if vp.y > vp.x else VIEW_BELOW
+	return maxf(VIEW_BELOW, vp.y / 2.0 + 120.0) if fitted() else VIEW_BELOW
 
 
 ## 화면 크기가 바뀌었다(폴드 펼침 · 웹 창) — 무한의 카메라 배율을 다시 맞춘다.
@@ -1054,14 +1059,14 @@ func refit() -> void:
 ## 카메라 가로 자리 — 우물 가운데, 세로 화면은 portrait_shift_x 만큼 우물이 오른쪽으로 가게.
 func _cam_x() -> float:
 	var vp := get_viewport_rect().size
-	var shift := portrait_shift_x if vp.y > vp.x else 0.0
+	var shift := portrait_shift_x if fitted() else 0.0
 	return COLS * CELL / 2.0 - shift / maxf(view_zoom, 0.05)
 
 
 func _fit_zoom() -> float:
 	var vp := get_viewport_rect().size
 	var portrait := vp.y > vp.x
-	if portrait and portrait_zoom > 0.0:
+	if fitted() and portrait_zoom > 0.0:
 		return portrait_zoom
 	var top := 200.0 if portrait else 40.0
 	# 세로는 터치 덱 윗선까지 — 긴 폰·태블릿도 같은 규칙.
@@ -1100,9 +1105,9 @@ func _follow_cam(delta: float) -> void:
 	# screens reserve the bottom ~490px for the touch controls, so the cat
 	# rides higher there instead of hiding under the buttons.
 	var vp := get_viewport_rect().size
-	var usable := vp.y - portrait_deck + 30.0 if vp.y > vp.x else vp.y
+	var usable := vp.y - portrait_deck + 30.0 if fitted() else vp.y
 	# 화면 픽셀 거리를 카메라 줌으로 나눠 월드 거리로 바꾼다 — 줌이 1이 아니다.
-	var at := portrait_cat_at if vp.y > vp.x else 1.0 / 1.5
+	var at := portrait_cat_at if fitted() else 1.0 / 1.5
 	var cam_offset := (usable * at - vp.y / 2.0) / view_zoom  # cat screen y = usable * 2/3 (세로는 portrait_cat_at)
 	# Camera floor: at run start the bedrock floor *and the lava under it* sit
 	# just above the screen bottom (landscape) / the touch zone (portrait) —
@@ -2076,7 +2081,7 @@ func _fever_sky_top() -> float:
 ## 덮으므로 그 윗선이다.
 func _view_bottom_sy() -> float:
 	var vp := get_viewport_rect().size
-	return vp.y - portrait_deck if vp.y > vp.x else vp.y - 16.0
+	return vp.y - portrait_deck if fitted() else vp.y - 16.0
 
 
 ## 카메라가 보여 주는 아래 끝(월드 y) — 용암이 이보다 아래면 화면 밖이다.
@@ -2095,7 +2100,7 @@ func _view_top_y() -> float:
 	if cam == null:
 		return 0.0
 	var vp := get_viewport_rect().size
-	var sy := portrait_top if (portrait_top > 0.0 and vp.y > vp.x) else 16.0
+	var sy := portrait_top if (portrait_top > 0.0 and fitted()) else 16.0
 	return to_local(cam.get_screen_center_position()).y + (sy - vp.y * 0.5) / maxf(cam.zoom.y, 0.05)
 
 
@@ -3345,7 +3350,7 @@ func _endless_top_row() -> int:
 		return 0
 	var row := int(floor(cam.position.y / CELL)) - ENDLESS_SPAWN_AHEAD
 	var vp := get_viewport_rect().size
-	if portrait_top > 0.0 and vp.y > vp.x:
+	if portrait_top > 0.0 and fitted():
 		# 세로 화면은 위로 훨씬 많이 보여서 고정 칸수로는 블록이 화면 가운데쯤에서 나왔다 —
 		# 보이는 우물의 맨 윗줄(계기판 카드 바로 아래)에서 기다리게 한다.
 		var top := cam.position.y + (portrait_top - vp.y * 0.5) / maxf(view_zoom, 0.05)
@@ -3369,6 +3374,12 @@ func topout_rules() -> bool:
 func _top_out() -> void:
 	topped_out = true
 	_kill_player()
+
+
+## 세로 배치 값(portrait_*)으로 우물을 앉히는가 — 세로 화면, 또는 Play PC 가로 서바이벌(fit_land).
+func fitted() -> bool:
+	var vp := get_viewport_rect().size
+	return vp.y > vp.x or fit_land
 
 
 ## 세로 화면(모바일)인가 — 회전 방향처럼 세로에서만 다른 것을 가른다.

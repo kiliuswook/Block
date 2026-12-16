@@ -163,6 +163,7 @@ func _layout() -> void:
 	# 버튼은 연출 끝에 튀어나온다 (그 전엔 누를 수 없다 — 화면 누름은 건너뛰기)
 	var k := _back(_k(FX_BTNS, 0.3))
 	for b: Button in [_lobby, _again]:
+		_fit_btn(b)
 		b.visible = _t >= FX_BTNS
 		b.pivot_offset = b.size / 2.0
 		b.scale = Vector2.ONE * maxf(k, 0.01)
@@ -175,6 +176,7 @@ func _process(delta_t: float) -> void:
 		if _auto > 0.0 and _t >= FX_BTNS and speed > 0.0:
 			_auto -= delta_t
 			_again.text = "%s (%d)" % [_again_word, maxi(int(ceil(_auto)), 0)]
+			_fit_btn(_again)
 			if _auto <= 0.0:
 				_auto = 0.0
 				again_pressed.emit()
@@ -593,3 +595,12 @@ func _skin(f: RefCounted) -> Dictionary:
 	if not _skins.has(f.id):
 		_skins[f.id] = GameState.cat_skin(f.cat) if f.is_me else GameState.cat_skin(f.cat, 0)
 	return _skins[f.id]
+
+
+## 버튼 글자가 버튼보다 길면 줄인다 — `대기룸으로 (15)` 처럼 초가 붙으면 넘쳐 잘렸다
+## (2026-12-16, Play PC 가로에서 발견 · 세로도 같은 규칙). 넘치지 않으면 기본 40 그대로.
+func _fit_btn(b: Button) -> void:
+	if b == null or b.size.x <= 0.0:
+		return
+	var n := UiKit.fit_size(UiKit.font_bold(), b.text, b.size.x - 40.0, 40, 20)
+	b.add_theme_font_size_override("font_size", UiKit.fs(n))

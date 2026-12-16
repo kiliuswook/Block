@@ -116,8 +116,10 @@ func _on_matched(setup: Dictionary) -> void:
 
 
 func card() -> Rect2:
-	var s := minf(1.0, minf((size.x - 60.0) / CARD_W, (size.y - 120.0) / CARD_H))
-	return Rect2((size.x - CARD_W * s) / 2.0, (size.y - CARD_H * s) / 2.0, CARD_W * s, CARD_H * s)
+	# PC 가로(2026-12-16): 위 지갑 줄(약 120px)을 피해 그 아래에 카드를 둔다 (play_pc.md 11절)
+	var top := 130.0 if size.x > size.y else 0.0
+	var s := minf(1.0, minf((size.x - 60.0) / CARD_W, (size.y - top - 120.0) / CARD_H))
+	return Rect2((size.x - CARD_W * s) / 2.0, top + (size.y - top - CARD_H * s) / 2.0, CARD_W * s, CARD_H * s)
 
 
 func _process(delta: float) -> void:

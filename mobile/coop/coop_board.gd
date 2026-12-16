@@ -379,8 +379,8 @@ func _anchor_cam_y() -> float:
 	if lead == null or cam == null:
 		return cam.position.y if cam else 0.0
 	var vp := get_viewport_rect().size
-	var usable := vp.y - portrait_deck + 30.0 if vp.y > vp.x else vp.y
-	var cam_offset := (usable * (portrait_cat_at if vp.y > vp.x else 1.0 / 1.5) - vp.y / 2.0) / view_zoom
+	var usable := vp.y - portrait_deck + 30.0 if fitted() else vp.y
+	var cam_offset := (usable * (portrait_cat_at if fitted() else 1.0 / 1.5) - vp.y / 2.0) / view_zoom
 	var cam_floor := rows * CELL + LAVA_START_OFFSET + CELL * 0.6 \
 			- (_view_bottom_sy() - vp.y / 2.0) / view_zoom
 	return minf(lead.position.y - cam_offset, cam_floor)
@@ -421,7 +421,7 @@ func _bomb_spawn() -> void:
 	var keep := player
 	player = alive[randi() % alive.size()]
 	var vp := get_viewport_rect().size
-	var sy := portrait_top if (portrait_top > 0.0 and vp.y > vp.x) else 16.0
+	var sy := portrait_top if (portrait_top > 0.0 and fitted()) else 16.0
 	_top_force = _anchor_cam_y() + (sy - vp.y * 0.5) / maxf(view_zoom, 0.05)
 	super()
 	_top_force = NAN
@@ -735,7 +735,7 @@ func _jam_begin() -> void:
 ## 막대가 나오는 줄 — 선두 화면 맨 위 한 칸 위, 그보다 높이 솟은 블록이 있으면 그 위.
 func _jam_top_row() -> float:
 	var vp := get_viewport_rect().size
-	var sy := portrait_top if (portrait_top > 0.0 and vp.y > vp.x) else 16.0
+	var sy := portrait_top if (portrait_top > 0.0 and fitted()) else 16.0
 	var top_y := _anchor_cam_y() + (sy - vp.y * 0.5) / maxf(view_zoom, 0.05)
 	var top := int(floor(top_y / CELL)) - 1
 	for c: Vector2i in grid:

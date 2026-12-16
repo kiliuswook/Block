@@ -218,6 +218,9 @@ func _can_suspend() -> bool:
 func _place_coop_hud() -> void:
 	if coop == null:
 		return
+	if _land():
+		_place_land()
+		return
 	var vp := get_viewport_rect().size
 	var deck_top := vp.y - _deck_h
 	# 왼쪽 띠: ⏸ → NEXT 판(+ NEXT 글자) → 아래 칸(싱글 = 지금 층 판, 서바이벌 = 마이크 → 팀 카드 넷)
@@ -271,6 +274,9 @@ const COOP_CAT_AT := 0.72  # 냥이가 서는 높이(덱 윗선까지의 비율)
 func _layout_portrait() -> void:
 	super()
 	var vp := get_viewport_rect().size
+	if _land():
+		_layout_land()
+		return
 	if vp.y <= vp.x:
 		return
 	# 덱 = 버튼 한 줄뿐 — 팀 줄은 왼쪽 띠의 세로 카드로 옮겼다 (2026-12-15)
@@ -302,9 +308,12 @@ func _left_w() -> float:
 
 
 ## 우물 테 바깥 상자(화면 좌표, 가로만 뜻이 있다) — 왼쪽 띠 오른쪽에 붙고, 배율 상한에 걸리면 남는 폭의 가운데.
+## Play PC 가로는 화면 가운데.
 func _well_rect() -> Rect2:
 	var vp := get_viewport_rect().size
 	var w := EscapeBoard.COLS * EscapeBoard.CELL * _p_scale + EscapeBoard.FRAME_OUT * 2.0
+	if _land():
+		return Rect2((vp.x - w) / 2.0, LAND_TOP, w, vp.y - LAND_TOP - LAND_BOTTOM)
 	var room := vp.x - _left_w() - EDGE
 	var x := _left_w() + maxf((room - w) / 2.0, 0.0)
 	return Rect2(x, board.portrait_top, w, vp.y - _deck_h - board.portrait_top)
@@ -348,7 +357,7 @@ func _layout_coop_bar() -> void:
 
 func _rebuild_hud_groups() -> void:
 	var vp := get_viewport_rect().size
-	if vp.y <= vp.x:
+	if vp.y <= vp.x and not _land():
 		super()
 		return
 	hud_groups = []  # 계기판 카드 없음 — ⏸·NEXT 만 왼쪽 띠에 선다
@@ -704,14 +713,14 @@ func _show_new_record() -> void:
 		return
 	super()
 	var vp := get_viewport_rect().size
-	if vp.y > vp.x:
+	if vp.y > vp.x or _land():
 		record_label.visible = false
 
 
 ## 층 +n 알림 — 지금 층 숫자 옆에 붙던 것이라 세로 협동에는 없다.
 func _spawn_floor_popup(delta_floors: int) -> void:
 	var vp := get_viewport_rect().size
-	if vp.y > vp.x:
+	if vp.y > vp.x or _land():
 		return
 	super(delta_floors)
 
@@ -719,10 +728,141 @@ func _spawn_floor_popup(delta_floors: int) -> void:
 ## 다시 하기 — 부모가 큰 층수 카드를 되살리므로 세로 협동은 다시 접는다.
 func _hide_result_hud() -> void:
 	super()
+	if _land() and user_hud != null:  # 가로 PC: 판 위 프로필 카드는 결과창 때만 (세로와 같다)
+		user_hud.visible = false
+		user_hud.show_wallet = false
 	var vp := get_viewport_rect().size
-	if vp.y > vp.x:
+	if vp.y > vp.x or _land():
 		height_title.visible = false
 		height_label.visible = false
 		hud_groups = []
 		if is_instance_valid(hud_cards):
 			hud_cards.queue_redraw()
+
+
+# --- PC용 Google Play Games 가로 (2026-12-16 원더 "추천안대로 진행", docs/systems/play_pc.md 11절) ----------
+# 휴대폰과 같은 판(서버·규칙·랭킹을 같이 쓴다)이라 **보이는 줄 수도 휴대폰 세로와 같게** 우물 배율을 정한다
+# (더 많이 보이면 PC 쪽이 유리해진다). 우물은 화면 가운데에 위아래를 꽉 채워 서고,
+# 왼쪽 = NEXT 판 + 팀 카드 넷(싱글은 지금 층 판), 오른쪽 = ⏸ · 마이크 · 무기 버튼 + 아래 키 안내 카드.
+# SCORE·LINES 계기판 카드와 판 위 프로필(Lv) 카드는 없다 — 프로필 카드는 결과창 때만 뜬다(세로와 같다).
+const LAND_TOP := 20.0  # 화면 위 ↔ 우물 위 끝
+const LAND_BOTTOM := 20.0  # 우물 아래 끝 ↔ 화면 아래
+const LAND_GAP := 40.0  # 우물 테 ↔ 옆 칸
+const LAND_COL_W := 150.0  # 왼쪽 칸(NEXT 판·팀 카드) 폭
+const LAND_BTN := 104.0  # 오른쪽 ⏸·마이크 버튼
+const LAND_SKILL := 140.0  # 오른쪽 무기 버튼
+const LAND_EDGE := 40.0  # 키 안내 카드 ↔ 화면 오른쪽·아래 끝
+const LAND_HINT_K := 1.15  # 키 안내 카드 배율 (카드 552×152 → 635×175)
+const PORTRAIT_REF := Vector2(1080.0, 1920.0)  # 보이는 줄 수를 맞출 휴대폰 세로 인게임 화면
+var _land_vp := Vector2.ZERO  # 마지막으로 가로 배치를 낸 화면 크기 (창 크기를 바꾸면 다시 낸다)
+
+
+## Play PC 가로 화면인가 (휴대폰 세로·스팀 가로는 거짓).
+func _land() -> bool:
+	var vp := get_viewport_rect().size
+	return ScreenFit.landscape and vp.x >= vp.y
+
+
+## 휴대폰 세로(PORTRAIT_REF) 서바이벌 판에서 우물이 보여 주는 줄 수 — `_layout_portrait()` 의 배율 식 그대로.
+func _portrait_rows() -> float:
+	var frame := EscapeBoard.FRAME_OUT
+	var z := minf((PORTRAIT_REF.x - _left_w() - EDGE - frame * 2.0) / (EscapeBoard.COLS * EscapeBoard.CELL),
+			COOP_MAX_ZOOM)
+	var h := PORTRAIT_REF.y - TouchLayout.deck_h() - WELL_TOP
+	return h / (EscapeBoard.CELL * z)
+
+
+## 가로 우물 배율 — 위아래를 꽉 채우고 휴대폰과 같은 줄 수가 보이게.
+func _layout_land() -> void:
+	var vp := get_viewport_rect().size
+	_land_vp = vp
+	var z := (vp.y - LAND_TOP - LAND_BOTTOM) / (_portrait_rows() * EscapeBoard.CELL)
+	# 아주 넓지 않은 창(4:3 등)에서 옆 칸이 들어갈 자리는 남긴다
+	var side := LAND_COL_W + LAND_GAP + 24.0
+	var max_w := vp.x - side * 2.0 - EscapeBoard.FRAME_OUT * 2.0
+	z = clampf(minf(z, max_w / (EscapeBoard.COLS * EscapeBoard.CELL)), 0.4, COOP_MAX_ZOOM)
+	_p_strip = false
+	_p_scale = z
+	_deck_h = LAND_BOTTOM
+	board.set("fit_land", true)
+	board.portrait_top = LAND_TOP
+	board.portrait_deck = LAND_BOTTOM
+	board.portrait_zoom = z
+	board.portrait_cat_at = COOP_CAT_AT
+	board.set("portrait_shift_x", 0.0)
+	board.refit()
+	if _backdrop != null:
+		_backdrop.size = vp
+		_backdrop.queue_redraw()
+	_place_coop_hud()
+
+
+func _place_land() -> void:
+	var vp := get_viewport_rect().size
+	if not _land_vp.is_equal_approx(vp):
+		_layout_land()  # 창 크기가 바뀌었다 — 배율부터 다시 (끝에 다시 여기로 온다)
+		return
+	var well := _well_rect()
+	var lx := well.position.x - LAND_GAP - LAND_COL_W
+	var rx := well.end.x + LAND_GAP
+	# 왼쪽: NEXT 판 + 글자
+	var next_title: Label = $UI/NextTitle
+	var next_prev: Control = $UI/NextPreview
+	var nx := Rect2(lx, LAND_TOP, LAND_COL_W, roundf(LAND_COL_W * NEXT_H))
+	next_title.visible = true
+	next_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	next_title.add_theme_font_size_override("font_size", 24)
+	next_title.position = Vector2(nx.position.x, nx.end.y + 4.0)
+	next_title.size = Vector2(nx.size.x, 30.0)
+	next_prev.position = nx.position
+	next_prev.size = nx.size
+	next_prev.set("pad", 16.0)
+	next_prev.queue_redraw()
+	for c: Control in [height_title, height_label, best_title, best_label, record_label,
+			score_title, score_label, level_title, level_label, lines_title, lines_label, goal_label]:
+		c.visible = false
+	if goal_meter != null:
+		goal_meter.visible = false
+	if fever_meter != null:
+		fever_meter.visible = false
+	hud_groups = []
+	hud_dividers.clear()  # 계기판 열의 구분선도 없다
+	if is_instance_valid(hud_cards):
+		hud_cards.queue_redraw()
+	# 왼쪽 아래: 팀 카드 넷 (싱글 = 지금 층 판)
+	var below := nx.end.y + NEXT_LABEL_H + COL_AIR
+	coop.column = true
+	if solo:
+		coop.strip = Rect2()
+		coop.floor_rect = Rect2(lx, below, LAND_COL_W, 132.0)
+	else:
+		var n := CoopRules.PLAYERS
+		coop.strip = Rect2(lx, below, LAND_COL_W, COOP_HUD.CARD_H * n + COOP_HUD.CARD_GAP * (n - 1))
+	coop.center = well.get_center()
+	coop.toast_y = LAND_TOP + 60.0
+	# 오른쪽: ⏸ → 마이크 → 무기 버튼
+	var y := LAND_TOP
+	var menu := $TouchControls.get_node_or_null("MenuButton") as Control
+	if menu != null:
+		menu.size = Vector2(LAND_BTN, LAND_BTN)
+		menu.position = Vector2(rx, y)
+		y += LAND_BTN + COL_AIR
+	if mic_btn != null:
+		mic_btn.size = Vector2(LAND_BTN, LAND_BTN)
+		mic_btn.position = Vector2(rx, y)
+		y += LAND_BTN + COL_AIR
+	skill_land = Rect2(rx, y + 8.0, LAND_SKILL, LAND_SKILL)
+	_layout_skill()
+	# 오른쪽 아래: 키 안내 카드
+	if key_hint != null:
+		# PC 모니터 거리에서 읽히게 키운다 — 오른쪽 칸 폭을 넘지 않게
+		var k := minf(LAND_HINT_K, (vp.x - rx - 16.0) / maxf(key_hint.size.x, 1.0))
+		key_hint.scale = Vector2(k, k)
+		var hs := key_hint.size * k
+		key_hint.position = Vector2(maxf(rx, vp.x - LAND_EDGE - hs.x), vp.y - LAND_EDGE - hs.y)
+		key_hint.queue_redraw()
+	if see_btn != null:
+		see_btn.size = Vector2(320.0, 100.0)
+		see_btn.position = Vector2(coop.center.x - 160.0, coop.center.y + 140.0 + 28.0)
+	if user_hud != null and not death_popup.visible and not (result != null and result.visible):
+		user_hud.visible = false

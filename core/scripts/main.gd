@@ -71,6 +71,9 @@ var _backdrop: Control
 var _gesture: Control  # 조작 1~4안의 터치 판 (세로 + 설정에서 골랐을 때만)
 var _skill_btn: Control  # 무기 스킬 버튼 (docs/systems/weapons.md) — 덱에 코드로 붙인다
 var _skill_cool_seen := -1.0
+## Play PC 가로에서 무기 버튼을 둘 자리(화면 좌표). 비어 있으면 가로에서는 숨긴다 — 서바이벌 판(coop_main.gd)만
+## 넣는다. 마우스로 눌러도, 키(skill = C)로 써도 된다 (docs/systems/play_pc.md 11절).
+var skill_land := Rect2()
 var _touch_applied := -1  # 지금 덱에 깔린 조작 방식 (GameState.TOUCH_*)
 var _skip_btn: Button
 var _big_fs := 0  # 세로 큰 숫자의 기본 글자 크기 (0 = 가로 화면)
@@ -985,6 +988,8 @@ func _draw_key_hint() -> void:
 		[[_key("rotate_ccw", 0), _key("rotate_cw", 0)], tr("HUD_KEYS_ROTATE")],
 		[[_key("jump", 0), _key("jump", 1)], tr("TOUCH_JUMP")],
 		[[_key("soft_drop", 0)], tr("TOUCH_PLACE")],
+		[[_key("dash", 0)], tr("SET_ACT_DASH")],
+		[[_key("skill", 0)], tr("TOUCH_SKILL")],
 		[[_key("pause", 0)], tr("SET_ACT_PAUSE")],
 	] if board.simple or board.turn else [
 		[[_key("move_left", 0), _key("move_right", 0)], tr("HUD_KEYS_MOVE")],
@@ -998,6 +1003,8 @@ func _draw_key_hint() -> void:
 		# 회전·내리기 없는 판 (Play PC 가로): 안내에서 그 줄을 뺀다
 		var gone := [tr("HUD_KEYS_ROTATE"), tr("TOUCH_PLACE"), tr("SET_ACT_SOFT_DROP")]
 		rows = rows.filter(func(r: Array) -> bool: return not str(r[1]) in gone)
+	if not board.weapons:  # 무기 없는 판은 무기 줄을 뺀다 (2026-12-16 Play PC 가로)
+		rows = rows.filter(func(r: Array) -> bool: return str(r[1]) != tr("TOUCH_SKILL"))
 	for i in rows.size():
 		var col := i / 3
 		var row := i % 3
@@ -1046,6 +1053,13 @@ func _draw_trophy(ci: CanvasItem, c: Vector2, r: float) -> void:
 func _key(act: String, slot: int) -> String:
 	var row := {"act": act, "slot": slot}
 	var code := KeyBinds.code_of(GameState.keybinds, row)
+	if code <= 0 and InputMap.has_action(act):
+		# 재설정 목록(KeyBinds.SINGLE)에 없는 액션(무기 skill 등)은 입력 맵의 키를 그대로 읽는다
+		var keys := InputMap.action_get_events(act).filter(func(e: InputEvent) -> bool:
+			return e is InputEventKey)
+		if slot < keys.size():
+			var k := keys[slot] as InputEventKey
+			code = k.physical_keycode if k.physical_keycode != 0 else k.keycode
 	if code <= 0:
 		return ""
 	return KeyBinds.key_name(code)
@@ -1442,7 +1456,8 @@ func _layout_skill() -> void:
 		_skill_btn.accent = Color("b98cf0")
 		_skill_btn.deep = Color("8a5cc8")
 		touch.add_child(_skill_btn)
-	var on: bool = board.weapons and board.weapon_id != "" and not replaying and not ScreenFit.landscape
+	var on: bool = board.weapons and board.weapon_id != "" and not replaying \
+			and (not ScreenFit.landscape or skill_land.has_area())
 	_skill_btn.visible = on
 	_skill_btn.set_process_input(on)
 	if not on:
@@ -1451,7 +1466,8 @@ func _layout_skill() -> void:
 	if UiKit.tex(art) == null:
 		art = str(Weapons.ICON.get(board.weapon_id, ""))
 	_skill_btn.set("art", art)
-	var rc := TouchLayout.rect_of("SkillButton", get_viewport_rect().size, _safe, GameState.touch_layout)
+	var rc := skill_land if ScreenFit.landscape else \
+			TouchLayout.rect_of("SkillButton", get_viewport_rect().size, _safe, GameState.touch_layout)
 	_skill_btn.position = rc.position
 	_skill_btn.size = rc.size
 	_skill_btn.queue_redraw()
@@ -1483,7 +1499,7 @@ func _layout_touch_land() -> void:
 	var touch := $TouchControls
 	touch.visible = true
 	for c: Node in touch.get_children():
-		if c is Control and c.name != "MenuButton":
+		if c is Control and c.name != "MenuButton" and not (c == _skill_btn and skill_land.has_area()):
 			(c as Control).visible = false
 			c.set_process_input(false)
 	var menu := touch.get_node_or_null("MenuButton") as Control

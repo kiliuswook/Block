@@ -138,12 +138,14 @@ func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부
 	_hold.mouse_filter = Control.MOUSE_FILTER_PASS
 	_scroll.add_child(_hold)
 	if two:
+		# 왼쪽 열(출석 · VIP)은 스크롤 밖 카드에 붙여 늘 보인다 (2026-12-16 Play PC — 스크롤에 실려 있어
+		# 캔·골드 절로 넘기면 왼쪽이 통째로 비었다)
 		_side = Control.new()
-		_side.position = Vector2((room - total * _k) / 2.0, 0.0)
+		_side.position = Vector2(PAD + (room - total * _k) / 2.0, PAD)
 		_side.size = Vector2(DESIGN_W, VIP_H + 8.0)
 		_side.scale = Vector2(_k, _k)
 		_side.mouse_filter = Control.MOUSE_FILTER_PASS
-		_hold.add_child(_side)
+		_card.add_child(_side)
 	_body = Control.new()
 	_body.position = Vector2((room - total * _k) / 2.0 + (total - DESIGN_W) * _k, 0.0)
 	_body.size = Vector2(DESIGN_W, 100.0)
@@ -230,16 +232,23 @@ func _rebuild() -> void:
 	# 2026-12-15 원더 "상점탭의 가장위에 출석체크 정보, VIP, 장비패키지, 캐릭터 패키지.. 순서로":
 	# 출석체크 → VIP → 장비 패키지 → 캐릭터 패키지 → 캔 → 스타터 → 골드.
 	_sec_y[0] = 0.0
-	if Bm.attend_on():  # 2026-12-14 원더: 매일 무료(매일 캔 광고)를 없애고 출석체크로
+	if Bm.attend_on() and _side == null:  # 2026-12-14 원더: 매일 무료(매일 캔 광고)를 없애고 출석체크로
 		y = _build_attend(_section(y, "SHOP_SEC_ATTEND"))
-	if _side != null:  # PC 가로: VIP 는 왼쪽 열 (같은 짓기 함수를 왼쪽 판에 대고 부른다)
+	if _side != null:  # PC 가로: 출석 → VIP 는 왼쪽 열 (같은 짓기 함수를 왼쪽 판에 대고 부른다)
 		for c in _side.get_children():
 			_side.remove_child(c)
 			c.queue_free()
 		var main := _body
 		_body = _side
-		_build_vip_hero(Rect2(0.0, 4.0, w, VIP_H))
+		var sy := 0.0
+		if Bm.attend_on():
+			sy = _build_attend(_section(sy, "SHOP_SEC_ATTEND"))
+		_build_vip_hero(Rect2(0.0, sy + 4.0, w, VIP_H))
+		sy += 4.0 + VIP_H + 8.0
 		_body = main
+		_side.size.y = sy
+		var ks := minf(_k, (_card.size.y - PAD * 2.0) / sy)  # 카드 높이에 다 들어가게
+		_side.scale = Vector2(ks, ks)
 	elif Bm.iap_on() and lobby:  # 세로 로비(시안 2026-12-13 2차): 혜택 목록 VIP 카드
 		_build_vip_compact(Rect2(0.0, y + 4.0, w, VIP_COMPACT_H))
 		y += 4.0 + VIP_COMPACT_H + GAP + 4.0
@@ -274,8 +283,6 @@ func _rebuild() -> void:
 	if Bm.iap_on():
 		_text_label(Rect2(0.0, y, w, 76.0), tr("BM_REFUND"), 17, UiKit.MUTED)
 		y += 90.0
-	if _side != null:
-		y = maxf(y, VIP_H + 8.0)
 	_hold.custom_minimum_size = Vector2(0.0, y * _k)
 
 
