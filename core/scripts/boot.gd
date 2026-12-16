@@ -17,7 +17,24 @@ func _ready() -> void:
 		apply_mobile_dev_window(get_window())
 	print("[Boot] user_args=", OS.get_cmdline_user_args(),
 			" dev_platform=", dev_platform, " -> ", path)
+	_review_demo(path)
 	get_tree().change_scene_to_file.call_deferred(path)
+
+
+## 앱 심사 녹화용 자동 진행 (mobile/review_demo.gd) — 심사 녹화 빌드(`cattris/review_demo=true`)나
+## `-- --review-demo` 일 때만, 앱이 켜질 때 한 번 띄운다. 평소 빌드에서는 아무것도 하지 않는다.
+static var _demo_started := false
+
+
+func _review_demo(path: String) -> void:
+	if _demo_started or not path.begins_with("res://mobile/"):
+		return
+	if not (bool(ProjectSettings.get_setting("cattris/review_demo", false)) or _has_arg("--review-demo")):
+		return
+	_demo_started = true
+	var d: Node = (load("res://mobile/review_demo.gd") as GDScript).new()
+	d.name = "ReviewDemo"
+	get_tree().root.add_child.call_deferred(d)
 
 
 static func title_path() -> String:
