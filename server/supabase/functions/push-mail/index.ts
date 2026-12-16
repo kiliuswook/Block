@@ -1,4 +1,4 @@
-// 우편 도착 푸시 (2026-12-15, docs/systems/push.md) — ⚠ 초안, 아직 배포하지 않았다.
+// 우편 도착 푸시 (2026-12-15, docs/systems/push.md) — 2026-12-16 운영 cattris 에 배포(대시보드 편집기, Verify JWT 끔).
 // 우편 insert 트리거(server/supabase/ops/push.sql → pg_net)가 부른다. 사람(앱)은 부르지 않는다.
 // 받는 것: { users: uuid[], broadcast: boolean, kind: "mail" | "notice" | "reward" }
 // 하는 일: push_tokens 에서 켜진 토큰을 읽어 FCM HTTP v1 로 보낸다. 죽은 토큰(UNREGISTERED)은 끈다(지우지 않는다).

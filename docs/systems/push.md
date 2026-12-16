@@ -91,13 +91,13 @@ mail / rewards insert ──(문장 단위 트리거, 받을 계정 모음)─�
 1. ~~플러그인 두 개 설치·4.6.3 빌드 확인~~ (2026-12-16) · ~~안드로이드 예약 알림 확인~~(에뮬레이터, 7절) · 실기기 안드로이드 확인은 다음 테스트 빌드 때.
 2. **iOS 켜기**: Codemagic 워크플로 `ios-push-test`("캣트리스 iOS 알림 시험 빌드 (업로드 안 함)", 2026-12-16 원더 "지금 돌리기") — 빌드 안에서만 프리셋 `plugins/NotificationSchedulerPlugin` 을 true 로 바꿔 IPA 까지 만들고 App Store Connect 에는 올리지 않는다(publishing 은 메일만). **⚠ Codemagic 은 GitHub 저장소에서 빌드하므로 dev main 을 푸시해야 돌릴 수 있다 — 푸시 대기.** 되면 프리셋 true 로 바꿔 TestFlight 에서 행동력 알림 확인. (출시 심사 중이라 iOS 빌드를 깨지 않도록 꺼 둔 채로 넣었다.)
 3. 원더 준비물(아래) → `google-services.json` 을 `res://` 에 두고(`.gitignore` 여부 결정), `android/build/build.gradle` 에 google-services Gradle 플러그인 줄 추가(`android/build` 는 저장소 밖이라 빌드 PC 마다), iOS 는 `GoogleService-Info.plist` + 프리셋 Firebase 두 줄 true + Push Notifications capability·`UIBackgroundModes remote-notification` → `cattris/push/remote=true`.
-4. Edge Function 배포·시크릿 → `ops/push.sql` 실행(실행 전 보고) → 테스트 계정으로 개인 우편 1통 보내 알림 확인.
+4. ~~Edge Function 배포~~ (2026-12-16: `push-mail` 을 대시보드 편집기로 배포, Verify JWT 끔 — 시크릿 없이 부르면 403 확인) · ~~`PUSH_HOOK_SECRET`·Vault `push_hook_secret`/`push_hook_url`~~ (같은 무작위 64자, 값은 어디에도 남기지 않았다) · `FCM_SERVICE_ACCOUNT` 대기(아래 서버 키) → `ops/push.sql` 실행(실행 전 보고) → 테스트 계정으로 개인 우편 1통 보내 알림 확인.
 5. 스토어 데이터 보안·개인정보 신고 갱신.
 
 **원더가 할 일 (준비물)** — `docs/my_tasks.md` "휴대폰 알림" 절
 - ~~Firebase 프로젝트 만들기~~ (2026-12-16 Claude, firebase CLI·contact@ 계정): 프로젝트 `cattris-wonderwheel`(표시 이름 CatTris, 번호 230654339264), 안드로이드 앱 `1:230654339264:android:6dc53d9680f4f5155c2525`, iOS 앱 `1:230654339264:ios:8f76ae3820c1d74c5c2525`(App Store ID 6843327708). FCM API 켜져 있음. 설정 파일 두 개는 dev 루트(`res://`)에 받아 두었고 **저장소가 공개라 `.gitignore` 로 뺐다** — 다시 받기: `firebase --account contact@wonderwheel.co.kr --project cattris-wonderwheel apps:sdkconfig ANDROID|IOS <앱 id> -o <파일>`. iOS 빌드(Codemagic)에는 나중에 파일을 Codemagic 비밀 환경변수로 넣어 빌드 안에서 풀어야 한다.
-- Firebase 서비스 계정 키(JSON, "Firebase Cloud Messaging API Admin" 권한) — Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 에 넣는다. ⚠ 2026-12-16 확인: 조직(wonderwheel.co.kr)의 `iam.disableServiceAccountKeyCreation` 이 켜져 있어 키를 만들 수 없다 — 원더 결정 대기: ① `cattris-wonderwheel` 프로젝트에만 정책 예외 ② 조직 밖 계정 프로젝트로 옮기기 ③ 키 없는 방식(Workload Identity 등, 손이 많이 든다).
-- APNs 인증 키(.p8, Apple Developer > Keys > Apple Push Notifications service) → Firebase 콘솔 > 프로젝트 설정 > 클라우드 메시징 > Apple 앱에 올리기. 앱 ID 에 Push Notifications capability 켜기.
+- Firebase 서비스 계정 키(JSON, "Firebase Cloud Messaging API Admin" 권한) — Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 에 넣는다. ⚠ 2026-12-16 확인: 조직(wonderwheel.co.kr)의 `iam.disableServiceAccountKeyCreation` 이 켜져 있어 키를 만들 수 없다 — 원더 결정(2026-12-16): ① `cattris-wonderwheel` 프로젝트에만 정책 예외. **contact@ 는 조직 관리자지만 조직 정책 관리자(`roles/orgpolicy.policyAdmin`) 권한이 없어 예외를 못 걸었다 — 권한 부여 승인 대기.** (다른 안:  ② 조직 밖 계정 프로젝트로 옮기기 ③ 키 없는 방식(Workload Identity 등, 손이 많이 든다).
+- ~~APNs 인증 키~~ (2026-12-16 Claude, Chrome): 키 "CatTris Push APNs" Key ID `8AFKKL8FN3`(Sandbox & Production, 팀 `8Z97K9QV65`)를 Firebase 개발·프로덕션 두 칸에 올렸고 PC 사본은 지웠다(다시 받을 수 없다 — 필요하면 새로 만든다). 남은 것: 앱 ID 에 Push Notifications capability 켜기(iOS 원격 푸시 켤 때).
 
 ## 7. 시험
 
