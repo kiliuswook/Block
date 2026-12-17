@@ -239,7 +239,7 @@ func _build_page(top: float, bottom: float) -> void:
 	_build_pop()
 
 
-## 장비 정보 팝업 — 타이틀의 _make_overlay(overlay_maker)로 짓는다(딤 · 흰 카드 · 제목 · ✕ · 유저 HUD 숨김까지
+## 장비 정보 팝업 — 타이틀의 _make_overlay(overlay_maker)로 짓는다(딤 · 흰 카드 · 제목 · ✕ · 유저 HUD 어둡게 남기기까지(lobby.md 1-2절)
 ## 캐릭터 정보 팝업과 같다). 없으면(단독 실행) 같은 꼴을 여기서 짓는다.
 func _build_pop() -> void:
 	var sz := Vector2(POP_W, POP_H)

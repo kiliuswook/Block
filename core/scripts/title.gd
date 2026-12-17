@@ -173,7 +173,7 @@ var _unlock_btn: Button
 var _unlock_go: Button  # 캐릭터 선택으로
 var _modes: Control  # PLAY로 여는 모드 선택 페이지
 var _mode_cards: Array[Control] = []
-var _overlays: Array[Control] = []  # _make_overlay()가 만든 팝업 — 떠 있으면 유저 HUD를 감춘다
+var _overlays: Array[Control] = []  # _make_overlay()가 만든 팝업 — 떠 있으면 유저 HUD를 감춘다(PC). 세로 로비는 어둡게 남긴다(_popup_hides_hud)
 var _mode_demos: Array = []  # 카드마다 스스로 플레이하는 미리보기 (mode_demo.gd)
 var _mode_sel := 0  # 커서가 올라간(선택 상태) 모드 카드
 var _chars: Control  # 캐릭터 페이지
@@ -4364,13 +4364,19 @@ func extra_page_open() -> bool:
 	return false
 
 
+## 이 팝업이 떠 있으면 HUD 를 감추나 — core(PC 가로)는 늘 감춘다. 모바일 세로 로비는 팝업을 위 바 아래에 두고
+## HUD 를 딤 아래처럼 어둡게 남긴다(title_mobile.gd, 2026-12-17 원더 "상세보기 팝업을 띄웠을 때 상단 메뉴가 사라지고 있어").
+func _popup_hides_hud(_o: Control) -> bool:
+	return true
+
+
 func _sync_hud() -> void:
 	if _user_hud == null:
 		return
 	# 팝업은 화면 가운데 큰 카드라 위 줄의 HUD(제 층에 떠서 딤 위로 올라온다)와 겹친다.
 	var popup := false
 	for o: Control in _overlays:
-		if is_instance_valid(o) and o.visible:
+		if is_instance_valid(o) and o.visible and _popup_hides_hud(o):
 			popup = true
 			break
 	if _splash or (_modes and _modes.visible) or popup:

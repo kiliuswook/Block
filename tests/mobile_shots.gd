@@ -210,6 +210,16 @@ func _run_all() -> void:
 	await _shot(T, "feature", func(i: Node) -> void:
 			_view_cat(i, "cream")
 			i._open_feature_ask())
+	# 캐릭터 정보 팝업 · 프로필 팝업 — 위 바(프로필·재화)는 딤 아래 어둡게 남는다 (2026-12-17)
+	await _shot(T, "char_pop", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_CHARS, false)
+			i._char_view = "cheese"
+			i._open_char_pop())
+	await _shot(T, "profile_pop", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			i.open_profile())
 	await _shot(T, "mycat", func(i: Node) -> void: _view_cat(i, "mycat"))
 	await _shot(T, "mycat_buy", func(i: Node) -> void:
 			_view_cat(i, "mycat")

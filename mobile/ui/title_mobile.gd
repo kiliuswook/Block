@@ -1124,12 +1124,51 @@ func _tick_flow() -> void:
 		_stage_cat.queue_redraw()
 
 
+## 세로 로비에서 팝업이 HUD 를 감추는 것은 화면 전체를 쓰는 연출(뽑기·업그레이드 연출)과 화상 키보드 때문에
+## 화면 위쪽에 서는 첫 닉네임 창뿐이다. 나머지는 HUD 를 어둡게 남긴다 (2026-12-17, docs/systems/lobby.md 2.1절).
+func _popup_hides_hud(o: Control) -> bool:
+	if vh <= vw or not _lobby:
+		return true
+	return o == _gacha_show or o == _upg_show or o == _first_nick
+
+
+## 떠 있는 팝업 카드(_make_overlay() 의 "card" · bm_popup 의 _card)를 위 바 아래 ~ 화면 아래 사이에 맞춘다
+## (테 포함 — ui_spacing.md 2절). 가운데 둔 카드가 위 바(프로필·재화)를 덮으면 남겨 둔 HUD 와 겹친다.
+## 배율은 팝업이 처음 정한 값(fit_s0)을 넘지 않는다. HUD 를 남기는 팝업이 떠 있으면 참.
+func _fit_pop_cards() -> bool:
+	var any := false
+	for o: Control in _overlays:
+		if not is_instance_valid(o) or not o.visible or _popup_hides_hud(o):
+			continue
+		any = true
+		var card: Control = o.get_meta("card") if o.has_meta("card") else o.get("_card") as Control
+		if card == null:
+			continue
+		if not card.has_meta("fit_s0"):
+			card.set_meta("fit_s0", card.scale.x)
+		var rim := UiKit.card_rim()
+		var top := _lobby_top() + POP_TOP_AIR
+		var bottom := vh - sa.y - POP_TOP_AIR
+		var full := card.size + Vector2(rim[0] + rim[2], rim[1] + rim[3])
+		var s := clampf(minf(float(card.get_meta("fit_s0")),
+				minf((vw - 40.0) / full.x, (bottom - top) / full.y)), 0.3, POPUP_SCALE_V)
+		card.pivot_offset = card.size / 2.0
+		card.scale = Vector2.ONE * s
+		# 테 포함 그림이 [top, bottom] 가운데 오게 — pivot 이 가운데라 position 은 축소 전 왼쪽 위
+		var mid := top + ((bottom - top) - full.y * s) / 2.0 + (rim[1] + card.size.y / 2.0) * s
+		card.position = Vector2((vw - card.size.x) / 2.0, mid - card.size.y / 2.0).floor()
+	return any
+
+
 func _sync_hud() -> void:
 	super()
 	# 대기룸(매칭 대기 카드)이 떠 있어도 프로필은 숨기지 않는다 — 위 바처럼 딤 아래 어둡게, 누를 수 없게
 	# (2026-12-15 원더 "대기룸 화면에서 왼쪽위에 프로필 UI가 사라지고 있어"). 카드는 위 바 아래에서 시작해 겹치지 않는다.
+	# 팝업(캐릭터·장비 정보, 우편, 출석, 랭킹 …)도 같다 — 2026-12-17 원더 "상세보기 팝업을 띄웠을 때 상단메뉴(프로필, 재화)
+	# UI가 사라지고 있어 … 상단 UI가 특정상황에 사라지는 현상 체크해서 수정해줘". 팝업 카드는 위 바 아래로 내린다(_fit_pop_cards).
 	if _user_hud != null:
-		_user_hud.dimmed = _matching != null and _matching.visible
+		var pop := _fit_pop_cards()
+		_user_hud.dimmed = pop or (_matching != null and _matching.visible)
 	if not _lobby or _user_hud == null or not _user_hud.visible:
 		return
 	if _user_hud.header != "lv_only":
@@ -1686,6 +1725,7 @@ const REP_H := 188.0  # 대표 캐릭터 줄 (타일 그림 rect)
 const REP_AIR := 26.0  # 대표 줄 아래 ↔ 목록 (ui_spacing AIR)
 const SEC_H := 76.0  # 구역 머리줄
 const SEC_GAP := 30.0  # 못 만난 냥이 구역 위 더 띄우기
+const POP_TOP_AIR := 20.0  # 위 바 ↔ 팝업 카드 테, 카드 테 ↔ 화면 아래 (ui_spacing.md 2절)
 const POP_W := 800.0  # 정보 팝업 (팝업은 PC 크기로 짓고 통째로 키운다 — _make_overlay)
 const POP_H := 950.0
 const POP_PLATE := 330.0  # 팝업 큰 그림 한 변
