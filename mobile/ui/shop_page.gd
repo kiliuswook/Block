@@ -43,7 +43,8 @@ var lobby_bottom := -1.0
 ## 2026-12-13 2차 (원더 "시안이랑 맞게"): 세로 로비 상점 위 분류 탭 [추천|캔|골드|패키지] — 누르면 그 절로 굴린다.
 const CAT_KEYS := ["SHOP_CAT_PICK", "SHOP_CAT_CANS", "SHOP_CAT_GOLD", "SHOP_CAT_PKG"]
 const CAT_H := 76.0
-const VIP_COMPACT_H := 640.0  # 12-13 3차: 원더 "VIP 는 주력 상품, 설명을 좀더 자세히" — 혜택 목록 카드 (2차 시안 200)
+const VIP_COMPACT_H := 664.0  # 12-13 3차: 원더 "VIP 는 주력 상품, 설명을 좀더 자세히" — 혜택 목록 카드 (2차 시안 200)
+## 12-18: 첫 결제 할인 알약을 값 버튼 바로 위로 옮기며 640 → 664 (원더 "VIP 첫결제 50% 할인을 구매버튼 바로 위로")
 var _cat_btns: Array[Button] = []
 var _cat_on := 0
 var _sec_y := {}  # 분류 탭 index → 절이 시작하는 본문 y
@@ -467,11 +468,8 @@ func _build_vip_compact(r: Rect2) -> void:
 		UiKit.round_rect_outline(ci, chip, VIP_GOLD, 26, 3)
 		ci.draw_string(f, Vector2(chip.position.x + 17.0, chip.position.y + 26.0 + rfs * 0.36), ratio,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, rfs, UiKit.RED)
-		var tag := ""
-		if Bm.vip_active():
-			tag = _vip_left_text()
-		elif first:
-			tag = tr("BM_VIP_FIRST")
+		# 오른쪽 위 알약은 이용 중 남은 날만. 첫 결제 할인은 값 버튼 바로 위 가운데(아래, 2026-12-18 원더).
+		var tag := _vip_left_text() if Bm.vip_active() else ""
 		if tag != "":
 			var fs := UiKit.fit_size(UiKit.font_bold(), tag, 260.0, 20)
 			var tw := UiKit.text_width(tag, fs, true) + 30.0
@@ -504,7 +502,14 @@ func _build_vip_compact(r: Rect2) -> void:
 		var vb := Rect2(16.0, 434.0, w - 32.0, 58.0)
 		UiKit.round_rect(ci, vb, VIP_DEEP, 16)
 		var worth := tr("SHOP_VIP_VALUE").format({"w": "₩" + UiKit.commas(Bm.vip_worth_krw()), "p": Bm.price_text(sku)})
-		UiKit.text(ci, worth, Vector2(w / 2.0, vb.position.y + 38.0), 24, VIP_GOLD, true, 1, vb.size.x - 30.0))
+		UiKit.text(ci, worth, Vector2(w / 2.0, vb.position.y + 38.0), 24, VIP_GOLD, true, 1, vb.size.x - 30.0)
+		# 첫 결제 할인 — 값 버튼 바로 위 가운데 (2026-12-18 원더 "VIP 첫결제 50% 할인을 구매버튼 바로 위로 이동")
+		if first:
+			var ft := tr("BM_VIP_FIRST")
+			var ffs := UiKit.fit_size(UiKit.font_bold(), ft, w - 120.0, 24)
+			var fw := UiKit.text_width(ft, ffs, true) + 36.0
+			UiKit.pill(ci, ft, Vector2((w - fw) / 2.0, h - 24.0 - 72.0 - 8.0 - 8.0 - 42.0), 42.0, ffs, UiKit.WHITE,
+					UiKit.RED, true, 18.0, 3))
 	_vip_plate = _body.get_child(_body.get_child_count() - 1)
 	var at := Rect2(r.position + Vector2(24.0, h - 24.0 - 72.0 - 8.0), Vector2(w - 48.0, 72.0))
 	var b: Button
