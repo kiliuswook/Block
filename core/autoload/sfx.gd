@@ -137,13 +137,26 @@ func recover() -> void:
 	apply_volumes()
 	if _bgm_name == "" or _bgm_player.stream == null:
 		return
-	# 플레이어가 멈췄거나(재생 끝으로 잘못 판정) 출력이 끊긴 채면 같은 자리에서 다시 튼다.
-	var at := _bgm_player.get_playback_position() if _bgm_player.playing else 0.0
+	# 이미 정상으로 재생 중이면 BGM 은 건드리지 않는다 (2026-12-17 코드리뷰) — 예전에는 복귀할 때마다
+	# play(at) 로 다시 틀어 소리가 한 번 끊기고, 페이드 인 중이면 바로 최대 볼륨이 됐다.
+	# 버스 음소거·볼륨(위)만 되돌리고, 멈췄거나 일시정지된 채일 때만 다시 튼다.
+	if bgm_needs_restart(_bgm_player.playing, _bgm_player.stream_paused) == "":
+		return
+	if _bgm_player.stream_paused:
+		_bgm_player.stream_paused = false
+		if _bgm_player.playing:
+			return
 	if _bgm_tween:
 		_bgm_tween.kill()
-	_bgm_player.stream_paused = false
 	_bgm_player.volume_db = BGM_FILE_DB if _bgm_player.stream is AudioStreamOggVorbis else 0.0
-	_bgm_player.play(at)
+	_bgm_player.play()
+
+
+## 복귀할 때 BGM 을 어떻게 할까 — "" = 그대로(재생 중), "unpause" = 일시정지 풀기, "play" = 처음부터 다시.
+static func bgm_needs_restart(playing: bool, paused: bool) -> String:
+	if paused:
+		return "unpause"
+	return "" if playing else "play"
 
 
 func _notification(what: int) -> void:

@@ -35,6 +35,17 @@ func _ready() -> void:
 	var want := linear_to_db(GameState.vol_bgm) if GameState.vol_bgm > 0.001 else -80.0
 	_check(is_equal_approx(AudioServer.get_bus_volume_db(bgm), want), "복구: BGM 볼륨 설정값")
 	_check(Sfx._bgm_player.playing, "복구: 배경음악 다시 재생")
+	# 이미 재생 중이면 BGM 은 그대로 (2026-12-17 코드리뷰): 다시 틀거나 볼륨을 최대로 올리지 않는다
+	_check(Sfx.bgm_needs_restart(true, false) == "", "재생 중이면 그대로")
+	_check(Sfx.bgm_needs_restart(false, true) == "unpause", "일시정지면 풀기")
+	_check(Sfx.bgm_needs_restart(false, false) == "play", "멈췄으면 다시 틀기")
+	await get_tree().create_timer(0.5).timeout
+	Sfx._bgm_player.volume_db = -30.0  # 페이드 중인 척
+	var pos := Sfx._bgm_player.get_playback_position()
+	Sfx.recover()
+	await get_tree().create_timer(Sfx.RECOVER_DELAY + 0.2).timeout
+	_check(is_equal_approx(Sfx._bgm_player.volume_db, -30.0), "재생 중 복구: BGM 볼륨을 건드리지 않음")
+	_check(Sfx._bgm_player.get_playback_position() >= pos, "재생 중 복구: 처음으로 돌아가지 않음")
 	if failures == 0:
 		print("ALL TESTS PASSED")
 	else:
