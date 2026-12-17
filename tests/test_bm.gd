@@ -514,6 +514,14 @@ func _test_clock() -> void:
 	GameState.attend_day = ""
 	GameState.day_mark = ""
 	_reset()
+	# 클라우드 충돌로 서버 세이브를 받았을 때 이 기기 결제 다시 넣기 (Cloud._take_newer_save)
+	var got := Bm.regrant_orders([{"sku": "cans_10"}, {"sku": "cans_10"}, {"sku": "vip"}, {"sku": "starter"}], [])
+	_chk(int(got.cans) == 20 + 10 + 50 + 40 and int(got.gold) == 3000 and GameState.cans == 120
+			and GameState.gold == 3000, "다시 넣는 캔·골드(첫 구매 2배는 한 번): %s" % [got])
+	_reset()
+	got = Bm.regrant_orders([{"sku": "cans_10"}, {"sku": "nope"}], ["cans_10"])
+	_chk(int(got.cans) == 10 and GameState.cans == 10, "받은 세이브에 첫 구매가 있으면 2배 없음: %s" % [got])
+	_reset()
 
 
 func _test_run_award() -> void:

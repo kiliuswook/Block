@@ -741,6 +741,13 @@ func claim_daily_bonus() -> bool:
 	return true
 
 
+## 결제 기록 한 줄의 이름 — 플레이는 구매 토큰, App Store 는 토큰이 비어 거래 번호(2026-12-17: 예전에는 토큰만
+## 봐서 App Store 기록끼리 모두 같은 이름("")이 되어 합칠 때 서버 쪽 기록이 빠졌다).
+static func order_key(o: Dictionary) -> String:
+	var t := str(o.get("token", ""))
+	return t if t != "" else "o:" + str(o.get("order", ""))
+
+
 ## Bm.today() (서버 시계 날짜, 앞으로만 감) — Bm 이 아직 없으면 기기 날짜.
 func _bm_today() -> String:
 	var bm := get_node_or_null("/root/Bm")
@@ -2311,9 +2318,10 @@ func load_game(path := save_path()) -> void:
 			var have := {}
 			for o: Variant in iap_orders:
 				if o is Dictionary:
-					have[str(o.get("token", ""))] = true
+					have[order_key(o)] = true
 			for o: Variant in orders:
-				if o is Dictionary and not have.has(str(o.get("token", ""))):
+				if o is Dictionary and not have.has(order_key(o)):
+					have[order_key(o)] = true
 					iap_orders.append(o)
 		var day0 := str(data.get("install_day", ""))
 		if day0 != "" and (install_day == "" or day0 < install_day):

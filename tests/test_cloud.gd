@@ -182,6 +182,18 @@ func _ready() -> void:
 		DirAccess.remove_absolute(x)
 	fails += _chk(GameState.read_save_dict(sp) == null, "없는 세이브를 읽었다고 함")
 
+	# --- 올린 세이브가 서버에 반영됐는가 (2026-12-17 코드리뷰) -----
+	fails += _chk(Cloud.saved_rev([{"rev": 7}]) == 7, "돌려받은 rev 를 못 읽음")
+	fails += _chk(Cloud.saved_rev([]) == -1 and Cloud.saved_rev(null) == -1, "빈 응답을 rev 로 읽음")
+	var loc := [{"sku": "cans_10", "order": "a", "token": "t1"}, {"sku": "vip", "order": "b", "token": "t2"},
+			{"sku": "cans_55", "order": "ios1", "token": "", "store": "appstore"},
+			{"sku": "cans_55", "order": "ios2", "token": "", "store": "appstore"}]
+	var srv := [{"sku": "cans_10", "order": "a", "token": "t1"}, {"sku": "cans_55", "order": "ios1", "token": ""}]
+	var lost := Cloud.lost_orders(loc, srv)
+	fails += _chk(lost.size() == 2 and str(lost[0].order) == "b" and str(lost[1].order) == "ios2",
+			"서버에 없는 결제만 골라야 함(App Store 는 거래 번호로): %s" % [lost])
+	fails += _chk(Cloud.lost_orders(loc, null).size() == 4, "서버 기록이 없으면 전부")
+
 	print("ALL TESTS PASSED" if fails == 0 else "FAILED: %d" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 

@@ -344,15 +344,66 @@ func push_save() -> void:
 	_pushing = true
 	var rev := GameState.cloud_rev + 1
 	var body := JSON.stringify([{"user_id": uid, "data": GameState.save_dict(), "rev": rev}])
+	# 올린 뒤 서버에 남은 행을 돌려받는다 (2026-12-17 코드리뷰): 서버 트리거(saves_guard)는 rev 가 서버 것보다
+	# 크지 않으면 조용히 옛 행을 지키고 2xx 를 준다 — 예전 앱은 이것을 성공으로 보고 cloud_rev 를 올려, 다음
+	# 올리기가 다른 기기의 더 새 세이브를 덮었다(기기 두 대에서 진행 손실).
 	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/saves", body,
-			PackedStringArray(["Prefer: resolution=merge-duplicates"]))
-	if int(res.get("code", 0)) < 300:
-		GameState.cloud_rev = rev
-		_suppress = true
-		GameState.save_game()
-		_suppress = false
+			PackedStringArray(["Prefer: resolution=merge-duplicates,return=representation"]))
+	var code := int(res.get("code", 0))
+	if code >= 200 and code < 300:
+		var kept := saved_rev(res.get("data"))
+		if kept < 0 or kept == rev:
+			GameState.cloud_rev = rev
+			_suppress = true
+			GameState.save_game()
+			_suppress = false
+		else:
+			await _take_newer_save()  # 서버가 내 세이브를 받지 않았다 — 다른 기기에서 더 놀았다
 	_pushing = false
 	await push_profile()
+
+
+## 올리기 응답(return=representation)의 rev — 행이 없으면 -1 (예전 서버·빈 응답이면 예전처럼 성공으로 본다).
+static func saved_rev(data: Variant) -> int:
+	if data is Array and not (data as Array).is_empty() and (data as Array)[0] is Dictionary:
+		return int(((data as Array)[0] as Dictionary).get("rev", -1))
+	return -1
+
+
+## 서버에 더 새 세이브(다른 기기)가 있어 내 세이브가 거절됐다 — 서버 세이브로 갈아 끼우고(덮어쓰지 않는다),
+## 이 기기에서만 산 결제의 캔·골드는 다시 넣는다(Bm.regrant_orders). VIP 기간·패키지 카드·첫 구매 표시 같은
+## 결제 기록은 GameState.load_game() 이 큰 값으로 합친다. 이 기기에서 그 사이 번 골드·카드 등 다른 진행은 서버 쪽을 따른다.
+func _take_newer_save() -> void:
+	var local_orders: Array = (GameState.iap_orders as Array).duplicate(true)
+	var res := await _api(HTTPClient.METHOD_GET, "/rest/v1/saves?select=data,rev&limit=1")
+	var rows: Variant = res.get("data")
+	if rows is not Array or (rows as Array).is_empty() or (rows as Array)[0] is not Dictionary:
+		return
+	var row: Dictionary = (rows as Array)[0]
+	var data: Variant = row.get("data")
+	if data is not Dictionary:
+		return
+	var srv: Dictionary = data
+	var lost := lost_orders(local_orders, srv.get("iap_orders", []))
+	var firsts: Array = (srv.get("iap_first", []) as Array).duplicate() if srv.get("iap_first") is Array else []
+	_adopt_save(srv, int(row.get("rev", 0)))
+	if not lost.is_empty():
+		Bm.regrant_orders(lost, firsts)
+		GameState.save_game()  # 다시 넣은 재화와 합친 결제 기록을 다음 올리기(서버 rev + 1)로 올린다
+
+
+## local 결제 기록 중 server 세이브의 결제 기록에 없는 것 (GameState.order_key 로 비교).
+static func lost_orders(local: Array, server: Variant) -> Array:
+	var have := {}
+	if server is Array:
+		for o: Variant in server:
+			if o is Dictionary:
+				have[GameState.order_key(o)] = true
+	var out: Array = []
+	for o: Variant in local:
+		if o is Dictionary and not have.has(GameState.order_key(o)):
+			out.append(o)
+	return out
 
 
 # --- 프로필 (업적 트로피 · 주간 랭킹 기록, 2026-12-08) ---------------------------------

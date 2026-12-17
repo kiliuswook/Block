@@ -591,6 +591,40 @@ func _grant(sku: String) -> void:
 	GameState.add_cans(int(p.cans))
 
 
+## 클라우드 세이브 충돌로 서버(다른 기기) 세이브를 받았을 때 — 이 기기에만 있던 결제(orders)가 준 캔·골드를 다시
+## 넣는다 (2026-12-17 코드리뷰, Cloud._take_newer_save). _grant 와 같은 몫: 캔 팩은 첫 구매 2배 + 보너스, 그 밖은
+## 상품의 캔·골드, 라면 세트는 파츠도. VIP 기간·패키지 카드·산 표시는 GameState.load_game() 이 큰 값으로 합치므로
+## 여기서 다시 주지 않는다. server_firsts = 받은 세이브의 iap_first (그 세이브에 첫 구매가 없던 상품이면 이 기기 첫 구매가 2배였다).
+## 다시 넣은 몫 {"cans", "gold"}.
+func regrant_orders(orders: Array, server_firsts: Array) -> Dictionary:
+	var firsts := server_firsts.duplicate()
+	var cans := 0
+	var gold := 0
+	for o: Variant in orders:
+		if o is not Dictionary:
+			continue
+		var sku := str((o as Dictionary).get("sku", ""))
+		if not PRODUCTS.has(sku):
+			continue
+		var p: Dictionary = PRODUCTS[sku]
+		if sku in PACKS:
+			var first := not sku in firsts
+			cans += int(p.cans) * (2 if first else 1) + int(p.get("bonus", 0))
+			if first:
+				firsts.append(sku)
+			continue
+		cans += int(p.cans)
+		gold += int(p.get("gold", 0))
+		if sku == STARTER:
+			grant_starter_parts()
+	if cans > 0:
+		GameState.add_cans(cans, false)
+	if gold > 0:
+		GameState.gold += gold  # 산 골드는 누적 획득(업적)에 넣지 않는다 (_grant 와 같다)
+	changed.emit()
+	return {"cans": cans, "gold": gold}
+
+
 ## 라면 세트 파츠를 연다 (이미 가진 것은 건너뛴다).
 func grant_starter_parts() -> void:
 	for part: Dictionary in CustomCat.PARTS:
