@@ -483,7 +483,7 @@ func _weapon_think(delta: float, col: int, band: Vector2i, feet_row: int, blocke
 	var dir := int(side)
 	if dir != 0:
 		facing = dir  # 근접·갈고리·수류탄은 바라보는 쪽으로 나간다
-	if bool(board.call("ai_weapon_fire", self, dir if gear_id == "drill" else 0)):
+	if bool(board.call("ai_weapon_fire", self, dir if gear_id in ["drill", "gust"] else 0)):
 		_w_stuck = 0.0
 		_think_t = 0.0  # 판이 바뀌었다 — 바로 다시 고른다
 
@@ -508,6 +508,8 @@ func _weapon_plan(col: int, band: Vector2i, feet_row: int, s: float) -> Variant:
 			"drill":
 				if _escape_dir(col, band) == 0:
 					return toward  # 비킬 곳이 없다 — 옆 벽을 뚫어 자리를 낸다
+			"gust":
+				return 0  # 머리 위로 오는 블록을 위로 날려 보낸다 (2026-12-17)
 	# 2) 곁의 폭탄·가시
 	var near: Variant = _near_threat(col, band)
 	if near != null:

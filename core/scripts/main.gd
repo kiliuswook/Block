@@ -281,6 +281,7 @@ func _rules_now() -> Dictionary:
 		"no_float": phone,  # 모바일은 풍선 점프 없음 (규칙과 상관없이)
 		"kind_hits": phone,  # 모바일: 사망 판정 봐주기 — 살짝 걸친 깔림·폭탄은 산다 (2026-12-10, docs/systems/kind_hits.md)
 		"air_moves": phone,  # 모바일: 벽 붙기·반대편 벽 점프·이단 점프 (2026-12-09, docs/systems/air_moves.md)
+		"no_dash": phone,  # 모바일: 좌우 대시 없음 — 블록 옆으로 보내기는 장비 '냥냥 장풍' (2026-12-17 원더, docs/systems/weapons.md 2.5절)
 		"pin_landed": phone,  # 모바일: 앉은 블록은 아래가 부서져도 내려오지 않는다 (2026-12-10, docs/systems/pin_landed.md)
 		"no_fever": phone,  # 모바일 무한: 피버타임 없음 (2026-12-07)
 		"clear_floors": phone,  # 모바일 무한: 줄을 지우면 지운 만큼 층이 오른다
@@ -1003,6 +1004,8 @@ func _draw_key_hint() -> void:
 		# 회전·내리기 없는 판 (Play PC 가로): 안내에서 그 줄을 뺀다
 		var gone := [tr("HUD_KEYS_ROTATE"), tr("TOUCH_PLACE"), tr("SET_ACT_SOFT_DROP")]
 		rows = rows.filter(func(r: Array) -> bool: return not str(r[1]) in gone)
+	if board.no_dash:  # 대시 없는 판 (2026-12-17 원더 "좌우 대쉬기능을 제거")
+		rows = rows.filter(func(r: Array) -> bool: return str(r[1]) != tr("SET_ACT_DASH"))
 	if not board.weapons or board.weapon_id == "" or replaying:  # 무기 없는 판(싱글 등)은 무기 줄을 뺀다 (2026-12-16 Play PC 가로)
 		rows = rows.filter(func(r: Array) -> bool: return str(r[1]) != tr("TOUCH_SKILL"))
 	for i in rows.size():

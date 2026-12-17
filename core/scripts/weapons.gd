@@ -17,7 +17,7 @@ extends RefCounted
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 
 ## 무기 id 순서 = 화면 순서.
-const IDS: Array[String] = ["claw", "yarn", "paw", "hook", "drill", "nade", "spring"]
+const IDS: Array[String] = ["claw", "yarn", "paw", "hook", "drill", "nade", "spring", "gust"]
 
 ## 모든 무기 같은 쿨타임 (초) — 원더 지정. 판이 시작될 때는 바로 쓸 수 있다.
 const COOLDOWN := 10.0
@@ -53,6 +53,7 @@ const STATS := {
 	"drill": {"cells": [2, 3, 4, 5]},
 	"nade": {"size": [3, 5, 5, 5], "round": [0, 2, 1, 0]},
 	"spring": {"height": [4, 5, 6, 7], "charges": [1, 1, 2, 2]},
+	"gust": {"cells": [2, 3, 4, 5]},
 }
 ##   hook 갈고리: 바라보는 쪽 위로(HOOK_ANGLES 차례로) 줄을 쏘아 블록·벽에 걸리면 그쪽으로 끌려간다.
 ##        걸린 블록 위가 비어 있으면 그 위에 올라선다(여러 각도 중 가장 높이 가는 곳). range = 사거리(칸), charges = 쿨타임 전에 이어 쓰는 횟수
@@ -63,6 +64,9 @@ const STATS := {
 ##   spring 스프링 발판 (2026-12-14 원더 추가 — 프로젝트 채팅 제안 "발밑에 발판을 깔아 한 번 크게 튀어 오른다,
 ##        벽이 없는 가운데에서 쓸모"): 바닥에서도 공중에서도 발밑에 발판이 생겨 height 칸 높이로 튀어 오른다.
 ##        charges = 쿨타임 전에 이어 쓰는 횟수(갈고리와 같은 HOOK_CHAIN 초 안에). 블록은 부수지 않는다.
+##   gust 냥냥 장풍 (2026-12-17 원더 "좌우 대시를 없애고, 내려오고 있는 블록을 위·좌·우로 보내는 장비"): 가장 가까이
+##        떨어지는 블록을 서서 쓰면 위로, ◀▶ 를 누른 채 쓰면 그쪽 옆으로 cells 칸까지 밀어 보낸다(막히면 거기까지).
+##        부수지 않는다. 떨어지는 블록이 없거나 한 칸도 못 움직이면 쓰지 않은 것(쿨타임 없음). 칸 수는 제안값.
 ## 모든 장비는 암반 말고 모든 블록을 부순다 — 폭탄(터지지 않고 부서진다)·가시·방해 블록도 (2026-12-13 원더).
 ## 갈고리: 시도할 각도 (바라보는 쪽 수평에서 위로, 도) — 다 재 보고 가장 높이 올라가는 곳(턱 위가 먼저)에 건다.
 const HOOK_ANGLES: Array[float] = [0.0, 15.0, 30.0, 45.0, 60.0, 75.0, 88.0]  # 0·15° = 옆 벽으로 건너가기 (2026-12-14)
@@ -83,11 +87,13 @@ const SHOT_GAP := 0.18
 
 ## 이름·설명 번역 키, 그림 (shared/assets/ui/)
 const NAME_KEY := {"claw": "WPN_CLAW", "yarn": "WPN_YARN", "paw": "WPN_PAW",
-		"hook": "WPN_HOOK", "drill": "WPN_DRILL", "nade": "WPN_NADE", "spring": "WPN_SPRING"}
+		"hook": "WPN_HOOK", "drill": "WPN_DRILL", "nade": "WPN_NADE", "spring": "WPN_SPRING", "gust": "WPN_GUST"}
 const KIND_KEY := {"claw": "WPN_KIND_LINE", "yarn": "WPN_KIND_FAN", "paw": "WPN_KIND_MELEE",
-		"hook": "WPN_KIND_MOVE", "drill": "WPN_KIND_ESCAPE", "nade": "WPN_KIND_AREA", "spring": "WPN_KIND_MOVE"}
+		"hook": "WPN_KIND_MOVE", "drill": "WPN_KIND_ESCAPE", "nade": "WPN_KIND_AREA", "spring": "WPN_KIND_MOVE",
+		"gust": "WPN_KIND_PUSH"}
 const ICON := {"claw": "wpn_claw.png", "yarn": "wpn_yarn.png", "paw": "wpn_paw.png",
-		"hook": "wpn_hook.png", "drill": "wpn_drill.png", "nade": "wpn_nade.png", "spring": "wpn_spring.png"}
+		"hook": "wpn_hook.png", "drill": "wpn_drill.png", "nade": "wpn_nade.png", "spring": "wpn_spring.png",
+		"gust": "wpn_gust.png"}
 ## 단계마다 모습이 바뀐다 (2026-12-10 원더 "등급이 올라가면 모습도 함께 업그레이드") — 1단계 = ICON,
 ## 2~4단계 = wpn_<id>_<단계>.png (shared/assets/ui/, 힉스필드 — weapons.md 9절). 그림이 없으면 1단계 그림.
 static func icon(id: String, lv: int) -> String:
@@ -99,7 +105,8 @@ static func icon(id: String, lv: int) -> String:
 ## 장비 설명 (2026-12-10 원더 "간단한 말과 실제 사용 영상") — 한 줄 쓰는 법 번역 키 + 실제 게임 녹화 그림띠
 ## (CLIP_DIR/wpn_clip_<id>.webp — CLIP_COLS 칸씩 줄을 지어 CLIP_FRAMES 칸, tests/weapon_clips.gd 가 만든다).
 const HOWTO_KEY := {"claw": "WPN_HOWTO_CLAW", "yarn": "WPN_HOWTO_YARN", "paw": "WPN_HOWTO_PAW",
-		"hook": "WPN_HOWTO_HOOK", "drill": "WPN_HOWTO_DRILL", "nade": "WPN_HOWTO_NADE", "spring": "WPN_HOWTO_SPRING"}
+		"hook": "WPN_HOWTO_HOOK", "drill": "WPN_HOWTO_DRILL", "nade": "WPN_HOWTO_NADE", "spring": "WPN_HOWTO_SPRING",
+		"gust": "WPN_HOWTO_GUST"}
 const CLIP_DIR := "res://shared/assets/ui/clips/"
 const CLIP_FRAMES := 32
 const CLIP_COLS := 8  # 그림띠 한 줄 칸 수 (32칸 = 8 × 4)
@@ -113,7 +120,9 @@ static func icon_tex(id: String, lv: int) -> Texture2D:
 static func clip_path(id: String) -> String:
 	return CLIP_DIR + "wpn_clip_%s.webp" % id
 ## 리플레이·연출 기록에 쓰는 번호 (wfx 의 첫 칸)
-const CODE := {"claw": 0, "yarn": 1, "paw": 2, "hook": 3, "drill": 4, "nade": 5, "spring": 6}
+const CODE := {"claw": 0, "yarn": 1, "paw": 2, "hook": 3, "drill": 4, "nade": 5, "spring": 6, "gust": 7}
+## 장풍 그림이 남는 시간 (초)
+const GUST_FX_TIME := 0.45
 
 ## 발사체 속도 (px/s, 보드 좌표). 블록은 발사체가 닿는 시각에 부서진다.
 const SHOT_SPEED := 1500.0
@@ -207,6 +216,8 @@ static func effect_text(id: String, lv: int) -> String:
 			if stat(id, "charges", lv) > 1:
 				t2 += " · " + TranslationServer.translate("WPN_FX_SPRING2")
 			return t2
+		"gust":
+			return TranslationServer.translate("WPN_FX_GUST") % [stat(id, "cells", lv)]
 	return ""
 
 

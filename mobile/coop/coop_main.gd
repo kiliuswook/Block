@@ -197,6 +197,7 @@ func _rules_now() -> Dictionary:
 	r.aim = false
 	r.no_float = true
 	r.air_moves = true
+	r.no_dash = true  # 좌우 대시 없음 (2026-12-17 원더) — 블록 옆으로 보내기는 장비 '냥냥 장풍'
 	r.no_fever = true
 	r.clear_floors = true
 	r.no_spin = true

@@ -527,7 +527,7 @@ func _handle_input(delta: float) -> void:
 	for dir in [-1, 1]:
 		var action := "move_left" if dir == -1 else "move_right"
 		if _just(action):
-			if now - last_tap[dir] <= DOUBLE_TAP and dash_cooldown <= 0.0:
+			if now - last_tap[dir] <= DOUBLE_TAP and dash_cooldown <= 0.0 and not board.no_dash:
 				dash_timer = DASH_TIME
 				dash_dir = dir
 				dash_cooldown = DASH_COOLDOWN / stat_dash
@@ -537,7 +537,7 @@ func _handle_input(delta: float) -> void:
 	if axis != 0.0:
 		facing = int(signf(axis))
 	# Shift dash: dashes toward the held direction, or the way we last faced.
-	if _just("dash") and dash_cooldown <= 0.0:
+	if _just("dash") and dash_cooldown <= 0.0 and not board.no_dash:  # 대시 없음 판 (2026-12-17 원더)
 		dash_timer = DASH_TIME
 		dash_dir = int(signf(axis)) if axis != 0.0 else facing
 		dash_cooldown = DASH_COOLDOWN / stat_dash

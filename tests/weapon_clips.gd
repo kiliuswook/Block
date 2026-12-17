@@ -63,7 +63,7 @@ func _record(id: String) -> void:
 	var step := 1.0 / Weapons.CLIP_FPS
 	var fired := false
 	# 스프링 발판은 튀어 오르는 높이가 보이게 화면을 출발 자리에 묶는다 (냥이를 따라가면 제자리처럼 보인다)
-	var anchor: Variant = b.player.position + Vector2(0.0, -1.6 * b.CELL) if id == "spring" else null
+	var anchor: Variant = b.player.position + Vector2(0.0, -1.6 * b.CELL) if id in ["spring", "gust"] else null
 	for k in Weapons.CLIP_FRAMES:
 		if k == LEAD:
 			fired = b.weapon_fire(0)
@@ -110,6 +110,10 @@ func _stage(b: EscapeBoard, id: String) -> int:
 					b.grid[Vector2i(x, y)] = "J" if (x + y) % 2 == 0 else "S"
 		"spring":  # 뚫린 하늘 — 가운데에서 높이 튀어 오른다 (벽 없음)
 			pass
+		"gust":  # 머리 위로 떨어지는 블록 — 위로 날려 보낸다 (2026-12-17)
+			b.loose.clear()
+			b.loose.append({"t": "O", "r": 0, "p": Vector2i(3, fl - 7), "s": b.PieceState.FALLING, "ft": 0.0,
+					"lt": 0.0, "o": -1, "f0": fl - 7})
 	if b.mode == b.Mode.ENDLESS:
 		b.lava_y = (b.rows + 6) * b.CELL
 	return fl

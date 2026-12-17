@@ -19,11 +19,29 @@ func _ready() -> void:
 	_test_board(GameState.MODE_CLASSIC)
 	_test_board(GameState.MODE_ENDLESS)
 	_test_keys()
+	_test_no_dash()
 	if failures == 0:
 		print("ALL TESTS PASSED")
 	else:
 		print("FAILED: %d" % failures)
 	get_tree().quit(failures)
+
+
+## 대시 없음 판 (2026-12-17 원더 "좌우 대쉬기능을 제거") — 대시 키를 눌러도 대시가 나가지 않는다.
+## 맨 끝에 둔다: 프레임이 흐르지 않아 눌린 키(just pressed)가 뒤 시험까지 남는다.
+func _test_no_dash() -> void:
+	_new_board(GameState.MODE_ENDLESS, "", 0)
+	board.playing = true
+	board.no_dash = true
+	_cat_at(Vector2i(4, board.rows - 1), 1)
+	Input.action_press("dash")
+	player._physics_process(DT)
+	_check(player.dash_timer <= 0.0, "no dash when no_dash")
+	board.no_dash = false
+	player.dash_cooldown = 0.0
+	player._physics_process(DT)
+	_check(player.dash_timer > 0.0, "dash still works on boards without no_dash (PC)")
+	Input.action_release("dash")
 
 
 func _test_tables() -> void:
@@ -44,7 +62,7 @@ func _test_tables() -> void:
 		grows = grows and Weapons.stat("paw", "reach", lv) > Weapons.stat("paw", "reach", lv - 1) 				and Weapons.stat("paw", "arc", lv) > Weapons.stat("paw", "arc", lv - 1)
 	_check(grows, "paw: reach and arc grow every level")
 	# 원더 추가 3종 (2026-12-09): 갈고리 사거리·연속 2회 · 드릴 칸 수 · 수류탄 범위·폭탄
-	_check(Weapons.IDS.size() == 7 and Weapons.stat("hook", "range", 4) > Weapons.stat("hook", "range", 1)
+	_check(Weapons.IDS.size() == 8 and Weapons.stat("hook", "range", 4) > Weapons.stat("hook", "range", 1)
 			and Weapons.stat("hook", "charges", 1) == 1 and Weapons.stat("hook", "charges", 4) == 2, "hook: range grows, up to 2 in a row")
 	_check(Weapons.stat("drill", "cells", 4) > Weapons.stat("drill", "cells", 1), "drill: more cells")
 	_check(Weapons.stat("nade", "size", 1) == 3 and Weapons.stat("nade", "size", 4) > 3
@@ -313,6 +331,35 @@ func _test_new(mode: int, tag: String, r: int) -> void:
 	_check(board.weapon_cd == 0.0 and board.weapon_chain == 1, tag + ": spring Lv3 can go again")
 	_phys(0.3)
 	_check(board.weapon_fire() and board.weapon_cd > 9.0, tag + ": second spring, then cooldown")
+	# 냥냥 장풍 (2026-12-17): 떨어지는 블록을 서서 쓰면 위로, ◀▶ 누르며 쓰면 옆으로 cells 칸 — 부수지 않는다
+	_new_board(mode, "gust", 1)
+	board.playing = true
+	_cat_at(Vector2i(4, r), 1)
+	_check(not board.weapon_fire(0) and board.weapon_cd == 0.0, tag + ": gust needs a falling block (no cooldown)")
+	board.loose.append({"t": "O", "r": 0, "p": Vector2i(4, r - 8), "s": 1, "ft": 0.0, "lt": 0.0, "o": -1, "f0": r - 8})
+	var gy: int = (board.loose[0].p as Vector2i).y
+	var gn: int = board._loose_cells(board.loose[0]).size()
+	_check(board.weapon_fire(0) and board.weapon_cd > 9.0, tag + ": gust fires up")
+	_check((board.loose[0].p as Vector2i).y == gy - 2 and board._loose_cells(board.loose[0]).size() == gn,
+			tag + ": gust Lv1 blows the block 2 up, unbroken")
+	_new_board(mode, "gust", 3)
+	board.playing = true
+	_cat_at(Vector2i(4, r), 1)
+	board.loose.append({"t": "O", "r": 0, "p": Vector2i(3, r - 8), "s": 1, "ft": 0.0, "lt": 0.0, "o": -1, "f0": r - 8})
+	var gx: int = (board.loose[0].p as Vector2i).x
+	_check(board.weapon_fire(1), tag + ": gust fires sideways")
+	_check((board.loose[0].p as Vector2i).x == gx + 4, tag + ": gust Lv3 blows it 4 right")
+	_new_board(mode, "gust", 4)
+	board.playing = true
+	_cat_at(Vector2i(4, r), 1)
+	board.loose.append({"t": "O", "r": 0, "p": Vector2i(6, r - 8), "s": 1, "ft": 0.0, "lt": 0.0, "o": -1, "f0": r - 8})
+	board.grid[Vector2i(EscapeBoard.COLS - 1, r - 8)] = "I"
+	var cx0: int = (board._loose_cells(board.loose[0])[0] as Vector2i).x
+	board.weapon_fire(1)
+	var cmax := 0
+	for c: Vector2i in board._loose_cells(board.loose[0]):
+		cmax = maxi(cmax, c.x)
+	_check(cmax == EscapeBoard.COLS - 2 and cx0 < cmax, tag + ": gust stops at a block")
 	# 드릴 Lv2: 서서 쓰면 아래로 3칸, 옆으로 누르며 쓰면 옆으로
 	_new_board(mode, "drill", 2)
 	_cat_at(Vector2i(4, r - 4), 1)

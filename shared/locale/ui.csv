@@ -947,6 +947,24 @@ Sie schleudert dich hoch, sogar in der Luft.","Yetenek düğmesine dokunarak alt
 Havadayken bile seni yükseğe fırlatır.","Dotknij przycisku umiejętności, by postawić pod sobą sprężynę.
 Wyrzuci cię wysoko, nawet w powietrzu.","[Ţàþ ţĥé şķïłł ƀüţţôń ţô ðřôþ à şþřïńğ þàð üńðéř ÿôü. —————————————————————————————————————————]
 [Ïţ ƀôüńçéş ÿôü üþ ĥïğĥ, éṽéń ïń ɱïð-àïř. ————————————————————————————————]"
+WPN_GUST,Paw Gust,냥냥 장풍,喵喵掌风,喵喵掌風,ニャンニャン掌風,Кошачий вихрь,Ráfaga felina,Rajada felina,Rafale féline,Raffica felina,Pfoten-Windstoß,Pati Rüzgârı,Kocia wichura,[Þàŵ Ğüşţ ——————]
+WPN_KIND_PUSH,Block Push,블록 밀기,推方块,推方塊,ブロック押し,Толчок блока,Empuje de bloque,Empurrão de bloco,Poussée de bloc,Spinta blocchi,Blockschub,Blok İtme,Pchnięcie klocka,[Ɓłôçķ Þüşĥ ————————]
+WPN_FX_GUST,"Blows a falling block %d tiles: up when standing still, sideways while moving","떨어지는 블록을 %d칸 날려 보낸다냥 (서서 쓰면 위, 움직이며 쓰면 옆)",把下落的方块吹开 %d 格（站着时向上，移动时向侧面）,把下落的方塊吹開 %d 格（站著時向上，移動時向側面）,落ちてくるブロックを%dマス吹き飛ばす（立ち止まると上、動きながらだと横）,"Сдувает падающий блок на %d клеток: стоя — вверх, в движении — вбок","Sopla un bloque que cae %d casillas: hacia arriba si estás quieto, de lado al moverte","Sopra um bloco em queda %d casas: para cima parado, de lado ao se mover","Souffle un bloc qui tombe de %d cases : vers le haut immobile, sur le côté en mouvement","Soffia via un blocco che cade di %d caselle: in su da fermo, di lato se ti muovi","Pustet einen fallenden Block %d Felder weg: im Stand nach oben, in Bewegung zur Seite","Düşen bir bloğu %d kare uçurur: dururken yukarı, hareket ederken yana","Zdmuchuje spadający klocek o %d pól: stojąc w górę, w ruchu w bok","[Ɓłôŵş à ƒàłłïńğ ƀłôçķ %ð ţïłéş: üþ ŵĥéń şţàńðïńğ şţïłł, şïðéŵàÿş ŵĥïłé ɱôṽïńğ —————————————————————————————————————————————————————————————]"
+WPN_HOWTO_GUST,"Use it standing still to blow the nearest falling block up, or while holding left/right to blow it sideways.
+Get a block out of your way before it lands.","서서 쓰면 가장 가까이 떨어지는 블록을 위로, 좌우 버튼을 누른 채 쓰면 그쪽 옆으로 날려 보낸다냥.
+깔리기 전에 블록을 치워 버린다냥.","站着使用，把最近的下落方块吹向上方；按住左右键使用，吹向侧面。
+在被压住之前把方块赶走。","站著使用，把最近的下落方塊吹向上方；按住左右鍵使用，吹向側面。
+在被壓住之前把方塊趕走。","立ったまま使うと一番近い落ちてくるブロックを上へ、左右を押しながら使うと横へ吹き飛ばす。
+つぶされる前にブロックをどかせる。","Используйте стоя — ближайший падающий блок улетит вверх, удерживая влево/вправо — вбок.
+Уберите блок, пока он вас не придавил.","Úsalo quieto para soplar hacia arriba el bloque que cae más cercano, o manteniendo izquierda/derecha para soplarlo de lado.
+Quita el bloque de en medio antes de que te aplaste.","Use parado para soprar para cima o bloco em queda mais próximo, ou segurando esquerda/direita para soprá-lo de lado.
+Tire o bloco do caminho antes que ele te esmague.","Utilisez-la immobile pour souffler vers le haut le bloc qui tombe le plus proche, ou en tenant gauche/droite pour le souffler sur le côté.
+Écartez le bloc avant qu'il ne vous écrase.","Usala da fermo per soffiare in su il blocco più vicino che cade, o tenendo sinistra/destra per soffiarlo di lato.
+Togli di mezzo il blocco prima che ti schiacci.","Im Stand pustest du den nächsten fallenden Block nach oben, mit links/rechts gehalten zur Seite.
+Schaff den Block weg, bevor er dich zerquetscht.","Dururken en yakın düşen bloğu yukarı, sol/sağa basılı tutarken yana uçurursun.
+Ezilmeden önce bloğu yolundan çek.","Użyj stojąc, by zdmuchnąć najbliższy spadający klocek w górę, albo trzymając lewo/prawo, by zdmuchnąć go w bok.
+Usuń klocek, zanim cię zgniecie.","[Üşé ïţ şţàńðïńğ şţïłł ţô ƀłôŵ ţĥé ńéàřéşţ ƒàłłïńğ ƀłôçķ üþ, ôř ŵĥïłé ĥôłðïńğ łéƒţ/řïğĥţ ţô ƀłôŵ ïţ şïðéŵàÿş. ——————————————————————————————————————————————————————————————————————————————————————]
+[Ğéţ à ƀłôçķ ôüţ ôƒ ÿôüř ŵàÿ ƀéƒôřé ïţ łàńðş. ———————————————————————————————————]"
 WPN_HOWTO_HOOK,"Tap the skill button to hook a block or wall above you.
 You get pulled there in one go.","스킬 버튼을 누르면 위쪽 블록이나 벽에 갈고리를 건다냥.
 그 자리로 단숨에 끌려 올라간다냥.","按下技能按钮，把钩爪挂到上方的方块或墙壁上。

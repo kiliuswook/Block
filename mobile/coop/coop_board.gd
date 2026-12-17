@@ -981,6 +981,11 @@ func _hook_owner(hp: Vector2) -> Player:
 	return null
 
 
+## 장풍이 위로 보낼 때 막는 냥이들 = 판의 모든 냥이 (escape_board._gust_free).
+func _board_cats() -> Array:
+	return cats
+
+
 func ai_weapon_fire(c: Player, side: int) -> bool:
 	if not playing or not c.alive or str(c.get("gear_id")) == "":
 		return false

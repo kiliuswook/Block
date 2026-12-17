@@ -285,6 +285,9 @@ var no_float := false
 ## 냥이 공중 동작 (2026-12-09 원더, docs/systems/air_moves.md): 벽 붙기 · 반대편 벽 점프(같은 벽은
 ## 착지 전 한 번) · 공중 이단 점프. 모바일 규칙 판(세로·Play PC·대전)에서 main.gd가 켠다 — PC는 예전 그대로.
 var air_moves := false
+## 좌우 대시 없음 (2026-12-17 원더 "좌우 대쉬기능을 제거") — 더블탭·대시 키·옆으로 휙 모두 대시가 나가지 않는다.
+## 모바일 규칙 판(서바이벌·싱글·대전)에서 켠다. PC(보류)는 예전 그대로. docs/systems/weapons.md 2.5절
+var no_dash := false
 ## 사망 판정 봐주기 (KIND_CRUSH·KIND_BOMB) — 모바일 규칙 판(세로·Play PC·대전·협동)에서 main.gd가 켠다. PC는 예전 그대로.
 var kind_hits := false
 var _shoving := false  # 블록을 옆으로 미는 중 — 부딪힌 냥이는 깔리지 않고 같이 밀린다
@@ -4847,6 +4850,11 @@ func weapon_fire(side := 0) -> bool:
 			_weapon_spring(o, lv)
 			Sfx.play("jump", 0.75)
 			shake(2.0)
+		"gust":
+			if not _weapon_gust(o, side, lv):
+				return false
+			Sfx.play("shove", 1.15)
+			shake(4.0)
 	weapon_uses += 1
 	if Weapons.chains(weapon_id):
 		if weapon_chain > 0:
@@ -5289,6 +5297,8 @@ func wfx_life(e: Array) -> float:
 		return nade_time(e)
 	if code == 6:
 		return Weapons.SPRING_PAD_TIME
+	if code == 7:
+		return Weapons.GUST_FX_TIME
 	return (e[1] as Vector2).distance_to(e[2]) / Weapons.SHOT_SPEED + WFX_HOLD
 
 
@@ -5312,6 +5322,9 @@ func _draw_weapon_fx() -> void:
 			continue
 		if code == 6:
 			_draw_spring_fx(a, age)
+			continue
+		if code == 7:
+			_draw_gust_fx(a, b, age)
 			continue
 		if age < 0.0:
 			continue  # 연사: 아직 안 나간 발
@@ -5368,6 +5381,105 @@ func _draw_hook_fx(a: Vector2, b: Vector2, age: float) -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		draw_circle(head, sz * 0.3, Color(1, 1, 1, alpha))
+
+
+## 장풍: 가장 가까이 떨어지는 블록을 위(side 0) 또는 옆(side ±1)으로 cells 칸까지 밀어 보낸다 (2026-12-17 원더).
+## 막히면 거기까지 — 옆은 대시 밀기처럼 부딪힌 냥이를 같이 민다, 위는 냥이·화면 위 끝에서 멈춘다.
+## 떨어지는 블록이 없거나 한 칸도 못 움직이면 거짓(쿨타임을 쓰지 않는다).
+func _weapon_gust(o: Vector2, side: int, lv: int) -> bool:
+	var best := -1
+	var bd := INF
+	for i in loose.size():
+		var e: Dictionary = loose[i]
+		if e.s != PieceState.FALLING:
+			continue
+		for c: Vector2i in _loose_cells(e):
+			var d := o.distance_to(_cell_rect(c).get_center())
+			if d < bd:
+				bd = d
+				best = i
+	if best < 0:
+		return false
+	var e: Dictionary = loose[best]
+	var before := _loose_mid(e)
+	var dir := Vector2i(side, 0) if side != 0 else Vector2i(0, -1)
+	var n := Weapons.stat("gust", "cells", lv)
+	var moved := 0
+	while moved < n and _gust_free(best, dir):
+		e.p += dir
+		moved += 1
+		if side != 0:
+			e["shoved"] = true  # 밀려 난 블록은 앉은 블록 고정을 벗어난다 (_step_loose)
+			_shoving = true
+			var hit := _resolve_loose_overlap(best)
+			_shoving = false
+			if hit or not playing:
+				break
+	if moved == 0:
+		return false
+	if side == 0:
+		e.ft = 0.0  # 올라간 자리에서 다시 떨어지기 시작
+		e.f0 = (e.p as Vector2i).y
+	wfx.append([7, before, _loose_mid(e), 0.0])
+	return true
+
+
+## 장풍이 블록을 dir 로 한 칸 더 보낼 수 있나 — 벽·쌓인 블록·다른 블록, 위로는 냥이·화면 위 끝도 막는다.
+func _gust_free(i: int, dir: Vector2i) -> bool:
+	if _loose_blocked(i, dir):
+		return false
+	if dir.y >= 0:
+		return true
+	var e: Dictionary = loose[i]
+	var top := _screen_top_y()
+	for c: Vector2i in _loose_cells_at(e, e.p + dir):
+		var r := _cell_rect(c)
+		if r.position.y < top:
+			return false
+		for cat: Player in _board_cats():
+			if cat != null and cat.alive and r.intersects(cat.rect()):
+				return false
+	return true
+
+
+## 떨어지는 블록 남은 칸의 가운데 (px).
+func _loose_mid(e: Dictionary) -> Vector2:
+	var cells := _loose_cells(e)
+	if cells.is_empty():
+		return Vector2.ZERO
+	var s := Vector2.ZERO
+	for c: Vector2i in cells:
+		s += _cell_rect(c).get_center()
+	return s / float(cells.size())
+
+
+## 이 판의 냥이들 — 혼자·대전 판은 내 냥이뿐, 서바이벌 판이 덮어쓴다(coop_board).
+func _board_cats() -> Array:
+	return [player]
+
+
+## 장풍 그림: 블록이 있던 자리에서 간 자리까지 바람 줄기 셋이 휙 지나가고, 간 자리에 소용돌이 고리가 퍼진다.
+func _draw_gust_fx(a: Vector2, b: Vector2, age: float) -> void:
+	var k := clampf(age / Weapons.GUST_FX_TIME, 0.0, 1.0)
+	var fade := 1.0 - k
+	var dir := (b - a).normalized() if a != b else Vector2.UP
+	var nrm := Vector2(-dir.y, dir.x)
+	var span := a.distance_to(b) + CELL * 1.2
+	var start := b - dir * span
+	for i in 3:
+		var off := nrm * (float(i) - 1.0) * CELL * 0.6
+		var t0 := clampf(k * 1.6 - 0.15 * float(i), 0.0, 1.0)
+		var p0 := start + off + dir * span * t0 * 0.6
+		var p1 := start + off + dir * span * minf(t0 + 0.4, 1.0)
+		draw_line(p0, p1, Color(0.75, 0.95, 1.0, 0.75 * fade), CELL * 0.16)
+		draw_line(p0, p1, Color(1.0, 1.0, 1.0, 0.9 * fade), CELL * 0.06)
+	draw_arc(b, CELL * (0.6 + 1.2 * k), 0.0, TAU, 28, Color(0.75, 0.95, 1.0, 0.6 * fade), CELL * 0.1)
+	var tex := Weapons.icon_tex("gust", weapon_lv if held_weapon == "gust" else 1)
+	if tex != null and k < 0.6:
+		var s := CELL * 1.1 * (1.0 + 0.4 * k)
+		draw_set_transform(b - dir * CELL * 0.9, dir.angle() + PI * 0.5, Vector2.ONE)
+		draw_texture_rect(tex, Rect2(-Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(1, 1, 1, 1.0 - k / 0.6))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## 갈고리 줄을 잇는 냥이. 혼자 판·대전 판은 갈고리를 쓰는 냥이가 내 냥이뿐이라 그대로(리플레이도).
