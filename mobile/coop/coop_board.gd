@@ -583,6 +583,11 @@ func shove_piece(dir: int, max_cells: int = COLS) -> bool:
 
 
 ## 방장: 동료 냥이 c 를 판정 대상으로 잠깐 바꿔 끼우고 f 를 돌린다 (동료가 부탁한 블록 깨기·밀기·무기).
+## 장비 기합은 내 냥이만 — as_cat 으로 바꿔 끼운 AI·다른 유저 냥이가 쏠 때는 조용히 (voice.md 3절).
+func voice_mine() -> bool:
+	return _swap == 0
+
+
 func as_cat(c: Player, f: Callable) -> Variant:
 	var keep := player
 	player = c

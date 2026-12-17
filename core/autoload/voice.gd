@@ -17,9 +17,12 @@ static func lang() -> String:
 static func dir() -> String:
 	return ROOT + lang() + "/"
 ## 줄 종류 → 파일 수
-const LINES := {"hello": 3, "get": 1, "pick": 1, "up": 1, "go": 1, "down": 1, "win": 1, "lose": 1}
+const LINES := {"hello": 3, "get": 1, "pick": 1, "up": 1, "go": 1, "down": 1, "win": 1, "lose": 1, "skill": 2}
 ## 우선 — 말하는 중에 새 줄이 오면 더 높은 것만 끊고 들어간다(같거나 낮으면 새 줄을 버린다).
-const PRIO := {"hello": 1, "pick": 2, "go": 2, "win": 2, "lose": 2, "down": 3, "get": 3, "up": 3}
+const PRIO := {"hello": 1, "pick": 2, "go": 2, "skill": 2, "win": 2, "lose": 2, "down": 3, "get": 3, "up": 3}
+## 판 안 간격(MATCH_GAP)을 보지 않는 줄 — 장비 기합은 누를 때마다(쿨타임 10초) 내고, 쓰러짐은 기합 직후라도 낸다.
+## 대신 낸 뒤엔 간격을 다시 센다(그 4초 동안 출발 같은 다른 판 안 줄은 쉰다).
+const GAP_FREE := {"skill": true, "down": true}
 const MATCH_GAP := 4.0  # 판 안 줄 사이 최소 간격(초)
 const DUCK_DB := -6.0  # 말하는 동안 배경음악을 낮춘다
 const DUCK_IN := 0.15
@@ -77,7 +80,7 @@ func say(cat_id: String, kind: String, idx := 0, in_match := false) -> String:
 	if ch == "":
 		return ""
 	var now := Time.get_ticks_msec() / 1000.0
-	if in_match and now - _match_at < MATCH_GAP:
+	if in_match and now - _match_at < MATCH_GAP and not GAP_FREE.has(kind):
 		return ""
 	var p: int = PRIO.get(kind, 1)
 	if _player.playing and p <= _prio:

@@ -6,6 +6,7 @@ extends Node
 ##  · 출시 전 냥이(LATER_CHARS)는 목소리 폴더가 없거나, 있어도 모바일 빌드 필터가 뺀다.
 ##  · 기본 음량: 안 만졌으면 모든 UI 에서 켜짐. 한국어 UI 는 한국어, 그 밖은 영어 목소리. 0 이면 내지 않는다.
 ##  · 판 안 줄은 4초 안에 다시 나지 않는다. 우선순위가 높은 줄만 끊고 들어간다.
+##  · 장비 기합(skill_1·2)은 간격을 보지 않고 두 줄을 번갈아 낸다. 쓰러짐은 기합을 끊고, 기합은 출발을 끊지 않는다.
 ##  · 리플레이(Sfx.live_mute) · 나만의 캐릭터는 목소리가 없다. 말하는 동안 BGM 을 낮춘다.
 ##  · 인사는 같은 줄이 두 번 잇따라 나오지 않는다. 로비 인사는 앱을 켤 때 한 번, 그날 첫 인사는 인사1.
 
@@ -36,6 +37,8 @@ func _ready() -> void:
 					_check(st != null, "파일: " + p)
 					if st != null:
 						var cap := Voice.MATCH_GAP if kind in ["go", "down"] else 6.0  # 판 안 줄은 간격보다 짧게
+						if kind == "skill":
+							cap = 2.5  # 장비 기합은 짧게 (대부분 1.4초 안)
 						_check(st.get_length() <= cap, "길이 %s %.1fs" % [p, st.get_length()])
 			if ch in CustomCat.LATER_CHARS:
 				_check(presets.contains("shared/assets/audio/voice/*/" + ch + "/*"), "출시 전 냥이 목소리 빌드 제외: " + ch)
@@ -63,9 +66,22 @@ func _ready() -> void:
 	# 3. 판 안 간격
 	Voice.reset_for_test()
 	_check(Voice.say("cream", "go", 0, true) != "", "출발 한마디")
-	_check(Voice.say("cream", "down", 0, true) == "", "4초 안에는 판 안 줄을 내지 않는다")
+	Voice.stop()
+	_check(Voice.say("cream", "go", 0, true) == "", "4초 안에는 판 안 줄을 내지 않는다")
 	Voice._match_at -= Voice.MATCH_GAP + 0.1
-	_check(Voice.say("cream", "down", 0, true) != "", "4초 뒤에는 낸다")
+	_check(Voice.say("cream", "go", 0, true) != "", "4초 뒤에는 낸다")
+	# 3-1. 장비 기합 — 간격 무시, 두 줄 번갈아, 쓰러짐이 끊는다
+	Voice.reset_for_test()
+	var s1 := Voice.say("cream", "skill", 0, true)
+	_check(s1 != "", "장비 기합")
+	Voice.stop()
+	var s2 := Voice.say("cream", "skill", 0, true)
+	_check(s2 != "" and s2 != s1, "기합은 판 안 간격과 상관없이, 두 줄을 번갈아 (%s / %s)" % [s1.get_file(), s2.get_file()])
+	_check(Voice.say("cream", "go", 0, true) == "", "기합 뒤 4초 안에 다른 판 안 줄은 내지 않는다")
+	if Voice.is_speaking():
+		_check(Voice.say("cream", "skill", 0, true) == "", "기합 중에 기합은 버린다")
+		_check(Voice.say("cream", "down", 0, true) != "", "쓰러짐은 기합 직후라도 끊고 들어간다")
+	Voice.stop()
 	# 4. 우선순위 (헤드리스 오디오는 끝나지 않으니 말하는 중으로 남는다)
 	Voice.reset_for_test()
 	if Voice.say("cheese", "hello") != "" and Voice.is_speaking():

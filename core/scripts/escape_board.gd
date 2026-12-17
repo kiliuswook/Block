@@ -4766,6 +4766,11 @@ static func paint_block(ci: CanvasItem, p: Vector2, cell: float, color: Color) -
 # 쿨타임은 냥이가 움직일 수 있을 때만 흐른다(턴 규칙 블록 차례·일시정지·임팩트 프레임엔 멎는다).
 
 
+## 지금 스킬을 쓰는 냥이가 이 기기의 내 냥이인가 — 장비 기합 목소리용. 협동 판은 AI·다른 유저 냥이를 바꿔 끼워 쏘므로 덮어쓴다.
+func voice_mine() -> bool:
+	return true
+
+
 ## 지금 쓸 수 있는가 (버튼 표시용).
 func weapon_ready() -> bool:
 	return weapon_id != "" and weapon_cd <= 0.0
@@ -4856,6 +4861,8 @@ func weapon_fire(side := 0) -> bool:
 			Sfx.play("shove", 1.15)
 			shake(4.0)
 	weapon_uses += 1
+	if voice_mine():
+		Voice.say(GameState.selected_cat, "skill", 0, true)  # 내 냥이 장비 기합 — 두 줄을 번갈아 (voice.md 3절)
 	if Weapons.chains(weapon_id):
 		if weapon_chain > 0:
 			weapon_chain -= 1  # 이어 쓴 몫
