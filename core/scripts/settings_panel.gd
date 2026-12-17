@@ -236,7 +236,7 @@ func _build_main_page() -> Control:
 	var inner := cw - CARD_PAD * 2.0
 	page.size = Vector2(cw, 0.0)
 	_fit_label_column(inner, ["SET_LANGUAGE", "SET_VOL_MASTER", "SET_VOL_BGM", "SET_VOL_SFX", "SET_VOL_VOICE",
-			"SET_VIBRATION", "SET_VOICE_CHAT", "SET_NOTIFY", _touch_key(), "SET_ACCOUNT"])
+			"SET_VIBRATION", "SET_VOICE_CHAT", "SET_NOTIFY", _touch_label_key(), "SET_ACCOUNT"])
 	var ctrl_w := inner - _ctrl_x
 	_res_row = _build_dropdown(page, "SET_RESOLUTION", ctrl_w,
 			func() -> void: _open_res_list())
@@ -264,8 +264,7 @@ func _build_main_page() -> Control:
 		_build_notify_segments(_notify_row, ctrl_w)
 	else:
 		_notify_row.visible = false
-	_touch_row = _build_dropdown(page, _touch_key(), ctrl_w,
-			func() -> void: _on_touch_row())
+	_touch_row = _build_touch_row(page, ctrl_w)
 	_touch_label = _touch_row.get_meta("value")
 	_rules_row = _build_dropdown(page, "SET_RULES", ctrl_w, func() -> void: _open_rules_list())
 	_rules_label = _rules_row.get_meta("value")
@@ -792,7 +791,7 @@ func _build_pause_card() -> void:
 	var cw := minf(CARD_W, vw - 80.0)
 	_pause_card.size = Vector2(cw, 0.0)
 	var inner := cw - CARD_PAD * 2.0
-	_fit_label_column(inner, ["SET_VOL_BGM", "SET_VOL_SFX", "SET_VOL_VOICE", "SET_VIBRATION", _touch_key()])
+	_fit_label_column(inner, ["SET_VOL_BGM", "SET_VOL_SFX", "SET_VOL_VOICE", "SET_VIBRATION", _touch_label_key()])
 	var ctrl_w := inner - _ctrl_x
 	var y := CARD_PAD
 	var t := Label.new()
@@ -811,8 +810,7 @@ func _build_pause_card() -> void:
 			func() -> void: _open_vib_list(_p_vib), false)
 	_p_vib = vib.get_meta("value")
 	rows.append(vib)
-	var touch := _build_dropdown(_pause_card, _touch_key(), ctrl_w,
-			func() -> void: _on_touch_row(), false)
+	var touch := _build_touch_row(_pause_card, ctrl_w, false)
 	_p_touch = touch.get_meta("value")
 	rows.append(touch)
 	var rules := _build_dropdown(_pause_card, "SET_RULES", ctrl_w,
@@ -1016,11 +1014,39 @@ func _touch_key() -> String:
 	return "SET_TOUCH_MODE" if GameState.TOUCH_PICKER else "SET_TOUCH_LAYOUT"
 
 
+## 라벨 칸 폭을 잴 때 넣을 키 — 편집 버튼 줄은 라벨이 없어 넣지 않는다 ("" 는 폭 0).
+func _touch_label_key() -> String:
+	return _touch_key() if GameState.TOUCH_PICKER else ""
+
+
 func _touch_value() -> String:
 	if GameState.TOUCH_PICKER:
 		return _touch_name(GameState.touch_scheme)
-	var key := "SET_TOUCH_LAYOUT_DEFAULT" if GameState.touch_layout.is_empty() else "SET_TOUCH_LAYOUT_CUSTOM"
-	return tr(key)
+	return tr("SET_TOUCH_EDIT")
+
+
+## 조작 줄 만들기 — 고르기가 켜져 있으면 예전 목록 줄, 아니면(지금) 배치 방식이 하나뿐이라
+## 목록(▼) 대신 줄 폭 전체를 쓰는 `버튼 위치·크기 수정` 버튼 하나 (2026-12-17 원더).
+## 값 버튼은 meta "value" 에 둬서 _refresh 가 글자를 맞추는 길은 그대로 쓴다.
+func _build_touch_row(page: Control, ctrl_w: float, track := true) -> Control:
+	if GameState.TOUCH_PICKER:
+		return _build_dropdown(page, _touch_key(), ctrl_w, func() -> void: _on_touch_row(), track)
+	var row := Control.new()
+	row.position = Vector2(CARD_PAD, 0.0)
+	row.size = Vector2(page.size.x - CARD_PAD * 2.0, 66.0)
+	page.add_child(row)
+	if track:
+		_main_rows.append({"node": row, "h": ROW_H})
+	var b := Button.new()
+	b.text = tr("SET_TOUCH_EDIT")
+	b.position = Vector2.ZERO
+	b.size = row.size
+	b.clip_text = true
+	UiKit.btn_normal(b, 30)
+	b.pressed.connect(func() -> void: _on_touch_row())
+	row.add_child(b)
+	row.set_meta("value", b)
+	return row
 
 
 func _on_touch_row() -> void:

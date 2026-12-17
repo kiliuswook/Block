@@ -57,7 +57,7 @@ func _game() -> void:
 	inst._open_pause()
 	await _frames(4)
 	var sp: Control = inst.settings_panel
-	_check(sp._p_touch.text == tr("SET_TOUCH_LAYOUT_DEFAULT"), "pause row says default layout")
+	_check(sp._p_touch.text == tr("SET_TOUCH_EDIT"), "pause row = edit button (no dropdown)")
 	_shot("pause")
 	sp._on_touch_row()
 	await _frames(4)
@@ -96,7 +96,7 @@ func _game() -> void:
 	ed._finish(true)
 	await _frames(6)
 	_check(not GameState.touch_layout.is_empty(), "layout saved")
-	_check(sp._p_touch.text == tr("SET_TOUCH_LAYOUT_CUSTOM"), "pause row says custom")
+	_check(sp._p_touch.text == tr("SET_TOUCH_EDIT"), "pause row still edit button after save")
 	sp.close()
 	await _frames(6)
 	for n: String in ["MovePad", "DropButton", "JumpButton", "RotateButton"]:
@@ -152,7 +152,7 @@ func _title() -> void:
 	var sp: Control = title._settings
 	sp.open(true)
 	await _frames(4)
-	_check(sp._touch_row.visible and sp._touch_label.text == tr("SET_TOUCH_LAYOUT_DEFAULT"),
+	_check(sp._touch_row.visible and sp._touch_label.text == tr("SET_TOUCH_EDIT"),
 			"title settings row = button layout")
 	_shot("title_settings")
 	sp._on_touch_row()
