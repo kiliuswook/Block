@@ -564,10 +564,15 @@ func _finish_coop(wait := 0.9) -> void:
 	# 트로피는 대전과 함께 쓰는 멀티 트로피 — 판마다(보상 판 수와 상관없이) 팀 몫 + 팀 안 순위 몫.
 	# 기기 값을 먼저 바꾸고, 서버가 있으면 submit 이 서버 값으로 맞춘다.
 	var trophy := CoopRules.trophy_delta(trophy_before, place, _mates())
+	var match_id: String = online.match_id if online != null else ""
+	if match_id == "" and CoopLedger.CoopServer.available():
+		# 서버 판이 없는 판(대기룸 서버에 못 붙어 AI 셋과 한 판)은 서버가 트로피를 바꾸지 않는다
+		# (ops/coop_submit_guard.sql, coop.md 8절) — 기기도 같이 0 으로 둬 결과창과 서버 값이 같게.
+		trophy = 0
 	if trophy != 0:
 		TrophyStore.add(trophy)
 	CoopLedger.end_match()  # 판 끝을 봤다 — 꼴찌 정산 기록을 지운다
-	CoopLedger.submit(floors, place, online.match_id if online != null else "")  # 못 올리면 남겨 두고 로비에서 다시 (서버가 꺼져 있으면 아무것도 하지 않는다)
+	CoopLedger.submit(floors, place, match_id)  # 못 올리면 남겨 두고 로비에서 다시 (서버가 꺼져 있으면 아무것도 하지 않는다)
 	# 보상은 대전과 같다 (2026-12-09 원더 "대전, 협동 모두 같은 보상을 받도록 — 캐릭터"): 판 순위별 이번 주 대전
 	# 냥이 카드(1위 2장 · 2위 1장, 주 30장까지 — 대전과 함께 센다). 판 수도 이번 주 멀티 판 수에 들어간다.
 	var cards := BattleReward.award_match(place, false)

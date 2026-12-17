@@ -2654,3 +2654,111 @@ grant execute on function public.coop_submit(int, int, text, text, uuid) to auth
 
 notify pgrst, 'reload schema';
 
+
+
+
+-- ============================================================================
+-- ops/coop_submit_guard.sql (2026-12-17) — 서바이벌 트로피 농사 막기 · 판 id 단위 중복 막기. 위 coop_submit 을 덮어쓴다.
+-- ============================================================================
+alter table public.coop_trophy_log add column if not exists match_id uuid;
+create index if not exists coop_trophy_log_match on public.coop_trophy_log (user_id, match_id) where match_id is not null;
+create index if not exists coop_trophy_log_match_place on public.coop_trophy_log (match_id, place) where match_id is not null;
+
+create or replace function public.coop_submit(p_floors int, p_place int, p_name text, p_cat text,
+		p_match uuid default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+	f     int := greatest(0, least(coalesce(p_floors, 0), 5000));
+	pl    int := greatest(1, least(coalesce(p_place, 4), 4));
+	me    uuid := auth.uid();
+	cur   int;
+	d     int := 0;
+	t     int;
+	mid   uuid := null;
+	used  uuid := null;
+	made  timestamptz;
+	pls   uuid[];
+	trs   int[];
+	opp   int[] := '{}';
+	ai    boolean[] := '{}';
+	why   text := 'none';
+	k     int;
+begin
+	if me is null then
+		raise exception 'not signed in';
+	end if;
+	insert into public.coop_scores (user_id, week_id, floors, runs, name, cat)
+		values (me, public.week_id(), f, 1, left(coalesce(p_name, ''), 24), left(coalesce(p_cat, ''), 32))
+	on conflict (user_id, week_id) do update set
+		runs = public.coop_scores.runs + 1,
+		name = excluded.name,
+		cat = excluded.cat,
+		updated_at = case when excluded.floors > public.coop_scores.floors then now()
+			else public.coop_scores.updated_at end,
+		floors = greatest(public.coop_scores.floors, excluded.floors);
+	insert into public.battle_trophies (user_id, name, cat)
+		values (me, left(coalesce(p_name, ''), 24), left(coalesce(p_cat, ''), 32))
+	on conflict (user_id) do update set name = excluded.name, cat = excluded.cat;
+	select bt.trophy into cur from public.battle_trophies bt where bt.user_id = me for update;
+
+	-- 판 고르기 — 앱이 보낸 판 id, 없으면(옛 앱) 내가 든 30분 안의 아직 안 받은 가장 최근 서바이벌 판
+	if p_match is not null then
+		select m.id into mid from public.battle_matches m
+			where m.id = p_match and m.kind = 'coop' and me = any(m.players)
+				and m.created_at > now() - interval '6 hours';
+		if mid is not null and exists (select 1 from public.coop_trophy_log l
+				where l.user_id = me and l.match_id = mid) then
+			mid := null;
+			why := 'used';
+		end if;
+	else
+		select m.id into mid from public.battle_matches m
+			where m.kind = 'coop' and me = any(m.players) and m.created_at > now() - interval '30 minutes'
+				and not exists (select 1 from public.coop_trophy_log l where l.user_id = me and l.match_id = m.id)
+			order by m.created_at desc limit 1;
+	end if;
+
+	if mid is not null then
+		why := 'match';
+		perform pg_advisory_xact_lock(hashtext('coop_submit:' || mid::text));
+		select m.created_at, m.players, m.trophies into made, pls, trs from public.battle_matches m where m.id = mid;
+		-- 같은 판 다른 사람이 이미 낸 등수면 다음 빈 등수로
+		while pl < 4 and exists (select 1 from public.coop_trophy_log l
+				where l.match_id = mid and l.user_id <> me and l.place = pl) loop
+			pl := pl + 1;
+		end loop;
+		for k in 1 .. coalesce(array_length(pls, 1), 0) loop
+			if pls[k] <> me then
+				opp := opp || coalesce(trs[k], cur);
+				ai := ai || false;
+			end if;
+		end loop;
+		while coalesce(array_length(opp, 1), 0) < 3 loop
+			opp := opp || cur;
+			ai := ai || true;
+		end loop;
+		d := public.battle_delta(coalesce(cur, 1000), pl, opp, ai);
+		if d > 0 and made > now() - interval '20 seconds' then
+			d := 0;  -- 판을 만들자마자 낸 1·2위는 믿지 않는다
+		end if;
+		used := mid;
+	end if;
+
+	t := greatest(cur + d, 0);
+	update public.battle_trophies set trophy = t, best = greatest(best, t),
+		updated_at = case when d <> 0 then now() else updated_at end
+		where user_id = me;
+	insert into public.coop_trophy_log (user_id, floors, place, delta, trophy, match_id)
+		values (me, f, pl, t - cur, t, used);
+	return jsonb_build_object('trophy', t, 'delta', t - cur, 'place', pl, 'why', why);
+end $$;
+revoke execute on function public.coop_submit(int, int, text, text, uuid) from public, anon;
+grant execute on function public.coop_submit(int, int, text, text, uuid) to authenticated;
+
+notify pgrst, 'reload schema';
+
+-- 확인: 인자 모양 · 새 줄(why·place)이 들어갔는가 · 45초 규칙이 빠졌는가
+select
+	(select string_agg(pg_get_function_identity_arguments(oid), ' | ') from pg_proc where proname = 'coop_submit') as submit_args,
+	position('''why''' in pg_get_functiondef('public.coop_submit(int,int,text,text,uuid)'::regprocedure)) > 0 as has_why,
+	position('45 seconds' in pg_get_functiondef('public.coop_submit(int,int,text,text,uuid)'::regprocedure)) = 0 as no_45s;
