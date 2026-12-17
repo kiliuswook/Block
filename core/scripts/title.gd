@@ -352,11 +352,11 @@ func _build_resume_pop() -> void:
 			Vector2(800.0, 440.0), true)
 	var body: Control = _resume_pop.get_meta("body")
 	var msg := Label.new()
+	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # 크기보다 먼저 — 나중에 켜면 글자 한 줄 폭으로 커진 채 남는다 (2026-12-17)
 	msg.text = tr("MENU_RESUME_BODY")
 	msg.size = Vector2(body.size.x, 130.0)
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiKit.label(msg, 28, TEXT)
 	body.add_child(msg)
 	var bw := (body.size.x - 24.0) / 2.0
@@ -935,6 +935,11 @@ func _make_overlay(title_text: String, on_close: Callable,
 	head.size = Vector2(pw, 64.0)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.label(head, 50, UiKit.BROWN, true)
+	if vh > vw:  # 세로: 긴 번역 제목이 카드·✕ 밖으로 나가지 않게 칸에 가두고 TextFit 이 줄인다 (2026-12-17 언어 전수 점검)
+		var inset := 112.0 if with_close else 40.0
+		head.position.x = inset
+		head.size.x = pw - inset * 2.0
+		head.clip_text = true
 	card.add_child(head)
 	root.set_meta("head", head)
 	if with_close:

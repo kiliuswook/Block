@@ -103,6 +103,10 @@ func _ready() -> void:
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_count.add_theme_font_size_override("font_size", UiKit.fs(24))
 	_count.add_theme_color_override("font_color", UiKit.GOLD_DEEP)
+	if _vh > _vw:  # 세로: 양옆 버튼(모두 받기·뒤로) 사이에만 — 긴 번역이 버튼 밑으로 들어가지 않게 (2026-12-18)
+		_count.position.x = 303.0
+		_count.size.x = _vw - 606.0
+		_count.clip_text = true
 	add_child(_count)
 	var top := 192.0 + drop  # 글자 배율 1.2 뒤 소제목이 첫 카드 테에 닿지 않게 (2026-12-11)
 	var scroll := ScrollContainer.new()
@@ -223,14 +227,26 @@ func _draw_row(ci: Control, c: Dictionary) -> void:
 	var tw := w - x - SIDE - 12.0
 	var name_s := tr("ACHV_%s_NAME" % c.id)
 	var step := "" if n <= 1 else tr("ACHV_TIER").format({"i": i + 1, "m": n})
-	var step_w := 0.0 if step == "" else UiKit.text_width(step, 24, true) + 28.0 + 12.0
-	var name_w := UiKit.text(ci, name_s, Vector2(x, 54.0), 36, UiKit.TEXT, true, 0, tw - step_w)
+	# 이름 뒤 알약(단계 · 완료)까지 이름 칸 안에 넣는다 — 긴 번역(Stufe 1/6 · Fertig)이 보상 그림을 덮었다
+	# (2026-12-17 언어 전수 점검). 알약이 길면 알약 글자를 24 → 20 으로 줄이고, 이름은 남는 폭에 맞춘다.
+	var show_done := can_claim and UiKit.jelly_on()
+	var pfs := 24
+	var pills_w := func(fs: int) -> float:
+		var pw := 0.0 if step == "" else UiKit.text_width(step, fs, true) + 28.0 + 12.0
+		if show_done:
+			pw += UiKit.text_width(tr("ACHV_COMPLETE"), fs, true) + 28.0 + 12.0
+		return pw
+	if minf(UiKit.text_width(name_s, 36, true), 160.0) + float(pills_w.call(pfs)) > tw:
+		pfs = 20
+	var step_w := 0.0 if step == "" else UiKit.text_width(step, pfs, true) + 28.0 + 12.0
+	var name_w := UiKit.text(ci, name_s, Vector2(x, 54.0), 36, UiKit.TEXT, true, 0,
+			maxf(tw - float(pills_w.call(pfs)), 80.0))
 	if step != "":
-		UiKit.pill(ci, step, Vector2(x + name_w + 12.0, 24.0), 40.0, 24, UiKit.WHITE,
+		UiKit.pill(ci, step, Vector2(x + name_w + 12.0, 24.0), 40.0, pfs, UiKit.WHITE,
 				UiKit.GRAY_DEEP if not done else UiKit.GOLD_DEEP)
-	if can_claim and UiKit.jelly_on():  # 달성 표시 — 단계 알약 옆 초록 '완료'
+	if show_done:  # 달성 표시 — 단계 알약 옆 초록 '완료'
 		var px := x + name_w + 12.0 + (step_w if step != "" else 0.0)
-		UiKit.pill(ci, tr("ACHV_COMPLETE"), Vector2(px, 24.0), 40.0, 24, UiKit.WHITE, UiKit.GREEN_DEEP)
+		UiKit.pill(ci, tr("ACHV_COMPLETE"), Vector2(px, 24.0), 40.0, pfs, UiKit.WHITE, UiKit.GREEN_DEEP)
 	UiKit.text(ci, tr("ACHV_%s_DESC" % c.id).format({"n": UiKit.commas(goal)}),
 			Vector2(x, 98.0), 27, UiKit.MUTED, false, 0, tw)
 	# 진행 — 숫자를 오른쪽 끝에 먼저 앉히고 바는 그 앞까지만.
@@ -518,14 +534,17 @@ func _make_shelf(w: float) -> Control:
 			UiKit.round_rect(card, Rect2(r.position + Vector2(0.0, 6.0), r.size), UiKit.YELLOW_DEEP, 26)
 			UiKit.round_rect_outline(card, r, UiKit.WHITE, 26, 4)
 		var x0 := pad.position.x + 8.0
-		UiKit.text(card, tr("TROPHY_SHELF"), Vector2(x0, pad.position.y + 46.0), 36, UiKit.TEXT, true,
-				0, iw * 0.5)
+		# 제목 · 개수 알약 · 안내 글을 한 줄에 차례로 — 안내 글은 알약 뒤 남는 폭에 맞춘다
+		# (긴 번역에서 셋이 겹쳤다, 2026-12-17 언어 전수 점검)
+		var tw := UiKit.text(card, tr("TROPHY_SHELF"), Vector2(x0, pad.position.y + 46.0), 36, UiKit.TEXT,
+				true, 0, iw * 0.5)
 		var got := Achv.trophy_owned().size()
-		UiKit.pill(card, "%d / %d" % [got, Achv.trophies().size()],
-				Vector2(x0 + UiKit.text_width(tr("TROPHY_SHELF"), 36, true) + 14.0, pad.position.y + 14.0),
+		var pw := UiKit.pill(card, "%d / %d" % [got, Achv.trophies().size()],
+				Vector2(x0 + tw + 14.0, pad.position.y + 14.0),
 				40.0, 24, UiKit.WHITE, UiKit.GOLD_DEEP if got > 0 else UiKit.GRAY_DEEP)
-		UiKit.text(card, tr("TROPHY_SHELF_HINT"), Vector2(card.size.x - pad.size.x - 8.0,
-				pad.position.y + 44.0), 22, UiKit.MUTED, false, 2, iw * 0.42))
+		var right := card.size.x - pad.size.x - 8.0
+		UiKit.text(card, tr("TROPHY_SHELF_HINT"), Vector2(right, pad.position.y + 44.0), 22, UiKit.MUTED,
+				false, 2, maxf(right - (x0 + tw + 14.0 + pw + 16.0), 60.0)))
 	for i in Achv.trophies().size():
 		var id := str(Achv.trophies()[i].id)
 		var cell := Button.new()

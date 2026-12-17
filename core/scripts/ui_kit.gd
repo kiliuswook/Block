@@ -573,6 +573,60 @@ static func text(ci: CanvasItem, s: String, at: Vector2, size: int, col: Color,
 	return w
 
 
+## 긴 글(번역이 긴 언어)을 width 안에 max_lines 줄까지 줄바꿈해 그린다. 줄이 넘치면 글자를 줄이고
+## (원래의 0.7배까지), 그래도 넘치면 마지막 줄을 그대로 둔다. at.y = 첫 줄 기준선. 쓴 줄 수를 돌려준다.
+static func text_wrap(ci: CanvasItem, s: String, at: Vector2, size: int, col: Color,
+		bold := false, width := 0.0, max_lines := 2, align := 0) -> int:
+	var lines := wrap_lines(s, size, bold, width, max_lines)
+	var px: int = lines[0]
+	var f := font_bold() if bold else font()
+	var lh := f.get_height(px)
+	for i in range(1, lines.size()):
+		var ln: String = lines[i]
+		var lpx := _fit_raw(f, ln, width, px) if width > 0.0 else px  # 줄을 다 못 나눈 마지막 줄
+		var w := f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, lpx).x
+		var x := at.x - (w / 2.0 if align == 1 else (w if align == 2 else 0.0))
+		var base := Vector2(x, at.y + lh * (i - 1))
+		ci.draw_string(f, base, ln, HORIZONTAL_ALIGNMENT_LEFT, -1, lpx, col)
+		_audit_text(ci, ln, f, base, w, lpx)
+	return lines.size() - 1
+
+
+## text_wrap 의 줄 나누기만: [글자 크기(px), 줄1, 줄2, ...]. size 는 fs() 전 값.
+static func wrap_lines(s: String, size: int, bold := false, width := 0.0, max_lines := 2) -> Array:
+	var f := font_bold() if bold else font()
+	var px := fs(size)
+	var floor_px := maxi(8, int(round(px * 0.7)))
+	var lines: Array = []
+	while true:
+		lines = _break_lines(f, s, px, width)
+		if lines.size() <= max_lines or px <= floor_px:
+			break
+		px -= 1
+	if lines.size() > max_lines:
+		var rest := " ".join(lines.slice(max_lines - 1))
+		lines = lines.slice(0, max_lines - 1)
+		lines.append(rest)
+	return [px] + lines
+
+
+static func _break_lines(f: Font, s: String, px: int, width: float) -> Array:
+	if width <= 0.0:
+		return [s]
+	var ts := TextServerManager.get_primary_interface()
+	var rid := ts.create_shaped_text()
+	ts.shaped_text_add_string(rid, s, f.get_rids(), px, {}, TranslationServer.get_tool_locale())
+	var br := ts.shaped_text_get_line_breaks(rid, width, 0,
+			TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE)
+	var out: Array = []
+	for i in range(0, br.size(), 2):
+		var ln := s.substr(br[i], br[i + 1] - br[i]).strip_edges()
+		if ln != "":
+			out.append(ln)
+	ts.free_rid(rid)
+	return out if not out.is_empty() else [s]
+
+
 ## UI 겹침 점검용: 그린 글자 자리를 JellyBox.audit 에 남긴다 (점검을 켰을 때만).
 static func _audit_text(ci: CanvasItem, s: String, f: Font, base: Vector2, w: float, size: int) -> void:
 	if not JellyBox.audit_on or s.strip_edges() == "":
@@ -747,6 +801,29 @@ static func btn_card(b: Button, _accent: Color = GRAY_DEEP, font_size: int = 30)
 static func btn_normal(b: Button, font_size: int = 30, face: Color = WHITE,
 		deep: Color = NORMAL_DEEP) -> void:
 	style_button(b, face, deep, BTN_TEXT, font_size, 16, true, 3, 7)
+
+
+## 버튼 글자 자리를 왼쪽·오른쪽으로 비운다 — 스타일박스 안쪽 여백을 늘린다(상태마다 복사본).
+## 왼쪽에 그림을 얹는 버튼은 글자 앞에 빈칸을 넣지 말고 이것으로 그림 자리를 비운다:
+## 빈칸은 글자가 줄어들면 같이 좁아져 그림 밑으로 들어간다(2026-12-17 언어 전수 점검, docs/art/ui_spacing.md 6절).
+## 스킨 스타일박스(jelly_box.gd)는 스크립트 변수라 duplicate() 가 옮기지 않아 손으로 옮긴다. 다시 부르면 처음 값에서 센다.
+static func pad_label(b: Button, left: float, right: float = 0.0) -> void:
+	if not b.has_meta("base_boxes"):
+		var keep := {}
+		for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+			if b.has_theme_stylebox_override(st):
+				keep[st] = b.get_theme_stylebox(st)
+		b.set_meta("base_boxes", keep)
+	var base: Dictionary = b.get_meta("base_boxes")
+	for st: String in base:
+		var src: StyleBox = base[st]
+		var sb: StyleBox = src.duplicate()
+		for prop: Dictionary in src.get_property_list():
+			if int(prop.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				sb.set(str(prop.name), src.get(str(prop.name)))
+		sb.content_margin_left = src.content_margin_left + left
+		sb.content_margin_right = src.content_margin_right + right
+		b.add_theme_stylebox_override(st, sb)
 
 
 ## 작은 보조 버튼 (닫기 · 뒤로 · 취소).

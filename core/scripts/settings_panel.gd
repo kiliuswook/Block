@@ -189,10 +189,11 @@ func _build_header() -> void:
 	_back_btn.pressed.connect(_on_back)
 	add_child(_back_btn)
 	if _tall():  # 세로 (2026-12-13): 왼쪽 위 [← 설정] — 카드 테가 오른쪽 버튼을 밟던 자리를 비운다
-		_back_btn.text = "     " + tr("SET_TITLE")
-		_back_btn.size = Vector2(250.0, 84.0)
+		_back_btn.text = tr("SET_TITLE")
+		_back_btn.size = Vector2(_head_btn_w(tr("SET_TITLE"), 66.0), 84.0)
 		_back_btn.position = Vector2(52.0, 60.0 + _page_drop())
 		_back_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UiKit.pad_label(_back_btn, 22.0 + 52.0 - 8.0)  # 그림 자리 (빈칸 대신 — 2026-12-17 언어 전수 점검)
 		var ic := Control.new()
 		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -204,11 +205,12 @@ func _build_header() -> void:
 		_back_btn.add_child(ic)
 		# 쿠폰 입력 (2026-12-14) — 오른쪽 위, 뒤로 버튼과 같은 줄·같은 크기. 카드 안에 줄을 더하면 화면 밖으로 넘친다.
 		_coupon_btn = Button.new()
-		_coupon_btn.text = "       " + tr("SET_COUPON")
-		_coupon_btn.size = _back_btn.size
-		_coupon_btn.position = Vector2(vw - 52.0 - _back_btn.size.x, _back_btn.position.y)
+		_coupon_btn.text = tr("SET_COUPON")
+		_coupon_btn.size = Vector2(_head_btn_w(tr("SET_COUPON"), 68.0), _back_btn.size.y)
+		_coupon_btn.position = Vector2(vw - 52.0 - _coupon_btn.size.x, _back_btn.position.y)
 		_coupon_btn.focus_mode = Control.FOCUS_NONE
 		UiKit.btn_normal(_coupon_btn, 30)
+		UiKit.pad_label(_coupon_btn, 20.0 + 56.0 - 8.0)  # 선물 그림 자리
 		_coupon_btn.pressed.connect(_open_coupon)
 		add_child(_coupon_btn)
 		var gi := Control.new()
@@ -220,6 +222,13 @@ func _build_header() -> void:
 			UiKit.draw_tex(gi, "gift.png", Rect2(Vector2(20.0, (_coupon_btn.size.y - d) / 2.0 - 4.0 + dy),
 					Vector2(d, d))))
 		_coupon_btn.add_child(gi)
+
+
+## 세로 위 줄 [← 설정]·[쿠폰 입력] 버튼 폭: 보통 250, 긴 번역(Einstellungen·Code einlösen…)은 반 화면까지 넓힌다.
+## 그래도 넘치면 TextFit 이 글자를 줄인다 (2026-12-17 언어 전수 점검, docs/art/ui_spacing.md 6절).
+func _head_btn_w(label: String, icon_px: float) -> float:
+	var need := icon_px + UiKit.text_width(label, 30, true) + 40.0
+	return clampf(ceilf(need), 250.0, floorf((vw - 52.0 * 2.0 - 24.0) / 2.0))
 
 
 ## 세로 화면 판 (2026-12-13 개선안: 뒤로 왼쪽 위 · 줄 아이콘 · 진동 칸 버튼 · 작은 초기화 글자).
@@ -384,11 +393,28 @@ var _vib_segs: Array[Button] = []
 func _build_vib_segments(row: Control, ctrl_w: float) -> void:
 	(row.get_meta("value") as Button).visible = false
 	var gap := 8.0
-	var w := (ctrl_w - gap * VIBRATION_MAX) / float(VIBRATION_MAX + 1)
+	# 세로: 칸 넷이 좁아 긴 번역(Schwach·Moyenne·Средняя…)이 잘렸다 — 이 줄만 라벨 바로 뒤에서 시작해
+	# 라벨 칸의 남는 폭을 칸에 준다 (2026-12-17 언어 전수 점검, docs/art/ui_spacing.md 6절)
+	var x0 := _ctrl_x
+	if _tall():
+		var lab := UiKit.text_width(ICON_PAD + tr("SET_VIBRATION"), LABEL_FS_TALL) + 6.0 + 28.0
+		x0 = clampf(lab, LABEL_W, _ctrl_x)
+	var keys := ["SET_VIBRATION_OFF", "SET_VIB_LOW", "SET_VIB_MID", "SET_VIB_HIGH"]
+	var total := ctrl_w + _ctrl_x - x0 - gap * VIBRATION_MAX
+	# 칸 폭은 글자 길이에 맞춰 나눈다 (Aus · Schwach 처럼 길이가 크게 다른 언어) — 짧은 칸도 이 폭 아래로는 줄이지 않는다
+	var tws: Array[float] = []
+	var sum := 0.0
+	for k: String in keys:
+		var tw := maxf(UiKit.text_width(tr(k), 26), total / 4.0 * 0.6)
+		tws.append(tw)
+		sum += tw
+	var x := x0
 	for i in VIBRATION_MAX + 1:
+		var w := total * tws[i] / sum
 		var b := Button.new()
-		b.text = tr(["SET_VIBRATION_OFF", "SET_VIB_LOW", "SET_VIB_MID", "SET_VIB_HIGH"][i])
-		b.position = Vector2(_ctrl_x + i * (w + gap), 0.0)
+		b.text = tr(keys[i])
+		b.position = Vector2(x, 0.0)
+		x += w + gap
 		b.size = Vector2(w, 66.0)
 		b.focus_mode = Control.FOCUS_NONE
 		var lv := i
@@ -1701,12 +1727,13 @@ func _ask(title: String, body: String, yes_text: String, danger: bool,
 	t.size = Vector2(cw - 80.0, 60.0)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.label(t, 44, UiKit.BROWN, true)
+	t.clip_text = _tall()  # 세로: 긴 번역 제목은 칸에 가두고 TextFit 이 줄인다 (2026-12-17 언어 전수 점검)
 	card.add_child(t)
 	var b := Label.new()
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # 크기보다 먼저 — 나중에 켜면 글자 한 줄 폭으로 커진 채 남는다 (2026-12-17)
 	b.text = body
 	b.position = Vector2(40.0, 120.0)
 	b.size = Vector2(cw - 80.0, 0.0)
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiKit.label(b, 30, UiKit.TEXT)
 	card.add_child(b)
 	var body_h := maxf(b.get_minimum_size().y, 60.0)

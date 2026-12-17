@@ -146,6 +146,12 @@ static func analyze(root: Node, vp: Vector2) -> Array:
 				"ci": (l as Label).get_canvas_item(), "local": false, "node": l, "s": (l as Label).text})
 	var found: Array = []
 	var seen := {}
+	# 5. 글자 넘침 — Label·Button 글자가 제 칸이나 담긴 판 밖으로 나가거나 잘림 (2026-12-17 언어 전수 점검)
+	for it: Array in items:
+		var c = it[2]
+		if not (c is Label or c is Button) or rank[(c as CanvasItem).get_canvas_item()] < dim_at:
+			continue
+		_overflow(c as Control, vp, found, seen)
 	for i in recs.size():
 		var a: Dictionary = recs[i]
 		# 3. 화면 밖
@@ -205,6 +211,70 @@ static func analyze(root: Node, vp: Vector2) -> Array:
 				_add(found, seen, "판↔판", "%s %s 와 %s %s 겹침" % [_who(a), a.kind, _who(b), b.kind],
 						[ao, bo])
 	return found
+
+
+## 글자 넘침 (2026-12-17 원더 "언어 변경시 텍스트가 UI영역을 넘기는 경우" — docs/art/ui_spacing.md 6절).
+##   - 잘림: clip_text·말줄임·max_lines 로 글자 일부가 안 보인다
+##   - 넘침: 글자가 담긴 판(Button·Panel·카드 표시 Control) 밖으로 나간다
+static func _overflow(c: Control, vp: Vector2, found: Array, seen: Dictionary) -> void:
+	var s: String = (c as Label).text if c is Label else (c as Button).text
+	if s.strip_edges() == "" or c.size.x <= 2.0 or c.size.y <= 2.0:
+		return
+	if c is Label and (c as Label).visible_ratio < 1.0:
+		return  # 글자가 한 자씩 나오는 연출 중
+	var f := c.get_theme_font("font")
+	var fsz := c.get_theme_font_size("font_size")
+	if f == null:
+		return
+	var who := "%s(%s)" % [c.name, _script_name(c)] if _script_name(c) != "" else str(c.name)
+	var xf := c.get_global_transform_with_canvas()
+	var g := Rect2(xf.origin, c.size * xf.get_scale())
+	if not Rect2(Vector2.ZERO, vp).intersects(g):
+		return
+	var cut := false
+	if c is Label:
+		var l := c as Label
+		var lw := 0.0
+		for line in s.split("\n"):
+			lw = maxf(lw, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x)
+		if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			cut = lw > l.size.x + 2.0
+		else:
+			var lh := f.get_height(fsz) + l.get_theme_constant("line_spacing")
+			var lines := l.get_line_count()
+			if l.max_lines_visible >= 0 and lines > l.max_lines_visible:
+				cut = true
+			elif l.clip_text and lines * lh > l.size.y + lh * 0.5:
+				cut = true
+	else:
+		var b := c as Button
+		var sb := b.get_theme_stylebox("normal")
+		var pad := sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT) if sb != null else 0.0
+		var icon_w := 0.0
+		if b.icon != null:
+			icon_w = b.icon.get_width() + b.get_theme_constant("h_separation")
+		var need := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x + pad + icon_w
+		if b.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			cut = need > b.size.x + 2.0
+	if cut:
+		_add(found, seen, "글자 넘침", "'%s' 글자가 %s 칸에서 잘림 (%s)" % [_short(s), who, _r(g)], [g])
+		return
+	# 담긴 판 밖으로
+	var tr := _label_rect(c as Label) if c is Label else g
+	if tr.size.x <= 0.0 or _under_skip(c):
+		return
+	if not _clip_of(c, vp).encloses(tr):
+		return  # 스크롤 영역에 반쯤 가린 줄 — 판도 같이 가려 있어 비교하지 않는다
+	var p := c.get_parent()
+	while p != null and p is Control:
+		var pc := p as Control
+		if pc is Button or pc is Panel or pc is PanelContainer or pc.has_meta("ui_card"):
+			var pr := Rect2(pc.get_global_transform_with_canvas().origin, pc.size * pc.get_global_transform_with_canvas().get_scale())
+			if pr.size.x > 2.0 and not pr.grow(2.0).encloses(tr):
+				_add(found, seen, "글자 넘침", "'%s' 글자가 %s 판 밖으로 나감 (%s)" % [_short(s), str(pc.name), _r(tr)],
+						[tr, pr])
+			return
+		p = p.get_parent()
 
 
 ## 마주 보는 두 상자 사이 틈 (한 축으로 겹쳐 마주 볼 때만, 아니면 -1).
@@ -307,7 +377,7 @@ static func mark(img: Image, found: Array, vp: Vector2) -> Image:
 	var out := img.duplicate() as Image
 	var k := out.get_width() / vp.x
 	var cols := {"판↔판": Color(1, 0, 0), "판↔테": Color(1, 0.4, 0), "글자↔테": Color(0.9, 0, 0.9), "간격": Color(0, 0.75, 0.2),
-			"화면 밖": Color(0, 0.4, 1)}
+			"화면 밖": Color(0, 0.4, 1), "글자 넘침": Color(1, 0.8, 0)}
 	for f: Dictionary in found:
 		for r: Rect2 in f.rects:
 			var rr := Rect2(r.position * k, r.size * k)

@@ -110,11 +110,11 @@ func _build_card() -> void:
 	_card.add_child(t)
 	y += 72.0
 	var hint := Label.new()
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # 크기보다 먼저 — 나중에 켜면 글자 한 줄 폭으로 커진 채 남는다 (2026-12-17)
 	hint.text = tr("TL_HINT")
 	hint.position = Vector2(40.0, y)
 	hint.size = Vector2(inner, 72.0)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiKit.label(hint, 28, Color(UiKit.TEXT, 0.75))
 	_card.add_child(hint)
 	y += 88.0

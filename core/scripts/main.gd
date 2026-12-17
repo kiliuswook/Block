@@ -10,6 +10,7 @@ const TOUCH_GESTURE := preload("res://core/scripts/touch_gesture.gd")
 const TouchLayout := preload("res://core/scripts/touch_layout.gd")
 const SETTINGS_PANEL := preload("res://core/scripts/settings_panel.gd")
 const GOAL_METER := preload("res://core/scripts/goal_meter.gd")
+const TextFit := preload("res://core/scripts/text_fit.gd")  # 세로 글자 자동 맞춤 (docs/art/ui_spacing.md 6절)
 const FEVER_METER := preload("res://core/scripts/fever_meter.gd")
 const USER_HUD := preload("res://core/scripts/user_hud.gd")
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
@@ -242,6 +243,8 @@ func _ready() -> void:
 		board.no_spin = bool(rules.get("no_spin", false))  # 예전 기록은 회전이 있던 판
 		board.weapons = false  # 리플레이는 기록된 그림(wfx)만 다시 튼다 — 스킬 버튼 없음
 		board.held_weapon = str(rules.get("weapon", ""))  # 냥이가 든 무기 그림은 그대로 보인다
+	if get_viewport_rect().size.y > get_viewport_rect().size.x:
+		TextFit.install(get_tree())  # 긴 번역이 버튼 밖으로 나가지 않게 (세로만, 2026-12-17)
 	_layout_portrait()  # 세로는 우물 배율까지 여기서 정한다 — 판을 열기 전에
 	_laid_vp = get_viewport_rect().size
 	get_viewport().size_changed.connect(_on_viewport_resized)

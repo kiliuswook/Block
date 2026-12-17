@@ -67,6 +67,7 @@ const P_HERO := 360.0
 const P_START_H := 126.0
 const P_REWARD_W := 170.0  # 서바이벌 카드 아래 줄 [순위][보상] 버튼 (2026-12-15 원더 "순위, 보상 버튼을 서바이벌 카드 안쪽으로")
 const P_REWARD_H := 56.0
+const P_REWARD_W_MAX := 270.0  # 긴 번역(Belohnungen·Recompensas…)은 버튼을 이만큼까지 넓힌다 (2026-12-17 언어 전수 점검)
 const P_FOOT_PAD := 30.0  # 카드 면 끝 ↔ 아래 줄 내용 (docs/art/ui_spacing.md 2절 카드 안쪽 여백)
 const P_FOOT_BTN_GAP := 14.0  # 아래 줄 [순위] ↔ [보상]
 const P_FOOT_UP := 44.0  # 아래 줄 기준선을 시작 버튼 위로 띄우는 거리 (버튼 테 + 틈)
@@ -108,6 +109,7 @@ var achv: Control  # 업적 알약 (title_mobile) — 시안 배치에서 위 �
 ## 서바이벌 카드 아래 줄 `내 랭킹 n위` (2026-12-15 원더 "내 랭킹도 표시") — 순위 창과 같은 서버 값(battle_rank_board).
 ## 받아 온 것은 RankCache(1분)를 순위 창과 같이 쓴다. state: off(서버 없음·시험) · loading · ok · fail.
 var my_rank_state := "off"
+var _foot_w := P_REWARD_W * 2.0  # 아래 줄 두 버튼 폭 합 (_foot_btn_w)
 var my_rank_me := {}  # {"rank", "trophy", "games"} — rank 0 = 아직 순위 없음(판 수 모자람)
 var my_rank_min := 5
 var _rank_req := 0
@@ -340,11 +342,17 @@ func _place() -> void:
 		# 보상은 12-14 "서바이벌 보상정보 버튼이 사라졌어" 로 되살린 자리). 내용 좌표.
 		var m := mode_rect(0)
 		var y := _hero_foot_mid(m) - P_REWARD_H / 2.0
-		var rx := m.end.x - P_FOOT_PAD - P_REWARD_W
-		_put(reward_btn, Rect2(rx, y, P_REWARD_W, P_REWARD_H), 24)
-		reward_btn.text = "     " + tr("CHAR_REWARD")
-		_put(rank_btn, Rect2(rx - P_FOOT_BTN_GAP - P_REWARD_W, y, P_REWARD_W, P_REWARD_H), 24)
-		rank_btn.text = "     " + tr("MULTI_RANK_BTN")
+		var rw := _foot_btn_w(tr("CHAR_REWARD"), 16.0 + P_REWARD_H * 0.66 + 4.0)
+		var kw := _foot_btn_w(tr("MULTI_RANK_BTN"), 20.0 + P_REWARD_H * 0.56 + 4.0)
+		_foot_w = rw + kw
+		var rx := m.end.x - P_FOOT_PAD - rw
+		_put(reward_btn, Rect2(rx, y, rw, P_REWARD_H), 24)
+		# 그림 자리는 빈칸이 아니라 왼쪽 여백으로 비운다 — 긴 번역은 TextFit 이 줄인다 (2026-12-17 언어 전수 점검)
+		reward_btn.text = tr("CHAR_REWARD")
+		UiKit.pad_label(reward_btn, 16.0 + reward_btn.size.y * 0.66 + 4.0)
+		_put(rank_btn, Rect2(rx - P_FOOT_BTN_GAP - kw, y, kw, P_REWARD_H), 24)
+		rank_btn.text = tr("MULTI_RANK_BTN")
+		UiKit.pad_label(rank_btn, 20.0 + rank_btn.size.y * 0.56 + 4.0)
 	var s := solo_rect()
 	var by := s.position.y + (s.size.y - SOLO_BTN.y) / 2.0
 	_put(solo_btn, Rect2(Vector2(s.end.x - 24.0 - SOLO_BTN.x, by), SOLO_BTN), 36)
@@ -354,21 +362,7 @@ func _place() -> void:
 ## 버튼 글자를 오른쪽 배지만큼 왼쪽으로 — 스타일박스 오른쪽 여백을 늘린다(상태마다 복사본).
 ## 스킨 스타일박스(jelly_box.gd)는 스크립트 변수라 duplicate() 가 옮기지 않아 손으로 옮긴다.
 func _shift_label(b: Button, px: float) -> void:
-	if not b.has_meta("base_boxes"):
-		var keep := {}
-		for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
-			if b.has_theme_stylebox_override(st):
-				keep[st] = b.get_theme_stylebox(st)
-		b.set_meta("base_boxes", keep)
-	var base: Dictionary = b.get_meta("base_boxes")
-	for st: String in base:
-		var src: StyleBox = base[st]
-		var sb: StyleBox = src.duplicate()
-		for prop: Dictionary in src.get_property_list():
-			if int(prop.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
-				sb.set(str(prop.name), src.get(str(prop.name)))
-		sb.content_margin_right = src.content_margin_right + px
-		b.add_theme_stylebox_override(st, sb)
+	UiKit.pad_label(b, 0.0, px)
 
 
 func refresh() -> void:
@@ -531,7 +525,7 @@ func _draw_mode_hero(m: Rect2) -> void:
 func _draw_my_rank(m: Rect2) -> void:
 	var mid := _hero_foot_mid(m)
 	var x := m.position.x + P_FOOT_PAD
-	var room := m.size.x - P_FOOT_PAD * 2.0 - P_REWARD_W * 2.0 - P_FOOT_BTN_GAP - 20.0
+	var room := m.size.x - P_FOOT_PAD * 2.0 - _foot_w - P_FOOT_BTN_GAP - 20.0
 	var ic := 44.0
 	UiKit.draw_tex(self, "art_trophy.png", Rect2(x, mid - ic / 2.0 - 2.0, ic, ic))
 	x += ic + 10.0
@@ -546,6 +540,13 @@ func _draw_my_rank(m: Rect2) -> void:
 		UiKit.text(self, tr("MULTI_RANK_NEED_SHORT").format({"n": int(my_rank_me.get("games", 0)),
 				"min": my_rank_min}), Vector2(x + vw + 12.0, mid + 9.0), 22, UiKit.MUTED, true, 0,
 				room - vw - 12.0)
+
+
+## 아래 줄 [순위]·[보상] 버튼 폭 (내용 좌표): 보통 P_REWARD_W, 글자 + 그림 자리가 더 길면 P_REWARD_W_MAX 까지.
+## 그래도 넘치는 몫은 TextFit 이 글자를 줄인다.
+func _foot_btn_w(label: String, icon_px: float) -> float:
+	var need := icon_px + UiKit.text_width(label, 24, true) + 40.0  # 글자 양옆 여백(버튼 테 안쪽)
+	return clampf(need, P_REWARD_W, P_REWARD_W_MAX)
 
 
 ## 서바이벌 큰 카드 아래 줄(내 랭킹 · [순위][보상] 버튼)의 가운데 y — 시작 버튼 위로 P_FOOT_UP + 버튼 반 높이.

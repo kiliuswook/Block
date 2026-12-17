@@ -6,6 +6,7 @@ extends "res://core/scripts/title.gd"
 
 
 const BootScript := preload("res://core/scripts/boot.gd")
+const TextFit := preload("res://core/scripts/text_fit.gd")  # 세로 글자 자동 맞춤 (docs/art/ui_spacing.md 6절)
 ## 업적 화면은 모바일에만 있다 — 스팀은 오버레이가 그 일을 한다.
 const ACHV_PANEL := preload("res://mobile/ui/achievements_panel.gd")
 const WEAPON_PANEL := preload("res://mobile/ui/weapon_panel.gd")  # 냥이 무기 (docs/systems/weapons.md)
@@ -114,6 +115,8 @@ func _ready() -> void:
 	main_scene = "res://mobile/ui/main_mobile.tscn"
 	# PC 가로 로비: 아래 탭 바 대신 왼쪽 레일 — UI 층을 레일 폭만큼 민다 (docs/systems/play_pc.md 10절)
 	ScreenFit.ui_left = LOBBY_RAIL.W if ScreenFit.landscape else 0.0
+	if not ScreenFit.landscape:
+		TextFit.install(get_tree())  # 긴 번역이 버튼·칸 밖으로 나가지 않게 (세로만, 2026-12-17)
 	super()
 	BootScript.dev_platform = "mobile"  # 타이틀 복귀 시에도 모바일 유지
 	# 뽑기 영상은 2026-12-07 원더 지시로 뺐다 — 일반 뽑기도 코드 연출(docs/systems/gacha.md 2.2)

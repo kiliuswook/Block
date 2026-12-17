@@ -58,9 +58,12 @@ func _draw_rows(ci: Control) -> void:
 		var c := Vector2(20.0 + d / 2.0, y + rh / 2.0)
 		UiKit.draw_tex(ci, str(rows[i][0]), Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)))
 		var x := d + 44.0
-		UiKit.text(ci, str(rows[i][1]), Vector2(x, y + rh / 2.0 - 10.0), 32, UiKit.TEXT, true, 0, ci.size.x - x - 10.0)
-		UiKit.text(ci, str(rows[i][2]), Vector2(x, y + rh / 2.0 + 30.0), 22, UiKit.MUTED, false, 0,
-				ci.size.x - x - 10.0)
+		var w := ci.size.x - x - 10.0
+		# 설명이 긴 언어는 두 줄로 — 제목을 그만큼 올린다 (2026-12-18 언어별 글자 넘침)
+		var two := UiKit.wrap_lines(str(rows[i][2]), 22, false, w, 2).size() > 2
+		var lift := 16.0 if two else 0.0
+		UiKit.text(ci, str(rows[i][1]), Vector2(x, y + rh / 2.0 - 10.0 - lift), 32, UiKit.TEXT, true, 0, w)
+		UiKit.text_wrap(ci, str(rows[i][2]), Vector2(x, y + rh / 2.0 + 30.0 - lift), 22, UiKit.MUTED, false, w, 2)
 
 
 ## 등급 줄 — 메달 다섯, 지금 등급은 크게 + 노란 테, 아래에 시작 점수.
