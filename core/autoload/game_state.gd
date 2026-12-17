@@ -384,6 +384,9 @@ var energy: int = 10
 var energy_at: int = 0
 ## 출석체크 (2026-12-14, docs/systems/attendance.md) — 판정·지급은 Bm "출석체크" 절. 게임 초기화로 지우지 않는다.
 var attend_day: String = ""  # 마지막으로 출석한 날 (Bm.today())
+## 지금까지 본 가장 늦은 "오늘" (Bm.today(), 2026-12-17) — 서버 시계를 모를 때 기기 시계를 되돌려도 날짜가 뒤로 가지 않게.
+## 게임 초기화로 지우지 않는다.
+var day_mark: String = ""
 var attend_streak: int = 0  # 그날이 연속 며칠째였나 (1~7)
 var attend_total: int = 0  # 모두 몇 번 출석했나
 var iap_first: Array = []  # 첫 구매 보너스를 이미 받은 캔 팩 sku
@@ -730,18 +733,24 @@ func spend_cans(amount: int) -> bool:
 
 ## True once per calendar day: the first rewarded run pays double gold.
 func claim_daily_bonus() -> bool:
-	var today := Time.get_date_string_from_system()
-	if last_daily == today:
+	var today := _bm_today()
+	if last_daily >= today:
 		return false
 	last_daily = today
 	save_game()
 	return true
 
 
+## Bm.today() (서버 시계 날짜, 앞으로만 감) — Bm 이 아직 없으면 기기 날짜.
+func _bm_today() -> String:
+	var bm := get_node_or_null("/root/Bm")
+	return bm.today() if bm != null else Time.get_date_string_from_system()
+
+
 ## 오늘 첫 뽑기인가 — 그날 한 번만 true (뽑기 시작 연출 5초를 튼다).
 func claim_gacha_intro() -> bool:
-	var today := Time.get_date_string_from_system()
-	if gacha_intro_day == today:
+	var today := _bm_today()
+	if gacha_intro_day >= today:
 		return false
 	gacha_intro_day = today
 	save_game()
@@ -2089,6 +2098,7 @@ func save_dict() -> Dictionary:
 		"energy": energy,
 		"energy_at": energy_at,
 		"attend_day": attend_day,
+		"day_mark": day_mark,
 		"attend_streak": attend_streak,
 		"attend_total": attend_total,
 		"free_gacha_at": free_gacha_at,
@@ -2318,6 +2328,7 @@ func load_game(path := save_path()) -> void:
 		energy = maxi(int(data.get("energy", 10)), 0)
 		energy_at = int(data.get("energy_at", 0))
 		# 출석은 더 늦은 날 쪽을 남긴다 — 클라우드에서 받은 세이브가 오늘 출석을 지워 두 번 받지 못하게.
+		day_mark = maxs(day_mark, str(data.get("day_mark", "")))
 		var ad := str(data.get("attend_day", ""))
 		if ad >= attend_day:
 			attend_day = ad
@@ -2371,3 +2382,8 @@ func load_game(path := save_path()) -> void:
 			known = known or cat.id == selected_cat
 		if not known or not is_unlocked(selected_cat) or is_later_cat(selected_cat) 				or (MYCAT_HIDDEN and is_custom_cat(selected_cat)):
 			selected_cat = "cream"
+
+
+## 두 날짜 글자("YYYY-MM-DD") 중 늦은 쪽.
+static func maxs(a: String, b: String) -> String:
+	return a if a >= b else b

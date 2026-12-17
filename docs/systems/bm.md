@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-16 (iOS 광고 뒤 소리 꺼짐: 광고 동안 앱 멈춤·소리 되살리기, 4절) |
+| 최종 수정일 | 2026-12-17 (오늘 = 서버 시계·앞으로만 감 — 코드리뷰) · 2026-12-16 (iOS 광고 뒤 소리 꺼짐: 광고 동안 앱 멈춤·소리 되살리기, 4절) |
 | 게임 버전 | 0.1.0 |
 | 상태 | 안드로이드: AdMob 플러그인(v5.1.0)·구글 플레이 결제 플러그인(3.3.0) 설치, 실제 광고·실제 결제 연결(2026-12-05). 플레이 콘솔에 상품 8개 등록·활성화, 공개 테스트 준비 중 — 출시 과정은 [store_release.md](store_release.md). 서버 영수증 확인은 없음(앱 안 소모 확인만). iOS: AdMob iOS 와 StoreKit 2 결제 연결(2026-12-07), App Store Connect 에 같은 id 로 상품 8개 등록 |
 
@@ -33,7 +33,7 @@
 | 항목 | 값 |
 |---|---|
 | 자리 | `free_gacha` = 캐릭터 뽑기 10장(`FREE_GACHA_N`) · `free_gear` = 장비 뽑기 1장(`FREE_GEAR_N`) |
-| 하루 횟수 | 각각 1 (`AD_CAPS`, 다른 자리처럼 `ad_counts`에 기기 날짜로 센다 — 자정에 다시 생긴다) |
+| 하루 횟수 | 각각 1 (`AD_CAPS`, 다른 자리처럼 `ad_counts`에 `Bm.today()` 날짜로 센다 — 자정에 다시 생긴다) |
 | 받는 법 | 보상형 광고를 끝까지 보면(`_earn`) 값 없이 뽑는다(`Bm.claim_free_gacha(placement)` → `draw_cats(10, RANDOM, true)` / `draw_weapons(1, true)`). VIP 는 광고 없이 바로. 풀에 남은 자리가 적으면 그만큼만 |
 | 버튼 | 기계 판 왼쪽 위 노란 `▶ 무료 10회`·`▶ 무료 1회`(VIP 는 ▶ 없음) · 광고 미준비 회색 `광고 준비 중` · 받은 뒤 회색 `오늘 무료 뽑기 끝`. 광고가 없는 기기(플러그인 없음, VIP 아님)면 숨는다 |
 | 알림 점 | 뽑기 탭 — 둘 중 하나라도 오늘 남았을 때 (`Bm.free_gacha_ready()`) |
@@ -152,7 +152,8 @@ iOS 디버그 빌드는 구글 공개 테스트 단위 `ca-app-pub-3940256099942
 - `mobile/ios_billing.gd`: App Store 결제 어댑터(StoreKit 2, `hrk4649/godot_ios_plugin_iap` 0.3.0 — `ios/plugins/ios-in-app-purchase/`, iOS 프리셋 `plugins/IOSInAppPurchase=true`). play_billing.gd 와 같은 꼴이라 `mobile_platform.gd`가 OS 로 고른다. 시작하면 상품(가격 `displayPrice`)을 받고 끝나지 않은 거래를 처리한다. 플러그인이 검증·finish 까지 한 뒤 `purchase` 성공을 알려 주므로 성공 = 지급. 결제 창 밖에서 끝난 거래(승인 대기였던 구매 등)는 `recovered` 로 지급한다. 같은 거래 알림은 JWS 로 한 번만 받는다. 주문 기록 `iap_orders` 에 `store: appstore`·거래 번호. App Store 가격은 가격 등급이라 `vip_first`가 ₩2,400(플레이 ₩2,450)이다. ASC 등록은 `tools/asc_iap.py`(이름·설명·가격·판매 국가 한국·심사용 그림 `release/appstore/iap_review_1290x2796.png`).
 - 출시(릴리스) 안드로이드·iOS 빌드에는 DEV 패널(골드·캔 치트)이 없다(`title.gd._build_dev_panel()`).
 - `core/`는 `Platform`만 부른다. `core/ → mobile/` 참조 금지 규칙 유지.
-- 상태는 `GameState`(save.json): `vip_until`(VIP 마지막 날)·`vip_buys`(산 횟수), `ad_counts`(`{"day", 자리 id: 횟수}`), `iap_first`, `starter_bought`, `install_day`.
+- 상태는 `GameState`(save.json): `vip_until`(VIP 마지막 날)·`vip_buys`(산 횟수), `ad_counts`(`{"day", 자리 id: 횟수}`), `iap_first`, `starter_bought`, `install_day`, `day_mark`(본 가장 늦은 오늘).
+- **"오늘" = `Bm.today()` (2026-12-17 코드리뷰)**: 광고 하루 횟수·무료 뽑기·출석·주사위·VIP 기간(`vip_active`)·첫 판 2배(`claim_daily_bonus`)가 모두 이 날짜를 쓴다. 서버 시계를 알면(`Cloud.server_known`, 응답 Date 머리글) 하루 플레이 횟수와 같은 서버 시계 날짜(기기 시간대 0시), 모르면 기기 날짜지만 앞으로만 간다(`day_mark` 보다 이르면 그날 — 오프라인에서 시계를 되돌려 VIP 를 늘리거나 어제 몫을 다시 받지 못하게). 저장된 날(`ad_counts.day`·`attend_day`)이 오늘보다 늦으면(시계를 앞당겨 미리 받음) 그날 몫이 아직 남은 것으로 센다. 예전에는 기기 날짜를 그대로 써서 시계를 바꿔 반복 수령·VIP 무기한이 됐다. 남은 틈: 기기 시간대를 바꾸면 하루가 최대 반나절 당겨지거나 밀린다(하루 플레이 횟수와 같음).
 - 상한·보상·가격 판정과 지급은 `core/autoload/bm.gd`(autoload `Bm`) 한 곳. 화면은 `Bm.claim_*()`/`Bm.buy()`/`Bm.exchange()`만 부르고 `Bm.changed`로 다시 그린다.
 - 화면: `mobile/ui/shop_page.gd`(상점) · `core/scripts/charge_popup.gd`(카드·구매, PC 확인 모드의 충전 팝업) · `gacha_odds.gd`(확률) · `bm_popup.gd`(껍데기) · `bm_ui.gd`(광고 버튼), 결과창·레벨업 버튼은 `death_popup.gd`, 무료 뽑기·확률 버튼은 `title.gd`, VIP 테두리는 `user_hud.gd`.
 - 확률 팝업은 광고·결제와 상관없이 **모든 플랫폼**에 뜬다.

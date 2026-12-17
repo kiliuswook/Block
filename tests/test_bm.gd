@@ -32,6 +32,7 @@ func _ready() -> void:
 	_test_exchange()
 	_test_reset()
 	_test_roundtrip()
+	_test_clock()
 	await _test_run_award()
 	await _test_popup()
 	await _test_title()
@@ -487,6 +488,34 @@ func _write(text: String) -> void:
 
 
 ## main.gd 정산 — VIP 자동 2배가 하루 첫 판 2배와 겹치면 3배, 레벨업도 2배.
+## 기기 시계를 바꿔도 하루 보상·VIP 가 되풀이되지 않는다 (2026-12-17 코드리뷰). 시험 실행은 서버 시계를 모른다.
+func _test_clock() -> void:
+	_reset()
+	Bm.debug_day = ""
+	GameState.day_mark = ""
+	var noon := int(Time.get_unix_time_from_datetime_string("2026-12-20T12:00:00"))
+	Bm.debug_now = noon
+	var d20 := Bm.today()
+	_chk(d20 == Bm.play_today() and GameState.day_mark == d20, "오늘 = 시계 날짜, 본 날로 남는다: %s" % d20)
+	Bm.debug_now = noon - 2 * 86400  # 시계를 이틀 되돌림
+	_chk(Bm.today() == d20, "서버 시계를 모르면 날짜가 뒤로 가지 않는다: %s" % Bm.today())
+	GameState.vip_until = Bm.day_after(d20, -1)
+	_chk(not Bm.vip_active(), "시계를 되돌려도 끝난 VIP 가 다시 켜지지 않는다")
+	# 저장된 날이 오늘보다 늦으면(시계를 앞당겨 미리 받음) 오늘 이미 한 것으로
+	Bm.debug_day = "2026-12-20"
+	GameState.attend_day = "2026-12-22"
+	_chk(Bm.attend_done() and Bm.attend_check().is_empty(), "앞당겨 출석한 날까지는 다시 출석 못 함")
+	GameState.ad_counts = {"day": "2026-12-22", Bm.DAILY_CAN: 1}
+	_chk(Bm.ad_used(Bm.DAILY_CAN) == 1, "앞당겨 본 광고 횟수가 오늘도 남는다")
+	GameState.ad_counts = {"day": "2026-12-19", Bm.DAILY_CAN: 1}
+	_chk(Bm.ad_used(Bm.DAILY_CAN) == 0, "지난 날 광고 횟수는 새로")
+	Bm._count(Bm.DAILY_CAN)
+	_chk(str(GameState.ad_counts.day) == "2026-12-20" and Bm.ad_used(Bm.DAILY_CAN) == 1, "새 날 횟수 세기")
+	GameState.attend_day = ""
+	GameState.day_mark = ""
+	_reset()
+
+
 func _test_run_award() -> void:
 	_reset()
 	GameState.mode = GameState.MODE_CLASSIC

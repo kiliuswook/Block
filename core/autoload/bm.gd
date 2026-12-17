@@ -103,8 +103,23 @@ func _ready() -> void:
 		Platform.impl.store_state_changed.connect(func() -> void: changed.emit())
 
 
+## 출석·주사위·광고 하루 횟수·무료 뽑기·VIP 기간이 쓰는 "오늘" (2026-12-17 코드리뷰 — 예전에는 기기 날짜라
+## 기기 시계를 바꿔 출석·광고 보상을 되풀이하고 VIP 를 끝없이 쓸 수 있었다).
+##  - 서버 시계를 알면(Cloud.server_known) 하루 플레이 횟수와 같은 서버 시계 날짜(play_today, 기기 시간대 0시).
+##  - 모르면 기기 시계 날짜지만 **앞으로만 간다**: 지금까지 본 가장 늦은 날(GameState.day_mark)보다 이르면 그날로 친다
+##    — 오프라인에서 시계를 되돌려 VIP 를 늘리거나 어제 몫을 다시 받지 못하게.
+##  - 날짜를 쓰는 쪽(attend_done · ad_used)은 저장된 날이 오늘보다 늦으면(시계를 앞당겼던 흔적) "오늘 이미 함" 으로 본다.
 func today() -> String:
-	return debug_day if debug_day != "" else Time.get_date_string_from_system()
+	if debug_day != "":
+		return debug_day
+	var t := play_today()
+	var cloud := get_node_or_null("/root/Cloud")
+	var known: bool = cloud != null and cloud.server_known
+	if not known and GameState.day_mark > t:
+		t = GameState.day_mark
+	if t > GameState.day_mark:
+		GameState.day_mark = t
+	return t
 
 
 ## 평소 모바일 웹(광고·결제 SDK가 없다)에서 상점·광고 버튼을 어떻게 다룰까 — 여기 한 곳만 바꾼다.
@@ -232,8 +247,8 @@ func vip_sku() -> String:
 
 
 func ad_used(placement: String) -> int:
-	if str(GameState.ad_counts.get("day", "")) != today():
-		return 0
+	if str(GameState.ad_counts.get("day", "")) < today():
+		return 0  # 지난 날 몫 — 저장된 날이 오늘보다 늦으면(시계를 앞당겼던 흔적) 아직 그날 몫으로 센다
 	return int(GameState.ad_counts.get(placement, 0))
 
 
@@ -258,7 +273,7 @@ func ad_ready(placement := "") -> bool:
 
 
 func _count(placement: String) -> void:
-	if str(GameState.ad_counts.get("day", "")) != today():
+	if str(GameState.ad_counts.get("day", "")) < today():
 		GameState.ad_counts = {"day": today()}
 	GameState.ad_counts[placement] = int(GameState.ad_counts.get(placement, 0)) + 1
 
@@ -400,7 +415,7 @@ func claim_daily_can() -> int:
 ## 모바일은 상점 `매일 무료`(매일 캔 광고)를 없애고 출석체크로 바꿨다: 하루 첫 접속에 팝업이 뜨고
 ## 열면 바로 출석(캔 1, VIP 는 10 — 예전 VIP `매일 캔 10` 약속을 여기로 옮겼다). 광고를 보면(VIP 는 바로)
 ## 주사위를 굴려 캔 3~10개를 더 받는다(하루 한 번). 7일 연속 출석한 날은 덤(ATTEND_BONUS).
-## 하루 기준은 다른 광고 상한과 같은 기기 날짜(today()) ⚠ 제안. PC(보류)는 예전 매일 캔 그대로.
+## 하루 기준은 다른 광고 상한과 같은 today() — 서버 시계 날짜, 앞으로만 감(2026-12-17). PC(보류)는 예전 매일 캔 그대로.
 const ATTEND_CANS := 1  # 날마다 출석 캔 (원더)
 const ATTEND_CYCLE := 7  # 연속 출석 한 바퀴 — 7일째에 덤, 다음 날은 1일째부터 (원더 7일 · 되풀이는 제안)
 const ATTEND_BONUS := {"cans": 10, "energy": 10}  # 7일째 덤 ⚠ 제안값
@@ -421,7 +436,7 @@ func attend_on() -> bool:
 
 ## 오늘 출석했는가.
 func attend_done() -> bool:
-	return GameState.attend_day == today()
+	return GameState.attend_day != "" and GameState.attend_day >= today()  # 늦은 날 = 시계를 앞당겨 미리 받음
 
 
 ## 오늘이 연속 며칠째인가 (출석 전이면 오늘 출석하면 될 값). 어제를 건너뛰었으면 1, 7일째 다음 날도 1.
