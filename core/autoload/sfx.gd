@@ -219,11 +219,11 @@ func get_volume(kind: String) -> float:
 	return 1.0
 
 
-## 목소리 실제 음량 — 아직 안 만졌으면(-1) 한국어 UI 에서만 기본값으로 켠다 (1차는 한국어 목소리뿐, voice.md 2절).
+## 목소리 실제 음량 — 아직 안 만졌으면(-1) 기본값으로 켠다. 한국어 UI 는 한국어, 그 밖은 영어 목소리 (voice.md 2절).
 func voice_volume() -> float:
 	if GameState.vol_voice >= 0.0:
 		return GameState.vol_voice
-	return VOICE_DEFAULT if TranslationServer.get_locale().begins_with("ko") else 0.0
+	return VOICE_DEFAULT
 
 
 const VOICE_DEFAULT := 0.8

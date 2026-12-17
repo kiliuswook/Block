@@ -398,7 +398,7 @@ var locale: String = ""  # chosen UI language ("" = follow the system locale)
 var vol_master: float = 1.0
 var vol_bgm: float = 0.8
 var vol_sfx: float = 1.0
-## 냥이 목소리 음량 (docs/systems/voice.md). -1 = 아직 안 만짐 → 한국어 UI 면 Voice.DEFAULT_VOL, 아니면 0(꺼짐).
+## 냥이 목소리 음량 (docs/systems/voice.md). -1 = 아직 안 만짐 → Sfx.VOICE_DEFAULT (모든 UI 언어에서 켬).
 var vol_voice: float = -1.0
 ## 컨트롤러 진동 세기 0~3 (0 = 끄기).
 var vibration: int = 2

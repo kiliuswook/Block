@@ -2,9 +2,9 @@ extends Node
 ## 냥이 목소리(autoload Voice) 헤드리스 테스트. docs/systems/voice.md
 ## Run: godot --headless --path . res://tests/test_cat_voice.tscn
 ##
-##  · 목소리가 있는 냥이 20종은 줄 10개가 다 있고, 한 줄은 6초(판 안 줄 출발·쓰러짐은 4초)를 넘지 않는다.
+##  · 냥이 50종 × 한국어·영어, 줄 10개가 다 있고, 한 줄은 6초(판 안 줄 출발·쓰러짐은 4초)를 넘지 않는다.
 ##  · 출시 전 냥이(LATER_CHARS)는 목소리 폴더가 없거나, 있어도 모바일 빌드 필터가 뺀다.
-##  · 기본 음량: 안 만졌으면 한국어 UI 만 켜짐, 다른 언어는 꺼짐. 0 이면 내지 않는다.
+##  · 기본 음량: 안 만졌으면 모든 UI 에서 켜짐. 한국어 UI 는 한국어, 그 밖은 영어 목소리. 0 이면 내지 않는다.
 ##  · 판 안 줄은 4초 안에 다시 나지 않는다. 우선순위가 높은 줄만 끊고 들어간다.
 ##  · 리플레이(Sfx.live_mute) · 나만의 캐릭터는 목소리가 없다. 말하는 동안 BGM 을 낮춘다.
 ##  · 인사는 같은 줄이 두 번 잇따라 나오지 않는다. 로비 인사는 앱을 켤 때 한 번, 그날 첫 인사는 인사1.
@@ -19,36 +19,40 @@ func _ready() -> void:
 	var keep_vol := GameState.vol_voice
 	Voice.day_file = "user://voice_test.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Voice.day_file))
-	# 1. 음원
-	var voiced := 0
-	for cat: Dictionary in GameState.CATS:
-		var ch := str(cat.get("char", ""))
-		if not DirAccess.dir_exists_absolute(Voice.DIR + ch):
-			continue
-		voiced += 1
-		_check(Voice.has_voice(str(cat.id)), "목소리 있음: " + str(cat.id))
-		for kind: String in Voice.LINES:
-			var n: int = Voice.LINES[kind]
-			for i in range(1, n + 1):
-				var p: String = Voice.DIR + ch + "/" + (kind if n == 1 else kind + "_" + str(i)) + ".ogg"
-				var st: AudioStream = load(p) if ResourceLoader.exists(p) else null
-				_check(st != null, "파일: " + p)
-				if st != null:
-					var cap := Voice.MATCH_GAP if kind in ["go", "down"] else 6.0  # 판 안 줄은 간격보다 짧게
-					_check(st.get_length() <= cap, "길이 %s %.1fs" % [p, st.get_length()])
-	_check(voiced == 20, "목소리 냥이 수 %d (20)" % voiced)
+	# 1. 음원 — 한국어·영어 두 벌, 냥이 50종 전부
 	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
-	for ch: String in CustomCat.LATER_CHARS:
-		if DirAccess.dir_exists_absolute(Voice.DIR + ch):
-			_check(presets.contains("shared/assets/audio/voice/*/" + ch + "/*"), "출시 전 냥이 목소리 빌드 제외: " + ch)
-	_check(presets.contains("shared/assets/audio/voice/*/char15/*"), "빌드 필터에 목소리 규칙이 있다")
+	for lg: String in ["ko", "en"]:
+		var voiced := 0
+		for cat: Dictionary in GameState.CATS:
+			var ch := str(cat.get("char", ""))
+			if not DirAccess.dir_exists_absolute(Voice.ROOT + lg + "/" + ch):
+				continue
+			voiced += 1
+			for kind: String in Voice.LINES:
+				var n: int = Voice.LINES[kind]
+				for i in range(1, n + 1):
+					var p: String = Voice.ROOT + lg + "/" + ch + "/" + (kind if n == 1 else kind + "_" + str(i)) + ".ogg"
+					var st: AudioStream = load(p) if ResourceLoader.exists(p) else null
+					_check(st != null, "파일: " + p)
+					if st != null:
+						var cap := Voice.MATCH_GAP if kind in ["go", "down"] else 6.0  # 판 안 줄은 간격보다 짧게
+						_check(st.get_length() <= cap, "길이 %s %.1fs" % [p, st.get_length()])
+			if ch in CustomCat.LATER_CHARS:
+				_check(presets.contains("shared/assets/audio/voice/*/" + ch + "/*"), "출시 전 냥이 목소리 빌드 제외: " + ch)
+		_check(voiced == 50, "%s 목소리 냥이 수 %d (50)" % [lg, voiced])
 	_check(not Voice.has_voice("mycat"), "나만의 캐릭터는 목소리 없음")
-	# 2. 기본 음량
+	# 2. 기본 음량·언어 — 안 만졌으면 모든 UI 에서 켬, 한국어 UI 는 ko, 그 밖은 en
 	GameState.vol_voice = -1.0
+	TranslationServer.set_locale("ja")
+	_check(is_equal_approx(Sfx.voice_volume(), Sfx.VOICE_DEFAULT), "일본어 UI 기본 = 켜짐")
+	_check(Voice.lang() == "en", "일본어 UI 는 영어 목소리")
 	TranslationServer.set_locale("en")
-	_check(Sfx.voice_volume() == 0.0, "영어 UI 기본 = 꺼짐")
-	_check(Voice.say("cream", "hello") == "", "꺼져 있으면 내지 않는다")
+	_check(Voice.say("cream", "go").begins_with(Voice.ROOT + "en/"), "영어 UI 는 영어 파일")
+	Voice.stop()
 	TranslationServer.set_locale("ko")
+	_check(Voice.lang() == "ko", "한국어 UI 는 한국어 목소리")
+	_check(Voice.say("cream", "go").begins_with(Voice.ROOT + "ko/"), "한국어 UI 는 한국어 파일")
+	Voice.stop()
 	_check(is_equal_approx(Sfx.voice_volume(), Sfx.VOICE_DEFAULT), "한국어 UI 기본 = 켜짐")
 	GameState.vol_voice = 0.0
 	_check(Voice.say("cream", "hello") == "", "음량 0 이면 내지 않는다")

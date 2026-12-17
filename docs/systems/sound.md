@@ -16,7 +16,7 @@
 - 시작할 때 `SFX_FILES` 에 있는 이름마다 `shared/assets/audio/sfx/<이름>.ogg` 를 읽어 소리를 정한다. 파일이 없는 이름은 예전 코드 합성음(22,050Hz, `_build_sounds()`)으로 떨어진다.
 - 배경음악은 처음 부를 때 `shared/assets/audio/bgm/<트랙>.ogg` 를 읽고 `loop = true` 로 돈다. 파일이 없으면 예전 합성곡(`_render_title_bgm()` / `_render_game_bgm()`).
 - 파일 배경음악은 `BGM_FILE_DB` = **-9 dB** 로 깐다(생성곡은 평균 -16 dBFS 로 맞춰 두어 효과음보다 크다). 바꿀 때 0.8초 페이드 인은 예전과 같다.
-- 버스(Master / BGM / SFX / Voice)와 음량 설정(`GameState.vol_*`)은 그대로다. `Voice` 버스·`vol_voice`(안 만졌으면 한국어 UI 만 켜짐)는 냥이 목소리 몫 — [voice.md](voice.md).
+- 버스(Master / BGM / SFX / Voice)와 음량 설정(`GameState.vol_*`)은 그대로다. `Voice` 버스·`vol_voice`(안 만졌으면 모든 UI 언어에서 켜짐)는 냥이 목소리 몫 — [voice.md](voice.md).
 - PC(가로)와 모바일(세로)이 같은 소리를 쓴다(공용 `core/`).
 
 ## 2. 배경음악

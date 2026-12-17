@@ -1,11 +1,21 @@
 extends Node
 ## 냥이 목소리 (autoload `Voice`) — 내 냥이가 나에게 말을 거는 순간에만 짧게 낸다. docs/systems/voice.md
 ##
-## 음원: res://shared/assets/audio/voice/ko/<charNN>/<줄>.ogg (인사는 hello_1~3). 파일이 없는 냥이·줄은 조용히 넘어간다
+## 음원: res://shared/assets/audio/voice/<ko|en>/<charNN>/<줄>.ogg (인사는 hello_1~3). 한국어 UI 는 ko, 그 밖의 모든 UI 는 en.
+## 파일이 없는 냥이·줄은 조용히 넘어간다
 ## (나만의 캐릭터 · 미출시 냥이 — 미출시 냥이 목소리는 tools/build_excludes.py 가 모바일 빌드에서 뺀다).
-## 버스 "Voice" 는 Sfx 가 만들고 음량도 Sfx 가 맞춘다(Sfx.voice_volume — 안 만졌으면 한국어 UI 에서만 켬).
+## 버스 "Voice" 는 Sfx 가 만들고 음량도 Sfx 가 맞춘다(Sfx.voice_volume — 안 만졌으면 켬).
 
-const DIR := "res://shared/assets/audio/voice/ko/"
+const ROOT := "res://shared/assets/audio/voice/"
+
+
+## 목소리 언어 — 한국어 UI 면 "ko", 그 밖의 모든 UI 는 "en" (voice.md 2절).
+static func lang() -> String:
+	return "ko" if TranslationServer.get_locale().begins_with("ko") else "en"
+
+
+static func dir() -> String:
+	return ROOT + lang() + "/"
 ## 줄 종류 → 파일 수
 const LINES := {"hello": 3, "get": 1, "pick": 1, "up": 1, "go": 1, "down": 1, "win": 1, "lose": 1}
 ## 우선 — 말하는 중에 새 줄이 오면 더 높은 것만 끊고 들어간다(같거나 낮으면 새 줄을 버린다).
@@ -45,7 +55,7 @@ func char_of(cat_id: String) -> String:
 	if cat_id == "" or GameState.is_custom_cat(cat_id):
 		return ""
 	var ch := str(GameState.get_cat(cat_id).get("char", ""))
-	if ch == "" or not ResourceLoader.exists(DIR + ch + "/hello_1.ogg"):
+	if ch == "" or not ResourceLoader.exists(dir() + ch + "/hello_1.ogg"):
 		return ""
 	return ch
 
@@ -119,7 +129,7 @@ func stop() -> void:
 func _path(ch: String, kind: String, idx: int) -> String:
 	var n: int = LINES[kind]
 	if n <= 1:
-		return DIR + ch + "/" + kind + ".ogg"
+		return dir() + ch + "/" + kind + ".ogg"
 	var key := ch + "/" + kind
 	var pick := idx
 	if pick < 1 or pick > n:
@@ -129,7 +139,7 @@ func _path(ch: String, kind: String, idx: int) -> String:
 				opts.append(i)
 		pick = int(opts[randi() % opts.size()])
 	_last[key] = pick
-	return DIR + ch + "/" + kind + "_" + str(pick) + ".ogg"
+	return dir() + ch + "/" + kind + "_" + str(pick) + ".ogg"
 
 
 func _stream(path: String) -> AudioStream:
