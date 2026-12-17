@@ -37,7 +37,7 @@ var _bgm_tween: Tween
 
 
 func _ready() -> void:
-	for bus in ["BGM", "SFX"]:
+	for bus in ["BGM", "SFX", "Voice"]:  # Voice = 냥이 목소리 (autoload Voice, voice.md)
 		if AudioServer.get_bus_index(bus) == -1:
 			var i := AudioServer.bus_count
 			AudioServer.add_bus(i)
@@ -204,6 +204,7 @@ func set_volume(kind: String, v: float, persist := true) -> void:
 		"master": GameState.vol_master = v
 		"bgm": GameState.vol_bgm = v
 		"sfx": GameState.vol_sfx = v
+		"voice": GameState.vol_voice = v
 	_apply_bus(kind, v)
 	if persist:
 		GameState.save_game()
@@ -214,17 +215,29 @@ func get_volume(kind: String) -> float:
 		"master": return GameState.vol_master
 		"bgm": return GameState.vol_bgm
 		"sfx": return GameState.vol_sfx
+		"voice": return voice_volume()
 	return 1.0
+
+
+## 목소리 실제 음량 — 아직 안 만졌으면(-1) 한국어 UI 에서만 기본값으로 켠다 (1차는 한국어 목소리뿐, voice.md 2절).
+func voice_volume() -> float:
+	if GameState.vol_voice >= 0.0:
+		return GameState.vol_voice
+	return VOICE_DEFAULT if TranslationServer.get_locale().begins_with("ko") else 0.0
+
+
+const VOICE_DEFAULT := 0.8
 
 
 func apply_volumes() -> void:
 	_apply_bus("master", GameState.vol_master)
 	_apply_bus("bgm", GameState.vol_bgm)
 	_apply_bus("sfx", GameState.vol_sfx)
+	_apply_bus("voice", voice_volume())
 
 
 func _apply_bus(kind: String, v: float) -> void:
-	var bus := "Master" if kind == "master" else ("BGM" if kind == "bgm" else "SFX")
+	var bus: String = {"master": "Master", "bgm": "BGM", "voice": "Voice"}.get(kind, "SFX")
 	var idx := AudioServer.get_bus_index(bus)
 	if idx >= 0:
 		AudioServer.set_bus_volume_db(idx, linear_to_db(v) if v > 0.001 else -80.0)

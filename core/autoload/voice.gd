@@ -1,0 +1,154 @@
+extends Node
+## 냥이 목소리 (autoload `Voice`) — 내 냥이가 나에게 말을 거는 순간에만 짧게 낸다. docs/systems/voice.md
+##
+## 음원: res://shared/assets/audio/voice/ko/<charNN>/<줄>.ogg (인사는 hello_1~3). 파일이 없는 냥이·줄은 조용히 넘어간다
+## (나만의 캐릭터 · 미출시 냥이 — 미출시 냥이 목소리는 tools/build_excludes.py 가 모바일 빌드에서 뺀다).
+## 버스 "Voice" 는 Sfx 가 만들고 음량도 Sfx 가 맞춘다(Sfx.voice_volume — 안 만졌으면 한국어 UI 에서만 켬).
+
+const DIR := "res://shared/assets/audio/voice/ko/"
+## 줄 종류 → 파일 수
+const LINES := {"hello": 3, "get": 1, "pick": 1, "up": 1, "go": 1, "down": 1, "win": 1, "lose": 1}
+## 우선 — 말하는 중에 새 줄이 오면 더 높은 것만 끊고 들어간다(같거나 낮으면 새 줄을 버린다).
+const PRIO := {"hello": 1, "pick": 2, "go": 2, "win": 2, "lose": 2, "down": 3, "get": 3, "up": 3}
+const MATCH_GAP := 4.0  # 판 안 줄 사이 최소 간격(초)
+const DUCK_DB := -6.0  # 말하는 동안 배경음악을 낮춘다
+const DUCK_IN := 0.15
+const DUCK_OUT := 0.4
+var day_file := "user://voice.cfg"  # 하루 첫 로비 인사(인사1) 날짜 (시험은 따로 쓴다)
+
+var _player: AudioStreamPlayer
+var _duck: AudioEffectAmplify
+var _duck_tw: Tween
+var _prio := 0
+var _match_at := -1000.0
+var _last := {}  # "charNN/kind" → 마지막으로 낸 번호 (같은 줄 연속 피하기)
+var _greeted := false
+var _streams := {}
+## 시험용 기록 — [{cat, kind, path, match}]
+var history: Array = []
+
+
+func _ready() -> void:
+	_player = AudioStreamPlayer.new()
+	_player.bus = "Voice"
+	_player.finished.connect(_on_finished)
+	add_child(_player)
+	var bgm := AudioServer.get_bus_index("BGM")
+	if bgm >= 0:
+		_duck = AudioEffectAmplify.new()
+		_duck.volume_db = 0.0
+		AudioServer.add_bus_effect(bgm, _duck)
+
+
+## 냥이 id → 목소리 폴더 이름(charNN). 목소리가 없으면 "".
+func char_of(cat_id: String) -> String:
+	if cat_id == "" or GameState.is_custom_cat(cat_id):
+		return ""
+	var ch := str(GameState.get_cat(cat_id).get("char", ""))
+	if ch == "" or not ResourceLoader.exists(DIR + ch + "/hello_1.ogg"):
+		return ""
+	return ch
+
+
+func has_voice(cat_id: String) -> bool:
+	return char_of(cat_id) != ""
+
+
+func is_speaking() -> bool:
+	return _player.playing
+
+
+## 냥이 한 줄. idx 0 = 무작위(인사는 방금 낸 줄을 빼고). in_match 면 판 안 간격(MATCH_GAP)을 지킨다.
+## 낸 줄의 경로(못 내면 "")를 돌려준다.
+func say(cat_id: String, kind: String, idx := 0, in_match := false) -> String:
+	if Sfx.live_mute or Sfx.voice_volume() <= 0.001 or not LINES.has(kind):
+		return ""  # 리플레이를 보는 중 · 목소리 끔
+	var ch := char_of(cat_id)
+	if ch == "":
+		return ""
+	var now := Time.get_ticks_msec() / 1000.0
+	if in_match and now - _match_at < MATCH_GAP:
+		return ""
+	var p: int = PRIO.get(kind, 1)
+	if _player.playing and p <= _prio:
+		return ""
+	var path := _path(ch, kind, idx)
+	var st := _stream(path)
+	if st == null:
+		return ""
+	_player.stream = st
+	_player.play()
+	_prio = p
+	if in_match:
+		_match_at = now
+	_set_duck(DUCK_DB, DUCK_IN)
+	history.append({"cat": cat_id, "kind": kind, "path": path, "match": in_match})
+	return path
+
+
+## 로비에 처음 들어올 때 대표 냥이 인사 — 앱을 켤 때 한 번. 그날 첫 인사는 인사1.
+func greet_lobby() -> String:
+	if _greeted:
+		return ""
+	_greeted = true
+	var cfg := ConfigFile.new()
+	cfg.load(day_file)
+	var today := Time.get_date_string_from_system()
+	var first := str(cfg.get_value("voice", "day", "")) != today
+	var got := say(GameState.selected_cat, "hello", 1 if first else 0)
+	if got != "" and first:
+		cfg.set_value("voice", "day", today)
+		cfg.save(day_file)
+	return got
+
+
+## 시험용 — 앱을 새로 켠 것처럼.
+func reset_for_test() -> void:
+	_greeted = false
+	_match_at = -1000.0
+	_last.clear()
+	history.clear()
+	stop()
+
+
+func stop() -> void:
+	_player.stop()
+	_on_finished()
+
+
+func _path(ch: String, kind: String, idx: int) -> String:
+	var n: int = LINES[kind]
+	if n <= 1:
+		return DIR + ch + "/" + kind + ".ogg"
+	var key := ch + "/" + kind
+	var pick := idx
+	if pick < 1 or pick > n:
+		var opts: Array = []
+		for i in range(1, n + 1):
+			if i != int(_last.get(key, 0)):
+				opts.append(i)
+		pick = int(opts[randi() % opts.size()])
+	_last[key] = pick
+	return DIR + ch + "/" + kind + "_" + str(pick) + ".ogg"
+
+
+func _stream(path: String) -> AudioStream:
+	if not _streams.has(path):
+		if not ResourceLoader.exists(path):
+			return null
+		_streams[path] = load(path)
+	return _streams[path]
+
+
+func _on_finished() -> void:
+	_prio = 0
+	_set_duck(0.0, DUCK_OUT)
+
+
+func _set_duck(db: float, sec: float) -> void:
+	if _duck == null:
+		return
+	if _duck_tw != null and _duck_tw.is_valid():
+		_duck_tw.kill()
+	_duck_tw = create_tween()
+	_duck_tw.tween_property(_duck, "volume_db", db, sec)

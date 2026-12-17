@@ -2773,6 +2773,8 @@ func _open_unlock() -> void:
 	_unlock_btn.text = tr("CHAR_UNLOCK_NEXT").format({"n": left}) if left > 0 \
 			else tr("UI_CONFIRM")
 	Sfx.play("record")
+	if int(item.grade) <= 1:
+		Voice.say(str(item.cat), "get")  # 새 냥이 합류 창 (voice.md 3절)
 	_raise(_unlock_pop)
 	_unlock_pop.visible = true
 	_unlock_t = 0.0
@@ -4303,6 +4305,7 @@ func _build_feature_ask() -> void:
 	ok.pressed.connect(func() -> void:
 		Sfx.play("record")
 		GameState.set_feature_cat(_char_view)
+		Voice.say(_char_view, "pick")  # 대표로 정하면 그 냥이가 한마디 (voice.md 3절)
 		_show_toast(tr("CHAR_FEATURE_SET").format(
 				{"name": tr(str(GameState.get_cat(_char_view).name))}), GOLD_COL)
 		_feature_ask.visible = false

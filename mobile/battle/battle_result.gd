@@ -228,6 +228,19 @@ func _cues() -> void:
 		_cue("grade", FX_CARDS + 0.2, "record")
 	_cue("pay", FX_PAY + 0.1, "gold")
 	_cue("pay_end", FX_PAY + 0.1 + FX_PAY_COUNT, "coin")
+	# 냥이 목소리 (voice.md 3절) — 1등·트로피 등급 오름·팀 신기록이면 승리, 아니면 아쉬움 / 새 냥이 합류면 획득
+	_voice("cheer", FX_SUB, "win" if my_rank == 1 or new_record or (delta > 0 and _tier_changed()) else "lose",
+			GameState.selected_cat)
+	if bool(cards.get("fresh", false)):
+		_voice("fresh", FX_CARDS + 0.2, "get", str(cards.get("cat", "")))
+
+
+## 목소리 한 줄 — 건너뛰기(skip)로 지나가도 낸다 (Voice 가 우선순위로 하나만 남긴다).
+func _voice(id: String, at: float, kind: String, cat_id: String) -> void:
+	if _t < at or _fired.has(id):
+		return
+	_fired[id] = true
+	Voice.say(cat_id, kind)
 
 
 func _cue(id: String, at: float, snd: String, pitch := 1.0) -> void:

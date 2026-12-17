@@ -1,7 +1,7 @@
 """출시 전 냥이 그림을 모바일 빌드에서 빼는 익스포트 필터를 맞춘다.
 
 규칙(docs/systems/build_size.md 3절): CustomCat.LATER_CHARS 에 든 냥이의 그림
-(완성 렌더·회색 실루엣·파츠 레이어)은 업로드하는 모바일 빌드(WebMobile·Mobile·PlayStore·iOS)에
+(완성 렌더·회색 실루엣·파츠 레이어)과 목소리(shared/assets/audio/voice/<언어>/<냥이>/, docs/systems/voice.md)는 업로드하는 모바일 빌드(WebMobile·Mobile·PlayStore·iOS)에
 넣지 않는다. 냥이를 출시하면 LATER_CHARS 에서 지우고 이 스크립트를 다시 돌리면 그림이 돌아온다.
 
   python tools/build_excludes.py          # export_presets.cfg 를 고친다
@@ -16,6 +16,7 @@ PRESETS = ROOT / "export_presets.cfg"
 CUSTOM_CAT = ROOT / "core/scripts/custom_cat.gd"
 TARGETS = {"WebMobile", "Mobile", "PlayStore", "iOS"}
 MARK = "shared/assets/cats/"
+VOICE_MARK = "shared/assets/audio/voice/"
 
 
 def later_chars() -> list[str]:
@@ -29,7 +30,8 @@ def later_chars() -> list[str]:
 def cat_patterns(chars: list[str]) -> list[str]:
     out = []
     for c in chars:
-        out += [f"{MARK}{c}_*", f"{MARK}gray/{c}_*", f"{MARK}parts/{c}/*", f"{MARK}stage/{c}/*"]
+        out += [f"{MARK}{c}_*", f"{MARK}gray/{c}_*", f"{MARK}parts/{c}/*", f"{MARK}stage/{c}/*",
+                f"{VOICE_MARK}*/{c}/*"]
     return out
 
 
@@ -45,7 +47,7 @@ def main() -> int:
             name = line[5:].strip('"')
         if line.startswith("exclude_filter=") and name in TARGETS:
             items = [s.strip() for s in line[len("exclude_filter="):].strip('"').split(",") if s.strip()]
-            keep = [s for s in items if not s.startswith(MARK)]
+            keep = [s for s in items if not s.startswith((MARK, VOICE_MARK))]
             new = 'exclude_filter="' + ", ".join(keep + pats) + '"'
             if new != line:
                 changed.append(name)
@@ -54,10 +56,10 @@ def main() -> int:
         if changed:
             print("어긋남:", ", ".join(changed), "→ python tools/build_excludes.py 를 돌릴 것")
             return 1
-        print("OK: 출시 전 냥이", len(pats) // 3, "종이 모바일 빌드에서 빠져 있다")
+        print("OK: 출시 전 냥이", len(later_chars()), "종이 모바일 빌드에서 빠져 있다")
         return 0
     PRESETS.write_text("\n".join(lines), encoding="utf-8")
-    print("고침:", ", ".join(changed) if changed else "없음", f"(냥이 {len(pats) // 3}종)")
+    print("고침:", ", ".join(changed) if changed else "없음", f"(냥이 {len(later_chars())}종)")
     return 0
 
 

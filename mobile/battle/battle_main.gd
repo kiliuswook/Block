@@ -281,6 +281,7 @@ func _process(delta: float) -> void:
 			board.is_paused = false
 			battle.start()
 			Sfx.play("record", 1.2)
+			Voice.say(GameState.selected_cat, "go", 0, true)  # 출발 한마디 (voice.md 3절)
 		return
 	if board.is_paused and board.playing:
 		return  # 일시정지 (오프라인 판만 멈춘다 — 네트워크 판은 멈추지 않게 바꿀 자리)
@@ -315,6 +316,7 @@ func _on_my_stream(e: Dictionary) -> void:
 func _on_game_over() -> void:
 	if battle == null:
 		return
+	Voice.say(GameState.selected_cat, "down", 0, true)  # 내가 쓰러졌다 (voice.md 3절)
 	if board.can_revive() and not battle.ended:
 		_revive_countdown()
 		return

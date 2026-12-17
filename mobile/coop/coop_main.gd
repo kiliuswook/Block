@@ -391,11 +391,14 @@ func _process(delta: float) -> void:
 		coop.count = maxf(_count, 0.0)
 		if _count <= 0.0:
 			board.is_paused = false
+			Voice.say(GameState.selected_cat, "go", 0, true)  # 출발 한마디 — 내 냥이만 (voice.md 3절)
 
 
 func _on_cat_down(seat: int) -> void:
 	if seat >= 0 and seat < cat_downs.size():
 		cat_downs[seat] = int(cat_downs[seat]) + 1
+	if seat < board.cats.size() and board.cats[seat] == board.me:
+		Voice.say(GameState.selected_cat, "down", 0, true)  # 내 냥이가 쓰러졌을 때만 (voice.md 3절)
 	# 탈락 알림 띠 — 나 말고 동료가 탈락했을 때 (내 것은 가운데 상자가 보여 준다)
 	if coop != null and not _net_out and board.out_place.has(seat) and seat < board.cats.size():
 		var c: Player = board.cats[seat]

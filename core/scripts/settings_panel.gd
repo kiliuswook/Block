@@ -29,7 +29,7 @@ const PAGE_PAD := 1
 const PAGE_KEYS := 2
 
 const VOL_ROWS := [["SET_VOL_MASTER", "master"], ["SET_VOL_BGM", "bgm"],
-		["SET_VOL_SFX", "sfx"]]
+		["SET_VOL_SFX", "sfx"], ["SET_VOL_VOICE", "voice"]]  # 냥이 목소리 (docs/systems/voice.md)
 const RESOLUTIONS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1600, 900),
 	Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
 const VIBRATION_MAX := 3
@@ -235,7 +235,7 @@ func _build_main_page() -> Control:
 	var cw := minf(CARD_W, vw - 80.0)
 	var inner := cw - CARD_PAD * 2.0
 	page.size = Vector2(cw, 0.0)
-	_fit_label_column(inner, ["SET_LANGUAGE", "SET_VOL_MASTER", "SET_VOL_BGM", "SET_VOL_SFX",
+	_fit_label_column(inner, ["SET_LANGUAGE", "SET_VOL_MASTER", "SET_VOL_BGM", "SET_VOL_SFX", "SET_VOL_VOICE",
 			"SET_VIBRATION", "SET_VOICE_CHAT", "SET_NOTIFY", _touch_key(), "SET_ACCOUNT"])
 	var ctrl_w := inner - _ctrl_x
 	_res_row = _build_dropdown(page, "SET_RESOLUTION", ctrl_w,
@@ -661,7 +661,7 @@ func _fit_label_column(inner: float, keys: Array) -> void:
 
 
 const ROW_ICONS := {"SET_VOL_MASTER": "art_sound.png", "SET_VOL_BGM": "art_music.png",
-		"SET_VOL_SFX": "art_sound.png", "SET_VIBRATION": "art_vibe.png", "SET_VOICE_CHAT": "art_mic.png"}
+		"SET_VOL_SFX": "art_sound.png", "SET_VOL_VOICE": "art_mic.png", "SET_VIBRATION": "art_vibe.png", "SET_VOICE_CHAT": "art_mic.png"}
 
 
 # --- 컨트롤러 · 키보드 페이지 ---------------------------------------------------------
@@ -792,7 +792,7 @@ func _build_pause_card() -> void:
 	var cw := minf(CARD_W, vw - 80.0)
 	_pause_card.size = Vector2(cw, 0.0)
 	var inner := cw - CARD_PAD * 2.0
-	_fit_label_column(inner, ["SET_VOL_BGM", "SET_VOL_SFX", "SET_VIBRATION", _touch_key()])
+	_fit_label_column(inner, ["SET_VOL_BGM", "SET_VOL_SFX", "SET_VOL_VOICE", "SET_VIBRATION", _touch_key()])
 	var ctrl_w := inner - _ctrl_x
 	var y := CARD_PAD
 	var t := Label.new()
@@ -806,6 +806,7 @@ func _build_pause_card() -> void:
 	var rows: Array[Control] = []
 	rows.append(_build_slider(_pause_card, "SET_VOL_BGM", "bgm", ctrl_w, false))
 	rows.append(_build_slider(_pause_card, "SET_VOL_SFX", "sfx", ctrl_w, false))
+	rows.append(_build_slider(_pause_card, "SET_VOL_VOICE", "voice", ctrl_w, false))
 	var vib := _build_dropdown(_pause_card, "SET_VIBRATION", ctrl_w,
 			func() -> void: _open_vib_list(_p_vib), false)
 	_p_vib = vib.get_meta("value")

@@ -398,6 +398,8 @@ var locale: String = ""  # chosen UI language ("" = follow the system locale)
 var vol_master: float = 1.0
 var vol_bgm: float = 0.8
 var vol_sfx: float = 1.0
+## 냥이 목소리 음량 (docs/systems/voice.md). -1 = 아직 안 만짐 → 한국어 UI 면 Voice.DEFAULT_VOL, 아니면 0(꺼짐).
+var vol_voice: float = -1.0
 ## 컨트롤러 진동 세기 0~3 (0 = 끄기).
 var vibration: int = 2
 ## 서바이벌 판 음성 채팅을 쓴다 (끄면 듣지도 말하지도 않는다, 2026-12-14 — docs/systems/voice_chat.md).
@@ -2117,6 +2119,7 @@ func save_dict() -> Dictionary:
 		"vol_master": vol_master,
 		"vol_bgm": vol_bgm,
 		"vol_sfx": vol_sfx,
+		"vol_voice": vol_voice,
 		"vibration": vibration,
 		"voice_chat": voice_chat,
 		"push_on": push_on,
@@ -2346,6 +2349,7 @@ func load_game(path := save_path()) -> void:
 		vol_master = clampf(float(data.get("vol_master", 1.0)), 0.0, 1.0)
 		vol_bgm = clampf(float(data.get("vol_bgm", 0.8)), 0.0, 1.0)
 		vol_sfx = clampf(float(data.get("vol_sfx", 1.0)), 0.0, 1.0)
+		vol_voice = clampf(float(data.get("vol_voice", -1.0)), -1.0, 1.0)
 		vibration = clampi(int(data.get("vibration", 2)), 0, 3)
 		voice_chat = bool(data.get("voice_chat", true))
 		push_on = bool(data.get("push_on", true))

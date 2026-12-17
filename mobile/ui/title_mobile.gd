@@ -1892,6 +1892,8 @@ func _open_char_pop() -> void:
 	_char_pop.visible = true
 	_refresh_char_page()
 	_sync_hud()
+	if GameState.is_unlocked(_char_view):
+		Voice.say(_char_view, "hello")  # 정보 창을 열면 그 냥이가 인사 (voice.md 3절)
 
 
 func _close_char_pop() -> void:
@@ -2049,6 +2051,8 @@ var _first_nick_msg: Label
 
 func _set_splash(on: bool) -> void:
 	super(on)
+	if not on:
+		Voice.greet_lobby()  # 대표 냥이 인사 — 앱을 켜고 로비에 처음 들어올 때 한 번 (voice.md 3절)
 	if not on and _need_first_nick():
 		_open_first_nick.call_deferred()
 	elif not on:

@@ -116,6 +116,8 @@ func _process(delta: float) -> void:
 		_starred = true
 		Sfx.play("milestone", 1.1)
 		GameState.haptic(0.5, 0.06)
+		if kind == "cat":
+			Voice.say(id, "up")  # 새 별이 박히는 순간 (voice.md 3절)
 	_redraw()
 
 
