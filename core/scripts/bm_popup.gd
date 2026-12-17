@@ -11,6 +11,7 @@ var _card: Panel
 var _head: Label
 var _body: Control  # 카드 안쪽 (좌우 40, 위 110 여백) — 내용은 자식이 짓는다
 var _up := false  # 세로 화면
+var _close_btn: Button  # 위 오른쪽 ✕ (닫을 수 없는 창은 숨긴다 — 업데이트 강제 창)
 
 
 func _ready() -> void:
@@ -60,6 +61,7 @@ func _ready() -> void:
 	x.add_child(face)
 	x.pressed.connect(close)
 	_card.add_child(x)
+	_close_btn = x
 	_body = Control.new()
 	_body.position = Vector2(40.0, 110.0)
 	_body.size = sz - Vector2(80.0, 140.0)

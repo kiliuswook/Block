@@ -631,6 +631,35 @@ func redeem_coupon(code: String) -> String:
 	return r
 
 
+## 스토어 새 버전 (2026-12-18, docs/systems/app_update.md) — 서버 `app_version` 표의 그 플랫폼 줄.
+## {"latest", "min", "url"} (모두 글자, 빈 값 = 정하지 않음). 서버를 못 쓰거나 실패하면 빈 사전. 로그인은 필요 없다.
+func app_version(platform: String) -> Dictionary:
+	if not enabled():
+		return {}
+	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/get_app_version",
+			JSON.stringify({"p_platform": platform}), PackedStringArray(), false)
+	var data: Variant = res.get("data")
+	if int(res.get("code", 0)) != 200 or not (data is Dictionary):
+		return {}
+	return data
+
+
+## App Store 에서 지금 판매 중인 버전 (iTunes 조회 — 공개 주소, 키 없음). {"version", "url"}, 못 읽으면 빈 사전.
+## 심사 중·출시 전 버전은 안 보인다 → 없는 버전으로 업데이트하라고 하지 않는다.
+func app_store_version(bundle_id: String) -> Dictionary:
+	var res := await _http(HTTPClient.METHOD_GET,
+			"https://itunes.apple.com/lookup?bundleId=%s&country=kr&t=%d" % [bundle_id, Time.get_unix_time_from_system()],
+			"", PackedStringArray(["Accept: application/json"]))
+	var data: Variant = res.get("data")
+	if int(res.get("code", 0)) != 200 or not (data is Dictionary):
+		return {}
+	var rows: Variant = (data as Dictionary).get("results")
+	if not (rows is Array) or (rows as Array).is_empty() or not ((rows as Array)[0] is Dictionary):
+		return {}
+	var row: Dictionary = (rows as Array)[0]
+	return {"version": str(row.get("version", "")), "url": str(row.get("trackViewUrl", ""))}
+
+
 ## 설정 > 게임 초기화: 보드에서 내 행을 전부 지운다 (RLS가 내 것만 허용).
 func wipe_scores() -> void:
 	if not await ensure_auth():

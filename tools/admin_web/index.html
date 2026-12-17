@@ -116,6 +116,7 @@ table.tl td.rh{text-align:left;white-space:nowrap;font-weight:600}
       <button data-v="service">서비스</button>
       <button data-v="coupons">쿠폰</button>
       <button data-v="mails">우편</button>
+      <button data-v="versions">앱 버전</button>
       <button data-v="logs">운영 기록</button>
     </nav>
     <span id="me" class="muted"></span>
@@ -717,6 +718,28 @@ async function viewMails(el){
         await safe(rpc("adm_recall_mail",{p_id:m.id})); toast("거뒀습니다"); render(); }},"거두기") : null)))));
 }
 
+// ---------- 화면: 앱 버전 (스토어 업데이트 알림·강제, docs/systems/app_update.md) ----------
+async function viewVersions(el){
+  const rows = await safe(rpc("adm_app_versions"));
+  el.append(h("div",{class:"card"}, h("h2",{},"앱 버전 — 업데이트 알림·강제"),
+    h("p",{class:"muted"},"앱 버전이 '최신'보다 낮으면 로비에 알림 창([나중에]·[업데이트], 켤 때 한 번), '최소'보다 낮으면 닫을 수 없는 강제 창이 뜬다. 빈 칸 = 쓰지 않음. iOS 최신은 앱이 App Store 판매 버전을 직접 읽으므로 비워 둬도 된다(최소도 판매 버전 위로는 올라가지 않는다). 안드로이드는 프로덕션 출시가 끝난 뒤 최신을 올린다.")));
+  for (const r of rows){
+    const lat = h("input",{value:r.latest_version, placeholder:"예: 1.0.2", style:"width:110px"});
+    const mn = h("input",{value:r.min_version, placeholder:"비움 = 강제 안 함", style:"width:140px"});
+    const url = h("input",{value:r.store_url, style:"flex:1;min-width:260px"});
+    const note = h("input",{value:r.note, placeholder:"메모", style:"flex:1;min-width:160px"});
+    el.append(h("div",{class:"card"}, h("h2",{}, r.platform === "ios" ? "iOS (App Store)" : "안드로이드 (구글 플레이)",
+        h("span",{class:"muted", style:"font-weight:400;margin-left:8px"}, "바꾼 때 "+dt(r.updated_at))),
+      h("div",{class:"row"}, "최신", lat, "최소(강제)", mn),
+      h("div",{class:"row", style:"margin-top:6px"}, "스토어 주소", url),
+      h("div",{class:"row", style:"margin-top:6px"}, note,
+        h("button",{class:"b", onclick:async()=>{
+          if (mn.value.trim() && !confirm(`${r.platform} 앱 ${mn.value.trim()} 보다 낮은 버전은 업데이트 전까지 게임을 못 합니다. 저장할까요?`)) return;
+          await safe(rpc("adm_set_app_version",{p_platform:r.platform, p_latest:lat.value.trim(), p_min:mn.value.trim(), p_store_url:url.value.trim(), p_note:note.value}));
+          toast("저장했습니다"); render(); }}, "저장"))));
+  }
+}
+
 // ---------- 화면: 운영 기록 ----------
 async function viewLogs(el){
   const rows = await safe(rpc("adm_logs",{p_limit:300}));
@@ -726,7 +749,7 @@ async function viewLogs(el){
 }
 
 // ---------- 뼈대 ----------
-const VIEWS = {metrics:viewMetrics, users:viewUsers, service:viewService, coupons:viewCoupons, mails:viewMails, logs:viewLogs};
+const VIEWS = {metrics:viewMetrics, users:viewUsers, service:viewService, coupons:viewCoupons, mails:viewMails, versions:viewVersions, logs:viewLogs};
 let cur = "metrics";
 function go(v){ cur=v; for (const b of document.querySelectorAll("#nav button")) b.classList.toggle("on", b.dataset.v===v); render(); }
 async function render(){

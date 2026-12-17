@@ -56,6 +56,7 @@ const BATTLE_RANK := preload("res://mobile/battle/battle_rank_view.gd")
 const MAIL_BOX := preload("res://mobile/mail/mail_box.gd")
 const MAIL_POPUP := preload("res://mobile/ui/mail_popup.gd")
 const ATTEND_POPUP := preload("res://mobile/ui/attend_popup.gd")
+const UPDATE_POPUP := preload("res://mobile/ui/update_popup.gd")  # 스토어 새 버전 (docs/systems/app_update.md)
 const MATCHING := preload("res://mobile/battle/matching_overlay.gd")
 const BATTLE_SERVER := preload("res://mobile/battle/battle_server.gd")
 const BATTLE_REWARD := preload("res://mobile/battle/battle_reward.gd")
@@ -2093,6 +2094,8 @@ func _set_splash(on: bool) -> void:
 	super(on)
 	if not on:
 		Voice.greet_lobby()  # 대표 냥이 인사 — 앱을 켜고 로비에 처음 들어올 때 한 번 (voice.md 3절)
+	if not on:
+		_check_update.call_deferred()
 	if not on and _need_first_nick():
 		_open_first_nick.call_deferred()
 	elif not on:
@@ -2100,6 +2103,8 @@ func _set_splash(on: bool) -> void:
 
 
 func _need_first_nick() -> bool:
+	if _update_open():
+		return false  # 업데이트 창을 닫으면 그때 묻는다 (_on_update_closed)
 	if GameState.nick_custom or Platform.user_name().strip_edges() != "":
 		return false
 	if _first_nick != null and _first_nick.visible:
@@ -2343,7 +2348,44 @@ func _maybe_attend() -> void:
 		return
 	if _first_nick != null and _first_nick.visible:
 		return
+	if _update_open():
+		return
 	var args := OS.get_cmdline_user_args()
 	if not ("--attend-ask" in args) and DevRun.offline():
 		return
 	_open_attend()
+
+
+# --- 스토어 새 버전 알림·강제 (2026-12-18 원더, docs/systems/app_update.md) -----------------------
+## 스플래시를 넘길 때(판 뒤 로비 포함) 한 번 서버·스토어를 본다. 강제 창은 로비를 통째로 막고,
+## 알림 창은 앱을 켤 때 한 번 — 닫으면 첫 닉네임·출석 창이 이어서 뜬다.
+var _update_pop: Control
+var _update_checked := false
+
+
+func _check_update() -> void:
+	if not _lobby or _update_checked:
+		return
+	_update_checked = true
+	if _update_pop == null:
+		_update_pop = UPDATE_POPUP.new()
+		_update_pop.name = "UpdatePopup"
+		$UI.add_child(_update_pop)
+		_overlays.append(_update_pop)
+		_update_pop.finished.connect(_on_update_closed)
+	var kind: String = await _update_pop.check()
+	if kind != "" and is_inside_tree():
+		_raise(_update_pop)
+		_sync_hud()
+
+
+func _update_open() -> bool:
+	return _update_pop != null and _update_pop.visible
+
+
+func _on_update_closed() -> void:
+	_sync_hud()
+	if _need_first_nick():
+		_open_first_nick.call_deferred()
+	else:
+		_maybe_attend.call_deferred()
