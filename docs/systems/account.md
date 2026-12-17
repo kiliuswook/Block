@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-15 (정식 출시: 로그인 플러그인이 없는 앱 빌드는 계정 줄을 숨김) · 2026-12-04 |
+| 최종 수정일 | 2026-12-17 (세이브 파일 안전 쓰기·백업 읽기 — 코드리뷰, 3절) · 2026-12-15 (정식 출시: 로그인 플러그인이 없는 앱 빌드는 계정 줄을 숨김) · 2026-12-04 |
 | 게임 버전 | 1.0.0 |
 | 상태 | **2026-12-15 정식 출시 1.0.0 앱(Android·iOS)에는 로그인 플러그인(`CatTrisAuth`)이 없어 설정의 `계정` 묶음(제목·줄·버튼)을 통째로 숨긴다** — `mobile_platform.gd` `sign_in_providers()` 가 플러그인이 없으면 빈 목록(시험용 `--auth-buttons`), `settings_panel.gd` 가 계정 줄이 숨으면 묶음 제목도 숨김. 기록은 익명 계정으로 계속 서버에 남는다. 2026-12-04 서버 연결. **모바일 웹판 구글 로그인 켜짐**(구글 OAuth 앱이 '테스트 중'이라 등록한 테스트 사용자만). 애플·앱(Android·iOS) 로그인 플러그인은 아직 — 아래 6절 |
 | 코드 | `core/autoload/cloud.gd`(계정 연결 절) · `core/scripts/settings_panel.gd`(계정 줄) · `platform/platform_base.gd`·`mobile/mobile_platform.gd`(`sign_in_providers`·`native_sign_in`) · `mobile/ui/title_mobile.gd`(돌아왔을 때 설정 다시 열기) · `server/supabase/schema.sql`(`delete_my_account`) |
@@ -46,6 +46,7 @@
 - 이미 기록이 있는 계정으로 **바꿔 들어갈 때**는 `rev` 와 상관없이 서버 기록을 받는다(`pull_save(true)`) — 사용자가 `불러오기`로 고른 일이기 때문이다. 서버에 그 계정 기록이 아직 없으면 지금 기록을 올린다.
 - 기록을 받아 오면(`Cloud.save_pulled`) 모바일 타이틀은 화면을 새로 연다(예전엔 받아도 화면이 옛 값이었다).
 - 바꿔 들어가면 버려진 게스트 계정의 서버 행은 그대로 남는다(정리 안 함).
+- **기기 세이브 파일 안전 쓰기 (2026-12-17 코드리뷰)**: `GameState.write_save_text()` 가 `save.json.tmp` 에 다 쓰고 길이를 확인한 뒤에야 본 파일을 갈아 끼운다(`DirAccess.rename_absolute`). 갈아 끼우기 전 본 파일은 `save.json.bak` 으로 남는다. 읽을 때(`read_save_dict()`)는 본 파일이 없거나 JSON 이 아니면 `.bak` → `.tmp` 순서로 읽는다. 쓰는 도중 앱이 꺼지거나 저장 공간이 모자라 세이브가 깨져 처음 상태로 돌아가던 위험을 막는다. 클라우드에서 받은 세이브를 쓸 때(`Cloud._adopt_save`)도 같은 함수를 쓴다.
 
 ## 4. 계정 연결 흐름 (구현)
 

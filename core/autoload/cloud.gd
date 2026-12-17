@@ -328,11 +328,8 @@ func _adopt_save(data: Dictionary, rev: int) -> void:
 	if not GameState.save_enabled:
 		return
 	data["cloud_rev"] = rev
-	var f := FileAccess.open(GameState.SAVE_PATH, FileAccess.WRITE)
-	if f == null:
+	if not GameState.write_save_text(GameState.SAVE_PATH, JSON.stringify(data)):
 		return
-	f.store_string(JSON.stringify(data))
-	f = null
 	_suppress = true
 	GameState.load_game()
 	_suppress = false

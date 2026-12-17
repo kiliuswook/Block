@@ -162,6 +162,26 @@ func _ready() -> void:
 	fails += _chk(Cloud.account_of({"id": "x", "is_anonymous": true}).provider == "",
 			"게스트가 연결된 것으로 읽힘")
 
+	# --- 세이브 파일 안전 쓰기·백업 읽기 (2026-12-17 코드리뷰) — 시험 전용 파일만 쓴다 -----
+	var sp := "user://test_cloud_save_probe.json"
+	for x: String in [sp, sp + ".bak", sp + ".tmp"]:
+		DirAccess.remove_absolute(x)
+	fails += _chk(GameState.write_save_text(sp, JSON.stringify({"gold": 1})), "세이브 첫 쓰기 실패")
+	fails += _chk(GameState.write_save_text(sp, JSON.stringify({"gold": 2})), "세이브 두 번째 쓰기 실패")
+	fails += _chk(not FileAccess.file_exists(sp + ".tmp"), "임시 파일이 남음")
+	var r1: Variant = GameState.read_save_dict(sp)
+	fails += _chk(r1 is Dictionary and int(r1.gold) == 2, "새 세이브를 못 읽음: %s" % [r1])
+	var bk: Variant = JSON.parse_string(FileAccess.get_file_as_string(sp + ".bak"))
+	fails += _chk(bk is Dictionary and int(bk.gold) == 1, "백업이 바로 앞 세이브가 아님: %s" % [bk])
+	var broken := FileAccess.open(sp, FileAccess.WRITE)
+	broken.store_string("{\"gold\": 3, \"ca")  # 쓰다 끊긴 파일
+	broken.close()
+	var r2: Variant = GameState.read_save_dict(sp)
+	fails += _chk(r2 is Dictionary and int(r2.gold) == 1, "깨진 세이브에서 백업으로 못 돌아감: %s" % [r2])
+	for x: String in [sp, sp + ".bak", sp + ".tmp"]:
+		DirAccess.remove_absolute(x)
+	fails += _chk(GameState.read_save_dict(sp) == null, "없는 세이브를 읽었다고 함")
+
 	print("ALL TESTS PASSED" if fails == 0 else "FAILED: %d" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 

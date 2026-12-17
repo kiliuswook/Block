@@ -1987,11 +1987,55 @@ func save_game() -> void:
 	notify_wallet()  # 값을 직접 고치고 저장만 부르는 경로도 HUD가 따라오게
 	if not save_enabled:
 		return
-	var file := FileAccess.open(save_path(), FileAccess.WRITE)
-	if file:
-		file.store_string(JSON.stringify(save_dict()))
+	write_save_text(save_path(), JSON.stringify(save_dict()))
 	# 클라우드 백업은 몇 초 뒤 한 번만 올라간다 (Cloud가 디바운스한다).
 	Cloud.mark_dirty()
+
+
+## 세이브 파일을 안전하게 쓴다 (2026-12-17 코드리뷰): 임시 파일(<path>.tmp)에 다 쓰고 나서야
+## 본 파일을 갈아 끼운다 — 쓰는 도중 앱이 꺼지거나 저장 공간이 모자라도 본 파일이 반쯤 쓰인 채 남지 않는다.
+## 갈아 끼우기 전 본 파일은 <path>.bak 으로 남긴다(읽을 때 본 파일이 깨졌으면 이것을 읽는다, read_save_dict()).
+## 쓴 것이 성공했는가.
+static func write_save_text(path: String, text: String) -> bool:
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(text)
+	f.flush()
+	var bad := f.get_error() != OK
+	f.close()
+	if bad or FileAccess.get_file_as_string(tmp).length() != text.length():
+		DirAccess.remove_absolute(tmp)
+		return false
+	var bak := path + ".bak"
+	if FileAccess.file_exists(path):
+		if FileAccess.file_exists(bak):
+			DirAccess.remove_absolute(bak)
+		DirAccess.rename_absolute(path, bak)
+	if DirAccess.rename_absolute(tmp, path) != OK:
+		# 바꿔치기가 안 되는 파일 시스템이면 직접 쓴다(임시 파일은 다 쓴 사본으로 남는다)
+		var g := FileAccess.open(path, FileAccess.WRITE)
+		if g == null:
+			return false
+		g.store_string(text)
+		g.close()
+		DirAccess.remove_absolute(tmp)
+	return true
+
+
+## 세이브 한 벌을 읽는다 — 본 파일이 없거나 깨졌으면(JSON 이 아님) <path>.bak, 그다음 <path>.tmp 를 읽는다.
+## 셋 다 못 읽으면 null.
+static func read_save_dict(path: String) -> Variant:
+	for p: String in [path, path + ".bak", path + ".tmp"]:
+		if not FileAccess.file_exists(p):
+			continue
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
+		if data is Dictionary:
+			if p != path:
+				push_warning("save: %s 이 깨져 %s 에서 읽었다" % [path, p])
+			return data
+	return null
 
 
 ## 세이브 한 벌 — 파일에도 이대로 들어가고 클라우드에도 이대로 올라간다.
@@ -2073,13 +2117,10 @@ func save_dict() -> Dictionary:
 
 
 func load_game(path := save_path()) -> void:
-	if not FileAccess.file_exists(path):
+	var data: Variant = read_save_dict(path)  # 본 파일이 깨졌으면 백업(.bak)에서 (2026-12-17)
+	if data == null:
 		return
 	notify_wallet()  # 클라우드 복원 등으로 다시 읽으면 HUD도 새 값으로 (프레임 끝이라 다 읽은 뒤에 나간다)
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return
-	var data: Variant = JSON.parse_string(file.get_as_text())
 	if data is Dictionary:
 		score = int(data.get("score", 0))
 		best_height = int(data.get("best_height", 0))
