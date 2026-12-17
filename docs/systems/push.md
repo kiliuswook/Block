@@ -2,12 +2,12 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-16 3단계 (원더 "직접 해줘"·"캣트리스 프로젝트만 정책 풀기"·"역할 주고 진행": Firebase·APNs·서버 키·서버 함수·push.sql, 안드로이드 에뮬레이터 우편 푸시 수신 확인) · 2026-12-16 2단계 (원더 "둘 다 설치": 플러그인 두 개 설치, 안드로이드 빌드·에뮬레이터 알림 확인) · 2026-12-15 (원더 "모바일 푸쉬알림 시스템 추가 — 행동력이 다 찼을때, 우편이 왔을때(멀티 보상, 이벤트 보상 우편 등)" — 1단계: 플러그인 없이 들어갈 수 있는 코드·문구·서버 초안) |
+| 최종 수정일 | 2026-12-17 (랭킹 보상 알림은 밤(KST 21~8시)에 보류 → 09:00 발송 — 코드리뷰, 3.2절) · 2026-12-16 3단계 (원더 "직접 해줘"·"캣트리스 프로젝트만 정책 풀기"·"역할 주고 진행": Firebase·APNs·서버 키·서버 함수·push.sql, 안드로이드 에뮬레이터 우편 푸시 수신 확인) · 2026-12-16 2단계 (원더 "둘 다 설치": 플러그인 두 개 설치, 안드로이드 빌드·에뮬레이터 알림 확인) · 2026-12-15 (원더 "모바일 푸쉬알림 시스템 추가 — 행동력이 다 찼을때, 우편이 왔을때(멀티 보상, 이벤트 보상 우편 등)" — 1단계: 플러그인 없이 들어갈 수 있는 코드·문구·서버 초안) |
 | 게임 버전 | 1.0.0 |
 | 적용 | 모바일 **앱**(안드로이드·iOS)만. 모바일 웹 `m/`·PC용 구글 플레이 게임즈·스팀·PC 웹은 아무것도 하지 않는다 |
 | 상태 | **3단계 (2026-12-16)** — **안드로이드 앱: 행동력 알림 + 우편 푸시 동작**(에뮬레이터, 7절). 우편 푸시는 안드로이드만 켬(`cattris/push/remote_android=true`, `remote=false` 그대로). **iOS 는 아직 꺼 둠**(행동력 알림 플러그인을 켠 Codemagic 시험 빌드 `ios-push-test` 는 2026-12-16 성공 — 실기기 확인 전이라 프리셋은 아직 false, 우편 푸시는 `GoogleService-Info.plist`·Push capability 필요) — 6절 |
 | 코드 | `mobile/push/push_notify.gd`(알림 노드) · `mobile/mobile_platform.gd`(앱에서 노드를 붙임, `notify_supported()`) · `platform/platform_base.gd`·`platform.gd`(`notify_supported()`·`notify_set_enabled()`) · 설정 줄 `core/scripts/settings_panel.gd` `_build_notify_segments()` · 로비 훅 `mobile/ui/title_mobile.gd` `_push_on_lobby()` · 저장 `GameState.push_on`·`push_asked` · 토큰 올리기 `Cloud.push_register()` |
-| 서버 | `server/supabase/ops/push.sql`(표·함수·트리거, 2026-12-16 운영 cattris 실행) · `server/supabase/functions/push-mail/index.ts`(Edge Function, 2026-12-16 배포) · Firebase 프로젝트 `cattris-wonderwheel` · 발송 서비스 계정 `fcm-sender@cattris-wonderwheel.iam.gserviceaccount.com`(역할 Firebase Cloud Messaging Admin, 키는 Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 에만) |
+| 서버 | `server/supabase/ops/push.sql`(표·함수·트리거, 2026-12-16 운영 cattris 실행) · `ops/push_night.sql`(밤 보류, 2026-12-17) · `server/supabase/functions/push-mail/index.ts`(Edge Function, 2026-12-16 배포) · Firebase 프로젝트 `cattris-wonderwheel` · 발송 서비스 계정 `fcm-sender@cattris-wonderwheel.iam.gserviceaccount.com`(역할 Firebase Cloud Messaging Admin, 키는 Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 에만) |
 
 ⚠ = 원더가 정하지 않아 Claude 가 잡은 제안값.
 
@@ -41,14 +41,14 @@
 |---|---|---|
 | 운영 우편 — 개인(`admin_send_mail*`)·쿠폰 보상(`redeem_coupon`) | 그 계정의 켜진 기기 전부 | 첨부 있음: "우편이 도착했다냥!" / "우편함에 보상이 기다린다냥. 잊지 말고 받아 가라냥!" · 첨부 없음(공지): "우편이 도착했다냥!" / "새 소식이 우편함에 있다냥." |
 | 운영 우편 — 전체(`admin_broadcast_mail`) | 켜진 기기 전부 | 같음 |
-| 주간 랭킹 보상(`rewards` 행, 매주 cron 정산 — 혼자 판·대전·협동 = 멀티 보상) | 받을 계정들 | "주간 랭킹 보상이 왔다냥!" / "우편함에서 랭킹 보상을 받아 가라냥!" |
+| 주간 랭킹 보상(`rewards` 행, 2주마다 cron 정산 — 혼자 판·대전·협동 = 멀티 보상) | 받을 계정들(밤이면 아침 9시에, 아래 밤 시간 줄) | "주간 랭킹 보상이 왔다냥!" / "우편함에서 랭킹 보상을 받아 가라냥!" |
 | 새 주 트로피 조정(보낸 이 `트로피 등급`, 첨부 없음) | **보내지 않는다** ⚠ | 매주 많은 계정에 한꺼번에 가는 안내라서 |
 | 대전 냥이 주 끝 등급 카드(기기 안 우편 `t<주>`) | **보내지 않는다** | 서버를 거치지 않는 우편이고, 앱을 열어야 생긴다 |
 
 - 여러 통이 한꺼번에 와도 알림은 한 줄로 합친다(안드로이드 `tag: mail`, iOS `apns-collapse-id: mail`).
 - 서버 문구는 Edge Function 안 표(ko·en·ja·zh_CN·zh_TW, 나머지 언어는 영어). 앱 번역 키 `PUSH_MAIL_TITLE`·`PUSH_MAIL_BODY`(13개 언어)와 같은 글이다.
 - 전체 우편은 **보낸 시각에 켜진 토큰 전부**에 간다(우편함의 "보낸 뒤 가입한 계정은 못 받음" 규칙까지 따지지 않는다 — 그 사이 가입한 기기에는 알림만 오고 우편은 없을 수 있다).
-- **밤 시간**: 서버 푸시는 우편이 생기는 순간 보낸다. 주간 정산 cron·전체 우편은 운영자가 시각을 정하므로, 광고성 이벤트 우편은 낮(8~21시)에 보내기를 권한다.
+- **밤 시간 (2026-12-17 코드리뷰, `ops/push_night.sql`)**: **랭킹 보상 알림은 한국 시간 21시~8시에는 보내지 않는다** ⚠ — 정산 cron(월 00:05~ KST)이 넣은 보상 알림은 `push_pending` 에 받을 계정 목록만 적어 두고, 매일 **09:00 KST** cron `cattris-push-morning`(`push_send_pending()`)이 보낸다. 보낼 때 그 사이 보상을 이미 받은 계정은 뺀다(`rewards.claimed_at`), 3일 넘게 못 보낸 줄은 보내지 않고 닫는다(줄은 지우지 않고 `sent_at` 을 채운다). 밤 기준은 원더 브리프의 22~8시보다 넓게 앱 행동력 알림과 같은 21~8시(정보통신망법 제50조 야간)로 잡았다 — 바꾸려면 `push_quiet_now()` 한 곳. 운영 우편(개인·전체·쿠폰)은 운영자가 시각을 정하므로 그대로 바로 보낸다 — 광고성 이벤트 우편은 낮(8~21시)에 보내기를 권한다.
 
 ### 3.3 서버 (`ops/push.sql`, `functions/push-mail`)
 
