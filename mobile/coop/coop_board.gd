@@ -440,6 +440,24 @@ func hazard_kill(p: Player, why: String) -> void:
 	kill_why = ""
 
 
+## 판 시작 용암 멈춤 (2026-12-17 원더 "초인 멀티에서 첫 블록이 바닥에 닿을 때 용암이 바닥 코앞") —
+## 용암은 첫 블록이 바닥에 닿고 LAVA_HOLD_AFTER_LAND 초 뒤부터 오른다. 블록이 늦게 와도 LAVA_HOLD_MAX 초엔 오른다.
+## 온라인 판은 방장 판의 용암을 받으므로(coop_online RC.LAVA) 모두 같은 때 오른다. docs/systems/coop.md 용암 절.
+const LAVA_HOLD_AFTER_LAND := 3.0
+const LAVA_HOLD_MAX := 12.0
+var _first_land_t := -1.0  # 첫 블록이 닿은 판 시간 (-1 = 아직)
+
+
+func _lava_holding() -> bool:
+	if run_time < _first_land_t:  # 같은 판으로 새 판을 열었다
+		_first_land_t = -1.0
+	if _first_land_t < 0.0 and not grid.is_empty():
+		_first_land_t = run_time
+	if run_time >= LAVA_HOLD_MAX:
+		return false
+	return _first_land_t < 0.0 or run_time < _first_land_t + LAVA_HOLD_AFTER_LAND
+
+
 ## 용암·카메라·층수 — 혼자 판의 _update_endless 를 냥이 여럿으로.
 func _update_endless(delta: float) -> void:
 	if not playing or cam == null:
@@ -449,8 +467,9 @@ func _update_endless(delta: float) -> void:
 	_follow_cam(delta)
 	player = keep
 	lava_phase += delta
-	var rate := _lava_block_rate() if block_turn() else 1.0
-	lava_y -= _lava_speed() * rate * delta
+	if not _lava_holding():
+		var rate := _lava_block_rate() if block_turn() else 1.0
+		lava_y -= _lava_speed() * rate * delta
 	var lead := leader()
 	if lead != null:
 		lava_y = minf(lava_y, lead.position.y + LAVA_MAX_GAP)
