@@ -162,8 +162,9 @@ func _test_bm() -> void:
 	Bm._grant(Packages.sku_of(Packages.KIND_GEAR, 1))
 	_check(GameState.weapon_level_ready(gear) == 4 and int(GameState.weapon_copies[gear]) == Weapons.copies_max()
 			and GameState.gold == gold + int(Bm.PRODUCTS[Packages.sku_of(Packages.KIND_GEAR, 1)].gold)
-			and GameState.cans == cans_g + 5 and int(Bm.last_package.get("refund", 0)) == 5,
-			"bm grant: gear 145 + 11 -> max, 5 cards back as cans + gold bonus")
+			and GameState.cans == cans_g + 5 + int(Bm.PRODUCTS[Packages.sku_of(Packages.KIND_GEAR, 1)].cans)
+			and int(Bm.last_package.get("refund", 0)) == 5,
+			"bm grant: gear 145 + 11 -> max, 5 cards back as cans + pack cans + gold bonus")
 	var cans := GameState.cans
 	var gold_c := GameState.gold
 	Bm._grant(Packages.sku_of(Packages.KIND_CAT, 1))

@@ -18,10 +18,10 @@ P = [
  ("vip_first", 2450, "VIP 30일 첫 결제", "VIP 30일 첫 결제 50% 할인 (자동 결제 없음)"),
  ("pkg_cat_1", 1200, "냥이 패키지 1차", "이번 기간 패키지 냥이 카드 11장 + 캔 5개 + 골드 600 (1번째 구매)"),
  ("pkg_cat_2", 3300, "냥이 패키지 2차", "이번 기간 패키지 냥이 카드 40장 + 캔 15개 + 골드 1,400 (2번째 구매)"),
- ("pkg_cat_3", 5900, "냥이 패키지 3차", "이번 기간 패키지 냥이 카드 100장 + 캔 30개 + 골드 2,800 (3번째 구매)"),
- ("pkg_gear_1", 2500, "장비 패키지 1차", "이번 기간 패키지 장비 카드 11장 + 골드 1,000 (1번째 구매)"),
- ("pkg_gear_2", 4900, "장비 패키지 2차", "이번 기간 패키지 장비 카드 40장 + 골드 2,000 (2번째 구매)"),
- ("pkg_gear_3", 9900, "장비 패키지 3차", "이번 기간 패키지 장비 카드 100장 + 골드 4,000 (3번째 구매)"),
+ ("pkg_cat_3", 5900, "냥이 패키지 3차", "이번 기간 패키지 냥이 카드 100장 + 캔 30개 + 골드 2,000 (3번째 구매)"),
+ ("pkg_gear_1", 2500, "장비 패키지 1차", "이번 기간 패키지 장비 카드 11장 + 캔 10개 + 골드 1,000 (1번째 구매)"),
+ ("pkg_gear_2", 4900, "장비 패키지 2차", "이번 기간 패키지 장비 카드 40장 + 캔 20개 + 골드 2,000 (2번째 구매)"),
+ ("pkg_gear_3", 9900, "장비 패키지 3차", "이번 기간 패키지 장비 카드 100장 + 캔 40개 + 골드 4,000 (3번째 구매)"),
 ]
 # 영어 이름 (2026-12-15 글로벌 출시 — 한국어가 아닌 기기)
 EN = {
@@ -35,10 +35,10 @@ EN = {
  "vip_first": ("VIP 30 Days (First)", "VIP 30 days, 50% off your first purchase (no auto-renewal)"),
  "pkg_cat_1": ("Cat Pack 1", "11 cards of this period's pack cat + 5 cans + 600 gold (1st purchase)"),
  "pkg_cat_2": ("Cat Pack 2", "40 cards of this period's pack cat + 15 cans + 1,400 gold (2nd purchase)"),
- "pkg_cat_3": ("Cat Pack 3", "100 cards of this period's pack cat + 30 cans + 2,800 gold (3rd purchase)"),
- "pkg_gear_1": ("Gear Pack 1", "11 cards of this period's pack gear + 1,000 gold (1st purchase)"),
- "pkg_gear_2": ("Gear Pack 2", "40 cards of this period's pack gear + 2,000 gold (2nd purchase)"),
- "pkg_gear_3": ("Gear Pack 3", "100 cards of this period's pack gear + 4,000 gold (3rd purchase)"),
+ "pkg_cat_3": ("Cat Pack 3", "100 cards of this period's pack cat + 30 cans + 2,000 gold (3rd purchase)"),
+ "pkg_gear_1": ("Gear Pack 1", "11 cards of this period's pack gear + 10 cans + 1,000 gold (1st purchase)"),
+ "pkg_gear_2": ("Gear Pack 2", "40 cards of this period's pack gear + 20 cans + 2,000 gold (2nd purchase)"),
+ "pkg_gear_3": ("Gear Pack 3", "100 cards of this period's pack gear + 40 cans + 4,000 gold (3rd purchase)"),
 }
 B = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PKG}"
 acts = []

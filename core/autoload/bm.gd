@@ -51,14 +51,16 @@ const PRODUCTS := {
 	VIP_FIRST: {"name": "BM_VIP", "krw": 2450, "cans": 50},
 	# 기간 패키지 (docs/systems/package.md 2절) — 회차마다 카드 11·40·100장 + 덤, 대상마다 3번까지.
 	# 2026-12-15 원더 "냥이보다 장비가 더 비싸야지, 전체적으로 가격도 내려줘" → 계단식 (값·덤은 제안값).
-	# 냥이 패키지 골드 (2026-12-15 원더 "냥이 패키지에 골드 추가"): 3회 합 4,800 이 냥이 만렙 업그레이드 3,800
-	# (GameState.UPGRADE_GOLD)을 덮는다 — 장비(합 7,000 / 만렙 5,400)와 비슷한 비율. ⚠ 제안값.
+	# 냥이 패키지 골드 (2026-12-15 원더 "냥이 패키지에 골드 추가"): 3회 합 4,000 이 냥이 만렙 업그레이드 3,800
+	# (GameState.UPGRADE_GOLD)을 덮는다. ⚠ 제안값.
+	# 2026-12-18 캔 가격 점검(원더 "추천대로"): 냥이 3차 골드 2,800 → 2,000 (재화만으로 같은 값 캔 꾸러미 55캔을
+	# 넘지 않게), 장비 패키지에 캔 10·20·40 (1차가 캔 한 줌과 가성비가 거의 같았다). 표: docs/systems/bm.md 3.1절.
 	"pkg_cat_1": {"name": "BM_PKG_CAT", "krw": 1200, "cans": 5, "gold": 600},
 	"pkg_cat_2": {"name": "BM_PKG_CAT", "krw": 3300, "cans": 15, "gold": 1400},
-	"pkg_cat_3": {"name": "BM_PKG_CAT", "krw": 5900, "cans": 30, "gold": 2800},
-	"pkg_gear_1": {"name": "BM_PKG_GEAR", "krw": 2500, "cans": 0, "gold": 1000},
-	"pkg_gear_2": {"name": "BM_PKG_GEAR", "krw": 4900, "cans": 0, "gold": 2000},
-	"pkg_gear_3": {"name": "BM_PKG_GEAR", "krw": 9900, "cans": 0, "gold": 4000},
+	"pkg_cat_3": {"name": "BM_PKG_CAT", "krw": 5900, "cans": 30, "gold": 2000},
+	"pkg_gear_1": {"name": "BM_PKG_GEAR", "krw": 2500, "cans": 10, "gold": 1000},
+	"pkg_gear_2": {"name": "BM_PKG_GEAR", "krw": 4900, "cans": 20, "gold": 2000},
+	"pkg_gear_3": {"name": "BM_PKG_GEAR", "krw": 9900, "cans": 40, "gold": 4000},
 }
 const STARTER_DAYS := 7
 ## 스타터 팩의 라면 세트 — 히든 파츠 A 줄(a01~a03) 전부.
@@ -418,14 +420,16 @@ func claim_daily_can() -> int:
 ## 하루 기준은 다른 광고 상한과 같은 today() — 서버 시계 날짜, 앞으로만 감(2026-12-17). PC(보류)는 예전 매일 캔 그대로.
 const ATTEND_CANS := 1  # 날마다 출석 캔 (원더)
 const ATTEND_CYCLE := 7  # 연속 출석 한 바퀴 — 7일째에 덤, 다음 날은 1일째부터 (원더 7일 · 되풀이는 제안)
-const ATTEND_BONUS := {"cans": 10, "energy": 10}  # 7일째 덤 ⚠ 제안값
+const ATTEND_BONUS := {"cans": 5, "energy": 10}  # 7일째 덤 ⚠ 제안값 (2026-12-18 캔 10 → 5, 무료 캔 줄이기)
 ## 주사위 광고 자리 — 예전 상점 매일 캔과 같은 자리(`daily_can`, AdMob `rewarded_daily_can`)를 그대로 쓴다.
 ## 하루 상한 1(AD_CAPS). 모바일에는 매일 캔 버튼이 없어 겹치지 않는다.
 const ATTEND_DICE := DAILY_CAN
 ## 주사위 눈은 DICE_MIN 부터 (2026-12-15 원더 "보너스 통조림 3~10개로", 예전 1~10)
 const DICE_MIN := 3
-## 눈 3~10 의 무게(합 1000) — 낮은 눈이 잦다. 기댓값 5.285캔 ⚠ 제안값
-const DICE_WEIGHTS: Array[int] = [240, 200, 160, 130, 100, 80, 55, 35]
+## 눈 3~10 의 무게(합 1000) — 낮은 눈이 잦다. 기댓값 4.095캔 ⚠ 제안값
+## (2026-12-18 캔 가격 점검, 원더 "추천대로": 예전 [240, 200, 160, 130, 100, 80, 55, 35] 기댓값 5.285 는 광고 두 번이
+## 캔 한 줌(₩1,200)과 같아 무료 캔이 너무 많았다 — 범위 3~10 은 그대로 두고 무게만 낮은 눈 쪽으로)
+const DICE_WEIGHTS: Array[int] = [500, 230, 120, 60, 40, 25, 15, 10]
 var dice_force := 0  # 테스트용 — 0 이 아니면 이 눈이 나온다
 
 

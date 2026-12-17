@@ -41,7 +41,7 @@ const WEEK_LEN := 604800
 const _PLAN := preload("res://core/scripts/service_plan.gd")
 const WEEKLY_REWARDS := [500, 300, 200]  # rank 1..3 gold
 ## 통조림 캔 — 주간 랭킹 **100위까지** 차등 지급한다 (1위 10캔 ~ 100위 1캔).
-## 골드와 달리 캔은 이 자리 말고는 들어올 곳이 없다 (유니크 냥이·유니크 파츠 전용).
+## 캔은 이 밖에 결제(캔 팩·VIP·패키지)·출석·업적으로도 들어온다 (docs/systems/bm.md).
 ## 줄 하나 = {그 순위까지, 캔}. weekly_cans()가 위에서부터 훑는다.
 const WEEKLY_CANS := [
 	{"to": 1, "cans": 10}, {"to": 3, "cans": 8}, {"to": 5, "cans": 7},
