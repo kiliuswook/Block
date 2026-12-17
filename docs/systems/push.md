@@ -7,7 +7,7 @@
 | 적용 | 모바일 **앱**(안드로이드·iOS)만. 모바일 웹 `m/`·PC용 구글 플레이 게임즈·스팀·PC 웹은 아무것도 하지 않는다 |
 | 상태 | **3단계 (2026-12-16)** — **안드로이드 앱: 행동력 알림 + 우편 푸시 동작**(에뮬레이터, 7절). 우편 푸시는 안드로이드만 켬(`cattris/push/remote_android=true`, `remote=false` 그대로). **iOS 는 아직 꺼 둠**(행동력 알림 플러그인을 켠 Codemagic 시험 빌드 `ios-push-test` 는 2026-12-16 성공 — 실기기 확인 전이라 프리셋은 아직 false, 우편 푸시는 `GoogleService-Info.plist`·Push capability 필요) — 6절 |
 | 코드 | `mobile/push/push_notify.gd`(알림 노드) · `mobile/mobile_platform.gd`(앱에서 노드를 붙임, `notify_supported()`) · `platform/platform_base.gd`·`platform.gd`(`notify_supported()`·`notify_set_enabled()`) · 설정 줄 `core/scripts/settings_panel.gd` `_build_notify_segments()` · 로비 훅 `mobile/ui/title_mobile.gd` `_push_on_lobby()` · 저장 `GameState.push_on`·`push_asked` · 토큰 올리기 `Cloud.push_register()` |
-| 서버 | `server/supabase/ops/push.sql`(표·함수·트리거, 2026-12-16 운영 cattris 실행) · `ops/push_night.sql`(밤 보류, 2026-12-17) · `server/supabase/functions/push-mail/index.ts`(Edge Function, 2026-12-16 배포) · Firebase 프로젝트 `cattris-wonderwheel` · 발송 서비스 계정 `fcm-sender@cattris-wonderwheel.iam.gserviceaccount.com`(역할 Firebase Cloud Messaging Admin, 키는 Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 에만) |
+| 서버 | `server/supabase/ops/push.sql`(표·함수·트리거, 2026-12-16 운영 cattris 실행) · `ops/push_night.sql`(밤 보류, 2026-12-17 운영 cattris 실행·확인 — 00:05 KST 보류 판정 참, 09:00 거짓, cron `cattris-push-morning` `0 0 * * *`, 트리거 1개) · `server/supabase/functions/push-mail/index.ts`(Edge Function, 2026-12-16 배포) · Firebase 프로젝트 `cattris-wonderwheel` · 발송 서비스 계정 `fcm-sender@cattris-wonderwheel.iam.gserviceaccount.com`(역할 Firebase Cloud Messaging Admin, 키는 Supabase 시크릿 `FCM_SERVICE_ACCOUNT` 에만) |
 
 ⚠ = 원더가 정하지 않아 Claude 가 잡은 제안값.
 
