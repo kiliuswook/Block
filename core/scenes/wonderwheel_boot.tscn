@@ -1,8 +1,12 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/wonderwheel_splash/wonderwheel_splash.tscn" id="1_sp"]
+[ext_resource type="Script" path="res://core/scripts/wonderwheel_boot.gd" id="1_wb"]
 
-[node name="WonderWheelBoot" type="Node"]
-
-[node name="WonderWheelSplash" parent="." instance=ExtResource("1_sp")]
-next_scene = "res://core/scenes/boot.tscn"
+[node name="WonderWheelBoot" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_wb")
