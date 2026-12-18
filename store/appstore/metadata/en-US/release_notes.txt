@@ -1,0 +1,10 @@
+· New Survival results screen: medals, ranks, and trophy, card, gold and XP rewards at a glance
+· New gear: Paw Gust
+· Lava now pauses for a moment after the first block lands at the start of a Survival match
+· Your currency and energy stay visible at the top when a popup opens
+· Fixed text overflowing its box in several languages
+· The game now tells you when a new version is available
+· New start screen, adjusted attendance and package rewards, and stability improvements
+· Multiplayer trophies now change based on your opponents' trophies
+· Multiplayer gold rewards are now split between rank and floors climbed
+· Fixed sound not returning after watching an ad
