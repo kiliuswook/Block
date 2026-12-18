@@ -4,6 +4,11 @@
 (완성 렌더·회색 실루엣·파츠 레이어)과 목소리(shared/assets/audio/voice/<언어>/<냥이>/, docs/systems/voice.md)는 업로드하는 모바일 빌드(WebMobile·Mobile·PlayStore·iOS)에
 넣지 않는다. 냥이를 출시하면 LATER_CHARS 에서 지우고 이 스크립트를 다시 돌리면 그림이 돌아온다.
 
+냥이 목소리 (2026-12-18 원더 "냥이 목소리를 포함한 모든 음성작업은 빌드에 포함되지 않도록"):
+VOICE_IN_BUILD 가 False 면 목소리 음원 폴더 전체(shared/assets/audio/voice/*)를 모든 내보내기 설정
+(Web·WebMobile·Steam·Mobile·PlayStore·iOS)에서 뺀다. 게임 쪽 스위치는 core/autoload/voice.gd 의 ENABLED.
+다시 켤 때는 둘 다 True 로 바꾸고 이 스크립트를 돌린다(그때는 출시 전 냥이 목소리만 모바일 빌드에서 빠진다).
+
   python tools/build_excludes.py          # export_presets.cfg 를 고친다
   python tools/build_excludes.py --check  # 어긋나 있으면 1 로 끝난다 (빌드 전 점검)
 """
@@ -15,8 +20,11 @@ ROOT = Path(__file__).resolve().parent.parent
 PRESETS = ROOT / "export_presets.cfg"
 CUSTOM_CAT = ROOT / "core/scripts/custom_cat.gd"
 TARGETS = {"WebMobile", "Mobile", "PlayStore", "iOS"}
+ALL_PRESETS = TARGETS | {"Web", "Steam"}  # 목소리를 뺄 때는 모든 설정에서
 MARK = "shared/assets/cats/"
 VOICE_MARK = "shared/assets/audio/voice/"
+VOICE_IN_BUILD = False  # 2026-12-18 목소리 빌드 제외 — voice.gd ENABLED 와 같이 바꾼다
+VOICE_ALL = f"{VOICE_MARK}*"
 
 
 def later_chars() -> list[str]:
@@ -30,8 +38,9 @@ def later_chars() -> list[str]:
 def cat_patterns(chars: list[str]) -> list[str]:
     out = []
     for c in chars:
-        out += [f"{MARK}{c}_*", f"{MARK}gray/{c}_*", f"{MARK}parts/{c}/*", f"{MARK}stage/{c}/*",
-                f"{VOICE_MARK}*/{c}/*"]
+        out += [f"{MARK}{c}_*", f"{MARK}gray/{c}_*", f"{MARK}parts/{c}/*", f"{MARK}stage/{c}/*"]
+        if VOICE_IN_BUILD:
+            out.append(f"{VOICE_MARK}*/{c}/*")
     return out
 
 
@@ -45,10 +54,18 @@ def main() -> int:
     for i, line in enumerate(lines):
         if line.startswith("name="):
             name = line[5:].strip('"')
-        if line.startswith("exclude_filter=") and name in TARGETS:
+        voice_off = not VOICE_IN_BUILD and line.startswith("exclude_filter=") and name in ALL_PRESETS
+        if line.startswith("exclude_filter=") and (name in TARGETS or voice_off):
             items = [s.strip() for s in line[len("exclude_filter="):].strip('"').split(",") if s.strip()]
-            keep = [s for s in items if not s.startswith((MARK, VOICE_MARK))]
-            new = 'exclude_filter="' + ", ".join(keep + pats) + '"'
+            if name in TARGETS:
+                keep = [s for s in items if not s.startswith((MARK, VOICE_MARK))]
+                add = list(pats)
+            else:  # 모바일이 아닌 설정(Web·Steam)은 냥이 그림은 그대로 두고 목소리만 맞춘다
+                keep = [s for s in items if not s.startswith(VOICE_MARK)]
+                add = []
+            if voice_off:
+                add.append(VOICE_ALL)
+            new = 'exclude_filter="' + ", ".join(keep + add) + '"'
             if new != line:
                 changed.append(name)
                 lines[i] = new
@@ -56,7 +73,8 @@ def main() -> int:
         if changed:
             print("어긋남:", ", ".join(changed), "→ python tools/build_excludes.py 를 돌릴 것")
             return 1
-        print("OK: 출시 전 냥이", len(later_chars()), "종이 모바일 빌드에서 빠져 있다")
+        print("OK: 출시 전 냥이", len(later_chars()), "종이 모바일 빌드에서 빠져 있다"
+              + ("" if VOICE_IN_BUILD else " · 냥이 목소리 음원은 모든 빌드에서 빠져 있다"))
         return 0
     PRESETS.write_text("\n".join(lines), encoding="utf-8")
     print("고침:", ", ".join(changed) if changed else "없음", f"(냥이 {len(later_chars())}종)")

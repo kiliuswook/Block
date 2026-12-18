@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-15 (원더 "음성대화 잠시 막아줘" — 정식 출시에서 꺼 둠, 0절) · 2026-12-14 (원더 "인게임 플레이중 유저들끼리 음성대화 가능하도록 해줘" — 처음 만듦) |
+| 최종 수정일 | 2026-12-18 (원더 "모든 음성작업은 빌드에 포함되지 않도록": 남아 있던 마이크 설정까지 뺌 — iOS 마이크 문구 빈칸, `project.godot` `[audio]` 마이크 입력·Play and Record 세션 제거, 0절) · 2026-12-15 (원더 "음성대화 잠시 막아줘" — 정식 출시에서 꺼 둠, 0절) · 2026-12-14 (원더 "인게임 플레이중 유저들끼리 음성대화 가능하도록 해줘" — 처음 만듦) |
 | 게임 버전 | 1.0.0 |
 | 적용 | 모바일(세로) 냥이 서바이벌 온라인 판(`mobile/coop/`). 대전은 로비에서 빠져 있어 넣지 않았다. PC 보류 |
 | 상태 | 구현·시험 끝, 로컬 커밋(푸시·배포·스토어 빌드 전). ⚠ 표시는 원더가 아직 정하지 않은 제안값 |
@@ -13,9 +13,10 @@
 
 - 스위치: `GameState.VOICE_FEATURE := false` · 판정 `GameState.voice_feature()`(시험용으로 켜려면 실행 인자 `--voice-on`).
 - 꺼져 있으면: 서바이벌 온라인 판이 음성 노드를 만들지 않는다(`coop_online.gd` — 마이크 버튼·말하는 중 표시·음소거·받기 모두 없음, 음성 묶음 "vo" 를 보내지도 받지도 않는다). 설정의 `음성 채팅` 줄도 숨는다(`settings_panel.gd`).
-- 안드로이드 `RECORD_AUDIO` 권한을 뺐다(Mobile·PlayStore 프리셋 `permissions/record_audio=false`). iOS 마이크 사용 문구는 남아 있지만 마이크를 열지 않으므로 묻지 않는다.
+- 안드로이드 `RECORD_AUDIO` 권한을 뺐다(Mobile·PlayStore 프리셋 `permissions/record_audio=false`).
+- **2026-12-18 (원더 "모든 음성작업은 빌드에 포함되지 않도록")**: 남아 있던 마이크 설정도 뺐다 — iOS 프리셋 `privacy/microphone_usage_description=""`(Info.plist 마이크 문구 빈칸), `project.godot` 의 `[audio]` 묶음(`driver/enable_input=true` · `general/ios/session_category=2` Play and Record · `mix_with_others=true`)을 지워 엔진 기본값(마이크 입력 끔 · iOS 세션 Ambient)으로 돌렸다. ⚠ iOS 는 이제 기기 무음 스위치를 따르고, 소리가 수화부로 갈 일이 없다. `--voice-on` 시험은 시험음 길이라 그대로 통과한다(실제 마이크는 열리지 않는다). 확인 `res://tests/test_cat_voice.tscn`.
 - 스토어 신고: 데이터 보안(오디오 수집 없음)·등급(음성 대화 없음)·설명 글에서 음성 이야기를 뺐다.
-- **다시 켤 때**: 스위치를 `true` 로, 프리셋 권한을 `true` 로 되돌리고, 신고·차단(아래 5절)과 스토어 신고(데이터 보안 '오디오', 등급 '사용자 상호작용', 애플 연령 등급 messagingAndChat)를 함께 고친다.
+- **다시 켤 때**: 스위치를 `true` 로, 프리셋 권한을 `true` 로, iOS 마이크 문구와 `project.godot` `[audio]` 세 줄(4절 표)을 되돌리고, 신고·차단(아래 5절)과 스토어 신고(데이터 보안 '오디오', 등급 '사용자 상호작용', 애플 연령 등급 messagingAndChat)를 함께 고친다.
 
 ## 1. 동작
 

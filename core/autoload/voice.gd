@@ -4,10 +4,20 @@ extends Node
 ## 음원: res://shared/assets/audio/voice/<ko|en|ja|zh>/<charNN>/<줄>.ogg (인사는 hello_1~3).
 ## 목소리 언어는 설정에서 고르고(GameState.voice_lang), 자동이면 한국어 UI → ko, 일본어 → ja, 중국어(간체·번체) → zh, 그 밖 → en.
 ## 파일이 없는 냥이·줄은 조용히 넘어간다
-## (나만의 캐릭터 · 미출시 냥이 — 미출시 냥이 목소리는 tools/build_excludes.py 가 모바일 빌드에서 뺀다).
+## (나만의 캐릭터 · 음원이 빌드에 없을 때 — 2026-12-18 부터 목소리 음원 전체를 tools/build_excludes.py 가 모든 빌드에서 뺀다).
 ## 버스 "Voice" 는 Sfx 가 만들고 음량도 Sfx 가 맞춘다(Sfx.voice_volume — 안 만졌으면 켬).
 
 const ROOT := "res://shared/assets/audio/voice/"
+## 기능 스위치 (2026-12-18 원더 "냥이 목소리를 포함한 모든 음성작업은 빌드에 포함되지 않도록") —
+## 거짓이면 어떤 줄도 내지 않고(say·greet_lobby 는 "" 를 돌려준다) 설정·일시정지의 목소리 줄도 숨는다.
+## 음원(shared/assets/audio/voice/)은 모든 내보내기 설정에서 빠져 빌드에 없다 — 파일을 찾지도 않는다.
+## 다시 켤 때: 이 값을 true 로, export_presets.cfg 는 tools/build_excludes.py 의 VOICE_IN_BUILD 를 True 로 바꿔
+## 다시 생성한다 (docs/systems/voice.md 0절). 시험용으로만 켜려면 실행 인자 `--cat-voice-on`.
+const ENABLED := false
+
+
+static func enabled() -> bool:
+	return ENABLED or OS.get_cmdline_user_args().has("--cat-voice-on")
 
 
 const LANGS := ["ko", "en", "ja", "zh"]
@@ -65,7 +75,7 @@ func _ready() -> void:
 	_player.finished.connect(_on_finished)
 	add_child(_player)
 	var bgm := AudioServer.get_bus_index("BGM")
-	if bgm >= 0:
+	if bgm >= 0 and enabled():  # 목소리를 끈 빌드는 배경음악에 낮추기 효과를 달지 않는다
 		_duck = AudioEffectAmplify.new()
 		_duck.volume_db = 0.0
 		AudioServer.add_bus_effect(bgm, _duck)
@@ -73,7 +83,7 @@ func _ready() -> void:
 
 ## 냥이 id → 목소리 폴더 이름(charNN). 목소리가 없으면 "".
 func char_of(cat_id: String) -> String:
-	if cat_id == "" or GameState.is_custom_cat(cat_id):
+	if not enabled() or cat_id == "" or GameState.is_custom_cat(cat_id):
 		return ""
 	var ch := str(GameState.get_cat(cat_id).get("char", ""))
 	if ch == "" or not ResourceLoader.exists(dir() + ch + "/hello_1.ogg"):
@@ -92,7 +102,7 @@ func is_speaking() -> bool:
 ## 냥이 한 줄. idx 0 = 무작위(인사는 방금 낸 줄을 빼고). in_match 면 판 안 간격(MATCH_GAP)을 지킨다.
 ## 낸 줄의 경로(못 내면 "")를 돌려준다.
 func say(cat_id: String, kind: String, idx := 0, in_match := false) -> String:
-	if Sfx.live_mute or not GameState.voice_on or Sfx.voice_volume() <= 0.001 or not LINES.has(kind):
+	if not enabled() or Sfx.live_mute or not GameState.voice_on or Sfx.voice_volume() <= 0.001 or not LINES.has(kind):
 		return ""  # 리플레이를 보는 중 · 설정에서 목소리 끔 · 음량 0
 	var ch := char_of(cat_id)
 	if ch == "":
@@ -119,7 +129,7 @@ func say(cat_id: String, kind: String, idx := 0, in_match := false) -> String:
 
 ## 로비에 처음 들어올 때 대표 냥이 인사 — 앱을 켤 때 한 번. 그날 첫 인사는 인사1.
 func greet_lobby() -> String:
-	if _greeted:
+	if _greeted or not enabled():
 		return ""
 	_greeted = true
 	var cfg := ConfigFile.new()

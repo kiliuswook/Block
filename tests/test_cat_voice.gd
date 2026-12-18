@@ -1,7 +1,10 @@
 extends Node
 ## 냥이 목소리(autoload Voice) 헤드리스 테스트. docs/systems/voice.md
-## Run: godot --headless --path . res://tests/test_cat_voice.tscn
+## Run: godot --headless --path . res://tests/test_cat_voice.tscn            (기능 꺼짐 — 지금 기본)
+##      godot --headless --path . res://tests/test_cat_voice.tscn -- --cat-voice-on   (기능 켜고 아래 전부)
 ##
+##  · 2026-12-18 원더: 목소리 기능 끔(Voice.ENABLED=false) · 음원은 모든 빌드에서 뺀다. 꺼져 있으면
+##    어떤 줄도 내지 않고, 모든 내보내기 설정이 shared/assets/audio/voice/* 를 빼며, 마이크 설정이 없는지 본다.
 ##  · 냥이 50종 × 한국어·영어·일본어·중국어, 줄 12개가 다 있고, 한 줄은 6초(판 안 줄 출발·쓰러짐은 4초)를 넘지 않는다.
 ##  · 출시 전 냥이(LATER_CHARS)는 목소리 폴더가 없거나, 있어도 모바일 빌드 필터가 뺀다.
 ##  · 기본 음량: 안 만졌으면 모든 UI 에서 켜짐. 목소리 언어 자동 = 한국어·일본어·중국어(간체·번체) UI 는 그 말,
@@ -17,6 +20,11 @@ var failures := 0
 
 
 func _ready() -> void:
+	_check_build_settings()
+	if not Voice.enabled():
+		_check_switched_off()
+		_finish()
+		return
 	var keep_locale := TranslationServer.get_locale()
 	var keep_vol := GameState.vol_voice
 	var keep_on := GameState.voice_on
@@ -46,7 +54,8 @@ func _ready() -> void:
 							cap = 2.5  # 장비 기합은 짧게 (대부분 1.4초 안)
 						_check(st.get_length() <= cap, "길이 %s %.1fs" % [p, st.get_length()])
 			if ch in CustomCat.LATER_CHARS:
-				_check(presets.contains("shared/assets/audio/voice/*/" + ch + "/*"), "출시 전 냥이 목소리 빌드 제외: " + ch)
+				_check(presets.contains("shared/assets/audio/voice/*/" + ch + "/*") or presets.contains("shared/assets/audio/voice/*\""),
+						"출시 전 냥이 목소리 빌드 제외: " + ch)
 		_check(voiced == 50, "%s 목소리 냥이 수 %d (50)" % [lg, voiced])
 	_check(not Voice.has_voice("mycat"), "나만의 캐릭터는 목소리 없음")
 	# 2. 기본 음량·언어 — 안 만졌으면 모든 UI 에서 켬, 자동 언어: ko·ja·zh 는 그 말, 그 밖은 en
@@ -175,6 +184,10 @@ func _ready() -> void:
 	GameState.selected_cat = keep_cat
 	TranslationServer.set_locale(keep_locale)
 	Sfx.apply_volumes()
+	_finish()
+
+
+func _finish() -> void:
 	if failures == 0:
 		print("ALL TESTS PASSED")
 	else:
@@ -186,3 +199,46 @@ func _check(ok: bool, what: String) -> void:
 	if not ok:
 		failures += 1
 		print("FAIL: " + what)
+
+
+## 빌드 설정 (2026-12-18) — 목소리를 끈 동안 모든 내보내기 설정이 음원을 빼고, 마이크 설정이 남지 않는다.
+func _check_build_settings() -> void:
+	var cfg := ConfigFile.new()
+	_check(cfg.load("res://export_presets.cfg") == OK, "export_presets.cfg 읽기")
+	var n := 0
+	for sec in cfg.get_sections():
+		if not sec.begins_with("preset.") or sec.ends_with(".options"):
+			continue
+		n += 1
+		var name := str(cfg.get_value(sec, "name", ""))
+		var ex := str(cfg.get_value(sec, "exclude_filter", ""))
+		var parts := Array(ex.split(",")).map(func(t: String) -> String: return t.strip_edges())
+		if not Voice.ENABLED:
+			_check("shared/assets/audio/voice/*" in parts, "목소리 음원 빌드 제외: " + name)
+		var opt := sec + ".options"
+		if cfg.has_section_key(opt, "permissions/record_audio"):
+			_check(cfg.get_value(opt, "permissions/record_audio") == false, "안드로이드 마이크 권한 없음: " + name)
+		if cfg.has_section_key(opt, "privacy/microphone_usage_description"):
+			_check(str(cfg.get_value(opt, "privacy/microphone_usage_description")) == "", "iOS 마이크 문구 없음: " + name)
+	_check(n == 6, "내보내기 설정 6개 (%d)" % n)
+	if not GameState.voice_feature():
+		_check(not ProjectSettings.get_setting("audio/driver/enable_input", false), "음성 대화 꺼짐 = 마이크 입력 끔")
+
+
+## 기능 꺼짐 — 어떤 줄도 내지 않고 오류 없이 넘어간다.
+func _check_switched_off() -> void:
+	var keep_on := GameState.voice_on
+	var keep_vol := GameState.vol_voice
+	GameState.voice_on = true
+	GameState.vol_voice = 1.0
+	Voice.reset_for_test()
+	for kind: String in Voice.LINES:
+		_check(Voice.say("cream", kind) == "", "꺼짐: " + kind + " 줄을 내지 않는다")
+		_check(Voice.say("cream", kind, 0, true) == "", "꺼짐: 판 안 " + kind + " 줄을 내지 않는다")
+	_check(Voice.greet_lobby() == "", "꺼짐: 로비 인사 없음")
+	_check(not Voice.has_voice("cream") and not Voice.is_speaking(), "꺼짐: 목소리 없음 · 말하지 않음")
+	_check(Voice.history.is_empty(), "꺼짐: 낸 줄 기록 없음")
+	_check(Voice._duck == null, "꺼짐: 배경음악 낮추기 효과를 달지 않는다")
+	GameState.voice_on = keep_on
+	GameState.vol_voice = keep_vol
+	Voice.reset_for_test()

@@ -244,8 +244,14 @@ func _build_main_page() -> Control:
 	var cw := minf(CARD_W, vw - 80.0)
 	var inner := cw - CARD_PAD * 2.0
 	page.size = Vector2(cw, 0.0)
-	_fit_label_column(inner, ["SET_LANGUAGE", "SET_VOL_MASTER", "SET_VOL_BGM", "SET_VOL_SFX", "SET_VOL_VOICE",
-			"SET_VOICE_VOL", "SET_VOICE_LANG", "SET_VIBRATION", "SET_VOICE_CHAT", "SET_NOTIFY", _touch_label_key(), "SET_ACCOUNT"])
+	var label_keys := ["SET_LANGUAGE", "SET_VOL_MASTER", "SET_VOL_BGM", "SET_VOL_SFX", "SET_VOL_VOICE",
+			"SET_VOICE_VOL", "SET_VOICE_LANG", "SET_VIBRATION", "SET_VOICE_CHAT", "SET_NOTIFY", _touch_label_key(), "SET_ACCOUNT"]
+	if not Voice.enabled():  # 2026-12-18 냥이 목소리 끔 — 숨는 줄의 라벨이 라벨 칸 폭을 넓히지 않게
+		for k in ["SET_VOL_VOICE", "SET_VOICE_VOL", "SET_VOICE_LANG"]:
+			label_keys.erase(k)
+	if not GameState.voice_feature():
+		label_keys.erase("SET_VOICE_CHAT")
+	_fit_label_column(inner, label_keys)
 	var ctrl_w := inner - _ctrl_x
 	_res_row = _build_dropdown(page, "SET_RESOLUTION", ctrl_w,
 			func() -> void: _open_res_list())
@@ -268,6 +274,9 @@ func _build_main_page() -> Control:
 			_voice_lang_row = _build_dropdown(page, "SET_VOICE_LANG", ctrl_w, func() -> void: _open_voice_lang_list())
 			_voice_lang_label = _voice_lang_row.get_meta("value")
 			vol_nodes.append(_voice_lang_row)
+			if not Voice.enabled():  # 2026-12-18 원더: 목소리 빌드 제외 — 세 줄을 숨기면 _layout_main 이 간격 없이 당긴다
+				for n: Control in [_cat_voice_row, _voice_vol_row, _voice_lang_row]:
+					n.visible = false
 			continue
 		vol_nodes.append(_build_slider(page, str(r[0]), str(r[1]), ctrl_w))
 	var vib := _build_dropdown(page, "SET_VIBRATION", ctrl_w,
@@ -913,7 +922,10 @@ func _build_pause_card() -> void:
 	var cw := minf(CARD_W, vw - 80.0)
 	_pause_card.size = Vector2(cw, 0.0)
 	var inner := cw - CARD_PAD * 2.0
-	_fit_label_column(inner, ["SET_VOL_BGM", "SET_VOL_SFX", "SET_VOL_VOICE", "SET_VIBRATION", _touch_label_key()])
+	var label_keys := ["SET_VOL_BGM", "SET_VOL_SFX", "SET_VOL_VOICE", "SET_VIBRATION", _touch_label_key()]
+	if not Voice.enabled():
+		label_keys.erase("SET_VOL_VOICE")
+	_fit_label_column(inner, label_keys)
 	var ctrl_w := inner - _ctrl_x
 	var y := CARD_PAD
 	var t := Label.new()
@@ -927,7 +939,11 @@ func _build_pause_card() -> void:
 	var rows: Array[Control] = []
 	rows.append(_build_slider(_pause_card, "SET_VOL_BGM", "bgm", ctrl_w, false))
 	rows.append(_build_slider(_pause_card, "SET_VOL_SFX", "sfx", ctrl_w, false))
-	rows.append(_build_slider(_pause_card, "SET_VOL_VOICE", "voice", ctrl_w, false))
+	var voice_row := _build_slider(_pause_card, "SET_VOL_VOICE", "voice", ctrl_w, false)
+	if Voice.enabled():
+		rows.append(voice_row)
+	else:  # 2026-12-18 냥이 목소리 끔 — 줄을 숨기고 자리를 남기지 않는다
+		voice_row.visible = false
 	var vib := _build_dropdown(_pause_card, "SET_VIBRATION", ctrl_w,
 			func() -> void: _open_vib_list(_p_vib), false)
 	_p_vib = vib.get_meta("value")
