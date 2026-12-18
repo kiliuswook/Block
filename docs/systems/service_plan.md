@@ -5,7 +5,7 @@
 | 최종 수정일 | 2026-12-17 (schema.sql 에 2주 단위 SQL 붙임 — 코드리뷰) · 2026-12-14 2차 (원더 "월요일부터 바뀐걸로 치고 적용" — 시작을 12/21에서 12/14로 당김) · 2026-12-14 (처음 만듦) |
 | 코드 | `core/scripts/service_plan.gd` (표·기간 계산) · `GameState.package_item / battle_cat_at / gacha_week_cats_at / is_*_cat` · `Ranks.week_id()` |
 | 서버 | `server/supabase/ops/biweekly.sql` (운영 적용 2026-12-14). `schema.sql` 맨 끝에도 같은 내용(2026-12-17 코드리뷰 — 빠져 있어 새로 깔면 매주 cron·1주 week_id 로 돌았다) |
-| 운영툴 | 서비스 탭 — 방향·파이프라인 표·기간 상세·신규 냥이 계획 (`tools/admin_web/index.html` `SVC`) |
+| 운영툴 | 서비스 탭 — 방향·파이프라인 표·기간 상세·신규 냥이 계획 (허브 `tools/ops_hub/public/games/cattris/game.js` `SVC`, 통합 운영툴) |
 
 ## 0. 원더 결정 (2026-12-14)
 

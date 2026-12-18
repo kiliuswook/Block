@@ -2,14 +2,16 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-14 (처음 만듦 — 원더 "백오피스 목적의 운영툴 제작 · 웹기반 · contact@wonderwheel.co.kr 인증해야 접속 · 유저 관리, 쿠폰 관리, 각종 지표") |
+| 최종 수정일 | 2026-12-18 원더휠 통합 운영툴로 옮김 (1절). 처음 2026-12-14 (처음 만듦 — 원더 "백오피스 목적의 운영툴 제작 · 웹기반 · contact@wonderwheel.co.kr 인증해야 접속 · 유저 관리, 쿠폰 관리, 각종 지표") |
 | 게임 버전 | 0.1.0 |
 | 상태 | 1차 구현. 주소·인증 방식은 아래 값으로 정함(주소는 원더 선택, 나머지는 작업자 제안값) |
 
 ## 1. 어디에 있나
 
-- 주소: `https://kiliuswook.github.io/Block/admin/` (원더 선택 2026-12-14 — 게임 웹과 같은 gh-pages, 무료)
-- 원본: `tools/admin_web/index.html` 한 파일(바닐라 JS, 외부 라이브러리 없음). gh-pages 의 `admin/index.html` 로 복사해 올린다.
+- **2026-12-18 원더휠 통합 운영툴로 옮김**(원더 "운영툴을 하나의 웹으로 합치기"): 주소 **`https://wonderwheel-ops.web.app/?game=cattris`**. 위에서 게임(캣트리스 · 냠냠미로)을 고른다.
+  예전 주소 `https://kiliuswook.github.io/Block/admin/` 은 넘겨주기 페이지만 남겼다(gh-pages `admin/index.html`, `admin/img/` 지움).
+- 원본: 허브 `E:\WonderWheel\tools\ops_hub\public\games\cattris\game.js`(화면, 예전 `tools/admin_web/index.html` 의 코드를 그대로 옮김)와 `games/cattris/img/`. 구조 · 배포는 허브 `tools/ops_hub/README.md`. 이 저장소의 `tools/admin_web/` 은 지웠다.
+- 배포: 허브 `tools/ops_hub` 에서 `firebase deploy --only hosting --project nyamnyam-maze --account contact@wonderwheel.co.kr` (Firebase Hosting 사이트 `wonderwheel-ops`).
 - 서버: `server/supabase/ops/admin_tool.sql` (운영 Supabase `cattris` 에 SQL Editor 로 실행, 여러 번 돌려도 된다. `mail.sql`·`coupon.sql` 뒤).
 
 ## 2. 잠금 (왜 공개 주소여도 되나)
@@ -19,7 +21,7 @@
 - 모든 운영 함수 `adm_*` 가 맨 앞에서 `adm_guard()` 로 확인한다: 로그인한 계정에 **구글 신원**(`auth.identities` provider=google)이 있고, 그 구글 이메일이 `admin_emails` 표에 있고, 토큰 이메일도 같아야 한다. 아니면 `not admin` 오류. 이메일·비밀번호 가입으로 같은 주소를 흉내 내도 구글 신원이 없어 막힌다.
 - 운영자 추가: SQL Editor 에서 `insert into public.admin_emails (email, memo) values ('주소', '이름');` (지금은 contact@wonderwheel.co.kr 하나).
 - 구글 OAuth 앱이 아직 '테스트 중'이라 테스트 사용자만 로그인된다(운영자 추가 시 구글 클라우드 테스트 사용자에도 넣어야 함).
-- Supabase **Authentication → URL Configuration → Redirect URLs** 에 운영툴 주소가 있어야 로그인 뒤 돌아온다(없으면 게임 웹으로 간다).
+- Supabase **Authentication → URL Configuration → Redirect URLs** 에 운영툴 주소가 있어야 로그인 뒤 돌아온다(없으면 게임 웹으로 간다). 2026-12-18 `https://wonderwheel-ops.web.app/**` 를 넣었다(로그인 뒤 `?game=cattris` 로 돌아옴).
 - 이 툴로 한 모든 쓰기는 `admin_log` 에 남는다(운영 기록 탭).
 
 ## 3. 화면
@@ -69,8 +71,8 @@
 
 - 운영툴 `서비스` 탭. 서버 기록이 아니라 **게임 코드와 같은 계산**으로 주차별 차례를 보여 준다(앞뒤 주로 넘겨 볼 수 있음): 상점 주간 패키지(이번 주·다음 주·다다음 주, 냥이·장비, 값·덤·카드 11→40→100), 캐릭터 뽑기 냥이(이번 주·다음 주 8마리, "이번 주까지"·"새로 들어옴" 표시), 서바이벌 보상 냥이(이번 주 + 다음 두 주)와 판 순위 카드·주 끝 등급 카드·주간 순위 보상 표, 그리고 **주가 바뀔 때 트로피 한 등급 내리기 표**(2026-12-14, 등급별 새 주 트로피 — `SVC.WEEK_DROP_TO`, [battle.md](battle.md) 4.2절).
 - 뽑기 차례는 Godot `RandomNumberGenerator`(PCG32, 씨앗 `PICKUP_SEED`)를 자바스크립트로 그대로 옮겼다. 2026-12-14 Godot 4.6.3 에서 섞은 결과와 같음을 확인.
-- **게임 쪽 표를 바꾸면 `tools/admin_web/index.html` 의 `SVC` 값도 같이 고친다**: packages.gd(CATS·GEARS·ANCHOR_WEEK·CARDS), package.md 값·덤, GameState(design_cats 순서·BATTLE_CATS·BATTLE_ANCHOR_WEEK·PICKUP_SEED·GACHA_WEEK_SIZE/STEP), battle_reward.gd(PLACE_CARDS·WEEK_CAP·TIER_CARDS·RANK_PRIZES), battle_rules.gd TIERS·week_drop().
-- 그림은 `tools/admin_web/img/`(게임 그림을 webp 로 줄인 것: 냥이 t0·t3, 장비 1·4단계, 등급, 캔). gh-pages 에 올릴 때 admin/img/ 도 함께 올린다.
+- **게임 쪽 표를 바꾸면 허브 `tools/ops_hub/public/games/cattris/game.js` 의 `SVC` 값도 같이 고치고 통합 운영툴을 다시 배포한다**: packages.gd(CATS·GEARS·ANCHOR_WEEK·CARDS), package.md 값·덤, GameState(design_cats 순서·BATTLE_CATS·BATTLE_ANCHOR_WEEK·PICKUP_SEED·GACHA_WEEK_SIZE/STEP), battle_reward.gd(PLACE_CARDS·WEEK_CAP·TIER_CARDS·RANK_PRIZES), battle_rules.gd TIERS·week_drop().
+- 그림은 허브 `tools/ops_hub/public/games/cattris/img/`(게임 그림을 webp 로 줄인 것: 냥이 t0·t3, 장비 1·4단계, 등급, 캔).
 
 - 2026-12-14 원더 "캐릭터 서비스 계획"(2주 단위 로테이션·신규 냥이 파이프라인)으로 서비스 탭을 고쳤다: 서비스 방향 · 신규 냥이 파이프라인 표(지금부터 10기간: ① 패키지 ② 멀티 보상 ③ 뽑기 합류 · 그룹 크기 · 장비 패키지) · 기간 상세(앞뒤 넘김) · 신규 냥이 26종 계획(기간 날짜·지금 처지·앱 그림 포함 여부, 패키지 4주 전인데 빌드에 없으면 빨간 표시) · 멀티 보상 규칙. 계산은 [service_plan.md](service_plan.md) 와 같다.
 - 같은 날 원더 "월요일부터 바뀐걸로 치고 적용": 2주 단위 시작을 12/14(주 2971)로 당겼다. 첫 기간은 그 주 구성 그대로, 신규 냥이 흐름은 12/28부터.

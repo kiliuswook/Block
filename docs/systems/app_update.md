@@ -42,7 +42,7 @@
 
 ## 4. 바꾸는 법
 
-- 운영툴 `앱 버전` 탭(`tools/admin_web/index.html` → `https://kiliuswook.github.io/Block/admin/`, 다음 운영툴 배포 때 올라간다): 플랫폼마다 최신·최소·스토어 주소·메모, 최소를 넣으면 저장 전에 확인창.
+- 운영툴 `앱 버전` 탭(통합 운영툴 `https://wonderwheel-ops.web.app/?game=cattris`, 코드 허브 `tools/ops_hub/public/games/cattris/game.js`): 플랫폼마다 최신·최소·스토어 주소·메모, 최소를 넣으면 저장 전에 확인창.
 - 또는 SQL Editor: `update public.app_version set latest_version = '1.0.2', updated_at = now() where platform = 'android';`
 
 ## 5. 코드
