@@ -1,7 +1,8 @@
 extends Node
 ## 냥이 목소리 (autoload `Voice`) — 내 냥이가 나에게 말을 거는 순간에만 짧게 낸다. docs/systems/voice.md
 ##
-## 음원: res://shared/assets/audio/voice/<ko|en>/<charNN>/<줄>.ogg (인사는 hello_1~3). 한국어 UI 는 ko, 그 밖의 모든 UI 는 en.
+## 음원: res://shared/assets/audio/voice/<ko|en|ja|zh>/<charNN>/<줄>.ogg (인사는 hello_1~3).
+## 목소리 언어는 설정에서 고르고(GameState.voice_lang), 자동이면 한국어 UI → ko, 일본어 → ja, 중국어(간체·번체) → zh, 그 밖 → en.
 ## 파일이 없는 냥이·줄은 조용히 넘어간다
 ## (나만의 캐릭터 · 미출시 냥이 — 미출시 냥이 목소리는 tools/build_excludes.py 가 모바일 빌드에서 뺀다).
 ## 버스 "Voice" 는 Sfx 가 만들고 음량도 Sfx 가 맞춘다(Sfx.voice_volume — 안 만졌으면 켬).
@@ -9,12 +10,29 @@ extends Node
 const ROOT := "res://shared/assets/audio/voice/"
 
 
-## 목소리 언어 — 한국어 UI 면 "ko", 그 밖의 모든 UI 는 "en" (voice.md 2절).
-static func lang() -> String:
-	return "ko" if TranslationServer.get_locale().begins_with("ko") else "en"
+const LANGS := ["ko", "en", "ja", "zh"]
 
 
-static func dir() -> String:
+## 목소리 언어 (voice.md 2절) — 설정에서 고른 언어, 자동("")이면 화면 언어를 따른다.
+func lang() -> String:
+	if GameState.voice_lang in LANGS:
+		return GameState.voice_lang
+	return auto_lang()
+
+
+## 자동일 때의 목소리 언어 — 한국어 · 일본어 · 중국어(간체·번체) UI 는 그 말로, 그 밖의 모든 UI 는 영어.
+static func auto_lang() -> String:
+	var loc := TranslationServer.get_locale()
+	if loc.begins_with("ko"):
+		return "ko"
+	if loc.begins_with("ja"):
+		return "ja"
+	if loc.begins_with("zh"):
+		return "zh"
+	return "en"
+
+
+func dir() -> String:
 	return ROOT + lang() + "/"
 ## 줄 종류 → 파일 수
 const LINES := {"hello": 3, "get": 1, "pick": 1, "up": 1, "go": 1, "down": 1, "win": 1, "lose": 1, "skill": 2}
@@ -74,8 +92,8 @@ func is_speaking() -> bool:
 ## 냥이 한 줄. idx 0 = 무작위(인사는 방금 낸 줄을 빼고). in_match 면 판 안 간격(MATCH_GAP)을 지킨다.
 ## 낸 줄의 경로(못 내면 "")를 돌려준다.
 func say(cat_id: String, kind: String, idx := 0, in_match := false) -> String:
-	if Sfx.live_mute or Sfx.voice_volume() <= 0.001 or not LINES.has(kind):
-		return ""  # 리플레이를 보는 중 · 목소리 끔
+	if Sfx.live_mute or not GameState.voice_on or Sfx.voice_volume() <= 0.001 or not LINES.has(kind):
+		return ""  # 리플레이를 보는 중 · 설정에서 목소리 끔 · 음량 0
 	var ch := char_of(cat_id)
 	if ch == "":
 		return ""

@@ -245,7 +245,7 @@ func _build_main_page() -> Control:
 	var inner := cw - CARD_PAD * 2.0
 	page.size = Vector2(cw, 0.0)
 	_fit_label_column(inner, ["SET_LANGUAGE", "SET_VOL_MASTER", "SET_VOL_BGM", "SET_VOL_SFX", "SET_VOL_VOICE",
-			"SET_VIBRATION", "SET_VOICE_CHAT", "SET_NOTIFY", _touch_label_key(), "SET_ACCOUNT"])
+			"SET_VOICE_VOL", "SET_VOICE_LANG", "SET_VIBRATION", "SET_VOICE_CHAT", "SET_NOTIFY", _touch_label_key(), "SET_ACCOUNT"])
 	var ctrl_w := inner - _ctrl_x
 	_res_row = _build_dropdown(page, "SET_RESOLUTION", ctrl_w,
 			func() -> void: _open_res_list())
@@ -255,6 +255,20 @@ func _build_main_page() -> Control:
 	_lang_label = _lang_row.get_meta("value")
 	var vol_nodes: Array = []
 	for r: Array in VOL_ROWS:
+		if r[1] == "voice":
+			# 냥이 목소리 (2026-12-18): [켜기|끄기] 줄 → 목소리 음량 → 목소리 언어 (docs/systems/voice.md 2절)
+			_cat_voice_row = _build_dropdown(page, "SET_VOL_VOICE", ctrl_w, func() -> void:
+				_set_cat_voice(not GameState.voice_on))
+			_cat_voice_label = _cat_voice_row.get_meta("value")
+			if _tall():
+				_build_cat_voice_segments(_cat_voice_row, ctrl_w)
+			vol_nodes.append(_cat_voice_row)
+			_voice_vol_row = _build_slider(page, "SET_VOICE_VOL", "voice", ctrl_w)
+			vol_nodes.append(_voice_vol_row)
+			_voice_lang_row = _build_dropdown(page, "SET_VOICE_LANG", ctrl_w, func() -> void: _open_voice_lang_list())
+			_voice_lang_label = _voice_lang_row.get_meta("value")
+			vol_nodes.append(_voice_lang_row)
+			continue
 		vol_nodes.append(_build_slider(page, str(r[0]), str(r[1]), ctrl_w))
 	var vib := _build_dropdown(page, "SET_VIBRATION", ctrl_w,
 			func() -> void: _open_vib_list())
@@ -477,7 +491,88 @@ func _build_notify_segments(row: Control, ctrl_w: float) -> void:
 		_notify_segs.append(b)
 
 
+## 냥이 목소리 [켜기|끄기] · 목소리 언어 (2026-12-18 원더 "설정에 보이스 언어 선택, 보이스 켜기끄기도 넣어줘").
+## 끄면 목소리 음량 · 언어 줄을 흐리게 하고 만지지 못하게 한다(값은 그대로 남는다).
+const VOICE_LANG_CODES := ["", "ko", "en", "ja", "zh"]  # "" = 자동 (화면 언어를 따라감)
+const VOICE_LANG_NAMES := {"ko": "한국어", "en": "English", "ja": "日本語", "zh": "中文"}
+var _cat_voice_row: Control
+var _cat_voice_label: Button
+var _cat_voice_segs: Array[Button] = []
+var _voice_vol_row: Control
+var _voice_lang_row: Control
+var _voice_lang_label: Button
+
+
+func _build_cat_voice_segments(row: Control, ctrl_w: float) -> void:
+	(row.get_meta("value") as Button).visible = false
+	var gap := 8.0
+	var w := (ctrl_w - gap) / 2.0
+	for i in 2:
+		var b := Button.new()
+		b.text = tr("SET_VOICE_ON" if i == 0 else "SET_VOICE_OFF")
+		b.position = Vector2(_ctrl_x + i * (w + gap), 0.0)
+		b.size = Vector2(w, 66.0)
+		b.focus_mode = Control.FOCUS_NONE
+		var on := i == 0
+		b.pressed.connect(func() -> void: _set_cat_voice(on))
+		row.add_child(b)
+		_cat_voice_segs.append(b)
+
+
+func _set_cat_voice(on: bool) -> void:
+	GameState.voice_on = on
+	GameState.save_game()
+	if not on:
+		Voice.stop()
+	Sfx.play("click")
+	_refresh()
+
+
+## 목소리 언어 이름 — 자동이면 "자동 · 지금 나오는 언어".
+func voice_lang_name(code: String) -> String:
+	if code == "":
+		return "%s · %s" % [tr("SET_VOICE_LANG_AUTO"), VOICE_LANG_NAMES[Voice.auto_lang()]]
+	return VOICE_LANG_NAMES.get(code, code)
+
+
+func _open_voice_lang_list() -> void:
+	if not GameState.voice_on:
+		return
+	var names: Array = []
+	for c: String in VOICE_LANG_CODES:
+		names.append(voice_lang_name(c))
+	_open_list(_voice_lang_label, names, maxi(0, VOICE_LANG_CODES.find(GameState.voice_lang)), func(i: int) -> void:
+		set_voice_lang(VOICE_LANG_CODES[i]))
+
+
+## 목소리 언어를 바꾸고 그 언어로 지금 냥이가 한 마디 한다(들어 보게).
+func set_voice_lang(code: String) -> void:
+	GameState.voice_lang = code
+	GameState.save_game()
+	_refresh()
+	Voice.stop()
+	Voice.say(GameState.selected_cat, "hello")
+
+
+func _style_cat_voice() -> void:
+	for i in _cat_voice_segs.size():
+		UiKit.btn_tab(_cat_voice_segs[i], (i == 0) == GameState.voice_on, UiKit.YELLOW, 26, 14, false)
+	if _cat_voice_label != null:
+		_cat_voice_label.text = tr("SET_VOICE_ON" if GameState.voice_on else "SET_VOICE_OFF")
+	if _voice_lang_label != null:
+		_voice_lang_label.text = voice_lang_name(GameState.voice_lang)
+	for row: Control in [_voice_vol_row, _voice_lang_row]:
+		if row == null:
+			continue
+		row.modulate.a = 1.0 if GameState.voice_on else 0.4
+	if _sliders.has("voice"):
+		(_sliders["voice"] as HSlider).editable = GameState.voice_on
+	if _voice_lang_label != null:
+		_voice_lang_label.disabled = not GameState.voice_on
+
+
 func _style_vib_segments() -> void:
+	_style_cat_voice()
 	for i in _notify_segs.size():
 		UiKit.btn_tab(_notify_segs[i], (i == 0) == GameState.push_on, UiKit.YELLOW, 26, 14, false)
 	for i in _voice_segs.size():
@@ -686,7 +781,8 @@ func _fit_label_column(inner: float, keys: Array) -> void:
 
 
 const ROW_ICONS := {"SET_VOL_MASTER": "art_sound.png", "SET_VOL_BGM": "art_music.png",
-		"SET_VOL_SFX": "art_sound.png", "SET_VOL_VOICE": "art_mic.png", "SET_VIBRATION": "art_vibe.png", "SET_VOICE_CHAT": "art_mic.png"}
+		"SET_VOL_SFX": "art_sound.png", "SET_VOL_VOICE": "art_mic.png", "SET_VOICE_VOL": "art_sound.png",
+		"SET_VOICE_LANG": "art_mic.png", "SET_VIBRATION": "art_vibe.png", "SET_VOICE_CHAT": "art_mic.png"}
 
 
 # --- 컨트롤러 · 키보드 페이지 ---------------------------------------------------------

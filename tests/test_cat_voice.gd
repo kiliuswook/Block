@@ -2,9 +2,10 @@ extends Node
 ## 냥이 목소리(autoload Voice) 헤드리스 테스트. docs/systems/voice.md
 ## Run: godot --headless --path . res://tests/test_cat_voice.tscn
 ##
-##  · 냥이 50종 × 한국어·영어, 줄 10개가 다 있고, 한 줄은 6초(판 안 줄 출발·쓰러짐은 4초)를 넘지 않는다.
+##  · 냥이 50종 × 한국어·영어·일본어·중국어, 줄 12개가 다 있고, 한 줄은 6초(판 안 줄 출발·쓰러짐은 4초)를 넘지 않는다.
 ##  · 출시 전 냥이(LATER_CHARS)는 목소리 폴더가 없거나, 있어도 모바일 빌드 필터가 뺀다.
-##  · 기본 음량: 안 만졌으면 모든 UI 에서 켜짐. 한국어 UI 는 한국어, 그 밖은 영어 목소리. 0 이면 내지 않는다.
+##  · 기본 음량: 안 만졌으면 모든 UI 에서 켜짐. 목소리 언어 자동 = 한국어·일본어·중국어(간체·번체) UI 는 그 말,
+##    그 밖은 영어. 설정에서 언어를 고르면 그 언어, 목소리를 끄면 내지 않는다(세이브에 남는다). 0 이면 내지 않는다.
 ##  · 판 안 줄은 4초 안에 다시 나지 않는다. 우선순위가 높은 줄만 끊고 들어간다.
 ##  · 장비 기합(skill_1·2)은 간격을 보지 않고 두 줄을 번갈아 낸다. 쓰러짐은 기합을 끊고, 기합은 출발을 끊지 않는다.
 ##  · 리플레이(Sfx.live_mute) · 나만의 캐릭터는 목소리가 없다. 말하는 동안 BGM 을 낮춘다.
@@ -18,11 +19,15 @@ var failures := 0
 func _ready() -> void:
 	var keep_locale := TranslationServer.get_locale()
 	var keep_vol := GameState.vol_voice
+	var keep_on := GameState.voice_on
+	var keep_vlang := GameState.voice_lang
+	GameState.voice_on = true
+	GameState.voice_lang = ""
 	Voice.day_file = "user://voice_test.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Voice.day_file))
-	# 1. 음원 — 한국어·영어 두 벌, 냥이 50종 전부
+	# 1. 음원 — 한국어·영어·일본어·중국어 네 벌, 냥이 50종 전부
 	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
-	for lg: String in ["ko", "en"]:
+	for lg: String in Voice.LANGS:
 		var voiced := 0
 		for cat: Dictionary in GameState.CATS:
 			var ch := str(cat.get("char", ""))
@@ -44,11 +49,48 @@ func _ready() -> void:
 				_check(presets.contains("shared/assets/audio/voice/*/" + ch + "/*"), "출시 전 냥이 목소리 빌드 제외: " + ch)
 		_check(voiced == 50, "%s 목소리 냥이 수 %d (50)" % [lg, voiced])
 	_check(not Voice.has_voice("mycat"), "나만의 캐릭터는 목소리 없음")
-	# 2. 기본 음량·언어 — 안 만졌으면 모든 UI 에서 켬, 한국어 UI 는 ko, 그 밖은 en
+	# 2. 기본 음량·언어 — 안 만졌으면 모든 UI 에서 켬, 자동 언어: ko·ja·zh 는 그 말, 그 밖은 en
 	GameState.vol_voice = -1.0
 	TranslationServer.set_locale("ja")
 	_check(is_equal_approx(Sfx.voice_volume(), Sfx.VOICE_DEFAULT), "일본어 UI 기본 = 켜짐")
-	_check(Voice.lang() == "en", "일본어 UI 는 영어 목소리")
+	_check(Voice.lang() == "ja", "일본어 UI 는 일본어 목소리")
+	_check(Voice.say("cream", "go").begins_with(Voice.ROOT + "ja/"), "일본어 UI 는 일본어 파일")
+	Voice.stop()
+	for loc: String in ["zh_CN", "zh_TW"]:
+		TranslationServer.set_locale(loc)
+		_check(Voice.lang() == "zh", loc + " UI 는 중국어 목소리")
+	_check(Voice.say("cream", "go").begins_with(Voice.ROOT + "zh/"), "중국어 UI 는 중국어 파일")
+	Voice.stop()
+	for loc: String in ["fr", "de", "ru", "es_MX", "pt_BR", "it", "tr", "pl"]:
+		TranslationServer.set_locale(loc)
+		_check(Voice.lang() == "en", loc + " UI 는 영어 목소리")
+	# 2-1. 설정: 목소리 언어 고정 · 켜기/끄기 (세이브에 남는다)
+	TranslationServer.set_locale("ko")
+	for lg: String in Voice.LANGS:
+		GameState.voice_lang = lg
+		_check(Voice.lang() == lg, "목소리 언어 고정 " + lg)
+		_check(Voice.say("cream", "go").begins_with(Voice.ROOT + lg + "/"), "고른 언어 파일 " + lg)
+		Voice.stop()
+	GameState.voice_lang = "ja"
+	GameState.voice_on = false
+	_check(Voice.say("cream", "hello") == "", "목소리 끔이면 내지 않는다")
+	var sd: Dictionary = GameState.save_dict()
+	_check(sd.get("voice_on") == false and sd.get("voice_lang") == "ja", "세이브에 켜기/끄기 · 언어가 들어간다")
+	var tmp := "user://voice_test_save.json"
+	GameState.write_save_text(tmp, JSON.stringify(sd))
+	GameState.voice_on = true
+	GameState.voice_lang = ""
+	GameState.load_game(tmp)
+	_check(GameState.voice_on == false and GameState.voice_lang == "ja", "세이브에서 켜기/끄기 · 언어를 읽는다")
+	sd["voice_lang"] = "xx"
+	sd.erase("voice_on")
+	GameState.write_save_text(tmp, JSON.stringify(sd))
+	GameState.load_game(tmp)
+	_check(GameState.voice_on == true and GameState.voice_lang == "", "예전 세이브 · 이상한 값 = 켬 · 자동")
+	for f in [tmp, tmp + ".bak", tmp + ".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	GameState.voice_on = true
+	GameState.voice_lang = ""
 	TranslationServer.set_locale("en")
 	_check(Voice.say("cream", "go").begins_with(Voice.ROOT + "en/"), "영어 UI 는 영어 파일")
 	Voice.stop()
@@ -128,6 +170,8 @@ func _ready() -> void:
 	Voice.reset_for_test()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Voice.day_file))
 	GameState.vol_voice = keep_vol
+	GameState.voice_on = keep_on
+	GameState.voice_lang = keep_vlang
 	GameState.selected_cat = keep_cat
 	TranslationServer.set_locale(keep_locale)
 	Sfx.apply_volumes()

@@ -400,6 +400,10 @@ var vol_bgm: float = 0.8
 var vol_sfx: float = 1.0
 ## 냥이 목소리 음량 (docs/systems/voice.md). -1 = 아직 안 만짐 → Sfx.VOICE_DEFAULT (모든 UI 언어에서 켬).
 var vol_voice: float = -1.0
+## 냥이 목소리를 낸다 (설정 '냥이 목소리' 켜기/끄기, 기본 켬 — voice.md 2절).
+var voice_on: bool = true
+## 목소리 언어 — "" = 자동(화면 언어를 따라감), "ko" · "en" · "ja" · "zh" = 그 언어로 고정 (voice.md 2절).
+var voice_lang: String = ""
 ## 컨트롤러 진동 세기 0~3 (0 = 끄기).
 var vibration: int = 2
 ## 서바이벌 판 음성 채팅을 쓴다 (끄면 듣지도 말하지도 않는다, 2026-12-14 — docs/systems/voice_chat.md).
@@ -2120,6 +2124,8 @@ func save_dict() -> Dictionary:
 		"vol_bgm": vol_bgm,
 		"vol_sfx": vol_sfx,
 		"vol_voice": vol_voice,
+		"voice_on": voice_on,
+		"voice_lang": voice_lang,
 		"vibration": vibration,
 		"voice_chat": voice_chat,
 		"push_on": push_on,
@@ -2350,6 +2356,10 @@ func load_game(path := save_path()) -> void:
 		vol_bgm = clampf(float(data.get("vol_bgm", 0.8)), 0.0, 1.0)
 		vol_sfx = clampf(float(data.get("vol_sfx", 1.0)), 0.0, 1.0)
 		vol_voice = clampf(float(data.get("vol_voice", -1.0)), -1.0, 1.0)
+		voice_on = bool(data.get("voice_on", true))
+		voice_lang = str(data.get("voice_lang", ""))
+		if not voice_lang in ["", "ko", "en", "ja", "zh"]:
+			voice_lang = ""
 		vibration = clampi(int(data.get("vibration", 2)), 0, 3)
 		voice_chat = bool(data.get("voice_chat", true))
 		push_on = bool(data.get("push_on", true))
