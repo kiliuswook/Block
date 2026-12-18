@@ -87,7 +87,7 @@ python tools/image_budget.py --check     # 그림 .import 가 용량 규칙대�
    - 코드가 `res://리소스/…` 나 `res://docs/…` 를 읽게 되면 이 필터를 먼저 고쳐야 한다.
 - 2차(2026-12-07): 출시 전 냥이 30종 그림을 모바일 빌드에서 뺌(2.1절, 51.3 → 39.1 MB) · 50 KB 넘는 그림 315장을 손실 WebP 0.9 로(2.2절, 39.1 → 30.4 MB).
 
-- 2026-12-19 (늘어남): 시작 스플래시를 '내 아이의 MBTI' 앱과 같은 원더휠 CI 영상으로 — `wonderwheel_portrait.ogv` 0.89 MB(720×1280) · `wonderwheel_tablet.ogv` 1.04 MB(960×1280) · `wonderwheel_logo.png` 0.1 MB, 모든 빌드에 들어간다(약 +2.0 MB).
+- 2026-12-19 (늘어남): 시작 스플래시를 '내 아이의 MBTI' 앱과 같은 원더휠 CI 영상으로 — `wonderwheel_portrait.ogv` 0.89 MB(720×1280) 하나와 `wonderwheel_logo.png` 0.1 MB(약 +1.0 MB, 태블릿 영상은 빼고 폰 영상 하나로 씀). 대신 예전 스플래시 애드온 `addons/wonderwheel_splash/`(2.7 MB, 효과음 포함)는 모든 내보내기에서 제외해 전체로는 약 1.7 MB 줄어든다.
 
 ### 3.2 더 줄일 수 있는 것 (원더 결정 대기)
 

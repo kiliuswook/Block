@@ -1,13 +1,12 @@
 extends Control
 ## 앱을 켤 때 원더휠 스플래시 — '내 아이의 MBTI' 앱(Apps/MyChildTemperament, lib/ui/intro.dart)과 같은 모습.
 ## 흰 바탕에 원더휠 CI 영상(WONDERWHEEL_CI_FINAL_V33 밝은 판, 5초, 소리 없음)을 화면에 맞춰 재생한다.
-## 휴대폰 세로(9:16)와 태블릿 세로(3:4) 중 화면 비율에 가까운 영상을 고른다.
+## 영상은 휴대폰 세로(9:16) 하나만 쓴다. 태블릿처럼 넓은 화면에서는 좌우가 흰 바탕으로 남는다(영상 바탕도 흰색).
 ## 영상을 못 열거나 3초 안에 시작하지 못하면 로고 그림을 1.8초 보여 준다.
 ## 처음 0.2초가 지나면 화면을 터치해 건너뛸 수 있다. 끝나면 boot.tscn 으로 넘어간다.
 
 const NEXT_SCENE := "res://core/scenes/boot.tscn"
-const VIDEO_PHONE := "res://shared/assets/video/wonderwheel_portrait.ogv"
-const VIDEO_TABLET := "res://shared/assets/video/wonderwheel_tablet.ogv"
+const VIDEO := "res://shared/assets/video/wonderwheel_portrait.ogv"
 const LOGO := "res://shared/assets/video/wonderwheel_logo.png"
 
 var _player: VideoStreamPlayer
@@ -32,15 +31,13 @@ func _ready() -> void:
 
 
 func _open() -> void:
-	var s := get_viewport_rect().size
-	var tablet := s.y > 0.0 and s.x / s.y > 0.66
-	var stream := load(VIDEO_TABLET if tablet else VIDEO_PHONE) as VideoStream
+	var stream := load(VIDEO) as VideoStream
 	if stream == null:
 		_to_logo()
 		return
 	_box = AspectRatioContainer.new()
 	_box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_box.ratio = 960.0 / 1280.0 if tablet else 720.0 / 1280.0
+	_box.ratio = 720.0 / 1280.0
 	_box.stretch_mode = AspectRatioContainer.STRETCH_FIT
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_box)
