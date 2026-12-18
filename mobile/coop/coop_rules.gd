@@ -196,7 +196,8 @@ static func ai_skill(avg_trophy: float) -> float:
 ## 버팀 (숨은 목숨) — 우물은 운이 커서 머리만으로는 실력 차가 덜 난다. 실력이 높은 AI 는 쓰러질 일을
 ## 판마다 몇 번 버틴다: 깔리면 비켜 서고 용암에 닿으면 위로 튀어 오르며, 그 뒤 AI_SHIELD 초 동안 다시 쓰러지지 않는다
 ## (깜빡이지 않는다). 사람 냥이는 버팀이 없다. 끄려면 AI_SAVES_ON = false.
-const AI_SAVES_ON := true
+## 2026-12-18 원더 "AI 버팀있으면 안돼 수정해줘" → 끔. AI 도 깔리거나 용암에 닿으면 사람처럼 바로 쓰러진다.
+const AI_SAVES_ON := false
 const AI_SAVES_FROM := 0.35  # 이 실력부터 버팀이 생긴다
 const AI_SAVES_PER := 5.0  # 실력 0.1 마다 버팀 0.5번 (끝수는 확률)
 const AI_SHIELD := 1.0  # 버틴 뒤 다시 쓰러지지 않는 시간 (초)
