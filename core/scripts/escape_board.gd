@@ -5481,7 +5481,7 @@ func _draw_rope(from: Vector2, to: Vector2, alpha: float) -> bool:
 	var ln := from.distance_to(to)
 	if ln < 1.0:
 		return true
-	var th := CELL * 0.3
+	var th := 7.0  # 줄 굵기 = 예전 코드 선(잉크 7px)과 같게 — 2026-12-19 원더 "갈고리에 선은 예전 구현된 굵기가 적당했어 맞춰줘"
 	var seg := th * 2.0  # 마디 하나 = 64×32 비율
 	draw_set_transform(from, (to - from).angle(), Vector2.ONE)
 	var x := 0.0
