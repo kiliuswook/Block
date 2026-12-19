@@ -14,6 +14,7 @@ extends Node2D
 ## 수치는 모두 Claude 가 잡은 제안값이다 (hazards.md 2절).
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
+const Fx := preload("res://core/scripts/fx_sheet.gd")  # 이펙트 시트 (2026-12-19)
 const SPIKE := "K"  # 2026-12-10: "S" 는 S 테트로미노와 겹쳐 놓은 S 블록이 가시로 바뀌었다 — 블록 종류에 없는 글자
 ## [층, 다음까지 초] 점 사이를 곧게 잇고, 마지막 점 뒤로는 마지막 값 (EscapeBoard.lava_curve_speed)
 const SPIKE_FIRST_FLOOR := 15
@@ -415,7 +416,21 @@ func _draw() -> void:
 				side = -side
 				pts.append(Vector2(cx + side * cell * 0.22 * (1.0 if y < stop_y else 0.0), y))
 			draw_rect(Rect2(Vector2(x - cell * 0.3, vt), Vector2(cell * 1.6, stop_y - vt)), Color(1.0, 1.0, 0.8, 0.25 * k))
-			if pts.size() >= 2:
+			if Fx.tex("fx_bolt") != null:  # 2026-12-19: 코드 지그재그 선 → 잉크 테 번개 마디 시트(fx_bolt), 마디마다 다른 갈래가 번쩍인다
+				var bw := cell * 1.0
+				var bh := bw * 2.0
+				var by := vt + cell * 1.2
+				var seg_i := 0
+				var fr := Fx.loop_frame("fx_bolt", t, 16.0)
+				while by < stop_y:
+					var hh := minf(bh, stop_y - by)
+					var tx := Fx.tex("fx_bolt")
+					var sr := Fx.src("fx_bolt", (fr + seg_i) % 4)
+					sr.size.y *= hh / bh
+					draw_texture_rect_region(tx, Rect2(cx - bw * 0.5, by, bw, hh), sr, Color(1, 1, 1, clampf(k * 1.6, 0.0, 1.0)))
+					by += bh
+					seg_i += 1
+			elif pts.size() >= 2:
 				draw_polyline(pts, Color(1.0, 0.95, 0.45, k), 16.0)
 				draw_polyline(pts, Color(1.0, 1.0, 1.0, k), 6.0)
 			_paint(cloud, cloud_r, k, Color(0.35, 0.4, 0.5))
@@ -469,6 +484,12 @@ func _paint_fire(tex: Texture2D, at: Vector2, dir: int, a: float) -> void:
 
 
 func _mark(s: String, at: Vector2) -> void:
+	# 2026-12-19: 위험 예고 "!" 는 잉크 테 노란 배지 시트(fx_warn 4칸, 12fps 로 통통 튄다)
+	if s == "!" and Fx.tex("fx_warn") != null:
+		var d := float(board.CELL) * 1.15
+		var t := Time.get_ticks_msec() / 1000.0
+		Fx.draw_frame(self, "fx_warn", Fx.loop_frame("fx_warn", t), Rect2(at - Vector2(d, d) * 0.5, Vector2(d, d)))
+		return
 	# 폭탄 예고(_bomb_digit)와 같은 모양 — 잉크 테를 두른 노란 글자
 	for o: Vector2 in [Vector2(-3, 0), Vector2(3, 0), Vector2(0, -3), Vector2(0, 3),
 			Vector2(-2, -2), Vector2(2, 2), Vector2(-2, 2), Vector2(2, -2)]:

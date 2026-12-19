@@ -15,6 +15,7 @@ enum Mode { ENDLESS = 1, CLASSIC = 3 }
 const CatSprite := preload("res://core/scripts/cat_sprite.gd")
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const Weapons := preload("res://core/scripts/weapons.gd")
+const Fx := preload("res://core/scripts/fx_sheet.gd")  # 이펙트 스프라이트 시트 (2026-12-19, docs/systems/fx_sprites.md)
 
 const COLS := 10
 const PIT_ROWS := 20  # actual well height, every mode — standard tetris
@@ -490,6 +491,8 @@ var hard_drop_rows := 0  # 이번 하드드롭이 훑고 내려온 줄 수
 var trails: Array = []  # [cells, swept, color, age] — 낙하 잔상
 var dust: Array = []  # [pos, vel, age, life, size, color]
 var shards: Array = []  # [pos, vel, age, color, size, spin]
+var sparks: Array = []  # [pos, age, size, color] — 부서진 자리의 타격 별 (2026-12-19, 파편과 같이 생겨 리플레이에도 보인다)
+const SPARK_TIME := 0.42  # 5칸 ≈ 12fps
 var rings: Array = []  # [pos, age, radius, color] — 착지 충격 링
 var row_flash: Array = []  # [row_y, age] — 지워지는 줄의 섬광
 var lock_flash: Array = []  # [cells, age, color] — 격자에 박히는 순간
@@ -822,6 +825,7 @@ func _fx_reset() -> void:
 	trails.clear()
 	dust.clear()
 	shards.clear()
+	sparks.clear()
 	rings.clear()
 	row_flash.clear()
 	lock_flash.clear()
@@ -867,6 +871,9 @@ func _age_fx(delta: float) -> void:
 		sh[0] = (sh[0] as Vector2) + (sh[1] as Vector2) * delta
 		sh[5] += delta * 9.0
 	shards = shards.filter(func(sh: Array) -> bool: return sh[2] < SHARD_TIME)
+	for e in sparks:
+		e[1] += delta
+	sparks = sparks.filter(func(e: Array) -> bool: return e[1] < SPARK_TIME)
 	banner_age = minf(banner_age + delta, BANNER_TIME)
 	if banner_age >= BANNER_TIME:
 		banner_key = ""
@@ -934,6 +941,8 @@ func _spawn_shards(at: Vector2, col: Color, n: int, power := 1.0) -> void:
 	_rec_fx(["sd", at, col, n, power])
 	if shards.size() > FX_MAX:
 		return
+	if sparks.size() < 12:  # 부서진 자리에 타격 별 하나 (블록 색을 살짝 섞은 흰 별)
+		sparks.append([at, 0.0, CELL * (1.3 + 0.5 * clampf(power, 0.0, 1.5)), col.lerp(Color.WHITE, 0.65)])
 	for i in n:
 		var ang := randf() * TAU
 		var sp := (180.0 + 400.0 * randf()) * power
@@ -2609,6 +2618,10 @@ func _draw_booms() -> void:
 	var tex := UiKit.tex("art_boom.png")
 	for e: Array in booms:
 		var k := clampf(float(e[1]) / BOOM_TIME, 0.0, 1.0)
+		# 2026-12-19: 그림 한 장 부풀리기 → 8칸 폭발 시트(번쩍 → 별 → 불 구름 → 연기)
+		var bd := CELL * 3.8
+		if Fx.draw(self, "fx_boom", k, Rect2((e[0] as Vector2) - Vector2(bd, bd) * 0.5, Vector2(bd, bd))):
+			continue
 		var grow := 0.55 + 0.6 * (1.0 - pow(1.0 - minf(k / 0.35, 1.0), 3.0))
 		var a := 1.0 if k < 0.6 else 1.0 - (k - 0.6) / 0.4
 		var d := CELL * 3.4 * grow
@@ -4129,6 +4142,20 @@ func _draw_lava_toy(w: float) -> void:
 		var u := fposmod(t / period + r, 1.0)
 		var bx := 30.0 + (w - 60.0) * _lava_rand(i + 51.0 + floorf(t / period + r))
 		var sy := _lava_surface(bx)
+		# 2026-12-19: 코드 동그라미·호 → 잉크 테 용암 거품 시트(fx_bubble — 부푼 방울 셋 칸 · 터짐 · 튀는 방울)
+		if Fx.tex("fx_bubble") != null:
+			var bs := CELL * 0.75
+			if u < 0.72:
+				var kb := u / 0.72
+				var byy := sy + 54.0 * (1.0 - kb)
+				Fx.draw_frame(self, "fx_bubble", mini(int(kb * 3.0), 2), Rect2(Vector2(bx, byy) - Vector2(bs * 0.5, bs * 0.62), Vector2(bs, bs)))
+			else:
+				var kp := (u - 0.72) / 0.28
+				var fi := 3 + mini(int(kp * 3.0), 2)
+				var pa := 1.0 if fi < 4 else clampf((1.0 - kp) * 1.5, 0.0, 1.0)
+				var ps := bs * 1.4
+				Fx.draw_frame(self, "fx_bubble", fi, Rect2(Vector2(bx, sy) - Vector2(ps * 0.5, ps * 0.62), Vector2(ps, ps)), Color(1, 1, 1, pa))
+			continue
 		if u < 0.72:
 			var k := u / 0.72
 			var rad := 4.0 + 7.0 * k
@@ -4396,6 +4423,9 @@ func _draw_row_flash(w: float) -> void:
 	for e in row_flash:
 		var t: float = clampf(float(e[1]) / ROW_FLASH_TIME, 0.0, 1.0)
 		var y: float = float(e[0]) * CELL
+		# 2026-12-19: 흰 사각 띠 → 잉크 테 섬광 띠 시트(fx_row 6칸 — 띠가 접히며 별로 흩어진다)
+		if Fx.draw(self, "fx_row", t, Rect2(-CELL * 0.2, y + CELL * 0.5 - CELL, w + CELL * 0.4, CELL * 2.0)):
+			continue
 		var h := CELL * (1.0 - ease(t, 0.4))
 		var fade := 1.0 - t
 		draw_rect(Rect2(0.0, y + (CELL - h) * 0.5, w, h),
@@ -4607,16 +4637,29 @@ func _turn_tag_pill(text: String, at: Vector2, a: float) -> void:
 
 
 func _draw_dust() -> void:
+	# 2026-12-19: 반투명 동그라미 → 잉크 테 먼지 뭉게 시트(fx_puff 6칸, 먼지 색으로 물들임)
 	for d in dust:
 		var t: float = clampf(float(d[2]) / float(d[3]), 0.0, 1.0)
 		var col: Color = d[5]
-		draw_circle(d[0], float(d[4]) * (0.6 + 1.6 * t),
-				Color(col.r, col.g, col.b, 0.45 * (1.0 - t)))
+		var sz := float(d[4]) * 6.0
+		var at: Vector2 = d[0]
+		if not Fx.draw(self, "fx_puff", t, Rect2(at - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), col):
+			draw_circle(at, float(d[4]) * (0.6 + 1.6 * t), Color(col.r, col.g, col.b, 0.45 * (1.0 - t)))
 
 
 func _draw_shards() -> void:
+	# 2026-12-19: 납작한 마름모 → 잉크 테 블록 조각 시트(fx_shard 4자세, 도는 만큼 자세를 바꾼다, 블록 색)
+	var tex := Fx.tex("fx_shard")
 	for sh in shards:
 		var t: float = clampf(float(sh[2]) / SHARD_TIME, 0.0, 1.0)
+		if tex != null:
+			var s2: float = float(sh[4]) * 2.6 * (1.0 - 0.35 * t)
+			var c2: Color = sh[3]
+			c2.a = clampf((1.0 - t) / 0.3, 0.0, 1.0)  # 마지막 3할(= 마지막 두 칸 몫)에서만 옅어진다
+			var pose := int(floorf(fposmod(float(sh[5]), PI * 0.5) / (PI * 0.5) * 4.0)) % 4
+			var p2: Vector2 = sh[0]
+			Fx.draw_frame(self, "fx_shard", pose, Rect2(p2 - Vector2(s2, s2) * 0.5, Vector2(s2, s2)), c2)
+			continue
 		var sz: float = float(sh[4]) * (1.0 - 0.6 * t)
 		var col: Color = sh[3]
 		col.a = 1.0 - t
@@ -4628,8 +4671,19 @@ func _draw_shards() -> void:
 
 ## 착지 충격 링 — 바닥에 납작하게 퍼진다(빛은 위에서 온다는 규칙과 같은 방향).
 func _draw_rings() -> void:
+	for e in sparks:  # 타격 별 (fx_spark 5칸)
+		var k: float = clampf(float(e[1]) / SPARK_TIME, 0.0, 1.0)
+		var ss: float = e[2]
+		var sp: Vector2 = e[0]
+		Fx.draw(self, "fx_spark", k, Rect2(sp - Vector2(ss, ss) * 0.5, Vector2(ss, ss)), e[3])
 	for e in rings:
 		var t: float = clampf(float(e[1]) / RING_TIME, 0.0, 1.0)
+		# 2026-12-19: 코드 선 고리 → 잉크 테 납작 고리 시트(fx_ring 6칸, 블록 색을 섞은 흰빛)
+		var rw: float = float(e[2]) * 2.9
+		var rc: Color = e[3]
+		rc.a = 1.0
+		if Fx.draw(self, "fx_ring", t, Rect2((e[0] as Vector2) - Vector2(rw * 0.5, rw * 0.1875), Vector2(rw, rw * 0.375)), rc):
+			continue
 		var col: Color = e[3]
 		col.a = 0.7 * (1.0 - t)
 		var rr: float = float(e[2]) * (0.35 + 1.3 * ease(t, 0.3))
@@ -4693,7 +4747,7 @@ func _break_fx_at(c: Vector2i, col: Color) -> void:
 	_spawn_shards(at, col, 6)
 	_spawn_dust(at, 4, 0.7)
 	shake(6.0)
-	_freeze(0.03)
+	_freeze(2.0 / 60.0)  # 타격 = 2프레임 멈춤 + 작은 흔들림 (2026-12-19)
 	GameState.haptic(0.35, 0.05)
 
 
@@ -5405,8 +5459,9 @@ func _draw_hook_fx(a: Vector2, b: Vector2, age: float) -> void:
 	var owner := _hook_owner(b)
 	if owner != null:
 		from = owner.position + Vector2(0.0, -Player.SIZE * 0.1)
-	draw_line(from, head, Color(UiKit.INK, alpha), 7.0)
-	draw_line(from, head, Color(0.92, 0.3, 0.28, alpha), 3.5)
+	if not _draw_rope(from, head, alpha):  # 2026-12-19: 두 줄 선 → 잉크 테 꼬임 줄 마디(fx_rope)
+		draw_line(from, head, Color(UiKit.INK, alpha), 7.0)
+		draw_line(from, head, Color(0.92, 0.3, 0.28, alpha), 3.5)
 	var dir := (b - a).normalized() if a != b else Vector2.UP
 	var tex := UiKit.tex("wpn_fx_hook.png")
 	var sz := CELL * 0.85
@@ -5416,6 +5471,27 @@ func _draw_hook_fx(a: Vector2, b: Vector2, age: float) -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		draw_circle(head, sz * 0.3, Color(1, 1, 1, alpha))
+
+
+## 갈고리 줄: 꼬임 줄 마디(fx_rope 64×32)를 줄 방향으로 이어 붙인다. 그림이 없으면 거짓.
+func _draw_rope(from: Vector2, to: Vector2, alpha: float) -> bool:
+	var tex := Fx.tex("fx_rope")
+	if tex == null:
+		return false
+	var ln := from.distance_to(to)
+	if ln < 1.0:
+		return true
+	var th := CELL * 0.3
+	var seg := th * 2.0  # 마디 하나 = 64×32 비율
+	draw_set_transform(from, (to - from).angle(), Vector2.ONE)
+	var x := 0.0
+	while x < ln:
+		var w := minf(seg, ln - x)
+		draw_texture_rect_region(tex, Rect2(x, -th * 0.5, w, th),
+				Rect2(0.0, 0.0, tex.get_width() * w / seg, tex.get_height()), Color(1, 1, 1, alpha))
+		x += seg
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return true
 
 
 ## 장풍: 가장 가까이 떨어지는 블록을 위(side 0) 또는 옆(side ±1)으로 cells 칸까지 밀어 보낸다 (2026-12-17 원더).
@@ -5501,14 +5577,25 @@ func _draw_gust_fx(a: Vector2, b: Vector2, age: float) -> void:
 	var nrm := Vector2(-dir.y, dir.x)
 	var span := a.distance_to(b) + CELL * 1.2
 	var start := b - dir * span
-	for i in 3:
+	# 2026-12-19: 코드 선 셋·고리 → 잉크 테 바람 줄기 시트(fx_wind) + 소용돌이 시트(fx_swirl), 하늘빛으로 물들임
+	var wtex := Fx.tex("fx_wind")
+	if wtex != null:
+		var sky := Color(0.86, 0.97, 1.0)
+		var wh := CELL * 1.6
+		draw_set_transform(start.lerp(b, 0.5), dir.angle(), Vector2.ONE)
+		Fx.draw(self, "fx_wind", k, Rect2(-span * 0.5, -wh * 0.5, span, wh), sky)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var sw := CELL * 2.2
+		Fx.draw(self, "fx_swirl", k, Rect2(b - Vector2(sw, sw) * 0.5, Vector2(sw, sw)), sky)
+	for i in (0 if wtex != null else 3):
 		var off := nrm * (float(i) - 1.0) * CELL * 0.6
 		var t0 := clampf(k * 1.6 - 0.15 * float(i), 0.0, 1.0)
 		var p0 := start + off + dir * span * t0 * 0.6
 		var p1 := start + off + dir * span * minf(t0 + 0.4, 1.0)
 		draw_line(p0, p1, Color(0.75, 0.95, 1.0, 0.75 * fade), CELL * 0.16)
 		draw_line(p0, p1, Color(1.0, 1.0, 1.0, 0.9 * fade), CELL * 0.06)
-	draw_arc(b, CELL * (0.6 + 1.2 * k), 0.0, TAU, 28, Color(0.75, 0.95, 1.0, 0.6 * fade), CELL * 0.1)
+	if wtex == null:
+		draw_arc(b, CELL * (0.6 + 1.2 * k), 0.0, TAU, 28, Color(0.75, 0.95, 1.0, 0.6 * fade), CELL * 0.1)
 	var tex := Weapons.icon_tex("gust", weapon_lv if held_weapon == "gust" else 1)
 	if tex != null and k < 0.6:
 		var s := CELL * 1.1 * (1.0 + 0.4 * k)
@@ -5531,13 +5618,22 @@ func _draw_drill_fx(a: Vector2, b: Vector2, age: float) -> void:
 	var fade := 1.0 if age <= travel else 1.0 - (age - travel) / WFX_HOLD
 	var dir := (b - a).normalized() if a != b else Vector2.DOWN
 	var head := a.lerp(b, k) + Vector2(sin(age * 90.0), cos(age * 77.0)) * 2.5
-	draw_line(a, head, Color(0.35, 0.25, 0.2, 0.35 * fade), CELL * 0.55)
+	var crumbs := Fx.tex("fx_debris") != null  # 2026-12-19: 갈색 선·점 → 잉크 테 부스러기 시트(fx_debris, 흙 색)
+	if not crumbs:
+		draw_line(a, head, Color(0.35, 0.25, 0.2, 0.35 * fade), CELL * 0.55)
 	var tex := Weapons.icon_tex("drill", weapon_lv if held_weapon == "drill" else 1)
 	var sz := CELL * 1.0
 	if tex != null:
 		draw_set_transform(head, dir.angle(), Vector2(1.0, 1.0 if dir.x >= 0.0 else -1.0))
 		draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, fade))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if crumbs:
+		var soil := Color(0.86, 0.74, 0.58, fade)
+		var cs := CELL * 0.7
+		for i in 2:
+			var back := head - dir * CELL * (0.55 + 0.4 * float(i)) + Vector2(-dir.y, dir.x) * (float(i) - 0.5) * CELL * 0.3
+			Fx.draw_frame(self, "fx_debris", Fx.loop_frame("fx_debris", age + 0.13 * i), Rect2(back - Vector2(cs, cs) * 0.5, Vector2(cs, cs)), soil)
+		return
 	for i in 4:
 		var sp := Vector2(-dir.y, dir.x) * (float(i) - 1.5) * 7.0 - dir * (8.0 + fmod(age * 300.0 + i * 13.0, 24.0))
 		draw_circle(head + sp, 3.5, Color(0.85, 0.75, 0.6, 0.8 * fade))
