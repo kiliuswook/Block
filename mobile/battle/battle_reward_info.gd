@@ -18,7 +18,7 @@ const NOTE_Y := 1066.0
 
 
 func _card_size() -> Vector2:
-	return Vector2(900.0, 1300.0)
+	return Vector2(900.0, 1420.0)  # 글자 5단계(2026-12-19) — 아래 안내 세 줄이 들어가게 1300 → 1420
 
 
 func _ready() -> void:

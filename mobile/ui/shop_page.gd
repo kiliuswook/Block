@@ -282,8 +282,8 @@ func _rebuild() -> void:
 	y = _section(_gold_y, "SHOP_SEC_GOLD")
 	y = _build_gold(y)
 	if Bm.iap_on():
-		_text_label(Rect2(0.0, y, w, 76.0), tr("BM_REFUND"), 17, UiKit.MUTED)
-		y += 90.0
+		_text_label(Rect2(0.0, y, w, 132.0), tr("BM_REFUND"), 17, UiKit.MUTED)  # 36px 세 줄 (2026-12-19 글자 단계)
+		y += 146.0
 	_hold.custom_minimum_size = Vector2(0.0, y * _k)
 
 

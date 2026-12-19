@@ -100,6 +100,10 @@ static func use_zoom(node: Node, z: float) -> void:
 	# ui_kit 은 여기를 preload 하는 스크립트들과 얽혀 있어 실행 때 불러온다.
 	var uk: GDScript = load("res://core/scripts/ui_kit.gd")
 	uk.text_k = 1.0
+	uk.tiers_on = false
+	uk.view_k = 1.0
+	uk.MUTED = Color(0.17, 0.16, 0.2, 0.55)
+	uk.SOFT = Color(0.17, 0.16, 0.2, 0.35)
 	if landscape:
 		zoom = GAME_ZOOM  # 가로 판은 배율을 쓰지 않는다
 		return
@@ -111,6 +115,13 @@ static func use_zoom(node: Node, z: float) -> void:
 		zoom = GAME_ZOOM
 		return
 	uk.text_k = uk.TEXT_ZOOM  # 모바일 세로: 글자 ×1.2 (2026-12-11)
+	# 글자 5단계·회색 글자 금지 (2026-12-19 원더 UI/UX 검토 2차 — docs/art/ui_spacing.md 7절).
+	# 로비(UI_ZOOM)는 모든 글자를 단계에 맞추고, 인게임(GAME_ZOOM)은 판·계기판 배치를 지키려고 끈다 —
+	# 인게임 위 팝업(결과·일시정지)은 UiKit.tier_scope() 로 그리는 동안만 켠다.
+	uk.view_k = z
+	uk.tiers_on = z != GAME_ZOOM
+	uk.MUTED = uk.DESC_INK
+	uk.SOFT = uk.DESC_INK
 	var wide := win.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_KEEP
 	var base := zoomed(DESIGN_WIDE if wide else DESIGN)
 	if cur != base:

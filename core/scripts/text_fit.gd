@@ -10,7 +10,7 @@ extends RefCounted
 ## 점검: tests/ui_audit.gd 의 "글자 넘침" (mobile_shots --audit --loc=<언어>), docs/art/ui_spacing.md 6절.
 ## class_name 없음 — preload.
 
-const MIN_K := 0.6  # 원래 글자 크기의 60% 아래로는 줄이지 않는다 (더 작으면 읽기 어렵다)
+const MIN_K := 0.85  # 원래 글자 크기의 85% 아래로는 줄이지 않는다 (2026-12-19 원더 UI/UX 검토 2차 — 그래도 넘치면 칸을 넓히거나 문구를 줄인다. 예전 0.6)
 const PAD := 4.0  # 칸 안쪽에 남길 여유 (px)
 const BTN_SIDE := 12.0  # 버튼 글자 양옆 최소 여백 (px)
 

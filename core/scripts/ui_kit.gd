@@ -62,8 +62,9 @@ const CAN := Color("cfd8e3")
 const CAN_DEEP := Color("8794a6")
 const CAN_LABEL := Color("e05a49")
 
-const MUTED := Color(0.17, 0.16, 0.2, 0.55)  # 보조 텍스트 (흰 패널 위)
-const SOFT := Color(0.17, 0.16, 0.2, 0.35)  # 더 흐린 보조 텍스트
+## 보조 텍스트 (흰 패널 위). 모바일 세로는 ScreenFit 이 DESC_INK(#6B5544)로 바꾼다 — 회색 글자 금지(2026-12-19).
+static var MUTED := Color(0.17, 0.16, 0.2, 0.55)
+static var SOFT := Color(0.17, 0.16, 0.2, 0.35)  # 더 흐린 보조 텍스트
 
 const BORDER := 5  # 버튼 외곽선 두께 (피그마 5px)
 const RADIUS := 20  # 기본 모서리 반경
@@ -103,9 +104,72 @@ const TEXT_ZOOM := 1.2
 static var text_k := 1.0
 
 
-## 디자인 글자 크기 → 실제로 그릴 크기 (모바일 세로 ×1.2).
+## 글자 5단계 (2026-12-19 원더 "글자가 너무 작고 메인 버튼 사이즈도 너무 작다" — UI/UX 검토 2차,
+## docs/art/ui_spacing.md 7절). 값은 **화면에 그려지는 크기**(1080 폭 화면 px)다:
+## 설명 최소 36 · 본문 42 · 카드 제목·숫자 56 · 화면 제목 72 · 결과 등수 96.
+## 모바일 세로에서 `tiers_on` 이면 fs() 가 모든 글자를 가장 가까운 단계로 맞추고(36 아래는 36으로 올린다),
+## 108 넘는 연출 숫자·로고는 그대로 둔다. 인게임 판·계기판은 배치를 지키려고 끈다(`tiers_on` false — main.gd),
+## 인게임 위 팝업(결과·일시정지)은 `tier_scope()` 로 잠깐 켠다.
+const TIER_DESC := 36
+const TIER_BODY := 42
+const TIER_TITLE := 56
+const TIER_HEAD := 72
+const TIER_RANK := 96
+const TIERS := [TIER_DESC, TIER_BODY, TIER_TITLE, TIER_HEAD, TIER_RANK]
+const TIER_FREE := 108  # 이보다 큰 글자(로고·큰 연출 숫자)는 단계에 맞추지 않는다
+static var tiers_on := false
+static var _tier_force := 0
+static var _tier_hold := 0
+## 뷰포트 px → 화면 px 배율(로비 1.2 · 인게임 1.0) — ScreenFit.use_zoom() 이 넣는다.
+static var view_k := 1.0
+## 설명 글 색 — 회색 글자 금지(#6B5544 이상 진하게). 모바일 세로에서 MUTED·SOFT 가 이 색이 된다(ScreenFit).
+const DESC_INK := Color("6b5544")
+
+
+## 디자인 글자 크기 → 실제로 그릴 크기 (모바일 세로 ×1.2, 단계가 켜져 있으면 5단계로 맞춤).
 static func fs(size: int) -> int:
-	return size if text_k == 1.0 else int(round(size * text_k))
+	if text_k == 1.0:
+		return size
+	var px := size * text_k
+	if not _tiers_active():
+		return int(round(px))
+	return int(round(tier_px(px * view_k) / view_k))
+
+
+## 화면 px 글자 크기 → 5단계 중 가장 가까운 값 (36 아래는 36, TIER_FREE 넘으면 그대로).
+static func tier_px(screen_px: float) -> float:
+	if screen_px > TIER_FREE:
+		return screen_px
+	var best: float = TIERS[0]
+	for t: int in TIERS:
+		if absf(screen_px - t) < absf(screen_px - best):
+			best = t
+	return best
+
+
+## 단계 크기를 코드 크기로 (fs() 를 거치면 정확히 그 단계가 된다) — 새 화면 코드는 숫자 대신 이것을 쓴다.
+static func tier(screen_px: int) -> int:
+	if text_k == 1.0:
+		return screen_px
+	return int(round(screen_px / (text_k * view_k)))
+
+
+## 글자를 칸에 맞춰 줄일 때의 하한 (원래 크기의 배수) — TextFit.MIN_K 와 같다.
+const SHRINK_MIN := 0.85
+
+
+static func _tiers_active() -> bool:
+	return text_k != 1.0 and _tier_hold == 0 and (tiers_on or _tier_force > 0)
+
+
+## 단계를 잠깐 끈다: 칸 높이가 정해진 작은 글자(빨간 알림 점 숫자·막대 안 n/m)만 — tier_hold(true) … tier_hold(false).
+static func tier_hold(on: bool) -> void:
+	_tier_hold = maxi(0, _tier_hold + (1 if on else -1))
+
+
+## 인게임 위 팝업(결과·일시정지·부활)이 그리는 동안만 글자 단계를 켠다: tier_scope(true) … tier_scope(false).
+static func tier_scope(on: bool) -> void:
+	_tier_force = maxi(0, _tier_force + (1 if on else -1))
 static var _bold: Font
 static var _heavy: Font
 static var _extra: Font
@@ -596,7 +660,7 @@ static func text_wrap(ci: CanvasItem, s: String, at: Vector2, size: int, col: Co
 static func wrap_lines(s: String, size: int, bold := false, width := 0.0, max_lines := 2) -> Array:
 	var f := font_bold() if bold else font()
 	var px := fs(size)
-	var floor_px := maxi(8, int(round(px * 0.7)))
+	var floor_px := maxi(8, int(round(px * 0.7)))  # 줄 수가 늘면 칸 밖으로 나간다 — 하한은 예전 그대로
 	var lines: Array = []
 	while true:
 		lines = _break_lines(f, s, px, width)
@@ -1121,12 +1185,17 @@ static func pill(ci: CanvasItem, s: String, at: Vector2, h: float, size: int,
 		fg: Color, bg: Color, bold := true, pad := 14.0, border := 0,
 		border_col := INK) -> float:
 	var w := text_width(s, size, bold) + pad * 2.0
+	# 글자 단계(2026-12-19)로 글자가 커지면 알약 키도 글자에 맞춰 키운다 — 가운데는 그대로
+	var eff := float(fs(size))
+	if eff * 1.3 > h:
+		at.y -= (eff * 1.3 - h) / 2.0
+		h = eff * 1.3
 	if border > 0:
 		round_rect_outline(ci, Rect2(at, Vector2(w, h)), bg, int(h / 2.0), border,
 				border_col)
 	else:
 		round_rect(ci, Rect2(at, Vector2(w, h)), bg, int(h / 2.0))
-	text(ci, s, at + Vector2(pad, h * 0.5 + size * 0.36), size, fg, bold)
+	text(ci, s, at + Vector2(pad, h * 0.5 + eff * 0.36), size, fg, bold)
 	return w
 
 
@@ -1274,6 +1343,8 @@ static func fit_size(f: Font, s: String, width: float, size: int,
 
 ## 이미 실제 크기인 글자를 폭에 맞춘다 (fs 를 다시 씌우지 않는다).
 static func _fit_raw(f: Font, s: String, width: float, size: int, min_size: int = 11) -> int:
+	# 그려 쓰는 글자는 칸을 넘치면 겹침 점검(--audit)에 안 잡힌다 — 0.85배 하한은 Label·Button(TextFit)에만 걸고
+	# 여기서는 예전처럼 칸에 맞을 때까지 줄인다 (2026-12-19, 우편 첨부 "x1,000" 이 동전 그림을 덮었다)
 	while size > min_size and f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT,
 			-1, size).x > width:
 		size -= 1

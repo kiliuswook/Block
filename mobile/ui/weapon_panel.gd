@@ -446,12 +446,14 @@ static func draw_count_bar(ci: CanvasItem, r: Rect2, ratio: float, s: String, si
 	else:
 		UiKit.progress_bar(ci, r, ratio, UiKit.GREEN)
 	# 글자는 막대 안쪽 면(둥근 끝·테 안) 가운데에 — 글자 윗선~밑줄(ascent×0.78)을 세로 가운데에 맞춘다
+	UiKit.tier_hold(true)  # 막대 안 숫자는 막대 높이에 묶여 글자 단계를 따르지 않는다 (2026-12-19)
 	var f := UiKit.font_bold()
 	var px := UiKit.fs(size)
 	var base := r.get_center().y + f.get_ascent(px) * 0.39
 	var side := r.size.y * 0.45
 	UiKit.center_text_outlined(ci, s, base, r.size.x - side * 2.0, size, UiKit.WHITE, r.position.x + side,
 			maxi(4, int(px * 0.3)))
+	UiKit.tier_hold(false)
 
 
 ## 업그레이드 버튼 얼굴 — 냥이·장비 팝업 공통 (2026-12-15 원더 "업그레이드를 할때도 골드 재화가 필요하도록").

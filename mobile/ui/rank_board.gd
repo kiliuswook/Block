@@ -289,7 +289,11 @@ func _draw_mine() -> void:
 	_draw_face(ci, Rect2(118.0, (h - 46.0) / 2.0, 46.0, 46.0), GameState.selected_cat)
 	if rank <= 0:
 		var line := tr("RANK_NONE") if v <= 0 else tr("RANK_SUBMITTING")
-		UiKit.text(ci, line, Vector2(176.0, h / 2.0 + 7.0), 17, UiKit.MUTED, true, 0, w - 196.0)
+		# 두 줄까지 나눠 가운데에 (2026-12-19 글자 단계 — 한 줄이면 칸을 넘는다)
+		var wl := UiKit.wrap_lines(line, 17, true, w - 196.0, 2)
+		var lh := UiKit.font_bold().get_height(int(wl[0]))
+		UiKit.text_wrap(ci, line, Vector2(176.0, h / 2.0 + 7.0 - lh * (wl.size() - 2) / 2.0), 17, UiKit.MUTED,
+				true, w - 196.0, 2)
 		return
 	var right := w - 18.0
 	var has_prize := weekly and (Ranks.weekly_gold(rank) > 0 or Ranks.weekly_cans(rank) > 0)
