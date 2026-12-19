@@ -117,7 +117,13 @@ static func icon_tex(id: String, lv: int) -> Texture2D:
 	return t if t != null else UiKit.tex(str(ICON.get(id, "")))
 
 
-static func clip_path(id: String) -> String:
+## 단계별 영상 (2026-12-19 원더 "단계별로 효과가 다르기때문에 단계별 영상을 따로찍고 각각 단계에 맞게 보여주도록"):
+## wpn_clip_<id>_<lv>.webp. lv 를 주지 않거나 그 단계 영상이 없으면 예전 한 벌(wpn_clip_<id>.webp)을 찾는다.
+static func clip_path(id: String, lv := 0) -> String:
+	if lv >= 1:
+		var p := CLIP_DIR + "wpn_clip_%s_%d.webp" % [id, clampi(lv, 1, LV_MAX)]
+		if ResourceLoader.exists(p):
+			return p
 	return CLIP_DIR + "wpn_clip_%s.webp" % id
 ## 리플레이·연출 기록에 쓰는 번호 (wfx 의 첫 칸)
 const CODE := {"claw": 0, "yarn": 1, "paw": 2, "hook": 3, "drill": 4, "nade": 5, "spring": 6, "gust": 7}

@@ -736,10 +736,11 @@ func _draw_howto(ci: Control, y: float) -> void:
 	var cr := Rect2(4.0, y + 4.0, POP_CLIP_H * 4.0 / 3.0 - 8.0, POP_CLIP_H - 8.0)
 	UiKit.round_rect(ci, cr.grow(4.0), UiKit.INK, 20)
 	UiKit.round_rect(ci, cr, UiKit.NAVY, 16)
-	if _clip_id != _view:
-		_clip_id = _view
+	var clip_key := "%s_%d" % [_view, _stage]  # 펼쳐 보는 단계의 영상 (2026-12-19 원더 "단계별 영상")
+	if _clip_id != clip_key:
+		_clip_id = clip_key
 		_clip_t = 0.0
-		var path := Weapons.clip_path(_view)
+		var path := Weapons.clip_path(_view, _stage)
 		_clip_tex = load(path) if ResourceLoader.exists(path) else null
 	if _clip_tex != null:
 		var fw := _clip_tex.get_width() / float(Weapons.CLIP_COLS)
@@ -750,7 +751,7 @@ func _draw_howto(ci: Control, y: float) -> void:
 				Rect2((k % Weapons.CLIP_COLS) * fw, floori(k / float(Weapons.CLIP_COLS)) * fh, fw, fh))
 	else:
 		var a := cr.size.y * 0.6
-		_gear_art(ci, _view, 1, Rect2(cr.get_center() - Vector2(a, a) / 2.0, Vector2(a, a)), true)
+		_gear_art(ci, _view, _stage, Rect2(cr.get_center() - Vector2(a, a) / 2.0, Vector2(a, a)), true)
 	var tx := POP_PLATE + 28.0
 	var tw := ci.size.x - tx
 	UiKit.text(ci, tr("WPN_HOWTO_TITLE"), Vector2(tx, y + 32.0), 30, Color("2e1d00"), true, 0, tw)
