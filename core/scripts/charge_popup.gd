@@ -263,7 +263,7 @@ func _draw_pack_big(ci: Control, sku: String, art: Texture2D) -> void:
 	elif sku == Bm.PACKS[2]:
 		tag = tr("SHOP_TAG_HOT")
 		col = UiKit.ORANGE_DEEP
-	elif first:
+	elif first and UiKit.text_k == 1.0:  # 모바일 세로는 절 제목 옆 한 번 (shop_page, 2026-12-19 띠는 화면당 둘까지)
 		tag = tr("BM_FIRST_2X")
 	if tag != "":
 		var fs := UiKit.fit_size(UiKit.font_bold(), tag, w - 60.0, 18)

@@ -13,7 +13,7 @@ signal claimed(results: Array)
 
 const INFO_H := 60.0
 const LIST_Y := 76.0
-const ROW_H := 236.0
+const ROW_H := 184.0  # 2026-12-19 UI/UX 2차 3단계: 제목 · 첨부(없으면 한 줄 내용) 두 줄 (예전 236)
 const ROW_GAP := 14.0
 const PAD := 20.0  # 줄 안쪽 여백 (docs/art/ui_spacing.md 2절)
 const ICON_BOX := 96.0
@@ -86,6 +86,12 @@ func _ready() -> void:
 	_got.gui_input.connect(func(e: InputEvent) -> void:
 		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
 			_got.visible = false)
+	# 받은 보상 판이 떠 있는 동안 아래 줄 버튼은 숨긴다 (판 칸이 흐린 버튼 위에 겹쳐 보이지 않게, 2026-12-19)
+	_got.visibility_changed.connect(func() -> void:
+		for row in _list.get_children():
+			for c in row.get_children():
+				if c is Button:
+					c.visible = not _got.visible)
 	_body.add_child(_got)
 
 
@@ -177,18 +183,24 @@ func _make_row(m: Dictionary) -> Control:
 			UiKit.draw_tex(row, "art_mail.png", box.grow(-7.0))
 		var x := box.end.x + 18.0
 		var room := rw - x - BTN.x - PAD - 16.0
-		UiKit.text(row, MailBox.title_of(m), Vector2(x, PAD + 30.0), 28, UiKit.TEXT, true, 0, room)
-		var sub := MailBox.sender_of(m) + "  ·  " + MailBox.left_text(int(m.get("left", 0)))
-		UiKit.text(row, sub, Vector2(x, PAD + 66.0), 19, UiKit.MUTED, true, 0, room)
-		var body := MailBox.body_of(m).replace("\n", " ")
-		if body != "":
-			UiKit.text(row, body, Vector2(x, PAD + 102.0), 20, UiKit.TEXT, false, 0, room)
-		_draw_items(row, Vector2(PAD, ROW_H - PAD - CELL.y), items, rw - BTN.x - PAD * 2.0 - 16.0))
+		# 남은 기간 = 오른쪽 위 시계 알약 하나 (보낸 이 줄은 뺐다 — 2026-12-19 원더 "정보량이 너무 많다")
+		var left := MailBox.left_text(int(m.get("left", 0)))
+		var lw := UiKit.text_width(left, 20, true) + 28.0
+		UiKit.pill(row, left, Vector2(rw - PAD - lw, PAD - 4.0), 36.0, 20, UiKit.DESC_INK, Color(UiKit.INK, 0.07), true,
+				14.0)
+		UiKit.text(row, MailBox.title_of(m), Vector2(x, PAD + 30.0), 30, UiKit.TEXT, true, 0, rw - x - lw - PAD - 14.0)
+		if items.is_empty():  # 첨부가 없는 알림 — 내용 한 줄
+			var body := MailBox.body_of(m).replace("\n", " ")
+			if body != "":
+				UiKit.text(row, body, Vector2(x, PAD + 84.0), 22, UiKit.DESC_INK, false, 0, room)
+		else:
+			_draw_items(row, Vector2(x, ROW_H - PAD - CELL.y), items, room))
 	var b := Button.new()
 	b.text = tr("MAIL_CLAIM") if not items.is_empty() else tr("MAIL_OK")
 	b.size = BTN
 	b.position = Vector2(rw - PAD - BTN.x, ROW_H - PAD - BTN.y)
 	b.focus_mode = Control.FOCUS_NONE
+	b.visible = not (_got != null and _got.visible)  # 받은 보상 판 아래에서는 숨김
 	if got:  # 받은 우편: 누를 수 없는 회색 [받음]
 		b.text = tr("MAIL_CLAIMED")
 		UiKit.btn_card(b, UiKit.MUTED, 28)
