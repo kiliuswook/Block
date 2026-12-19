@@ -19,12 +19,35 @@ func _ready() -> void:
 	_test_board(GameState.MODE_CLASSIC)
 	_test_board(GameState.MODE_ENDLESS)
 	_test_keys()
+	_test_stack_order()
 	_test_no_dash()
 	if failures == 0:
 		print("ALL TESTS PASSED")
 	else:
 		print("FAILED: %d" % failures)
 	get_tree().quit(failures)
+
+
+## 떨어지는 블록 순서가 뒤바뀌어도(장풍으로 먼저 나온 블록이 나중 블록 위로 간 경우) 아래 블록을 따라 내려온다 —
+## 떨어지는 블록 위에 '앉아' 앉은 블록 고정(pin_landed)에 걸려 공중에 멈추던 문제 (2026-12-19 원더 제보 "멀티에서 블록이 공중에서 멈춤").
+func _test_stack_order() -> void:
+	for mode in [GameState.MODE_CLASSIC, GameState.MODE_ENDLESS]:
+		var tag := "stage" if mode == GameState.MODE_CLASSIC else "endless"
+		_new_board(mode, "", 0)
+		board.playing = true
+		board.pin_landed = true
+		var r: int = board.rows - 1
+		_cat_at(Vector2i(0, r), 1)
+		# 먼저 나온 블록(0번)이 위, 나중 블록(1번)이 바로 아래 — 둘 다 떨어지는 중
+		board.loose.append({"t": "O", "r": 0, "p": Vector2i(5, r - 12), "s": 1, "ft": 0.0, "lt": 0.0, "o": -1, "f0": r - 12})
+		board.loose.append({"t": "O", "r": 0, "p": Vector2i(5, r - 10), "s": 1, "ft": 0.0, "lt": 0.0, "o": -1, "f0": r - 10})
+		for k in int(8.0 / DT):
+			board._step_loose(DT)
+		var top_y := 999
+		for c: Vector2i in board.grid:
+			top_y = mini(top_y, c.y)
+		_check(board.loose.is_empty() and board.grid.size() == 8 and top_y >= r - 4,
+				tag + ": upper block follows the lower falling block down (no mid-air stop, top row %d)" % top_y)
 
 
 ## 대시 없음 판 (2026-12-17 원더 "좌우 대쉬기능을 제거") — 대시 키를 눌러도 대시가 나가지 않는다.

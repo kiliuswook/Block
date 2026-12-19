@@ -1613,6 +1613,9 @@ func _step_loose(delta: float) -> void:
 			while e.ft >= interval and playing:
 				e.ft -= interval
 				if _loose_blocked(i, Vector2i(0, 1)):
+					if _rests_on_falling(i):
+						e.ft = 0.0  # 아래 블록도 떨어지는 중 — 앉지 않고 그 블록을 따라 내려간다
+						break
 					_land_loose(e, 0)
 					break
 				e.p += Vector2i(0, 1)
@@ -1637,6 +1640,31 @@ func _step_loose(delta: float) -> void:
 						return
 					continue
 		i += 1
+
+
+## 바로 아래를 막는 것이 떨어지는 중인 다른 블록뿐인가 — 그러면 앉지 않는다 (2026-12-19 원더 제보 "멀티에서 블록이 공중에서 멈춤").
+## 먼저 나온 블록이 먼저 걷는데, 냥냥 장풍(위·옆으로 보내기)으로 먼저 나온 블록이 나중 블록 위로 가면 아래 블록에 막혀 '앉고',
+## 앉은 블록 고정(pin_landed)에 걸려 아래 블록이 떠난 뒤에도 공중에 멈춰 박혔다.
+func _rests_on_falling(i: int) -> bool:
+	var e: Dictionary = loose[i]
+	var own := _loose_cells(e)
+	var on_falling := false
+	for c: Vector2i in _loose_cells_at(e, e.p + Vector2i(0, 1)):
+		if c in own:
+			continue
+		if c.x < 0 or c.x >= COLS or c.y >= rows or grid.has(c) or _solid_for_loose(c):
+			return false
+		for j in loose.size():
+			if j != i and c in _loose_cells(loose[j]):
+				if loose[j].s != PieceState.FALLING:
+					return false
+				on_falling = true
+	return on_falling
+
+
+## 떨어지는 블록을 막는 판 고유의 칸 (대전·서바이벌의 방해 칸) — 기본 판에는 없다.
+func _solid_for_loose(_c: Vector2i) -> bool:
+	return false
 
 
 ## 떨어져 나간 블록이 스택/바닥에 닿았다: 낙하 거리만큼 세게, 하드드롭이면 더 세게.

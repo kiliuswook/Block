@@ -954,6 +954,11 @@ func _loose_blocked(i: int, dir: Vector2i) -> bool:
 	return false
 
 
+## 방해 칸은 떨어지는 블록을 막는다 (escape_board._rests_on_falling).
+func _solid_for_loose(c: Vector2i) -> bool:
+	return _ride_index(c) >= 0
+
+
 ## 냥이에게도 단단하다 — 밟고 설 수 있다.
 func rect_hits_solid(r: Rect2) -> bool:
 	if super(r):
