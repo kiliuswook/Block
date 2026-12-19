@@ -127,4 +127,5 @@ godot --path . res://tests/mobile_shots.tscn -- --mobile --sizes=1080x1920,1080x
 - 두 버튼 한 줄을 적용한 곳: 일시정지, 확인 창(`settings_panel._ask` — 포기하기·계정 전환·로그아웃·계정 삭제), 앱 종료 확인, 닉네임 변경, 업데이트 알림.
 - 캐릭터 화면(대표 캐릭터 설정 확인 · 나만의 냥이 파츠 구매)은 원더 지시로 손대지 않았다.
 - 설정 화면에서 확인 창·쿠폰 창이 떠 있으면 위 바의 프로필·우편·설정은 딤 아래처럼 어둡고 눌리지 않는다. 골드·캔만 밝다(`settings_panel.popup_open()`).
+- **설정 화면 자체에서도 위 바는 보이기만 하고 눌리지 않는다**(2026-12-19 원더 "설정 화면에서 뒷배경 버튼은 눌리지 않게 해줘"): 프로필·재화·우편·설정 모두 입력을 막고(`UserHud.locked` — 어둡게 하지는 않는다, `_gear_btn`·`_mail_btn` 은 `MOUSE_FILTER_IGNORE`), 설정은 아래 `뒤로가기`로만 닫는다. 닫으면 다시 눌린다. 회귀 `res://tests/test_settings_lock.tscn -- --mobile`.
 

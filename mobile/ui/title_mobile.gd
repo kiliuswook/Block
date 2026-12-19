@@ -1114,10 +1114,13 @@ func _tick_lobby() -> void:
 		$UI.move_child(_topbar, _settings.get_index())  # 설정 화면 위에 같은 위 바
 	# 설정 화면의 확인 창·쿠폰 창이 떠 있으면 위 바 우편·설정은 딤 아래처럼 어둡게, 누를 수 없게 (재화는 밝게 — user_hud)
 	var pop_on: bool = _settings_open() and _settings.has_method("popup_open") and _settings.popup_open()
+	# 설정 화면 자체에서도 위 바(우편·설정·프로필·재화)는 보이기만 하고 누를 수 없다 — 2026-12-19 원더
+	# "설정 화면에서 뒷배경 버튼은 눌리지 않게 해줘". 설정은 아래 '뒤로가기'로만 닫는다.
+	var set_on: bool = _settings_open() and not _splash
 	for b: Button in [_gear_btn, _mail_btn]:
 		if b == null:
 			continue
-		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if pop_on else Control.MOUSE_FILTER_STOP
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if pop_on or set_on else Control.MOUSE_FILTER_STOP
 		var a := UiKit.DIM.a
 		b.modulate = Color(1.0 - a + UiKit.DIM.r * a, 1.0 - a + UiKit.DIM.g * a, 1.0 - a + UiKit.DIM.b * a) \
 				if pop_on else Color.WHITE
@@ -1182,6 +1185,7 @@ func _sync_hud() -> void:
 	# 팝업(캐릭터·장비 정보, 우편, 출석, 랭킹 …)도 같다 — 2026-12-17 원더 "상세보기 팝업을 띄웠을 때 상단메뉴(프로필, 재화)
 	# UI가 사라지고 있어 … 상단 UI가 특정상황에 사라지는 현상 체크해서 수정해줘". 팝업 카드는 위 바 아래로 내린다(_fit_pop_cards).
 	if _user_hud != null:
+		_user_hud.locked = _settings_open() and not _splash  # 설정 화면은 위 바를 보이기만 (2026-12-19 원더)
 		var pop := _fit_pop_cards()
 		_user_hud.dimmed = pop or (_matching != null and _matching.visible) \
 				or (_settings_open() and _settings.has_method("popup_open") and _settings.popup_open())

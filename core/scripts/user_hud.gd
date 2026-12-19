@@ -106,7 +106,17 @@ var dimmed := false:
 				# 누르는 것은 막는다(아래 _block_input).
 				var keep := c == _wallet and UiKit.text_k != 1.0
 				(c as CanvasItem).modulate = tint if v and not keep else Color.WHITE
-		_block_input(self, v)
+		_block_input(self, dimmed or locked)
+
+
+## 밝게 보이되 누르지 못하게 — 설정 화면처럼 전체 화면 페이지 위에 같은 위 바만 보여 줄 때
+## (2026-12-19 원더 "설정 화면에서 뒷배경 버튼은 눌리지 않게 해줘").
+var locked := false:
+	set(v):
+		if locked == v:
+			return
+		locked = v
+		_block_input(self, dimmed or locked)
 
 
 func _block_input(n: Node, on: bool) -> void:
