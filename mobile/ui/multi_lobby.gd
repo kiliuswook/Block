@@ -71,7 +71,12 @@ const P_REWARD_W_MAX := 270.0  # 긴 번역(Belohnungen·Recompensas…)은 버�
 const P_FOOT_PAD := 30.0  # 카드 면 끝 ↔ 아래 줄 내용 (docs/art/ui_spacing.md 2절 카드 안쪽 여백)
 const P_FOOT_BTN_GAP := 14.0  # 아래 줄 [순위] ↔ [보상]
 const P_FOOT_UP := 44.0  # 아래 줄 기준선을 시작 버튼 위로 띄우는 거리 (버튼 테 + 틈)
-const P_CAT_H := 165.0
+const P_CAT_H := 0.0  # 이번 주 냥이 카드는 보상 팝업 안으로 (2026-12-19 UI/UX 2차 3단계)
+const P_MODE_H2 := 560.0  # 서바이벌 카드: 이름 · 그림 · [등급 점수 · 내 순위 | 순위 ›] 한 줄 (시작 버튼은 아래 띠)
+const P_BAND_H := 134.0  # 주 버튼 띠 높이 (화면 1.2배 = 160 — docs/art/ui_spacing.md 8절)
+const P_BAND_SIDE := 60.0  # 띠 양옆 (화면 72)
+const P_BAND_AIR := 26.0  # 띠 ↔ 아래 탭·위 카드
+const P_SOLO_BTN := Vector2(200.0, 116.0)  # 싱글 [시작] (보조 버튼 — 화면 120 넘게)
 const P_SOLO_H := 150.0
 const P_RANK_W := 170.0  # 위 줄 [순위]
 const P_ACHV_W := 190.0  # 위 줄 업적 알약 (title_mobile 이 지은 버튼을 achv 로 물려 받아 자리만 잡는다)
@@ -146,7 +151,8 @@ func _ready() -> void:
 	reward_btn.draw.connect(func() -> void:
 		var d := reward_btn.size.y * 0.66
 		var dy := 4.0 if reward_btn.is_pressed() else 0.0
-		UiKit.draw_tex(reward_btn, "gift.png", Rect2(Vector2(16.0, (reward_btn.size.y - d) / 2.0 - 4.0 + dy),
+		var x := 16.0 if reward_btn.text != "" else (reward_btn.size.x - d) / 2.0  # 시안: 그림만 (카드 왼쪽 위)
+		UiKit.draw_tex(reward_btn, "gift.png", Rect2(Vector2(x, (reward_btn.size.y - d) / 2.0 - 4.0 + dy),
 				Vector2(d, d))))
 	add_child(reward_btn)
 	reward_btns = [reward_btn]
@@ -181,6 +187,13 @@ func _ready() -> void:
 	solo_rank_btn.text = tr("MULTI_RANK_BTN")
 	solo_rank_btn.focus_mode = Control.FOCUS_NONE
 	UiKit.btn_yellow(solo_rank_btn, 30)
+	solo_rank_btn.draw.connect(func() -> void:  # 시안: 트로피 그림만
+		if not _hero_on():
+			return
+		var d := solo_rank_btn.size.y * 0.62
+		var dy := 4.0 if solo_rank_btn.is_pressed() else 0.0
+		UiKit.draw_tex(solo_rank_btn, "art_trophy.png", Rect2((solo_rank_btn.size - Vector2(d, d)) / 2.0
+				+ Vector2(0.0, dy - 4.0), Vector2(d, d))))
 	solo_rank_btn.pressed.connect(func() -> void:
 		Sfx.play("click")
 		solo_rank_pressed.emit())
@@ -224,7 +237,7 @@ func _lay() -> void:
 	var low := not BATTLE_ON  # 서바이벌 한 장 = 새 세로 배치 (대전을 다시 켜면 예전 배치)
 	trophy_h = P_TROPHY_H if low else TROPHY_H
 	cat_h = P_CAT_H if low else CAT_H
-	mode_h = P_MODE_H if low else MODE_H
+	mode_h = P_MODE_H2 if low else MODE_H
 	solo_h = P_SOLO_H if low else SOLO_H
 	var gap := rim[3] + AIR + rim[1]
 	trophy_y = rim[1]
@@ -232,8 +245,8 @@ func _lay() -> void:
 	mode_w = (W - mode_gap * (MODES.size() - 1)) / float(MODES.size())
 	if low:  # (트로피는 위 줄 알약) 서바이벌 → 이번 주 카드 → 싱글
 		mode_y = rim[1]
-		cat_y = mode_y + mode_h + gap
-		solo_y = cat_y + cat_h + gap
+		cat_y = mode_y + mode_h
+		solo_y = mode_y + mode_h + gap
 	else:
 		cat_y = trophy_y + trophy_h + gap
 		mode_y = cat_y + cat_h + gap
@@ -251,8 +264,20 @@ func content_rect() -> Rect2:
 		return Rect2((view.x - ww) / 2.0, top + (bottom - top - hh) / 2.0, ww, hh)
 	var h := H * s
 	var y0 := top + ROW_H + ROW_AIR
-	var spare := maxf(bottom - y0 - h, 0.0)
+	var spare := maxf(_body_bottom() - y0 - h, 0.0)
 	return Rect2((view.x - W * s) / 2.0, y0 + minf(spare * 0.3, 80.0), W * s, h)
+
+
+## 카드가 설 수 있는 아래 끝 — 세로 시안은 주 버튼 띠 위 (2026-12-19).
+func _body_bottom() -> float:
+	if _hero_on():
+		return band_rect().position.y - P_BAND_AIR
+	return bottom
+
+
+## 주 버튼 띠 [버티기 시작] — 아래 탭 바로 위, 화면 폭 - 양옆 (화면 좌표).
+func band_rect() -> Rect2:
+	return Rect2(P_BAND_SIDE, bottom - P_BAND_AIR - P_BAND_H, view.x - P_BAND_SIDE * 2.0, P_BAND_H)
 
 
 func _wide() -> bool:
@@ -264,7 +289,7 @@ func _scale() -> float:
 		return minf(1.0, minf((bottom - top - 40.0) / WIDE_H,
 				(view.x - 120.0) / (W * 2.0 + WIDE_GAP)))
 	var rim := UiKit.card_rim()
-	return minf(1.0, minf((bottom - top - ROW_H - ROW_AIR - 20.0) / maxf(H, 1.0),
+	return minf(1.0, minf((_body_bottom() - top - ROW_H - ROW_AIR - 20.0) / maxf(H, 1.0),
 			(view.x - 40.0) / (W + rim[0] + rim[2])))
 
 
@@ -333,27 +358,44 @@ func _place() -> void:
 		var row := Rect2(m.position.x + 24.0, m.end.y - sh - 26.0, m.size.x - 48.0, sh)
 		if hero:
 			row = Rect2(m.position.x + 20.0, m.end.y - sh - 20.0, m.size.x - 40.0, sh)
-		_put(start_btns[i], row, 54 if hero else 44)
+		if hero:  # 시작 버튼은 카드 밖 아래 띠 (화면 좌표 — 배율 없이 늘 같은 크기)
+			var b: Button = start_btns[i]
+			var band := band_rect()
+			b.position = band.position
+			b.size = band.size
+			b.add_theme_font_size_override("font_size", UiKit.fs(54))
+			b.queue_redraw()
+		else:
+			_put(start_btns[i], row, 44)
 		if MODES[i] == "coop":
 			_shift_label(start_btns[i], _badge_w(_scale()) + 22.0 * _scale() if Bm.plays_on() else 0.0)
 		var ix := m.position.x + 18.0 if BATTLE_ON else m.end.x - 18.0 - ICON
 		_put(info_btns[i], Rect2(ix, m.position.y + 18.0, ICON, ICON), 0)
+		if hero:  # 보상은 ⓘ 와 마주 보는 왼쪽 위 그림 버튼 하나
+			reward_btn.text = ""
+			UiKit.pad_label(reward_btn, 0.0)
+			_put(reward_btn, Rect2(m.position.x + 18.0, m.position.y + 18.0, ICON, ICON), 0)
 	if hero:  # 카드 아래 줄 오른쪽 [순위][보상] 노란 버튼 둘 (2026-12-15 원더 — 순위는 위 줄에서 카드 안으로,
 		# 보상은 12-14 "서바이벌 보상정보 버튼이 사라졌어" 로 되살린 자리). 내용 좌표.
 		var m := mode_rect(0)
-		var y := _hero_foot_mid(m) - P_REWARD_H / 2.0
-		var rw := _foot_btn_w(tr("CHAR_REWARD"), 16.0 + P_REWARD_H * 0.66 + 4.0)
-		var kw := _foot_btn_w(tr("MULTI_RANK_BTN"), 20.0 + P_REWARD_H * 0.56 + 4.0)
-		_foot_w = rw + kw
-		var rx := m.end.x - P_FOOT_PAD - rw
-		_put(reward_btn, Rect2(rx, y, rw, P_REWARD_H), 24)
+		var fh := P_REWARD_H + 12.0
+		var y := _hero_foot_mid(m) - fh / 2.0
+		var label := tr("MULTI_RANK_BTN") + " ›"
+		var kw := _foot_btn_w(label, 20.0 + fh * 0.56 + 4.0)
+		_foot_w = kw
+		_put(rank_btn, Rect2(m.end.x - P_FOOT_PAD - kw, y, kw, fh), 26)
+		rank_btn.text = label
 		# 그림 자리는 빈칸이 아니라 왼쪽 여백으로 비운다 — 긴 번역은 TextFit 이 줄인다 (2026-12-17 언어 전수 점검)
-		reward_btn.text = tr("CHAR_REWARD")
-		UiKit.pad_label(reward_btn, 16.0 + reward_btn.size.y * 0.66 + 4.0)
-		_put(rank_btn, Rect2(rx - P_FOOT_BTN_GAP - kw, y, kw, P_REWARD_H), 24)
-		rank_btn.text = tr("MULTI_RANK_BTN")
 		UiKit.pad_label(rank_btn, 20.0 + rank_btn.size.y * 0.56 + 4.0)
 	var s := solo_rect()
+	if hero:  # [트로피 그림] [시작]
+		var sb := P_SOLO_BTN
+		var hy := s.position.y + (s.size.y - sb.y) / 2.0
+		_put(solo_btn, Rect2(Vector2(s.end.x - 24.0 - sb.x, hy), sb), 38)
+		_put(solo_rank_btn, Rect2(Vector2(s.end.x - 24.0 - sb.x - BTN_GAP - sb.y, hy), Vector2(sb.y, sb.y)), 0)
+		solo_rank_btn.text = ""
+		return
+	solo_rank_btn.text = tr("MULTI_RANK_BTN")
 	var by := s.position.y + (s.size.y - SOLO_BTN.y) / 2.0
 	_put(solo_btn, Rect2(Vector2(s.end.x - 24.0 - SOLO_BTN.x, by), SOLO_BTN), 36)
 	_put(solo_rank_btn, Rect2(Vector2(s.end.x - 24.0 - SOLO_BTN.x * 2.0 - BTN_GAP, by), SOLO_BTN), 30)
@@ -406,8 +448,6 @@ func _draw() -> void:
 	UiKit.paint_backdrop(self, view, 0, true)
 	var r := content_rect()
 	var s := _scale()
-	if _hero_on():
-		_draw_trophy_row(Store.trophy())
 	draw_set_transform(r.position, 0.0, Vector2(s, s))
 	_draw_trophy()
 	_draw_battle_cat()
@@ -506,14 +546,8 @@ func _hero_on() -> bool:
 func _draw_mode_hero(m: Rect2) -> void:
 	var cx := m.get_center().x
 	var w := m.size.x - 60.0
-	# 위 리본 (카드 윗테에 걸친 주황 띠)
-	var line := tr("MULTI_COOP_LINE")
-	var lw := minf(UiKit.text_width(line, 24, true) + 56.0, w)
-	var rib := Rect2(cx - lw / 2.0, m.position.y - 6.0, lw, 50.0)
-	_flat(rib.grow(4.0), UiKit.WHITE, 26)
-	_flat(rib, P_RIBBON, 22)
-	UiKit.text(self, line, Vector2(cx, rib.position.y + 35.0), 24, UiKit.WHITE, true, 1, lw - 24.0)
-	var ty := m.position.y + 112.0
+	# 위 한 줄 설명 리본은 뺐다 — 규칙은 ⓘ (2026-12-19 원더 "캐주얼 게임 치고는 정보량이 너무 많다")
+	var ty := m.position.y + 84.0
 	UiKit.text(self, tr("COOP_TITLE"), Vector2(cx, ty + 5.0), 60, UiKit.WHITE, true, 1, w - ICON * 2.0)
 	UiKit.text(self, tr("COOP_TITLE"), Vector2(cx, ty), 60, P_TITLE, true, 1, w - ICON * 2.0)
 	UiKit.draw_tex(self, "coop_hero.png", Rect2(cx - P_HERO / 2.0, ty + 18.0, P_HERO, P_HERO))
@@ -521,25 +555,26 @@ func _draw_mode_hero(m: Rect2) -> void:
 	# 오른쪽은 노란 [순위][보상] 버튼(rank_btn · reward_btn) — 순위 창 · 보상 정보 팝업
 
 
-## 서바이벌 카드 아래 줄 왼쪽: 트로피 그림 · `내 랭킹` · 큰 `n위` (순위 없음이면 `-` + `n/5판`).
+## 서바이벌 카드 아래 줄 왼쪽 한 줄: 등급 메달 · `평민 1,189 · 214위` (순위 없음이면 `· n/5판`).
+## 2026-12-19 UI/UX 2차 3단계 — 위 줄 트로피 알약과 `내 랭킹` 을 이 한 줄로 합쳤다. 오른쪽은 [순위 ›] (rank_btn).
 func _draw_my_rank(m: Rect2) -> void:
 	var mid := _hero_foot_mid(m)
 	var x := m.position.x + P_FOOT_PAD
-	var room := m.size.x - P_FOOT_PAD * 2.0 - _foot_w - P_FOOT_BTN_GAP - 20.0
-	var ic := 44.0
-	UiKit.draw_tex(self, "art_trophy.png", Rect2(x, mid - ic / 2.0 - 2.0, ic, ic))
-	x += ic + 10.0
-	room -= ic + 10.0
-	var lw := UiKit.text(self, tr("RANK_MINE"), Vector2(x, mid + 9.0), 22, UiKit.MUTED, true, 0, room)
-	x += lw + 12.0
-	room -= lw + 12.0
+	var room := m.size.x - P_FOOT_PAD * 2.0 - _foot_w - 20.0
+	var t := Store.trophy()
+	_medal(Vector2(x + 26.0, mid), 26.0, Rules.tier_index(t))
+	x += 64.0
+	room -= 64.0
 	var rank := int(my_rank_me.get("rank", 0)) if my_rank_state == "ok" else 0
-	var val := tr("RANK_POSITION").format({"rank": UiKit.commas(rank)}) if rank > 0 else "-"
-	var vw := UiKit.text(self, val, Vector2(x, mid + 13.0), 32, UiKit.TEXT, true, 0, room)
-	if rank <= 0 and my_rank_state == "ok":  # 아직 순위 없음 — 이번 기간 판 수 / 필요 판 수
-		UiKit.text(self, tr("MULTI_RANK_NEED_SHORT").format({"n": int(my_rank_me.get("games", 0)),
-				"min": my_rank_min}), Vector2(x + vw + 12.0, mid + 9.0), 22, UiKit.MUTED, true, 0,
-				room - vw - 12.0)
+	var tail := ""
+	if rank > 0:
+		tail = tr("RANK_POSITION").format({"rank": UiKit.commas(rank)})
+	elif my_rank_state == "ok":  # 아직 순위 없음 — 이번 기간 판 수 / 필요 판 수
+		tail = tr("MULTI_RANK_NEED_SHORT").format({"n": int(my_rank_me.get("games", 0)), "min": my_rank_min})
+	var line := tr(Rules.tier_key(t)) + " " + UiKit.commas(t)
+	if tail != "":
+		line += " · " + tail
+	UiKit.text(self, line, Vector2(x, mid + 12.0), 32, UiKit.TEXT, true, 0, room)
 
 
 ## 아래 줄 [순위]·[보상] 버튼 폭 (내용 좌표): 보통 P_REWARD_W, 글자 + 그림 자리가 더 길면 P_REWARD_W_MAX 까지.
@@ -551,7 +586,7 @@ func _foot_btn_w(label: String, icon_px: float) -> float:
 
 ## 서바이벌 큰 카드 아래 줄(내 랭킹 · [순위][보상] 버튼)의 가운데 y — 시작 버튼 위로 P_FOOT_UP + 버튼 반 높이.
 func _hero_foot_mid(m: Rect2) -> float:
-	return m.end.y - P_START_H - 20.0 - P_FOOT_UP - 10.0
+	return m.end.y - P_FOOT_PAD - (P_REWARD_H + 12.0) / 2.0
 
 
 ## 판 그림으로 바뀌지 않는 맨 둥근 상자.
@@ -605,11 +640,11 @@ func _draw_solo() -> void:
 	var w := r.end.x - 24.0 - SOLO_BTN.x * 2.0 - BTN_GAP * 2.0 - x
 	var best := SoloRecord.best()
 	var k := r.size.y / SOLO_H  # 세로 새 배치는 카드가 조금 낮다
-	if _hero_on():  # 이름 + 한 줄 (기록 · 오늘 골드)
-		UiKit.text(self, tr("SOLO_TITLE"), Vector2(x, r.position.y + 66.0), 36, UiKit.TEXT, true, 0, w)
-		var sub := (tr("COOP_LOBBY_BEST").format({"n": best}) if best > 0 else tr("SOLO_LOBBY_NONE")) + " · " \
-				+ tr("SOLO_LOBBY_GOLD").format({"n": SoloReward.today_gold(), "max": SoloReward.DAY_GOLD})
-		UiKit.text(self, sub, Vector2(x, r.position.y + 112.0), 22, UiKit.MUTED, true, 0, w)
+	if _hero_on():  # 이름 + 내 최고 (오늘 골드는 판 결과에서 — 2026-12-19 UI/UX 2차 3단계)
+		w = r.end.x - 24.0 - P_SOLO_BTN.x - BTN_GAP * 2.0 - P_SOLO_BTN.y - x
+		UiKit.text(self, tr("SOLO_TITLE"), Vector2(x, r.position.y + 64.0), 38, UiKit.TEXT, true, 0, w)
+		UiKit.text(self, tr("COOP_LOBBY_BEST").format({"n": best}) if best > 0 else tr("SOLO_LOBBY_NONE"),
+				Vector2(x, r.position.y + 114.0), 28, UiKit.DESC_INK, true, 0, w)
 		return
 	UiKit.text(self, tr("SOLO_TITLE"), Vector2(x, r.position.y + 70.0 * k), 38, UiKit.TEXT, true, 0, w)
 	UiKit.text(self, tr("COOP_LOBBY_BEST").format({"n": best}) if best > 0 else tr("SOLO_LOBBY_NONE"),
@@ -624,8 +659,7 @@ func _draw_battle_cat() -> void:
 	var cat := GameState.battle_cat()
 	if cat == "":
 		return
-	if _hero_on():
-		_draw_cat_low(cat)
+	if _hero_on():  # 이번 주 냥이 카드는 보상 팝업(🎁)이 보여 준다 — 2026-12-19 UI/UX 2차 3단계
 		return
 	var card := Rect2(0.0, cat_y, W, CAT_H)
 	UiKit.round_rect(self, Rect2(card.position + Vector2(0.0, 10.0), card.size), UiKit.BLUE_DEEP, 40)

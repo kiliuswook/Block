@@ -22,7 +22,11 @@ signal again_pressed()
 const CARD_W := 900.0
 ## 2026-12-19 결과 팝업 개선(원더 "개선 적용해줘", 시안 A): 내 줄만 높게(ME_H) · 보상은 같은 모양 칸 2×2
 ## (트로피 · 이번 기간 카드 / 골드 · 경험치) · 버튼은 보상 칸 바로 아래 — 예전 버튼 위 빈 자리를 없앴다.
-const ROW_TOP := 280.0
+## 2026-12-19 UI/UX 2차 3단계(원더 "캐주얼 게임 치고는 정보량이 너무 많다"): 순위 도장 바로 아래 얻은 것 셋
+## [트로피 · 골드 · 경험치]을 크게 한 줄, 그 아래 순위 네 줄. 이번 기간 카드 칸은 뺐다(보상 팝업이 보여 준다).
+const GAIN_TOP := 272.0
+const GAIN_H := 190.0
+const ROW_TOP := GAIN_TOP + GAIN_H + 44.0
 const ROW_H := 104.0
 const ME_H := 136.0
 const ROW_GAP := 10.0
@@ -32,8 +36,7 @@ const CELL_GAP := 24.0  # 칸 사이 — 오른쪽 위 증감 알약이 위 칸 
 const BTN_GAP := 40.0
 const BTN_H := 130.0
 const BTN_PAD := 44.0
-const CARD_H := ROW_TOP + ME_H + ROW_H * 3.0 + ROW_GAP * 3.0 + GRID_PAD + CELL_H * 2.0 + CELL_GAP \
-		+ BTN_GAP + BTN_H + BTN_PAD
+const CARD_H := ROW_TOP + ME_H + ROW_H * 3.0 + ROW_GAP * 2.0 + BTN_GAP + BTN_H + BTN_PAD
 
 ## 연출 시각 (초, 결과창이 열린 때부터).
 const FX_CARD := 0.28  # 카드 튀어나옴
@@ -233,7 +236,7 @@ func _cues() -> void:
 	_cue("delta", FX_TROPHY + 0.25 + FX_COUNT, "milestone" if delta > 0 else "puff")
 	if _tier_changed():
 		_cue("tier", FX_TROPHY + 0.35 + FX_COUNT, "record")
-	_cue("cards", FX_CARDS, "capsule")
+	# 이번 기간 카드 칸은 뺐다 (2026-12-19) — 캡슐 소리도 없음. 합류·단계 소리는 남긴다
 	if bool(cards.get("grade_up", false)):
 		_cue("grade", FX_CARDS + 0.2, "record")
 	_cue("pay", FX_PAY + 0.1, "gold")
@@ -304,33 +307,27 @@ func _draw() -> void:
 		_push(base, r.get_center(), lerpf(0.55, 1.0, _back(k)))
 		_draw_row(rows[i], r, i)
 	draw_set_transform_matrix(base)
-	# 보상 칸 2×2 — 트로피 · 이번 기간 카드 / 골드 · 경험치. 모두 같은 모양 (흰 칸 + 오른쪽 위 증감 알약 + 아래 게이지)
-	var gy := _grid_top()
-	draw_line(Vector2(120.0, gy - GRID_PAD / 2.0), Vector2(CARD_W - 120.0, gy - GRID_PAD / 2.0),
-			UiKit.PANEL_LINE, 3.0)
-	var cw := (CARD_W - 80.0 - CELL_GAP) / 2.0
-	var boxes := [Rect2(40.0, gy, cw, CELL_H), Rect2(40.0 + cw + CELL_GAP, gy, cw, CELL_H),
-			Rect2(40.0, gy + CELL_H + CELL_GAP, cw, CELL_H),
-			Rect2(40.0 + cw + CELL_GAP, gy + CELL_H + CELL_GAP, cw, CELL_H)]
-	var ats := [FX_TROPHY, FX_CARDS, FX_PAY, FX_PAY + 0.08]
-	for j in 4:
+	# 얻은 것 셋 — 트로피 · 골드 · 경험치 (같은 모양 칸 + 큰 +n). 가는 선으로 순위 줄과 나눈다
+	draw_line(Vector2(120.0, ROW_TOP - 22.0), Vector2(CARD_W - 120.0, ROW_TOP - 22.0), UiKit.PANEL_LINE, 3.0)
+	var cw := (CARD_W - 80.0 - CELL_GAP * 2.0) / 3.0
+	var ats := [FX_TROPHY, FX_PAY, FX_PAY + 0.08]
+	for j in 3:
 		if _t < ats[j]:
 			continue
-		var bx: Rect2 = boxes[j]
+		var bx := Rect2(40.0 + (cw + CELL_GAP) * j, GAIN_TOP, cw, GAIN_H)
 		_push(base, bx.get_center(), lerpf(0.6, 1.0, _back(_k(ats[j], 0.3))))
 		_cell(bx)
 		match j:
 			0: _draw_trophy(base, bx)
-			1: _draw_cards(base, bx)
-			2: _draw_gold(base, bx)
-			3: _draw_xp(base, bx)
+			1: _draw_gold(base, bx)
+			2: _draw_xp(base, bx)
 		draw_set_transform_matrix(base)
 	draw_set_transform(Vector2.ZERO)
 
 
 ## 보상 칸 맨 위 y (순위 줄 아래). 줄 수가 모자라도 네 줄 자리를 잡는다 — 카드 높이가 고정이라.
 func _grid_top() -> float:
-	return ROW_TOP + ME_H + ROW_H * 3.0 + ROW_GAP * 3.0 + GRID_PAD
+	return GAIN_TOP
 
 
 ## 내 순위 도장 (메달 + 크게 내려와 쾅) + 둘째 줄 (신기록이면 금색 알약).
@@ -427,7 +424,7 @@ func _draw_row(f: RefCounted, r: Rect2, i: int) -> void:
 		right -= UiKit.pill(self, tr("BATTLE_OUT"), Vector2(right - UiKit.text_width(tr("BATTLE_OUT"), 22, true) - 28.0,
 				cy - 19.0), 38.0, 22, Color("6f6a60"), Color("e6e1d6"), true, 14.0) + 14.0
 	# 이름 + 알약 (나 · AI)
-	var tag := tr("BATTLE_ME") if mine else ("AI" if f.is_ai else "")
+	var tag := tr("BATTLE_ME") if mine else ""  # AI 알약은 뺐다 (2026-12-19 UI/UX 2차 3단계)
 	var tag_w := (UiKit.text_width(tag, 24, true) + 32.0) if tag != "" else 0.0
 	var nw := UiKit.text(self, f.nick, Vector2(nx, cy + (14.0 if mine else 11.0)), 40 if mine else 32,
 			UiKit.TEXT, true, 0, maxf(right - nx - tag_w - 12.0, 60.0))
@@ -485,7 +482,14 @@ func _gauge(box: Rect2, ratio: float, col: Color, caption: String) -> void:
 				box.size.x - 52.0)
 
 
-## 트로피 칸: 등급 그림 · 숫자(올라감) · 등급 이름(바뀌면 튀김 + 반짝이) · 증감 알약 · 다음 등급까지 게이지.
+## 얻은 것 칸 공통: 위 가운데 그림 · 그 아래 큰 `+n` (올라감) · 맨 아래 한 줄 (지금 값).
+func _gain(box: Rect2, big: String, col: Color, caption: String, cap_col: Color) -> void:
+	UiKit.text(self, big, Vector2(box.get_center().x, box.position.y + 138.0), 60, col, true, 1, box.size.x - 24.0)
+	UiKit.text(self, caption, Vector2(box.get_center().x, box.position.y + 174.0), 26, cap_col, true, 1,
+			box.size.x - 24.0)
+
+
+## 트로피 칸: 등급 그림 · `+9` · `평민 1,189` (등급이 바뀌면 그림이 튀고 이름이 바뀐다).
 func _draw_trophy(_base: Transform2D, box: Rect2) -> void:
 	var count_at := FX_TROPHY + 0.25
 	var k := _smooth(_k(count_at, FX_COUNT))
@@ -494,91 +498,64 @@ func _draw_trophy(_base: Transform2D, box: Rect2) -> void:
 	var changed := _tier_changed()
 	var tier_at := count_at + FX_COUNT + 0.1
 	var shown_tier := Rules.tier_index(after) if (not changed or _t >= tier_at) else Rules.tier_index(before)
-	var ic := Vector2(box.position.x + 68.0, box.position.y + 62.0)
+	var ic := Vector2(box.get_center().x, box.position.y + 40.0)
 	var bump := 1.0
 	if changed and _t >= tier_at:
 		bump = lerpf(1.6, 1.0, _back(_k(tier_at, 0.35)))
-	draw_set_transform_matrix(_pushed * Transform2D(0.0, Vector2(bump, bump), 0.0, ic))
-	_trophy_icon(Vector2.ZERO, 40.0, shown_tier)
-	draw_set_transform_matrix(_pushed)
-	var tx := box.position.x + 124.0
-	UiKit.text(self, UiKit.commas(now), Vector2(tx, box.position.y + 74.0), 52, UiKit.TEXT, true, 0,
-			box.end.x - 30.0 - tx)
-	var tier := tr(Rules.tier_key(after))
-	if changed and _t >= tier_at:
-		tier = tr("BATTLE_TIER_CHANGED").format({"tier": tier})
 		_burst(ic, tier_at, 8, 150.0, 40.0, 0.6)
-	elif changed:
-		tier = tr(Rules.tier_key(before))
+	draw_set_transform_matrix(_pushed * Transform2D(0.0, Vector2(bump, bump), 0.0, ic))
+	_trophy_icon(Vector2.ZERO, 28.0, shown_tier)
+	draw_set_transform_matrix(_pushed)
+	var d := int(round(delta * k))
 	var tier_pts := after if (not changed or _t >= tier_at) else before
-	UiKit.text(self, tier, Vector2(tx, box.position.y + 112.0), 26,
-			Rules.tier_color(tier_pts).darkened(0.35), true, 0, box.end.x - 26.0 - tx)
-	# 다음 등급까지 — 지금 등급 시작점 ~ 다음 등급 시작점 (맨 위 등급이면 가득)
-	var span: Array = Rules.tier_span(now)
-	var ratio := 1.0
-	var cap := UiKit.commas(now)
-	if int(span[1]) > 0:
-		ratio = float(now - int(span[0])) / float(int(span[1]) - int(span[0]))
-		cap += " / " + UiKit.commas(int(span[1]))
-	_gauge(box, ratio, Rules.tier_color(now), cap)
-	var dtxt := ("+%d" % delta) if delta >= 0 else str(delta)
-	_badge(box, dtxt, UiKit.GREEN_DEEP if delta >= 0 else UiKit.RED, count_at + FX_COUNT)
+	var cap := tr(Rules.tier_key(tier_pts)) + " " + UiKit.commas(now)
+	if changed and _t >= tier_at:
+		cap = tr("BATTLE_TIER_CHANGED").format({"tier": tr(Rules.tier_key(after))})
+	_gain(box, ("+%d" % d) if delta >= 0 else str(d), UiKit.GREEN_DEEP if delta >= 0 else UiKit.RED, cap,
+			Rules.tier_color(tier_pts).darkened(0.35))
 
 
-## 골드 칸: 코인 · 지갑(올라감) · `골드` · 획득 줄(+ VIP ×2 알약) · 증감 알약.
+## 골드 칸: 코인 · `+40` · 지갑 (VIP 면 `VIP ×2` 알약이 그림 옆).
 func _draw_gold(_base: Transform2D, box: Rect2) -> void:
 	var k := _smooth(_k(FX_PAY + 0.1, FX_PAY_COUNT))
 	var g := int(pay.get("gold", 0)) + int(pay.get("level_gold", 0))
-	var from := int(pay.get("gold_from", GameState.gold - g))
-	var coin_c := Vector2(box.position.x + 68.0, box.position.y + 62.0)
+	var coin_c := Vector2(box.get_center().x, box.position.y + 40.0)
 	var cb := 1.0 + 0.25 * sin(clampf((_t - FX_PAY - 0.1) / FX_PAY_COUNT, 0.0, 1.0) * PI * 3.0) * (1.0 - k)
 	draw_set_transform_matrix(_pushed * Transform2D(0.0, Vector2(cb, cb), 0.0, coin_c))
-	UiKit.draw_tex(self, "coin.png", Rect2(-40.0, -40.0, 80.0, 80.0))
+	UiKit.draw_tex(self, "coin.png", Rect2(-28.0, -28.0, 56.0, 56.0))
 	draw_set_transform_matrix(_pushed)
-	var tx := box.position.x + 124.0
-	UiKit.text(self, UiKit.commas(from + int(round(g * k))), Vector2(tx, box.position.y + 74.0), 52, UiKit.TEXT,
-			true, 0, box.end.x - 30.0 - tx)
-	UiKit.text(self, tr("POP_REWARD_GOLD"), Vector2(tx, box.position.y + 112.0), 26, UiKit.GOLD_DEEP, true)
-	var line := tr("HUD_EARNED").format({"gold": UiKit.commas(int(round(g * k)))})
-	var lx := box.position.x + 26.0
-	var lw := UiKit.text(self, line, Vector2(lx, box.position.y + 172.0), 28, UiKit.GOLD_DEEP, true, 0,
-			box.size.x - 52.0 - (130.0 if bool(pay.get("vip", false)) else 0.0))
-	if bool(pay.get("vip", false)):  # VIP 골드·경험치 2배 (2026-12-10 원더) — 획득 줄 다음 보라 알약
-		UiKit.pill(self, tr("BM_VIP") + " ×2", Vector2(lx + lw + 12.0, box.position.y + 144.0), 38.0, 22,
-				UiKit.WHITE, UiKit.PURPLE, true, 12.0)
-	_badge(box, "+%d" % g, UiKit.GOLD_DEEP, FX_PAY + 0.1 + FX_PAY_COUNT)
+	if bool(pay.get("vip", false)):  # VIP 골드·경험치 2배 (2026-12-10 원더)
+		UiKit.pill(self, "×2", Vector2(coin_c.x + 40.0, box.position.y + 26.0), 38.0, 22, UiKit.WHITE, UiKit.PURPLE,
+				true, 12.0)
+	_gain(box, "+%s" % UiKit.commas(int(round(g * k))), UiKit.GOLD_DEEP,
+			tr("POP_REWARD_GOLD"), UiKit.DESC_INK)  # 지갑 숫자는 위 바가 보여 준다
 	if g > 0:
 		_coins(coin_c, FX_PAY + 0.1)
 
 
-## 경험치 칸: XP 동그라미 · Lv(오르면 바뀜) · 경험치 줄 · 레벨 게이지(차오름) · 증감 알약.
-## 레벨이 오르면 레벨업 행동력(2026-12-14, Bm.ENERGY_LEVELUP × 오른 레벨)을 번개 그림 + `+5` 로 이름 옆에.
+## 경험치 칸: XP 동그라미 · `+45` · `Lv.6` (레벨이 오르면 번개 그림 + 행동력 `+5` 를 Lv 옆에, 2026-12-14).
 func _draw_xp(_base: Transform2D, box: Rect2) -> void:
 	var k := _smooth(_k(FX_PAY + 0.1, FX_PAY_COUNT))
 	var x := int(pay.get("xp", 0))
 	var from := int(pay.get("xp_from", GameState.xp - x))
 	var cur := from + int(round(x * k))
-	var ic := Vector2(box.position.x + 68.0, box.position.y + 62.0)
-	draw_circle(ic, 42.0, UiKit.INK)
-	draw_circle(ic, 38.0, UiKit.GAUGE)
-	UiKit.text(self, "XP", ic + Vector2(0.0, 11.0), 30, UiKit.WHITE, true, 1)
-	var tx := box.position.x + 124.0
+	var ic := Vector2(box.get_center().x, box.position.y + 40.0)
+	draw_circle(ic, 30.0, UiKit.INK)
+	draw_circle(ic, 26.0, UiKit.GAUGE)
+	UiKit.text(self, "XP", ic + Vector2(0.0, 8.0), 20, UiKit.WHITE, true, 1)
 	var lv := Account.level_at(cur)
-	var lw := UiKit.text(self, "Lv.%d" % lv, Vector2(tx, box.position.y + 74.0), 52, UiKit.TEXT, true)
 	var lvs: Array = pay.get("levels", [])
-	if not lvs.is_empty() and k >= 1.0:
-		var en := "+%d" % (Bm.ENERGY_LEVELUP * lvs.size())
-		var ex := tx + lw + 14.0
-		UiKit.draw_tex(self, "art_energy.png", Rect2(ex, box.position.y + 28.0, 46.0, 46.0))
-		UiKit.text(self, en, Vector2(ex + 48.0, box.position.y + 70.0), 32, UiKit.GREEN_DEEP, true, 0,
-				box.end.x - 20.0 - ex - 48.0)
-	UiKit.text(self, tr("HUD_XP_EARNED").format({"xp": int(round(x * k))}), Vector2(tx, box.position.y + 112.0),
-			26, UiKit.BLUE_DEEP, true, 0, box.end.x - 26.0 - tx)
-	var cap := ""
-	if lv < Account.LEVEL_MAX:
-		cap = tr("MENU_LEVEL_XP").format({"xp": Account.xp_in_level_at(cur), "need": Account.xp_need(lv)})
-	_gauge(box, Account.progress_at(cur), UiKit.GAUGE, cap)
-	_badge(box, "+%d" % x, UiKit.BLUE_DEEP, FX_PAY + 0.1 + FX_PAY_COUNT)
+	var up := not lvs.is_empty() and k >= 1.0
+	_gain(box, "+%d" % int(round(x * k)), UiKit.BLUE_DEEP, "" if up else "Lv.%d" % lv, UiKit.DESC_INK)
+	if up:  # `Lv.7 [번개] +5` — 그림 문자(이모지)는 안드로이드에 글꼴이 없어 그림으로 (CLAUDE.md)
+		var a := "Lv.%d " % lv
+		var e := "+%d" % (Bm.ENERGY_LEVELUP * lvs.size())
+		var w := UiKit.text_width(a, 26, true) + 34.0 + UiKit.text_width(e, 26, true)
+		var x0 := box.get_center().x - w / 2.0
+		var y := box.position.y + 174.0
+		x0 += UiKit.text(self, a, Vector2(x0, y), 26, UiKit.GREEN_DEEP, true)
+		UiKit.draw_tex(self, "art_energy.png", Rect2(x0, y - 28.0, 34.0, 34.0))
+		UiKit.text(self, e, Vector2(x0 + 34.0, y), 26, UiKit.GREEN_DEEP, true)
 
 
 ## 이번 기간 보상 카드 칸: 냥이 얼굴 · 이름 · 한 줄 안내 · 이번 기간 카드 게이지 · `+n` 알약.
