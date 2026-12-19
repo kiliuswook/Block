@@ -23,6 +23,7 @@ ap.add_argument("--shot", default="", help="창 시험: 이 초들에 화면을 
 ap.add_argument("--down", default="", help="자리:초 — 방장이 판 시간 그 초에 그 냥이를 탈락시킨다 (10초 넘게 관전하는 사람 시험, 2026-12-12)")
 ap.add_argument("--after", default="", help="판 끝 뒤 사람마다 하는 일, 쉼표로: lobby:1,stay:6,again:3,see:5 (2026-12-12 판 끝 크래시 시험)")
 ap.add_argument("--spike", default="", help="자리:초 — 방장이 판 시간 그 초 뒤 그 냥이 발밑 칸을 가시로 바꾼다(가시 밟기 시험, 2026-12-15)")
+ap.add_argument("--rtt-lag", default="", help="자리:ms — 그 사람이 지연 재기 답을 그만큼 늦게 보낸다(먼 사람 흉내, 방장 고르기 시험, 2026-12-19)")
 ap.add_argument("--voice", action="store_true", help="음성 채팅 시험 — 모두 마이크 대신 시험음을 보낸다 (2026-12-14)")
 ap.add_argument("--godot", default=GODOT, help="다른 실행 파일 — 릴리스 템플릿으로 돌려 볼 때")
 a = ap.parse_args()
@@ -54,6 +55,8 @@ for s in range(a.humans):
         args.append("--pause=" + ":".join(a.pause.split(":")[1:]))
     if a.down:
         args.append("--down=" + a.down)
+    if a.rtt_lag and int(a.rtt_lag.split(":")[0]) == s:
+        args.append("--rtt-lag=" + a.rtt_lag.split(":")[1])
     if a.spike:
         args.append("--spike=" + a.spike)
     af = a.after.split(",") if a.after else []

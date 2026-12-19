@@ -39,6 +39,13 @@ const WF_WAIT := 1.0  # 무기 부탁의 답을 기다리는 최대 시간 (그�
 ## 네트워크 문제 대응 (2026-12-11 원더 "멀티 플레이 네트워크 이슈상황 대응", coop.md 6.5절) — ⚠ 제안값
 const LAG_WARN := 2.0  # 한 사람에게서 이만큼 소식이 없으면 '연결 불안정' 표시 (방장이면 우물 위 알림)
 const AWAY_OUT := 6.0  # 앱이 이만큼 넘게 뒤에 있다 돌아오면 판에서 빠진다 (다른 기기가 LOST_AFTER 에 AI 로 바꾸기 전에 끊는다)
+# 방장 = 지연이 가장 짧은 사람 (2026-12-19 원더 "A만 진행해줘" — 한국·동남아가 섞인 판, coop.md 6.2절).
+# 시작 전에 서로 왕복 지연을 재고, 시작 신호를 내는 사람(이어진 사람 중 가장 낮은 자리)이 방장과 이어받을 순서를 정해 "go" 에 싣는다.
+const RTT_STEP := 0.15  # 시작 전 지연 재기("pg") · 잰 값 알리기("rt") 간격 (초)
+const RTT_WAIT := 1.5  # 모두 이어진 뒤 지연을 더 재는 최대 시간 — 넘으면 잰 만큼으로 정한다
+const RTT_SAMPLES := 3  # 한 사람과의 지연은 표본이 이만큼 모여야 쓴다 (가운데 값)
+const RTT_KEEP := 9  # 사람마다 최근 표본을 이만큼 둔다
+const HOST_SWITCH_MS := 30.0  # 기본 방장(가장 낮은 자리)보다 지연 합이 이만큼 넘게 짧아야 바꾼다 (ms, ⚠ 제안값)
 
 var main: Node  # coop_main.gd
 var board: Node  # coop_board.gd
@@ -67,6 +74,14 @@ var _quiet := false  # 한꺼번에 다 끊겼을 때 — 자리마다 알림 �
 var out := false  # 내가 판에서 빠졌다 (net_out)
 var voice: Node  # voice_chat.gd — 사람과 이어진 판만 (혼자·AI 판은 null)
 var trace := OS.get_cmdline_user_args().has("--net-log")  # 시험: 연결·방장·시작을 한 줄씩 찍는다
+var _rtt := {}  # 자리 -> Array[float] 내가 잰 왕복 지연 표본 (ms)
+var _rtt_rep := {}  # 자리 -> Dictionary(자리 -> ms) 그 사람이 잰 값 ("rt")
+var _rtt_t := 0.0
+var _measure_left := -1.0  # >= 0 이면 시작 신호를 낼 사람이 지연을 더 재는 중 (남은 초)
+var host_order: Array = []  # "go" 에 실려 온 방장 순서 — 방장이 나가면 이 순서로 이어받는다 (비면 가장 낮은 자리)
+var rtt_ms := {}  # 시험·기록용: 방장을 정할 때 본 자리별 지연 합 (ms, 모르면 -1)
+var _lag_ms := 0  # 시험(--rtt-lag=ms): 지연 재기 답("po")을 이만큼 늦게 보낸다 — 먼 사람 흉내
+var _po_wait: Array = []  # [보낼 때(초), 메시지]
 
 
 func _log(msg: String) -> void:
@@ -80,6 +95,12 @@ func is_host() -> bool:
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
+
+
+func _init() -> void:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--rtt-lag="):
+			_lag_ms = a.get_slice("=", 1).to_int()
 
 
 ## setup = CoopRules.online_setup() 결과 ({"seed", "players", "net": {"match", "seat", "ids"}}).
@@ -134,11 +155,22 @@ func _process(delta: float) -> void:
 	if board == null or _left:
 		return
 	_t += delta
+	_flush_po()
 	if not started:
 		_hi_t += delta
 		if _hi_t >= HI_STEP:
 			_hi_t = 0.0
 			_send({"k": "hi", "v": CoopRules.PROTO})
+		_rtt_t += delta
+		if _rtt_t >= RTT_STEP and net != null and net._done:  # 길이 다 열린 뒤에만 (열리기 전 길로 보내면 오류)
+			_rtt_t = 0.0
+			_send({"k": "pg", "t": Time.get_ticks_usec()}, false)
+			_send({"k": "rt", "r": _rtt_table()}, false)
+		if _measure_left >= 0.0 and not _go_sent:
+			_measure_left -= delta
+			if _measure_left <= 0.0 or _rtt_ready():
+				_measure_left = -1.0
+				_start_go(true)
 		if net != null and not net._done and _t >= CONNECT_WAIT:
 			net.give_up_waiting()
 		if _t >= GO_WAIT and not _go_sent:
@@ -200,16 +232,27 @@ func _on_all_connected() -> void:
 		return
 	_pick_host()
 	if is_host():
-		_start_go()
+		# 시작 신호를 내기 전에 지연을 잰다 — 다 모이면 바로, 아니면 RTT_WAIT 뒤 (_process)
+		_measure_left = RTT_WAIT
 
 
-func _start_go() -> void:
+## choose = 잰 지연으로 방장을 정해 "go" 에 싣는다 (모두 이어진 뒤). 그 밖(혼자 · 시작 신호가 늦은 다음 사람)은 나 그대로.
+func _start_go(choose := false) -> void:
 	if _go_sent:
 		return
-	_log("start_go")
 	_go_sent = true
+	var e := {"k": "go"}
+	if choose:
+		var pick := _choose_host()
+		host_order = pick
+		e["h"] = int(pick[0])
+		e["ho"] = pick
+		e["ms"] = rtt_ms
+		if int(pick[0]) != host_seat:
+			_set_host(int(pick[0]))
+	_log("start_go host=%d order=%s ms=%s" % [host_seat, str(host_order), str(rtt_ms)])
 	_send({"k": "hi", "v": CoopRules.PROTO})
-	_send({"k": "go"})
+	_send(e)
 	_begin_play()
 
 
@@ -231,8 +274,13 @@ func _begin_play() -> void:
 	go.emit()
 
 
-## 방장 = 남아 있는(이어진) 사람 중 자리 번호가 가장 작은 사람.
+## 방장 = "go" 에 실려 온 순서(지연이 짧은 차례)에서 남아 있는(이어진) 첫 사람. 순서가 없으면(시작 전) 자리 번호가 가장 작은 사람.
 func _pick_host() -> void:
+	for s in host_order:
+		var si := int(s)
+		if si == my_seat or (not _gone.has(si) and (net == null or net.is_up(si))):
+			_set_host(si)
+			return
 	var h := my_seat
 	for s in humans:
 		if s == my_seat or _gone.has(s):
@@ -254,7 +302,117 @@ func _set_host(s: int) -> void:
 	else:
 		board.net_role = board.NET_FOLLOW
 		board.puppet = true
+		if was_host:
+			board._rec_begin()  # 방장을 넘겼다 (시작 전 지연으로 다른 사람이 됨) — 판 기록(=판 흐름)을 끈다
 	_apply_roles()
+
+
+# --- 지연 재기 (2026-12-19) ---------------------------------------------------------
+
+
+## 자리 s 와의 왕복 지연 — 내가 잰 표본의 가운데 값 (ms). 표본이 모자라면 -1.
+func _rtt_med(s: int) -> float:
+	var a: Array = _rtt.get(s, [])
+	if a.size() < RTT_SAMPLES:
+		return -1.0
+	var b := a.duplicate()
+	b.sort()
+	return float(b[b.size() / 2])
+
+
+## 내가 잰 값 — 남에게 알린다 ("rt").
+func _rtt_table() -> Dictionary:
+	var r := {}
+	for s in humans:
+		if s != my_seat and net != null and net.is_up(s):
+			var m := _rtt_med(s)
+			if m >= 0.0:
+				r[s] = m
+	return r
+
+
+## 두 사람 사이 지연 — 양쪽이 잰 값의 평균 (ms). 아무도 못 쟀으면 -1. both = 양쪽 다 쟀을 때만.
+func _pair_ms(a: int, b: int, both := false) -> float:
+	var vals: Array = []
+	for x in [[a, b], [b, a]]:
+		var src := int(x[0])
+		var to := int(x[1])
+		var v := -1.0
+		if src == my_seat:
+			v = _rtt_med(to)
+		else:
+			var rep: Dictionary = _rtt_rep.get(src, {})
+			if rep.has(to):
+				v = float(rep[to])
+		if v >= 0.0:
+			vals.append(v)
+	if vals.is_empty() or (both and vals.size() < 2):
+		return -1.0
+	var sum := 0.0
+	for v: float in vals:
+		sum += v
+	return sum / vals.size()
+
+
+## 지금 이어진 사람 (나 포함, 자리 순서).
+func _live_seats() -> Array:
+	var out_s: Array = []
+	for s in humans:
+		if s == my_seat or (not _gone.has(s) and net != null and net.is_up(s)):
+			out_s.append(s)
+	return out_s
+
+
+## 다 쟀다 = 이어진 사람끼리 모든 짝의 지연을 양쪽에서 다 쟀다 (못 다 재면 RTT_WAIT 뒤 아는 만큼으로).
+func _rtt_ready() -> bool:
+	var live := _live_seats()
+	for i in live.size():
+		for j in range(i + 1, live.size()):
+			if _pair_ms(int(live[i]), int(live[j]), true) < 0.0:
+				return false
+	return true
+
+
+## 방장과 이어받을 순서를 정한다: 다른 사람들과의 지연 합이 가장 짧은 사람부터. 첫 자리는 기본(가장 낮은 자리 = 나)보다
+## HOST_SWITCH_MS 넘게 짧을 때만 바꾼다 (비슷하면 바꾸지 않는다). 모르는 짝이 있는 사람은 뒤로.
+func _choose_host() -> Array:
+	var live := _live_seats()
+	rtt_ms = {}
+	var score := {}
+	for c: int in live:
+		var sum := 0.0
+		var known := true
+		for o: int in live:
+			if o == c:
+				continue
+			var v := _pair_ms(c, o)
+			if v < 0.0:
+				known = false
+				break
+			sum += v
+		score[c] = sum if known else INF
+		rtt_ms[c] = int(round(sum)) if known else -1
+	var order := live.duplicate()
+	order.sort_custom(func(x: int, y: int) -> bool:
+		if float(score[x]) != float(score[y]):
+			return float(score[x]) < float(score[y])
+		return x < y)
+	var base := host_seat if live.has(host_seat) else int(live[0])
+	if is_inf(float(score[base])) or float(score[int(order[0])]) < float(score[base]) - HOST_SWITCH_MS:
+		if not is_inf(float(score[int(order[0])])):
+			return order
+	order.erase(base)
+	order.push_front(base)
+	return order
+
+
+## 시험(--rtt-lag): 늦춰 둔 지연 재기 답을 보낸다.
+func _flush_po() -> void:
+	if _po_wait.is_empty():
+		return
+	var now := _now()
+	while not _po_wait.is_empty() and float(_po_wait[0][0]) <= now:
+		_send(_po_wait.pop_front()[1], false)
 
 
 ## 누가 어느 냥이를 모나: 내 냥이는 여기, AI 는 방장, 사람 동료는 그 사람 기기.
@@ -752,6 +910,24 @@ func _on_received(from_seat: int, e: Dictionary) -> void:
 		if voice != null and not _gone.has(from_seat):
 			voice.receive(from_seat, e)
 		return
+	if k == "pg":
+		var po := {"k": "po", "to": from_seat, "t": e.get("t", 0)}
+		if _lag_ms > 0:
+			_po_wait.append([_now() + _lag_ms / 1000.0, po])
+		else:
+			_send(po, false)
+		return
+	if k == "po":
+		if int(e.get("to", -1)) == my_seat:
+			var a: Array = _rtt.get(from_seat, [])
+			a.append((Time.get_ticks_usec() - int(e.get("t", 0))) / 1000.0)
+			if a.size() > RTT_KEEP:
+				a.pop_front()
+			_rtt[from_seat] = a
+		return
+	if k == "rt":
+		_rtt_rep[from_seat] = e.get("r", {})
+		return
 	if k != "s" and k != "st":
 		_log("got %s from %d" % [k, from_seat])
 	match k:
@@ -765,8 +941,13 @@ func _on_received(from_seat: int, e: Dictionary) -> void:
 				_drop_seat(from_seat)
 		"go":
 			if not started:
-				if from_seat != host_seat:
-					_set_host(from_seat)  # 먼저 "go" 를 낸 사람이 방장
+				# 방장 = "go" 에 실린 자리(지연이 가장 짧은 사람), 없으면 먼저 "go" 를 낸 사람
+				var h := int(e.get("h", from_seat))
+				host_order = e.get("ho", [])
+				rtt_ms = e.get("ms", {})
+				if h != host_seat:
+					_set_host(h)
+				_log("go from %d host=%d order=%s" % [from_seat, h, str(host_order)])
 				_begin_play()
 		"s":
 			if from_seat >= 0 and from_seat < board.cats.size() and from_seat != my_seat:
