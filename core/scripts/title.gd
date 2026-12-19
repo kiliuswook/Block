@@ -1461,7 +1461,11 @@ func _draw_gacha_bulk_face(ci: Control, mode: int, big: bool) -> void:
 		var tag := tr("GACHA_SALE").format({"n": off})
 		var fs := 16
 		var tw := UiKit.text_width(tag, fs, true) + 20.0
-		UiKit.pill(ci, tag, Vector2(w - tw - 6.0, -18.0), 30.0, fs, UiKit.WHITE, UiKit.RED, true, 10.0, 3)
+		# 글자 단계(2026-12-19)로 알약이 커지면 위로만 키운다 — 글자가 버튼 테를 밟지 않게 알약은 버튼 윗변에 얹는다(세로)
+		var ph := maxf(30.0, UiKit.fs(fs) * 1.3)
+		# pill() 은 커진 만큼 위아래로 반씩 늘리므로 그 반을 되돌려 알약 윗변을 -ph+6 에 둔다
+		var py := -18.0 if UiKit.text_k == 1.0 else -ph + 6.0 + (ph - 30.0) * 0.5
+		UiKit.pill(ci, tag, Vector2(w - tw - 6.0, py), 30.0, fs, UiKit.WHITE, UiKit.RED, true, 10.0, 3)
 
 
 ## 얼굴 줄 — `나오는 냥이` 글자 + 그 뽑기에서 나올 수 있는 냥이(장비) 얼굴, 넘치면 `+n`.
