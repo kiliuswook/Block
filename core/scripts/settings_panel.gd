@@ -1912,6 +1912,12 @@ func _ask(title: String, body: String, yes_text: String, danger: bool,
 		on_yes.call())
 
 
+## 설정 화면 위에 확인 창·쿠폰 창이 떠 있나 — 로비가 위 바(우편·설정)를 막는 데 쓴다 (2026-12-19).
+func popup_open() -> bool:
+	return (_ask_layer != null and is_instance_valid(_ask_layer) and _ask_layer.visible) \
+			or (_coupon_pop != null and is_instance_valid(_coupon_pop) and _coupon_pop.visible)
+
+
 func close() -> void:
 	if not visible:
 		return

@@ -1112,6 +1112,15 @@ func _tick_lobby() -> void:
 	_topbar.visible = not full or (_settings_open() and not _splash and not _achv.visible and not _wpn_open())
 	if _topbar.visible and _settings_open() and _topbar.get_index() < _settings.get_index():
 		$UI.move_child(_topbar, _settings.get_index())  # 설정 화면 위에 같은 위 바
+	# 설정 화면의 확인 창·쿠폰 창이 떠 있으면 위 바 우편·설정은 딤 아래처럼 어둡게, 누를 수 없게 (재화는 밝게 — user_hud)
+	var pop_on: bool = _settings_open() and _settings.has_method("popup_open") and _settings.popup_open()
+	for b: Button in [_gear_btn, _mail_btn]:
+		if b == null:
+			continue
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if pop_on else Control.MOUSE_FILTER_STOP
+		var a := UiKit.DIM.a
+		b.modulate = Color(1.0 - a + UiKit.DIM.r * a, 1.0 - a + UiKit.DIM.g * a, 1.0 - a + UiKit.DIM.b * a) \
+				if pop_on else Color.WHITE
 	_tabs.visible = not full
 	if _rail():  # 레일은 설정·업적·모드 선택 위에서도 남긴다 (스플래시만 숨김)
 		_tabs.visible = not _splash
@@ -1174,7 +1183,8 @@ func _sync_hud() -> void:
 	# UI가 사라지고 있어 … 상단 UI가 특정상황에 사라지는 현상 체크해서 수정해줘". 팝업 카드는 위 바 아래로 내린다(_fit_pop_cards).
 	if _user_hud != null:
 		var pop := _fit_pop_cards()
-		_user_hud.dimmed = pop or (_matching != null and _matching.visible)
+		_user_hud.dimmed = pop or (_matching != null and _matching.visible) \
+				or (_settings_open() and _settings.has_method("popup_open") and _settings.popup_open())
 	if not _lobby or _user_hud == null or not _user_hud.visible:
 		return
 	# 설정 화면도 로비와 같은 위 바(프로필 · 재화 · 우편 · 설정) — 2026-12-19 UI/UX 2차 2단계 "재화 위치 일관성"
