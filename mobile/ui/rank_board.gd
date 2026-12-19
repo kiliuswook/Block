@@ -111,6 +111,8 @@ func build(sz: Vector2) -> void:
 	_note.size = Vector2((bw - 250.0) / 2.0 - 10.0, CLOSE_H)
 	_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_note.clip_text = true
+	_note.set_meta("tf_min", 0.45)  # 닫기 버튼 옆 좁은 칸의 작은 안내 — 오프라인에서만 보인다  # 칸 높이에 맞춰 TextFit 이 줄인다 — 긴 번역이 판 밖으로 나갔다 (2026-12-19)
 	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_note.text = tr("RANK_MOCK_NOTE")
 	UiKit.label(_note, 13, UiKit.MUTED)

@@ -11,6 +11,20 @@ extends RefCounted
 ## class_name 없음 — preload.
 
 const MIN_K := 0.85  # 원래 글자 크기의 85% 아래로는 줄이지 않는다 (2026-12-19 원더 UI/UX 검토 2차 — 그래도 넘치면 칸을 넓히거나 문구를 줄인다. 예전 0.6)
+const MIN_K_LONG := 0.6  # 글이 긴 말(영어·유럽어·러시아어·터키어 …)은 예전 하한 — 단계 글자가 커져 번역이 칸을 넘었다 (2026-12-19 13개 언어 점검)
+
+
+## 줄이기 하한: 한국어·일본어·중국어는 0.85, 나머지 언어는 0.6.
+static func min_k() -> float:
+	var loc := TranslationServer.get_locale()
+	if loc.begins_with("ko") or loc.begins_with("ja") or loc.begins_with("zh"):
+		return MIN_K
+	return MIN_K_LONG
+
+
+## 노드별 하한: meta `tf_min` 이 있으면 그 값(칸을 키울 수 없는 작은 안내 글), 없으면 min_k().
+static func _min_of(c: Control) -> float:
+	return float(c.get_meta("tf_min")) if c.has_meta("tf_min") else min_k()
 const PAD := 4.0  # 칸 안쪽에 남길 여유 (px)
 const BTN_SIDE := 12.0  # 버튼 글자 양옆 최소 여백 (px)
 
@@ -65,6 +79,7 @@ static func _fit(c: Control) -> void:
 	else:
 		var l := c as Label
 		if l.autowrap_mode != TextServer.AUTOWRAP_OFF:
+			_fit_wrapped(l)  # 여러 줄 Label 은 높이로 맞춘다 (2026-12-19)
 			return
 		if not l.clip_text and l.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING:
 			return
@@ -80,7 +95,7 @@ static func _fit(c: Control) -> void:
 	if c.has_meta("tf_set") and int(c.get_meta("tf_set")) == cur:
 		base = int(c.get_meta("tf_base"))  # 지금 크기는 우리가 줄인 값
 	var want := base
-	var lo := maxi(8, int(round(base * MIN_K)))
+	var lo := maxi(8, int(round(base * _min_of(c))))
 	while want > lo and _width(f, s, want) > avail:
 		want -= 1
 	if want == cur:
@@ -95,3 +110,40 @@ static func _width(f: Font, s: String, size: int) -> float:
 	for line in s.split("\n"):
 		w = maxf(w, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
 	return w
+
+
+## 줄바꿈 Label 중 칸 높이가 정해진 것(잘라 그리거나 말줄임을 켠 것)은 줄 수 × 줄 높이가 칸 높이에 들어올 때까지 줄인다
+## (2026-12-19 — 글자 단계로 커진 유럽어 번역이 두세 줄짜리 안내 칸 아래로 잘렸다. 하한은 min_k()).
+static func _fit_wrapped(l: Label) -> void:
+	if not l.clip_text and l.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING:
+		return
+	var s := l.tr(l.text) if l.auto_translate_mode != Node.AUTO_TRANSLATE_MODE_DISABLED else l.text
+	if s.strip_edges() == "" or l.size.x <= 8.0 or l.size.y <= 8.0:
+		return
+	var f := l.get_theme_font("font")
+	if f == null:
+		return
+	var cur := l.get_theme_font_size("font_size")
+	var base := cur
+	if l.has_meta("tf_set") and int(l.get_meta("tf_set")) == cur:
+		base = int(l.get_meta("tf_base"))
+	var want := base
+	var lo := maxi(8, int(round(base * _min_of(l))))
+	var w := l.size.x - PAD
+	var ls := l.get_theme_constant("line_spacing")
+	while want > lo and _wrapped_h(f, s, w, want, ls) > l.size.y + 1.0:
+		want -= 1
+	if want == cur:
+		return
+	l.set_meta("tf_base", base)
+	l.set_meta("tf_set", want)
+	l.add_theme_font_size_override("font_size", want)
+
+
+## Label 이 실제로 쓰는 높이 — 줄 수 × 폰트 높이(폴백 글꼴 포함) + 줄 사이 (bm_popup._label_h 와 같은 셈).
+static func _wrapped_h(f: Font, s: String, w: float, size: int, ls: int) -> float:
+	var one := f.get_multiline_string_size("가", HORIZONTAL_ALIGNMENT_LEFT, -1, size).y
+	var lines := 0
+	for para in s.split("\n"):
+		lines += maxi(1, roundi(f.get_multiline_string_size(para, HORIZONTAL_ALIGNMENT_LEFT, w, size).y / maxf(1.0, one)))
+	return lines * f.get_height(size) + (lines - 1) * ls

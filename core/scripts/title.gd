@@ -4288,6 +4288,8 @@ func _build_feature_ask() -> void:
 	ask.position = Vector2(0.0, -14.0)
 	ask.size = Vector2(body.size.x, 30.0)
 	ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ask.clip_text = true
+	ask.set_meta("tf_min", 0.6)  # 긴 번역은 TextFit 이 한 줄에 맞춰 줄인다 (2026-12-19 13개 언어 점검)
 	UiKit.label(ask, 20, TEXT)
 	body.add_child(ask)
 	_feature_face = Control.new()

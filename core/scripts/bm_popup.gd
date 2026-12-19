@@ -125,6 +125,7 @@ func _text_label(r: Rect2, s: String, size_px: int, col: Color, bold := false,
 	l.position = r.position
 	l.size = r.size
 	l.clip_text = true
+	l.set_meta("tf_min", 0.6)  # 여러 줄 안내는 칸 높이에 맞춰 줄인다 (_fit_lines 와 같은 뜻)
 	l.text = s
 	if center:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
