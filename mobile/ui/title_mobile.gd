@@ -1109,7 +1109,9 @@ func _tick_lobby() -> void:
 		return
 	var full := _splash or _settings_open() or _achv.visible or _wpn_open() or _modes.visible
 	_pager.visible = not full or (_modes.visible and not _splash)
-	_topbar.visible = not full
+	_topbar.visible = not full or (_settings_open() and not _splash and not _achv.visible and not _wpn_open())
+	if _topbar.visible and _settings_open() and _topbar.get_index() < _settings.get_index():
+		$UI.move_child(_topbar, _settings.get_index())  # 설정 화면 위에 같은 위 바
 	_tabs.visible = not full
 	if _rail():  # 레일은 설정·업적·모드 선택 위에서도 남긴다 (스플래시만 숨김)
 		_tabs.visible = not _splash
@@ -1175,12 +1177,15 @@ func _sync_hud() -> void:
 		_user_hud.dimmed = pop or (_matching != null and _matching.visible)
 	if not _lobby or _user_hud == null or not _user_hud.visible:
 		return
+	# 설정 화면도 로비와 같은 위 바(프로필 · 재화 · 우편 · 설정) — 2026-12-19 UI/UX 2차 2단계 "재화 위치 일관성"
+	if _settings_open() and _user_hud.header == "lv_only":
+		_user_hud.header = "menu"
 	if _user_hud.header != "lv_only":
 		_user_hud.header = "page" if (_achv != null and _achv.visible) or _wpn_open() else "menu"
 	# 2026-12-14 원더 "행동력과 재화가 필요한 페이지에서만 노출되도록 해줘. 플레이 페이지에서는 재화는 사라지고, 그 외에는
 	# 행동력을 가리고": 플레이 탭(위 바 메뉴)은 [얼굴][행동력], 나머지 탭·페이지는 [얼굴][골드][캔]. 바뀔 때만 다시 놓는다.
 	if not _rail() and _pager != null:
-		var on_play: bool = _pager.page == TAB_BATTLE and _user_hud.header == "menu"
+		var on_play: bool = _pager.page == TAB_BATTLE and _user_hud.header == "menu" and not _settings_open()
 		if _user_hud.show_wallet == on_play:
 			_user_hud.show_wallet = not on_play
 		if _energy_btn != null and _energy_btn.visible != on_play:
@@ -1355,9 +1360,10 @@ func _build_quit_pop() -> void:
 	yes.text = tr("MENU_QUIT")
 	yes.position = Vector2(bw + 30.0, body.size.y - 110.0)
 	yes.size = Vector2(bw, 100.0)
-	UiKit.btn_danger(yes, 36)
+	UiKit.btn_primary(yes, 36)  # 빨강은 계정 초기화에만 (2026-12-19 UI/UX 2차 2단계)
 	yes.pressed.connect(func() -> void: get_tree().quit())
 	body.add_child(yes)
+	UiKit.pair_row(no, yes, no.position, body.size.x, 100.0, 30.0, 36, false)
 
 
 func _unhandled_input(event: InputEvent) -> void:

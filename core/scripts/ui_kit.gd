@@ -1181,6 +1181,24 @@ static func round_rect_outline(ci: CanvasItem, r: Rect2, col: Color, radius: int
 
 
 ## 알약(캡슐 모양 배지). 글자 폭에 맞춰 늘어난다. 그린 폭을 돌려준다.
+## 두 버튼 한 줄 (2026-12-19 UI/UX 2차 2단계, docs/art/ui_spacing.md 8절): 왼쪽 = 부정(흰, 좁게 38%),
+## 오른쪽 = 긍정(초록, 넓게). 세로 화면(모바일)만 자리를 바꾸고 PC 가로는 그대로 둔다.
+## no_style·yes_style 이 참이면 색도 같이 입힌다(부정 = btn_normal, 긍정 = btn_primary).
+const PAIR_NO_K := 0.38
+static func pair_row(no: Button, yes: Button, at: Vector2, w: float, h: float, gap := 24.0,
+		font := 32, style := true) -> void:
+	if text_k == 1.0:
+		return
+	var nw := roundf((w - gap) * PAIR_NO_K)
+	no.position = at
+	no.size = Vector2(nw, h)
+	yes.position = at + Vector2(nw + gap, 0.0)
+	yes.size = Vector2(w - nw - gap, h)
+	if style:
+		btn_normal(no, font)
+		btn_primary(yes, font)
+
+
 static func pill(ci: CanvasItem, s: String, at: Vector2, h: float, size: int,
 		fg: Color, bg: Color, bold := true, pad := 14.0, border := 0,
 		border_col := INK) -> float:

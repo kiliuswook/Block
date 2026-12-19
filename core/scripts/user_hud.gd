@@ -102,7 +102,10 @@ var dimmed := false:
 		var tint := Color(1.0 - a + UiKit.DIM.r * a, 1.0 - a + UiKit.DIM.g * a, 1.0 - a + UiKit.DIM.b * a)
 		for c in get_children():
 			if c is CanvasItem:
-				(c as CanvasItem).modulate = tint if v else Color.WHITE
+				# 재화는 흐리지 않는다 — 사고·뽑고·올리는 팝업에서 남은 골드·캔을 늘 보게 (2026-12-19 UI/UX 2차 2단계).
+				# 누르는 것은 막는다(아래 _block_input).
+				var keep := c == _wallet and UiKit.text_k != 1.0
+				(c as CanvasItem).modulate = tint if v and not keep else Color.WHITE
 		_block_input(self, v)
 
 

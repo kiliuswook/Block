@@ -50,6 +50,8 @@ func _ready() -> void:
 	super()
 	_fit_rim()
 	_set_title(tr("ATTEND_TITLE"))
+	# 확인 하나로 닫는 창 — ✕ 를 겹쳐 두지 않는다. 바깥을 눌러도 닫힌다 (2026-12-19 UI/UX 2차 2단계)
+	_close_btn.visible = false
 	var w := _body.size.x
 	_band = _plate(Rect2(0.0, 0.0, w, HEAD_H), _draw_head)
 	_grid = _plate(Rect2(0.0, GRID_Y, w, SLOT_H * 2.0 + GAP), _draw_grid)

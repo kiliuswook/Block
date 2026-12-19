@@ -3477,6 +3477,7 @@ func _build_nick_pop() -> void:
 		if _ranks.visible:
 			_refresh_rank_list())
 	body.add_child(_nick_save)
+	UiKit.pair_row(cancel, _nick_save, cancel.position, 520.0, 71.0, 20.0, 30, false)  # 세로: 부정 좁게 · 긍정 넓게 (2026-12-19)
 
 
 ## ⚙ — 스팀 페르소나가 있으면 그 이름을 잠근 채 안내만 보여 준다.

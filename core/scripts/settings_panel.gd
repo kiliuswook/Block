@@ -114,6 +114,8 @@ var _p_note: Label
 var _p_continue: Button
 var _p_exit: Button
 var _p_give_up: Button
+var _p_close: Button  # 일시정지 카드 오른쪽 위 ✕ = 계속하기 (2026-12-19)
+var _p_btn_y := 0.0  # 일시정지 카드에서 버튼 줄이 시작하는 y
 var _p_card_h := 0.0
 ## 이 판을 저장해 두고 나갈 수 있는가 (main.gd 가 열기 전에 정한다 — 대전은 거짓: 포기만 있다).
 var can_suspend := false
@@ -965,34 +967,62 @@ func _build_pause_card() -> void:
 	_pause_card.add_child(_p_note)
 	var studs := 22.0 if UiKit.jelly_on() and UiKit.skin_opt("studs") else 0.0
 	y += studs
-	_p_continue = Button.new()
-	_p_continue.text = tr("SET_CONTINUE")
-	_p_continue.position = Vector2(CARD_PAD, y)
-	_p_continue.size = Vector2(inner, 110.0)
-	UiKit.btn_primary(_p_continue, 40)
-	_p_continue.pressed.connect(func() -> void:
+	# 2026-12-19 UI/UX 2차 2단계(원더 "긍정/부정 버튼 위치 일관성"): 맨 아래 한 줄 [포기하기 | 계속하기] —
+	# 왼쪽 부정(흰, 좁게) · 오른쪽 긍정(초록, 넓게), 그 위에 저장하고 나가기(흰, 이어하기 되는 판만),
+	# 카드 오른쪽 위 ✕ = 계속하기. 자리는 _layout_pause() 가 판 종류(can_suspend)에 맞춰 정한다.
+	_p_btn_y = y
+	_p_close = Button.new()
+	_p_close.size = Vector2(64.0, 69.0)
+	_p_close.position = Vector2(cw - 64.0 - 34.0, 30.0)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		_p_close.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	_p_close.draw.connect(func() -> void: UiKit.draw_tex(_p_close, "ic_close_btn.svg",
+			Rect2(0.0, 5.0 if _p_close.is_pressed() else 0.0, 64.0, 64.0)))
+	_p_close.pressed.connect(func() -> void:
 		Sfx.play("click")
 		close())
-	_pause_card.add_child(_p_continue)
-	y += 110.0 + 26.0 + studs
-	var bw := (inner - 24.0) / 2.0
+	_pause_card.add_child(_p_close)
 	_p_exit = Button.new()
 	_p_exit.text = tr("SET_EXIT_SAVE")
-	_p_exit.position = Vector2(CARD_PAD, y)
-	_p_exit.size = Vector2(bw, 96.0)
-	UiKit.btn_card(_p_exit, UiKit.GRAY_DEEP, 32)
+	_p_exit.size = Vector2(inner, 110.0)
+	UiKit.btn_card(_p_exit, UiKit.GRAY_DEEP, 34)
 	_p_exit.pressed.connect(func() -> void:
 		Sfx.play("click")
 		suspend_requested.emit())
 	_pause_card.add_child(_p_exit)
 	_p_give_up = Button.new()
 	_p_give_up.text = tr("SET_GIVE_UP")
-	_p_give_up.position = Vector2(CARD_PAD + bw + 24.0, y)
-	_p_give_up.size = Vector2(bw, 96.0)
-	UiKit.btn_danger(_p_give_up, 32)
+	UiKit.btn_card(_p_give_up, UiKit.GRAY_DEEP, 38)
 	_p_give_up.pressed.connect(_ask_give_up)
 	_pause_card.add_child(_p_give_up)
-	y += 96.0 + CARD_PAD
+	_p_continue = Button.new()
+	_p_continue.text = tr("SET_CONTINUE")
+	UiKit.btn_primary(_p_continue, 42)
+	_p_continue.pressed.connect(func() -> void:
+		Sfx.play("click")
+		close())
+	_pause_card.add_child(_p_continue)
+	_place_pause_buttons()
+
+
+## 일시정지 카드 아래 버튼 자리 — 저장하고 나가기(있을 때) 한 줄 → [포기하기 | 계속하기] 한 줄.
+func _place_pause_buttons() -> void:
+	var cw := _pause_card.size.x
+	var inner := cw - CARD_PAD * 2.0
+	var studs := 22.0 if UiKit.jelly_on() and UiKit.skin_opt("studs") else 0.0
+	var y := _p_btn_y
+	_p_exit.visible = can_suspend
+	if can_suspend:
+		_p_exit.position = Vector2(CARD_PAD, y)
+		_p_exit.size = Vector2(inner, 110.0)
+		y += 110.0 + 26.0 + studs
+	var gap := 24.0
+	var nw := roundf((inner - gap) * UiKit.PAIR_NO_K)
+	_p_give_up.position = Vector2(CARD_PAD, y)
+	_p_give_up.size = Vector2(nw, 150.0)
+	_p_continue.position = Vector2(CARD_PAD + nw + gap, y)
+	_p_continue.size = Vector2(inner - nw - gap, 150.0)
+	y += 150.0 + CARD_PAD
 	_p_card_h = y
 	_pause_card.size.y = y
 
@@ -1002,7 +1032,8 @@ var give_up_body := "SET_GIVE_UP_ASK_BODY"  # 정산이 없는 판(싱글 무한
 func _ask_give_up() -> void:
 	Sfx.play("click")
 	_close_list()
-	_ask(tr("SET_GIVE_UP_ASK_TITLE"), tr(give_up_body), tr("SET_GIVE_UP"), true,
+	# 빨간 버튼은 계정 초기화·삭제에만 (2026-12-19 UI/UX 2차 2단계)
+	_ask(tr("SET_GIVE_UP_ASK_TITLE"), tr(give_up_body), tr("SET_GIVE_UP"), false,
 			func() -> void: give_up_requested.emit())
 
 
@@ -1015,17 +1046,13 @@ func _layout_pause() -> void:
 	_pause_resume.visible = not portrait
 	_pause_card.visible = portrait
 	if portrait:
+		_place_pause_buttons()
 		var cw := _pause_card.size.x
 		var sc := minf(1.0, (vh - _safe.x - _safe.y - 80.0) / maxf(_p_card_h, 1.0))
 		_pause_card.pivot_offset = Vector2(cw, _p_card_h) / 2.0
 		_pause_card.scale = Vector2.ONE * sc
 		_pause_card.position = Vector2((vw - cw) / 2.0,
 				_safe.x + (vh - _safe.x - _safe.y - _p_card_h) / 2.0)
-		# 대전처럼 저장해 두고 나갈 수 없는 판: [포기하기] 하나가 아래 줄을 다 쓴다.
-		var inner := cw - CARD_PAD * 2.0
-		_p_exit.visible = can_suspend
-		_p_give_up.position.x = CARD_PAD + ((inner + 24.0) / 2.0 if can_suspend else 0.0)
-		_p_give_up.size.x = (inner - 24.0) / 2.0 if can_suspend else inner
 	var b := Vector2(380.0, 104.0) if vh > vw else Vector2(250.0, 68.0)
 	var th := 80.0 if vh > vw else 60.0
 	# 세로: 제목과 버튼 돌기 사이를 띄운다 (2026-12-05 — 돌기가 제목 글자에 닿았다)
@@ -1866,6 +1893,7 @@ func _ask(title: String, body: String, yes_text: String, danger: bool,
 	else:
 		UiKit.btn_primary(yes, 32)
 	card.add_child(yes)
+	UiKit.pair_row(no, yes, Vector2(40.0, by), cw - 80.0, 84.0, 24.0, 32, false)  # 세로: 왼쪽 부정 좁게 · 오른쪽 긍정 넓게 (2026-12-19)
 	var ch := by + 84.0 + 48.0
 	card.size = Vector2(cw, ch)
 	card.position = Vector2((vw - cw) / 2.0, (vh - ch) / 2.0)
