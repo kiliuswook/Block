@@ -1,0 +1,6 @@
+· Fixed blocks stopping in mid-air on top of a falling block
+· Survival matches are now hosted by the player with the best connection for steadier play
+· Gear info now shows how each gear works at every level
+· Redrawn gear art and in-game effects
+· Cleaner text sizes, button layout, and shop, mail and results screens
+· Fixed more text overflowing its box in several languages
