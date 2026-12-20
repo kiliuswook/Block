@@ -46,6 +46,8 @@ const CAT_H := 76.0
 const VIP_COMPACT_H := 560.0  # 2026-12-19 UI/UX 2차 3단계: 캔 합계 한 줄 + 혜택 셋 (ⓘ 로 설명 펼침 +VIP_MORE_H)
 const VIP_MORE_H := 190.0
 const VIP_INFO := 72.0  # ⓘ 버튼
+## 2026-12-20 원더 "VIP 출석체크 보상이 다르다는 점 강조": 혜택 상자 아래 보라 띠 (달력 · 출석 보상 n배 · 캔 1 → 10)
+const VIP_ATTEND_H := 96.0
 var _vip_more := false
 ## 12-18: 첫 결제 할인 알약을 값 버튼 바로 위로 옮기며 640 → 664 (원더 "VIP 첫결제 50% 할인을 구매버튼 바로 위로")
 var _cat_btns: Array[Button] = []
@@ -455,7 +457,7 @@ func _build_pack_row2(y: float, w: float, row: Array, ph: float) -> float:
 ## → (펼치면 설명 글) → 첫 결제 할인 알약 → 큰 노란 값 버튼. 가성비 칩·보라 값 띠는 뺐다.
 ## 예전(12-13 3차, 원더 "설명을 좀더 자세히")의 혜택 2×2·캔 계산 줄은 ⓘ 를 누르면 펼쳐지는 설명 글이 대신한다.
 func _vip_compact_h() -> float:
-	return VIP_COMPACT_H + (VIP_MORE_H if _vip_more else 0.0)
+	return VIP_COMPACT_H + (VIP_MORE_H if _vip_more else 0.0) + (VIP_ATTEND_H + 12.0 if Bm.attend_on() else 0.0)
 
 
 func _build_vip_compact(r: Rect2) -> void:
@@ -503,6 +505,18 @@ func _build_vip_compact(r: Rect2) -> void:
 			else:
 				UiKit.draw_tex(ci, str(items[i][0]), Rect2(c - Vector2(27.0, 27.0), Vector2(54.0, 54.0)))
 			UiKit.text(ci, tr(str(items[i][1])), c + Vector2(0.0, 72.0), 24, UiKit.TEXT, true, 1, cw - 12.0)
+		# VIP 출석 보상 띠 (2026-12-20 원더) — 상자 바로 아래, 보라 바탕에 금색 제목
+		if Bm.attend_on():
+			var ab := Rect2(16.0, box.end.y + 12.0, w - 32.0, VIP_ATTEND_H)
+			UiKit.round_rect(ci, ab, Color("7a2bd9"), 18)
+			var ad := VIP_ATTEND_H - 16.0
+			UiKit.draw_tex(ci, "art_attend.png", Rect2(ab.position + Vector2(12.0, 8.0), Vector2(ad, ad)))
+			var ax := ab.position.x + 12.0 + ad + 14.0
+			var aroom := ab.end.x - ax - 18.0
+			UiKit.text(ci, tr("SHOP_VIP_ATTEND").format({"x": Bm.vip_attend_x()}), Vector2(ax, ab.position.y + 42.0),
+					28, VIP_GOLD, true, 0, aroom)
+			UiKit.text(ci, tr("VIP_ATTEND_SUB").format({"a": Bm.ATTEND_CANS, "b": Bm.VIP_DAILY_CANS}),
+					Vector2(ax, ab.end.y - 16.0), 21, UiKit.WHITE, true, 0, aroom)
 		# 첫 결제 할인 — 값 버튼 바로 위 가운데 (2026-12-18 원더 "VIP 첫결제 50% 할인을 구매버튼 바로 위로 이동")
 		if first:
 			var ft := tr("BM_VIP_FIRST")

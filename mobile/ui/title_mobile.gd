@@ -2357,6 +2357,10 @@ func _build_attend() -> void:
 		_refresh_currency()
 		if _tabs != null:
 			_tabs.queue_redraw())
+	_attend_pop.vip_pressed.connect(func() -> void:  # VIP 띠의 [VIP 보기] → 상점 탭 맨 위(출석 · VIP 카드)
+		if _lobby:
+			_lobby_goto(TAB_SHOP)
+		_shop.open())
 
 
 ## 상점 `출석체크` 카드 · 시험.

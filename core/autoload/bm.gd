@@ -457,6 +457,11 @@ func attend_cans() -> int:
 	return VIP_DAILY_CANS if vip_on() else ATTEND_CANS
 
 
+## VIP 출석 캔이 보통의 몇 배인가 (상점 VIP 카드·출석 팝업 강조 문구, 2026-12-20).
+func vip_attend_x() -> int:
+	return VIP_DAILY_CANS / maxi(ATTEND_CANS, 1)
+
+
 ## 출석한다 — 오늘 처음이면 캔(+7일째 덤)을 주고 {"day", "cans", "bonus"}, 이미 했으면 {}.
 func attend_check() -> Dictionary:
 	if attend_done():

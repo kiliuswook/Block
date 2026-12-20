@@ -6,13 +6,21 @@ extends "res://core/scripts/bm_popup.gd"
 
 ## 받은 뒤 지갑·알림 점을 맞추라고 로비에 알린다.
 signal rewarded
+## VIP 띠의 [VIP 보기] — 로비가 상점 탭(VIP 카드)으로 간다.
+signal vip_pressed
 
 const HEAD_H := 120.0  # 위 띠
 const GRID_Y := 140.0
 const GAP := 16.0  # 칸 사이
 const SLOT_H := 210.0
 const PAD := 18.0  # 칸·판 안쪽 여백
-const DICE_Y := 608.0  # 주사위 판 위
+## VIP 출석 보상 띠 (2026-12-20 원더 "VIP 출석체크 보상이 다르다는 점 강조") — 7일 칸과 주사위 판 사이
+const VIP_Y := 600.0
+const VIP_H := 96.0
+const VIP_FACE := Color("7a2bd9")
+const VIP_GOLD := Color("ffd84a")
+const VIP_BTN_W := 196.0
+const DICE_Y := 720.0  # 주사위 판 위 (VIP 띠가 들어오며 608 → 720)
 const DICE_H := 540.0
 const DICE_D := 236.0  # 주사위 그림 크기
 const BTN_H := 92.0
@@ -33,6 +41,8 @@ var _band: Control
 var _grid: Control
 var _dice_box: Control
 var _dice_btn: Button
+var _vip_band: Control
+var _vip_btn: Button
 var _ok: Button
 var _stamp_t := -1.0  # 오늘 칸 체크 찍기 연출 (−1 = 없음)
 var _roll_t := -1.0  # 주사위 굴림 연출 (−1 = 없음)
@@ -43,7 +53,7 @@ var _got := 0  # 오늘 굴려 받은 캔 (이 팝업이 열려 있는 동안)
 
 
 func _card_size() -> Vector2:
-	return Vector2(900.0, 1420.0)
+	return Vector2(900.0, 1532.0)  # 12-20 VIP 띠 +112
 
 
 func _ready() -> void:
@@ -55,6 +65,18 @@ func _ready() -> void:
 	var w := _body.size.x
 	_band = _plate(Rect2(0.0, 0.0, w, HEAD_H), _draw_head)
 	_grid = _plate(Rect2(0.0, GRID_Y, w, SLOT_H * 2.0 + GAP), _draw_grid)
+	_vip_band = _plate(Rect2(0.0, VIP_Y, w, VIP_H), _draw_vip_band)
+	_vip_btn = Button.new()
+	_vip_btn.text = tr("ATTEND_VIP_GO")
+	_vip_btn.size = Vector2(VIP_BTN_W, VIP_H - PAD * 2.0)
+	_vip_btn.position = Vector2(w - PAD - VIP_BTN_W, VIP_Y + PAD)
+	_vip_btn.focus_mode = Control.FOCUS_NONE
+	UiKit.btn_yellow(_vip_btn, 26)
+	_vip_btn.pressed.connect(func() -> void:
+		Sfx.play("click")
+		close()
+		vip_pressed.emit())
+	_body.add_child(_vip_btn)
 	_dice_box = _plate(Rect2(0.0, DICE_Y, w, DICE_H), _draw_dice_box)
 	_dice_btn = BmUi.ad_button(30)
 	_dice_btn.size = Vector2(560.0, BTN_H)
@@ -108,6 +130,8 @@ func _refresh() -> void:
 	_band.queue_redraw()
 	_grid.queue_redraw()
 	_dice_box.queue_redraw()
+	_vip_band.queue_redraw()
+	_vip_btn.visible = not Bm.vip_on() and Bm.iap_on()
 	var amount := "%d~%d" % [Bm.DICE_MIN, Bm.dice_max()]
 	if _roll_t >= 0.0:
 		BmUi.set_ad_button(_dice_btn, tr("ATTEND_DICE_ROLLING"), "", "", BmUi.DONE, false)
@@ -226,7 +250,7 @@ func _draw_grid(ci: Control) -> void:
 			var c := Vector2(r.get_center().x, r.position.y + 112.0)
 			UiKit.can_icon(ci, c, 82.0)
 			UiKit.text(ci, "x%d" % Bm.attend_cans(), Vector2(r.get_center().x, r.end.y - PAD - 4.0), 26,
-					UiKit.TEXT, true, 1)
+					VIP_FACE if Bm.vip_on() else UiKit.TEXT, true, 1)  # VIP 는 보라 x10
 		if past:
 			_draw_check(ci, r, n == day and _stamp_t >= 0.0)
 
@@ -247,6 +271,31 @@ func _draw_bonus_slot(ci: Control, r: Rect2) -> void:
 			room - 52.0)
 	UiKit.text(ci, tr("ATTEND_PLUS_DAILY").format({"n": Bm.attend_cans()}),
 			Vector2(x, r.end.y - PAD - 4.0), 19, UiKit.MUTED, true, 0, room)
+
+
+## VIP 띠: 보라 바탕 · 왕관 · `VIP는 출석 보상이 10배다냥!`(이용 중이면 `VIP라서 …`) · 캔 1 → 10 · 주사위 광고 없음.
+## 오른쪽 = VIP 가 아니면 [VIP 보기] 버튼, 이용 중이면 금색 `x10` 알약.
+func _draw_vip_band(ci: Control) -> void:
+	var w := ci.size.x
+	var on := Bm.vip_on()
+	UiKit.round_rect(ci, Rect2(0.0, 0.0, w, VIP_H), VIP_FACE, 20)
+	var d := VIP_H - PAD
+	if not UiKit.art_icon(ci, "art_crown.png", Vector2(PAD + d / 2.0, VIP_H / 2.0), d):
+		UiKit.draw_tex(ci, "art_attend.png", Rect2(PAD, PAD / 2.0, d, d))
+	var x := PAD + d + 14.0
+	var right := w - PAD
+	var xs := "x%d" % Bm.vip_attend_x()
+	if on:
+		var pw := UiKit.text_width(xs, 30, true) + 36.0
+		right -= pw
+		UiKit.pill(ci, xs, Vector2(right, (VIP_H - 56.0) / 2.0), 56.0, 30, UiKit.INK, VIP_GOLD, true, 18.0, 3)
+	elif _vip_btn != null and _vip_btn.visible:
+		right -= VIP_BTN_W
+	var room := right - x - 14.0
+	var head := tr("ATTEND_VIP_ON" if on else "ATTEND_VIP_AD").format({"x": Bm.vip_attend_x()})
+	UiKit.text(ci, head, Vector2(x, PAD + 26.0), 28, VIP_GOLD, true, 0, room)
+	UiKit.text(ci, tr("VIP_ATTEND_SUB").format({"a": Bm.ATTEND_CANS, "b": Bm.VIP_DAILY_CANS}),
+			Vector2(x, VIP_H - PAD - 2.0), 21, UiKit.WHITE, true, 0, room)
 
 
 ## 받은 칸의 체크 도장 — 오늘 칸은 열 때 크게 찍혔다 내려앉는다.

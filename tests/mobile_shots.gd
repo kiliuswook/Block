@@ -151,6 +151,17 @@ func _run_all() -> void:
 				if st[2] > 0:
 					i._attend_pop._on_dice(), 150 if st[2] > 0 else 40)
 	Bm.dice_force = 0
+	# VIP 이용 중 출석 — 보라 띠 `VIP라서 출석 보상 10배` + 칸 x10 (2026-12-20)
+	var vip_was := GameState.vip_until
+	await _shot(T, "attend_vip", func(i: Node) -> void:
+			GameState.attend_day = Bm.day_after(Bm.today(), -1)
+			GameState.attend_streak = 2
+			GameState.ad_counts = {}
+			GameState.vip_until = Bm.day_after(Bm.today(), 20)
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			i._open_attend(), 40)
+	GameState.vip_until = vip_was
 	await _shot(T, "attend_shop", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_SHOP, false)
