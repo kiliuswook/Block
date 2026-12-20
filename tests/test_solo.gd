@@ -60,12 +60,19 @@ func _ready() -> void:
 		_curves()
 		await _no_reward_run()
 		await _hazard_order()
+		# 부활 창은 광고(또는 VIP)가 될 때만 뜬다 — `-- --mobile` 없이 돌리면 광고 없는 플랫폼이라 모의 광고를 켠다
+		var plat_was: PlatformBase = Platform.impl
+		if not Platform.supports_ads():
+			var mock: PlatformBase = load("res://mobile/mobile_platform.gd").new()
+			mock.set("mock", true)
+			Platform.impl = mock
 		await _revive_once()
 		SoloRules.revives = 99  # 까닭마다 되살려 보는 시험 — 실제 판은 한 번
 		await _revive_run()
 		if not _shots:  # 창에서는 실제 시간이 걸린다
 			await _revive_sim()
 		SoloRules.revives = 1
+		Platform.impl = plat_was
 		await _rank_view()
 	for bot: String in _bots:
 		await _bot_runs(bot, runs)
