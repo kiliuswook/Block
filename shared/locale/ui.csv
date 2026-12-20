@@ -965,6 +965,14 @@ Schaff den Block weg, bevor er dich zerquetscht.","Dururken en yakın düşen bl
 Ezilmeden önce bloğu yolundan çek.","Użyj stojąc, by zdmuchnąć najbliższy spadający klocek w górę, albo trzymając lewo/prawo, by zdmuchnąć go w bok.
 Usuń klocek, zanim cię zgniecie.","[Üşé ïţ şţàńðïńğ şţïłł ţô ƀłôŵ ţĥé ńéàřéşţ ƒàłłïńğ ƀłôçķ üþ, ôř ŵĥïłé ĥôłðïńğ łéƒţ/řïğĥţ ţô ƀłôŵ ïţ şïðéŵàÿş. ——————————————————————————————————————————————————————————————————————————————————————]
 [Ğéţ à ƀłôçķ ôüţ ôƒ ÿôüř ŵàÿ ƀéƒôřé ïţ łàńðş. ———————————————————————————————————]"
+WPN_BOMB,Tick-Tock Bomb,째깍 폭탄,滴答炸弹,滴答炸彈,チクタク爆弾,Бомба тик-так,Bomba tictac,Bomba tique-taque,Bombe tic-tac,Bomba tic-tac,Tick-Tack-Bombe,Tik Tak Bombası,Bomba tik-tak,[Ţïçķ-Ţôçķ Ɓôɱƀ ——————————]
+WPN_KIND_PLANT,Trap,설치,放置,放置,設置,Ловушка,Trampa,Armadilha,Piège,Trappola,Falle,Tuzak,Pułapka,[Ţřàþ ———]
+WPN_FX_BOMB,"Explodes %d s after placing, %d tiles around — you too!",놓고 %d초 뒤 둘레 %d칸이 터진다냥 (나도 휘말린다냥),放置%d秒后炸开周围%d格（自己也会被炸）,放置%d秒後炸開周圍%d格（自己也會被炸）,置いて%d秒後にまわり%dマスが爆発（自分も巻きこまれる）,"Взрыв через %d с, задевает %d клеток — и вас тоже!","Explota %d s después, %d casillas alrededor — ¡a ti también!","Explode %d s depois, %d casas ao redor — você também!","Explose %d s après la pose, %d cases autour — vous aussi !","Esplode dopo %d s, %d caselle intorno — anche te!","Explodiert nach %d s, %d Felder rundherum – dich auch!",Koyduktan %d sn sonra çevresindeki %d kare patlar — sen de!,"Wybucha po %d s, %d pól wokół — ciebie też!","[Exþłôðéş %d ş àƒţéř þłàçïńğ, %d ţïłéş àřôüńð — ÿôü ţôô! —————————————————————————————————————————]"
+WPN_HOWTO_BOMB,"Set a bomb where you stand. 5 s later the red tiles blow up — run, or you and your team go down too!","선 자리에 폭탄을 놓는다냥. 5초 뒤 빨간 칸이 터진다냥.
+얼른 비켜라냥. 나도 동료도 휘말린다냥!","在脚下放置炸弹，5秒后红色格子爆炸。
+快躲开！自己和队友都会被波及。","在腳下放置炸彈，5秒後紅色格子爆炸。
+快躲開！自己和隊友都會被波及。","立っている場所に爆弾を置く。5秒後に赤いマスが爆発。
+早く離れよう。自分も仲間も巻きこまれる！","Ставит бомбу у ваших ног. Через 5 с красные клетки взрываются — бегите, иначе заденет и вас!",Deja una bomba. A los 5 s estallan las casillas rojas: ¡huye o caerás tú!,Deixa uma bomba. Em 5 s as casas vermelhas explodem: fuja ou você cai!,"Pose une bombe. 5 s après, les cases rouges sautent : fuyez, ou vous y passez !",Piazza una bomba. Dopo 5 s le caselle rosse saltano: scappa o cadi anche tu!,"Legt eine Bombe. Nach 5 s fliegen die roten Felder hoch – lauf, sonst erwischt es dich!","Bomba koyar. 5 sn sonra kırmızı kareler patlar; kaç, yoksa sen de yanarsın!","Kładzie bombę. Po 5 s czerwone pola wybuchają — uciekaj, bo oberwiesz i ty!","[Şéţ à ƀôɱƀ ŵĥéřé ÿôü şţàńð. 5 ş łàţéř ţĥé řéð ţïłéş ƀłôŵ üþ — řüń, ôř ÿôü àńð ÿôüř ţéàɱ ğô ðôŵń ţôô! ———————————————————————————————————————————————————————————————————————————]"
 WPN_HOWTO_HOOK,"Tap the skill button to hook a block or wall above you.
 You get pulled there in one go.","스킬 버튼을 누르면 위쪽 블록이나 벽에 갈고리를 건다냥.
 그 자리로 단숨에 끌려 올라간다냥.","按下技能按钮，把钩爪挂到上方的方块或墙壁上。

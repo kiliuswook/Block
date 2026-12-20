@@ -1,6 +1,7 @@
 extends Node
 ## 서바이벌 AI 실력 시뮬레이션 (docs/systems/coop_ai.md) — 실제 판(coop_main.tscn)을 냥이 넷 모두 AI 로 돌린다.
 ##   godot --headless --fixed-fps 60 --path . res://tests/coop_ai_sim.tscn -- --trophy=1600 --skills=0.2,0.5,0.5,0.5 --runs=20 [--seed=1]
+## --gear=bomb[:lv]: 네 자리 모두 이 장비(째깍 폭탄 시험, 2026-12-20). 단계를 빼면 4.
 ## --no-ai-weapons: AI 가 장비를 쓰지 않는다(2026-12-14 전과 견주기). 판마다 AI 장비 사용 수(wpn)를 찍는다.
 ## --skills: 자리 0~3 의 실력(0~1). "auto" 면 자리 1~3 은 판 트로피로 정한 AI 실력(CoopRules.ai_skill)을 쓴다.
 ## 판마다 자리별 탈락 순서·버틴 시간·쓰러진 까닭(용암·막대·깔림)을 찍고, 끝에 자리별 평균 순위·1위 비율을 모은다.
@@ -9,6 +10,7 @@ const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const CoopCat := preload("res://mobile/coop/coop_cat.gd")
 
 var _cause := {}
+const Weapons := preload("res://core/scripts/weapons.gd")
 var _watch := "--watch" in OS.get_cmdline_user_args()
 var _dump_at := -1.0
 var _hist := {}
@@ -94,8 +96,15 @@ func _skill_of(seat: int, skills: Array, trophy: int) -> float:
 func _one(r: int, trophy: int, skills: Array) -> Dictionary:
 	var st := CoopRules.offline_setup(seed0_for(r))
 	var players: Array = st.players
+	var force := ""
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--gear="):
+			var g := a.get_slice("=", 1)
+			force = Weapons.gear_code(g.get_slice(":", 0), int(g.get_slice(":", 1)) if ":" in g else 4)
 	for i in players.size():
 		players[i]["trophy"] = trophy
+		if force != "":
+			players[i]["gear"] = force
 		if float(skills[i]) >= 0.0:
 			players[i]["skill"] = float(skills[i])
 	Engine.set_meta("coop_setup", st)

@@ -446,7 +446,7 @@ const W_USE := [0.35, 0.95]  # 쓸 만한 때를 알아채 쓰는 확률
 const W_STUCK := [1.6, 0.5]  # 막혀 이만큼 못 움직이면 벽 뚫기·갈고리 (초)
 const W_DANGER := 0.9  # 이 초 안에 깔릴 참이면 위를 쏜다
 const W_LAVA := 3  # 발과 용암 사이가 이 칸 이하면 갈고리로 오른다
-var w_cd := 0.0  # 남은 쿨타임 (초)
+var w_cd := Weapons.START_COOLDOWN  # 남은 쿨타임 (초) — 판 시작에도 쿨타임부터 (사람과 같다, 2026-12-20)
 var w_chain := 0  # 갈고리 이어 쓰기 남은 횟수
 var w_chain_t := 0.0
 var w_used := 0  # 이 판에 쓴 횟수 (시험)
@@ -539,6 +539,9 @@ func _weapon_plan(col: int, band: Vector2i, feet_row: int, s: float) -> Variant:
 			"spring":
 				if _sky_clear(col, band):
 					return 0  # 튀어 올라 벽을 넘는다
+			"bomb":
+				if _plant_escape(col, band):
+					return 0  # 발밑에 놓고 비킨다 — 터지면 막던 벽이 사라진다
 	# 4) 용암이 발밑까지 — 위로
 	if gear_id == "spring" and _sky_clear(col, band):
 		var lava_row2 := int(floor(board.lava_y / cell))
@@ -549,6 +552,17 @@ func _weapon_plan(col: int, band: Vector2i, feet_row: int, s: float) -> Variant:
 		if lava_row - feet_row <= W_LAVA:
 			return toward
 	return null
+
+
+## 째깍 폭탄을 놓아도 되나 — 범위 밖으로 걸어서 닿는 열이 있다(4칸 안). 없으면 놓지 않는다(자폭 막기).
+const PLANT_LEAD := 2.0  # 놓인 째깍 폭탄은 실제보다 이만큼 일찍 터질 것으로 보고 비킨다 (초)
+func _plant_escape(col: int, band: Vector2i) -> bool:
+	var h := Weapons.stat("bomb", "size", maxi(gear_lv, 1)) / 2
+	var reach := _reach_map(col, band.y + 1)
+	for x: int in reach:
+		if absi(x - col) > h and absi(x - col) <= 4 and int((reach[x] as Array)[0]) >= 0:
+			return true
+	return false
 
 
 ## 스프링 발판을 써도 되나 — 머리 위 SPRING_SKY 줄에 쌓인 블록도, 떨어지는 블록도 없다.
@@ -596,6 +610,13 @@ func _danger_at(x: int, band: Vector2i) -> float:
 			eta = minf(eta, maxf(float(b[1]) - since, 0.0))
 	if _spikes.has(x) and _top_row(x) > band.y:
 		eta = minf(eta, 0.6)
+	# 째깍 폭탄(장비, 2026-12-20) — 놓인 것은 늘 보인다. 범위가 넓어 PLANT_LEAD 초 일찍 비킨다.
+	for pl: Array in board.plants:
+		var pc: Vector2i = pl[0]
+		for d: Vector2i in Weapons.area("bomb", int(pl[2])):
+			if pc.x + d.x == x and pc.y + d.y >= band.x - 1 and pc.y + d.y <= band.y + 1:
+				eta = minf(eta, maxf(float(pl[1]) - PLANT_LEAD, 0.0))
+				break
 	for dx in range(-1, 2):
 		for y in range(band.x, band.y + 2):
 			var q := Vector2i(x + dx, y)

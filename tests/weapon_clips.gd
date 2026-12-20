@@ -17,6 +17,9 @@ const SPRING_ZOOM := 1.45  # 스프링 발판: 바닥과 튀어 오른 꼭대기
 const REC_HZ := 30.0  # 기록 줄 / 초 (판 리플레이는 10 — 짧은 장면이라 촘촘히)
 const LEAD := 0.33  # 쏘기 전 시간 (초)
 const LENGTH := 2.67  # 장면 길이 (초, 예전 영상 32칸 ÷ 12fps)
+## 째깍 폭탄: 놓고 → 왼쪽으로 비키고 → 5초 뒤 터지는 것까지 (2026-12-20)
+const BOMB_LENGTH := 6.3
+const BOMB_RUN := 0.55  # 놓은 뒤 왼쪽으로 달리는 시간 (초)
 const BOARD_KEYS: Array[String] = ["simple", "aim", "turn", "no_float", "kind_hits", "air_moves", "no_dash",
 		"pin_landed", "no_fever", "clear_floors", "no_spin", "bombs"]
 
@@ -86,9 +89,12 @@ func _record(id: String, lv: int) -> Dictionary:
 	b.player.position = Vector2(3.5 * b.CELL, (floor_row - 1) * b.CELL + b.CELL * 0.5 - 6.0)
 	b.player.velocity = Vector2.ZERO
 	b.player.facing = 1
+	b.weapon_cd = 0.0  # 판 시작 쿨타임(2026-12-20)을 건너뛴다 — 장면은 바로 쓴다
 	await _secs(0.5)
 	# 스프링 발판은 튀어 오르는 높이가 보이게 화면을 출발 자리에 묶는다 (냥이를 따라가면 제자리처럼 보인다)
 	var anchor: Variant = b.player.position + Vector2(0.0, -1.6 * b.CELL) if id in ["spring", "gust"] else null
+	if id == "bomb":  # 놓은 자리와 비킨 자리(왼쪽 끝)가 한 화면에
+		anchor = Vector2(2.0 * b.CELL, b.player.position.y - 0.8 * b.CELL)
 	# 화면 자리 (판 좌표): 뷰포트 px → 판 배율로 나눈다
 	var xf := b.get_global_transform_with_canvas()
 	var k := xf.get_scale().x
@@ -106,12 +112,22 @@ func _record(id: String, lv: int) -> Dictionary:
 	var step := 1.0 / REC_HZ
 	var fired := false
 	var t := 0.0
-	while t < LENGTH:
+	var length := BOMB_LENGTH if id == "bomb" else LENGTH
+	var fired_t := 0.0
+	while t < length:
 		await _secs(step)
 		t += step
 		if not fired and t >= LEAD:
 			fired = b.weapon_fire(0)
+			fired_t = t
+			if fired and id == "bomb":
+				Input.action_press("move_left")
+		if id == "bomb" and fired and t - fired_t >= BOMB_RUN and Input.is_action_pressed("move_left"):
+			Input.action_release("move_left")
 		b._rec_frame()
+	Input.action_release("move_left")
+	if id == "bomb":
+		_check(b.player.alive and b.plants.is_empty(), "%s Lv%d: blew up and the cat ran clear" % [id, lv])
 	_check(fired, "%s Lv%d: skill fired" % [id, lv])
 	var d := b.rec_export()
 	d["step"] = step
@@ -155,6 +171,10 @@ func _stage(b: EscapeBoard, id: String) -> int:
 					b.grid[Vector2i(x, y)] = "J" if (x + y) % 2 == 0 else "S"
 		"spring":  # 뚫린 하늘 — 가운데에서 높이 튀어 오른다 (벽 없음)
 			pass
+		"bomb":  # 오른쪽 벽 — 놓고 왼쪽으로 비키면 벽이 터진다 (2026-12-20)
+			for y in range(fl - 3, fl):
+				for x in range(4, 7):
+					b.grid[Vector2i(x, y)] = "J" if (x + y) % 2 == 0 else "S"
 		"gust":  # 머리 위로 떨어지는 블록 — 위로 날려 보낸다 (2026-12-17)
 			b.loose.clear()
 			b.loose.append({"t": "O", "r": 0, "p": Vector2i(3, fl - 7), "s": b.PieceState.FALLING, "ft": 0.0,

@@ -163,7 +163,8 @@ var weapons := false
 var weapon_id := ""  # 이 판에 들고 나온 무기 ("" = 맨손 — 버튼도 없다)
 var held_weapon := ""  # 냥이가 들고 있는 그림 — 판은 weapon_id, 리플레이는 기록 규칙의 무기
 var weapon_lv := 0
-var weapon_cd := 0.0  # 남은 쿨타임 (초). 판 시작 = 바로 쓸 수 있다
+var weapon_cd := 0.0  # 남은 쿨타임 (초). 판 시작 = 쿨타임 가득에서 돈다 (Weapons.START_COOLDOWN, 2026-12-20 원더)
+var plants: Array = []  # 째깍 폭탄 [칸(Vector2i), 남은 초, 단계] — 놓은 자리에 붙어 있다가 터진다 (2026-12-20)
 var weapon_hits: Array = []  # 발사체가 닿을 차례를 기다리는 타격 [남은 초, 칸(Vector2i) 또는 떨어지는 블록 한 칸({"lp": 블록, "i": 모양 칸 번호})]
 var weapon_shots: Array = []  # 빔 연사: 아직 안 나간 발 [남은 초, 사거리(px), 쏜 냥이] (2026-12-15)
 var wfx: Array = []  # [무기 번호, 시작점, 끝점, 경과] — 발사체·타격 그림 (REC_FX_ARRAYS 로 리플레이에도 남는다)
@@ -620,7 +621,8 @@ func start_game() -> void:
 	weapon_id = GameState.equipped_weapon() if weapons else ""
 	weapon_lv = GameState.weapon_level(weapon_id) if weapon_id != "" else 0
 	held_weapon = weapon_id
-	weapon_cd = 0.0
+	weapon_cd = Weapons.START_COOLDOWN if weapon_id != "" else 0.0  # 판 시작에는 못 쓴다 — 쿨타임부터 (2026-12-20 원더)
+	plants.clear()
 	weapon_hits.clear()
 	weapon_shots.clear()
 	wfx.clear()
@@ -678,6 +680,7 @@ func start_replay(rep: Dictionary) -> void:
 	bomb_fuse.clear()
 	booms.clear()
 	wfx.clear()
+	plants.clear()
 	piece_type = ""
 	next_type = ""
 	level = int(rep.get("level", 1))
@@ -792,6 +795,8 @@ func _process(delta: float) -> void:
 		_bomb_step(delta)
 	if hazards and mode == Mode.ENDLESS and playing:
 		_haz_node().step(delta)
+	if weapons and playing:
+		_plant_step(delta)
 	if weapons and playing:
 		_weapon_step(delta)
 	if mode == Mode.ENDLESS:
@@ -5024,6 +5029,10 @@ func weapon_fire(side := 0) -> bool:
 				return false
 			Sfx.play("shove", 1.15)
 			shake(4.0)
+		"bomb":
+			_weapon_plant(o, lv)
+			Sfx.play("fuse", 0.9)
+			shake(2.0)
 	weapon_uses += 1
 	if voice_mine():
 		Voice.say(GameState.selected_cat, "skill", 0, true)  # 내 냥이 장비 기합 — 두 줄을 번갈아 (voice.md 3절)
@@ -5332,26 +5341,8 @@ static func nade_pos(start: Vector2, f: float, t: float) -> Vector2:
 ## 폭탄·가시·방해 블록도(폭탄은 터지지 않고 부서진다, 2026-12-13 원더).
 func _nade_boom(c: Vector2i, lv: int) -> void:
 	var n := Weapons.stat("nade", "size", lv)
-	var h := n / 2
 	var rnd := Weapons.stat("nade", "round", lv)
-	var area := {}
-	for dy in range(-h, h + 1):
-		for dx in range(-h, h + 1):
-			if rnd == 1 and absi(dx) == h and absi(dy) == h:
-				continue
-			if rnd == 2 and absi(dx) + absi(dy) > h:
-				continue
-			area[c + Vector2i(dx, dy)] = true
-	for q: Vector2i in area:
-		if grid.has(q):
-			_weapon_land(q)
-	for m: Array in _weapon_movers():
-		if area.has(Vector2i(((m[0] as Rect2).get_center() / CELL).floor())):
-			_weapon_land(m[1])
-	for e: Dictionary in loose.duplicate():
-		for q: Vector2i in _loose_cells(e):
-			if area.has(q):
-				_weapon_land({"lp": e, "i": _loose_index_at(e, q)})  # 범위 안 칸만
+	_area_break(c, Weapons.area("nade", lv))
 	var center := _cell_rect(c).get_center()
 	booms.append([center, 0.0])
 	if n >= 5 and rnd != 2:
@@ -5363,6 +5354,92 @@ func _nade_boom(c: Vector2i, lv: int) -> void:
 	_freeze(0.06)
 	Sfx.play("bomb", 1.15)
 	GameState.haptic(0.8, 0.2)
+
+
+## 칸 묶음(가운데 c + 오프셋) 안의 블록을 모두 부순다 — 격자 칸·떨어지는 것(방해 폭탄·막대)·떨어지는 블록 칸.
+## 암반만 남는다(_weapon_land). 부순 자리 사전 {칸: true} 을 돌려준다.
+func _area_break(c: Vector2i, offs: Array[Vector2i]) -> Dictionary:
+	var area := {}
+	for d: Vector2i in offs:
+		area[c + d] = true
+	for q: Vector2i in area:
+		if grid.has(q):
+			_weapon_land(q)
+	for m: Array in _weapon_movers():
+		if area.has(Vector2i(((m[0] as Rect2).get_center() / CELL).floor())):
+			_weapon_land(m[1])
+	for e: Dictionary in loose.duplicate():
+		for q: Vector2i in _loose_cells(e):
+			if area.has(q):
+				_weapon_land({"lp": e, "i": _loose_index_at(e, q)})  # 범위 안 칸만
+	return area
+
+
+# --- 째깍 폭탄 (2026-12-20 원더, docs/systems/weapons.md 2.6절) ---------------------
+## 냥이가 선 칸에 놓는다. 같은 칸에 이미 있으면 그 옆이 아니라 그 칸에 하나 더 — 따로 센다.
+func _weapon_plant(o: Vector2, lv: int) -> void:
+	var c := Vector2i(int(floor(o.x / CELL)), int(floor(o.y / CELL)))
+	c.x = clampi(c.x, 0, COLS - 1)
+	plants.append([c, Weapons.PLANT_FUSE, lv])
+	# 그림·리플레이·동료 화면: [8, 칸 가운데, (단계, 심지 초), 경과] — 범위 칸과 남은 초를 이것으로 그린다
+	wfx.append([8, _cell_rect(c).get_center(), Vector2(float(lv), Weapons.PLANT_FUSE), 0.0])
+
+
+## 째깍 폭탄 심지 — 판이 굴러갈 때만 탄다(일시정지·임팩트 프레임엔 멎는다). 남은 초가 줄 때마다 째깍.
+func _plant_step(delta: float) -> void:
+	if plants.is_empty():
+		return
+	var due: Array = []
+	for e: Array in plants:
+		var before := float(e[1])
+		e[1] = before - delta
+		if ceili(float(e[1])) < ceili(before) and float(e[1]) > 0.0:
+			Sfx.play("fuse", 1.0 + 0.1 * float(5 - ceili(float(e[1]))))
+		if float(e[1]) <= 0.0:
+			due.append(e)
+	for e: Array in due:
+		if not playing:
+			return
+		if plants.has(e):
+			plants.erase(e)
+			_plant_boom(e[0], int(e[2]))
+
+
+## 째깍 폭탄이 터진다: 범위 안 블록을 모두 부수고, 범위 안 냥이는 누구든(놓은 냥이도) 쓰러진다.
+func _plant_boom(c: Vector2i, lv: int) -> void:
+	var offs := Weapons.area("bomb", lv)
+	var center := _cell_rect(c).get_center()
+	for e: Array in wfx:  # 이 폭탄 그림을 걷는다 (따라 터질 때도)
+		if int(e[0]) == 8 and (e[1] as Vector2).distance_to(center) < 1.0 and float(e[3]) < wfx_life(e):
+			e[3] = wfx_life(e)
+			break
+	for d: Vector2i in offs:  # 범위 안 다른 째깍 폭탄은 곧 따라 터진다
+		for p2: Array in plants:
+			if p2[0] == c + d:
+				p2[1] = minf(float(p2[1]), Weapons.PLANT_CHAIN)
+	var area := _area_break(c, offs)
+	var n := Weapons.stat("bomb", "size", lv)
+	booms.append([center, 0.0])
+	for d: Vector2i in offs:
+		if absi(d.x) + absi(d.y) == n / 2 and (d.x == 0 or d.y == 0):
+			booms.append([_cell_rect(c + d).get_center(), 0.0])  # 범위 끝 네 곳에도 — 어디까지 터졌는지 보이게
+	rings.append([center, 0.0, CELL * (1.0 + 0.55 * n), Color(1.0, 0.45, 0.25)])
+	_spawn_dust(center, 10 + n * 2, 1.3)
+	shake(SHAKE_MAX * (0.5 + 0.06 * n))
+	_freeze(0.08)
+	Sfx.play("bomb", 0.95)
+	GameState.haptic(0.9, 0.3)
+	for p: Player in hazard_targets():
+		var r := p.rect().grow(-KIND_BOMB if kind_hits else 0.0)
+		for q: Vector2i in area:
+			if r.intersects(_cell_rect(q)):
+				hazard_kill(p, "bomb")  # 까닭 글은 방해 폭탄과 같다 (SOLO_DOWN_BOMB)
+				break
+		if not playing:
+			return
+	if mode == Mode.ENDLESS:
+		_settle_grid()
+	queue_redraw()
 
 
 ## 발사체가 닿았다.
@@ -5470,6 +5547,8 @@ func wfx_life(e: Array) -> float:
 		return Weapons.SPRING_PAD_TIME
 	if code == 7:
 		return Weapons.GUST_FX_TIME
+	if code == 8:
+		return (e[2] as Vector2).y
 	return (e[1] as Vector2).distance_to(e[2]) / Weapons.SHOT_SPEED + WFX_HOLD
 
 
@@ -5496,6 +5575,9 @@ func _draw_weapon_fx() -> void:
 			continue
 		if code == 7:
 			_draw_gust_fx(a, b, age)
+			continue
+		if code == 8:
+			_draw_plant_fx(a, b, age)
 			continue
 		if age < 0.0:
 			continue  # 연사: 아직 안 나간 발
@@ -5524,6 +5606,47 @@ func _draw_weapon_fx() -> void:
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			else:
 				draw_circle(head, s1 * 0.4, Color(1.0, 0.6, 0.75, fade))
+
+
+## 째깍 폭탄: 범위 칸이 붉게 깜빡이고(마지막 1초는 빠르고 진하게), 폭탄이 째깍마다 부풀며 남은 초를 머리에 띄운다.
+## spec = (단계, 심지 초). 판을 굴리는 쪽은 실제 심지(plants)를, 리플레이·동료 화면은 그림 경과를 쓴다.
+func _draw_plant_fx(at: Vector2, spec: Vector2, age: float) -> void:
+	var lv := int(spec.x)
+	var left := spec.y - age
+	var c := Vector2i(int(floor(at.x / CELL)), int(floor(at.y / CELL)))
+	for e: Array in plants:
+		if e[0] == c:
+			left = minf(left, float(e[1]))
+	if left <= 0.0:
+		return
+	var hot := left <= 1.0
+	var blink := 0.5 + 0.5 * sin(age * (18.0 if hot else 7.0))
+	var fill := Color(1.0, 0.25, 0.2, (0.26 if hot else 0.13) + (0.16 if hot else 0.08) * blink)
+	var edge := Color(1.0, 0.35, 0.25, 0.55 + 0.35 * blink)
+	for d: Vector2i in Weapons.area("bomb", lv):
+		var r := _cell_rect(c + d).grow(-3.0)
+		if c.x + d.x < 0 or c.x + d.x >= COLS:
+			continue
+		draw_rect(r, fill)
+		draw_rect(r, edge, false, 3.0)
+	var tick := fposmod(left, 1.0)  # 째깍 — 초가 바뀔 때 한 번 부푼다
+	var pop := 1.0 + 0.22 * maxf(0.0, (tick - 0.8) / 0.2)
+	var tex := Weapons.icon_tex("bomb", lv)
+	var sz := CELL * 0.98 * pop
+	if tex != null:
+		draw_set_transform(at, sin(age * 9.0) * (0.14 if hot else 0.06), Vector2.ONE)
+		draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		draw_circle(at, sz * 0.38, Color(0.25, 0.22, 0.3))
+	var font := UiKit.font_extra()
+	var text := str(ceili(left))
+	var fs := 46 if hot else 38
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var ty := at.y - CELL * 0.62
+	draw_string_outline(font, Vector2(at.x - w / 2.0, ty), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 10, UiKit.INK)
+	draw_string(font, Vector2(at.x - w / 2.0, ty), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+			Color(1.0, 0.35, 0.28) if hot else Color(1.0, 0.95, 0.85))
 
 
 ## 수류탄 날아간 시간 — 가로 속도가 일정하니 가로 거리로 잰다.

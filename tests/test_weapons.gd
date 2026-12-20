@@ -10,6 +10,7 @@ const DT := 1.0 / 60.0
 var failures := 0
 var board: Node2D
 var player: Node2D
+var start_cd := 0.0  # 판을 연 순간의 쿨타임 (2026-12-20: 판 시작에도 쿨타임부터)
 
 
 func _ready() -> void:
@@ -85,7 +86,7 @@ func _test_tables() -> void:
 		grows = grows and Weapons.stat("paw", "reach", lv) > Weapons.stat("paw", "reach", lv - 1) 				and Weapons.stat("paw", "arc", lv) > Weapons.stat("paw", "arc", lv - 1)
 	_check(grows, "paw: reach and arc grow every level")
 	# 원더 추가 3종 (2026-12-09): 갈고리 사거리·연속 2회 · 드릴 칸 수 · 수류탄 범위·폭탄
-	_check(Weapons.IDS.size() == 8 and Weapons.stat("hook", "range", 4) > Weapons.stat("hook", "range", 1)
+	_check(Weapons.IDS.size() == 9 and Weapons.stat("hook", "range", 4) > Weapons.stat("hook", "range", 1)
 			and Weapons.stat("hook", "charges", 1) == 1 and Weapons.stat("hook", "charges", 4) == 2, "hook: range grows, up to 2 in a row")
 	_check(Weapons.stat("drill", "cells", 4) > Weapons.stat("drill", "cells", 1), "drill: more cells")
 	_check(Weapons.stat("nade", "size", 1) == 3 and Weapons.stat("nade", "size", 4) > 3
@@ -95,6 +96,14 @@ func _test_tables() -> void:
 	_check(Weapons.price(1) == Weapons.GACHA_PRICE and Weapons.price(10) == Weapons.GACHA_BULK_PRICE,
 			"price: 1 and 10")
 	_check(is_equal_approx(Weapons.COOLDOWN, 10.0), "cooldown: 10 s (원더)")
+	# 째깍 폭탄 (2026-12-20 원더): 5초 심지 · 9 → 13 → 21 → 25칸 (제안값)
+	_check(Weapons.IDS[-1] == "bomb" and is_equal_approx(Weapons.PLANT_FUSE, 5.0) and Weapons.CODE["bomb"] == 8,
+			"bomb: last id, 5 s fuse, replay code 8")
+	var sizes: Array = []
+	for lv in range(1, Weapons.LV_MAX + 1):
+		sizes.append(Weapons.area("bomb", lv).size())
+	_check(sizes == [5, 9, 13, 21], "bomb: blast cells per grade %s" % str(sizes))
+	_check(Weapons.area("nade", 2).size() == 13, "nade: same area helper (diamond 13)")
 
 
 func _test_gacha() -> void:
@@ -155,6 +164,8 @@ func _new_board(mode: int, wid: String, lv: int) -> void:
 	board.ore.clear()
 	board.piece_type = ""
 	board.loose.clear()
+	start_cd = board.weapon_cd
+	board.weapon_cd = 0.0  # 아래 시험들은 바로 쏜다 — 판 시작 쿨타임은 start_cd 로 따로 본다
 
 
 func _cat_at(c: Vector2i, facing: int) -> void:
@@ -173,6 +184,7 @@ func _stack(x: int, ys: Array) -> void:
 
 func _run(sec: float) -> void:
 	for i in int(sec / DT):
+		board._plant_step(DT)
 		board._weapon_step(DT)
 		board._age_fx(DT)
 
@@ -186,7 +198,12 @@ func _test_board(mode: int) -> void:
 	_check(board.weapon_id == "" and not board.weapon_fire(), tag + ": bare hands cannot fire")
 	# 직선 Lv1: 위로 한 발, 블록 1칸, 닿는 시각에 부서진다, 쿨타임 10초
 	_new_board(mode, "claw", 1)
-	_check(board.weapon_id == "claw" and board.weapon_lv == 1 and board.weapon_ready(), tag + ": claw ready at start")
+	_check(is_equal_approx(start_cd, Weapons.START_COOLDOWN) and start_cd >= Weapons.COOLDOWN,
+			tag + ": cooldown already running at start (2026-12-20 원더)")
+	board.weapon_cd = start_cd
+	_check(not board.weapon_ready() and not board.weapon_fire() and board.weapon_cd_frac() > 0.99, tag + ": not usable at start")
+	_run(Weapons.START_COOLDOWN)
+	_check(board.weapon_id == "claw" and board.weapon_lv == 1 and board.weapon_ready(), tag + ": claw ready after the start cooldown")
 	_cat_at(Vector2i(4, r), 1)
 	_stack(4, [r - 2, r - 3])
 	board.grid[Vector2i(6, r)] = "I"  # 옆은 안 맞는다
@@ -279,6 +296,7 @@ func _test_board(mode: int) -> void:
 
 func _phys(sec: float) -> void:
 	for i in int(sec / DT):
+		board._plant_step(DT)
 		board._weapon_step(DT)
 		player._physics_process(DT)
 		board._age_fx(DT)
@@ -433,6 +451,7 @@ func _test_new(mode: int, tag: String, r: int) -> void:
 	_check(not board.grid.has(bc) and not board.bomb_fuse.has(bc) and board.bomb_count == 0 and player.alive,
 			tag + ": nade Lv2 breaks the bomb without exploding")
 	_test_all_blocks(mode, tag, r)
+	_test_bomb(mode, tag, r)
 
 
 ## 2026-12-13 원더 "장비 스킬로는 모든 블록을 파괴할 수 있게 — 폭탄, 가시블록까지도".
@@ -476,6 +495,69 @@ func _test_all_blocks(mode: int, tag: String, r: int) -> void:
 	_run(0.5)
 	_check(board.loose.size() == 1 and board._loose_cells(board.loose[0]).size() == 3 and board.weapon_breaks == 1,
 			tag + ": falling spike piece loses 1 cell")
+
+
+## 째깍 폭탄 (2026-12-20 원더): 냥이 자리에 놓고 5초 뒤 터진다 — 범위 블록을 부수고 범위 안 냥이는 나라도 쓰러진다.
+## 한 열에 남은 칸 수 (무한은 부순 뒤 뜬 칸이 내려앉아 자리가 바뀐다 — 수로 센다)
+func _col_cells(x: int, r: int) -> int:
+	var n := 0
+	for y in range(r - 6, r + 1):
+		if board.grid.has(Vector2i(x, y)):
+			n += 1
+	return n
+
+
+func _test_bomb(mode: int, tag: String, r: int) -> void:
+	_new_board(mode, "bomb", 1)
+	board.playing = true
+	_cat_at(Vector2i(4, r), 1)
+	board.grid[Vector2i(5, r)] = "I"  # 십자 안
+	board.grid[Vector2i(4, r - 1)] = EscapeBoard.BOMB  # 십자 안 — 방해 폭탄도 부서진다(터지지 않고)
+	board.bomb_fuse[Vector2i(4, r - 1)] = 30.0
+	board.grid[Vector2i(5, r - 1)] = "I"  # 대각선 — 1단계 십자 밖
+	board.grid[Vector2i(7, r)] = "I"  # 밖
+	_check(board.weapon_fire() and board.plants.size() == 1 and board.weapon_cd > 9.0, tag + ": bomb planted, cooldown")
+	_check(board.wfx.any(func(e: Array) -> bool: return int(e[0]) == 8), tag + ": bomb drawn (wfx 8 — replay/co-op)")
+	_run(4.8)
+	_check(board.grid.has(Vector2i(5, r)) and board.plants.size() == 1, tag + ": bomb waits 5 s")
+	_cat_at(Vector2i(8, r), 1)  # 비킨다
+	_run(0.4)
+	# 5열: 십자 안 (5, r) 은 부서지고 대각선 (5, r-1) 하나만 남는다(무한은 그 칸이 내려앉는다)
+	_check(board.plants.is_empty() and not board.grid.has(Vector2i(4, r - 1))
+			and _col_cells(5, r) == 1 and board.grid.has(Vector2i(7, r)) and board.bomb_count == 0,
+			tag + ": bomb Lv1 breaks its + only")
+	_check(player.alive and board.playing, tag + ": cat that ran clear survives")
+	# 놓고 그대로 있으면 나도 쓰러진다
+	_new_board(mode, "bomb", 1)
+	board.playing = true
+	_cat_at(Vector2i(4, r), 1)
+	board.weapon_fire()
+	_run(5.2)
+	_check(not player.alive and not board.playing, tag + ": bomb kills its own cat")
+	# 4단계 5×5 모서리 뺀 21칸: 두 칸 옆까지, 세 칸·모서리는 남는다
+	_new_board(mode, "bomb", 4)
+	board.playing = true
+	_cat_at(Vector2i(4, r), 1)
+	board.grid[Vector2i(6, r)] = "I"
+	board.grid[Vector2i(7, r)] = "I"
+	board.grid[Vector2i(6, r - 2)] = "I"  # 모서리 — 남는다
+	board.weapon_fire()
+	_cat_at(Vector2i(8, r - 3), 1)
+	_run(5.2)
+	_check(board.grid.has(Vector2i(7, r)) and _col_cells(6, r) == 1
+			and player.alive, tag + ": bomb Lv4 = 5×5 without corners")
+	# 다른 째깍 폭탄 범위에 있으면 따라 터진다
+	_new_board(mode, "bomb", 1)
+	board.playing = true
+	_cat_at(Vector2i(2, r), 1)
+	board.weapon_fire()
+	_run(2.0)
+	board.weapon_cd = 0.0
+	_cat_at(Vector2i(3, r), 1)
+	board.weapon_fire()
+	_cat_at(Vector2i(8, r - 3), 1)
+	_run(3.3)
+	_check(board.plants.is_empty(), tag + ": second bomb in the blast goes off with the first")
 
 
 func _test_keys() -> void:

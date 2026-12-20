@@ -276,6 +276,10 @@ func _run_all() -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_ITEMS, false)
 			i._wpn._open_pop("gust"))
+	await _shot(T, "gear_pop_bomb", func(i: Node) -> void:  # 2026-12-20 째깍 폭탄
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_ITEMS, false)
+			i._wpn._open_pop("bomb"))
 	# 장비 뽑기 — 캐릭터 뽑기와 같은 카드 · 결과 트레이 (2026-12-11)
 	var wcopies: Dictionary = GameState.weapon_copies.duplicate(true)
 	await _shot(T, "gear_gacha", func(i: Node) -> void:
