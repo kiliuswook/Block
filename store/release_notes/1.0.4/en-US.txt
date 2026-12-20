@@ -1,0 +1,6 @@
+· New gear: Tick-Tock Bomb
+· Revive once in Single Endless mode (no ad needed for VIP)
+· Redrawn gear art that gets fancier at every level
+· Smoother effect when blocks hit the ground
+· New VIP profile frame, and VIP attendance rewards are now easier to spot
+· All gear becomes usable 10 seconds after a match starts
