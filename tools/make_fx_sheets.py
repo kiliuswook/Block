@@ -6,7 +6,7 @@
 흰 면 시트는 게임이 블록 색으로 물들인다(modulate). 페이드는 게임이 마지막 두 칸에서만 건다.
 
 출력: shared/assets/fx/fx_<이름>.png (칸을 가로로 이어 붙인 한 장) + 점검 그림 .tmp_shots/fx_sheets.png
-돌리기: python tools/make_fx_sheets.py   (그 뒤 Godot --import)
+돌리기: python tools/make_fx_sheets.py [시트 이름 ...]   (그 뒤 Godot --import)
 칸 수·크기는 core/scripts/fx_sheet.gd 의 SHEETS 와 같아야 한다.
 """
 from __future__ import annotations
@@ -437,6 +437,42 @@ def sheet_rope(W=64, H=32):
     return down(img)
 
 
+def sheet_land(n=6, W=192, H=128):
+    """블록 착지 먼지 (2026-12-20, 원더 "블록이 바닥에 닿을 때 이펙트가 어색해"):
+    블록 한쪽 모서리(왼쪽 아래 AX, 바닥선 GY)에서 바닥을 따라 바깥(오른쪽)으로 굴러 나가는 먼지 덩이.
+    처음 세 칸은 바닥에 붙어 밑이 평평하고, 뒤로 갈수록 떠올라 작은 덩이로 흩어진다.
+    앞 두 칸은 바닥을 스치는 속도선. 게임이 왼쪽 모서리는 좌우를 뒤집어 그린다 (흰 면 → 먼지 색)."""
+    AX, GY = 26, 108
+    out = []
+    for i in range(n):
+        k = i / (n - 1)
+        img = new(W, H)
+        m = mask(W, H)
+        d = ImageDraw.Draw(m)
+        travel = 16 + 118 * (1 - (1 - k) ** 2.2)
+        grow = min(1.0, 0.45 + k * 1.6) * (1.0 - 0.5 * max(0.0, k - 0.4) / 0.6)
+        shrink = 1.0
+        lift = 0 if k < 0.45 else (k - 0.45) * 26
+        puffs = [(0.42, 0.70), (0.74, 1.0), (1.0, 0.72)]
+        if k >= 0.75:  # 덩이가 갈라진다
+            puffs = [(0.3, 0.6), (0.62, 0.85), (0.94, 0.62)]
+        for fx_, fr in puffs:
+            r = (9 + 21 * grow) * fr * shrink
+            cx = AX + travel * fx_
+            cy = GY - r * 0.72 - lift * (0.6 + 0.6 * fx_)
+            circle(d, (cx, cy), r)
+        if k < 0.45:  # 바닥에 깔린 동안은 밑이 평평하다
+            d.rectangle([0, (GY + 1) * SS, W * SS, H * SS], fill=0)
+        if i <= 1:  # 바닥을 스치는 속도선
+            for yy, ln in ((GY - 5, 30), (GY - 19, 20)):
+                x0 = AX + travel * 1.0 + 24 + 10 * i
+                d.rounded_rectangle([x0 * SS, (yy - 2.5) * SS, (x0 + ln - 6 * i) * SS, (yy + 2.5) * SS],
+                                    radius=int(2.5 * SS), fill=255)
+        paint(img, m, WHITE, outline=3.5 - 1.2 * k)
+        out.append(down(img))
+    return strip(out)
+
+
 SHEETS = {
     "fx_puff": sheet_puff,
     "fx_shard": sheet_shard,
@@ -451,13 +487,18 @@ SHEETS = {
     "fx_warn": sheet_warn,
     "fx_bolt": sheet_bolt,
     "fx_rope": sheet_rope,
+    "fx_land": sheet_land,
 }
 
 
 def main() -> None:
+    import sys
+    only = [a for a in sys.argv[1:] if not a.startswith("-")]  # 이름을 주면 그 시트만 굽는다 (예: fx_land)
     os.makedirs(OUT, exist_ok=True)
     made = []
     for name, fn in SHEETS.items():
+        if only and name not in only:
+            continue
         img = fn()
         img.save(os.path.join(OUT, name + ".png"), optimize=True)
         made.append((name, img))

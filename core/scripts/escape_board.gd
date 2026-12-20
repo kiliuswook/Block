@@ -242,6 +242,13 @@ const TRAIL_TIME := 0.22  # 낙하 잔상이 남는 시간
 const DUST_TIME := 0.45
 const SHARD_TIME := 0.7
 const RING_TIME := 0.35
+## 블록 착지 먼지 (모바일 세로, 2026-12-20 원더 "블록이 바닥에 닿을 때 이펙트가 어색해") — docs/systems/fx_sprites.md 4절.
+## 떠 있는 충격 링 + 흩날리는 먼지 대신, 블록 양쪽 아래 모서리에서 바닥을 따라 굴러 나가는 먼지 시트(fx_land 6칸).
+const LAND_FX_TIME := 0.42  # 6칸 ≈ 14fps
+const LAND_FX_AX := 26.0  # 시트 한 칸(192×128) 안의 모서리 자리 x
+const LAND_FX_GY := 108.0  # 시트 한 칸 안의 바닥선 y
+const LAND_FX_H := 1.25  # 그릴 높이 = CELL × 이 값 × 세기 배율
+const LAND_BOUNCE_TIME := 0.24  # 앉은 블록이 눌렸다 펴지는 시간 (떨어져 나간 블록 = loose 의 lt 로 잰다)
 const ROW_FLASH_TIME := 0.3
 const LOCK_FLASH_TIME := 0.16
 const BANNER_TIME := 1.0
@@ -435,7 +442,7 @@ const REC_BUS := ["score_changed", "lines_changed", "level_changed", "height_cha
 		"classic_level_cleared", "fever_changed", "ore_collected"]
 ## 새로 생긴 항목을 기록하는 연출 배열 (이름 → 항목 길이). 기록한 항목은 끝에 표시를 하나 붙인다.
 const REC_FX_ARRAYS := {"rings": 4, "row_flash": 2, "lock_flash": 3, "trails": 4,
-		"break_fx": 2, "ore_fx": 3, "booms": 2, "wfx": 4}
+		"break_fx": 2, "ore_fx": 3, "booms": 2, "wfx": 4, "lands": 4}
 var rec_frames := PackedInt32Array()
 var rec_events: Array = []
 var rec_fx: Array = []  # [frame, kind, ...] — replay_driver.gd `_fire()`
@@ -496,6 +503,7 @@ const SPARK_TIME := 0.42  # 5칸 ≈ 12fps
 var rings: Array = []  # [pos, age, radius, color] — 착지 충격 링
 var row_flash: Array = []  # [row_y, age] — 지워지는 줄의 섬광
 var lock_flash: Array = []  # [cells, age, color] — 격자에 박히는 순간
+var lands: Array = []  # [모서리(바닥선), age, Vector2(방향 ±1, 크기 배율), color] — 착지 먼지 (LAND_FX_*)
 var banner_key := ""  # 멀티 라인 배너 번역 키
 var banner_age := BANNER_TIME
 var banner_y := 0.0
@@ -827,6 +835,7 @@ func _fx_reset() -> void:
 	shards.clear()
 	sparks.clear()
 	rings.clear()
+	lands.clear()
 	row_flash.clear()
 	lock_flash.clear()
 	if cam:
@@ -857,6 +866,9 @@ func _age_fx(delta: float) -> void:
 	for e in rings:
 		e[1] += delta
 	rings = rings.filter(func(e: Array) -> bool: return e[1] < RING_TIME)
+	for e in lands:
+		e[1] += delta
+	lands = lands.filter(func(e: Array) -> bool: return e[1] < LAND_FX_TIME)
 	for e in row_flash:
 		e[1] += delta
 	row_flash = row_flash.filter(func(e: Array) -> bool: return e[1] < ROW_FLASH_TIME)
@@ -968,6 +980,9 @@ func _impact(cells: Array, col: Color, power: float) -> void:
 			low[c.x] = c.y
 	if low.is_empty():
 		return
+	if Fx.tex("fx_land") != null:
+		_land_fx(low, col, power)
+		return
 	var mid := Vector2.ZERO
 	for cx in low:
 		var at := _cell_rect(Vector2i(cx, low[cx])).get_center() + Vector2(0.0, CELL * 0.5)
@@ -980,6 +995,51 @@ func _impact(cells: Array, col: Color, power: float) -> void:
 		var near := clampf(1.0 - player.position.distance_to(mid) / (CELL * 5.0), 0.0, 1.0)
 		if near > 0.0:
 			player.shock(power * near)
+
+
+## 모바일 착지: 블록의 맨 왼쪽·맨 오른쪽 열 아래 모서리에서 먼지가 바닥을 따라 바깥으로 굴러 나간다.
+## 링은 블록 한가운데 공중에 떠 보였고, 흩날리는 작은 구름은 블록 앞을 어지럽혔다 (2026-12-20).
+## low = {열: 그 열의 가장 아래 칸 y}
+func _land_fx(low: Dictionary, col: Color, power: float) -> void:
+	# 바닥에 닿은 줄 = 블록의 가장 아랫줄. 그 줄의 양 끝에서만 먼지가 난다 (위 칸 끝에서 나면 공중에 뜬다).
+	var low_row := -1000000
+	for cx: int in low:
+		low_row = maxi(low_row, int(low[cx]))
+	var xs: Array = []
+	for cx: int in low:
+		if int(low[cx]) == low_row:
+			xs.append(cx)
+	xs.sort()
+	var dust_col := Color(1.0, 0.96, 0.86).lerp(col, 0.12)
+	var sc := 0.7 + 0.5 * power
+	var lx: int = xs[0]
+	var rx: int = xs[xs.size() - 1]
+	var lr := _cell_rect(Vector2i(lx, low_row))
+	var rr := _cell_rect(Vector2i(rx, low_row))
+	# 옆이 벽이거나 블록이면 그쪽으로는 굴러 나갈 자리가 없다
+	if lx > 0 and not grid.has(Vector2i(lx - 1, low_row)):
+		lands.append([Vector2(lr.position.x, lr.end.y), 0.0, Vector2(-1.0, sc), dust_col])
+	if rx < COLS - 1 and not grid.has(Vector2i(rx + 1, low_row)):
+		lands.append([Vector2(rr.end.x, rr.end.y), 0.0, Vector2(1.0, sc), dust_col])
+	# 가까이서 박히면 고양이도 함께 튄다 — 멀면 화면 흔들림만 남는다.
+	if player and player.alive:
+		var mid := (lr.get_center() + rr.get_center()) * 0.5 + Vector2(0.0, CELL * 0.5)
+		var near := clampf(1.0 - player.position.distance_to(mid) / (CELL * 5.0), 0.0, 1.0)
+		if near > 0.0:
+			player.shock(power * near)
+
+
+func _draw_lands() -> void:
+	for e in lands:
+		var k: float = clampf(float(e[1]) / LAND_FX_TIME, 0.0, 1.0)
+		var ds: Vector2 = e[2]
+		var u := CELL * LAND_FX_H * ds.y / 128.0  # 시트 1px → 판 px
+		draw_set_transform(e[0], 0.0, Vector2(ds.x, 1.0))
+		# 시트 기본 페이드(마지막 두 칸)는 크림 먼지가 남색 우물 위에서 잿빛 연기로 보여서, 끝 1.8할에서만 빠르게 걷는다
+		var dc: Color = e[3]
+		dc.a = clampf((1.0 - k) / 0.18, 0.0, 1.0)
+		Fx.draw(self, "fx_land", k, Rect2(-LAND_FX_AX * u, -LAND_FX_GY * u, 192.0 * u, 128.0 * u), dc, false)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## 낙하 잔상: 지나온 자리에 블록 색 띠를 남긴다 (swept = 훑고 온 줄 수).
@@ -1685,7 +1745,10 @@ func _land_loose(e: Dictionary, dropped: int) -> void:
 	var power := clampf(0.25 + fallen / 16.0, 0.25, 1.0)
 	if dropped > 0:
 		power = minf(power * 1.5, 1.0)
+	var sq := land_squash
 	_impact(_loose_cells(e), Board.COLORS[e.t], power)
+	if Fx.tex("fx_land") != null:
+		land_squash = sq  # 모바일: 눌림은 위에 매달린 다음 블록이 아니라 닿은 블록이 받는다 (_draw_loose)
 
 
 ## 두 번 누르기: 가장 최근에 놓은 블록이 아직 떨어지는 중이면 바닥까지 꽂는다.
@@ -3777,6 +3840,7 @@ func _draw() -> void:
 		_draw_turn()
 	_draw_shards()
 	_draw_dust()
+	_draw_lands()
 	_draw_rings()
 	_draw_booms()
 	_draw_weapon_fx()
@@ -4335,6 +4399,22 @@ func _draw_loose() -> void:
 		var cells := _cells(e.t, e.r, e.p)
 		var oi := int(e.get("o", -1))
 		var gone := int(e.get("x", 0))
+		var bounced: bool = e.s == PieceState.LANDED and float(e.lt) < LAND_BOUNCE_TIME and Fx.tex("fx_land") != null
+		if bounced:
+			# 닿은 블록이 바닥 쪽으로 납작 눌렸다가 펴진다 (아랫변 고정 — 바닥을 파고들지 않게)
+			var q := 1.0 - float(e.lt) / LAND_BOUNCE_TIME
+			q *= q
+			var x0 := INF
+			var x1 := -INF
+			var y1 := -INF
+			for c: Vector2i in cells:
+				var cr := _cell_rect(c)
+				x0 = minf(x0, cr.position.x)
+				x1 = maxf(x1, cr.end.x)
+				y1 = maxf(y1, cr.end.y)
+			var s2 := Vector2(1.0 + 0.10 * q, 1.0 - 0.14 * q)
+			var pivot := Vector2((x0 + x1) * 0.5, y1)
+			draw_set_transform(pivot * (Vector2.ONE - s2), 0.0, s2)
 		for i in cells.size():
 			if gone & (1 << i) != 0:
 				continue  # 장비에 맞아 부서진 칸
@@ -4345,6 +4425,8 @@ func _draw_loose() -> void:
 			if e.s == PieceState.LANDED:
 				draw_rect(_cell_rect(c).grow(-2.0),
 						Color(1.0, 0.96, 0.8, 0.3 + 0.45 * pulse), false, 3.0)
+		if bounced:
+			draw_set_transform(Vector2.ZERO)
 
 
 ## 튀어 나간 금 부스러기를 나이 먹인다.

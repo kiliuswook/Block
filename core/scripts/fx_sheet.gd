@@ -13,6 +13,7 @@ const DIR := "res://shared/assets/fx/"
 const SHEETS := {
 	"fx_puff": 6, "fx_shard": 4, "fx_ring": 6, "fx_row": 6, "fx_spark": 5, "fx_boom": 8,
 	"fx_wind": 6, "fx_swirl": 6, "fx_debris": 4, "fx_bubble": 6, "fx_warn": 4, "fx_bolt": 4, "fx_rope": 1,
+	"fx_land": 6,
 }
 
 static var _cache := {}
