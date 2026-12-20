@@ -60,11 +60,12 @@ func _ready() -> void:
 		_curves()
 		await _no_reward_run()
 		await _hazard_order()
-		SoloRules.revive = true
+		await _revive_once()
+		SoloRules.revives = 99  # 까닭마다 되살려 보는 시험 — 실제 판은 한 번
 		await _revive_run()
 		if not _shots:  # 창에서는 실제 시간이 걸린다
 			await _revive_sim()
-		SoloRules.revive = false
+		SoloRules.revives = 1
 		await _rank_view()
 	for bot: String in _bots:
 		await _bot_runs(bot, runs)
@@ -256,15 +257,17 @@ func _revive_run() -> void:
 			UiAudit.end()
 			_check(found.is_empty(), "쓰러짐 창 겹침·간격 0건 %s" % [found.map(func(f: Dictionary) -> String: return f.msg)])
 		inst.solo_down.revive_btn.pressed.emit()
+		await _until_playing(b)  # 모의 광고를 보고
 		var up: bool = b.playing and b.me.alive and not b.is_paused and not inst.solo_down.visible
+		var on_top := _on_top(b)
 		var clean: bool = b.bar.is_empty() and b.bomb_drops.is_empty() and not b.grid.values().has("K") \
 				and not b.grid.values().has("B")
 		if _shots and why == "wipe":
 			await _wait(0.4)
 			await _shot("revived")
 		await _wait(2.5)
-		_check(down and pop and up and clean and b.playing and b.me.alive and b.run_time > at + 2.0,
-				"%s: 쓰러짐 창(%s) → 되살아나 이어짐 %s" % [why, text, [down, pop, up, clean, b.playing, b.down_why]])
+		_check(down and pop and up and clean and on_top and b.playing and b.me.alive and b.run_time > at + 2.0,
+				"%s: 쓰러짐 창(%s) → 가장 높은 블록 위에서 되살아나 이어짐 %s" % [why, text, [down, pop, up, clean, on_top, b.playing, b.down_why]])
 	b.hazard_kill(b.me, "fire")
 	b.me.set("invuln", 0.0)
 	b.hazard_kill(b.me, "fire")
@@ -273,9 +276,65 @@ func _revive_run() -> void:
 	await _wait(0.6)
 	_check(inst.death_popup.visible and not inst.solo_down.visible, "[그만하기] → 결과창")
 	_check(before == _state(), "되살아나도 캔·트로피·카드·다른 기록은 그대로")
-	_check(inst.solo_floor >= 0 and inst.solo_floor <= b.best_height, "순위 층은 처음 쓰러질 때까지 (%d / %d층)" % [inst.solo_floor, b.best_height])
+	_check(inst.solo_floor == b.best_height, "순위 층은 판이 끝날 때까지 오른 층 (%d / %d층)" % [inst.solo_floor, b.best_height])
 	inst.queue_free()
 	await _wait(0.1)
+
+
+## 부활은 한 판에 한 번: 첫 쓰러짐 → 부활 창 → [부활하기](모의 광고) → 가장 높은 블록 위 → 두 번째 쓰러짐은 곧바로 결과창.
+## VIP 면 광고 없이 같은 창의 버튼이 'VIP 부활하기'.
+func _revive_once() -> void:
+	print("[solo] revive once")
+	for vip in [false, true]:
+		var vip_was: String = GameState.vip_until
+		GameState.vip_until = Bm.day_after(Bm.today(), 20) if vip else ""
+		seed(21)
+		var ups0: int = GameState.revives
+		var inst: Node = await _open(SoloRules.setup())
+		var b: Node = inst.get_node("Board")
+		b.me.set("invuln", 99.0)
+		await _wait(10.0)
+		b.me.set("invuln", 0.0)
+		b.hazard_kill(b.me, "bolt")
+		await _wait(1.5)
+		var pop: bool = inst.solo_down.visible and not inst.death_popup.visible
+		var label := str(inst.solo_down.revive_btn.get_meta("label", ""))
+		var ad_icon := bool(inst.solo_down.revive_btn.get_meta("ad", true))
+		inst.solo_down.revive_btn.pressed.emit()
+		await _until_playing(b)
+		var on_top := _on_top(b)
+		var up: bool = b.playing and b.me.alive and not inst.solo_down.visible
+		await _wait(3.0)
+		b.me.set("invuln", 0.0)
+		b.hazard_kill(b.me, "bolt")
+		await _wait(1.5)
+		var done: bool = not inst.solo_down.visible and inst.death_popup.visible
+		_check(pop and up and on_top and done and GameState.revives == ups0 + 1
+				and label == tr("REVIVE_VIP" if vip else "REVIVE_YES") and ad_icon != vip,
+				"%s 부활 한 번: 창 → 부활(%s) → 다시 쓰러지면 결과창 %s"
+				% ["VIP" if vip else "보통", label, [pop, up, on_top, done, GameState.revives - ups0, ad_icon]])
+		_check(inst.solo_floor == b.best_height, "순위·보상 층 = 부활 뒤까지 오른 층 (%d층)" % b.best_height)
+		GameState.vip_until = vip_was
+		GameState.revives = ups0
+		inst.queue_free()
+		await _wait(0.1)
+
+
+## 부활 창 [부활하기] 뒤 — 모의 광고가 끝나 판이 다시 돌 때까지 (최대 3초).
+func _until_playing(b: Node) -> void:
+	for i in 180:
+		if b.playing:
+			return
+		await get_tree().physics_frame
+
+
+## 냥이가 가장 높은 블록 위에 섰는가 — 발이 맨 위 줄 윗면 바로 위 (되살아난 첫 프레임 기준, 위로 튀어 오름 허용).
+func _on_top(b: Node) -> bool:
+	var top := 1 << 30
+	for c: Vector2i in b.grid.keys():
+		top = mini(top, c.y)
+	var feet: float = b.me.position.y + 25.0
+	return top == 1 << 30 or (feet <= float(top) * b.CELL + 1.0 and feet >= float(top) * b.CELL - b.CELL * 2.0)
 
 
 ## 서투른 AI 를 5분 동안 쓰러질 때마다 되살린다 — 되살아나자마자 또 쓰러지는 일(3초 안)이 없어야 하고, 방해 요소를 모두 만난다.
@@ -295,7 +354,7 @@ func _revive_sim() -> void:
 		while b.run_time < 300.0 and guard < 60 * 900:
 			guard += 1
 			await get_tree().physics_frame
-			if inst.solo_down.visible:
+			if inst.solo_down.visible and not Bm.busy:
 				if ups > 0 and b.run_time - last < 3.0:
 					short += 1
 				var why := str(b.down_why.get(0, ""))

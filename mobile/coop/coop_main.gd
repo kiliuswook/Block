@@ -22,7 +22,8 @@ const RESULT := preload("res://mobile/battle/battle_result.gd")  # 결과창은 
 
 var coop: Control  # coop_hud.gd
 var solo := false  # 싱글 무한모드 — 혼자·쉽게 시작해 점점 어려움·최고 층수 순위·소량 보상 (2026-12-12 원더, docs/systems/solo_endless.md)
-var solo_floor := -1  # 순위에 올릴 층 = 처음 쓰러질 때까지 오른 층 (-1 = 아직)
+var solo_floor := -1  # 순위·보상에 쓸 층 = 판이 끝날 때까지 오른 층 (부활 뒤 오른 층 포함, -1 = 아직)
+var solo_ups := 0  # 이 판에서 부활한 횟수 (SoloRules.revives 까지)
 var solo_down: Control  # solo_down.gd — 싱글 무한모드에서만
 var _setup := {}
 var _count := 0.0
@@ -488,9 +489,8 @@ func _on_game_over() -> void:
 		return
 	_coop_done = true
 	if solo:
-		if solo_floor < 0:
-			solo_floor = board.best_height
-		if _gave_up or not SoloRules.revive:
+		# 부활은 한 판에 한 번, 광고(VIP 는 무료)가 지금 될 때만 — 안 되면 창 없이 결과로 (스테이지 부활 창과 같다)
+		if _gave_up or solo_ups >= SoloRules.revives or not Bm.revive_ready():
 			_finish_solo()
 		else:
 			_open_solo_down()
@@ -507,16 +507,27 @@ func _open_solo_down() -> void:
 	tw.tween_callback(func() -> void: solo_down.open(why))
 
 
+## [부활하기] — 광고를 끝까지 보면(VIP 는 바로) 가장 높은 블록 위에서 이어 한다 (2026-12-20 원더).
+## 광고를 못 봤으면 결과로 (스테이지 부활과 같다).
 func _on_solo_revive() -> void:
-	_coop_done = false
-	board.solo_revive()
+	var ok: bool = await Bm.claim_revive()
+	if not is_inside_tree() or not _coop_done:
+		return
+	solo_down.close()
+	if ok:
+		solo_ups += 1
+		GameState.revives += 1  # 업적 '부활' — 판이 끝날 때 저장된다
+		_coop_done = false
+		if board.solo_revive():
+			return
+		_coop_done = true
+	_finish_solo(0.15)
 
 
 ## 싱글 판 끝 — 최고 층수만 남기고 서버 순위에 올린다. 골드·캔·경험치·트로피·카드·업적은 없다.
 func _finish_solo(wait := 0.9) -> void:
 	var sec := int(board.run_time)
-	if solo_floor < 0:
-		solo_floor = board.best_height
+	solo_floor = board.best_height
 	var record := SoloRecord.note(solo_floor)
 	SoloRecord.submit()  # 못 올리면 로비·순위 창에서 다시
 	var pay := SoloReward.pay(solo_floor)  # 소량 골드·경험치, 하루 상한 (solo_endless.md 3절)

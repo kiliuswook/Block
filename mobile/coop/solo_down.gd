@@ -1,12 +1,13 @@
 extends Control
-## 싱글 무한모드 쓰러짐 창 — 쓰러졌다는 것과 까닭을 보여 주고, [다시 살아나기]로 그 자리에서 이어 한다.
-## SoloRules.revive 를 켰을 때만 쓴다(지금은 꺼짐 — 쓰러지면 판이 끝난다). 몇 번이든 되살아난다. 광고·횟수·시간 제한 없음 (2026-12-12 원더, docs/systems/solo_endless.md 1.2절).
-## 부활은 coop_main 이 맡고 여기는 화면만 그린다. (class_name 없음 — preload)
+## 싱글 무한모드 쓰러짐 창 — 쓰러졌다는 것과 까닭을 보여 주고, [부활하기](광고, VIP 는 무료)로 이어 한다.
+## 한 판에 한 번 (2026-12-20 원더 "사망후 한번 부활을 할수있어 · 광고를 보고 부활. VIP는 무료", docs/systems/solo_endless.md 1.2절).
+## 광고·부활은 coop_main 과 Bm 이 맡고 여기는 화면만 그린다. (class_name 없음 — preload)
 
 signal revive_pressed
 signal quit_pressed
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
+const BmUi := preload("res://core/scripts/bm_ui.gd")
 
 ## 쓰러진 까닭(coop_board.down_why) → 글. 모르는 까닭은 깔림.
 const WHY := {"crush": "SOLO_DOWN_CRUSH", "lava": "SOLO_DOWN_LAVA", "wipe": "SOLO_DOWN_TOP",
@@ -63,6 +64,12 @@ func _ready() -> void:
 	_why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiKit.label(_why, 34, UiKit.TEXT, true)
 	v.add_child(_why)
+	var once := Label.new()
+	once.text = tr("REVIVE_DESC")
+	once.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	once.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiKit.label(once, 28, UiKit.MUTED, true)
+	v.add_child(once)
 	var gap := Control.new()
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gap.custom_minimum_size = Vector2(0.0, BTN_AIR - 18.0)
@@ -74,10 +81,17 @@ func _ready() -> void:
 	UiKit.btn_card(quit_btn, UiKit.GRAY_DEEP, 32)
 	quit_btn.pressed.connect(func() -> void: _pick(quit_pressed))
 	row.add_child(quit_btn)
-	revive_btn = _button("SOLO_REVIVE", 1.7)
-	UiKit.btn_primary(revive_btn, 38)
-	revive_btn.pressed.connect(func() -> void: _pick(revive_pressed))
+	revive_btn = BmUi.ad_button(36)
+	revive_btn.custom_minimum_size = Vector2(0.0, 104.0)
+	revive_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	revive_btn.size_flags_stretch_ratio = 1.7
+	revive_btn.pressed.connect(func() -> void:
+		if not visible or Bm.busy:
+			return
+		Sfx.play("click")
+		revive_pressed.emit())  # 광고를 보는 동안 창은 그대로 — 끝나면 coop_main 이 close()
 	row.add_child(revive_btn)
+	Bm.changed.connect(_refresh)
 
 
 func _button(key: String, ratio: float) -> Button:
@@ -92,15 +106,29 @@ func _button(key: String, ratio: float) -> Button:
 
 
 func _pick(sig: Signal) -> void:
-	if not visible:
+	if not visible or Bm.busy:
 		return
 	Sfx.play("click")
 	visible = false
 	sig.emit()
 
 
+func _refresh() -> void:
+	if not is_instance_valid(revive_btn):
+		return
+	var vip := Bm.vip_on()
+	BmUi.set_ad_button(revive_btn, tr("REVIVE_VIP" if vip else "REVIVE_YES"), "", "",
+			BmUi.READY if Bm.ad_ready(Bm.REVIVE) else BmUi.WAIT, not vip)
+	quit_btn.disabled = Bm.busy
+
+
+func close() -> void:
+	visible = false
+
+
 func open(why: String) -> void:
 	_why.text = tr(str(WHY.get(why, WHY.crush)))
+	_refresh()
 	visible = true
 	_panel.modulate.a = 0.0
 	await get_tree().process_frame

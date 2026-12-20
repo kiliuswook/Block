@@ -677,8 +677,9 @@ func _solo_step(delta: float) -> void:
 	solo_t = SoloRules.at(SoloRules.HAZ_EVERY, best_height)
 
 
-## 싱글 무한모드: 쓰러진 냥이를 그 자리에서 다시 세운다 — 몇 번이든, 블록 아웃이어도.
-## 치우는 범위(머리 위 블록·용암 밀어내기)는 혼자 판 부활(escape_board.revive)과 같고, 방해 요소도 모두 거둔다.
+## 싱글 무한모드 부활: 쓰러진 냥이를 가장 높이 쌓인 블록 위에 다시 세운다 — 블록 아웃이어도 (2026-12-20 원더
+## "부활을 하면 가장높이있는 블록위에서 부활해"). 몇 번 되살리는지는 coop_main 이 센다(SoloRules.revives).
+## 방해 요소는 모두 거두고, 용암은 혼자 판 부활(escape_board.revive)처럼 발밑 아래로 밀어낸다.
 func solo_revive() -> bool:
 	if not solo or playing or me == null or me.alive:
 		return false
@@ -699,6 +700,7 @@ func solo_revive() -> bool:
 	me.set("out", false)
 	me.set("revive_left", 0.0)
 	me.set("invuln", CoopRules.INVULN_TIME)
+	me.position = solo_revive_spot()
 	if not revive():
 		return false
 	me.visible = true
@@ -707,6 +709,20 @@ func solo_revive() -> bool:
 	_up_fx(me)
 	cat_up.emit(int(me.get("seat")))
 	return playing
+
+
+## 부활 자리 — 가장 높은 블록(쌓인 칸 중 맨 위 줄) 위. 맨 위 줄이 여러 칸이면 쓰러진 자리에서 가까운 칸.
+## 그 위는 비어 있으니(맨 위 줄이다) escape_board.revive() 의 머리 위 치우기는 블록을 지우지 않는다.
+## 쌓인 블록이 하나도 없으면 쓰러진 자리 그대로.
+func solo_revive_spot() -> Vector2:
+	var here := clampi(int(floor(me.position.x / CELL)), 0, COLS - 1)
+	var top := Vector2i(-1, 0)
+	for c: Vector2i in grid.keys():
+		if top.x < 0 or c.y < top.y or (c.y == top.y and absi(c.x - here) < absi(top.x - here)):
+			top = c
+	if top.x < 0:
+		return me.position
+	return Vector2((float(top.x) + 0.5) * CELL, float(top.y) * CELL - Player.SIZE / 2.0 - 1.0)
 
 
 ## 방해 요소가 하나라도 판에 남아 있는가 (예고·낙하·앉은 가시·심지 포함).
