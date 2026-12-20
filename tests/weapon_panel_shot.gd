@@ -42,6 +42,12 @@ func _ready() -> void:
 	for i in 3:
 		await get_tree().create_timer(0.7).timeout
 		_shot("panel_nade_clip_%d" % i)
+	# 장비 정보 팝업 — 사용 장면(gear_clip.gd)이 기록을 다시 그린다 (2026-12-20)
+	p.call("_open_pop", "nade")
+	for i in 3:
+		await get_tree().create_timer(0.6).timeout
+		_shot("pop_nade_clip_%d" % i)
+	p.call("close_pop")
 	GameState.weapon_copies = {}
 	GameState.weapon_equipped = ""
 	GameState.save_game()

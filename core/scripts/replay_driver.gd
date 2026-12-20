@@ -28,6 +28,10 @@ var _lo_at := PackedInt32Array()  # 줄마다 덩어리(loose) 기록이 시작�
 var _hold := 0.0
 var _last_bonus := 0
 var _loud := true  # 탐색(seek) 중에는 소리·연출을 내지 않는다
+## 소리·계기판 신호를 내지 않는다 — 장비 정보 팝업의 사용 장면(gear_clip.gd)처럼 판 밖에서 틀 때.
+var quiet := false
+## 마지막 줄 뒤 멈춰 두는 시간 (초)
+var end_hold := END_HOLD
 
 
 func setup(b: EscapeBoard, replay: Dictionary) -> void:
@@ -45,13 +49,15 @@ func setup(b: EscapeBoard, replay: Dictionary) -> void:
 		_lo_at[i] = acc
 		acc += int(ln[i]) * 7 if i < ln.size() else 0
 	_lo_at[count] = acc
-	Sfx.live_mute = true
+	if not quiet:
+		Sfx.live_mute = true
 	seek(0)
 	running = true
 
 
 func _exit_tree() -> void:
-	Sfx.live_mute = false
+	if not quiet:
+		Sfx.live_mute = false
 
 
 func length() -> float:
@@ -79,7 +85,7 @@ func _process(delta: float) -> void:
 		t = length()
 		_advance()
 		_hold += dt
-		if _hold >= END_HOLD:
+		if _hold >= end_hold:
 			_finish()
 	else:
 		_advance()
@@ -264,10 +270,11 @@ func _fire(e: Array) -> void:
 		"ck":
 			b.player.shock(float(e[2]))
 		"sf":
-			if speed <= 2.0 or str(e[2]) != "click":
+			if not quiet and speed <= 2.0 or str(e[2]) != "click":
 				Sfx.play_rec(str(e[2]), float(e[3]), float(e[4]))
 		"bus":
-			EventBus.callv("emit_signal", [StringName(str(e[2]))] + (e[3] as Array))
+			if not quiet:
+				EventBus.callv("emit_signal", [StringName(str(e[2]))] + (e[3] as Array))
 		"kv":
 			b.set(str(e[2]), float(e[3]))
 		"ar":
@@ -325,7 +332,8 @@ func seek(i: int) -> void:
 	var order := last.keys()
 	order.sort_custom(func(x: String, y: String) -> bool: return last[x][0] < last[y][0])
 	for sig: String in order:
-		EventBus.callv("emit_signal", [StringName(sig)] + (last[sig][1] as Array))
+		if not quiet:
+			EventBus.callv("emit_signal", [StringName(sig)] + (last[sig][1] as Array))
 	t = float(i) * step
 	_blend(i, 0.0)
 	if b.player:

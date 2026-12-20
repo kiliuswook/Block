@@ -1,12 +1,7 @@
 extends Node
 ## 냥이가 든 장비 크기 확인 (weapon_clips 와 같은 판, 1·4단계 한 장씩) → .tmp_shots/weapons/held_*.png
 ## 실행: godot --path . res://tests/weapon_held_shot.tscn -- --bm-test
-## (아래는 weapon_clips 설명) 장비 사용 영상 만들기 (2026-12-10 원더 "설명은 간단한 말과 gif 같은 실제 사용 영상").
-## 실제 판(main_mobile.tscn, 1080×1920 세로)에 장비마다 쓰기 좋은 자리를 깔고 스킬을 쓴 다음,
-## 냥이 둘레를 CLIP_FPS 로 CLIP_FRAMES 장 찍어 그림 띠 하나로 붙인다 (CLIP_COLS 칸씩 줄).
-## 결과: shared/assets/ui/clips/wpn_clip_<id>.webp (손실 WebP) — 장비 화면 `사용 방법` 카드가 돌린다.
-## 실행: godot --path . res://tests/weapon_clips.tscn -- --bm-test  [--only=claw,hook]
-## 다 만든 뒤 --import 를 다시 돌린다. 문서: docs/systems/weapons.md 7절
+## 장비 사용 장면 기록은 res://tests/weapon_clips.tscn (리플레이 기록 → shared/assets/ui/clips/wpn_clips.res, docs/systems/weapons.md 9.2절).
 
 const Weapons := preload("res://core/scripts/weapons.gd")
 const OUT_DIR := "E:/WonderWheel/Games/CatTris/dev/shared/assets/ui/clips"

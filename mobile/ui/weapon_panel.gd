@@ -5,7 +5,8 @@ extends Control
 ## 2026-12-11 원더 "장비도 캐릭터 화면처럼" — 캐릭터 화면(docs/systems/character_select.md)과 같은 짜임:
 ##   위 `장착 장비` 한 줄 → 목록 [보유 장비] 3열 카드 → [아직 못 얻은 장비] 회색 카드
 ##   카드를 누르면 장비 정보 팝업: 큰 그림(보는 단계 모습) · 이름 · 종류/패키지/단계/장착 알약 · 그 단계 효과 ·
-##   1~4단계 버튼 · 모은 카드 게이지 · 사용 영상(그림 띠 shared/assets/ui/clips/, tests/weapon_clips.gd) + 설명 ·
+##   1~4단계 버튼 · 모은 카드 게이지 · 사용 장면(리플레이 기록을 작은 판에서 다시 그림 — core/scripts/gear_clip.gd,
+##   기록은 tests/weapon_clips.gd, 2026-12-20 영상 → 코드 렌더) + 설명 ·
 ##   [장착] [업그레이드]. 단계는 업그레이드 버튼으로만 오른다(GameState.upgrade_weapon, 비용 없음).
 ## 간격은 docs/art/ui_spacing.md — 카드 자리는 UiKit.card_rim() + AIR 로 계산한다.
 ## 판정·지급은 GameState(draw_weapons·equip_weapon)가 하고 여기는 그리고 부를 뿐이다.
@@ -16,6 +17,7 @@ extends Control
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const Weapons := preload("res://core/scripts/weapons.gd")
+const GearClip := preload("res://core/scripts/gear_clip.gd")
 
 const HEAD_DROP := 118.0  # 좌상단 유저 HUD 아래에서 헤더 시작 (업적 화면과 같다)
 const MARGIN := 20.0  # 화면 옆 끝 ↔ 카드 테 (ui_spacing.md 2절)
@@ -33,7 +35,7 @@ const POP_W := 800.0
 const POP_PLATE := 280.0  # 큰 그림 한 변
 const POP_STAGE_H := 150.0
 const POP_PROG_H := 92.0
-const POP_CLIP_H := 210.0  # 사용 영상 (4:3 → 폭 280)
+const POP_CLIP_H := 210.0  # 사용 장면 (4:3 → 폭 280)
 const POP_BTN_H := 100.0
 const POP_AIR := 30.0  # 블록 버튼 입술 ↔ 위 내용 (ui_spacing 26 이상)
 const POP_H := 150.0 + POP_PLATE + 22.0 + POP_STAGE_H + POP_AIR + POP_PROG_H + POP_AIR + POP_CLIP_H + POP_AIR + POP_BTN_H
@@ -70,9 +72,9 @@ var _stage_btns: Array[Control] = []
 var _tiles: Array[Control] = []
 var _equip_btn: Button
 var _upg_btn: Button
-var _clip_t := 0.0
-var _clip_tex: Texture2D
+var _clip: SubViewportContainer  # 사용 장면 (gear_clip.gd)
 var _clip_id := ""
+var _clip_ok := false
 var _gacha: Control
 var _b1: Button
 var _b10: Button
@@ -255,6 +257,13 @@ func _build_pop() -> void:
 	_detail.mouse_filter = Control.MOUSE_FILTER_PASS
 	_detail.draw.connect(_draw_detail)
 	body.add_child(_detail)
+	_clip = GearClip.new()
+	_clip.name = "GearClip"
+	var cr := _clip_rect()
+	_clip.position = cr.position
+	_clip.size = cr.size
+	_clip.visible = false
+	_detail.add_child(_clip)
 	var bw := body.size.x
 	# 1~4단계 버튼
 	var sw := (bw - STAGE_GAP * (Weapons.LV_MAX - 1)) / Weapons.LV_MAX
@@ -298,6 +307,12 @@ func _pop_prog_y() -> float:
 
 func _pop_howto_y() -> float:
 	return _pop_prog_y() + POP_PROG_H + POP_AIR
+
+
+## 사용 장면 칸 (팝업 몸 좌표, 4:3)
+func _clip_rect() -> Rect2:
+	var y := _pop_howto_y()
+	return Rect2(4.0, y + 4.0, POP_CLIP_H * 4.0 / 3.0 - 8.0, POP_CLIP_H - 8.0)
 
 
 func _pop_btn_y() -> float:
@@ -404,6 +419,9 @@ func close_pop() -> void:
 	if _pop == null or not _pop.visible:
 		return
 	_pop.visible = false
+	_clip.stop()
+	_clip.visible = false
+	_clip_id = ""
 	refresh()
 
 
@@ -595,9 +613,13 @@ func _process(delta: float) -> void:
 	if _result.visible:
 		_got_t += delta
 		_result.queue_redraw()
-	if pop_open():  # 사용 영상 — 그림 띠를 CLIP_FPS 로 돌린다
-		_clip_t += delta
-		_detail.queue_redraw()
+	if pop_open():  # 사용 장면 — 펼쳐 보는 단계의 기록을 튼다 (2026-12-19 원더 "단계별 영상")
+		var key := "%s_%d" % [_view, _stage]
+		if _clip_id != key:
+			_clip_id = key
+			_clip_ok = _clip.play(_view, _stage)
+			_clip.visible = _clip_ok
+			_detail.queue_redraw()
 
 
 func _draw() -> void:
@@ -731,25 +753,12 @@ func _draw_stage_btn(ci: Control, lvl: int) -> void:
 		UiKit.select_rim_end(ci)
 
 
-## 사용 방법 (팝업 안): 실제 판 녹화(그림 띠) + 제목 · 짧은 설명.
+## 사용 방법 (팝업 안): 실제 판 장면(GearClip 이 이 칸 위에 그린다) + 제목 · 짧은 설명.
 func _draw_howto(ci: Control, y: float) -> void:
-	var cr := Rect2(4.0, y + 4.0, POP_CLIP_H * 4.0 / 3.0 - 8.0, POP_CLIP_H - 8.0)
+	var cr := _clip_rect()
 	UiKit.round_rect(ci, cr.grow(4.0), UiKit.INK, 20)
 	UiKit.round_rect(ci, cr, UiKit.NAVY, 16)
-	var clip_key := "%s_%d" % [_view, _stage]  # 펼쳐 보는 단계의 영상 (2026-12-19 원더 "단계별 영상")
-	if _clip_id != clip_key:
-		_clip_id = clip_key
-		_clip_t = 0.0
-		var path := Weapons.clip_path(_view, _stage)
-		_clip_tex = load(path) if ResourceLoader.exists(path) else null
-	if _clip_tex != null:
-		var fw := _clip_tex.get_width() / float(Weapons.CLIP_COLS)
-		var rows := ceili(Weapons.CLIP_FRAMES / float(Weapons.CLIP_COLS))
-		var fh := _clip_tex.get_height() / float(rows)
-		var k := int(_clip_t * Weapons.CLIP_FPS) % Weapons.CLIP_FRAMES
-		ci.draw_texture_rect_region(_clip_tex, cr,
-				Rect2((k % Weapons.CLIP_COLS) * fw, floori(k / float(Weapons.CLIP_COLS)) * fh, fw, fh))
-	else:
+	if not _clip_ok:  # 기록이 없는 장비: 그 단계 그림
 		var a := cr.size.y * 0.6
 		_gear_art(ci, _view, _stage, Rect2(cr.get_center() - Vector2(a, a) / 2.0, Vector2(a, a)), true)
 	var tx := POP_PLATE + 28.0

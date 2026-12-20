@@ -102,29 +102,38 @@ static func icon(id: String, lv: int) -> String:
 	return str(ICON.get(id, ""))
 
 
-## 장비 설명 (2026-12-10 원더 "간단한 말과 실제 사용 영상") — 한 줄 쓰는 법 번역 키 + 실제 게임 녹화 그림띠
-## (CLIP_DIR/wpn_clip_<id>.webp — CLIP_COLS 칸씩 줄을 지어 CLIP_FRAMES 칸, tests/weapon_clips.gd 가 만든다).
+## 장비 설명 (2026-12-10 원더 "간단한 말과 실제 사용 영상") — 한 줄 쓰는 법 번역 키 + 실제 게임 장면.
+## 장면은 영상이 아니라 리플레이 기록이다 (2026-12-20 원더 "영상이 아닌 코드로 렌더링" — B안):
+## CLIP_FILE 하나에 `<id>_<단계>` 마다 리플레이(v2)를 담고, 팝업이 작은 판에서 게임 그리기 코드 그대로 다시 그린다
+## (core/scripts/gear_clip.gd, 기록은 tests/weapon_clips.gd, 문서 docs/systems/weapons.md 9.2절).
 const HOWTO_KEY := {"claw": "WPN_HOWTO_CLAW", "yarn": "WPN_HOWTO_YARN", "paw": "WPN_HOWTO_PAW",
 		"hook": "WPN_HOWTO_HOOK", "drill": "WPN_HOWTO_DRILL", "nade": "WPN_HOWTO_NADE", "spring": "WPN_HOWTO_SPRING",
 		"gust": "WPN_HOWTO_GUST"}
-const CLIP_DIR := "res://shared/assets/ui/clips/"
-const CLIP_FRAMES := 32
-const CLIP_COLS := 8  # 그림띠 한 줄 칸 수 (32칸 = 8 × 4)
-const CLIP_FPS := 12.0
+const CLIP_FILE := "res://shared/assets/ui/clips/wpn_clips.res"
 ## 단계 그림 텍스처 — 단계 그림이 아직 없으면 1단계 그림.
 static func icon_tex(id: String, lv: int) -> Texture2D:
 	var t: Texture2D = UiKit.tex(icon(id, lv))
 	return t if t != null else UiKit.tex(str(ICON.get(id, "")))
 
 
-## 단계별 영상 (2026-12-19 원더 "단계별로 효과가 다르기때문에 단계별 영상을 따로찍고 각각 단계에 맞게 보여주도록"):
-## wpn_clip_<id>_<lv>.webp. lv 를 주지 않거나 그 단계 영상이 없으면 예전 한 벌(wpn_clip_<id>.webp)을 찾는다.
-static func clip_path(id: String, lv := 0) -> String:
-	if lv >= 1:
-		var p := CLIP_DIR + "wpn_clip_%s_%d.webp" % [id, clampi(lv, 1, LV_MAX)]
-		if ResourceLoader.exists(p):
-			return p
-	return CLIP_DIR + "wpn_clip_%s.webp" % id
+## 단계별 장면 (2026-12-19 원더 "단계별로 효과가 다르기때문에 단계별 영상을 따로찍고 각각 단계에 맞게 보여주도록"):
+## 그 단계의 리플레이 기록(Replays.normalize 를 거친 v2 사전). 없으면 1단계 → 빈 사전.
+static var _clips: Dictionary = {}
+static func clip_data(id: String, lv := 1) -> Dictionary:
+	if _clips.is_empty() and ResourceLoader.exists(CLIP_FILE):
+		var r: Resource = load(CLIP_FILE)
+		if r != null and r.has_meta("clips"):
+			_clips = r.get_meta("clips")
+	for k in ["%s_%d" % [id, clampi(lv, 1, LV_MAX)], "%s_1" % id]:
+		if _clips.has(k):
+			var bytes: PackedByteArray = _clips[k]
+			var raw := bytes.decompress_dynamic(4 * 1024 * 1024, FileAccess.COMPRESSION_GZIP)
+			var d: Variant = bytes_to_var(raw) if not raw.is_empty() else null
+			if d is Dictionary:
+				return (load("res://core/autoload/replays.gd") as GDScript).normalize(d)
+	return {}
+
+
 ## 리플레이·연출 기록에 쓰는 번호 (wfx 의 첫 칸)
 const CODE := {"claw": 0, "yarn": 1, "paw": 2, "hook": 3, "drill": 4, "nade": 5, "spring": 6, "gust": 7}
 ## 장풍 그림이 남는 시간 (초)
