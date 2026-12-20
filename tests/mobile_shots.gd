@@ -162,6 +162,12 @@ func _run_all() -> void:
 			i._lobby_goto(i.TAB_BATTLE, false)
 			i._open_attend(), 40)
 	GameState.vip_until = vip_was
+	# VIP 프로필 테두리 — 로비 위 얼굴 (2026-12-20)
+	await _shot(T, "hud_vip", func(i: Node) -> void:
+			GameState.vip_until = Bm.day_after(Bm.today(), 20)
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false), 30)
+	GameState.vip_until = vip_was
 	await _shot(T, "attend_shop", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_SHOP, false)

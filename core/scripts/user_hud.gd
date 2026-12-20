@@ -575,13 +575,16 @@ func _draw_card_compact() -> void:
 	var c := ci.size / 2.0
 	var r := ci.size.x / 2.0
 	var vip: bool = Bm.vip_active()
+	# VIP 금테는 얼굴 원 바깥에 따로 두르고(2026-12-20 원더 "VIP 프로필 테두리 어색해 개선"), 경험치 원은 보통과 같게
+	if vip:
+		_draw_vip_ring(ci, c, r)
 	# 잉크 테 → 흰 홈 → 채움 (만렙이면 꽉 찬 금색)
 	ci.draw_circle(c, r, UiKit.INK)
-	ci.draw_circle(c, r - 3.0, UiKit.YELLOW if vip else UiKit.WHITE)
+	ci.draw_circle(c, r - 3.0, UiKit.WHITE)
 	var p := Account.progress_at(xp_total) if Account.xp_to_next_at(xp_total) > 0 else 1.0
 	var mid := r - 3.0 - RING_W / 2.0
 	if p > 0.0:
-		var col := UiKit.GOLD_DEEP if (vip or p >= 1.0) else UiKit.GAUGE
+		var col := UiKit.GOLD_DEEP if p >= 1.0 else UiKit.GAUGE
 		ci.draw_arc(c, mid, -PI / 2.0, -PI / 2.0 + TAU * clampf(p, 0.02, 1.0), 64, col, RING_W, true)
 	var inner := r - 3.0 - RING_W
 	ci.draw_circle(c, inner, UiKit.INK)
@@ -598,9 +601,7 @@ func _draw_card_compact() -> void:
 		UiKit.round_rect_outline(ci, badge, UiKit.YELLOW, 16, 3, UiKit.INK)
 	UiKit.text(ci, lv, Vector2(c.x, badge.position.y + 26.0), 22, UiKit.TEXT, true, 1, bw - 12.0)
 	if vip:
-		var tag := Rect2(c.x - 26.0, -8.0, 52.0, 24.0)
-		UiKit.round_rect_outline(ci, tag, UiKit.YELLOW, 12, 2, UiKit.INK)
-		UiKit.text(ci, "VIP", Vector2(c.x, tag.position.y + 18.0), 16, UiKit.INK, true, 1)
+		_draw_vip_tag(ci, c, r)
 
 
 ## 아바타 — 회색 원 안에 대표 캐릭터(★)를 지금 단계 모습 그대로 통째로 세운다.
@@ -620,17 +621,28 @@ func _draw_avatar(ci: CanvasItem, badge: Rect2) -> void:
 		_draw_vip_tag(ci, c, r)
 
 
-## VIP 테두리 — 금색 두 겹 고리 + 아래 이름표 (모바일 BM).
+## VIP 테두리 (2026-12-20 개편, 원더 "VIP 프로필 테두리도 좀 어색해 개선") — 얼굴 원(반지름 r) 바깥에
+## 잉크 테 + 금 띠(아래 반은 진한 금 = 두께, 위 반에 흰 빛 한 줄). 예전: 노란 홈에 금 게이지라 경험치가 안 보였다.
+const VIP_RING := 9.0  # 금 띠 굵기
+const VIP_RING_GOLD := Color("ffd84a")
+const VIP_RING_DEEP := Color("d89a12")
 func _draw_vip_ring(ci: CanvasItem, c: Vector2, r: float) -> void:
-	ci.draw_circle(c, r + 5.0, UiKit.INK)
-	ci.draw_circle(c, r + 3.0, UiKit.GOLD_DEEP)
-	ci.draw_circle(c, r + 1.0, UiKit.YELLOW)
+	ci.draw_circle(c, r + VIP_RING + 3.0, UiKit.INK)
+	ci.draw_circle(c, r + VIP_RING, VIP_RING_GOLD)
+	var mid := r + VIP_RING / 2.0
+	ci.draw_arc(c, mid + 1.0, PI * 0.08, PI * 0.92, 32, VIP_RING_DEEP, VIP_RING * 0.6, true)
+	ci.draw_arc(c, r + VIP_RING * 0.68, PI * 1.15, PI * 1.55, 24, Color(1, 1, 1, 0.85), 2.5, true)
 
 
+## 왕관 — 얼굴 위에 얹는다 (예전 작은 `VIP` 글자 알약은 글자가 알약 밖으로 넘쳤다).
 func _draw_vip_tag(ci: CanvasItem, c: Vector2, r: float) -> void:
-	var tag := Rect2(c.x - 26.0, c.y + r - 14.0, 52.0, 24.0)
-	UiKit.round_rect_outline(ci, tag, UiKit.YELLOW, 12, 2, UiKit.INK)
-	UiKit.text(ci, "VIP", Vector2(c.x, tag.position.y + 18.0), 16, UiKit.INK, true, 1)
+	var d := r * 0.8
+	var at := Vector2(c.x, c.y - r - VIP_RING + d * 0.04)  # 금 띠에 걸터앉게
+	if UiKit.art_icon(ci, "art_crown.png", at, d):
+		return
+	var tag := Rect2(c.x - 30.0, at.y - 14.0, 60.0, 28.0)
+	UiKit.round_rect_outline(ci, tag, VIP_RING_GOLD, 14, 2, UiKit.INK)
+	UiKit.text(ci, "VIP", Vector2(c.x, tag.position.y + 21.0), 16, UiKit.INK, true, 1, 48.0)
 
 
 func _draw_avatar_face(ci: CanvasItem, badge: Rect2, c: Vector2) -> void:
