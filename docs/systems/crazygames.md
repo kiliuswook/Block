@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-21 6차 (영문 제목·소개·태그에 Tetris·Bricks 검색어 — 원더, 7.1·7.4절) · 2026-12-21 5차 (일본어·간체 네모 글자를 Noto Sans SC 로 메움, 19.98 MB — 4·9.1절) · 2026-12-21 4차 (CrazyGames 계정·앱 동기화 검토 — 10절) · 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
+| 최종 수정일 | 2026-12-21 7차 (3D·안 쓰는 모듈을 뺀 웹 엔진 직접 빌드 → 17.42 MB, 11절) · 2026-12-21 6차 (영문 제목·소개·태그에 Tetris·Bricks 검색어 — 원더, 7.1·7.4절) · 2026-12-21 5차 (일본어·간체 네모 글자를 Noto Sans SC 로 메움, 19.98 MB — 4·9.1절) · 2026-12-21 4차 (CrazyGames 계정·앱 동기화 검토 — 10절) · 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
 | 게임 버전 | 1.0.4 (모바일 앱과 같은 코드) |
 | 상태 | **빌드·로컬 확인까지**. CrazyGames 개발자 포털 업로드·제출은 아직 안 함 |
 
@@ -73,9 +73,11 @@ CrazyGames 는 **처음 내려받는 크기(첫 gameplayStart 까지)** 를 본�
 | WebMobile + `store/*` 제외 (12-21) | 37,554,848 | 33,610,778 | 9,436,629 | 약 43.0 MB |
 | CrazyGames 1차 (12-21) | 25,160,592 | 21,621,083 | 9,436,629 | 약 31.1 MB |
 | CrazyGames 2차 — 9절 줄이기 (12-21) | 14,017,340 | 10,582,693 | 9,382,282 | 19,964,975 |
-| **CrazyGames 3차 — 간체·일본어 글자 메움 (12-21)** | **14,035,276** | **10,593,829** | **9,382,282** | **19,976,111 (약 19.98 MB)** |
+| CrazyGames 3차 — 간체·일본어 글자 메움 (12-21) | 14,035,276 | 10,593,829 | 9,382,282 | 19,976,111 |
+| **CrazyGames 4차 — 직접 빌드한 엔진 (12-21, 11절)** | **14,035,276** | **10,593,829** | **6,824,608** | **17,418,437 (약 17.42 MB)** |
+| (참고) 4차 + 그림 품질 0.8 — 적용 안 함 | 14,477,292 | 11,037,175 | 6,824,608 | 17,861,783 |
 
-- 2차로 20 MB 목표를 맞췄고, 3차(글자 메움 +11 KB)도 20 MB 아래다(여유 약 24 KB — 그림·글꼴을 더하면 넘을 수 있으니 내보낸 뒤 다시 잰다). html·js 등 나머지 파일 7개는 gzip 약 0.09 MB.
+- 2차로 20 MB 목표를 맞췄고, 4차(엔진 직접 빌드, wasm −2.56 MB)로 여유가 약 2.6 MB 가 됐다. 그림 품질을 0.7 → 0.8 로 올리면 +0.44 MB(17.86 MB)라 여전히 20 MB 아래다 — 올릴지는 원더 결정(지금 0.7). html·js 등 나머지 파일 7개는 gzip 약 0.09 MB.
 - 2차 pck 안 큰 몫(gzip): 그림 4.4 MB · Paperlogy 5벌 1.4 MB · 배경음악 1.25 MB · NotoSansKR 서브셋 1.2 MB · ICU 0.55 MB · 효과음 0.3 MB · 스크립트·번역 약 1.8 MB.
 
 ### 4.1 더 줄이는 방법 (하지 않은 것)
@@ -83,7 +85,6 @@ CrazyGames 는 **처음 내려받는 크기(첫 gameplayStart 까지)** 를 본�
 | 방법 | 예상 절감 | 하지 않은 이유 |
 |---|---|---|
 | ICU 데이터 통째로 빼기 | 0.55 MB 더 | 번역에 일본어·중국어가 있으면 엔진이 늘 넣는다(설정으로 못 끈다). 사전만 뺀 판을 쓴다(9절) |
-| 3D 등 안 쓰는 엔진 기능을 뺀 엔진 직접 빌드 | wasm 9.4 MB 의 30~40% (약 3 MB) | 이 PC 에 Emscripten·SCons 가 없어 준비 시간이 크다 |
 | Paperlogy 5벌 줄이기 | 최대 1.1 MB | 한글 완성형 전체를 남겨야 해 서브셋 효과가 없고, 굵기를 합치면 화면이 바뀐다 |
 | 상용 한자(9.1절)를 빼고 번역 글자만 남기기 | 약 1 MB | 일본어·중국어 닉네임에 쓰는 한자가 깨진다 |
 
@@ -281,3 +282,18 @@ CrazyGames `index.pck` 목록(1,987개)에 영상 파일(ogv·webm·mp4 등)과 
 - 행동력·광고 보상 같은 앱 전용 값이 웹에서는 안 쓰인다 — 웹에서 이 값을 건드리지 않게 막아야 한다.
 - 버전 차이: 앱이 웹보다 새 세이브 필드를 가지면 웹이 덮어써 지울 수 있다 → 모르는 필드를 지우지 않게 하거나, 버전이 낮은 쪽은 읽기만.
 - 예상 작업: 서버 함수 + 열 1일, 연결 코드 화면(앱·웹) 1~2일, 시험 1일.
+
+## 11. 웹 엔진 직접 빌드 (2026-12-21, 원더 "엔진 직접 빌드")
+
+CrazyGames 프리셋만 공식 웹 템플릿 대신 이 PC 에서 직접 빌드한 엔진을 쓴다(`export_presets.cfg` CrazyGames 의 `custom_template/release` = `res://tools/crazygames/engine/web_nothreads_release.zip`). 다른 프리셋(Web·WebMobile·Mobile·Steam)은 공식 템플릿 그대로다.
+
+- **결과**: `index.wasm` 26.6 MB → gzip **9,382,282 → 6,824,608 B (−2.56 MB)**, 합계 19.98 → **17.42 MB**.
+- **설정**: `tools/crazygames/engine/custom.py` (SCons profile). 단일 스레드 release, `optimize=size`, `lto=full`, `disable_3d=yes`, 모듈은 기본 끄고 쓰는 것만 켠다.
+  - 남긴 모듈: gdscript · text_server_adv · freetype · svg · ogg · vorbis · webp · webrtc · websocket · regex(`mail_box.gd`) · mbedtls(`cloud.gd` 의 `Crypto`) · godot_physics_2d. JavaScriptBridge(`javascript_eval`)도 남긴다.
+  - 뺀 것: 3D 전부 · theora(이 판엔 영상 없음 — 영상 코드는 파일이 없으면 건너뛴다) · mp3 · jpg · multiplayer(SceneMultiplayer — 멀티는 `WebRTCMultiplayerPeer` 를 `put_packet` 으로 직접 쓴다) · msdfgen · 네비게이션·gltf·csg·noise·enet·upnp·zip 등.
+  - **되돌린 것**: `deprecated=no` — 옛 API(`Image.create` 등)가 사라져 `settings_panel.gd` 컴파일이 깨지고 타이틀이 안 떴다. 켜 두었다(이 옵션만으로 wasm gzip +0.1 MB).
+- **도구 (이 PC, 저장소 밖)**: Godot 4.6.3-stable 소스 `E:\GodotBuild\godot`(공식 GitHub) · Emscripten **4.0.20** `E:\GodotBuild\emsdk`(1.9 GB — 공식 4.6.3 웹 템플릿과 같은 판) · SCons 4.11.1(시스템 Python 3.12).
+- **빌드**: `powershell -ExecutionPolicy Bypass -File tools\crazygames\engine\build_web.ps1` → 약 8분(12코어) → `tools/crazygames/engine/web_nothreads_release.zip`(6.8 MB, git 제외 — 다른 PC 는 다시 빌드한다). 로그 `E:\GodotBuild\web_cg_build.log`. 스크립트 함정: `platform`·`target` 은 profile 에 써도 무시돼 명령줄로 준다, 한국어 주석 때문에 `PYTHONUTF8=1`.
+- **Godot 버전을 올리면 반드시 다시 빌드한다** — 템플릿과 에디터 판이 다르면 내보내기가 거절되거나 실행이 깨진다. 소스를 새 태그로 바꾸고(`git checkout <판>-stable`), 그 판의 공식 웹 템플릿이 쓴 Emscripten 판(엔진 시작 로그 "Build configuration: Emscripten …")으로 emsdk 를 맞춘 뒤 빌드한다. 새 노드·API 를 쓰기 시작하면 그 모듈이 켜져 있는지 `custom.py` 를 본다(꺼진 모듈의 클래스는 스크립트 파싱 오류로 나온다).
+- **확인 (12-21, 로컬 서버 1920×1080)**: 콘솔 오류 없음. 출석 팝업 · 로비 · 설정(버전 v1.0.4 표시) · 싱글 무한 한 판(점프·블록·결과창) · 멀티 대기룸 → AI 대전 시작·탈락·결과 · 6개 언어(한·영·일·간·번·러) 닉네임 창과 상점 화면 정상.
+

@@ -35,3 +35,4 @@ __pycache__/
 
 # CrazyGames 글꼴 서브셋 원본 (구글 폰트 가변 글꼴 27 MB, 받는 주소는 tools/crazygames/make_fonts.py)
 /tools/crazygames/fonts_src/*.ttf
+/tools/crazygames/engine/web_nothreads_release.zip
