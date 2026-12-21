@@ -4476,8 +4476,24 @@ func _draw_logo() -> void:
 		h = w * sz.y / sz.x
 	var at := Vector2((vw - w) / 2.0, vh * 0.107 if vw >= vh else vh * 0.2)
 	TitleLogo.paint(self, Rect2(at, Vector2(w, h)), Time.get_ticks_msec() / 1000.0)
+	if preload("res://platform/crazy_games.gd").on():
+		_draw_cg_subtitle(at.y + h, w)
 	_draw_press_to_play()
 	queue_redraw()  # 로고 애니메이션 · 깜빡임 · 호버
+
+
+## CrazyGames 판 부제 — 포털에 올린 게임 이름 "Cat-Tris: Tetris Block Escape" 가 게임 안 제목과 같아야 해서
+## 로고("Cat-Tris") 아래에 부제를 글자로 단다. 게임 이름이라 언어와 상관없이 영어 그대로 (2026-12-21, crazygames.md 7.1절).
+const CG_SUBTITLE := "Tetris Block Escape"
+
+
+func _draw_cg_subtitle(logo_bottom: float, logo_w: float) -> void:
+	var f := UiKit.font_black()
+	var isz := UiKit.fit_size(f, CG_SUBTITLE, logo_w, int(round(logo_w * 0.085)))
+	var tw := f.get_string_size(CG_SUBTITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x
+	var pos := Vector2((vw - tw) / 2.0, logo_bottom + isz * 1.1)
+	draw_string_outline(f, pos, CG_SUBTITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, isz, maxi(6, isz / 5), UiKit.INK)
+	draw_string(f, pos, CG_SUBTITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, isz, UiKit.WHITE)
 
 
 const PRESS_SIZE := 30.0       # 피그마 Press to play 기본: 9 Black 30, 자간 1.5

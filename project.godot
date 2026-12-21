@@ -23,6 +23,7 @@ boot_splash/bg_color=Color(1, 1, 1, 1)
 boot_splash/show_image=false
 boot_splash/image="res://mobile/icons/launch_blank.png"
 config/icon="res://icon.svg"
+config/name.crazygames="Cat-Tris: Tetris Block Escape"
 config/use_custom_user_dir.crazygames=true
 config/custom_user_dir_name.crazygames="cattris_crazygames"
 

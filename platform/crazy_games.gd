@@ -79,6 +79,7 @@ func _process(delta: float) -> void:
 	if _poll > 0.0:
 		return
 	_poll = 0.25
+	_sync_mute()
 	var scene := get_tree().current_scene
 	if scene == null:
 		return
@@ -88,6 +89,26 @@ func _process(delta: float) -> void:
 		gameplay_start()
 	else:
 		gameplay_stop()
+
+
+## CrazyGames 가 소리를 끄라고 하면(SDK game.settings.muteAudio, 바뀌면 addSettingsChangeListener — head include 가
+## `window.cgMute` 에 담는다) Master 버스를 음소거한다. 게임 안 음량 설정은 버스 음량이라 따로 남고,
+## 사이트가 끈 동안은 게임 안에서 올려도 들리지 않는다(사이트 설정이 먼저 — SDK 문서). 0.25초마다 다시 맞춰
+## Sfx.recover() 같은 곳이 음소거를 풀어도 되돌린다 (2026-12-21, crazygames.md 2절).
+var _muted := false
+
+
+func _sync_mute() -> void:
+	if not OS.has_feature("web"):
+		return
+	var m := bool(JavaScriptBridge.eval("!!window.cgMute", true))
+	var master := AudioServer.get_bus_index("Master")
+	if master < 0:
+		return
+	if m != _muted or (m and not AudioServer.is_bus_mute(master)):
+		_muted = m
+		AudioServer.set_bus_mute(master, m)
+		print("[CrazyGames] muteAudio=", m)
 
 
 ## 이 씬에서 지금 판이 돌고 있는가 (main.gd·coop_main.gd·battle_main.gd 의 `board`).
