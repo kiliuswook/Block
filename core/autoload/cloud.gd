@@ -201,7 +201,9 @@ func sync() -> void:
 # 아래 "계정 연결" 절과 docs/systems/account.md 참고.
 
 
-func ensure_auth() -> bool:
+## create = 계정이 없으면 지금 만들어도 되나(멀티 매칭·계정 연결·쿠폰처럼 유저가 직접 하는 일).
+## 그 밖(부팅 동기화·세이브 올리기·우편·순위 읽기)은 웹판에서 첫 판 전이면 계정을 만들지 않는다 — may_create().
+func ensure_auth(create := false) -> bool:
 	if not enabled():
 		return false
 	while _authing:
@@ -215,11 +217,19 @@ func ensure_auth() -> bool:
 	# 새 익명 계정은 로그인 토큰이 아예 없거나 서버가 토큰을 거절했을 때만 만든다.
 	# 네트워크가 잠깐 끊겨 갱신이 실패했는데 새 계정을 만들면, 기기의 최고 기록이
 	# 새 이름으로 랭킹에 한 줄 더 올라간다(같은 사람이 여러 줄, 2026-12-06).
-	if not ok and _refresh == "":
+	if not ok and _refresh == "" and (create or may_create(OS.has_feature("web"), GameState.games_played)):
 		ok = await _sign_in_anon()
 	_authing = false
 	auth_changed.emit(ok)
 	return ok
+
+
+## 새 익명 계정을 만들어도 되나. 2026-12-21 원더 "웹판은 첫 판을 시작할 때 계정을 만들도록":
+## 웹(m/·CrazyGames)은 페이지를 열기만 해도 계정이 생겨, 자동 확인 접속·구경만 한 방문이 운영툴
+## "생성된 계정"에 하루 수십 개씩 잡혔다. 웹은 판을 하나라도 시작한 뒤(games_played > 0)에만 만든다.
+## 앱은 예전처럼 처음 열 때 만든다.
+static func may_create(web: bool, games_played: int) -> bool:
+	return not web or games_played > 0
 
 
 func _sign_in_anon() -> bool:
@@ -626,7 +636,7 @@ func mail_claim(ids: Array) -> Variant:
 func redeem_coupon(code: String) -> String:
 	if not enabled():
 		return "off"
-	if not await ensure_auth():
+	if not await ensure_auth(true):
 		return "net"
 	var res := await _api(HTTPClient.METHOD_POST, "/rest/v1/rpc/redeem_coupon",
 			JSON.stringify({"p_code": code}))
@@ -754,7 +764,7 @@ func link_account(p: String) -> String:
 		return "off"
 	if linked():
 		return "linked"
-	if not await ensure_auth():
+	if not await ensure_auth(true):
 		return "error"
 	if OS.has_feature("web"):
 		return await _web_oauth(p, true)

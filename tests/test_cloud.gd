@@ -38,6 +38,10 @@ func _ready() -> void:
 	fails += _chk(Cloud.refresh_rejected(400) and Cloud.refresh_rejected(401), "거절된 토큰을 못 알아봄")
 	fails += _chk(not Cloud.refresh_rejected(0), "연결 실패를 토큰 거절로 봄")
 	fails += _chk(not Cloud.refresh_rejected(503), "서버 오류를 토큰 거절로 봄")
+	# 2026-12-21: 웹판은 첫 판 전에는 계정을 만들지 않는다(열기만 한 방문·자동 확인이 계정 수에 잡히지 않게). 앱은 바로.
+	fails += _chk(Cloud.may_create(false, 0), "앱인데 첫 판 전에 계정을 못 만듦")
+	fails += _chk(not Cloud.may_create(true, 0), "웹인데 첫 판 전에 계정을 만듦")
+	fails += _chk(Cloud.may_create(true, 1), "웹에서 판을 시작했는데 계정을 못 만듦")
 	fails += _chk(not Cloud.refresh_rejected(200), "성공 응답을 토큰 거절로 봄")
 
 	# --- 주차 기준이 서버 week_id() SQL 과 같은가 -----------------------------

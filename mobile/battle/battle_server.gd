@@ -15,7 +15,7 @@ static func available() -> bool:
 
 
 static func _call(fn: String, args: Dictionary) -> Dictionary:
-	if not await Cloud.ensure_auth():
+	if not await Cloud.ensure_auth(true):  # 매칭 = 판을 하려는 것 — 웹판 첫 판 전이어도 계정을 만든다
 		return {"code": 0, "data": null}
 	return await Cloud._api(HTTPClient.METHOD_POST, "/rest/v1/rpc/" + fn, JSON.stringify(args))
 
@@ -74,7 +74,7 @@ static func signal_send(match_id: String, to: int, kind: String, payload: String
 ## 이번 판에 쓸 TURN(·STUN) 목록 — 서버 함수 turn-credentials(Cloudflare TURN, 10분짜리 계정).
 ## WebRTC iceServers 모양 [{"urls": [...], "username", "credential"}, ...]. 실패면 [] (STUN 만으로).
 static func ice_servers() -> Array:
-	if not await Cloud.ensure_auth():
+	if not await Cloud.ensure_auth(true):
 		return []
 	var res := await Cloud._api(HTTPClient.METHOD_POST, "/functions/v1/turn-credentials", "{}")
 	var d: Variant = res.get("data")

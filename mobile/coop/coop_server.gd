@@ -13,7 +13,7 @@ static func available() -> bool:
 
 
 static func _call(fn: String, args: Dictionary) -> Dictionary:
-	if not await Cloud.ensure_auth():
+	if not await Cloud.ensure_auth(true):  # 매칭·방 = 판을 하려는 것 — 웹판 첫 판 전이어도 계정을 만든다
 		return {"code": 0, "data": null}
 	return await Cloud._api(HTTPClient.METHOD_POST, "/rest/v1/rpc/" + fn, JSON.stringify(args))
 
