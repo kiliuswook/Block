@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
+| 최종 수정일 | 2026-12-21 4차 (CrazyGames 계정·앱 동기화 검토 — 10절) · 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
 | 게임 버전 | 1.0.4 (모바일 앱과 같은 코드) |
 | 상태 | **빌드·로컬 확인까지**. CrazyGames 개발자 포털 업로드·제출은 아직 안 함 |
 
@@ -251,3 +251,29 @@ CrazyGames 요건: 15~20초, 1080p 가로 16:9 와 세로 2:3 두 벌, 소리 �
 ### 9.2 영상 파일 (2026-12-21 확인)
 
 CrazyGames `index.pck` 목록(1,987개)에 영상 파일(ogv·webm·mp4 등)과 Theora 스트림이 하나도 없다. 원더휠 스플래시(`addons/wonderwheel_splash/*`)·인트로 영상·장비 영상도 없다. 이름에 영상이 들어간 것은 코드뿐이다: `intro_video.gdc`·`video_cover.gdc`(영상이 없으면 건너뛰는 코드)·`gear_clip.gdc` + `wpn_clips.res`(장비 장면을 코드로 그리는 리플레이 기록 40 KB — 영상 아님).
+
+## 10. CrazyGames 계정 ↔ 앱 기록 동기화 검토 (2026-12-21, 원더 질문 — 구현 안 함)
+
+**결론: 둘 다 가능하다.** CrazyGames 로그인은 SDK 가 지원하고, 그 계정을 우리 Supabase 계정에 이어 붙이면 플레이·App Store 앱과 같은 save.json 을 쓸 수 있다. 다만 서버 함수 하나와 연결 화면이 새로 필요하고, 외부 로그인(구글·애플) 규칙이 까다롭다.
+
+| SDK 기능 (HTML5 v3) | 쓰임 |
+|---|---|
+| `user.isUserAccountAvailable` · `getUser()` · `showAuthPrompt()` · `addAuthListener()` | CrazyGames 로그인 여부·창 (로그아웃은 페이지를 다시 연다) |
+| `getUserToken()` | JWT(RS256, 1시간, 클라에 저장 금지). 서버가 `https://userportal.crazygames.com/.well-known/jwks.json` 으로 검증하고 `gameId` 가 우리 게임인지 확인, 식별자는 `userId`(이름 아님) |
+| `showAccountLinkPrompt()` | 게임 계정과 CrazyGames 계정을 잇겠냐는 표준 창 |
+| Data 모듈 | CrazyGames 쪽 세이브(1 MB, 게스트는 localStorage → 로그인하면 옮겨짐). 앱과는 공유되지 않는다 |
+
+출처: docs.crazygames.com `/sdk/user/` · `/sdk/data/` · `/sdk/user-linking/user-linking-html5-v3.md` · `/requirements/account-integration.md` (2026-12-21 읽음)
+
+**동기화 설계 안 (만든다면)**
+
+1. 서버: Supabase Edge Function `crazygames-link` — 토큰 검증 → `crazygames_id` 열로 우리 계정을 찾고, 없으면 지금 익명 계정에 적어 둔다 → 그 계정 세션을 돌려준다. 그러면 CrazyGames 로그인 한 번으로 어느 기기에서든 같은 save.json·랭킹이다.
+2. 앱과 잇기: CrazyGames 판에서 구글·애플 로그인을 여는 대신 **연결 코드** 를 권한다 — 앱(구글·애플 계정이 연결된 계정) 설정에서 6자리 코드를 받아 CrazyGames 판에 넣으면 서버가 두 계정을 하나로 묶는다(어느 기록을 남길지 묻는 창은 지금 계정 전환 팝업과 같게). CrazyGames 요건은 게스트에게 'CrazyGames 로그인' 말고 다른 로그인을 주지 말라고 하고, 구글 등은 계정 연결 방식일 때만 허용한다 — 코드 방식이면 그 문제를 피한다. 제출 전 CrazyGames 에 확인한다.
+3. 세이브: 지금 규칙(save.json 한 행, `rev` 큰 쪽) 그대로. CrazyGames 판은 Data 모듈 대신 우리 서버를 쓴다(요건이 자체 백엔드를 허용). 우리 세이브는 약 2.5 KB.
+
+**걸리는 것**
+
+- 앱에서 산 것(VIP·캔·패키지)이 웹으로 넘어간다. CrazyGames 판은 결제가 없어 문제는 없지만, CrazyGames 규칙상 다른 곳 결제를 안내하거나 앱 설치로 유도하는 문구는 넣지 않는다.
+- 행동력·광고 보상 같은 앱 전용 값이 웹에서는 안 쓰인다 — 웹에서 이 값을 건드리지 않게 막아야 한다.
+- 버전 차이: 앱이 웹보다 새 세이브 필드를 가지면 웹이 덮어써 지울 수 있다 → 모르는 필드를 지우지 않게 하거나, 버전이 낮은 쪽은 읽기만.
+- 예상 작업: 서버 함수 + 열 1일, 연결 코드 화면(앱·웹) 1~2일, 시험 1일.
