@@ -39,7 +39,7 @@ var last_result := ""  # 시험·캡처가 본다
 
 ## 이 빌드·기기에서 쿠폰 입력을 보이나 (서버가 있어야 한다).
 static func shown() -> bool:
-	if not Cloud.configured():
+	if not Cloud.configured() or preload("res://platform/crazy_games.gd").on():  # CrazyGames: 쿠폰 입력 숨김
 		return false
 	if OS.has_feature("ios"):
 		return ENABLED_IOS

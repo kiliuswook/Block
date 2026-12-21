@@ -1,0 +1,99 @@
+extends Node
+## CrazyGames 웹 빌드 (autoload `CrazyGames`, docs/systems/crazygames.md).
+##
+## "CrazyGames 빌드인가" 는 여기 `on()` 한 곳에서만 판단한다 — 다른 스크립트는
+## `preload("res://platform/crazy_games.gd").on()` 으로 묻는다(autoload 순서와 상관없이 부를 수 있게 static).
+##  - 내보내기 프리셋 "CrazyGames" 의 기능 태그 `crazygames`
+##  - 데스크톱 시험 실행은 `-- --mobile --crazygames`
+##
+## SDK(HTML5 SDK v3)는 프리셋의 head include 가 불러와 init 하고, `window.cgCall(이름)` 이 init 이 끝날 때까지
+## 줄을 세웠다가 환경이 local·crazygames 일 때만 부른다. SDK 가 없거나(다른 주소·차단) 실패해도 게임은 그대로 돈다.
+## 이번에 쓰는 것은 game 모듈의 loadingStart/Stop · gameplayStart/Stop 뿐이다(광고·유저·데이터 모듈은 안 씀).
+
+static var _on := -1
+
+
+static func on() -> bool:
+	if _on < 0:
+		var flag := "--crazygames" in OS.get_cmdline_user_args() or "--crazygames" in OS.get_cmdline_args()
+		_on = 1 if OS.has_feature("crazygames") or flag else 0
+	return _on == 1
+
+
+var _playing := false
+var _loaded := false
+
+
+var _poll := 0.0
+
+
+func _ready() -> void:
+	if not on():
+		set_process(false)
+		return
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	print("[CrazyGames] on")
+
+
+## 판 시작·끝을 씬마다 따로 부르지 않고 여기서 본다(0.25초마다): 지금 씬의 `board` 가 판을 돌리는 중이고
+## 멈춰 있지 않으면 gameplayStart, 판이 끝나거나(결과창) 일시정지·카운트다운·로비면 gameplayStop.
+## 첫 로비(타이틀 씬)가 서면 loadingStop.
+func _process(delta: float) -> void:
+	_poll -= delta
+	if _poll > 0.0:
+		return
+	_poll = 0.25
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	if scene.scene_file_path.contains("title"):
+		loading_done()
+	if live(scene):
+		gameplay_start()
+	else:
+		gameplay_stop()
+
+
+## 이 씬에서 지금 판이 돌고 있는가 (main.gd·coop_main.gd·battle_main.gd 의 `board`).
+static func live(scene: Node) -> bool:
+	var b: Variant = scene.get("board")
+	if not (b is Object) or not is_instance_valid(b):
+		return false
+	return bool((b as Object).get("playing")) and not bool((b as Object).get("is_paused")) \
+			and not scene.get_tree().paused
+
+
+## 로비가 처음 섰다 — 로딩 끝 (한 번만).
+func loading_done() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	_call("loadingStop")
+
+
+## 판 시작·이어하기·부활 (겹쳐 불러도 한 번).
+func gameplay_start() -> void:
+	if _playing:
+		return
+	_playing = true
+	_call("gameplayStart")
+
+
+## 판 끝·일시정지·메뉴 (겹쳐 불러도 한 번).
+func gameplay_stop() -> void:
+	if not _playing:
+		return
+	_playing = false
+	_call("gameplayStop")
+
+
+func playing() -> bool:
+	return _playing
+
+
+func _call(fn: String) -> void:
+	if not on():
+		return
+	print("[CrazyGames] ", fn)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.cgCall && window.cgCall(%s)" % JSON.stringify(fn), true)

@@ -18,6 +18,10 @@ var _done := false
 
 
 func _ready() -> void:
+	if preload("res://platform/crazy_games.gd").on():  # CrazyGames: 원더휠 스플래시 없이 바로 (docs/systems/crazygames.md)
+		_done = true
+		get_tree().change_scene_to_file.call_deferred(NEXT_SCENE)
+		return
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()

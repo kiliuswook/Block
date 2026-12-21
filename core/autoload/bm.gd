@@ -11,6 +11,7 @@ const UiKit := preload("res://core/scripts/ui_kit.gd")
 const BmTest := preload("res://platform/bm_test.gd")
 const DevRun := preload("res://platform/dev_run.gd")
 const Packages := preload("res://core/scripts/packages.gd")
+const CrazyGames := preload("res://platform/crazy_games.gd")
 
 # --- 보상형 광고 자리 ---
 const GOLD2X := "gold2x"
@@ -146,7 +147,7 @@ func plain_web() -> bool:
 ## (`?bm=test`는 따로 저장을 쓰는 확인 모드라 여기 들지 않는다.)
 func web_mock() -> bool:
 	var web := OS.has_feature("web") if web_force < 0 else web_force == 1
-	return WEB_PREVIEW == "mock" and web and Platform.platform_name() == "mobile" 			and not BmTest.on()
+	return WEB_PREVIEW == "mock" and web and Platform.platform_name() == "mobile" and not CrazyGames.on() 			and not BmTest.on()
 
 
 ## 평소 모바일 웹에서 상품·광고 버튼을 보여만 주는 중인가 (누르면 앱 안내).
@@ -668,7 +669,8 @@ func exchange(idx: int) -> int:
 func plays_on() -> bool:
 	if plays_force >= 0:
 		return plays_force == 1
-	return Platform.platform_name() == "mobile" and not DevRun.offline()  # tests/ 시험·캡처는 세지 않는다
+	# CrazyGames 빌드는 광고 충전이 없어 행동력·판 수 제한을 끈다 (⚠ 제안값, docs/systems/crazygames.md)
+	return Platform.platform_name() == "mobile" and not DevRun.offline() and not CrazyGames.on()  # tests/ 시험·캡처는 세지 않는다
 
 
 ## 행동력을 쓰는 모드인가 (모바일 싱글·멀티).

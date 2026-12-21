@@ -64,6 +64,7 @@ const BATTLE_REWARD := preload("res://mobile/battle/battle_reward.gd")
 const BATTLE_RULES := preload("res://mobile/battle/battle_rules.gd")
 const BATTLE_STORE := preload("res://mobile/battle/trophy_store.gd")
 const INTRO_VIDEO := preload("res://mobile/ui/intro_video.gd")
+const CRAZY_GAMES := preload("res://platform/crazy_games.gd")  # docs/systems/crazygames.md
 const DevRun := preload("res://platform/dev_run.gd")
 const TOP_H := 176.0  # 위 고정 바 높이 (안전 여백 아래) — Lv 카드(40~158) + 18
 const TOP_ROW2_AIR := 16.0  # 아랫줄 재화 알약 아랫변 ↔ 위 바 아랫변 (2026-12-10)
@@ -243,7 +244,7 @@ func _intro_on() -> bool:
 ## 영상 연출을 켜나 — 세로 화면만. tests/ 실행은 `on_flag` 를 줘야 켜지고, `--no-video` 는 늘 끈다.
 func _video_on(on_flag: String) -> bool:
 	var args := OS.get_cmdline_user_args()
-	if "--no-video" in args or vw >= vh:
+	if "--no-video" in args or vw >= vh or CRAZY_GAMES.on():  # CrazyGames 빌드는 인트로 영상을 빼고 낸다
 		return false
 	return on_flag in args or not DevRun.offline()
 
@@ -2153,6 +2154,7 @@ func _build_first_nick() -> void:
 	rule.position = Vector2(0.0, -10.0)
 	rule.size = Vector2(body.size.x, 34.0)
 	rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rule.clip_text = true  # 긴 번역(영어 등)이 카드 밖으로 나갔다 — 칸 안에 두면 TextFit 이 글자를 줄여 맞춘다 (2026-12-21)
 	UiKit.label(rule, 22, UiKit.TEXT)
 	body.add_child(rule)
 	_first_nick_edit = LineEdit.new()

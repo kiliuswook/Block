@@ -53,7 +53,17 @@ var _got := 0  # 오늘 굴려 받은 캔 (이 팝업이 열려 있는 동안)
 
 
 func _card_size() -> Vector2:
-	return Vector2(900.0, 1532.0)  # 12-20 VIP 띠 +112
+	return Vector2(900.0, 1532.0 - _vip_gap() - _dice_gap())  # 12-20 VIP 띠 +112
+
+
+## VIP 를 살 수 없는 판(CrazyGames 웹 빌드 등 — 결제 꺼짐)에서는 VIP 띠를 통째로 빼고 그만큼 줄인다.
+func _vip_gap() -> float:
+	return 0.0 if Bm.iap_on() or Bm.vip_on() else DICE_Y - 608.0
+
+
+## 보너스 주사위는 광고 보상이라 광고가 꺼진 판(CrazyGames 기본 출시)에서는 판째 뺀다 — `오늘 굴림` 으로 남겨 두면 굴린 적 없는데 끝난 것처럼 보였다.
+func _dice_gap() -> float:
+	return 0.0 if Bm.ads_on() or Bm.vip_on() else DICE_H + (DICE_Y - VIP_Y - VIP_H)
 
 
 func _ready() -> void:
@@ -77,11 +87,15 @@ func _ready() -> void:
 		close()
 		vip_pressed.emit())
 	_body.add_child(_vip_btn)
-	_dice_box = _plate(Rect2(0.0, DICE_Y, w, DICE_H), _draw_dice_box)
+	_vip_band.visible = _vip_gap() == 0.0
+	var dice_y := DICE_Y - _vip_gap()
+	_dice_box = _plate(Rect2(0.0, dice_y, w, DICE_H), _draw_dice_box)
 	_dice_btn = BmUi.ad_button(30)
 	_dice_btn.size = Vector2(560.0, BTN_H)
-	_dice_btn.position = Vector2((w - 560.0) / 2.0, DICE_Y + DICE_H - PAD - BTN_H)
+	_dice_btn.position = Vector2((w - 560.0) / 2.0, dice_y + DICE_H - PAD - BTN_H)
 	_dice_btn.pressed.connect(_on_dice)
+	_dice_box.visible = _dice_gap() == 0.0
+	_dice_btn.visible = _dice_box.visible
 	_body.add_child(_dice_btn)
 	_ok = Button.new()
 	_ok.text = tr("ATTEND_OK")

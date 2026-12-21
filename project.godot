@@ -38,6 +38,7 @@ Platform="*res://platform/platform.gd"
 Achv="*res://core/autoload/achievements.gd"
 Account="*res://core/autoload/account.gd"
 Bm="*res://core/autoload/bm.gd"
+CrazyGames="*res://platform/crazy_games.gd"
 
 [cattris]
 
