@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-21 5차 (일본어·간체 네모 글자를 Noto Sans SC 로 메움, 19.98 MB — 4·9.1절) · 2026-12-21 4차 (CrazyGames 계정·앱 동기화 검토 — 10절) · 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
+| 최종 수정일 | 2026-12-21 6차 (영문 제목·소개·태그에 Tetris·Bricks 검색어 — 원더, 7.1·7.4절) · 2026-12-21 5차 (일본어·간체 네모 글자를 Noto Sans SC 로 메움, 19.98 MB — 4·9.1절) · 2026-12-21 4차 (CrazyGames 계정·앱 동기화 검토 — 10절) · 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
 | 게임 버전 | 1.0.4 (모바일 앱과 같은 코드) |
 | 상태 | **빌드·로컬 확인까지**. CrazyGames 개발자 포털 업로드·제출은 아직 안 함 |
 
@@ -121,12 +121,13 @@ CrazyGames 는 **처음 내려받는 크기(첫 gameplayStart 까지)** 를 본�
 
 | 항목 | English (올릴 글) | 한국어 (뜻) |
 |---|---|---|
-| 제목 | **Cat-Tris** | 캣트리스 |
-| 한 줄 소개 | Climb falling blocks with cube cats and stay above the rising lava. | 큐브 냥이로 떨어지는 블록을 밟고 올라가 차오르는 용암을 피한다. |
+| 제목 | **Cat-Tris: Tetris Block Escape** | 캣트리스: 테트리스 블록 탈출 |
+| 제목 다른 안 | Cat-Tris: Falling Bricks Climb (Tetris 없음) · Cat Tetris Survival | 떨어지는 벽돌 오르기 · 냥이 테트리스 서바이벌 |
+| 한 줄 소개 | A Tetris-style falling block game where you play the cat: climb the bricks and stay above the rising lava. | 테트리스처럼 블록이 떨어지는 게임인데 내가 냥이다 — 벽돌을 밟고 올라 차오르는 용암을 피한다. |
 
 설명 (English):
 
-> Cat-Tris is a block-jumping survival game. Blocks keep falling from above and lava rises from below. Move your cube cat, jump onto the blocks as they stack up and keep climbing. If a block lands on you or you touch the lava, your run ends.
+> Cat-Tris is a Tetris-style falling block game with a twist: you play the cat. Tetromino blocks and bricks keep falling from above, stacking up like a block puzzle, and lava rises from below. Move your cube cat, jump onto the blocks as they stack up and keep climbing. If a block lands on you or you touch the lava, your run ends.
 >
 > **Solo Endless** – Climb alone as high as you can. The higher you go, the faster the lava rises. Your best floor goes on the season ranking.
 >
@@ -138,7 +139,7 @@ CrazyGames 는 **처음 내려받는 크기(첫 gameplayStart 까지)** 를 본�
 
 설명 (한국어 뜻):
 
-> 캣트리스는 블록을 밟고 버티는 서바이벌 게임이다. 위에서는 블록이 계속 떨어지고 아래에서는 용암이 차오른다. 큐브 냥이를 움직여 쌓이는 블록 위로 뛰어 계속 올라간다. 블록에 깔리거나 용암에 닿으면 판이 끝난다.
+> 캣트리스는 테트리스처럼 블록이 떨어지는 게임인데, 내가 냥이다. 위에서는 테트리스 블록·벽돌이 블록 퍼즐처럼 쌓이며 계속 떨어지고 아래에서는 용암이 차오른다. 큐브 냥이를 움직여 쌓이는 블록 위로 뛰어 계속 올라간다. 블록에 깔리거나 용암에 닿으면 판이 끝난다.
 >
 > **싱글 무한** – 혼자서 최대한 높이 오른다. 높이 오를수록 용암이 빨라진다. 최고 층수는 시즌 순위에 오른다.
 >
@@ -148,7 +149,8 @@ CrazyGames 는 **처음 내려받는 크기(첫 gameplayStart 까지)** 를 본�
 >
 > 번 골드로 캡슐 뽑기를 해 냥이를 모으고, 같은 냥이를 모아 업그레이드한다.
 
-- 과장 문구·"Play now" 류·다른 게임 이름(테트리스 등)은 넣지 않았다. 앱 설명(`store/play/en-US.json`)에 있던 결제·VIP·광고·행동력·로그인·쿠폰 이야기는 CrazyGames 판에 없어 뺐다.
+- **검색어 (2026-12-21 원더)**: "테트리스·브릭스처럼 관련 검색에 유리하게, 상표 신고 위험은 상관없다" — 제목·소개·태그에 Tetris · Tetromino · Falling Blocks · Bricks 를 넣었다. 위험: Tetris 는 The Tetris Company 의 등록 상표라 CrazyGames 심사에서 제목 수정을 요구하거나, 출시 뒤 권리자 신고로 내려갈 수 있다. 그때는 제목만 "Cat-Tris" 또는 "다른 안" 중 Tetris 가 없는 것으로 바꾸고, 설명의 "Tetris-style" 은 남기는 것을 먼저 시도한다. 설명에는 Tetris 말고도 falling blocks · block puzzle · bricks · stacking 같은 일반 검색어를 같이 넣어, Tetris 를 빼야 할 때도 검색어가 남게 했다.
+- 과장 문구·"Play now" 류는 넣지 않았다. 앱 설명(`store/play/en-US.json`)에 있던 결제·VIP·광고·행동력·로그인·쿠폰 이야기는 CrazyGames 판에 없어 뺐다.
 
 ### 7.2 조작법 (코드에서 확인 — `project.godot` 입력 맵, 모바일 규칙 판)
 
@@ -175,9 +177,9 @@ English (조작 안내 칸):
 | 항목 | 제안 | 비고 |
 |---|---|---|
 | 분류 | Casual (다른 안: Action) | |
-| 태그 | Cat, Blocks, Survival, Jumping, Multiplayer, Platformer, Cute, 2D | CrazyGames 태그 목록에서 가까운 것을 고른다 |
+| 태그 | Tetris, Block, Bricks, Puzzle, Falling Blocks, Stacking, Cat, Survival, Multiplayer, Jumping | CrazyGames 태그 목록에서 가까운 것을 고른다 |
 | 화면 방향 | 세로(Portrait) | PC 가로 창은 9:16 화면 + 좌우 검정 |
-| 기기 | 데스크톱(키보드·마우스), 모바일·태블릿(터치) | 모바일 웹은 첫 다운로드 약 31 MB |
+| 기기 | 데스크톱(키보드·마우스), 모바일·태블릿(터치) | 모바일 웹은 첫 다운로드 약 20 MB (4절) |
 | 멀티플레이 | 있음 (실시간 4인, 빈자리 AI) | 운영 Supabase 서버 |
 | 언어 | 13개 (브라우저 언어 따라감) | 영어·한국어 확인함 |
 
