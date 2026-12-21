@@ -96,13 +96,22 @@ func _test_tables() -> void:
 	_check(Weapons.price(1) == Weapons.GACHA_PRICE and Weapons.price(10) == Weapons.GACHA_BULK_PRICE,
 			"price: 1 and 10")
 	_check(is_equal_approx(Weapons.COOLDOWN, 10.0), "cooldown: 10 s (원더)")
-	# 째깍 폭탄 (2026-12-20 원더): 5초 심지 · 9 → 13 → 21 → 25칸 (제안값)
+	# 째깍 폭탄 (2026-12-20 원더): 5초 심지 · 십자 5 → 3×3 9칸이 최대, 단계는 쿨타임 16 → 14 → 12 → 10초 (2026-12-21 원더)
 	_check(Weapons.IDS[-1] == "bomb" and is_equal_approx(Weapons.PLANT_FUSE, 5.0) and Weapons.CODE["bomb"] == 8,
 			"bomb: last id, 5 s fuse, replay code 8")
 	var sizes: Array = []
 	for lv in range(1, Weapons.LV_MAX + 1):
 		sizes.append(Weapons.area("bomb", lv).size())
-	_check(sizes == [5, 9, 13, 21], "bomb: blast cells per grade %s" % str(sizes))
+	_check(sizes == [5, 9, 9, 9], "bomb: blast cells per grade %s (max 3×3)" % str(sizes))
+	var cds: Array = []
+	for lv in range(1, Weapons.LV_MAX + 1):
+		cds.append(int(Weapons.cooldown("bomb", lv)))
+	_check(cds == [16, 14, 12, 10], "bomb: cooldown per grade %s" % str(cds))
+	_check(Weapons.start_cooldown("bomb", 4) > Weapons.start_cooldown("claw", 4) and int(Weapons.start_cooldown("bomb", 1)) == 16
+			and Weapons.cooldown("nade", 1) == Weapons.COOLDOWN and Weapons.cooldown("nade", 4) == Weapons.COOLDOWN,
+			"bomb: start cooldown 16 s (others 10), other gear stays 10 s")
+	_check(Weapons.effect_text("bomb", 4).contains("10") and Weapons.effect_text("bomb", 1).contains("16"),
+			"bomb: info shows the cooldown (%s)" % Weapons.effect_text("bomb", 1))
 	_check(Weapons.area("nade", 2).size() == 13, "nade: same area helper (diamond 13)")
 
 
@@ -516,7 +525,7 @@ func _test_bomb(mode: int, tag: String, r: int) -> void:
 	board.bomb_fuse[Vector2i(4, r - 1)] = 30.0
 	board.grid[Vector2i(5, r - 1)] = "I"  # 대각선 — 1단계 십자 밖
 	board.grid[Vector2i(7, r)] = "I"  # 밖
-	_check(board.weapon_fire() and board.plants.size() == 1 and board.weapon_cd > 9.0, tag + ": bomb planted, cooldown")
+	_check(board.weapon_fire() and board.plants.size() == 1 and is_equal_approx(board.weapon_cd, 16.0), tag + ": bomb planted, Lv1 cooldown 16 s")
 	_check(board.wfx.any(func(e: Array) -> bool: return int(e[0]) == 8), tag + ": bomb drawn (wfx 8 — replay/co-op)")
 	_run(4.8)
 	_check(board.grid.has(Vector2i(5, r)) and board.plants.size() == 1, tag + ": bomb waits 5 s")
@@ -534,18 +543,22 @@ func _test_bomb(mode: int, tag: String, r: int) -> void:
 	board.weapon_fire()
 	_run(5.2)
 	_check(not player.alive and not board.playing, tag + ": bomb kills its own cat")
-	# 4단계 5×5 모서리 뺀 21칸: 두 칸 옆까지, 세 칸·모서리는 남는다
+	# 4단계도 3×3 9칸: 대각선까지 부수고 두 칸 옆은 남는다. 쿨타임 10초, 판 시작은 16초
 	_new_board(mode, "bomb", 4)
+	_check(is_equal_approx(start_cd, 16.0), tag + ": bomb start cooldown 16 s even at Lv4")
+	board.weapon_cd = start_cd
+	_check(board.weapon_cd_frac() > 0.99 and not board.weapon_fire(), tag + ": bomb start cooldown shows full")
+	board.weapon_cd = 0.0
 	board.playing = true
 	_cat_at(Vector2i(4, r), 1)
-	board.grid[Vector2i(6, r)] = "I"
-	board.grid[Vector2i(7, r)] = "I"
-	board.grid[Vector2i(6, r - 2)] = "I"  # 모서리 — 남는다
+	board.grid[Vector2i(5, r - 1)] = "I"  # 대각선 — 부서진다
+	board.grid[Vector2i(6, r)] = "I"  # 두 칸 옆 — 남는다
 	board.weapon_fire()
+	_check(is_equal_approx(board.weapon_cd, 10.0) and board.weapon_cd_frac() > 0.99, tag + ": bomb Lv4 cooldown 10 s")
 	_cat_at(Vector2i(8, r - 3), 1)
 	_run(5.2)
-	_check(board.grid.has(Vector2i(7, r)) and _col_cells(6, r) == 1
-			and player.alive, tag + ": bomb Lv4 = 5×5 without corners")
+	_check(board.grid.has(Vector2i(6, r)) and _col_cells(5, r) == 0
+			and player.alive, tag + ": bomb Lv4 = 3×3 (max 9 cells)")
 	# 다른 째깍 폭탄 범위에 있으면 따라 터진다
 	_new_board(mode, "bomb", 1)
 	board.playing = true

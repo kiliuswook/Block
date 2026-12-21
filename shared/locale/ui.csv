@@ -968,6 +968,7 @@ Usuń klocek, zanim cię zgniecie.","[Üşé ïţ şţàńðïńğ şţïłł ţ
 WPN_BOMB,Tick-Tock Bomb,째깍 폭탄,滴答炸弹,滴答炸彈,チクタク爆弾,Бомба тик-так,Bomba tictac,Bomba tique-taque,Bombe tic-tac,Bomba tic-tac,Tick-Tack-Bombe,Tik Tak Bombası,Bomba tik-tak,[Ţïçķ-Ţôçķ Ɓôɱƀ ——————————]
 WPN_KIND_PLANT,Trap,설치,放置,放置,設置,Ловушка,Trampa,Armadilha,Piège,Trappola,Falle,Tuzak,Pułapka,[Ţřàþ ———]
 WPN_FX_BOMB,"Explodes %d s after placing, %d tiles around — you too!",놓고 %d초 뒤 둘레 %d칸이 터진다냥 (나도 휘말린다냥),放置%d秒后炸开周围%d格（自己也会被炸）,放置%d秒後炸開周圍%d格（自己也會被炸）,置いて%d秒後にまわり%dマスが爆発（自分も巻きこまれる）,"Взрыв через %d с, задевает %d клеток — и вас тоже!","Explota %d s después, %d casillas alrededor — ¡a ti también!","Explode %d s depois, %d casas ao redor — você também!","Explose %d s après la pose, %d cases autour — vous aussi !","Esplode dopo %d s, %d caselle intorno — anche te!","Explodiert nach %d s, %d Felder rundherum – dich auch!",Koyduktan %d sn sonra çevresindeki %d kare patlar — sen de!,"Wybucha po %d s, %d pól wokół — ciebie też!","[Exþłôðéş %d ş àƒţéř þłàçïńğ, %d ţïłéş àřôüńð — ÿôü ţôô! —————————————————————————————————————————]"
+WPN_FX_CD,Cooldown %d s,쿨타임 %d초,冷却 %d 秒,冷卻 %d 秒,クールタイム %d秒,Перезарядка %d с,Recarga %d s,Recarga %d s,Recharge %d s,Ricarica %d s,Abklingzeit %d s,Bekleme %d sn,Odnowienie %d s,[Çôôłðôŵń %d ş —————————]
 WPN_HOWTO_BOMB,"Set a bomb where you stand. 5 s later the red tiles blow up — run, or you and your team go down too!","선 자리에 폭탄을 놓는다냥. 5초 뒤 빨간 칸이 터진다냥.
 얼른 비켜라냥. 나도 동료도 휘말린다냥!","在脚下放置炸弹，5秒后红色格子爆炸。
 快躲开！自己和队友都会被波及。","在腳下放置炸彈，5秒後紅色格子爆炸。

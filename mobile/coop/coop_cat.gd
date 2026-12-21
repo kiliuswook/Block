@@ -431,7 +431,7 @@ func _brain(delta: float) -> void:
 
 
 # --- AI 장비 쓰기 (2026-12-14 원더 "AI도 무기 사용") — docs/systems/coop_ai.md 6절 ----------------------
-## AI 냥이도 든 장비(gear_id·gear_lv)의 스킬을 쓴다. 쿨타임(Weapons.COOLDOWN 10초)·갈고리 이어 쓰기는 사람과 같고
+## AI 냥이도 든 장비(gear_id·gear_lv)의 스킬을 쓴다. 쿨타임(Weapons.cooldown — 10초, 째깍 폭탄은 단계마다 16~10초)·갈고리 이어 쓰기는 사람과 같고
 ## 냥이마다 따로 든다. 판을 굴리는 쪽(혼자·방장)만 쏘고, 맞은 칸·그림은 판 흐름으로 동료 기기에 간다.
 ## 쓰는 때 (상황 → 장비):
 ##   곧 깔린다(위에서 블록·막대)        → 총기·부채꼴(위로 쏴 부순다)·근접(앞 위를 친다)·갈고리(빠져나간다)
@@ -446,7 +446,8 @@ const W_USE := [0.35, 0.95]  # 쓸 만한 때를 알아채 쓰는 확률
 const W_STUCK := [1.6, 0.5]  # 막혀 이만큼 못 움직이면 벽 뚫기·갈고리 (초)
 const W_DANGER := 0.9  # 이 초 안에 깔릴 참이면 위를 쏜다
 const W_LAVA := 3  # 발과 용암 사이가 이 칸 이하면 갈고리로 오른다
-var w_cd := Weapons.START_COOLDOWN  # 남은 쿨타임 (초) — 판 시작에도 쿨타임부터 (사람과 같다, 2026-12-20)
+var w_cd := Weapons.START_COOLDOWN  # 남은 쿨타임 (초) — 판 시작에도 쿨타임부터 (사람과 같다, 2026-12-20). 첫 생각 때 장비에 맞춘다
+var _w_cd_set := false  # 판 시작 쿨타임을 든 장비(째깍 폭탄 16초)에 맞췄나
 var w_chain := 0  # 갈고리 이어 쓰기 남은 횟수
 var w_chain_t := 0.0
 var w_used := 0  # 이 판에 쓴 횟수 (시험)
@@ -458,12 +459,15 @@ var _w_last_x := 0.0
 func _weapon_think(delta: float, col: int, band: Vector2i, feet_row: int, blocked: bool, want_up: bool) -> void:
 	if mine or gear_id == "" or not ai_weapons:
 		return
+	if not _w_cd_set:
+		_w_cd_set = true
+		w_cd = Weapons.start_cooldown(gear_id, gear_lv)
 	w_cd = maxf(w_cd - delta, 0.0)
 	if w_chain > 0:
 		w_chain_t -= delta
 		if w_chain_t <= 0.0:
 			w_chain = 0
-			w_cd = Weapons.COOLDOWN
+			w_cd = Weapons.cooldown(gear_id, gear_lv)
 	# 막힘: 바닥에서 가려는 쪽이 막혀 몸이 거의 안 움직인다
 	if on_floor and blocked and want_up and absf(position.x - _w_last_x) < 2.0:
 		_w_stuck += delta

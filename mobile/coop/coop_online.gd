@@ -862,7 +862,7 @@ func _follow_weapon(dt: float) -> void:
 			b.weapon_chain_t -= dt
 			if b.weapon_chain_t <= 0.0:
 				b.weapon_chain = 0
-				b.weapon_cd = Weapons.COOLDOWN
+				b.weapon_cd = Weapons.cooldown(b.weapon_id, b.weapon_lv)
 	var me: Player = b.me
 	if frozen or me == null or not me.alive or not Input.is_action_just_pressed("skill"):
 		return
@@ -880,7 +880,7 @@ func _on_weapon_reply(e: Dictionary) -> void:
 	if not bool(e.get("ok", false)):
 		Sfx.play("error")
 		return
-	b.weapon_cd = float(e.get("cd", Weapons.COOLDOWN))
+	b.weapon_cd = float(e.get("cd", Weapons.cooldown(b.weapon_id, b.weapon_lv)))
 	b.weapon_chain = int(e.get("ch", 0))
 	b.weapon_chain_t = float(e.get("ct", 0.0))
 	b.weapon_uses += 1

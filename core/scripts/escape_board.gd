@@ -163,7 +163,7 @@ var weapons := false
 var weapon_id := ""  # 이 판에 들고 나온 무기 ("" = 맨손 — 버튼도 없다)
 var held_weapon := ""  # 냥이가 들고 있는 그림 — 판은 weapon_id, 리플레이는 기록 규칙의 무기
 var weapon_lv := 0
-var weapon_cd := 0.0  # 남은 쿨타임 (초). 판 시작 = 쿨타임 가득에서 돈다 (Weapons.START_COOLDOWN, 2026-12-20 원더)
+var weapon_cd := 0.0  # 남은 쿨타임 (초). 판 시작 = 쿨타임 가득에서 돈다 (Weapons.start_cooldown, 2026-12-20 원더)
 var plants: Array = []  # 째깍 폭탄 [칸(Vector2i), 남은 초, 단계] — 놓은 자리에 붙어 있다가 터진다 (2026-12-20)
 var weapon_hits: Array = []  # 발사체가 닿을 차례를 기다리는 타격 [남은 초, 칸(Vector2i) 또는 떨어지는 블록 한 칸({"lp": 블록, "i": 모양 칸 번호})]
 var weapon_shots: Array = []  # 빔 연사: 아직 안 나간 발 [남은 초, 사거리(px), 쏜 냥이] (2026-12-15)
@@ -621,7 +621,7 @@ func start_game() -> void:
 	weapon_id = GameState.equipped_weapon() if weapons else ""
 	weapon_lv = GameState.weapon_level(weapon_id) if weapon_id != "" else 0
 	held_weapon = weapon_id
-	weapon_cd = Weapons.START_COOLDOWN if weapon_id != "" else 0.0  # 판 시작에는 못 쓴다 — 쿨타임부터 (2026-12-20 원더)
+	weapon_cd = Weapons.start_cooldown(weapon_id, weapon_lv) if weapon_id != "" else 0.0  # 판 시작에는 못 쓴다 — 쿨타임부터 (2026-12-20 원더, 째깍 폭탄은 16초)
 	plants.clear()
 	weapon_hits.clear()
 	weapon_shots.clear()
@@ -4947,7 +4947,10 @@ func weapon_ready() -> bool:
 
 ## 쿨타임 남은 몫 0~1 (0 = 준비됨).
 func weapon_cd_frac() -> float:
-	return clampf(weapon_cd / Weapons.COOLDOWN, 0.0, 1.0)
+	var full := Weapons.cooldown(weapon_id, weapon_lv)
+	if weapon_cd > full:  # 판 시작 쿨타임이 더 길다 (째깍 폭탄 16초)
+		full = Weapons.start_cooldown(weapon_id, weapon_lv)
+	return clampf(weapon_cd / maxf(full, 0.01), 0.0, 1.0)
 
 
 func _weapon_frozen() -> bool:
@@ -4963,7 +4966,7 @@ func _weapon_step(delta: float) -> void:
 			weapon_chain_t -= delta
 			if weapon_chain_t <= 0.0:
 				weapon_chain = 0
-				weapon_cd = Weapons.COOLDOWN  # 이어 쓰지 않았다 — 이제 쿨타임
+				weapon_cd = Weapons.cooldown(weapon_id, weapon_lv)  # 이어 쓰지 않았다 — 이제 쿨타임
 	if not _weapon_frozen():
 		_weapon_shots_step(delta)
 	if not weapon_hits.is_empty():
@@ -5044,9 +5047,9 @@ func weapon_fire(side := 0) -> bool:
 		if weapon_chain > 0:
 			weapon_chain_t = Weapons.HOOK_CHAIN  # 쿨타임 없이 한 번 더
 		else:
-			weapon_cd = Weapons.COOLDOWN
+			weapon_cd = Weapons.cooldown(weapon_id, lv)
 	else:
-		weapon_cd = Weapons.COOLDOWN
+		weapon_cd = Weapons.cooldown(weapon_id, lv)  # 째깍 폭탄은 단계마다 16 · 14 · 12 · 10초
 	GameState.haptic(0.5, 0.12)
 	queue_redraw()
 	return true

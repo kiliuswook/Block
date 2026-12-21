@@ -25,6 +25,25 @@ const IDS: Array[String] = ["claw", "yarn", "paw", "hook", "drill", "nade", "spr
 ## 바로 사용할수 없고 쿨타임이 돌면서 시작"). 예전(12-09~12-20)엔 판 시작 = 바로 쓸 수 있었다. AI 냥이도 같다.
 const COOLDOWN := 10.0
 const START_COOLDOWN := COOLDOWN
+## 째깍 폭탄만 쿨타임이 단계마다 줄어든다 (2026-12-21 원더 "최대 폭파 범위를 3x3 9칸으로 하고, 대신 단계별로 스킬사용
+## 쿨타임이 줄어들도록 · 초기 쿨타임은 다른 스킬보다 좀더 길어야"). 1~4단계 16 · 14 · 12 · 10초 — 4단계에서 다른 장비와 같아진다.
+## 판 시작 쿨타임은 단계와 상관없이 BOMB_START_CD(16초) — 늘 다른 장비(10초)보다 늦게 처음 쓴다.
+const BOMB_CD := [16.0, 14.0, 12.0, 10.0]
+const BOMB_START_CD := 16.0
+
+
+## 한 번 쓴 뒤 쿨타임 (초).
+static func cooldown(id: String, lv: int) -> float:
+	if id == "bomb":
+		return BOMB_CD[clampi(lv, 1, 4) - 1]
+	return COOLDOWN
+
+
+## 판 시작 쿨타임 (초) — 모든 장비가 판 시작에는 쿨타임부터 돈다.
+static func start_cooldown(id: String, _lv: int) -> float:
+	if id == "bomb":
+		return BOMB_START_CD
+	return START_COOLDOWN
 
 ## 단계 1~4. 단계마다 새로 모아야 하는 카드 수 [얻음(1단계), 2, 3, 4단계] — 2026-12-10 원더 "장비도 캐릭터와
 ## 동일한 시스템": 냥이 모으기(GameState.GRADE_COPIES)와 같은 1 · 10 · 40 · 100. 같은 장비가 또 나오면 저절로 오른다.
@@ -58,7 +77,7 @@ const STATS := {
 	"nade": {"size": [3, 5, 5, 5], "round": [0, 2, 1, 0]},
 	"spring": {"height": [4, 5, 6, 7], "charges": [1, 1, 2, 2]},
 	"gust": {"cells": [2, 3, 4, 5]},
-	"bomb": {"size": [3, 3, 5, 5], "round": [2, 0, 2, 1]},  # 십자 5 → 3×3 9 → 3×3+십자 끝 13 → 5×5 모서리 뺀 21칸 (2026-12-20 원더 밸런스)
+	"bomb": {"size": [3, 3, 3, 3], "round": [2, 0, 0, 0]},  # 십자 5 → 3×3 9칸이 최대 (2026-12-21 원더 — 단계는 범위 대신 쿨타임 BOMB_CD)
 }
 ##   hook 갈고리: 바라보는 쪽 위로(HOOK_ANGLES 차례로) 줄을 쏘아 블록·벽에 걸리면 그쪽으로 끌려간다.
 ##        걸린 블록 위가 비어 있으면 그 위에 올라선다(여러 각도 중 가장 높이 가는 곳). range = 사거리(칸), charges = 쿨타임 전에 이어 쓰는 횟수
@@ -76,8 +95,8 @@ const STATS := {
 ##        있다 · 폭파 범위는 단계별로 직접 결정, 너무 어려우면 안 된다"): 냥이가 선 칸에 폭탄을 놓는다. 놓은 자리에 붙어
 ##        있다가(아래 블록이 사라져도 떨어지지 않는다 — 늘 놓은 자리에서 터져 피할 곳이 한눈에 보인다) PLANT_FUSE 초 뒤
 ##        size·round 모양으로 터진다 — 원더 밸런스(2026-12-20 22:23 "1단계를 + 모양으로 좌우 한칸씩, 2단계를 ㅁ
-##        모양으로 좌우대각선 한칸, 이런식으로 조금씩"): 1단계 십자 5칸 · 2단계 3×3 9칸 · 3단계 3×3 + 상하좌우 한 칸 더(마름모) 13칸 ·
-##        4단계 5×5 에서 네 모서리 뺀 21칸(3·4단계는 작업자가 "조금씩"에 맞춘 값). 범위 안 블록을 모두 부수고, 범위 안의 냥이는
+##        모양으로 좌우대각선 한칸"): 1단계 십자 5칸 · 2~4단계 3×3 9칸(2026-12-21 원더 "최대 폭파 범위를 3x3 9칸으로, 대신
+##        단계별로 스킬사용 쿨타임이 줄어들도록" — 쿨타임 BOMB_CD 16·14·12·10초, 판 시작 BOMB_START_CD 16초). 범위 안 블록을 모두 부수고, 범위 안의 냥이는
 ##        나·동료·AI 누구든 쓰러진다(방해 폭탄과 같은 즉사, 봐주기 판정 KIND_BOMB). 놓는 순간부터 범위 칸과 남은 초가 보인다.
 ##        가장 큰 4단계도 가운데에서 3칸만 옆으로(또는 두 칸 옆 + 한 칸 위) 가면 벗어난다(달리기로 1초 안, 우물 폭 10칸).
 ## 모든 장비는 암반 말고 모든 블록을 부순다 — 폭탄(터지지 않고 부서진다)·가시·방해 블록도 (2026-12-13 원더).
@@ -250,7 +269,8 @@ static func effect_text(id: String, lv: int) -> String:
 		"gust":
 			return TranslationServer.translate("WPN_FX_GUST") % [stat(id, "cells", lv)]
 		"bomb":
-			return TranslationServer.translate("WPN_FX_BOMB") % [int(PLANT_FUSE), area(id, lv).size()]
+			return (TranslationServer.translate("WPN_FX_BOMB") % [int(PLANT_FUSE), area(id, lv).size()]
+					+ " · " + TranslationServer.translate("WPN_FX_CD") % [int(cooldown(id, lv))])
 	return ""
 
 
