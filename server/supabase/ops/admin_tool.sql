@@ -428,14 +428,26 @@ begin
 		execute 'select count(*) from public.coupon_use cu where not exists (select 1 from public.admin_excluded x where x.user_id = cu.user_id)'
 			into coupon_total;
 	end if;
+	-- 2026-12-21 원더 "지표가 실제 플레이 유저가 맞는지": DAU·WAU·MAU·리텐션은 그날 판을 친 계정(pd)으로 센다.
+	-- 앱만 열고 판을 안 친 계정(웹 체험판 방문·시험 접속 포함)은 opened_* 로 따로 보여 준다(activity_day).
 	with acc as (
 		select * from public.admaccounts()
+	), pd as (
+		select distinct z.user_id, z.day from (
+			select user_id, (at at time zone 'Asia/Seoul')::date as day from public.play_log where at >= now() - interval '200 days'
+			union all
+			select user_id, (created_at at time zone 'Asia/Seoul')::date from public.coop_trophy_log where created_at >= now() - interval '200 days'
+			union all
+			select user_id, (created_at at time zone 'Asia/Seoul')::date from public.battle_settled where created_at >= now() - interval '200 days'
+		) z where not exists (select 1 from public.admin_excluded x where x.user_id = z.user_id)
 	), days as (
 		select generate_series(today - n + 1, today, interval '1 day')::date as d
 	), su as (
 		select made d, count(*) c, count(*) filter (where played) played, count(*) filter (where not anon) linked
 		from acc where not excluded and made > today - n group by 1
 	), act as (
+		select day d, count(*) c from pd where day > today - n group by 1
+	), opn as (
 		select day d, count(*) c from public.activity_day a
 		where day > today - n and not exists (select 1 from public.admin_excluded x where x.user_id = a.user_id) group by 1
 	), mg as (
@@ -464,13 +476,14 @@ begin
 			'new_7d', count(*) filter (where not excluded and made > today - 7))
 			from acc),
 		'active', json_build_object(
-			'dau', (select count(*) from public.activity_day a where day = today
+			'dau', (select count(*) from pd where day = today),
+			'wau', (select count(distinct user_id) from pd where day > today - 7),
+			'mau', (select count(distinct user_id) from pd where day > today - 30),
+			'since', (select min(day) from pd),
+			'opened_dau', (select count(*) from public.activity_day a where day = today
 				and not exists (select 1 from public.admin_excluded x where x.user_id = a.user_id)),
-			'wau', (select count(distinct user_id) from public.activity_day a where day > today - 7
+			'opened_wau', (select count(distinct user_id) from public.activity_day a where day > today - 7
 				and not exists (select 1 from public.admin_excluded x where x.user_id = a.user_id)),
-			'mau', (select count(distinct user_id) from public.activity_day a where day > today - 30
-				and not exists (select 1 from public.admin_excluded x where x.user_id = a.user_id)),
-			'since', (select min(day) from public.activity_day),
 			'save_1d', (select count(*) from public.saves s where updated_at > now() - interval '1 day'
 				and not exists (select 1 from public.admin_excluded x where x.user_id = s.user_id)),
 			'save_7d', (select count(*) from public.saves s where updated_at > now() - interval '7 days'
@@ -491,12 +504,12 @@ begin
 		'daily', (select json_agg(json_build_object(
 				'd', days.d,
 				'signups', coalesce(su.c, 0), 'played', coalesce(su.played, 0), 'linked', coalesce(su.linked, 0),
-				'dau', coalesce(act.c, 0),
+				'dau', coalesce(act.c, 0), 'opened', coalesce(opn.c, 0),
 				'saves', coalesce(sv.c, 0),
 				'multi_games', coalesce(mg.c, 0), 'multi_players', coalesce(mg.players, 0),
 				'mail_claims', coalesce(mc.c, 0),
 				'coupon_uses', coalesce((coupon_daily ->> days.d::text)::int, 0)) order by days.d)
-			from days left join su on su.d = days.d left join act on act.d = days.d left join mg on mg.d = days.d
+			from days left join su on su.d = days.d left join act on act.d = days.d left join opn on opn.d = days.d left join mg on mg.d = days.d
 				left join mc on mc.d = days.d left join sv on sv.d = days.d),
 		'tiers', (select json_build_object(
 				'평민', count(*) filter (where trophy < 1200),
@@ -510,11 +523,11 @@ begin
 				where not exists (select 1 from public.admin_excluded x where x.user_id = p.user_id) group by 1) l),
 		'retention', (select coalesce(json_agg(json_build_object('d', r.d, 'n', r.n, 'd1', r.d1, 'd7', r.d7) order by r.d), '[]'::json) from (
 				select a.made d, count(*) n,
-					count(*) filter (where exists (select 1 from public.activity_day ad where ad.user_id = a.user_id and ad.day = a.made + 1)) d1,
-					count(*) filter (where exists (select 1 from public.activity_day ad where ad.user_id = a.user_id and ad.day = a.made + 7)) d7
+					count(*) filter (where exists (select 1 from pd where pd.user_id = a.user_id and pd.day = a.made + 1)) d1,
+					count(*) filter (where exists (select 1 from pd where pd.user_id = a.user_id and pd.day = a.made + 7)) d7
 				from acc a
 				where not a.excluded and a.played
-					and a.made >= coalesce((select min(day) from public.activity_day), today) and a.made > today - n
+					and a.made >= coalesce((select min((at at time zone 'Asia/Seoul')::date) from public.play_log), today) and a.made > today - n
 				group by 1) r)
 	) into res;
 	return res;
