@@ -32,7 +32,7 @@ func _ready() -> void:
 		set_process(false)
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	print("[CrazyGames] on")
+	print("[CrazyGames] on  user dir=", OS.get_user_data_dir())
 
 
 ## 판 시작·끝을 씬마다 따로 부르지 않고 여기서 본다(0.25초마다): 지금 씬의 `board` 가 판을 돌리는 중이고

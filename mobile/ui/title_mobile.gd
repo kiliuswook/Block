@@ -2199,6 +2199,10 @@ func _build_first_nick() -> void:
 	ok.text = tr("FIRST_NICK_OK")
 	ok.size = Vector2(300.0, 80.0)
 	ok.position = Vector2(body.size.x / 2.0 + 12.0, 200.0)
+	# CrazyGames 판은 건너뛰기 없이 이름을 꼭 받는다 (2026-12-21 원더) — 확인 버튼 하나를 가운데로.
+	if CRAZY_GAMES.on():
+		skip.visible = false
+		ok.position.x = body.size.x / 2.0 - ok.size.x / 2.0
 	UiKit.btn_primary(ok, 34)
 	ok.pressed.connect(_confirm_first_nick)
 	body.add_child(ok)

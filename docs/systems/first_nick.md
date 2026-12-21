@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-07 |
+| 최종 수정일 | 2026-12-21 (CrazyGames 판은 건너뛰기 없음) |
 | 게임 버전 | 0.1.0 |
 | 적용 | 모바일 앱 타이틀(`mobile/ui/title_mobile.gd`) — 세로 로비와 PC용 Google Play Games 가로 로비. 스팀·PC 웹(`core/scripts/title.gd`)은 그대로 |
 | 코드 | `title_mobile.gd` 끝 "첫 닉네임" 구획(`_set_splash` · `_need_first_nick` · `_build_first_nick` · `_open_first_nick` · `_confirm_first_nick` · `_skip_first_nick`) |
@@ -10,6 +10,8 @@
 
 2026-12-06 원더 요청: 랭킹에 자동 이름 `냥이-1234` 가 줄줄이 보인다 — 게임을 처음 시작한 유저는 닉네임부터 입력하게.
 2026-12-07 원더 요청: 닉네임 입력을 넘기면 기본 랜덤 이름을 쓰게 — `건너뛰기` 버튼을 더했다.
+
+2026-12-21 원더 요청: **CrazyGames 판은 `건너뛰기`를 숨기고 `시작하기` 하나만 가운데에 둔다** — 2자 이상 이름을 넣어야 로비로 간다(`title_mobile.gd._build_first_nick()`, `CRAZY_GAMES.on()`). 출석 등 다른 창은 이름을 정한 뒤에 뜬다. 앱·m/ 웹은 그대로 건너뛰기가 있다.
 
 ## 1. 언제 뜨나
 
