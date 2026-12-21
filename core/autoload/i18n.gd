@@ -75,13 +75,35 @@ func is_supported(code: String) -> bool:
 
 ## Best supported locale for the player's system, e.g. "zh" -> "zh_CN".
 ## Falls back to English for the 180-odd languages we do not ship.
+## CrazyGames 판은 SDK 시스템 정보의 locale 이 있으면 그것이 먼저다(없거나 SDK 가 꺼지면 브라우저 언어) —
+## docs/systems/crazygames.md 2절. SDK 가 아직 init 전이면 브라우저 언어로 정하고 나중에 바꾸지 않는다(첫 화면 깜빡임 없음).
 func detect() -> String:
-	var full := TranslationServer.standardize_locale(OS.get_locale())
+	var raw := OS.get_locale()
+	var cg := preload("res://platform/crazy_games.gd")
+	if cg.on():
+		var sdk: String = cg.sdk_locale()
+		if sdk != "":
+			raw = sdk
+	return match_locale(raw)
+
+
+## 시스템 언어 문자열 → 지원 언어 코드. 중국어는 번체를 쓰는 곳(TW·HK·MO, Hant 표기)을 번체로,
+## 그 밖(CN·SG·Hans 표기·지역 없음)은 간체로 (2026-12-21). 회귀 res://tests/test_locale_match.tscn
+func match_locale(raw: String) -> String:
+	var full := TranslationServer.standardize_locale(raw.replace("-", "_"))
 	for l: Dictionary in LOCALES:
 		if l.code == full:
 			return str(l.code)
+	var parts := full.split("_")
+	var lang := parts[0].to_lower()
+	if lang == "zh":
+		if "Hans" in parts:  # 간체 표기가 있으면 지역과 상관없이 간체
+			return "zh_CN"
+		for p: String in parts.slice(1):
+			if p in ["Hant", "TW", "HK", "MO"]:
+				return "zh_TW"
+		return "zh_CN"
 	# No exact match: fall back to the language part ("pt_PT" -> "pt_BR").
-	var lang := full.split("_")[0]
 	for l: Dictionary in LOCALES:
 		if str(l.code).split("_")[0] == lang:
 			return str(l.code)

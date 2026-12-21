@@ -44,6 +44,18 @@ static func desktop() -> bool:
 	return _desk == 1
 
 
+## SDK 시스템 정보의 locale (예 "de-DE") — head include 가 init 뒤 `window.cgLocale` 에 담아 둔다.
+## 실제 CrazyGames 사이트(environment "crazygames")에서만 담는다: 로컬("local")은 늘 가짜 "en-US" 를 준다.
+## init 전이거나 SDK 가 꺼지면 "" (I18n.detect 가 브라우저 언어로 떨어진다).
+static func sdk_locale() -> String:
+	if not on() or not OS.has_feature("web"):
+		return ""
+	var v: Variant = JavaScriptBridge.eval("String(window.cgLocale||'')", true)
+	var loc := str(v) if v != null else ""
+	print("[CrazyGames] sdk locale=", loc, " browser=", OS.get_locale())
+	return loc
+
+
 var _playing := false
 var _loaded := false
 

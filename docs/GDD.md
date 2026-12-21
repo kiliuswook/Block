@@ -437,7 +437,7 @@ UI: `core/scripts/title.gd` `_build_gacha*`. 값: `game_state.gd` `gacha_price()
 | **번역 열** | 13개 언어 전부 채움(2026-12-15): en, ko, zh_CN, zh_TW, ja, ru, es_MX, pt_BR, fr, it, de, tr, pl + `en_XA`(레이아웃 점검용 의사 로케일, 디버그 빌드에서만 선택 가능) |
 | 언어 선택 목록 | `I18n.LOCALES` 13개: en, ko, zh_CN, ja, ru, es_MX, de, fr, pt_BR, tr, pl, it, zh_TW |
 | 등록 | `project.godot` `locale/translations` 에 3파일 × 14로케일 = 42개 `.translation` (여기 빠지면 그 언어는 안 나온다) |
-| 기본 | 시스템 언어 자동 감지, 없으면 영어 (`core/autoload/i18n.gd`) |
+| 기본 | 시스템 언어 자동 감지(정확히 → 같은 언어 → 영어, 중국어는 TW·HK·MO·Hant = 번체), 없으면 영어 (`core/autoload/i18n.gd` `match_locale()`, 회귀 `tests/test_locale_match.tscn`). CrazyGames 판은 SDK locale 먼저 — [crazygames.md](systems/crazygames.md) 2절 |
 | 폰트 | Paperlogy 5굵기 + Noto Sans KR 폴백 + 시스템 글꼴 (`shared/assets/fonts/`). 폰은 시스템 글꼴이 한자·가나·키릴·ğ·ł 을 채운다. **웹 빌드는 시스템 글꼴 폴백이 약해 중·일 글자가 빠질 수 있다**(웹은 점검용이라 보류) |
 | 긴 번역 | 세로 화면은 버튼·한 줄 칸 글자가 칸보다 길면 0.6배까지 자동으로 줄이고(`core/scripts/text_fit.gd`), 헤더·보상·순위 버튼은 글자 길이만큼 넓어진다. 점검은 `mobile_shots -- --loc=<언어> --audit` 의 `글자 넘침` 0건 (2026-12-18, [art/ui_spacing.md](art/ui_spacing.md) 6절) |
 

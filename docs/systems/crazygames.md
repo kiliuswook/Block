@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-21 10차 (PC 는 터치 버튼 숨김·키 안내, 2절) · 2026-12-21 9차 (첫 닉네임 필수·저장 위치 분리, 2절) · 2026-12-21 8차 (시험 주소 github.io/Block/cg/, 12절) · 2026-12-21 7차 (3D·안 쓰는 모듈을 뺀 웹 엔진 직접 빌드 → 17.42 MB, 11절) · 2026-12-21 6차 (영문 제목·소개·태그에 Tetris·Bricks 검색어 — 원더, 7.1·7.4절) · 2026-12-21 5차 (일본어·간체 네모 글자를 Noto Sans SC 로 메움, 19.98 MB — 4·9.1절) · 2026-12-21 4차 (CrazyGames 계정·앱 동기화 검토 — 10절) · 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
+| 최종 수정일 | 2026-12-21 11차 (처음 언어 = SDK locale 먼저·홍콩 중국어 번체, 2절) · 2026-12-21 10차 (PC 는 터치 버튼 숨김·키 안내, 2절) · 2026-12-21 9차 (첫 닉네임 필수·저장 위치 분리, 2절) · 2026-12-21 8차 (시험 주소 github.io/Block/cg/, 12절) · 2026-12-21 7차 (3D·안 쓰는 모듈을 뺀 웹 엔진 직접 빌드 → 17.42 MB, 11절) · 2026-12-21 6차 (영문 제목·소개·태그에 Tetris·Bricks 검색어 — 원더, 7.1·7.4절) · 2026-12-21 5차 (일본어·간체 네모 글자를 Noto Sans SC 로 메움, 19.98 MB — 4·9.1절) · 2026-12-21 4차 (CrazyGames 계정·앱 동기화 검토 — 10절) · 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
 | 게임 버전 | 1.0.4 (모바일 앱과 같은 코드) |
 | 상태 | **빌드·로컬 확인까지**. CrazyGames 개발자 포털 업로드·제출은 아직 안 함 |
 
@@ -43,6 +43,7 @@ CrazyGames(https://www.crazygames.com) 에 **기본 출시(Basic launch)** 로 �
 
 | 무엇 | crazygames 판 | 바꾼 곳 |
 |---|---|---|
+| 처음 언어 | 설정에서 고른 언어가 늘 먼저. 고른 적이 없으면 **CrazyGames SDK 시스템 정보의 `locale`**(head include 가 init 뒤 `window.cgLocale` 에 담는다 — 실제 사이트 environment `crazygames` 일 때만, 로컬은 늘 가짜 `en-US` 라 안 쓴다) → 없거나 SDK 가 꺼졌거나 아직 init 전이면 브라우저 언어 → 13개 언어에 없으면 영어. 첫 화면 뒤에 언어를 바꾸지 않는다(깜빡임 없음). 언어 맞추기는 앱·`m/` 과 같은 `I18n.match_locale()` — 중국어는 TW·HK·MO·Hant 표기 = 번체, 그 밖 = 간체(2026-12-21, 회귀 `res://tests/test_locale_match.tscn`) | `core/autoload/i18n.gd` `detect()`·`match_locale()`, `platform/crazy_games.gd` `sdk_locale()` |
 | PC 터치 버튼 | **숨김** — 이동 패드·점프(·회전·내리기) 버튼과 설정·일시정지의 `버튼 위치·크기 수정` 줄을 감추고, 덱(바닥판)에 키 안내 한 줄(`PC_KEYS_HINT`: ← → 이동 · ↑/Space 점프 · C 장비 · P 일시정지). ⏸ 과 장비 스킬 버튼(쿨타임)은 남는다. 우물 배치는 그대로. 판정 `CrazyGames.desktop()`: SDK `user.systemInfo.device.type == "desktop"`(init 뒤, head include 의 `window.cgReady`), SDK 가 없거나 꺼지면 브라우저 터치 지원(`navigator.maxTouchPoints`·`ontouchstart`)이 없을 때. 데스크톱으로 봤어도 실제 손가락이 닿으면 버튼을 다시 깐다 (2026-12-21 원더) | `platform/crazy_games.gd` `desktop()`, `core/scripts/main.gd` `_layout_touch_pc()`·`_input()`, `settings_panel.gd` |
 | 첫 닉네임 | `건너뛰기` 없음 — 이름을 넣어야 로비로 (2026-12-21 원더) | `mobile/ui/title_mobile.gd._build_first_nick()`, `first_nick.md` |
 | 저장 위치 | `user://` = `/userfs/cattris_crazygames` — 같은 주소(github.io)의 m/ 저장과 섞이지 않는다. 실제 CrazyGames 사이트는 도메인이 달라 원래도 새 저장 (2026-12-21) | `project.godot` `config/use_custom_user_dir.crazygames`·`custom_user_dir_name.crazygames` |
@@ -185,7 +186,7 @@ English (조작 안내 칸):
 | 화면 방향 | 세로(Portrait) | PC 가로 창은 9:16 화면 + 좌우 검정 |
 | 기기 | 데스크톱(키보드·마우스), 모바일·태블릿(터치) | 모바일 웹은 첫 다운로드 약 20 MB (4절) |
 | 멀티플레이 | 있음 (실시간 4인, 빈자리 AI) | 운영 Supabase 서버 |
-| 언어 | 13개 (브라우저 언어 따라감) | 영어·한국어 확인함 |
+| 언어 | 13개 (SDK locale → 브라우저 언어 → 영어, 2절) | 일·독·중(HK·TW)·포·스·불·베트남(→영어) 확인함 |
 
 ## 8. 커버·미리보기 영상
 
