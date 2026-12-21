@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
+| 최종 수정일 | 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
 | 게임 버전 | 1.0.4 (모바일 앱과 같은 코드) |
 | 상태 | **빌드·로컬 확인까지**. CrazyGames 개발자 포털 업로드·제출은 아직 안 함 |
 
@@ -49,6 +49,7 @@ CrazyGames(https://www.crazygames.com) 에 **기본 출시(Basic launch)** 로 �
 | 행동력(판 수 제한) | **끔** — 판마다 행동력을 쓰지 않는다. ⚠ 제안값: 광고·결제 없이 행동력이 떨어지면 기다리는 것밖에 할 수 없어서. 7일 덤의 행동력 10 칸은 그대로 보인다 | `core/autoload/bm.gd` `plays_on()` |
 | 로그인 | 구글·애플 버튼 없음(웹은 원래 없음). Supabase 익명 계정·멀티 매칭·순위는 그대로 운영 서버를 쓴다 | 바꾸지 않음 |
 | 시작 화면 | 원더휠 CI 스플래시 영상·인트로 영상을 건너뛰고 바로 로비 | `core/scripts/wonderwheel_boot.gd`, `mobile/ui/title_mobile.gd` `_video_on()` |
+| 판 중 Esc · R 키 | Esc = 일시정지(앱의 "타이틀로 나가기" 대신), R(다시 시작)은 무시 — 7.3절 | `core/scripts/main.gd` `_unhandled_input()` |
 | 쿠폰 입력 | 숨김 | `core/scripts/coupon_popup.gd` `shown()` |
 | 업데이트 알림·스토어 링크 | 없음 (웹은 원래 없음) | 바꾸지 않음 |
 | 휴대폰 알림(푸시) | 없음 (안드로이드·iOS 만) | 바꾸지 않음 |
@@ -64,25 +65,26 @@ CrazyGames(https://www.crazygames.com) 에 **기본 출시(Basic launch)** 로 �
 
 ## 4. 용량 (2026-12-21 측정)
 
-CrazyGames 는 **처음 내려받는 크기(첫 gameplayStart 까지)** 를 본다: 50 MB 이하 필수, 20 MB 이하면 모바일 홈에도 노출. gzip 은 서버가 전송할 때의 크기다.
+CrazyGames 는 **처음 내려받는 크기(첫 gameplayStart 까지)** 를 본다: 50 MB 이하 필수, 20 MB 이하면 모바일 홈에도 노출. gzip 은 서버가 전송할 때의 크기다(아래는 gzip -9).
 
-| 빌드 | `index.pck` | `index.pck` gzip | `index.wasm` gzip | 합(gzip) |
+| 빌드 | `index.pck` | `index.pck` gzip | `index.wasm` gzip | pck+wasm (gzip) |
 |---|---|---|---|---|
 | 기존 `m/` (WebMobile, 12-20) | 62,985,820 | 58,959,672 | 약 9.4 MB | 약 68.4 MB |
 | WebMobile + `store/*` 제외 (12-21) | 37,554,848 | 33,610,778 | 9,436,629 | 약 43.0 MB |
-| **CrazyGames** | **25,160,592** | **21,621,083** | **9,436,629** | **약 31.1 MB** (파일 9개 합 31,149,289) |
+| CrazyGames 1차 (12-21) | 25,160,592 | 21,621,083 | 9,436,629 | 약 31.1 MB |
+| **CrazyGames 2차 — 9절 줄이기 (12-21)** | **14,017,340** | **10,582,693** | **9,382,282** | **19,964,975 (약 19.96 MB)** |
 
-- 50 MB 기준은 넘지 않는다. 20 MB 목표는 못 맞췄다(엔진 wasm 만 9.4 MB).
-- CrazyGames pck 안 큰 몫: UI 그림 약 4.9 MB · 글꼴 5.4 MB(NotoSansKR 4.0, Paperlogy 5벌 × 0.29) · ICU 데이터 `icudt_godot.dat` 4.8 MB · 냥이 그림 3.5 MB · 배경음악 2.7 MB · 효과음 0.3 MB · 스크립트·번역 약 1.7 MB.
+- 2차로 20 MB 목표를 맞췄다(여유 약 35 KB — 그림·글꼴을 더하면 넘을 수 있으니 내보낸 뒤 다시 잰다). html·js 등 나머지 파일 7개는 gzip 약 0.09 MB.
+- 2차 pck 안 큰 몫(gzip): 그림 4.4 MB · Paperlogy 5벌 1.4 MB · 배경음악 1.25 MB · NotoSansKR 서브셋 1.2 MB · ICU 0.55 MB · 효과음 0.3 MB · 스크립트·번역 약 1.8 MB.
 
-### 4.1 더 줄이는 방법 (이번에 하지 않음 — 원더 결정)
+### 4.1 더 줄이는 방법 (하지 않은 것)
 
-| 방법 | 예상 절감(압축 전) | 손해 |
+| 방법 | 예상 절감 | 하지 않은 이유 |
 |---|---|---|
-| NotoSansKR 를 쓰는 글자만 남기기(서브셋) | 3~3.5 MB | 운영 우편·닉네임에 새 한자·기호가 오면 빈 칸 |
-| ICU 데이터(`icudt_godot.dat`) 빼기 | 4.8 MB | 태국어 등 줄바꿈 규칙이 단순해진다 |
-| 배경음악 다시 인코딩(비트레이트 낮춤) | 1~1.5 MB | 음질 |
-| 3D 등 안 쓰는 엔진 기능을 뺀 엔진 직접 빌드 | wasm 30~40% | 빌드 준비 시간이 큼 |
+| ICU 데이터 통째로 빼기 | 0.55 MB 더 | 번역에 일본어·중국어가 있으면 엔진이 늘 넣는다(설정으로 못 끈다). 사전만 뺀 판을 쓴다(9절) |
+| 3D 등 안 쓰는 엔진 기능을 뺀 엔진 직접 빌드 | wasm 9.4 MB 의 30~40% (약 3 MB) | 이 PC 에 Emscripten·SCons 가 없어 준비 시간이 크다 |
+| Paperlogy 5벌 줄이기 | 최대 1.1 MB | 한글 완성형 전체를 남겨야 해 서브셋 효과가 없고, 굵기를 합치면 화면이 바뀐다 |
+| 상용 한자(9.1절)를 빼고 번역 글자만 남기기 | 약 1 MB | 일본어·중국어 닉네임에 쓰는 한자가 깨진다 |
 
 ## 5. 확인한 것 (2026-12-21, 로컬 `python -m http.server`)
 
@@ -111,3 +113,141 @@ CrazyGames 는 **처음 내려받는 크기(첫 gameplayStart 까지)** 를 본�
 - 기존 `m/` 웹은 가로 데스크톱 창에서 화면이 가로로 늘어나 그려진다(이번에 CrazyGames 판만 9:16 캔버스로 고침).
 - 터치로 로비 → 싱글 시작을 누를 때 엔진 오류 한 줄(`!is_inside_tree()` at `can_process`)이 콘솔에 찍힌다. 동작에는 문제없음, 원인 미확인.
 - 나중에 광고(CrazyGames 광고 모듈)·CrazyGames 계정 연동을 넣으려면 `crazy_games.gd` 에 모듈을 더한다(이번 기본 출시는 쓰지 않음).
+
+## 7. 제출용 글 초안 (원더 검토용 — 영문이 올릴 글, 한국어는 뜻)
+
+### 7.1 제목·설명
+
+| 항목 | English (올릴 글) | 한국어 (뜻) |
+|---|---|---|
+| 제목 | **Cat-Tris** | 캣트리스 |
+| 한 줄 소개 | Climb falling blocks with cube cats and stay above the rising lava. | 큐브 냥이로 떨어지는 블록을 밟고 올라가 차오르는 용암을 피한다. |
+
+설명 (English):
+
+> Cat-Tris is a block-jumping survival game. Blocks keep falling from above and lava rises from below. Move your cube cat, jump onto the blocks as they stack up and keep climbing. If a block lands on you or you touch the lava, your run ends.
+>
+> **Solo Endless** – Climb alone as high as you can. The higher you go, the faster the lava rises. Your best floor goes on the season ranking.
+>
+> **Cat Survival** – Four cats share one pit in a real-time match. Empty seats are filled by AI cats, so a match starts right away. The last cat standing wins and earns trophies.
+>
+> Wall cling, wall jump and double jump help you escape tight spots. Watch out for bombs, spike blocks and lightning. Equip gear such as the Claw Beam or Spring Pad to break blocks in your way.
+>
+> Collect cats from capsule draws with the gold you earn, and upgrade them as you gather copies.
+
+설명 (한국어 뜻):
+
+> 캣트리스는 블록을 밟고 버티는 서바이벌 게임이다. 위에서는 블록이 계속 떨어지고 아래에서는 용암이 차오른다. 큐브 냥이를 움직여 쌓이는 블록 위로 뛰어 계속 올라간다. 블록에 깔리거나 용암에 닿으면 판이 끝난다.
+>
+> **싱글 무한** – 혼자서 최대한 높이 오른다. 높이 오를수록 용암이 빨라진다. 최고 층수는 시즌 순위에 오른다.
+>
+> **냥이 서바이벌** – 냥이 넷이 한 우물에서 실시간으로 겨룬다. 빈자리는 AI 냥이가 채워 바로 시작한다. 마지막까지 남은 냥이가 이기고 트로피를 받는다.
+>
+> 벽 붙기·벽 점프·이단 점프로 위기를 빠져나간다. 폭탄·가시 블록·번개를 조심하라. 발톱 빔·스프링 발판 같은 장비로 길을 막는 블록을 부순다.
+>
+> 번 골드로 캡슐 뽑기를 해 냥이를 모으고, 같은 냥이를 모아 업그레이드한다.
+
+- 과장 문구·"Play now" 류·다른 게임 이름(테트리스 등)은 넣지 않았다. 앱 설명(`store/play/en-US.json`)에 있던 결제·VIP·광고·행동력·로그인·쿠폰 이야기는 CrazyGames 판에 없어 뺐다.
+
+### 7.2 조작법 (코드에서 확인 — `project.godot` 입력 맵, 모바일 규칙 판)
+
+| 동작 | 키보드 | 터치 |
+|---|---|---|
+| 좌우 이동 | ← → | 왼쪽 아래 ◀ ▶ 패드 |
+| 점프 (공중에서 한 번 더 = 이단 점프, 벽에서 = 벽 점프) | ↑ 또는 Space | 오른쪽 아래 점프 버튼 |
+| 장비 스킬 (장비를 낀 경우) | C | 장비 버튼 |
+| 일시정지 | P 또는 Esc | 왼쪽 위 ⏸ |
+
+- 블록은 스스로 떨어진다(회전·내리기 없음 — [no_spin](../../CLAUDE.md) 규칙). ↓·Shift·X·Z 는 이 판에서 아무 일도 하지 않으니 안내에 넣지 않는다.
+- 마우스로도 화면의 터치 버튼을 누를 수 있다.
+
+English (조작 안내 칸):
+
+> ← → : Move · ↑ / Space : Jump (press again in the air to double jump, or next to a wall to wall jump) · C : Gear skill · P / Esc : Pause. On touch screens, use the on-screen buttons.
+
+### 7.3 Esc · R 키 (2026-12-21)
+
+앱에서 물려받은 PC 키 중 Esc(`to_title`)는 판을 바로 버리고 로비로, R(`restart`)은 판을 바로 다시 시작했다. CrazyGames 는 키보드로 노는 PC 웹이고 Esc 는 전체 화면을 나갈 때도 누르는 키라, crazygames 판에서는 **Esc = 판 중이면 일시정지**(⏸ 와 같은 길 — 멀티는 판을 멈추지 않고 메뉴만 연다), **R = 무시**로 바꿨다. 판 밖(결과창 등)의 Esc 도 아무 일도 하지 않는다. 앱·`m/` 은 그대로다.
+
+### 7.4 분류·태그·방향·기기 (제안)
+
+| 항목 | 제안 | 비고 |
+|---|---|---|
+| 분류 | Casual (다른 안: Action) | |
+| 태그 | Cat, Blocks, Survival, Jumping, Multiplayer, Platformer, Cute, 2D | CrazyGames 태그 목록에서 가까운 것을 고른다 |
+| 화면 방향 | 세로(Portrait) | PC 가로 창은 9:16 화면 + 좌우 검정 |
+| 기기 | 데스크톱(키보드·마우스), 모바일·태블릿(터치) | 모바일 웹은 첫 다운로드 약 31 MB |
+| 멀티플레이 | 있음 (실시간 4인, 빈자리 AI) | 운영 Supabase 서버 |
+| 언어 | 13개 (브라우저 언어 따라감) | 영어·한국어 확인함 |
+
+## 8. 커버·미리보기 영상
+
+### 8.1 커버 초안 3장 (2026-12-21)
+
+| 파일 | 크기 |
+|---|---|
+| `store/crazygames/cover_1920x1080.png` | 가로 1920×1080 |
+| `store/crazygames/cover_800x1200.png` | 세로 800×1200 |
+| `store/crazygames/cover_800x800.png` | 정사각 800×800 |
+
+- 만드는 법: `python tools/make_crazygames_covers.py` (dev 폴더에서). 게임에 든 그림만 조합한다 — 로비 배경 `bg_lobby.jpg`, 타이틀 로고 조각(한글 '캣트리스' 줄은 뺌 — 글자는 'CAT TRIS' 제목뿐), 서바이벌 그림 `coop_hero.png`(냥이 넷 + 블록). 외부 파일·유료 생성 도구는 쓰지 않았다.
+- 테두리·스토어 로고·앱 아이콘·홍보 문구 없음. 그림은 원본보다 키우지 않았다(가로 배경은 1배로 두고 좌우를 뒤집어 이었다).
+- 폴더에 `.gdignore` 를 둬 Godot 가 가져오지 않는다 → 어떤 빌드에도 들어가지 않는다(`store/*` 도 모바일·CrazyGames 프리셋에서 빠져 있다).
+- 눈으로 본 상태: 잘린 곳 없음. 가로판은 오른쪽 위가 조금 비어 있고, 배경을 좌우로 뒤집어 이어 도시 블록이 대칭으로 보인다. 세로판은 로고와 냥이 사이가 조금 비어 있다. 판 위(용암·떨어지는 블록) 장면은 없어 "무슨 게임인지"는 그림만으로 약하다.
+
+### 8.2 미리보기 영상 녹화 계획 (아직 만들지 않음)
+
+CrazyGames 요건: 15~20초, 1080p 가로 16:9 와 세로 2:3 두 벌, 소리 없음, **첫 장면이 커버**, 로고 전환·검은 띠·홍보 문구 없음.
+
+| 시간 | 장면 | 녹화 방법 |
+|---|---|---|
+| 0~1.5초 | 커버 그림 그대로 (가로판은 `cover_1920x1080`, 세로판은 `cover_800x1200` 을 1080×1620 으로) | 정지 그림, 컷으로 넘어간다(페이드·로고 애니메이션 없음) |
+| 1.5~8초 | 싱글 무한: 냥이가 떨어지는 블록을 밟고 벽 점프·이단 점프로 올라가고 용암이 따라옴, 층수 마일스톤 | 게임 화면만 녹화 |
+| 8~14초 | 냥이 서바이벌 4인: 블록·폭탄·장비 스킬(발톱 빔 등), 한 냥이가 깔려 탈락 | 같은 방식 |
+| 14~18초 | 결과창(1등·트로피) → 캡슐 뽑기에서 냥이 등장 | 같은 방식 |
+
+- **검은 띠 없이 찍기**: 게임은 9:16 세로라, CrazyGames 웹 빌드(9:16 캔버스 + 좌우 검정)를 그대로 녹화하면 띠가 생긴다. 대신 데스크톱 실행 `-- --mobile --crazygames --mobile-size=1080x1620`(2:3 창)으로 세로판을 찍는다(세로 화면은 `expand` 라 2:3 에서도 띠가 없다 — `docs/systems/mobile_layout.md`). 가로 16:9 판은 게임이 가로 화면을 갖고 있지 않으므로 **세로 영상을 두 조각 이상 나란히 놓거나, 로비 배경(`bg_lobby.jpg` 를 커버처럼 좌우로 이어 붙인 것) 위에 세로 화면을 가운데 놓는 합성**으로 만든다(검은 띠 대신 게임 배경).
+- 녹화 도구: Godot `--write-movie <파일>.avi --fixed-fps 60` (소리를 빼고 내보낸다) 또는 Playwright 녹화. 장면은 자동 봇이 노는 판이 깔끔하다(서바이벌 AI, `tests/` 시험 장면은 운영 서버에 기록이 남지 않는다 — DevRun).
+- 끝으로 ffmpeg 로 자르고 붙여 소리 트랙을 빼고(`-an`) 1920×1080·1080×1620 H.264 로 내보낸다.
+- 화면 안 UI 글자(층수·버튼 이름)는 게임 화면이라 괜찮지만, 영상 위에 덧붙이는 자막·문구는 넣지 않는다.
+
+### 8.3 원더가 정할 것
+
+- 제목을 `Cat-Tris` 로 할지(앱 제목은 `Cat-Tris: Block Jump Survival`)
+- 분류 Casual / Action
+- 커버에 판 장면(용암·블록)을 넣을지 — 넣으려면 게임 캡처를 그림처럼 다듬거나 새 그림이 필요하다
+- 미리보기 영상 가로판을 합성으로 만드는 방식(8.2절)
+
+## 9. 용량 줄이기 — CrazyGames 판만 (2026-12-21, 원더 "20MB까지 더 줄여줘")
+
+앱·`m/` 빌드의 원본 파일과 그림은 그대로 두고, **CrazyGames 프리셋으로 내보낼 때만** 에디터 내보내기 플러그인 `addons/crazygames_export/`(project.godot 의 editor_plugins 에 켜 둠)가 파일을 바꿔 넣는다. 피처 태그 `crazygames` 가 없는 프리셋에서는 아무것도 하지 않는다. 재료는 `tools/crazygames/`(`.gdignore` — 게임에 직접 들어가지 않는다).
+
+| 항목 | 바꾼 것 | 줄어든 양 (gzip) |
+|---|---|---|
+| 그림 | 모든 2D 그림(`CompressedTexture2D`)을 손실 WebP 품질 0.7 의 `PortableCompressedTexture2D` 로 (`QUALITY`) | 약 8.4 → 4.4 MB (−4.0) |
+| 글꼴 | `NotoSansKR-Regular.otf` 자리에 서브셋 `fonts/kr.otf` + 폴백 `latin.ttf`·`tc.ttf`·`sc.ttf` (9.1절) | 약 4.0 → 1.3 MB (−2.7) |
+| ICU 데이터 | 엔진의 `icudt_godot.dat`(4.8 MB) 대신 단어 사전 5개를 뺀 `icudt_godot.dat`(1.8 MB, `make_icu.py`) | 약 2.8 → 0.55 MB (−2.3) |
+| 배경음악 | `game.ogg`·`title.ogg` 를 Vorbis 품질 0(약 64 kbps, 스테레오 44.1 kHz)으로 다시 압축 → `audio/*.ogg` | 약 2.6 → 1.25 MB (−1.35) |
+| 합 | | pck gzip 21.6 → 10.6 MB, pck+wasm 31.1 → 19.96 MB |
+
+- ICU: 엔진은 프로젝트 루트에 `res://icudt_godot.dat` 가 있으면 그것을 넣는다. 플러그인이 내보내기 시작 때 그 자리에 복사하고 끝날 때 지운다(중간에 멈춰 남아도 다음 내보내기 시작 때 지운다 — 다른 빌드에 들어가지 않게, `.gitignore`). 뺀 사전(cjdict·thai·lao·khmer·burmese)은 태국·라오·크메르·미얀마 문자 줄바꿈과 중·일 '구 단위' 줄바꿈에만 쓰인다 — 이 게임 13개 언어의 줄바꿈 규칙(.brk)은 그대로 들어 있다. 같은 엔진(4.6.3, ICU 78)에서 뽑은 데이터라 버전이 맞는다. 엔진을 올리면 `make_icu.py` 로 다시 만든다.
+- 그림 품질: 로비·상점·뽑기·캐릭터·인게임을 1:1·확대로 1차 빌드와 나란히 봤을 때 차이가 눈에 띄지 않았다(`.tmp_crazygames/cg2_*.png`).
+- 배경음악: 귀로는 듣지 못했다(이 PC 시험은 소리 없이 돈다). 원더가 들어 보고 거슬리면 `tools/crazygames/audio/` 를 품질 1(약 80 kbps, +0.3 MB)로 바꾼다 — 그러면 20 MB 를 넘으므로 그림 품질을 0.65 로 낮춰 맞춘다.
+- 다시 만들기: `python tools/crazygames/make_fonts.py`(글꼴) · `python tools/crazygames/make_icu.py <엔진이 넣은 icudt_godot.dat> tools/crazygames/icudt_godot.dat` · 배경음악은 `ffmpeg -i shared/assets/audio/bgm/<이름>.ogg -c:a libvorbis -q:a 0 tools/crazygames/audio/<이름>.ogg`.
+
+### 9.1 글꼴 서브셋
+
+| 파일 | 내용 | 출처 (모두 SIL OFL 1.1, `tools/crazygames/fonts/OFL.txt`) |
+|---|---|---|
+| `kr.otf` (1.45 MB) | NotoSansKR 에서 Paperlogy 가 덮는 한글 완성형을 뺀 나머지 중: 13개 언어 번역 글자 + 라틴·키릴·그리스·기호·전각 + 가나 + 상용 한자(GB2312 1급 · JIS 1수준 · Big5 상용자 중 이 글꼴에 있는 것) — 6,640자 | 원래 글꼴 |
+| `latin.ttf` | 라틴 확장 28자(ą ę ł ś ż ğ ı ş İ 등 — 폴란드어·터키어) | Noto Sans (냠냠미로 `flutter/fonts/NotoSansVi-VF.ttf`, 굵기 400) |
+| `tc.ttf` | 번역에 쓰였는데 위에 없는 번체 114자 | Noto Sans TC (냠냠미로 `.art/fonts_original/noto_dl`) |
+| `sc.ttf` | 그래도 없는 간체 170자 | Noto Sans SC 서브셋 (냠냠미로 `flutter/fonts/NotoSansSC-sub.ttf`) |
+
+- 한글 닉네임은 Paperlogy(완성형 11,172자 전부)가 그린다. 웹은 시스템 글꼴을 쓰지 못하므로(SystemFont 폴백이 웹에서 안 돈다) 넣은 글꼴에 없는 글자는 네모로 나온다.
+- **아직 네모로 나오는 글자 (앱 `m/` 웹도 같다, 기존 문제)**: 일본어 신자체 약 25자(対 価 変 様 読 録 등 — 일본어 번역 135줄에 나옴)와 간체 약 30자(显 历 敌 资 账 등 — 중국어 간체 번역 124줄에 나옴). PC 에 이 글자가 든 고딕 글꼴이 없다. Noto Sans JP·SC(OFL, 구글 폰트)를 받아 서브셋을 더하면 메워진다(서브셋 몫 약 0.05 MB) — 원더 결정 대기. 안드로이드·iOS 앱은 시스템 글꼴로 메워져 문제없다.
+- 닉네임 입력: 영문 입력은 브라우저에서 확인했다. 한·중·일 글자 입력은 자동 시험 브라우저에 입력기가 없어 직접 확인하지 못했다(글꼴에 글자가 있는지는 위 표로 확인).
+
+### 9.2 영상 파일 (2026-12-21 확인)
+
+CrazyGames `index.pck` 목록(1,987개)에 영상 파일(ogv·webm·mp4 등)과 Theora 스트림이 하나도 없다. 원더휠 스플래시(`addons/wonderwheel_splash/*`)·인트로 영상·장비 영상도 없다. 이름에 영상이 들어간 것은 코드뿐이다: `intro_video.gdc`·`video_cover.gdc`(영상이 없으면 건너뛰는 코드)·`gear_clip.gdc` + `wpn_clips.res`(장비 장면을 코드로 그리는 리플레이 기록 40 KB — 영상 아님).

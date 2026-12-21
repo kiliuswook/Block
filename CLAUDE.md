@@ -188,7 +188,7 @@ Godot 4.6 (2D) 게임 프로젝트. 구덩이에 빠진 큐브 고양이가 테�
 - `Web` — GitHub Pages용, `steam/*`·`mobile/*` 제외 (no-op Platform)
 - `Steam` — Windows Desktop, 커스텀 피처 태그 `steam`, `mobile/*` 제외, 출력 `build/steam/`
 - `Mobile` — Android, 커스텀 피처 태그 `mobile`, `steam/*` 제외, 출력 `build/mobile/` (빌드하려면 Android SDK/익스포트 템플릿 설정 필요)
-- `CrazyGames` — CrazyGames 웹(기본 출시), 피처 태그 `mobile,crazygames`, 출력 `build/crazygames/`. 광고·결제·행동력·쿠폰·영상이 빠지고 SDK v3 를 head include 로 읽는다 — `docs/systems/crazygames.md`. 갈림은 `platform/crazy_games.gd` 의 `on()` 한 곳
+- `CrazyGames` — CrazyGames 웹(기본 출시), 피처 태그 `mobile,crazygames`, 출력 `build/crazygames/`. 광고·결제·행동력·쿠폰·영상이 빠지고 SDK v3 를 head include 로 읽는다 — `docs/systems/crazygames.md`. 갈림은 `platform/crazy_games.gd` 의 `on()` 한 곳. 내보낼 때 에디터 플러그인 `addons/crazygames_export/` 가 그림(손실 WebP)·글꼴 서브셋·ICU·배경음악을 이 프리셋만 바꿔 넣어 20 MB 아래로 맞춘다(9절)
 
 ## 게임 코어
 

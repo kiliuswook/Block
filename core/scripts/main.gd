@@ -1816,6 +1816,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("restart"):
 			replay_driver.restart()
 		return
+	# CrazyGames(PC 웹, 키보드): Esc(전체 화면 나가기에도 쓰는 키)·R 한 번에 판이 끝나거나 다시 시작되면 안 된다 —
+	# Esc 는 판 중이면 일시정지(⏸ 와 같은 길, 대전은 그쪽 _unhandled_input 이 받는다), R 은 무시 (docs/systems/crazygames.md 7.3절)
+	if preload("res://platform/crazy_games.gd").on() and (event.is_action_pressed("to_title") or event.is_action_pressed("restart")):
+		get_viewport().set_input_as_handled()
+		if event.is_action_pressed("to_title") and board.playing and not board.is_paused:
+			var p := InputEventAction.new()
+			p.action = "pause"
+			p.pressed = true
+			Input.parse_input_event(p)
+			var up := InputEventAction.new()
+			up.action = "pause"
+			Input.parse_input_event(up)
+		return
 	if event.is_action_pressed("to_title"):
 		_to_title()
 	elif event.is_action_pressed("restart"):

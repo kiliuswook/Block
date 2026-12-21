@@ -29,3 +29,6 @@ __pycache__/
 # Firebase 설정 파일 — 저장소가 공개라 넣지 않는다(docs/systems/push.md 5절). 빌드 PC·Codemagic 에 따로 둔다
 /google-services.json
 /GoogleService-Info.plist
+
+# CrazyGames 내보내기 중에만 잠깐 생기는 ICU 데이터 (addons/crazygames_export, docs/systems/crazygames.md 9절)
+/icudt_godot.dat
