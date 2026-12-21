@@ -2009,7 +2009,9 @@ func save_game() -> void:
 	notify_wallet()  # 값을 직접 고치고 저장만 부르는 경로도 HUD가 따라오게
 	if not save_enabled:
 		return
-	write_save_text(save_path(), JSON.stringify(save_dict()))
+	var text := JSON.stringify(save_dict())
+	write_save_text(save_path(), text)
+	CrazyGames.push_item(CrazyGames.DM_SAVE, text)  # CrazyGames 판 진행 저장(Data Module) — 그 밖엔 아무 일도 안 한다
 	# 클라우드 백업은 몇 초 뒤 한 번만 올라간다 (Cloud가 디바운스한다).
 	Cloud.mark_dirty()
 

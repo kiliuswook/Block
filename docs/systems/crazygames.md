@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-21 12차 (게임 이름 부제·사이트 음소거, 2절) · 2026-12-21 11차 (처음 언어 = SDK locale 먼저·홍콩 중국어 번체, 2절) · 2026-12-21 10차 (PC 는 터치 버튼 숨김·키 안내, 2절) · 2026-12-21 9차 (첫 닉네임 필수·저장 위치 분리, 2절) · 2026-12-21 8차 (시험 주소 github.io/Block/cg/, 12절) · 2026-12-21 7차 (3D·안 쓰는 모듈을 뺀 웹 엔진 직접 빌드 → 17.42 MB, 11절) · 2026-12-21 6차 (영문 제목·소개·태그에 Tetris·Bricks 검색어 — 원더, 7.1·7.4절) · 2026-12-21 5차 (일본어·간체 네모 글자를 Noto Sans SC 로 메움, 19.98 MB — 4·9.1절) · 2026-12-21 4차 (CrazyGames 계정·앱 동기화 검토 — 10절) · 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
+| 최종 수정일 | 2026-12-21 13차 (진행 저장을 SDK Data Module 로, 13절) · 2026-12-21 12차 (게임 이름 부제·사이트 음소거, 2절) · 2026-12-21 11차 (처음 언어 = SDK locale 먼저·홍콩 중국어 번체, 2절) · 2026-12-21 10차 (PC 는 터치 버튼 숨김·키 안내, 2절) · 2026-12-21 9차 (첫 닉네임 필수·저장 위치 분리, 2절) · 2026-12-21 8차 (시험 주소 github.io/Block/cg/, 12절) · 2026-12-21 7차 (3D·안 쓰는 모듈을 뺀 웹 엔진 직접 빌드 → 17.42 MB, 11절) · 2026-12-21 6차 (영문 제목·소개·태그에 Tetris·Bricks 검색어 — 원더, 7.1·7.4절) · 2026-12-21 5차 (일본어·간체 네모 글자를 Noto Sans SC 로 메움, 19.98 MB — 4·9.1절) · 2026-12-21 4차 (CrazyGames 계정·앱 동기화 검토 — 10절) · 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
 | 게임 버전 | 1.0.4 (모바일 앱과 같은 코드) |
 | 상태 | **빌드·로컬 확인까지**. CrazyGames 개발자 포털 업로드·제출은 아직 안 함 |
 
@@ -48,6 +48,7 @@ CrazyGames(https://www.crazygames.com) 에 **기본 출시(Basic launch)** 로 �
 | 처음 언어 | 설정에서 고른 언어가 늘 먼저. 고른 적이 없으면 **CrazyGames SDK 시스템 정보의 `locale`**(head include 가 init 뒤 `window.cgLocale` 에 담는다 — 실제 사이트 environment `crazygames` 일 때만, 로컬은 늘 가짜 `en-US` 라 안 쓴다) → 없거나 SDK 가 꺼졌거나 아직 init 전이면 브라우저 언어 → 13개 언어에 없으면 영어. 첫 화면 뒤에 언어를 바꾸지 않는다(깜빡임 없음). 언어 맞추기는 앱·`m/` 과 같은 `I18n.match_locale()` — 중국어는 TW·HK·MO·Hant 표기 = 번체, 그 밖 = 간체(2026-12-21, 회귀 `res://tests/test_locale_match.tscn`) | `core/autoload/i18n.gd` `detect()`·`match_locale()`, `platform/crazy_games.gd` `sdk_locale()` |
 | PC 터치 버튼 | **숨김** — 이동 패드·점프(·회전·내리기) 버튼과 설정·일시정지의 `버튼 위치·크기 수정` 줄을 감추고, 덱(바닥판)에 키 안내 한 줄(`PC_KEYS_HINT`: ← → 이동 · ↑/Space 점프 · C 장비 · P 일시정지). ⏸ 과 장비 스킬 버튼(쿨타임)은 남는다. 우물 배치는 그대로. 판정 `CrazyGames.desktop()`: SDK `user.systemInfo.device.type == "desktop"`(init 뒤, head include 의 `window.cgReady`), SDK 가 없거나 꺼지면 브라우저 터치 지원(`navigator.maxTouchPoints`·`ontouchstart`)이 없을 때. 데스크톱으로 봤어도 실제 손가락이 닿으면 버튼을 다시 깐다 (2026-12-21 원더) | `platform/crazy_games.gd` `desktop()`, `core/scripts/main.gd` `_layout_touch_pc()`·`_input()`, `settings_panel.gd` |
 | 첫 닉네임 | `건너뛰기` 없음 — 이름을 넣어야 로비로 (2026-12-21 원더) | `mobile/ui/title_mobile.gd._build_first_nick()`, `first_nick.md` |
+| 진행 저장 | **CrazyGames SDK Data Module** 이 주 저장소다(제출 양식 "save progress" ②, 13절). 브라우저 파일은 대체·백업으로 같이 쓴다 | `platform/crazy_games.gd` "Data Module" 절 |
 | 저장 위치 | `user://` = `/userfs/cattris_crazygames` — 같은 주소(github.io)의 m/ 저장과 섞이지 않는다. 실제 CrazyGames 사이트는 도메인이 달라 원래도 새 저장 (2026-12-21) | `project.godot` `config/use_custom_user_dir.crazygames`·`custom_user_dir_name.crazygames` |
 | 광고 | 없음. 광고 버튼(행동력 충전·부활 광고 등)은 `Bm.ads_on()` 이 거짓이라 뜨지 않는다 | `mobile/mobile_platform.gd` — 모의(mock) 광고·결제를 끈다 |
 | 결제 | 없음. VIP·패키지·캔 팩은 `Bm.iap_on()` 이 거짓이라 상점에 안 뜬다. 캔 → 골드 교환·무료 보상은 그대로 | 같은 곳 + `core/autoload/bm.gd` `web_mock()` |
@@ -314,3 +315,29 @@ CrazyGames 프리셋만 공식 웹 템플릿 대신 이 PC 에서 직접 빌드�
   1. `--export-release "CrazyGames" build/crazygames/index.html` (엔진 zip 이 없으면 11절로 먼저 빌드) → `build/cg_pages/` 로 복사
   2. `index.html` 에 noindex 메타, `index.js?v=<시각>`, GODOT_CONFIG 에 `"mainPack":"index.pck?v=<시각>"` 를 넣는다
   3. `gh-pages` 를 worktree 로 받아 `cg/` 만 비우고 복사 → 커밋 → 일반 푸시(강제 푸시 금지) → worktree 정리
+
+## 13. 진행 저장 — SDK Data Module (2026-12-21, 제출 양식 "Does your game save progress?" ②)
+
+CrazyGames 판의 진행은 SDK Data Module(`window.CrazyGames.SDK.data`, localStorage 같은 getItem·setItem, 1 MB)에 둔다. 로그인한 유저는 CrazyGames 계정에 저장돼 기기끼리 맞고, 손님은 SDK 가 그 브라우저에 둔다(로그인하면 SDK 가 계정으로 옮기고 페이지를 다시 연다). 앱·`m/` 은 그대로(파일 + Supabase 백업). 서버 변경 없음.
+
+| 키 | 무엇 | 크기(2026-12-21) |
+|---|---|---|
+| `cattris_save` | `save.json` 통째(재화·냥이·장비·트로피·설정 등 — `GameState.save_dict()`) | 약 1.3~3 KB |
+| `cattris_cloud` | `cloud.json` 통째 — Supabase **익명 계정** uid · 접근 토큰 · 갱신 토큰 · 연결 공급자 | 약 0.8 KB |
+
+- **시작** (`CrazyGames.wait_hydrated()`, `boot.gd` 가 타이틀 전에, `Cloud.sync()` 가 로그인 전에 기다린다): SDK init 을 최대 4초 기다린 뒤
+  1. 지난번 올리기가 실패했으면(`user://cg_dm_pending` 이 남음) 파일이 더 최신이라 파일을 다시 올린다
+  2. Data Module 에 세이브가 있으면 **그것이 이긴다** — 파일에 쓰고 GameState·Cloud 토큰을 다시 읽는다
+  3. 비어 있으면(첫 실행, 또는 이 기기에 예전 브라우저 저장만 있음) 파일을 한 번 올린다(옮기기)
+  - SDK 가 없거나(시험 주소 `cg/` — environment disabled), 4초 안에 init 이 안 끝났거나, Data Module 이 꺼져 있으면(`dataModuleDisabled` — 양식의 Progress Save 를 안 켬) 브라우저 파일만으로 예전처럼 돈다.
+- **저장**: `GameState.save_game()` · Cloud 토큰 저장마다 파일을 먼저 쓰고 `setItem`(같은 글이면 건너뜀, SDK 가 1초 묶어 서버로). 쓰기 전에 `cg_dm_pending` 표시를 남기고 성공하면 지운다 — 실패해도 진행은 파일에 남고 다음 시작 때 파일이 이긴다. 크기가 1 MB − 64 KB 를 넘으면 경고를 찍는다.
+- **위험 · 판단**
+  - 익명 계정 토큰이 유저 자신의 CrazyGames 계정 데이터에 들어간다. 이 토큰으로 할 수 있는 것은 그 유저 한 명의 Supabase 행(랭킹·세이브 백업·트로피)뿐이라(RLS) 남의 것을 건드릴 수 없다. 빼면 기기·로그인이 바뀔 때마다 새 익명 계정이 생겨 트로피·순위가 끊긴다 — 그래서 넣었다.
+  - 세이브는 클라이언트가 주인(A안, `CLAUDE.md`)이라 Data Module 값을 고쳐 재화를 늘리는 것은 지금 브라우저 저장과 같은 수준으로 막지 못한다.
+  - 다른 기기에서 동시에 하면 마지막으로 저장한 쪽이 이긴다(SDK 규칙).
+- **시험** (2026-12-21, 로컬 `python -m http.server` = SDK environment local, Data Module 은 localStorage `SDK_DATA_local`):
+  - 새 프로필 첫 실행 → "비어 있음 — 옮긴다", 닉네임 입력 → `cattris_save`(nickname 들어감)·`cattris_cloud` 저장
+  - 새로고침 → "세이브 받음", 닉네임 창 없이 로비
+  - 브라우저 파일(IndexedDB `/userfs`)을 지우고 다시 열기 → Data Module 에서 복원, 닉네임 창 없이 로비
+  - SDK 를 막은 새 프로필 → "data module off — 브라우저 저장만", 닉네임 입력 → 새로고침해도 유지
+

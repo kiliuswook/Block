@@ -8,7 +8,8 @@ extends Node
 ##
 ## SDK(HTML5 SDK v3)는 프리셋의 head include 가 불러와 init 하고, `window.cgCall(이름)` 이 init 이 끝날 때까지
 ## 줄을 세웠다가 환경이 local·crazygames 일 때만 부른다. SDK 가 없거나(다른 주소·차단) 실패해도 게임은 그대로 돈다.
-## 이번에 쓰는 것은 game 모듈의 loadingStart/Stop · gameplayStart/Stop 뿐이다(광고·유저·데이터 모듈은 안 씀).
+## 쓰는 것: game 모듈 loadingStart/Stop · gameplayStart/Stop · settings.muteAudio, user.systemInfo, data 모듈(진행 저장 — 아래 "Data Module" 절).
+## 광고·유저 계정 모듈은 안 쓴다.
 
 static var _on := -1
 
@@ -54,6 +55,114 @@ static func sdk_locale() -> String:
 	var loc := str(v) if v != null else ""
 	print("[CrazyGames] sdk locale=", loc, " browser=", OS.get_locale())
 	return loc
+
+
+# --- Data Module (진행 저장, 2026-12-21) -------------------------------------------------------
+# CrazyGames 판의 진행은 SDK Data Module 에 둔다(제출 양식 "Does your game save progress?" ② — crazygames.md 13절).
+#   키 cattris_save  = save.json 통째(GameState.save_game 이 쓴 글 그대로)
+#   키 cattris_cloud = cloud.json 통째(Supabase 익명 계정 uid·토큰 — 기기·로그인이 바뀌어도 같은 랭킹 계정)
+# 브라우저 파일(user://)은 계속 같이 쓴다 — SDK 가 없거나(시험 주소 cg/) Data Module 이 꺼져 있으면(dataModuleDisabled)
+# 그것만으로 지금처럼 돈다. 시작할 때(boot.gd · Cloud.sync) wait_hydrated() 가 SDK init 을 최대 HYDRATE_WAIT 초 기다려:
+#   ① Data Module 에 세이브가 있으면 그것이 이긴다 → 파일에 쓰고 GameState·Cloud 를 다시 읽는다
+#   ② 비어 있으면(첫 실행·이 기기에 예전 브라우저 저장만 있음) 파일을 한 번 올린다(옮기기)
+#   ③ 지난번에 올리다 실패했으면(user://cg_dm_pending) 파일이 더 최신이라 파일을 다시 올린다
+# 저장은 save_game · Cloud 토큰 저장 때마다 setItem(SDK 가 1초 뒤 서버로 묶어 보낸다). 1 MB 한도(지금 약 5 KB).
+const HYDRATE_WAIT := 4.0
+const DM_SAVE := "cattris_save"
+const DM_CLOUD := "cattris_cloud"
+const DM_LIMIT := 1048576
+const PENDING_PATH := "user://cg_dm_pending"
+signal hydrated
+var dm_on := false  # Data Module 을 쓰는 중
+var _hydrate_state := 0  # 0 = 아직, 1 = 하는 중, 2 = 끝
+var _dm_last := {}  # 키 → 마지막으로 올린 글 (같으면 다시 안 올린다)
+
+
+## 시작할 때 한 번: SDK 를 기다려 Data Module 과 브라우저 파일을 맞춘다. CrazyGames 판이 아니면 바로 끝.
+func wait_hydrated() -> void:
+	if _hydrate_state == 2:
+		return
+	if _hydrate_state == 1:
+		await hydrated
+		return
+	_hydrate_state = 1
+	if on() and OS.has_feature("web"):
+		var t := 0.0
+		while t < HYDRATE_WAIT and str(JavaScriptBridge.eval("typeof window.cgReady", true)) == "undefined":
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		_hydrate()
+	_hydrate_state = 2
+	hydrated.emit()
+
+
+func _hydrate() -> void:
+	var raw := str(JavaScriptBridge.eval("(function(){try{if(!window.cgReady)return 'off';var d=window.CrazyGames.SDK.data;"
+			+ "return JSON.stringify({s:d.getItem('" + DM_SAVE + "'),c:d.getItem('" + DM_CLOUD + "')})}"
+			+ "catch(e){return 'err:'+((e&&(e.code||e.message))||e)}})()", true))
+	if raw == "off" or raw.begins_with("err:") or raw == "null":
+		print("[CrazyGames] data module off (", raw, ") — 브라우저 저장만")
+		return
+	var got: Variant = JSON.parse_string(raw)
+	if got is not Dictionary:
+		return
+	dm_on = true
+	var dm_save: Variant = got.get("s")
+	var dm_cloud: Variant = got.get("c")
+	var save_path: String = GameState.save_path()
+	if FileAccess.file_exists(PENDING_PATH):
+		print("[CrazyGames] data module: 지난번 올리기 실패 — 파일을 다시 올린다")
+		_push_files(save_path)
+		return
+	if dm_save is String and JSON.parse_string(str(dm_save)) is Dictionary:
+		print("[CrazyGames] data module: 세이브 받음 ", str(dm_save).length(), " B")
+		GameState.write_save_text(save_path, str(dm_save))
+		_dm_last[DM_SAVE] = str(dm_save)
+		if dm_cloud is String and JSON.parse_string(str(dm_cloud)) is Dictionary:
+			var f := FileAccess.open(Cloud.TOKEN_PATH, FileAccess.WRITE)
+			if f:
+				f.store_string(str(dm_cloud))
+				f.close()
+			_dm_last[DM_CLOUD] = str(dm_cloud)
+			Cloud.reload_tokens()
+		GameState.load_game()
+		return
+	print("[CrazyGames] data module: 비어 있음 — 이 기기 저장을 옮긴다")
+	_push_files(save_path)
+
+
+func _push_files(save_path: String) -> void:
+	var sd: Variant = GameState.read_save_dict(save_path)
+	if sd is Dictionary:
+		push_item(DM_SAVE, JSON.stringify(sd))
+	if FileAccess.file_exists(Cloud.TOKEN_PATH):
+		push_item(DM_CLOUD, FileAccess.get_file_as_string(Cloud.TOKEN_PATH))
+
+
+## Data Module 에 한 항목을 쓴다. 쓰기 전에 표시 파일을 남기고 성공하면 지운다 — 실패하면 다음 시작 때 파일이 이긴다.
+func push_item(key: String, text: String) -> void:
+	if not dm_on:
+		return
+	if str(_dm_last.get(key, "")) == text:
+		return
+	if text.to_utf8_buffer().size() > DM_LIMIT - 65536:
+		push_warning("[CrazyGames] data module: %s 가 너무 크다 (%d B)" % [key, text.length()])
+	var mark := FileAccess.open(PENDING_PATH, FileAccess.WRITE)
+	if mark:
+		mark.store_string(key)
+		mark.close()
+	JavaScriptBridge.eval("window.__cgDataText=" + JSON.stringify(text), true)
+	var r := str(JavaScriptBridge.eval("(function(){try{window.CrazyGames.SDK.data.setItem('" + key
+			+ "',window.__cgDataText);return 'ok'}catch(e){return 'err:'+((e&&(e.code||e.message))||e)}"
+			+ "finally{window.__cgDataText=null}})()", true))
+	if r == "ok":
+		_dm_last[key] = text
+		DirAccess.remove_absolute(PENDING_PATH)
+		return
+	push_warning("[CrazyGames] data module setItem %s 실패: %s — 브라우저 파일에 남겨 둔다" % [key, r])
+	if r.contains("dataModuleDisabled"):
+		dm_on = false
+		DirAccess.remove_absolute(PENDING_PATH)
 
 
 var _playing := false

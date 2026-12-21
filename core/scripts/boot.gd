@@ -18,6 +18,7 @@ func _ready() -> void:
 	print("[Boot] user_args=", OS.get_cmdline_user_args(),
 			" dev_platform=", dev_platform, " -> ", path)
 	_review_demo(path)
+	await CrazyGames.wait_hydrated()  # CrazyGames 판: Data Module 의 세이브를 받은 뒤 타이틀로 (그 밖엔 바로)
 	get_tree().change_scene_to_file.call_deferred(path)
 
 

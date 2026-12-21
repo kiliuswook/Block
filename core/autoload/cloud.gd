@@ -188,6 +188,7 @@ func _flush_events() -> void:
 func sync() -> void:
 	if not enabled():
 		return
+	await CrazyGames.wait_hydrated()  # CrazyGames 판: Data Module 의 계정·세이브를 먼저 받는다 (그 밖엔 바로 지나간다)
 	if await _take_web_return():
 		return
 	await pull_save()
@@ -282,11 +283,19 @@ func _load_tokens() -> void:
 
 
 func _store_tokens() -> void:
+	var text := JSON.stringify({"uid": uid, "token": _token,
+			"refresh": _refresh, "expires": _expires,
+			"provider": provider, "email": email})
 	var f := FileAccess.open(TOKEN_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"uid": uid, "token": _token,
-				"refresh": _refresh, "expires": _expires,
-				"provider": provider, "email": email}))
+		f.store_string(text)
+		f.close()
+	CrazyGames.push_item(CrazyGames.DM_CLOUD, text)  # CrazyGames 판: 같은 익명 계정을 기기끼리 잇는다(crazygames.md 13절)
+
+
+## CrazyGames 판이 Data Module 의 토큰을 파일에 쓴 뒤 다시 읽는다 (platform/crazy_games.gd `_hydrate`).
+func reload_tokens() -> void:
+	_load_tokens()
 
 
 # --- 클라우드 세이브 -------------------------------------------------------------
