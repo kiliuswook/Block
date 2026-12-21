@@ -14,8 +14,10 @@ static func available() -> bool:
 	return Cloud.enabled()
 
 
-static func _call(fn: String, args: Dictionary) -> Dictionary:
-	if not await Cloud.ensure_auth(true):  # 매칭 = 판을 하려는 것 — 웹판 첫 판 전이어도 계정을 만든다
+## create = 계정이 없으면 새로 만들어도 되나. 매칭·연결·판 결과(= 판을 하려는 것)만 true — 웹판 첫 판 전이어도 만든다.
+## 순위·트로피 읽기는 false: 로비만 열어도 익명 계정이 생기면 안 된다(cloud.gd ensure_auth · may_create).
+static func _call(fn: String, args: Dictionary, create := false) -> Dictionary:
+	if not await Cloud.ensure_auth(create):
 		return {"code": 0, "data": null}
 	return await Cloud._api(HTTPClient.METHOD_POST, "/rest/v1/rpc/" + fn, JSON.stringify(args))
 
@@ -51,7 +53,7 @@ static func rank_board(top: int, near: int) -> Dictionary:
 
 
 static func join(nick: String, cat: String) -> bool:
-	return _ok(await _call("battle_queue_join", {"p_name": nick, "p_cat": cat}))
+	return _ok(await _call("battle_queue_join", {"p_name": nick, "p_cat": cat}, true))
 
 
 static func leave() -> void:
@@ -61,14 +63,14 @@ static func leave() -> void:
 ## {"waiting": 초, "near": n} · 판 정보 {"match", "seed", "seat", "ids", "names", "cats", "trophies", "ai"}
 ## · {"gone": true} · 실패면 {}.
 static func poll() -> Dictionary:
-	var res := await _call("battle_queue_poll", {})
+	var res := await _call("battle_queue_poll", {}, true)
 	var d: Variant = res.get("data")
 	return d if _ok(res) and d is Dictionary else {}
 
 
 static func signal_send(match_id: String, to: int, kind: String, payload: String) -> bool:
 	return _ok(await _call("battle_signal_send",
-			{"p_match": match_id, "p_to": to, "p_kind": kind, "p_payload": payload}))
+			{"p_match": match_id, "p_to": to, "p_kind": kind, "p_payload": payload}, true))
 
 
 ## 이번 판에 쓸 TURN(·STUN) 목록 — 서버 함수 turn-credentials(Cloudflare TURN, 10분짜리 계정).
@@ -95,7 +97,7 @@ static func ice_servers() -> Array:
 
 ## [{id, from_seat, kind, payload}, ...]
 static func signal_poll(match_id: String, after: int) -> Array:
-	var res := await _call("battle_signal_poll", {"p_match": match_id, "p_after": after})
+	var res := await _call("battle_signal_poll", {"p_match": match_id, "p_after": after}, true)
 	var d: Variant = res.get("data")
 	return d if _ok(res) and d is Array else []
 
@@ -104,13 +106,13 @@ static func signal_poll(match_id: String, after: int) -> Array:
 ## {trophy, delta, settled} — settled 가 거짓이면 아직 과반이 안 모였다(트로피 그대로). 실패하면 빈 사전.
 static func submit(match_id: String, rank: int, floors: int, votes: Dictionary) -> Dictionary:
 	var res := await _call("submit_match_result", {"p_match": match_id, "p_rank": rank,
-			"p_floors": floors, "p_votes": votes})
+			"p_floors": floors, "p_votes": votes}, true)
 	return _row(res)
 
 
 ## 판 결과가 정해졌는지 다시 본다 (늦게 낸 사람 · 기다린 시간이 지나 정하기). 모양은 submit 과 같다.
 static func result(match_id: String) -> Dictionary:
-	return _row(await _call("battle_result_poll", {"p_match": match_id}))
+	return _row(await _call("battle_result_poll", {"p_match": match_id}, true))
 
 
 static func _row(res: Dictionary) -> Dictionary:

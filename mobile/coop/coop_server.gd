@@ -12,8 +12,10 @@ static func available() -> bool:
 	return Cloud.enabled()
 
 
-static func _call(fn: String, args: Dictionary) -> Dictionary:
-	if not await Cloud.ensure_auth(true):  # 매칭·방 = 판을 하려는 것 — 웹판 첫 판 전이어도 계정을 만든다
+## create = 계정이 없으면 새로 만들어도 되나. 매칭·방·판 기록 올리기(= 판을 하려는 것)만 true — 웹판 첫 판 전이어도 만든다.
+## 나가기 같은 나머지는 false: 계정이 없으면 할 일도 없다(cloud.gd ensure_auth · may_create).
+static func _call(fn: String, args: Dictionary, create := false) -> Dictionary:
+	if not await Cloud.ensure_auth(create):
 		return {"code": 0, "data": null}
 	return await Cloud._api(HTTPClient.METHOD_POST, "/rest/v1/rpc/" + fn, JSON.stringify(args))
 
@@ -34,11 +36,11 @@ static func submit(floors: int, place: int, match := "") -> int:
 			"p_name": GameState.display_name(), "p_cat": GameState.selected_cat}
 	if match.length() == 36 and not match.begins_with("test-"):
 		args["p_match"] = match
-	var res := await _call("coop_submit", args)
+	var res := await _call("coop_submit", args, true)
 	if int(res.get("code", 0)) == 404 and args.has("p_match"):
 		# 서버에 p_match 를 받는 함수가 아직 없다(ops/multi_trophy_elo.sql 적용 전) — 예전 모양으로 한 번 더
 		args.erase("p_match")
-		res = await _call("coop_submit", args)
+		res = await _call("coop_submit", args, true)
 	var d: Variant = res.get("data")
 	if _ok(res) and d is Dictionary and (d as Dictionary).has("trophy"):
 		Store.sync_server(int(d.trophy))
@@ -52,7 +54,7 @@ const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 
 
 static func join(nick: String, cat: String) -> bool:
-	return _ok(await _call("coop_queue_join", {"p_name": nick, "p_cat": cat, "p_ver": CoopRules.PROTO}))
+	return _ok(await _call("coop_queue_join", {"p_name": nick, "p_cat": cat, "p_ver": CoopRules.PROTO}, true))
 
 
 static func leave() -> void:
@@ -61,7 +63,7 @@ static func leave() -> void:
 
 ## {"waiting", "near"} · 판 정보(battle_match_info) · {"gone": true} · 실패면 {}.
 static func poll() -> Dictionary:
-	var res := await _call("coop_queue_poll", {})
+	var res := await _call("coop_queue_poll", {}, true)
 	var d: Variant = res.get("data")
 	return d if _ok(res) and d is Dictionary else {}
 
@@ -73,12 +75,12 @@ static func poll() -> Dictionary:
 ## gear = 든 장비 한 줄(Weapons.gear_code, 2026-12-14 — 다른 유저에게 보인다. ops/coop_gear.sql).
 static func room_enter(nick: String, cat: String, gear := "") -> Dictionary:
 	return _dict(await _call("coop_room_enter", {"p_name": nick, "p_cat": cat, "p_ver": CoopRules.PROTO,
-			"p_gear": gear}))
+			"p_gear": gear}, true))
 
 
 ## 방 모양 · 방에서 빠졌으면 {"gone": true} · 실패면 {}. 판 중에는 "아직 있다" 알림을 겸한다.
 static func room_poll() -> Dictionary:
-	return _dict(await _call("coop_room_poll", {}))
+	return _dict(await _call("coop_room_poll", {}, true))
 
 
 static func room_leave() -> void:
@@ -92,18 +94,18 @@ static func room_leave() -> void:
 ## 비공개 방 만들기 → 방 모양(code 포함) · 실패면 {}.
 static func room_private(nick: String, cat: String, gear := "") -> Dictionary:
 	return _dict(await _call("coop_room_private", {"p_name": nick, "p_cat": cat, "p_ver": CoopRules.PROTO,
-			"p_gear": gear}))
+			"p_gear": gear}, true))
 
 
 ## 코드로 들어가기 → 방 모양 · {"error": "not_found" | "version" | "full"} · 실패면 {}.
 static func room_join(code: String, nick: String, cat: String, gear := "") -> Dictionary:
 	return _dict(await _call("coop_room_join", {"p_code": code, "p_name": nick, "p_cat": cat,
-			"p_ver": CoopRules.PROTO, "p_gear": gear}))
+			"p_ver": CoopRules.PROTO, "p_gear": gear}, true))
 
 
 ## 방장 시작 → 방 모양 · {"error": ...} · 실패면 {}.
 static func room_start() -> Dictionary:
-	return _dict(await _call("coop_room_start", {}))
+	return _dict(await _call("coop_room_start", {}, true))
 
 
 static var _private_ok := -1
