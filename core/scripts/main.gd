@@ -1337,6 +1337,11 @@ func _layout_touch(dy: float) -> void:
 	if ScreenFit.landscape:
 		_layout_touch_land()
 		return
+	if CRAZY.desktop():
+		_layout_touch_pc()
+		return
+	if is_instance_valid(_pc_keys):
+		_pc_keys.visible = false
 	var touch := $TouchControls
 	var deck := touch.get_node_or_null("Deck") as Control
 	if deck == null:
@@ -1445,6 +1450,58 @@ func _layout_touch(dy: float) -> void:
 		over.append(_skip_btn)
 	_gesture.blockers = over
 	_gesture.queue_redraw()
+
+
+# --- CrazyGames PC: 터치 버튼 숨김 (2026-12-21 원더, docs/systems/crazygames.md 2절) -------------
+const CRAZY := preload("res://platform/crazy_games.gd")
+var _pc_keys: Label
+
+
+## PC 브라우저(키보드·마우스)에서는 이동 패드·점프·회전·내리기 버튼을 숨기고 입력도 끈다. 덱(바닥판)·⏸·
+## 장비 스킬 버튼(쿨타임 표시, 클릭도 된다)은 남기고, 버튼이 빠진 덱에 키 안내 한 줄을 띄운다 — 우물 배치는 그대로.
+func _layout_touch_pc() -> void:
+	var touch := $TouchControls
+	for path: String in TOUCH_NODES:
+		var c := touch.get_node_or_null(path) as Control
+		if c != null:
+			c.visible = false
+			c.set_process_input(false)
+	if _gesture != null:
+		_gesture.visible = false
+		_gesture.set_process_input(false)
+	var deck := touch.get_node_or_null("Deck") as Control
+	if deck == null:
+		return
+	if not is_instance_valid(_pc_keys):
+		_pc_keys = Label.new()
+		_pc_keys.name = "PcKeys"
+		_pc_keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_pc_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_pc_keys.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_pc_keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiKit.label(_pc_keys, 30, UiKit.WHITE, true)
+		_pc_keys.add_theme_color_override("font_outline_color", UiKit.INK)
+		_pc_keys.add_theme_constant_override("outline_size", 8)
+		deck.add_sibling(_pc_keys)
+	_pc_keys.text = tr("PC_KEYS_HINT")
+	_pc_keys.visible = true
+	var vp := get_viewport_rect().size
+	var top := deck.position.y + 24.0
+	var right := vp.x - 40.0
+	if board.weapons and board.weapon_id != "":  # 스킬 버튼 왼쪽까지만
+		right = TouchLayout.rect_of("SkillButton", vp, _safe, GameState.touch_layout).position.x - 28.0
+	_pc_keys.position = Vector2(40.0, top)
+	var w := maxf(right - 40.0, 200.0)
+	# 줄바꿈 글자는 폭이 정해진 뒤에야 높이를 다시 잰다 — 폭 0 때 잰 큰 높이가 남지 않게 두 번 맞춘다.
+	_pc_keys.size = Vector2(w, 0.0)
+	_pc_keys.size = Vector2(w, maxf(deck.position.y + deck.size.y - 24.0 - top, _pc_keys.get_minimum_size().y))
+
+
+## 터치 노트북: 데스크톱으로 봤어도 실제 손가락이 닿으면 버튼을 다시 깐다.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed and CRAZY.desktop():
+		CRAZY.touched = true
+		_layout_touch(_touch_dy)
 
 
 # --- 무기 스킬 버튼 (2026-12-09, docs/systems/weapons.md) ----------------------

@@ -972,7 +972,10 @@ func _build_pause_card() -> void:
 	rows.append(vib)
 	var touch := _build_touch_row(_pause_card, ctrl_w, false)
 	_p_touch = touch.get_meta("value")
-	rows.append(touch)
+	if preload("res://platform/crazy_games.gd").desktop():
+		touch.visible = false  # CrazyGames PC 는 터치 버튼이 없다 — 줄을 숨기고 자리를 남기지 않는다
+	else:
+		rows.append(touch)
 	var rules := _build_dropdown(_pause_card, "SET_RULES", ctrl_w,
 			func() -> void: _open_rules_list(_p_rules), false)
 	_p_rules = rules.get_meta("value")
@@ -1625,7 +1628,7 @@ func open(on_title := true) -> void:
 		_layout_pause()  # can_suspend 에 따라 아래 줄 버튼이 달라진다
 	_res_row.visible = on_title and _desktop()
 	_lang_row.visible = on_title
-	_touch_row.visible = on_title and vh > vw
+	_touch_row.visible = on_title and vh > vw and not preload("res://platform/crazy_games.gd").desktop()  # CrazyGames PC 는 터치 버튼이 없다
 	# 플레이 PC 가로도 휴대폰과 같은 규칙을 쓴다 (규칙 · 계정 줄을 띄운다)
 	var phone_rules := vh > vw or ScreenFit.landscape
 	# 규칙 고르기는 2026-12-09 원더 지시로 뺐다 — 휴대폰 규칙은 냥이 조준 하나 (GameState.rules)

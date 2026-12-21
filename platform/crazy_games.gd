@@ -20,6 +20,30 @@ static func on() -> bool:
 	return _on == 1
 
 
+## PC(터치 아닌 데스크톱 브라우저)에서는 인게임 터치 버튼을 숨긴다 (2026-12-21 원더 "PC에서는 터치버튼 가려줘").
+## 판정은 화면 크기가 아니라 기기: SDK 의 `user.systemInfo.device.type`(desktop·tablet·mobile)이 먼저,
+## SDK 가 없거나 꺼진 곳(시험 주소)·아직 init 전(`window.cgReady`, head include)은 브라우저의 터치 지원(navigator.maxTouchPoints · ontouchstart)으로 본다.
+## 터치 노트북처럼 데스크톱인데 실제 터치가 들어오면 `touched` 를 켜 버튼을 다시 보인다(main.gd `_input`).
+## 데스크톱 시험 실행은 `-- --mobile --crazygames --cg-desktop`.
+static var touched := false
+static var _desk := -1
+
+
+static func desktop() -> bool:
+	if not on() or touched:
+		return false
+	if _desk < 0:
+		if OS.has_feature("web"):
+			var t: Variant = JavaScriptBridge.eval("(function(){try{var s=window.CrazyGames&&window.CrazyGames.SDK;"
+					+ "var d=s&&window.cgReady&&s.user&&s.user.systemInfo&&s.user.systemInfo.device;"
+					+ "if(d&&d.type)return String(d.type);}catch(e){}"
+					+ "return ((navigator.maxTouchPoints||0)>0||('ontouchstart' in window))?'touch':'desktop';})()", true)
+			_desk = 1 if str(t) == "desktop" else 0
+		else:
+			_desk = 1 if "--cg-desktop" in OS.get_cmdline_user_args() else 0
+	return _desk == 1
+
+
 var _playing := false
 var _loaded := false
 

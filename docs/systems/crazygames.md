@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-21 9차 (첫 닉네임 필수·저장 위치 분리, 2절) · 2026-12-21 8차 (시험 주소 github.io/Block/cg/, 12절) · 2026-12-21 7차 (3D·안 쓰는 모듈을 뺀 웹 엔진 직접 빌드 → 17.42 MB, 11절) · 2026-12-21 6차 (영문 제목·소개·태그에 Tetris·Bricks 검색어 — 원더, 7.1·7.4절) · 2026-12-21 5차 (일본어·간체 네모 글자를 Noto Sans SC 로 메움, 19.98 MB — 4·9.1절) · 2026-12-21 4차 (CrazyGames 계정·앱 동기화 검토 — 10절) · 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
+| 최종 수정일 | 2026-12-21 10차 (PC 는 터치 버튼 숨김·키 안내, 2절) · 2026-12-21 9차 (첫 닉네임 필수·저장 위치 분리, 2절) · 2026-12-21 8차 (시험 주소 github.io/Block/cg/, 12절) · 2026-12-21 7차 (3D·안 쓰는 모듈을 뺀 웹 엔진 직접 빌드 → 17.42 MB, 11절) · 2026-12-21 6차 (영문 제목·소개·태그에 Tetris·Bricks 검색어 — 원더, 7.1·7.4절) · 2026-12-21 5차 (일본어·간체 네모 글자를 Noto Sans SC 로 메움, 19.98 MB — 4·9.1절) · 2026-12-21 4차 (CrazyGames 계정·앱 동기화 검토 — 10절) · 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
 | 게임 버전 | 1.0.4 (모바일 앱과 같은 코드) |
 | 상태 | **빌드·로컬 확인까지**. CrazyGames 개발자 포털 업로드·제출은 아직 안 함 |
 
@@ -43,6 +43,7 @@ CrazyGames(https://www.crazygames.com) 에 **기본 출시(Basic launch)** 로 �
 
 | 무엇 | crazygames 판 | 바꾼 곳 |
 |---|---|---|
+| PC 터치 버튼 | **숨김** — 이동 패드·점프(·회전·내리기) 버튼과 설정·일시정지의 `버튼 위치·크기 수정` 줄을 감추고, 덱(바닥판)에 키 안내 한 줄(`PC_KEYS_HINT`: ← → 이동 · ↑/Space 점프 · C 장비 · P 일시정지). ⏸ 과 장비 스킬 버튼(쿨타임)은 남는다. 우물 배치는 그대로. 판정 `CrazyGames.desktop()`: SDK `user.systemInfo.device.type == "desktop"`(init 뒤, head include 의 `window.cgReady`), SDK 가 없거나 꺼지면 브라우저 터치 지원(`navigator.maxTouchPoints`·`ontouchstart`)이 없을 때. 데스크톱으로 봤어도 실제 손가락이 닿으면 버튼을 다시 깐다 (2026-12-21 원더) | `platform/crazy_games.gd` `desktop()`, `core/scripts/main.gd` `_layout_touch_pc()`·`_input()`, `settings_panel.gd` |
 | 첫 닉네임 | `건너뛰기` 없음 — 이름을 넣어야 로비로 (2026-12-21 원더) | `mobile/ui/title_mobile.gd._build_first_nick()`, `first_nick.md` |
 | 저장 위치 | `user://` = `/userfs/cattris_crazygames` — 같은 주소(github.io)의 m/ 저장과 섞이지 않는다. 실제 CrazyGames 사이트는 도메인이 달라 원래도 새 저장 (2026-12-21) | `project.godot` `config/use_custom_user_dir.crazygames`·`custom_user_dir_name.crazygames` |
 | 광고 | 없음. 광고 버튼(행동력 충전·부활 광고 등)은 `Bm.ads_on()` 이 거짓이라 뜨지 않는다 | `mobile/mobile_platform.gd` — 모의(mock) 광고·결제를 끈다 |
@@ -165,7 +166,7 @@ CrazyGames 는 **처음 내려받는 크기(첫 gameplayStart 까지)** 를 본�
 | 일시정지 | P 또는 Esc | 왼쪽 위 ⏸ |
 
 - 블록은 스스로 떨어진다(회전·내리기 없음 — [no_spin](../../CLAUDE.md) 규칙). ↓·Shift·X·Z 는 이 판에서 아무 일도 하지 않으니 안내에 넣지 않는다.
-- 마우스로도 화면의 터치 버튼을 누를 수 있다.
+- PC(터치 아닌 브라우저)에서는 터치 버튼을 숨기고 덱에 키 안내 한 줄을 띄운다(2절). 휴대폰·태블릿은 터치 버튼.
 
 English (조작 안내 칸):
 
