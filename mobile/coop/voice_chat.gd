@@ -56,7 +56,7 @@ func _now() -> float:
 
 
 func _ready() -> void:
-	enabled = GameState.voice_chat
+	enabled = GameState.voice_chat and not CrazyGames.chat_disabled()  # CrazyGames 채팅 끔 설정을 따른다
 	tone = OS.get_cmdline_user_args().has("--voice-tone")
 	var tree := get_tree()
 	if tree.has_signal("on_request_permissions_result"):

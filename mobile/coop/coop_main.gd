@@ -39,6 +39,7 @@ var _net_out := false  # 연결 문제로 판에서 빠졌다 (coop.md 6.5절) �
 const NET_OUT_WAIT := 2.2  # 빠진 뒤 결과창까지 — 알림 띠를 읽을 시간
 ## 대기룸 판 (2026-12-13 원더 "멀티 대기룸", coop.md 6.6절) — 방 id. 판이 끝나면 [대기룸으로]로 같은 방에 돌아간다.
 var room_id := ""
+var friend := false  # 비공개 방(친구) 판 — 트로피가 오르내리지 않는다 (서버 kind 'coop_friend', coop.md 6.9절)
 const CoopServer := preload("res://mobile/coop/coop_server.gd")
 const ROOM_PING := 3.0  # 판·결과창 동안 방에 "아직 있다" (서버는 30초 소식이 없으면 뺀다)
 const ROOM_BACK_AUTO := 15.0  # 결과창 버튼이 나온 뒤 이만큼 지나면 저절로 대기룸으로 (⚠ 제안값)
@@ -58,6 +59,7 @@ func _ready() -> void:
 		_setup = CoopRules.offline_setup()
 	solo = bool(_setup.get("solo", false))
 	room_id = str(_setup.get("room", ""))
+	friend = bool(_setup.get("private", false))
 	$Board.setup_team(_setup.get("players", []))
 	# 판 평균 트로피로 난이도 앞당김 (대전과 같은 식, docs/systems/match_difficulty.md). 혼자 판은 AI 동료가
 	# 내 트로피라(서버 coop_delta 와 같은 가정) 평균 = 내 트로피, 온라인 판은 서버가 준 자리별 트로피.
@@ -580,14 +582,17 @@ func _finish_coop(wait := 0.9) -> void:
 	# 기기 값을 먼저 바꾸고, 서버가 있으면 submit 이 서버 값으로 맞춘다.
 	var trophy := CoopRules.trophy_delta(trophy_before, place, _mates())
 	var match_id: String = online.match_id if online != null else ""
-	if match_id == "" and CoopLedger.CoopServer.available():
+	if friend or (match_id == "" and CoopLedger.CoopServer.available()):
 		# 서버 판이 없는 판(대기룸 서버에 못 붙어 AI 셋과 한 판)은 서버가 트로피를 바꾸지 않는다
 		# (ops/coop_submit_guard.sql, coop.md 8절) — 기기도 같이 0 으로 둬 결과창과 서버 값이 같게.
 		trophy = 0
 	if trophy != 0:
 		TrophyStore.add(trophy)
 	CoopLedger.end_match()  # 판 끝을 봤다 — 꼴찌 정산 기록을 지운다
-	CoopLedger.submit(floors, place, match_id)  # 못 올리면 남겨 두고 로비에서 다시 (서버가 꺼져 있으면 아무것도 하지 않는다)
+	if friend and match_id == "":
+		pass  # 친구 판인데 판 id 가 없다 — p_match 없이 올리면 서버가 최근 공개 판을 짐작해 트로피를 바꿀 수 있어 올리지 않는다
+	else:
+		CoopLedger.submit(floors, place, match_id)  # 못 올리면 남겨 두고 로비에서 다시 (서버가 꺼져 있으면 아무것도 하지 않는다)
 	# 보상은 대전과 같다 (2026-12-09 원더 "대전, 협동 모두 같은 보상을 받도록 — 캐릭터"): 판 순위별 이번 주 대전
 	# 냥이 카드(1위 2장 · 2위 1장, 주 30장까지 — 대전과 함께 센다). 판 수도 이번 주 멀티 판 수에 들어간다.
 	var cards := BattleReward.award_match(place, false)
@@ -706,6 +711,8 @@ func _to_title() -> void:
 		online.leave()
 	if room_id != "":
 		CoopServer.room_leave()  # [로비로] = 대기룸에서도 나간다
+		if friend:
+			CrazyGames.left_room()
 		room_id = ""
 	super()
 

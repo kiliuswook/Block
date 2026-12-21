@@ -85,6 +85,48 @@ static func room_leave() -> void:
 	await _call("coop_room_leave", {})
 
 
+# --- 비공개 방 · 친구 초대 (2026-12-21, server/supabase/ops/coop_private.sql · coop.md 6.9절) ---------------------
+# 지금은 CrazyGames 판만 쓴다. 서버에 함수가 없으면(SQL 적용 전) 404 → {} → 화면은 공개 매칭만 둔다.
+
+
+## 비공개 방 만들기 → 방 모양(code 포함) · 실패면 {}.
+static func room_private(nick: String, cat: String, gear := "") -> Dictionary:
+	return _dict(await _call("coop_room_private", {"p_name": nick, "p_cat": cat, "p_ver": CoopRules.PROTO,
+			"p_gear": gear}))
+
+
+## 코드로 들어가기 → 방 모양 · {"error": "not_found" | "version" | "full"} · 실패면 {}.
+static func room_join(code: String, nick: String, cat: String, gear := "") -> Dictionary:
+	return _dict(await _call("coop_room_join", {"p_code": code, "p_name": nick, "p_cat": cat,
+			"p_ver": CoopRules.PROTO, "p_gear": gear}))
+
+
+## 방장 시작 → 방 모양 · {"error": ...} · 실패면 {}.
+static func room_start() -> Dictionary:
+	return _dict(await _call("coop_room_start", {}))
+
+
+static var _private_ok := -1
+
+
+## 서버에 비공개 방 함수가 있나 (한 번 물어 기억한다). 빈 코드로 coop_room_join 을 부르면 아무것도 안 바꾸고
+## {"error": "not_found"} 를 돌려준다(함수가 없으면 404).
+static func private_ok() -> bool:
+	if _private_ok < 0:
+		if not available():
+			return false
+		# 계정 없이(공개 키만) 묻는다 — 로비만 열어도 익명 계정이 생기면 안 된다(웹판은 첫 판 뒤에 만든다, cloud.gd ensure_auth).
+		# 함수가 있으면 anon 실행 권한이 없어 401/403, 없으면 404(PGRST202).
+		var res := await Cloud._api(HTTPClient.METHOD_POST, "/rest/v1/rpc/coop_room_join",
+				JSON.stringify({"p_code": "", "p_name": "", "p_cat": "", "p_ver": CoopRules.PROTO, "p_gear": ""}),
+				PackedStringArray(), false)
+		var c := int(res.get("code", 0))
+		if c == 0:
+			return false  # 연결 실패 — 다음에 다시 묻는다
+		_private_ok = 0 if c == 404 else 1
+	return _private_ok == 1
+
+
 static func _dict(res: Dictionary) -> Dictionary:
 	var d: Variant = res.get("data")
 	return d if _ok(res) and d is Dictionary else {}

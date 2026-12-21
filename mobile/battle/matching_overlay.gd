@@ -30,6 +30,11 @@ var _t := 0.0
 var _done := -1.0  # 다 찬 뒤 흐른 시간 (< 0 = 아직)
 var _cancel: Button
 var _skins := {}
+# 비공개 방 · 친구 초대 (2026-12-21, CrazyGames 판 — coop.md 6.9절, crazygames.md 14절)
+var _invite: Button  # [초대 링크] — 링크를 복사한다
+var _start: Button  # [시작] — 방장만
+var _fail := ""  # 방을 못 만들었거나 못 들어간 까닭 ("" = 없음)
+var _copied := 0.0  # "복사했다" 안내가 남은 초
 
 
 func _ready() -> void:
@@ -56,6 +61,59 @@ func _ready() -> void:
 		Sfx.play("click")
 		close())
 	add_child(_cancel)
+	room.join_failed.connect(_on_join_failed)
+	_invite = Button.new()
+	_invite.name = "Invite"
+	_invite.text = tr("COOP_FRIEND_INVITE")
+	UiKit.btn_yellow(_invite, 34)
+	_invite.pressed.connect(_copy_invite)
+	add_child(_invite)
+	_start = Button.new()
+	_start.name = "HostStart"
+	_start.text = tr("COOP_FRIEND_START")
+	UiKit.btn_primary(_start, 36)
+	_start.pressed.connect(func() -> void:
+		Sfx.play("click")
+		room.start())
+	add_child(_start)
+	_invite.visible = false
+	_start.visible = false
+
+
+## 친구 방 — code 가 비면 새 비공개 방을 만들고, 있으면 그 코드로 들어간다 (CrazyGames 판).
+func open_friend(code := "") -> void:
+	coop = true
+	if not (room_ok == 1 or (room_ok < 0 and ROOM.can_use())):
+		# 서버를 못 쓴다 — AI 판으로 바꾸지 않고 까닭만 보인다
+		open_failed("server")
+		return
+	room.join_code = code
+	room.make_private = code == ""
+	open()
+
+
+func open_failed(why: String) -> void:
+	slots = [{}, {}, {}, {}]
+	_t = 0.0
+	_done = -1.0
+	visible = true
+	_cancel.visible = true
+	room_mode = false
+	_on_join_failed(why)
+
+
+func _on_join_failed(why: String) -> void:
+	_fail = why if why != "" else "server"
+	_cancel.text = tr("COOP_FRIEND_CLOSE")
+	Sfx.play("click", 0.8)
+
+
+func _copy_invite() -> void:
+	Sfx.play("click")
+	var link := CrazyGames.invite_link(room.code)
+	DisplayServer.clipboard_set(link)
+	print("[Coop] invite link ", link)
+	_copied = 2.5
 
 
 func open(fake_time := Rules.MATCH_FAKE_TIME) -> void:
@@ -65,6 +123,8 @@ func open(fake_time := Rules.MATCH_FAKE_TIME) -> void:
 	visible = true
 	_cancel.visible = true
 	_tick = -1
+	_fail = ""
+	_copied = 0.0
 	mm.coop = coop
 	room_mode = coop and (room_ok == 1 or (room_ok < 0 and ROOM.can_use()))
 	_cancel.text = tr("COOP_ROOM_LEAVE") if room_mode else tr("BATTLE_CANCEL")
@@ -88,6 +148,12 @@ func _on_room_failed() -> void:
 
 
 func close() -> void:
+	if _fail != "":
+		_fail = ""
+		room_mode = false
+		visible = false
+		closed.emit()
+		return
 	if room_mode:
 		room.leave()  # 나가기 — 남은 사람의 AI 채우는 10초가 처음부터 (서버)
 	else:
@@ -130,8 +196,22 @@ func _process(delta: float) -> void:
 		_done += delta
 	var c := card()
 	var s := c.size.x / CARD_W
+	_copied = maxf(_copied - delta, 0.0)
+	var friend: bool = room_mode and room.private and _done < 0.0 and _fail == ""
+	_invite.visible = friend
+	_start.visible = friend and room.is_host() and str(room.state) == "open"
 	_cancel.size = Vector2(360.0, 120.0) * s
 	_cancel.position = Vector2(c.get_center().x - _cancel.size.x / 2.0, c.end.y - 150.0 * s)
+	if friend:  # [나가기][초대 링크]([시작]) 한 줄 — 카드 안 여백 40, 버튼 사이 24
+		var n := 3 if _start.visible else 2
+		var bw := (CARD_W - 80.0 - 24.0 * (n - 1)) / n
+		var bs := Vector2(bw, 120.0) * s
+		var y := c.end.y - 150.0 * s
+		var row: Array = [_cancel, _invite, _start] if n == 3 else [_cancel, _invite]
+		for k in n:
+			var b: Button = row[k]
+			b.size = bs
+			b.position = Vector2(c.position.x + (40.0 + k * (bw + 24.0)) * s, y)
 	if room_mode and _done < 0.0:
 		_room_slots()
 		if room.state == "count":
@@ -160,6 +240,15 @@ func _room_slots() -> void:
 
 ## 대기룸 제목·부제
 func _room_lines() -> Array:
+	if _fail != "":
+		var why := {"not_found": "COOP_FRIEND_NOT_FOUND", "full": "COOP_FRIEND_FULL",
+				"version": "COOP_FRIEND_VERSION"}.get(_fail, "COOP_FRIEND_SERVER") as String
+		return [tr("COOP_FRIEND_FAIL"), tr(why), UiKit.ORANGE_DEEP]
+	if room.private and str(room.state) == "open":
+		var sub := tr("COOP_FRIEND_HOST_SUB") if room.is_host() else tr("COOP_FRIEND_WAIT_HOST")
+		if _copied > 0.0:
+			sub = tr("COOP_FRIEND_COPIED")
+		return [tr("COOP_FRIEND_TITLE") + "  ·  " + tr("COOP_FRIEND_CODE").format({"c": room.code}), sub, UiKit.BROWN]
 	match str(room.state):
 		"count":
 			var n := maxi(int(ceil(room.start_left)), 1)
@@ -184,7 +273,7 @@ func _draw() -> void:
 		title = tr("COOP_MATCHED") if _done >= 0.0 else tr("COOP_SEARCHING")
 	var title_col := UiKit.BROWN
 	var sub := tr("BATTLE_SEARCH_SUB").format({"t": Rules.clock(_t)})
-	if room_mode and _done < 0.0:
+	if (room_mode or _fail != "") and _done < 0.0:
 		var ln := _room_lines()
 		title = ln[0]
 		sub = ln[1]

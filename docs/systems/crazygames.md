@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-21 13차 (진행 저장을 SDK Data Module 로, 13절) · 2026-12-21 12차 (게임 이름 부제·사이트 음소거, 2절) · 2026-12-21 11차 (처음 언어 = SDK locale 먼저·홍콩 중국어 번체, 2절) · 2026-12-21 10차 (PC 는 터치 버튼 숨김·키 안내, 2절) · 2026-12-21 9차 (첫 닉네임 필수·저장 위치 분리, 2절) · 2026-12-21 8차 (시험 주소 github.io/Block/cg/, 12절) · 2026-12-21 7차 (3D·안 쓰는 모듈을 뺀 웹 엔진 직접 빌드 → 17.42 MB, 11절) · 2026-12-21 6차 (영문 제목·소개·태그에 Tetris·Bricks 검색어 — 원더, 7.1·7.4절) · 2026-12-21 5차 (일본어·간체 네모 글자를 Noto Sans SC 로 메움, 19.98 MB — 4·9.1절) · 2026-12-21 4차 (CrazyGames 계정·앱 동기화 검토 — 10절) · 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
+| 최종 수정일 | 2026-12-22 14차 (친구와 하기·초대 링크·Instant Multiplayer·CrazyGames 이름, 14절) · 2026-12-21 13차 (진행 저장을 SDK Data Module 로, 13절) · 2026-12-21 12차 (게임 이름 부제·사이트 음소거, 2절) · 2026-12-21 11차 (처음 언어 = SDK locale 먼저·홍콩 중국어 번체, 2절) · 2026-12-21 10차 (PC 는 터치 버튼 숨김·키 안내, 2절) · 2026-12-21 9차 (첫 닉네임 필수·저장 위치 분리, 2절) · 2026-12-21 8차 (시험 주소 github.io/Block/cg/, 12절) · 2026-12-21 7차 (3D·안 쓰는 모듈을 뺀 웹 엔진 직접 빌드 → 17.42 MB, 11절) · 2026-12-21 6차 (영문 제목·소개·태그에 Tetris·Bricks 검색어 — 원더, 7.1·7.4절) · 2026-12-21 5차 (일본어·간체 네모 글자를 Noto Sans SC 로 메움, 19.98 MB — 4·9.1절) · 2026-12-21 4차 (CrazyGames 계정·앱 동기화 검토 — 10절) · 2026-12-21 3차 (용량 줄이기 — CrazyGames 판만 그림·글꼴·ICU·배경음악 교체, 31.1 → 19.96 MB — 4·9절) · 2026-12-21 2차 (제출용 글·커버 초안 3장·미리보기 영상 녹화 계획 — 7·8절, Esc·R 키가 판을 끝내지 않게 — 7.3절) · 2026-12-21 (원더 "CrazyGames 서비스 준비 해줘" — 첫 작성) |
 | 게임 버전 | 1.0.4 (모바일 앱과 같은 코드) |
 | 상태 | **빌드·로컬 확인까지**. CrazyGames 개발자 포털 업로드·제출은 아직 안 함 |
 
@@ -341,3 +341,22 @@ CrazyGames 판의 진행은 SDK Data Module(`window.CrazyGames.SDK.data`, localS
   - 브라우저 파일(IndexedDB `/userfs`)을 지우고 다시 열기 → Data Module 에서 복원, 닉네임 창 없이 로비
   - SDK 를 막은 새 프로필 → "data module off — 브라우저 저장만", 닉네임 입력 → 새로고침해도 유지
 
+
+## 14. 멀티플레이 등록 — 친구와 하기 (2026-12-22, 원더 "친구 초대 만들고 멀티 등록")
+
+게임 규칙은 [coop.md](coop.md) 6.9절. 여기는 CrazyGames 쪽 연결만.
+
+| SDK | 게임 |
+| --- | --- |
+| `game.inviteParams` · `?room=` | 켜자마자(스플래시·첫 닉네임 뒤, 출석 창보다 먼저) 그 코드 방으로 들어간다 (`CrazyGames.take_invite()` → `title_mobile._cg_room_entry()`) |
+| `game.isInstantMultiplayer` · `?cg_instant=1` | 첫 사람이 곧장 새 비공개 방을 연다 |
+| `addJoinRoomListener` | 로비에 있으면 지금 대기실을 닫고 그 방으로 (`invite_requested`) |
+| `game.updateRoom({roomId, isJoinable, inviteParams:{room}})` | 방 코드가 생기거나 판 시작·끝으로 들어갈 수 있는지가 바뀔 때만 보낸다 |
+| `game.leftRoom()` | 친구 방에서 나갈 때 |
+| `game.inviteLink({room})` | [초대 링크] — 클립보드로 복사 |
+| `user.getUser()` · `addAuthListener` | 로그인한 유저는 CrazyGames 이름(20자까지)을 닉네임으로 쓰고 첫 닉네임 창을 건너뛴다. 손님은 지금처럼 입력 |
+| `settings.disableChat` | 음성 대화는 지금 모든 판에서 꺼져 있다(`GameState.VOICE_FEATURE` 거짓). CrazyGames 판은 켜더라도 `chat_disabled()` 를 따른다 |
+
+- [친구와] 버튼(로비 플레이 탭 시작 띠 오른쪽)은 서버에 비공개 방 함수가 있을 때만 보인다. 확인은 계정 없이(공개 키) 한다 — 로비만 열어서 익명 계정이 생기지 않게(웹판은 첫 판 뒤에 계정, `cloud.gd ensure_auth`). 방을 만들거나 들어갈 때는 `ensure_auth(true)` 라 초대로 온 첫 방문자도 그때 계정이 생긴다.
+- 제출 양식: 멀티플레이 = 예, 로비 크기 최소 1 · 최대 4, 초대 = 예, Instant Multiplayer = 예.
+- 시험 주소에서 SDK 없이 흐름 보기: `…/cg/index.html?room=코드`, `?cg_instant=1`. 로컬 SDK 는 `?user_response=user1|user2|logged_out` 로 유저를 바꾼다.

@@ -20,6 +20,7 @@ const SEATS := 4
 signal changed()
 signal matched(setup: Dictionary)
 signal failed()
+signal join_failed(why: String)  # 비공개 방 만들기·코드 입장 실패 — "not_found" · "version" · "full" · "server"
 
 var room_id := ""
 var state := ""  # "" = 들어가는 중 · open · count · play
@@ -33,6 +34,14 @@ var active := false  # 물어보는 중
 var _run := 0
 ## 시험: 서버 대신 이 객체에 enter/poll/leave 를 부른다 (tests/room_shots)
 var fake: Object = null
+# 비공개 방 (2026-12-21, coop.md 6.9절 · ops/coop_private.sql) — 지금은 CrazyGames 판만 연다
+var join_code := ""  # 다음 enter() 가 이 코드로 들어간다 (초대 링크)
+var make_private := false  # 다음 enter() 가 새 비공개 방을 만든다
+var private := false  # 지금 방이 비공개 방
+var code := ""  # 비공개 방 코드
+var host := -1  # 방장 자리 (가장 앞 자리) — 시작은 방장만
+var _first_private := false  # 이번 enter 가 만들기·코드 입장이었다
+var _cg_room := ""  # 마지막으로 SDK 에 알린 방 (코드 + 들어올 수 있나)
 
 
 static func can_use() -> bool:
@@ -49,6 +58,11 @@ func enter() -> void:
 ## 방에서 나간다 (대기 화면 [나가기] · 판 뒤 [로비로]).
 func leave() -> void:
 	_run += 1
+	if private:
+		CrazyGames.left_room()
+	private = false
+	code = ""
+	_cg_room = ""
 	if active or room_id != "":
 		if fake != null:
 			fake.call("leave")
@@ -61,7 +75,29 @@ func leave() -> void:
 func _enter_call() -> Dictionary:
 	if fake != null:
 		return fake.call("enter")
+	var jc := join_code
+	var mk := make_private
+	join_code = ""
+	make_private = false
+	_first_private = mk or jc != ""
+	if mk:
+		return await CoopServer.room_private(GameState.nickname, GameState.selected_cat, Weapons.my_gear())
+	if jc != "":
+		return await CoopServer.room_join(jc, GameState.nickname, GameState.selected_cat, Weapons.my_gear())
 	return await CoopServer.room_enter(GameState.nickname, GameState.selected_cat, Weapons.my_gear())
+
+
+## 방장 [시작] — 빈자리를 AI 로 채우고 5초 뒤 시작 (서버).
+func start() -> void:
+	if not private or seat != host:
+		return
+	var v := await CoopServer.room_start()
+	if active and not v.is_empty() and not v.has("error"):
+		_apply(v)
+
+
+func is_host() -> bool:
+	return private and seat >= 0 and seat == host
 
 
 func _poll_call() -> Dictionary:
@@ -81,6 +117,11 @@ func _loop(run: int) -> void:
 	var v := await _enter_call()
 	if run != _run:
 		return
+	if _first_private and (v.is_empty() or v.has("error")):
+		# 비공개 방을 못 만들었거나 코드로 못 들어갔다 — AI 판으로 바꾸지 않고 까닭을 보인다
+		active = false
+		join_failed.emit(str(v.get("error", "server")))
+		return
 	if v.is_empty() or v.has("gone"):
 		_fail()
 		return
@@ -95,9 +136,15 @@ func _loop(run: int) -> void:
 		if run != _run:
 			return
 		if v.has("gone"):
-			# 앱이 오래 뒤에 있어 방에서 빠졌다 — 새로 들어간다
+			# 앱이 오래 뒤에 있어 방에서 빠졌다 — 새로 들어간다 (비공개 방이면 같은 코드로)
+			if private and code != "":
+				join_code = code
 			v = await _enter_call()
 			if run != _run:
+				return
+			if v.has("error"):
+				active = false
+				join_failed.emit(str(v.error))
 				return
 		if v.is_empty() or v.has("gone"):
 			fails += 1
@@ -125,12 +172,21 @@ func _apply(v: Dictionary) -> bool:
 	fill_left = float(v.get("fill_in", -1.0)) if v.get("fill_in") != null else -1.0
 	start_left = float(v.get("start_in", -1.0)) if v.get("start_in") != null else -1.0
 	bots = _bots(v) if state == "count" else {}
+	private = bool(v.get("private", false))
+	code = str(v.get("code")) if v.get("code") != null else ""
+	host = int(v.get("host")) if v.get("host") != null else -1
+	if private:
+		var tag := code + ("+" if members.size() < SEATS else "-")
+		if tag != _cg_room:  # 바뀔 때만 SDK 에 알린다
+			_cg_room = tag
+			CrazyGames.update_room(code, members.size() < SEATS)
 	changed.emit()
 	if state == "play" and v.get("game") is Dictionary:
 		active = false
 		_run += 1  # 판 중에는 판(coop_main)이 3초마다 알린다
 		var setup := CoopRules.online_setup(v.game)
 		setup["room"] = room_id
+		setup["private"] = private
 		matched.emit(setup)
 		return true
 	return false

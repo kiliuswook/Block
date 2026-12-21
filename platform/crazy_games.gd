@@ -165,6 +165,96 @@ func push_item(key: String, text: String) -> void:
 		DirAccess.remove_absolute(PENDING_PATH)
 
 
+# --- 친구 초대 · 비공개 방 (2026-12-21 원더 결정 "친구 초대 만들고 멀티 등록", crazygames.md 14절) -------------
+# head include 가 SDK init 때 담아 두는 값: window.cgInvite(game.inviteParams — 초대 링크로 들어옴) ·
+# window.cgInstant(game.isInstantMultiplayer) · window.cgJoin(addJoinRoomListener — 게임 중 친구 방 들어가기) ·
+# window.cgUser(user.getUser().username, 로그인 안 했으면 "") · window.cgNoChat(game.settings.disableChat).
+# SDK 가 없는 시험 주소(cg/)는 주소 뒤 `?room=코드` · `?cg_instant=1` 이 같은 길을 탄다.
+signal invite_requested(code: String)  # 게임 중에 친구 방으로 들어가라는 요청 (addJoinRoomListener)
+var _invite_taken := false
+var _instant_taken := false
+var _user_seen := ""
+
+
+## 시작할 때 초대로 들어왔으면 그 방 코드 (한 번만 돌려준다).
+func take_invite() -> String:
+	if _invite_taken or not on() or not OS.has_feature("web"):
+		return ""
+	_invite_taken = true
+	var c := str(JavaScriptBridge.eval("(function(){try{var p=window.cgInvite;if(p&&p.room)return String(p.room);"
+			+ "return new URLSearchParams(location.search).get('room')||''}catch(e){return ''}})()", true))
+	return c.strip_edges().to_upper().left(12)
+
+
+## 시작할 때 Instant Multiplayer(파티의 첫 사람)면 참 — 곧장 새 비공개 방 (한 번만).
+func take_instant() -> bool:
+	if _instant_taken or not on() or not OS.has_feature("web"):
+		return false
+	_instant_taken = true
+	return bool(JavaScriptBridge.eval("!!window.cgInstant||new URLSearchParams(location.search).get('cg_instant')==='1'",
+			true))
+
+
+## CrazyGames 에 로그인한 유저 이름 (손님·SDK 없음 = "").
+static func user_name() -> String:
+	if not on() or not OS.has_feature("web"):
+		return ""
+	return str(JavaScriptBridge.eval("String(window.cgUser||'')", true)).strip_edges()
+
+
+## 채팅을 꺼야 하나 (game.settings.disableChat). 게임에 글 채팅은 없고 음성 채팅만 이 값을 본다.
+static func chat_disabled() -> bool:
+	if not on() or not OS.has_feature("web"):
+		return false
+	return bool(JavaScriptBridge.eval("!!window.cgNoChat", true))
+
+
+## 지금 든 비공개 방을 CrazyGames 에 알린다 — 친구 목록·초대 알림에서 [참가]가 이 방으로 온다.
+func update_room(code: String, joinable: bool) -> void:
+	if not on() or not OS.has_feature("web") or code == "":
+		return
+	print("[CrazyGames] updateRoom ", code, " joinable=", joinable)
+	JavaScriptBridge.eval("(function(){try{if(window.cgReady)window.CrazyGames.SDK.game.updateRoom({roomId:%s,"
+			% JSON.stringify(code) + "isJoinable:%s,inviteParams:{room:%s}})}catch(e){console.warn('[CrazyGames] updateRoom',e)}})()"
+			% ["true" if joinable else "false", JSON.stringify(code)], true)
+
+
+## 방에서 나왔다.
+func left_room() -> void:
+	if not on() or not OS.has_feature("web"):
+		return
+	print("[CrazyGames] leftRoom")
+	JavaScriptBridge.eval("(function(){try{if(window.cgReady)window.CrazyGames.SDK.game.leftRoom()}catch(e){}})()", true)
+
+
+## 방 초대 링크 — SDK inviteLink({room}), SDK 가 없으면 이 주소 + `?room=코드`.
+func invite_link(code: String) -> String:
+	if not OS.has_feature("web"):
+		return "?room=" + code
+	return str(JavaScriptBridge.eval("(function(){var c=%s;try{if(window.cgReady){var l=window.CrazyGames.SDK.game.inviteLink({room:c});"
+			% JSON.stringify(code) + "if(typeof l==='string'&&l)return l}}catch(e){}return location.origin+location.pathname+'?room='+c})()", true))
+
+
+func _poll_social() -> void:
+	if not OS.has_feature("web"):
+		return
+	var j := str(JavaScriptBridge.eval("(function(){var p=window.cgJoin;window.cgJoin=null;return p&&p.room?String(p.room):''})()",
+			true))
+	if j != "":
+		print("[CrazyGames] join room ", j)
+		invite_requested.emit(j.strip_edges().to_upper())
+	var u := user_name()
+	if u != _user_seen:
+		_user_seen = u
+		if u != "" and GameState.nickname != u.left(20):
+			# CrazyGames 유저 이름을 게임 이름으로 (요건: 친구가 알아보게). 손님은 직접 정한 이름 그대로.
+			print("[CrazyGames] user ", u)
+			GameState.nickname = u.left(20)
+			GameState.nick_custom = true
+			GameState.save_game()
+			Ranks.rename_and_resubmit()
+
+
 var _playing := false
 var _loaded := false
 
@@ -189,6 +279,7 @@ func _process(delta: float) -> void:
 		return
 	_poll = 0.25
 	_sync_mute()
+	_poll_social()
 	var scene := get_tree().current_scene
 	if scene == null:
 		return

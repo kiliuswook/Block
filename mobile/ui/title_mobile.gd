@@ -824,6 +824,9 @@ func _build_lobby() -> void:
 	_battle.battle_pressed.connect(_open_matching)
 	_battle.coop_pressed.connect(_start_coop)
 	_battle.solo_pressed.connect(_start_solo)
+	_battle.friend_pressed.connect(func() -> void: _open_friend(""))
+	if CRAZY_GAMES.on() and not CrazyGames.invite_requested.is_connected(_on_cg_invite):
+		CrazyGames.invite_requested.connect(_on_cg_invite)
 	# 설명 팝업(모드마다 내용) · 보상 팝업(대전·협동 같은 보상 — battle_reward_info 하나) — 다른 BM 팝업과 같은 층
 	var mode_info := MODE_INFO.new()
 	mode_info.name = "MultiModeInfo"
@@ -1344,6 +1347,48 @@ func _open_matching(coop := false) -> void:
 	$UI.move_child(_matching, -1)
 	_matching.coop = coop
 	_matching.open()
+
+
+## 친구 방 (CrazyGames 판, 2026-12-21 — coop.md 6.9절): code 가 비면 새 비공개 방, 있으면 그 코드로 들어간다.
+func _open_friend(code: String) -> void:
+	if _matching == null:
+		_matching = MATCHING.new()
+		_matching.name = "Matching"
+		$UI.add_child(_matching)
+	if _matching.visible:
+		_matching.close()
+	$UI.move_child(_matching, -1)
+	if Engine.has_meta("coop_setup"):
+		Engine.remove_meta("coop_setup")
+	set_return_kind("coop")
+	_lobby_goto(TAB_BATTLE, false)
+	_matching.open_friend(code)
+
+
+## 게임 중에 CrazyGames 친구 목록·초대 알림에서 [참가] (addJoinRoomListener) — 로비면 곧장 그 방으로.
+func _on_cg_invite(code: String) -> void:
+	if not is_inside_tree() or _splash or (_first_nick != null and _first_nick.visible):
+		CrazyGames.set_meta("pending_room", code)
+		return
+	_open_friend(code)
+
+
+## 앱을 켜자마자: 초대 링크로 들어왔으면 그 방, Instant Multiplayer(파티의 첫 사람)면 새 비공개 방으로 곧장.
+## 출석 창보다 먼저 — 참이면 이번에는 출석 창을 띄우지 않는다(로비에 돌아오면 다시 묻는다).
+func _cg_room_entry() -> bool:
+	if not CRAZY_GAMES.on():
+		return false
+	var code := CrazyGames.take_invite()
+	if code == "" and CrazyGames.has_meta("pending_room"):
+		code = str(CrazyGames.get_meta("pending_room"))
+		CrazyGames.remove_meta("pending_room")
+	if code != "":
+		_open_friend(code)
+		return true
+	if CrazyGames.take_instant():
+		_open_friend("")
+		return true
+	return false
 
 
 func _lobby_back() -> void:
@@ -2131,6 +2176,8 @@ func _need_first_nick() -> bool:
 		return false  # 업데이트 창을 닫으면 그때 묻는다 (_on_update_closed)
 	if GameState.nick_custom or Platform.user_name().strip_edges() != "":
 		return false
+	if CRAZY_GAMES.user_name() != "":
+		return false  # CrazyGames 에 로그인한 유저 — 그 이름을 쓴다 (crazy_games.gd _poll_social)
 	if _first_nick != null and _first_nick.visible:
 		return false
 	var args := OS.get_cmdline_user_args()
@@ -2379,6 +2426,8 @@ func _open_attend() -> void:
 ## 오늘 아직 출석하지 않았으면 팝업 — 스플래시를 넘긴 뒤(첫 닉네임 창이 있으면 그 뒤) · 판 뒤 로비 · 앱 복귀.
 ## tests/ 시험 실행은 끈다(`-- --attend-ask` 로 켠다).
 func _maybe_attend() -> void:
+	if not _splash and not (_first_nick != null and _first_nick.visible) and not _update_open() and _cg_room_entry():
+		return
 	if _attend_pop == null or _splash or Bm.attend_done() or _attend_pop.visible:
 		return
 	if _first_nick != null and _first_nick.visible:

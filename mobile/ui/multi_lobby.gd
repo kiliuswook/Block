@@ -23,6 +23,7 @@ signal solo_pressed()  # 싱글 무한모드 카드 [시작] → 매칭 없이 �
 signal solo_rank_pressed()  # 싱글 무한모드 카드 [순위] → 최고 층수 순위 팝업 (solo_rank_view.gd)
 signal rank_pressed()  # [순위] → 멀티 순위 팝업 (battle_rank_view.gd)
 signal info_pressed(mode: String)  # 모드 설명 아이콘 — "battle" · "coop"
+signal friend_pressed()  # [친구와] → 비공개 방 (CrazyGames 판만, 2026-12-21 — coop.md 6.9절)
 signal reward_pressed(mode: String)  # 위 줄 [보상] — 대전·협동 같은 보상이라 늘 "multi" (2026-12-10 원더 "보상버튼을 하나로 합쳐줘")
 
 const W := 960.0  # 내용 폭 (1080 기준 양옆 60)
@@ -105,6 +106,9 @@ var rank_btn: Button
 var start_btns: Array = []  # [대전 시작, 같이 오르기 시작]
 var info_btns: Array = []
 var solo_btn: Button
+var friend_btn: Button  # CrazyGames 판만 — 서버에 비공개 방 함수가 있을 때만 보인다
+const P_FRIEND_W := 300.0  # 주 버튼 띠 오른쪽 [친구와] (화면 좌표)
+const P_FRIEND_GAP := 24.0
 var solo_rank_btn: Button
 var reward_btn: Button
 var reward_btns: Array = []  # 예전 이름 (테스트) — [reward_btn] 하나
@@ -173,6 +177,18 @@ func _ready() -> void:
 		add_child(b)
 		start_btns.append(b)
 		info_btns.append(_icon_btn(mode + "Info", "art_info.png", func() -> void: info_pressed.emit(mode)))
+	if preload("res://platform/crazy_games.gd").on():
+		friend_btn = Button.new()
+		friend_btn.name = "FriendStart"
+		friend_btn.text = tr("COOP_FRIEND_BTN")
+		friend_btn.focus_mode = Control.FOCUS_NONE
+		UiKit.btn_yellow(friend_btn, 40)
+		friend_btn.visible = false
+		friend_btn.pressed.connect(func() -> void:
+			Sfx.play("click")
+			friend_pressed.emit())
+		add_child(friend_btn)
+		_probe_friend.call_deferred()
 	solo_btn = Button.new()
 	solo_btn.name = "SoloStart"
 	solo_btn.text = tr("SOLO_START")
@@ -268,6 +284,16 @@ func content_rect() -> Rect2:
 	return Rect2((view.x - W * s) / 2.0, y0 + minf(spare * 0.3, 80.0), W * s, h)
 
 
+## 서버에 비공개 방 함수가 있으면 [친구와]를 보인다 (SQL 적용 전에는 공개 매칭만).
+func _probe_friend() -> void:
+	var ok: bool = await preload("res://mobile/coop/coop_server.gd").private_ok()
+	if friend_btn == null or not is_instance_valid(friend_btn):
+		return
+	friend_btn.visible = (ok or "--friend-ui" in OS.get_cmdline_user_args()) and _hero_on()
+	print("[Coop] friend rooms ", "on" if friend_btn.visible else "off (server)")
+	_place()
+
+
 ## 카드가 설 수 있는 아래 끝 — 세로 시안은 주 버튼 띠 위 (2026-12-19).
 func _body_bottom() -> float:
 	if _hero_on():
@@ -361,6 +387,11 @@ func _place() -> void:
 		if hero:  # 시작 버튼은 카드 밖 아래 띠 (화면 좌표 — 배율 없이 늘 같은 크기)
 			var b: Button = start_btns[i]
 			var band := band_rect()
+			if friend_btn != null and friend_btn.visible:  # [버티기 시작 ......][친구와] 같은 띠 한 줄
+				friend_btn.size = Vector2(P_FRIEND_W, band.size.y)
+				friend_btn.position = Vector2(band.end.x - P_FRIEND_W, band.position.y)
+				friend_btn.add_theme_font_size_override("font_size", UiKit.fs(40))
+				band.size.x -= P_FRIEND_W + P_FRIEND_GAP
 			b.position = band.position
 			b.size = band.size
 			b.add_theme_font_size_override("font_size", UiKit.fs(54))
