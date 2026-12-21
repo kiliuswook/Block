@@ -32,3 +32,6 @@ __pycache__/
 
 # CrazyGames 내보내기 중에만 잠깐 생기는 ICU 데이터 (addons/crazygames_export, docs/systems/crazygames.md 9절)
 /icudt_godot.dat
+
+# CrazyGames 글꼴 서브셋 원본 (구글 폰트 가변 글꼴 27 MB, 받는 주소는 tools/crazygames/make_fonts.py)
+/tools/crazygames/fonts_src/*.ttf

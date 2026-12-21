@@ -44,7 +44,7 @@ func _begin_customize_resources(_platform: EditorExportPlatform, features: Packe
 
 
 func _get_customization_configuration_hash() -> int:
-	return hash([QUALITY, 3])
+	return hash([QUALITY, 4])
 
 
 func _customize_resource(res: Resource, path: String) -> Resource:
