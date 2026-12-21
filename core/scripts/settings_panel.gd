@@ -241,6 +241,14 @@ func _tall() -> bool:
 # --- 기본 페이지 ---------------------------------------------------------------
 
 
+var _version_lbl: Label  # 카드 맨 아래 게임 버전 (세로만)
+
+
+## 설정 화면 맨 아래 글자: "v1.0.4" — project.godot `application/config/version` (스토어 버전 이름과 같다).
+static func version_text() -> String:
+	return "v" + str(ProjectSettings.get_setting("application/config/version", ""))
+
+
 func _build_main_page() -> Control:
 	var page := Control.new()
 	var cw := minf(CARD_W, vw - 80.0)
@@ -359,6 +367,17 @@ func _build_main_page() -> Control:
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 			_reset_btn.add_theme_color_override(c, UiKit.RED_DEEP)
 	_main_rows.append({"node": _reset_btn, "h": 64.0 if _tall() else 80.0, "studs": not _tall()})
+	if _tall():  # 2026-12-21 원더 "설정화면 하단에 게임 버전 표시" — 카드 맨 아래 작은 회색 글자 (모바일 세로만)
+		_version_lbl = Label.new()
+		_version_lbl.text = version_text()
+		_version_lbl.position = Vector2(CARD_PAD, 0.0)
+		_version_lbl.size = Vector2(inner, 36.0)
+		_version_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_version_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_version_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UiKit.label(_version_lbl, 18, UiKit.MUTED)
+		page.add_child(_version_lbl)
+		_main_rows.append({"node": _version_lbl, "h": 44.0})
 	if _tall():
 		_order_tall(page, inner, vol_nodes, vib, divider)
 	_layout_main()
@@ -399,7 +418,7 @@ func _order_tall(page: Control, inner: float, vol_nodes: Array, vib: Control, di
 	_acct_head = out[acct_at].node
 	var before := out.size()
 	for r: Dictionary in _main_rows:
-		if r.node != divider and r.node != _reset_btn:
+		if r.node != divider and r.node != _reset_btn and r.node != _version_lbl:
 			take.call(r.node)
 	if out.size() == before:  # 계정 줄이 없으면 제목도 뺀다
 		var h: Control = out[acct_at].node
@@ -408,6 +427,7 @@ func _order_tall(page: Control, inner: float, vol_nodes: Array, vib: Control, di
 		_acct_head = null
 	take.call(divider)
 	take.call(_reset_btn)
+	take.call(_version_lbl)
 	_main_rows = out
 
 
