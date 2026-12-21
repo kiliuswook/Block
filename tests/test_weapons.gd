@@ -102,7 +102,10 @@ func _test_tables() -> void:
 	var sizes: Array = []
 	for lv in range(1, Weapons.LV_MAX + 1):
 		sizes.append(Weapons.area("bomb", lv).size())
-	_check(sizes == [5, 9, 9, 9], "bomb: blast cells per grade %s (max 3×3)" % str(sizes))
+	_check(sizes == [5, 5, 9, 12], "bomb: blast cells per grade %s (+ · + · 3×3 · 3×3 + up/left/right)" % str(sizes))
+	var a4 := Weapons.area("bomb", 4)
+	_check(a4.has(Vector2i(0, -2)) and a4.has(Vector2i(-2, 0)) and a4.has(Vector2i(2, 0)) and not a4.has(Vector2i(0, 2))
+			and not Weapons.area("bomb", 2).has(Vector2i(1, 1)), "bomb: Lv2 is a +, Lv4 reaches 2 up/left/right but not down")
 	var cds: Array = []
 	for lv in range(1, Weapons.LV_MAX + 1):
 		cds.append(int(Weapons.cooldown("bomb", lv)))
@@ -543,7 +546,7 @@ func _test_bomb(mode: int, tag: String, r: int) -> void:
 	board.weapon_fire()
 	_run(5.2)
 	_check(not player.alive and not board.playing, tag + ": bomb kills its own cat")
-	# 4단계도 3×3 9칸: 대각선까지 부수고 두 칸 옆은 남는다. 쿨타임 10초, 판 시작은 16초
+	# 4단계 12칸: 3×3 + 위·좌·우 두 칸째. 두 칸 옆은 부서지고 세 칸 옆·두 칸 옆 위 대각은 남는다. 쿨타임 10초, 판 시작은 16초
 	_new_board(mode, "bomb", 4)
 	_check(is_equal_approx(start_cd, 16.0), tag + ": bomb start cooldown 16 s even at Lv4")
 	board.weapon_cd = start_cd
@@ -552,13 +555,15 @@ func _test_bomb(mode: int, tag: String, r: int) -> void:
 	board.playing = true
 	_cat_at(Vector2i(4, r), 1)
 	board.grid[Vector2i(5, r - 1)] = "I"  # 대각선 — 부서진다
-	board.grid[Vector2i(6, r)] = "I"  # 두 칸 옆 — 남는다
+	board.grid[Vector2i(6, r)] = "I"  # 두 칸 옆 — 부서진다
+	board.grid[Vector2i(6, r - 1)] = "I"  # 두 칸 옆 한 칸 위 — 남는다
+	board.grid[Vector2i(7, r)] = "I"  # 세 칸 옆 — 남는다
 	board.weapon_fire()
 	_check(is_equal_approx(board.weapon_cd, 10.0) and board.weapon_cd_frac() > 0.99, tag + ": bomb Lv4 cooldown 10 s")
 	_cat_at(Vector2i(8, r - 3), 1)
 	_run(5.2)
-	_check(board.grid.has(Vector2i(6, r)) and _col_cells(5, r) == 0
-			and player.alive, tag + ": bomb Lv4 = 3×3 (max 9 cells)")
+	_check(board.grid.has(Vector2i(7, r)) and _col_cells(6, r) == 1 and _col_cells(5, r) == 0
+			and player.alive, tag + ": bomb Lv4 = 12 cells (3×3 + 2 left/right/up)")
 	# 다른 째깍 폭탄 범위에 있으면 따라 터진다
 	_new_board(mode, "bomb", 1)
 	board.playing = true

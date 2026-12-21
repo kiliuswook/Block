@@ -561,7 +561,9 @@ func _weapon_plan(col: int, band: Vector2i, feet_row: int, s: float) -> Variant:
 ## 째깍 폭탄을 놓아도 되나 — 범위 밖으로 걸어서 닿는 열이 있다(4칸 안). 없으면 놓지 않는다(자폭 막기).
 const PLANT_LEAD := 2.0  # 놓인 째깍 폭탄은 실제보다 이만큼 일찍 터질 것으로 보고 비킨다 (초)
 func _plant_escape(col: int, band: Vector2i) -> bool:
-	var h := Weapons.stat("bomb", "size", maxi(gear_lv, 1)) / 2
+	var h := 0  # 범위가 옆으로 닿는 칸 수 (4단계 12칸은 좌우 2칸)
+	for d: Vector2i in Weapons.area("bomb", maxi(gear_lv, 1)):
+		h = maxi(h, absi(d.x))
 	var reach := _reach_map(col, band.y + 1)
 	for x: int in reach:
 		if absi(x - col) > h and absi(x - col) <= 4 and int((reach[x] as Array)[0]) >= 0:

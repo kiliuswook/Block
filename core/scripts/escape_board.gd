@@ -5424,8 +5424,9 @@ func _plant_boom(c: Vector2i, lv: int) -> void:
 	var n := Weapons.stat("bomb", "size", lv)
 	booms.append([center, 0.0])
 	for d: Vector2i in offs:
-		if absi(d.x) + absi(d.y) == n / 2 and (d.x == 0 or d.y == 0):
-			booms.append([_cell_rect(c + d).get_center(), 0.0])  # 범위 끝 네 곳에도 — 어디까지 터졌는지 보이게
+		if d != Vector2i.ZERO and (d.x == 0 or d.y == 0) and not offs.has(d + Vector2i(signi(d.x), signi(d.y))):
+			booms.append([_cell_rect(c + d).get_center(), 0.0])  # 범위 끝(팔 끝)마다 — 어디까지 터졌는지 보이게
+			n = maxi(n, 2 * (absi(d.x) + absi(d.y)) + 1)
 	rings.append([center, 0.0, CELL * (1.0 + 0.55 * n), Color(1.0, 0.45, 0.25)])
 	_spawn_dust(center, 10 + n * 2, 1.3)
 	shake(SHAKE_MAX * (0.5 + 0.06 * n))
