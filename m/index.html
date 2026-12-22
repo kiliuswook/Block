@@ -92,7 +92,7 @@ body {
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
-
+<style>html,body{margin:0;background:#000;overflow:hidden}#canvas{position:absolute;top:0}</style><script>(function(){function fit(){var c=document.getElementById("canvas");if(!c)return;var W=window.innerWidth,H=window.innerHeight,w=W;var pc=!!(window.matchMedia&&window.matchMedia("(pointer:fine)").matches);if(pc&&W/H>0.5625){w=Math.round(H*0.5625)}c.style.width=w+"px";c.style.height=H+"px";c.style.left=Math.round((W-w)/2)+"px";var r=window.devicePixelRatio||1;c.width=Math.round(w*r);c.height=Math.round(H*r)}window.addEventListener("resize",fit);document.addEventListener("DOMContentLoaded",fit)})();</script>
 	</head>
 	<body>
 		<canvas id="canvas">
@@ -109,9 +109,9 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
-		<script src="index.js?v=20261221224514"></script>
+		<script src="index.js?v=202612221155"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=20261221224514","experimentalVK":false,"fileSizes":{"index.pck":37560152,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=202612221155","experimentalVK":false,"fileSizes":{"index.pck":37589864,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
