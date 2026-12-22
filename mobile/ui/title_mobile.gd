@@ -102,7 +102,8 @@ var _attend_pop: Control  # 출석체크 팝업 (2026-12-14, docs/systems/attend
 var _mail_poll := 0.0
 var _mail_seen := -1
 var _energy_btn: Button  # 위 줄 행동력 알약 (2026-12-14, docs/systems/energy.md) — Lv 카드와 톱니 사이
-const ENERGY_PILL := Vector2(236.0, 88.0)
+const ENERGY_PILL := Vector2(236.0, 96.0)  # 두 줄(숫자 · 충전 시간)이 글자 단계 크기로 들어가게 [우편][설정]과 같은 96 (2026-12-22)
+const ACHV_TOP := Vector2(200.0, 96.0)  # 위 바 업적 알약 — 행동력 알약 · [우편][설정]과 같은 높이 (2026-12-22)
 var _core_drop := false  # 모드 선택 페이지는 예전 헤더 자리를 그대로 쓴다
 var _tab_at := -1.0
 
@@ -710,9 +711,11 @@ func _build_corner_buttons() -> void:
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.draw.connect(func() -> void:
 		var dy := 4.0 if _achv_btn.is_pressed() else 0.0
-		UiKit.draw_tex(face, "art_medal.png" if not _rail() else "medal1.png", Rect2(12.0, 8.0 + dy, 56.0, 56.0))
-		UiKit.text(face, "%d / %d" % [Achv.done_count(), Achv.total()], Vector2(74.0, 47.0 + dy), 28,
-				UiKit.TEXT, true, 0, _achv_btn.size.x - 94.0)
+		var ih := _achv_btn.size.y - 16.0  # 72 높이 = 56 (위 바에 설 때는 88 — 2026-12-22)
+		var cy := (_achv_btn.size.y - 6.0) / 2.0 + dy  # 아래 두께 6 을 뺀 면 가운데
+		UiKit.draw_tex(face, "art_medal.png" if not _rail() else "medal1.png", Rect2(12.0, cy - ih / 2.0, ih, ih))
+		UiKit.text(face, "%d / %d" % [Achv.done_count(), Achv.total()],
+				Vector2(18.0 + ih, cy + UiKit.fs(28) * 0.36), 28, UiKit.TEXT, true, 0, _achv_btn.size.x - ih - 38.0)
 		if Achv.claimable_count() > 0:  # 받을 보상이 있다 — 알림 점
 			var dot := Vector2(_achv_btn.size.x - 8.0, 6.0 + dy)
 			face.draw_circle(dot, 15.0, UiKit.INK)
@@ -769,11 +772,16 @@ func _build_energy_pill() -> void:
 		var x := f.position.x + 10.0 + d
 		var room := f.end.x - 10.0 - x
 		var e := Bm.energy()
-		UiKit.text(face, "%d/%d" % [e, Bm.ENERGY_MAX], Vector2(x, f.get_center().y + 4.0 + dy), 30,
+		# 두 줄을 그려지는 글자 크기(UiKit.fs — 2026-12-19 글자 단계로 아래 줄이 18 → 36 화면 px)로 쌓는다.
+		# 예전엔 줄 자리를 박아 두어 `7/10` 과 `가득` 이 겹쳤다 (2026-12-22 플레이 탭 UI/UX).
+		var a := UiKit.fs(30) * 0.72  # 글자 윗변 ~ 기준선 (숫자·한글 높이)
+		var b := UiKit.fs(18) * 0.72
+		var top_y := (_energy_btn.size.y - 6.0 - a - 6.0 - b) / 2.0 + dy  # 아래 두께 6 을 뺀 면 가운데
+		UiKit.text(face, "%d/%d" % [e, Bm.ENERGY_MAX], Vector2(x, top_y + a), 30,
 				UiKit.RED if e < Bm.ENERGY_COST else UiKit.TEXT, true, 0, room)
 		var nxt := Bm.energy_next_sec()
 		var sub := tr("ENERGY_PILL_FULL") if nxt <= 0 else "+1 " + _clock(nxt)
-		UiKit.text(face, sub, Vector2(x, f.get_center().y + 28.0 + dy), 18, UiKit.MUTED, true, 0, room))
+		UiKit.text(face, sub, Vector2(x, top_y + a + 6.0 + b), 18, UiKit.DESC_INK, true, 0, room))
 	_energy_btn.add_child(face)
 	_energy_btn.button_down.connect(face.queue_redraw)
 	_energy_btn.button_up.connect(face.queue_redraw)
@@ -921,6 +929,16 @@ func _build_lobby() -> void:
 		_mail_btn.size = Vector2(GEAR_SIZE, GEAR_SIZE)
 		_mail_btn.position = _gear_btn.position - Vector2(TOP_BTN_GAP + GEAR_SIZE, 0.0)
 	_build_energy_pill()
+	# 업적 알약도 위 바로 (2026-12-22 원더 "플레이탭 ui/ux 개선해줘"): 혼자 한 줄을 차지하던 알약을 [우편] 왼쪽에 세우고
+	# 그 줄 높이를 카드에 돌려준다. 플레이 탭에서만 보인다(_sync_hud — 다른 탭은 그 자리에 골드·캔). docs/systems/lobby.md 10-0절.
+	if not _rail() and not MULTI_LOBBY.BATTLE_ON:
+		_reparent(_achv_btn, _topbar)
+		_achv_btn.size = ACHV_TOP
+		var right: Control = _mail_btn if _mail_btn != null else _gear_btn
+		_achv_btn.position = Vector2(right.position.x - TOP_BTN_GAP - ACHV_TOP.x,
+				right.position.y + (GEAR_SIZE - ACHV_TOP.y) / 2.0)
+		_battle.achv = null
+		_battle.refresh()
 	# 아래 탭 바
 	_tabs = LOBBY_RAIL.new() if _rail() else LOBBY_TABS.new()
 	_tabs.name = "TabBar"
@@ -1208,6 +1226,8 @@ func _sync_hud() -> void:
 			_user_hud.show_wallet = not on_play
 		if _energy_btn != null and _energy_btn.visible != on_play:
 			_energy_btn.visible = on_play
+		if _achv_btn != null and _achv_btn.get_parent() == _topbar and _achv_btn.visible != on_play:
+			_achv_btn.visible = on_play
 
 
 # --- 페이지 열기·닫기 (core 흐름을 탭 이동으로) --------------------------------------

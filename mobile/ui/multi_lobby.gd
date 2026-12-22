@@ -79,6 +79,11 @@ const P_BAND_SIDE := 60.0  # 띠 양옆 (화면 72)
 const P_BAND_AIR := 26.0  # 띠 ↔ 아래 탭·위 카드
 const P_SOLO_BTN := Vector2(200.0, 116.0)  # 싱글 [시작] (보조 버튼 — 화면 120 넘게)
 const P_SOLO_H := 150.0
+## 2026-12-22 플레이 탭 UI/UX (원더 "플레이탭 ui/ux 개선해줘" — docs/systems/lobby.md 10-0절): 싱글 카드를 위로, 서바이벌 카드를
+## 주 버튼 띠 바로 위로 옮겨 [서바이벌 카드 → 버티기 시작]을 한 묶음으로 둔다. 서바이벌 카드는 남는 높이만큼 커지고
+## (P_MODE_H2 ~ P_MODE_H_MAX) 그림도 같이 커진다(P_HERO ~ P_HERO_MAX). 그래도 남는 높이는 싱글 카드와 서바이벌 카드 사이에 둔다.
+const P_MODE_H_MAX := 1040.0
+const P_HERO_MAX := 640.0  # 그림 원본 640 — 화면에서 늘려 흐려지지 않는 만큼
 const P_RANK_W := 170.0  # 위 줄 [순위]
 const P_ACHV_W := 190.0  # 위 줄 업적 알약 (title_mobile 이 지은 버튼을 achv 로 물려 받아 자리만 잡는다)
 const P_ENERGY_W := 176.0  # 위 줄 행동력 알약 (업적과 순위 사이 — title_mobile.ENERGY_ROW 와 같게)
@@ -259,6 +264,17 @@ func _lay() -> void:
 	trophy_y = rim[1]
 	mode_gap = rim[2] + AIR + rim[0]
 	mode_w = (W - mode_gap * (MODES.size() - 1)) / float(MODES.size())
+	if low and _hero_on():  # 2026-12-22: 싱글(위) → 서바이벌(아래, 주 버튼 띠 바로 위) — 서바이벌 카드가 남는 높이를 먹는다
+		solo_y = rim[1]
+		# 화면 높이를 내용 좌표로 — 세로 화면은 폭으로 줄어(_scale 의 두 번째 항) 그만큼 내용 좌표가 길다
+		var sw := minf(1.0, (view.x - 40.0) / (W + rim[0] + rim[2]))
+		var room := (_body_bottom() - top - _row_h() - 20.0) / sw  # _scale() 과 같은 여유
+		var fixed := rim[1] + solo_h + gap + rim[3]
+		mode_h = clampf(room - fixed, P_MODE_H2, P_MODE_H_MAX)
+		mode_y = solo_y + solo_h + gap + maxf(room - fixed - mode_h, 0.0)  # 그래도 남으면 두 카드 사이
+		cat_y = mode_y + mode_h
+		H = mode_y + mode_h + rim[3]
+		return
 	if low:  # (트로피는 위 줄 알약) 서바이벌 → 이번 주 카드 → 싱글
 		mode_y = rim[1]
 		cat_y = mode_y + mode_h
@@ -279,9 +295,18 @@ func content_rect() -> Rect2:
 		var hh := WIDE_H * s
 		return Rect2((view.x - ww) / 2.0, top + (bottom - top - hh) / 2.0, ww, hh)
 	var h := H * s
-	var y0 := top + ROW_H + ROW_AIR
+	var y0 := top + _row_h()
+	if _hero_on():  # 남는 높이는 _lay 가 두 카드 사이에 넣었다 — 위 바 바로 아래부터
+		return Rect2((view.x - W * s) / 2.0, y0, W * s, h)
 	var spare := maxf(_body_bottom() - y0 - h, 0.0)
 	return Rect2((view.x - W * s) / 2.0, y0 + minf(spare * 0.3, 80.0), W * s, h)
+
+
+## 카드 위 줄(업적 알약) 몫의 높이. 세로 시안은 2026-12-22부터 업적 알약이 위 바에 서서(title_mobile, achv = null) 0.
+func _row_h() -> float:
+	if _hero_on() and achv == null:
+		return 0.0
+	return ROW_H + ROW_AIR
 
 
 ## 서버에 비공개 방 함수가 있으면 [친구와]를 보인다 (SQL 적용 전에는 공개 매칭만).
@@ -315,7 +340,7 @@ func _scale() -> float:
 		return minf(1.0, minf((bottom - top - 40.0) / WIDE_H,
 				(view.x - 120.0) / (W * 2.0 + WIDE_GAP)))
 	var rim := UiKit.card_rim()
-	return minf(1.0, minf((_body_bottom() - top - ROW_H - ROW_AIR - 20.0) / maxf(H, 1.0),
+	return minf(1.0, minf((_body_bottom() - top - _row_h() - 20.0) / maxf(H, 1.0),
 			(view.x - 40.0) / (W + rim[0] + rim[2])))
 
 
@@ -581,7 +606,11 @@ func _draw_mode_hero(m: Rect2) -> void:
 	var ty := m.position.y + 84.0
 	UiKit.text(self, tr("COOP_TITLE"), Vector2(cx, ty + 5.0), 60, UiKit.WHITE, true, 1, w - ICON * 2.0)
 	UiKit.text(self, tr("COOP_TITLE"), Vector2(cx, ty), 60, P_TITLE, true, 1, w - ICON * 2.0)
-	UiKit.draw_tex(self, "coop_hero.png", Rect2(cx - P_HERO / 2.0, ty + 18.0, P_HERO, P_HERO))
+	# 그림은 제목 아래 ~ 아래 줄 위 칸에 가운데로, 카드가 커지면 같이 커진다 (2026-12-22, P_HERO ~ P_HERO_MAX)
+	var a0 := ty + 18.0
+	var a1 := m.end.y - P_FOOT_PAD - (P_REWARD_H + 12.0)
+	var d := clampf(minf(a1 - a0, m.size.x - 160.0), P_HERO * 0.8, P_HERO_MAX)
+	UiKit.draw_tex(self, "coop_hero.png", Rect2(cx - d / 2.0, (a0 + a1 - d) / 2.0, d, d))
 	_draw_my_rank(m)
 	# 오른쪽은 노란 [순위][보상] 버튼(rank_btn · reward_btn) — 순위 창 · 보상 정보 팝업
 

@@ -234,8 +234,16 @@ func _test_title_menu() -> void:
 			_check(tag + ": tab kinds", t.TAB_KINDS == ["shop", "gacha", "battle", "chars", "items"])
 			_check(tag + ": coop shares the multi tab", t.TAB_COOP == t.TAB_BATTLE)
 			var ach: Rect2 = t._achv_btn.get_global_rect()
-			_check(tag + ": achv pill between the bars", t._achv_btn.is_visible_in_tree()
-					and body.grow(1.0).encloses(ach))
+			# 2026-12-22 플레이 탭 UI/UX: 업적 알약은 위 바 [우편] 왼쪽 (lobby.md 10-0절) — 위 바 안, 프로필·행동력·우편과 겹치지 않게
+			var in_bar: bool = t._achv_btn.get_parent() == t._topbar
+			var achv_ok: bool = t._achv_btn.is_visible_in_tree()
+			if in_bar:
+				achv_ok = achv_ok and top_r.grow(1.0).encloses(ach) and not ach.intersects(head.card) \
+						and (t._mail_btn == null or not ach.intersects(t._mail_btn.get_global_rect())) \
+						and (t._energy_btn == null or not ach.intersects(t._energy_btn.get_global_rect()))
+			else:
+				achv_ok = achv_ok and body.grow(1.0).encloses(ach)
+			_check(tag + ": achv pill placed (%s)" % ("top bar" if in_bar else "between the bars"), achv_ok)
 			var ml: Control = t._battle
 			var mp: Rect2 = ml.content_rect()
 			_check(tag + ": multi page between the bars (%s)" % mp, body.grow(1.0).encloses(mp)
