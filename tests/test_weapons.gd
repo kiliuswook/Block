@@ -109,11 +109,11 @@ func _test_tables() -> void:
 	var cds: Array = []
 	for lv in range(1, Weapons.LV_MAX + 1):
 		cds.append(int(Weapons.cooldown("bomb", lv)))
-	_check(cds == [16, 14, 12, 10], "bomb: cooldown per grade %s" % str(cds))
+	_check(cds == [16, 14, 14, 14], "bomb: cooldown per grade %s" % str(cds))
 	_check(Weapons.start_cooldown("bomb", 4) > Weapons.start_cooldown("claw", 4) and int(Weapons.start_cooldown("bomb", 1)) == 16
 			and Weapons.cooldown("nade", 1) == Weapons.COOLDOWN and Weapons.cooldown("nade", 4) == Weapons.COOLDOWN,
 			"bomb: start cooldown 16 s (others 10), other gear stays 10 s")
-	_check(Weapons.effect_text("bomb", 4).contains("10") and Weapons.effect_text("bomb", 1).contains("16"),
+	_check(Weapons.effect_text("bomb", 4).contains("14") and Weapons.effect_text("bomb", 1).contains("16"),
 			"bomb: info shows the cooldown (%s)" % Weapons.effect_text("bomb", 1))
 	_check(Weapons.area("nade", 2).size() == 13, "nade: same area helper (diamond 13)")
 
@@ -546,7 +546,7 @@ func _test_bomb(mode: int, tag: String, r: int) -> void:
 	board.weapon_fire()
 	_run(5.2)
 	_check(not player.alive and not board.playing, tag + ": bomb kills its own cat")
-	# 4단계 12칸: 3×3 + 위·좌·우 두 칸째. 두 칸 옆은 부서지고 세 칸 옆·두 칸 옆 위 대각은 남는다. 쿨타임 10초, 판 시작은 16초
+	# 4단계 12칸: 3×3 + 위·좌·우 두 칸째. 두 칸 옆은 부서지고 세 칸 옆·두 칸 옆 위 대각은 남는다. 쿨타임 14초, 판 시작은 16초
 	_new_board(mode, "bomb", 4)
 	_check(is_equal_approx(start_cd, 16.0), tag + ": bomb start cooldown 16 s even at Lv4")
 	board.weapon_cd = start_cd
@@ -559,7 +559,7 @@ func _test_bomb(mode: int, tag: String, r: int) -> void:
 	board.grid[Vector2i(6, r - 1)] = "I"  # 두 칸 옆 한 칸 위 — 남는다
 	board.grid[Vector2i(7, r)] = "I"  # 세 칸 옆 — 남는다
 	board.weapon_fire()
-	_check(is_equal_approx(board.weapon_cd, 10.0) and board.weapon_cd_frac() > 0.99, tag + ": bomb Lv4 cooldown 10 s")
+	_check(is_equal_approx(board.weapon_cd, 14.0) and board.weapon_cd_frac() > 0.99, tag + ": bomb Lv4 cooldown 14 s (2026-12-22)")
 	_cat_at(Vector2i(8, r - 3), 1)
 	_run(5.2)
 	_check(board.grid.has(Vector2i(7, r)) and _col_cells(6, r) == 1 and _col_cells(5, r) == 0
