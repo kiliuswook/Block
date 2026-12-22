@@ -81,8 +81,8 @@ const P_SOLO_BTN := Vector2(200.0, 116.0)  # 싱글 [시작] (보조 버튼 — 
 const P_SOLO_H := 150.0
 ## 2026-12-22 플레이 탭 UI/UX (원더 "플레이탭 ui/ux 개선해줘" — docs/systems/lobby.md 10-0절): 싱글 카드를 위로, 서바이벌 카드를
 ## 주 버튼 띠 바로 위로 옮겨 [서바이벌 카드 → 버티기 시작]을 한 묶음으로 둔다. 서바이벌 카드는 남는 높이만큼 커지고
-## (P_MODE_H2 ~ P_MODE_H_MAX) 그림도 같이 커진다(P_HERO ~ P_HERO_MAX). 그래도 남는 높이는 싱글 카드와 서바이벌 카드 사이에 둔다.
-const P_MODE_H_MAX := 1040.0
+## (P_MODE_H2 부터 끝없이 — 2026-12-22 2차 원더 "싱글탭과 서바이벌 탭이 벌어져있는게 보기 안좋아": 두 카드 사이는 늘 AIR 만)
+## 그림도 같이 커진다(P_HERO ~ P_HERO_MAX).
 const P_HERO_MAX := 640.0  # 그림 원본 640 — 화면에서 늘려 흐려지지 않는 만큼
 const P_RANK_W := 170.0  # 위 줄 [순위]
 const P_ACHV_W := 190.0  # 위 줄 업적 알약 (title_mobile 이 지은 버튼을 achv 로 물려 받아 자리만 잡는다)
@@ -270,8 +270,8 @@ func _lay() -> void:
 		var sw := minf(1.0, (view.x - 40.0) / (W + rim[0] + rim[2]))
 		var room := (_body_bottom() - top - _row_h() - 20.0) / sw  # _scale() 과 같은 여유
 		var fixed := rim[1] + solo_h + gap + rim[3]
-		mode_h = clampf(room - fixed, P_MODE_H2, P_MODE_H_MAX)
-		mode_y = solo_y + solo_h + gap + maxf(room - fixed - mode_h, 0.0)  # 그래도 남으면 두 카드 사이
+		mode_h = maxf(room - fixed, P_MODE_H2)
+		mode_y = solo_y + solo_h + gap
 		cat_y = mode_y + mode_h
 		H = mode_y + mode_h + rim[3]
 		return
