@@ -103,7 +103,7 @@ CrazyGames 는 **처음 내려받는 크기(첫 gameplayStart 까지)** 를 본�
 |---|---|
 | SDK init (`environment: local`) · loadingStart/Stop · gameplayStart/Stop | 됨 (콘솔에 `Requesting game … (local)`) |
 | 스플래시·인트로 영상 건너뛰고 로비 | 됨 |
-| 16:9 창에서 세로 화면이 가운데, 글자 읽힘 | 됨 (예전 `m/` 은 가로 창에서 가로로 늘어난다 — 6절) |
+| 16:9 창에서 세로 화면이 가운데, 글자 읽힘 | 됨 (`m/` 도 2026-12-22 부터 같은 방식 — `mobile_layout.md` 1절) |
 | 상점: VIP·패키지·캔 팩·광고 버튼 없음, 캔 → 골드 교환만 | 됨 |
 | 설정: 계정·로그인·쿠폰 없음 | 됨 |
 | 싱글 무한: 키보드(←→↑·스페이스) 조작, 일시정지 → 포기 → 결과창 | 됨 |
@@ -119,7 +119,7 @@ CrazyGames 는 **처음 내려받는 크기(첫 gameplayStart 까지)** 를 본�
   - [ ] 운영 Supabase 에 CrazyGames 출처를 허용하는지 확인 (지금은 익명 키 + 모든 출처 허용이라 됨)
 - CrazyGames 판도 **운영 서버**(익명 계정·멀티·순위)를 쓴다. 로컬 확인 때 익명 계정과 짧은 싱글 기록 몇 개가 운영 서버에 생겼다.
 - 운영 서버에 `rank_season()` RPC 가 없어 404 가 난다 (`server/supabase/ops/reset_season_ranking.sql` 를 아직 안 돌림 — 모든 판 공통).
-- 기존 `m/` 웹은 가로 데스크톱 창에서 화면이 가로로 늘어나 그려진다(이번에 CrazyGames 판만 9:16 캔버스로 고침).
+- ~~기존 `m/` 웹은 가로 데스크톱 창에서 화면이 가로로 늘어난다~~ → 2026-12-22 `m/` 도 PC(마우스) 브라우저에서 9:16 캔버스로 고침(`mobile_layout.md` 1절).
 - 터치로 로비 → 싱글 시작을 누를 때 엔진 오류 한 줄(`!is_inside_tree()` at `can_process`)이 콘솔에 찍힌다. 동작에는 문제없음, 원인 미확인.
 - 나중에 광고(CrazyGames 광고 모듈)·CrazyGames 계정 연동을 넣으려면 `crazy_games.gd` 에 모듈을 더한다(이번 기본 출시는 쓰지 않음).
 
