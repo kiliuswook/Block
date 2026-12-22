@@ -6,6 +6,7 @@ extends Node2D
 const CatArt := preload("res://core/scripts/cat_art.gd")
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const Weapons := preload("res://core/scripts/weapons.gd")
+const DeathGhost := preload("res://core/scripts/death_ghost.gd")
 
 const SIZE := 50.0
 const SQUASH_TIME := 0.12
@@ -161,7 +162,30 @@ var _m_dash := 0.0
 func _process(delta: float) -> void:
 	if delta <= 0.0:
 		return
+	_ghost_step()
 	_motion_step(minf(delta, 1.0 / 30.0))
+
+
+## 쓰러지는 순간 몸은 사라지고 유령이 스르륵 올라간다 (2026-12-22 원더, 캣트리스 런과 같은 연출 — cat_motion.md 7절).
+## alive 가 바뀐 것만 보므로 동료·원격 냥이·리플레이도 같다. 세로(모바일)만 — 가로(PC)는 예전 X 눈 모습 그대로.
+var _was_alive := true
+var _ghost: Node2D
+
+
+func _ghost_step() -> void:
+	if alive == _was_alive:
+		return
+	_was_alive = alive
+	if is_instance_valid(_ghost):
+		_ghost.queue_free()  # 되살아났거나 리플레이를 되감았다
+	_ghost = null
+	queue_redraw()
+	if alive or not board._portrait():
+		return
+	_ghost = DeathGhost.new()
+	_ghost.position = position
+	_ghost.lava = position.y + SIZE / 2.0 > board.lava_y - 0.5
+	board.add_child(_ghost)
 
 
 ## 상태 변화를 사건으로 읽어 용수철을 튕기고, 상태에 맞는 목표 몸 크기로 끌어당긴다.
@@ -806,6 +830,8 @@ func _move_axis(motion: Vector2) -> bool:
 
 
 func _draw() -> void:
+	if not alive and board._portrait():
+		return  # 쓰러진 몸은 숨고 유령(death_ghost.gd)만 보인다
 	var half := SIZE / 2.0
 	var body := Rect2(-Vector2.ONE * half, Vector2.ONE * SIZE)
 	var look := signf(velocity.x) * 4.0
