@@ -204,6 +204,39 @@ func _run_all() -> void:
 				{"gold": 40, "xp": 45, "levels": [], "level_gold": 0},
 				{"coop": true, "floors": 31, "record": true, "again": "POP_RETRY"})
 		i.result.skip(), 60)
+	# 먼저 탈락하고 관전 중 [결과 보기] — 남은 냥이 셋은 아직 살아 있다 (2026-12-11, 잠정 순위)
+	await _shot(C, "coop_result_early", func(i: Node) -> void:
+		await get_tree().process_frame
+		i._count = 0.0
+		i.board.is_paused = true
+		i.coop.visible = false
+		i.peaks = [9, 27, 21, 14]
+		i.cat_downs = [1, 0, 0, 0]
+		i.board.out_place = {0: 4}
+		(i.board.cats[0] as Player).alive = false
+		i._coop_done = true  # 게임에서도 [결과 보기]를 누르면 판이 끝난 것으로 쳐서 버튼이 숨는다
+		var bc := GameState.battle_cat()
+		i.result.size = i.get_viewport_rect().size
+		i.result.open(i.result_rows(4), 4, 1180, -8, {"cat": bc, "n": 0, "grade_up": false,
+				"grade": GameState.cat_grade(bc), "week_cards": 9},
+				{"gold": 12, "xp": 20, "levels": [], "level_gold": 0},
+				{"coop": true, "floors": 27, "record": false, "again": "POP_RETRY"})
+		i.result.skip(), 60)
+	# 싱글 무한모드 결과 — death_popup (세로), 골드·경험치 정산이 끝난 모습 (2026-12-12 solo_endless.md)
+	await _shot(C, "solo_result", func(i: Node) -> void:
+		await get_tree().process_frame
+		i._count = 0.0
+		i.board.is_paused = true
+		i.board.playing = false
+		i.coop.visible = false
+		i._reveal_user_hud()
+		var cols := [[tr("SOLO_STAT_FLOOR"), tr("HUD_FLOOR").format({"n": 34})],
+				[tr("SOLO_STAT_BEST"), tr("HUD_FLOOR").format({"n": 51})], [tr("SOLO_STAT_TIME"), "4:12"]]
+		var pay := {"gold": 17, "gold_from": GameState.gold, "xp": 34, "xp_from": GameState.xp, "base": 17,
+				"vip2x": false, "lv2x": false}
+		i.death_popup.open("", false, "", tr("SOLO_RESULT_TITLE"), "", pay, cols)
+		i.death_popup.skip()
+		i.death_popup.skip(), 60)
 	# 1등 + 첫 카드로 합류
 	_battle_meta()
 	await _shot(B, "battle_result_join", func(i: Node) -> void:

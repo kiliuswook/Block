@@ -327,7 +327,7 @@ static func parse_gear(code: Variant) -> Array:
 
 ## AI(봇) 냥이 장비 (원더가 정하지 않음 — 작업자 제안): 모두 장비 하나를 든다. 종류는 무작위, 단계는 트로피가
 ## 높을수록 높게(1000 미만 1~2 · 1600 이상이면 3~4 가 잦다). 판 씨앗 rng 로 뽑아 모든 기기가 같은 모습을 본다.
-## 봇은 스킬을 쓰지 않는다 — 들고만 있다(coop.md 6.7절).
+## 들고 있는 모습은 coop.md 6.8절, AI 가 스킬을 쓰는 때는 coop_ai.md 6절(2026-12-14부터 AI 도 스킬을 쓴다).
 const BOT_LV_WEIGHTS := [[0, [6, 3, 1, 0]], [1000, [4, 4, 2, 0]], [1300, [2, 4, 3, 1]], [1600, [1, 3, 4, 2]]]
 static func bot_gear(rng: RandomNumberGenerator, trophy: int) -> String:
 	var id: String = IDS[rng.randi_range(0, IDS.size() - 1)]
