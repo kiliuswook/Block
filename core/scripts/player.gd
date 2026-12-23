@@ -131,7 +131,11 @@ var stat_push := 2  # dash shove power, in cells
 @onready var board: EscapeBoard = get_parent()
 
 
+var _sky := preload("res://core/scripts/sky_cat.gd").new()
+var _sky_drop := false
+
 func _ready() -> void:
+	_sky.reset(position.y + SIZE / 2.0)
 	_refresh_stats()
 
 
@@ -288,6 +292,7 @@ func _refresh_stats() -> void:
 func respawn(pos: Vector2) -> void:
 	_refresh_stats()
 	position = pos
+	_sky.reset(position.y + SIZE / 2.0)
 	velocity = Vector2.ZERO
 	alive = true
 	on_floor = false
@@ -379,6 +384,7 @@ func _physics_process(delta: float) -> void:
 	# 얼리지 않고 가로 속도만 0으로 — 중력으로 그대로 내려앉는다.
 	modulate = modulate.lerp(Color(0.72, 0.74, 0.8) if frozen else Color.WHITE,
 			clampf(delta * 10.0, 0.0, 1.0))
+	_sky_drop = false
 	if frozen:
 		velocity.x = 0.0
 		dash_timer = 0.0
@@ -395,7 +401,13 @@ func _physics_process(delta: float) -> void:
 	var x_before := position.x
 	if aiming:
 		_aim_lava_stop(delta)
+	# Capture velocity before vertical resolution and sample feet after it, in board space.
+	var incoming_y := velocity.y
+	var before_dash := dash_timer
 	_apply_motion(delta)
+	_sky.sample(delta, position.y + SIZE / 2.0, board.CELL, on_floor, _sky_drop,
+			incoming_y, position.x - x_before, dash_timer, facing,
+			(incoming_y < -300 and velocity.y == 0 and not on_floor) or (before_dash > 0 and dash_timer == 0))
 	if aiming:
 		# 누르는데 못 나아갔다(벽·쌓인 블록·용암 턱) → 조준만 그쪽으로 더 간다 (escape_board._aim_track).
 		var ax := _axis()
@@ -627,6 +639,7 @@ func _handle_input(delta: float) -> void:
 	else:
 		var g := GRAVITY
 		if velocity.y > 0.0 and fast_fall:
+			_sky_drop = true
 			g *= FAST_FALL_FACTOR * stat_weight
 		velocity.y = minf(velocity.y + g * delta, MAX_FALL)
 	# 벽 붙기 (공중 동작 판): 공중에서 벽 쪽을 누르고 있으면 딱 붙어 멈췄다가(CLING_HOLD)
@@ -891,7 +904,14 @@ func _draw() -> void:
 	var mouth_open := (not on_floor and not floating and velocity.y < -100.0) or scare > 0.45
 	if puff > 0.0:
 		_draw_balloon_back(half, inflate, skin)
-	paint_cat(self, Vector2.ZERO, SIZE, look, alive, mouth_open, skin)
+	var sprite_id := str(skin.get("sprite", "")).trim_prefix("char").to_int()
+	if alive and sprite_id >= 1 and sprite_id <= 6 and not board.puppet and not board.fever_on() and cling_side == 0 and puff <= 0 and not skin.get("gray", false):
+		var stress := Vector2(1.0 + 0.14 * scare, 1.0 - 0.16 * scare)
+		var anchor := Transform2D(0, stress, 0, pivot + jitter)
+		_sky.paint(self, anchor, SIZE, sprite_id, int(skin.get("tier", 0)), skin.get("tints", {}))
+		draw_set_transform_matrix(xf)
+	else:
+		paint_cat(self, Vector2.ZERO, SIZE, look, alive, mouth_open, skin)
 	if puff > 0.0:
 		_draw_balloon_shine(half, inflate)
 	if alive:
