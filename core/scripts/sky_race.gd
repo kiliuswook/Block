@@ -3,7 +3,7 @@ extends Node2D
 const Data := preload("res://core/scripts/sky_data.gd")
 const Motion := preload("res://core/scripts/sky_cat.gd")
 const Kit := preload("res://core/scripts/ui_kit.gd")
-const Logo := preload("res://shared/sky_race/e09.svg")
+const LogoArt := preload("res://core/scripts/sky_logo.gd")
 const Paw := preload("res://shared/sky_race/paw.svg")
 const Print := preload("res://shared/sky_race/print.svg")
 const Course := Data.COURSE
@@ -35,6 +35,9 @@ var _blocks := {}
 var _print_layer: CanvasLayer
 var _callback: Callable
 var base := Transform2D.IDENTITY
+## E-09 로고와 흐린 그림자 — 201 title.logoWidth·chosen 으로 만든다(sky_logo.gd).
+var _logo: Texture2D
+var _logo_shadow: Texture2D
 var width := 400.0
 var origin := 0.0
 var tick := 0.0
@@ -371,8 +374,12 @@ func covers() -> bool:
 func logo(g: Node2D) -> void:
 	var y := -5*(smooth((t-2.94)/0.5)-smooth((t-3.44)/0.48))
 	g.draw_set_transform_matrix(base)
-	g.draw_texture_rect(Logo,Rect2(34,12+y,332,332),false,Color(0,0.08,0.4,0.2))
-	g.draw_texture_rect(Logo,Rect2(34,8+y,332,332),false)
+	if _logo==null:
+		_logo = LogoArt.texture(float(T.logoWidth),LogoArt.rim_of(T))
+		_logo_shadow = LogoArt.shadow(_logo)
+	var at := Rect2(34,8+y,332,332)
+	g.draw_texture_rect(_logo_shadow,LogoArt.shadow_rect(Rect2(at.position+Vector2(0,4),at.size)),false)
+	g.draw_texture_rect(_logo,at,false)
 
 func draw_transition() -> void:
 	if transition>=0:

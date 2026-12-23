@@ -2,10 +2,10 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-24 (원더: 드라이브 `캣트리스/05_Claude_Handoff` 인계 — 201_Cattris_ON.json · 000_Claude_Prompt.md 기준 적용) |
+| 최종 수정일 | 2026-12-24 (로고 외곽선 두께를 웹 시안과 맞춤·편집기 미리보기 장면 — 1.2절. 처음 적용: 원더 드라이브 `캣트리스/05_Claude_Handoff` 인계 — 201_Cattris_ON.json · 000_Claude_Prompt.md 기준 적용) |
 | 게임 버전 | 1.0.4 (`project.godot` `config/version`, 버전 올림 없음) |
-| 브랜치 | 로컬 `sky-race-title` (원더 "새 로컬 브랜치에서 작업", 확인 뒤 main 에 합침 — 푸시·배포 보류) |
-| 코드 | `core/scripts/sky_race.gd`(타이틀 루프·덮기 전환·판 불러오기) · `core/scripts/sky_cat.gd`(냥이 그림·몸짓) · `core/scripts/sky_eyes.gd`(눈 표정 상태) · `core/scripts/sky_data.gd`(인계 201 값 — 코스·타이틀·동작 표) · 그림 `shared/sky_race/{e09,paw,print}.svg`, `outline.gdshader` |
+| 브랜치 | 로컬 `sky-race-title` 에서 만들어 main 에 합침(`b6e6c1c3`, 원더 확인). main 원격 푸시·운영 `m/` 배포는 보류, 확인용 웹 `m-sky/` |
+| 코드 | `core/scripts/sky_race.gd`(타이틀 루프·덮기 전환·판 불러오기) · `core/scripts/sky_cat.gd`(냥이 그림·몸짓) · `core/scripts/sky_eyes.gd`(눈 표정 상태) · `core/scripts/sky_data.gd`(인계 201 값 — 코스·타이틀·동작 표) · `core/scripts/sky_logo.gd`(로고를 외곽선 두께·색으로 그림) · 그림 `shared/sky_race/{e09,paw,print}.svg`, `outline.gdshader` |
 | 붙는 곳 | 타이틀 스플래시(`title.gd._set_splash()` → `_sky_race`), 판 불러오기(`title.gd._load_game()` — `_start_new`·`_resume_run`, 모바일 싱글 무한 `_start_solo`), 판 위 냥이 그림(`player.gd._draw()` — char01~06) |
 | 적용 | 공용 코드라 모바일 세로·PC 가로 둘 다. PC 세로 정책(`PLAY_PC_LANDSCAPE` 끔)은 그대로고, PC 가로 화면은 비교 확인용으로만 찍었다 |
 | 점검 | 회귀 `res://tests/test_sky_motion.tscn`(헤드리스) → `ALL TESTS PASSED` · 캡처 `res://tests/sky_check.tscn -- [--mobile] --out=<폴더>`(창 모드) |
@@ -17,7 +17,7 @@
 
 - 하늘 4색 `#0742E4 → #098FFC → #72DDFF → #E0FCFF`, 구름은 코스를 오른 만큼 `cloudStart 392 → cloudEnd 452`
 - 코스(`sky_data.COURSE`, 12열)를 냥이 넷(`IDS` = char02·01·03·06)이 오른다. 새 블록은 떨어지기 시작할 때 투명에서 나타난다(웹 `place()` 의 `globalAlpha = ease(u*3)`, 2026-12-24 맞춤)
-- 로고 E-09(`e09.svg`, 332 × 332, x 34) + 그림자(4 아래, `#001466` 20%), 2.94~3.44초에 5 떠올랐다 돌아오는 동반 상승
+- 로고 E-09(332 × 332, x 34 · y 8, `sky_logo.gd` 가 그린다 — 1.2절) + 흐린 그림자(웹 `#00298b` 40% · 4 아래 · 흐림 4), 2.94~3.44초에 5 떠올랐다 돌아오는 동반 상승
 - 아래 어둠 띠 + `터치하여 시작`(`MENU_PRESS_TO_PLAY`, y 742, 27 — 폭 374 넘으면 줄임), 밝기는 `tapLow 76 ~ tapHigh 100`%
 - 30~31초는 **교차 꾹꾹이 덮기**(`wipe(t-30)`) — 0→0.5 아래에서 화면을 덮고 0.5→1 위로 걷히며, 그 사이 코스가 처음으로 감긴다
 
@@ -33,6 +33,13 @@
 - 로고는 한 프레임에 한 번만 그린다(사라지거나 두 번 겹치지 않게), 덮개를 그린 뒤 변환을 기준으로 되돌린 다음 어둠 띠·시작 문구를 그린다(웹 순서 — 문구는 덮개 위)
 - 덮개 앞 거품(`foam`)은 cover 끔 + 앞면일 때만 로고 자리(|x−200| < 135, y < 335)를 비운다(웹과 같음)
 - 확인 캡처용으로 `sky_race.cover`(−1 = 데이터 값, 0 = 끔, 1 = 켬)를 둔다. 게임은 늘 −1
+
+### 1.2 로고 외곽선 (2026-12-24 원더 "로고 아웃라인 두께가 이상해")
+
+- **웹 시안(`title_view` `paintLogo`, logoType 1)**: 흰 바탕 윤곽선을 테 색으로 두께 `2 × logoWidth × 627/332` 로 **먼저** 긋고 그 위에 흰 바탕·글자를 칠한다. 그래서 테의 안쪽 절반은 가려지고 **바깥 절반 = logoWidth(6.9)** 만 보인다.
+- **고치기 전 게임**: `e09.svg` 의 흰 바탕 `path` 가 `fill` 다음에 `stroke` 를 그리는 SVG 기본 순서라 26.06 두께 테가 **통째로** 보였다 — 웹의 2배(13.8)이고, 늘어난 안쪽 절반이 흰 여백을 먹어 귀·발바닥·블록이 테에 거의 붙어 보였다. 그림자도 흐림 없이 진하게 붙어(4 아래, 20%) 아래쪽 테가 더 두꺼워 보였다.
+- **지금**: `sky_logo.gd` 가 웹과 같은 순서(테 `path` → 흰 바탕 `path` → 나머지)로 SVG 를 만들어 1254 px 로 굽는다. 두께는 `sky_data.TITLE.logoWidth`(6.9), 색은 `chosen`(1 = 네이비 `#111C50`, 0~4 는 `RIMS`, 5 = `customRim`). 그림자는 로고 알파를 64 px 로 줄였다 늘린 흐린 그림(`shadow()`)을 4 아래에 깐다. `shared/sky_race/e09.svg` 도 같은 순서로 고쳐 원본 파일로 남겼다(게임은 `sky_logo.gd` 안의 같은 SVG 를 쓴다 — 하나를 고치면 다른 쪽도 고칠 것).
+- **편집기 미리보기**: Godot 편집기에서 `res://tests/sky_logo_preview.tscn` 을 열고 `SkyLogoPreview` 노드를 고르면 인스펙터에 `Outline Width`(0~14, 기본 6.9) · `Outline Color` · `Logo Scale`(%) · `Shadow` · `Zoom Strip`(테 4배 확대) · `Reset To Game` 이 있다. 값을 바꾸면 편집기 화면이 바로 다시 그려진다(1080 × 1920 휴대폰 화면 기준). 마음에 드는 값은 `core/scripts/sky_data.gd` `TITLE` 의 `logoWidth`·`chosen`/`customRim` 에 넣으면 게임에 들어간다.
 
 ## 2. 시작 터치 → 메뉴
 
