@@ -311,14 +311,25 @@ func _start(mode: int) -> void:
 
 
 ## 새 판 — 하루 플레이 횟수를 한 판 쓰고 연다. 남은 저장(있으면)은 버린다.
+func _load_game() -> void:
+	if has_node("GameLoading"):
+		return
+	var loading := preload("res://core/scripts/sky_race.gd").new()
+	loading.name = "GameLoading"
+	loading.loading_path = main_scene
+	add_child(loading)
+
+
 func _start_new(mode: int) -> void:
+	if has_node("GameLoading"):
+		return
 	# 하루 플레이 횟수 (docs/systems/play_limit.md) — 다 썼으면 시작하지 않고 충전 창을 연다.
 	if not Bm.use_play(mode):
 		_open_plays_pop(mode)
 		return
 	RunSuspend.discard(mode)
 	GameState.mode = mode
-	get_tree().change_scene_to_file(main_scene)
+	_load_game()
 
 
 ## 이어하기 — 저장을 읽는 순간 지운다(되돌려 다시 하기 금지). 하루 플레이 횟수는 쓰지 않는다
@@ -330,7 +341,7 @@ func _resume_run(mode: int) -> void:
 		return
 	Engine.set_meta("resume_run", data)
 	GameState.mode = mode
-	get_tree().change_scene_to_file(main_scene)
+	_load_game()
 
 
 # --- 하던 판 이어하기 팝업 (docs/systems/run_suspend.md) ----------------------------
@@ -567,7 +578,14 @@ func _build_settings() -> void:
 
 
 ## 로고 화면 ↔ 메뉴. 스플래시 동안은 메뉴·HUD를 감추고 로고만 그린다.
+var _sky_race: Node2D
+
 func _set_splash(on: bool) -> void:
+	if on and not is_instance_valid(_sky_race):
+		_sky_race = preload("res://core/scripts/sky_race.gd").new()
+		add_child(_sky_race)
+	elif not on and is_instance_valid(_sky_race) and _sky_race.transition < 0:
+		_sky_race.queue_free()
 	_splash = on
 	for n: Control in _menu_nodes:
 		if is_instance_valid(n):
@@ -580,7 +598,7 @@ func _dismiss_splash() -> void:
 	if not _splash:
 		return
 	Sfx.play("click")
-	_set_splash(false)
+	_sky_race.dismiss(_set_splash.bind(false))
 
 
 # --- 메인 메뉴 (무대 냥이 + 플레이 + CTA 4장) --------------------------------------
@@ -4455,10 +4473,7 @@ func _tick_flow() -> void:
 func _draw() -> void:
 	var vp := get_viewport_rect().size
 	UiKit.paint_backdrop(self, vp, 0, true)
-	if _splash:
-		draw_set_transform(Vector2(ScreenFit.ui_left / 2.0, 0.0))  # 레일 자리가 있으면 화면 가운데로
-		_draw_logo()
-		draw_set_transform(Vector2.ZERO)
+
 
 
 ## 스플래시 — 조각 로고(피그마 main 프로토타입, TitleLogo) 가운데 + "Press to play".

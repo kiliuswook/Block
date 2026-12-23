@@ -286,7 +286,7 @@ FX_BEST_LINE,BEST {n}F,최고 {n}층,最高 {n} 层,最高 {n} 層,最高 {n}階
 HUD_FEVER,FEVER TIME,피버타임,狂热时间,狂熱時間,フィーバータイム,АЖИОТАЖ,FIEBRE,FEBRE,FIÈVRE,FEBBRE,FIEBER,ATEŞ,GORĄCZKA,[ƑÉṼÉŘ ŢÏṀÉ ————————]
 HUD_FEVER_GAUGE,FEVER,피버 게이지,狂热槽,狂熱槽,フィーバーゲージ,АЖИОТАЖ,FIEBRE,FEBRE,FIÈVRE,FEBBRE,FIEBER,ATEŞ,GORĄCZKA,[ƑÉṼÉŘ ————]
 MENU_PLAY,Play,플레이,开始,開始,プレイ,Играть,Jugar,Jogar,Jouer,Gioca,Spielen,Oyna,Graj,[Þłàÿ ———]
-MENU_PRESS_TO_PLAY,Press to play,눌러서 시작,按下开始,按下開始,押してスタート,"Нажмите, чтобы начать",Toca para jugar,Toque para jogar,Touchez pour jouer,Tocca per giocare,Tippen zum Spielen,Oynamak için dokun,"Dotknij, by grać",[Þřéşş ţô þłàÿ ——————————]
+MENU_PRESS_TO_PLAY,Press to play,터치하여 시작,按下开始,按下開始,押してスタート,"Нажмите, чтобы начать",Toca para jugar,Toque para jogar,Touchez pour jouer,Tocca per giocare,Tippen zum Spielen,Oynamak için dokun,"Dotknij, by grać",[Þřéşş ţô þłàÿ ——————————]
 MENU_BTN_CHARS,Change Character,캐릭터 변경하기,更换角色,更換角色,キャラクター変更,Сменить персонажа,Cambiar personaje,Trocar personagem,Changer de personnage,Cambia personaggio,Figur wechseln,Karakter değiştir,Zmień postać,[Çĥàńğé Çĥàřàçţéř ————————————]
 MENU_TAP_CHANGE,Tap to change,눌러서 바꾸기,点击更换,點選更換,タップで変更,"Нажмите, чтобы сменить",Toca para cambiar,Toque para trocar,Touchez pour changer,Tocca per cambiare,Tippen zum Wechseln,Değiştirmek için dokun,"Dotknij, by zmienić",[Ţàþ ţô çĥàńğé ——————————]
 MENU_INTRO_SKIP,Tap to skip,터치하면 건너뛰기,点击跳过,點選跳過,タップでスキップ,"Нажмите, чтобы пропустить",Toca para saltar,Toque para pular,Touchez pour passer,Tocca per saltare,Tippen zum Überspringen,Geçmek için dokun,"Dotknij, by pominąć",[Ţàþ ţô şķïþ ————————]
