@@ -2,11 +2,13 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-22 (쓰러짐 유령 — 7절) · 2026-12-15 (원더 "캐릭터 이미지 애니메이션을 좀더 과장되고 찰지게") |
+| 최종 수정일 | 2026-12-24 (char01~06 은 Sky Race 몸짓으로 그림 — [sky_race_title.md](sky_race_title.md) 4절) · 2026-12-22 (쓰러짐 유령 — 7절) · 2026-12-15 (원더 "캐릭터 이미지 애니메이션을 좀더 과장되고 찰지게") |
 | 게임 버전 | 0.1.0 |
 | 코드 | `core/scripts/player.gd` — `_process()` → `_motion_step()`(용수철·사건), `_motion_pose()`(그릴 몸짓), `_draw()` |
 | 적용 | 판 위 모든 냥이 — 대전·협동·싱글 무한(내 냥이·동료·AI·원격 유저), 리플레이. 공용 코드라 PC 판도 같다 |
 | 점검 | `res://tests/cat_motion_shots.tscn` → `.tmp_shots/cat_motion/cat_motion_sheet.png`(50칸) · `f00~f49.png` |
+
+> **2026-12-24**: char01~06 이 살아 있는 보통 상태(꼭두각시·피버·벽 붙기·풍선·회색 아님)일 때는 이 문서의 몸짓 대신 Sky Race 몸짓·착지 표정(`sky_cat.gd`·`sky_eyes.gd`)으로 그린다 — [sky_race_title.md](sky_race_title.md) 4절. char07 이후와 그 밖 상태는 아래 그대로다.
 
 ## 1. 방식
 

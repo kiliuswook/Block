@@ -311,12 +311,15 @@ func _start(mode: int) -> void:
 
 
 ## 새 판 — 하루 플레이 횟수를 한 판 쓰고 연다. 남은 저장(있으면)은 버린다.
-func _load_game() -> void:
+## Sky Race 로딩 전환으로 판 씬을 연다 — 꾹꾹이가 화면을 덮고, 다 불러올 때까지 발이 아래→위로
+## 찍혔다 사라지기를 되풀이하며(로딩 문구 유지), 다 불러오면 새 씬 위에서 위로 걷힌다.
+## docs/systems/sky_race_title.md 4절. path 를 비우면 main_scene.
+func _load_game(path := "") -> void:
 	if has_node("GameLoading"):
 		return
 	var loading := preload("res://core/scripts/sky_race.gd").new()
 	loading.name = "GameLoading"
-	loading.loading_path = main_scene
+	loading.loading_path = main_scene if path.is_empty() else path
 	add_child(loading)
 
 

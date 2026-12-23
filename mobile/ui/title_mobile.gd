@@ -1067,12 +1067,14 @@ func _start_coop() -> void:
 ## [싱글 무한모드] — 매칭 없이 바로 혼자 하는 판 (docs/systems/solo_endless.md). 끝나면 멀티 탭.
 ## 하루 3판(2026-12-13 원더, play_limit.md) — 시작할 때 한 판을 쓰고, 없으면 충전 창.
 func _start_solo() -> void:
+	if has_node("GameLoading"):
+		return  # 로딩 전환 중 — 두 번 눌러 판을 두 개 쓰지 않게
 	if not Bm.use_play(Bm.PLAY_SINGLE):
 		_open_plays_pop(Bm.PLAY_SINGLE)
 		return
 	set_return_kind("coop")
 	Engine.set_meta("coop_setup", (load("res://mobile/coop/solo_rules.gd") as GDScript).call("setup"))
-	get_tree().change_scene_to_file(COOP_SCENE)
+	_load_game(COOP_SCENE)  # Sky Race 로딩 전환 (sky_race_title.md 4절)
 
 
 ## 탭 i 로 (animate = 미끄러져). 위를 덮은 페이지가 있으면 그것부터 닫혀 있어야 한다.

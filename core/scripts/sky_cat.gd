@@ -166,10 +166,16 @@ func paint(ci: CanvasItem, root: Transform2D, size: float, idx: int, tier: int, 
 		var angle := swing*0.26+side*(0.32*fall-0.16*up)-(direction*0.33 if dash>0 else 0.0)
 		feet.append(body*around(Vector2(125+side*70,246),move*q,angle*q))
 	var closed_drawn := false
-	for layer: Dictionary in D.LAYERS[idx-1]:
-		if not tier in layer.tiers:
+	# 파츠 자리·층·단계·색은 게임 원본 배치표(CatSprite.layers_of)를 그대로 쓴다 — 인계 201 의 parts 는 참고만.
+	for layer: Dictionary in Sprite.layers_of(id):
+		if not tier in (layer.tiers as Array):
 			continue
-		var group := int(layer.z/10.0) if layer.z<85 else 9
+		var z := int(layer.layer)
+		var group := int(z/10.0) if z<85 else 9
+		if group==4 and not str(layer.n).begins_with("Cat_Feet"):
+			group = 3  # 앞발 위에 얹은 소품(char02 배지 층 45)은 몸을 따라간다
+		elif group==6 and not str(layer.n).begins_with("Cat_Eyes"):
+			group = 5
 		if group==6 and close>0:
 			if not closed_drawn:
 				draw_closed(ci,body,look,gap,close,CFG.rims[idx-1])
@@ -178,8 +184,12 @@ func paint(ci: CanvasItem, root: Transform2D, size: float, idx: int, tier: int, 
 		var tex := Sprite._load(Sprite.DIR+"parts/"+id+"/"+layer.n+".png")
 		if not tex:
 			continue
-		var color: Color = tints.get(layer.n,Color(layer.color))
-		var at := Vector2(layer.at[0],layer.at[1])
+		var color: Color = layer.tint
+		if bool(layer.recolor) and tints.has(layer.n):
+			color = tints[layer.n]
+		if color.a<=0.0:
+			color = Color.WHITE
+		var at: Vector2 = layer.at
 		if group==4 or group==6:
 			for j in 2:
 				var start := maxf(0,125-at.x) if j==1 else 0.0
