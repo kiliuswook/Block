@@ -30,8 +30,11 @@ VOICE_MARK = "shared/assets/audio/voice/"
 VOICE_IN_BUILD = False  # 2026-12-18 목소리 빌드 제외 — voice.gd ENABLED 와 같이 바꾼다
 VOICE_ALL = f"{VOICE_MARK}*"
 STORE = ["store/*"]  # 스토어 등록 자료 — 게임 코드가 읽지 않는다
+# 2026-12-24 원더 "회사 로고 이후에 인트로 영상은 제외": 인트로를 틀지 않으므로(title_mobile.gd INTRO_ENABLED) 영상도 뺀다.
+# 원더휠 CI 영상(shared/assets/video/)은 부트에서 쓰니 남긴다.
+INTRO = ["mobile/assets/video/*"]
 FIXED = {
-    "WebMobile": STORE, "Mobile": STORE, "PlayStore": STORE, "iOS": STORE,
+    "WebMobile": STORE + INTRO, "Mobile": STORE + INTRO, "PlayStore": STORE + INTRO, "iOS": STORE + INTRO,
     # CrazyGames: 원더휠 스플래시·인트로 영상은 이 빌드에서 틀지 않는다(crazy_games.gd), 앱 아이콘·iOS 플러그인은 웹에 안 쓴다.
     # launch_blank.png 는 boot_splash/image 라 남긴다.
     "CrazyGames": STORE + ["mobile/assets/video/*", "shared/assets/video/*", "mobile/icons/android_*",

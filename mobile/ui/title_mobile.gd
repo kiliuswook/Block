@@ -237,8 +237,15 @@ func _busy() -> bool:
 
 
 ## 앱을 켜고 처음 여는 타이틀이면 인트로 영상 (세로 화면만 — Play PC 가로 로비는 그대로).
-## tests/ 캡처·시험 실행은 끈다(`-- --intro` 로 켠다). docs/systems/intro.md
+## 2026-12-24 원더 "회사 로고 이후에 인트로 영상은 제외해주고 바로 게임 타이틀로": 꺼 둔다 —
+## 원더휠 로고 다음 곧바로 Sky Race 타이틀. 영상 파일은 빌드에서도 뺐다(tools/build_excludes.py INTRO).
+## 다시 켜려면 INTRO_ENABLED 를 true 로 하고 그 제외 줄도 지운다. tests/ 는 `-- --intro` 로 여전히 틀 수 있다.
+## docs/systems/intro.md 0절
+const INTRO_ENABLED := false
+
 func _intro_on() -> bool:
+	if not INTRO_ENABLED and not ("--intro" in OS.get_cmdline_user_args()):
+		return false
 	return _video_on("--intro")
 
 
