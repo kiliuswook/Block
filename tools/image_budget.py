@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCAN = ["shared/assets", "mobile/assets", "mobile/ui", "mobile/battle", "core"]
+SCAN = ["shared/assets", "shared/sky_race", "mobile/assets", "mobile/ui", "mobile/battle", "core"]
 SKIP = ["mobile/icons/", "addons/"]
 # 다른 작업이 고치는 중이라 건드리지 않는 파일(정리되면 지운다)
 HOLD: list[str] = []

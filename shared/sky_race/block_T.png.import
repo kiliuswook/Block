@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://wau77u2fp1cx"
-path="res://.godot/imported/print.svg-851caf87a66626f6ea738b297cec8e17.ctex"
+uid="uid://cgqicv45mw33m"
+path="res://.godot/imported/block_T.png-3496572a85cf28ed381ead3c2ffecaca.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://shared/sky_race/print.svg"
-dest_files=["res://.godot/imported/print.svg-851caf87a66626f6ea738b297cec8e17.ctex"]
+source_file="res://shared/sky_race/block_T.png"
+dest_files=["res://.godot/imported/block_T.png-3496572a85cf28ed381ead3c2ffecaca.ctex"]
 
 [params]
 
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

@@ -4,16 +4,21 @@ extends Node
 ##   1. 타이틀 29.9 / 30.4 / 30.5 / 30.85 초 + 다음 바퀴 시작(31 → 0) — 덮기(cover) 켬·끔 둘 다
 ##   2. 시작 터치 → 메뉴 (전환 0.25 / 0.5 / 0.75 / 메뉴)
 ##   3. 판 불러오기: 꾹꾹이 로딩 두 바퀴(바퀴마다 발 찍힘·다 찍힘·사라짐) → 새 판 위로 걷힘 → 판
+##   --win=<가로>x<세로> 로 창 크기를 바꾼다(예: PC 1280x720, 휴대폰 390x844). 파일 이름 앞에 크기가 붙는다.
 ##   PC 가로 화면은 비교 확인용일 뿐이다(PC 세로 정책 PLAY_PC_LANDSCAPE 는 그대로).
 var mobile := false
 var tag := "PC"
 var out := "user://sky_check/"
+var win_size := Vector2i.ZERO
 const DT := 1.0 / 60.0
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out = arg.trim_prefix("--out=")
+		elif arg.begins_with("--win="):
+			var wh := arg.trim_prefix("--win=").split("x")
+			win_size = Vector2i(int(wh[0]),int(wh[1]))
 	DirAccess.make_dir_recursive_absolute(out)
 	mobile = "--mobile" in OS.get_cmdline_user_args()
 	var win := get_window()
@@ -24,6 +29,9 @@ func _ready() -> void:
 	else:
 		win.content_scale_size = Vector2i(1920,1080)
 		win.size = Vector2i(960,540)
+	if win_size != Vector2i.ZERO:
+		win.size = win_size
+		tag += "_%dx%d" % [win_size.x,win_size.y]
 	TranslationServer.set_locale("ko")
 	# 판 씬으로 넘어갈 때 이 확인 노드가 지워지지 않게, 바꿔치기될 current_scene 을 따로 둔다.
 	var stand_in := Node.new()
@@ -62,7 +70,8 @@ func _ready() -> void:
 		print(tag, " LOOP t=%.3f" % race.t)
 		await snap("title" + name + "loop0")
 	race.cover = -1
-	for sec: float in [0.0,0.2,0.5,1.0,5.0,10.0,15.0,20.0,25.0,28.0,29.5]:
+	# 0.25 / 0.29 = 첫 블록 착지 직전(그림자), 0.33 / 0.4 = 착지 직후(눌림·반동·파편·반짝임)
+	for sec: float in [0.0,0.2,0.25,0.29,0.33,0.4,0.5,1.0,5.0,10.0,15.0,20.0,25.0,28.0,29.5]:
 		race.phase = 1.4*sec
 		race.set_time(sec)
 		await snap("title_t" + str(sec))
@@ -144,7 +153,7 @@ func _step(node: Node) -> void:
 		node.paused = true
 
 func snap(label: String) -> void:
-	var want := Vector2i(405,720) if mobile else Vector2i(960,540)
+	var want := win_size if win_size != Vector2i.ZERO else (Vector2i(405,720) if mobile else Vector2i(960,540))
 	if get_window().size != want:
 		get_window().size = want
 	for i in 3:

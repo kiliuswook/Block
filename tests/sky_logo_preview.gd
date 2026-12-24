@@ -2,17 +2,10 @@
 extends Node2D
 ## 타이틀 로고 미리보기 — Godot 편집기에서 이 장면(tests/sky_logo_preview.tscn)을 열면 바로 보인다.
 ## 오른쪽 인스펙터에서 값을 바꾸면 편집기 화면이 곧바로 다시 그려진다(F6 으로 실행해도 같다).
-## 게임 값은 core/scripts/sky_data.gd 의 TITLE (logoWidth·chosen·customRim) 이다 — 여기서 고른 값을
-## 게임에 쓰려면 그 줄을 바꾼다. 그리기는 게임과 같은 sky_logo.gd 를 쓴다.
+## 로고는 시안 A 확정 그림 shared/sky_race/logo_A.png 이고 테가 그림에 들어 있다(게임과 같은 sky_logo.gd).
 const LogoArt := preload("res://core/scripts/sky_logo.gd")
 const Data := preload("res://core/scripts/sky_data.gd")
 
-## 외곽선(테) 두께 — 332 x 332 로고 기준 px. 게임 값 6.9 (웹 시안 슬라이더 0~14 와 같은 단위).
-@export_range(0.0,14.0,0.1) var outline_width: float = 6.9:
-	set(v): outline_width = v; queue_redraw()
-## 테 색 — 게임 값 네이비 #111C50 (웹 시안 chosen 1).
-@export var outline_color: Color = Color("111C50"):
-	set(v): outline_color = v; queue_redraw()
 ## 로고 크기 % — 게임은 100 (400 폭 화면에서 332).
 @export_range(40,200,1) var logo_scale: int = 100:
 	set(v): logo_scale = v; queue_redraw()
@@ -26,8 +19,6 @@ const Data := preload("res://core/scripts/sky_data.gd")
 @export var reset_to_game: bool = false:
 	set(v):
 		if v:
-			outline_width = float(Data.TITLE.logoWidth)
-			outline_color = LogoArt.rim_of(Data.TITLE)
 			logo_scale = int(Data.TITLE.logoScale)
 			shadow = true
 
@@ -37,20 +28,21 @@ const K := W/400.0
 func _draw() -> void:
 	# 하늘: 게임 TITLE.sky 네 색을 위에서 아래로 (편집기에서 바로 그려지게 도형 색으로)
 	var sky := Data.TITLE.sky as Array
-	var stops := [0.0,0.35,0.7,1.0]
+	var stops := [0.0,220.0/800,440.0/800,660.0/800]
 	for i in 3:
 		var y0: float = 1920.0*stops[i]
 		var y1: float = 1920.0*stops[i+1]
 		var a := Color(sky[i]); var b := Color(sky[i+1])
 		draw_polygon(PackedVector2Array([Vector2(0,y0),Vector2(W,y0),Vector2(W,y1),Vector2(0,y1)]),PackedColorArray([a,a,b,b]))
-	var logo := LogoArt.texture(outline_width,outline_color)
+	draw_rect(Rect2(0,1920.0*660/800,W,1920),Color(sky[3]))
+	var logo := LogoArt.texture()
 	var s := 332.0*K*logo_scale/100.0
 	var at := Rect2(W/2-s/2,174*K-s/2,s,s)
 	if shadow:
 		draw_texture_rect(LogoArt.shadow(logo),LogoArt.shadow_rect(Rect2(at.position+Vector2(0,4*K),at.size)),false)
 	draw_texture_rect(logo,at,false)
 	var font := ThemeDB.fallback_font
-	draw_string(font,Vector2(40,1010),"외곽선 %.1f px · 색 #%s · 크기 %d%%" % [outline_width,outline_color.to_html(false),logo_scale],HORIZONTAL_ALIGNMENT_LEFT,-1,40,Color.WHITE)
+	draw_string(font,Vector2(40,1010),"시안 A logo_A · 크기 %d%%" % logo_scale,HORIZONTAL_ALIGNMENT_LEFT,-1,40,Color.WHITE)
 	if zoom_strip:
 		# 왼쪽 귀 · 오른쪽 옆 · 아래 가장자리를 4배로 (게임 화면 1080 폭에서 본 크기 기준)
 		var spots := [Vector2(0.16,0.17),Vector2(0.86,0.66),Vector2(0.5,0.86)]
