@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-24 **시안 A(A10) 적용** — 원더 "최종 확정 시안 A를 실제 Godot 게임 프로젝트에 적용해줘", 기준 `206_Title_A.json`·`205_Studio_A.json`(saved "시안 A", base 1)·`302_SkyRace_A.zip` (1.3절). 그 전: 2026-12-24 로고 외곽선 두께를 웹 시안과 맞춤·편집기 미리보기 장면 — 1.2절. 처음 적용: 원더 드라이브 `캣트리스/05_Claude_Handoff` 인계 — 201_Cattris_ON.json · 000_Claude_Prompt.md 기준 적용) |
+| 최종 수정일 | 2026-12-24 까망(char02) 눈 원본대로 (원더 "검은 고양이 눈이 원본과 다른거 같아" — 4.2절) · 2026-12-24 **시안 A(A10) 적용** — 원더 "최종 확정 시안 A를 실제 Godot 게임 프로젝트에 적용해줘", 기준 `206_Title_A.json`·`205_Studio_A.json`(saved "시안 A", base 1)·`302_SkyRace_A.zip` (1.3절). 그 전: 2026-12-24 로고 외곽선 두께를 웹 시안과 맞춤·편집기 미리보기 장면 — 1.2절. 처음 적용: 원더 드라이브 `캣트리스/05_Claude_Handoff` 인계 — 201_Cattris_ON.json · 000_Claude_Prompt.md 기준 적용) |
 | 게임 버전 | 1.0.4 (`project.godot` `config/version`, 버전 올림 없음) |
 | 브랜치 | 로컬 `sky-race-title` 에서 만들어 main 에 합침(`b6e6c1c3`, 원더 확인). 시안 A 는 `sky-race-title` 에만 커밋(main 합치기·원격 푸시·배포 안 함, 원더 "기존 작업 브랜치에서 이어서 진행하고 원격 푸시와 배포는 하지 마") |
 | 코드 | `core/scripts/sky_race.gd`(타이틀 루프·덮기 전환·판 불러오기) · `core/scripts/sky_cat.gd`(냥이 그림·몸짓) · `core/scripts/sky_eyes.gd`(눈 표정 상태) · `core/scripts/sky_data.gd`(인계 201 값 — 코스·타이틀·동작 표) · `core/scripts/sky_logo.gd`(시안 A 로고 그림 + 흐린 그림자) · 그림 `shared/sky_race/logo_A.png`·`block_{I,J,L,O,S,T,Z}.png`·`knead_pad.svg`·`paw.svg`(= 302 `sky_paw`), `outline.gdshader` |
@@ -76,7 +76,7 @@
 
 `player.gd._draw()` 는 **char01~06** 이 살아 있고 꼭두각시·피버·벽 붙기·풍선·회색이 아닐 때 `sky_cat.paint()` 로 그린다. 그 밖(char07 이후, 사망, 특수 상태)은 예전 `paint_cat()` 그대로다. 이 여섯 냥이에는 2026-12-15 용수철 몸짓([cat_motion.md](cat_motion.md))의 변환 대신 아래 Sky Race 몸짓이 붙는다(겁먹은 눌림 `scare`·떨림 `jitter` 는 그대로 얹는다).
 
-- **파츠는 게임 원본 배치표 그대로** — 자리·층·단계·색·`recolor` 규칙을 `CatSprite.layers_of(id)`(`cat_layouts.gd`)에서 읽고 `CatSprite._paint_layers` 와 같은 색 규칙을 쓴다(투명 틴트 = 원본색, 부위 색은 recolor 레이어만). 인계 201 의 `parts` 는 당시 값이라 게임과 21군데 다르다(char01 꼬리 무늬 x 229/226, char02 눈 하이라이트·가슴 배지 층 45/35, char04 등 소품 단계, char05 입, char06 수염 등) — **게임 값을 따른다**(인계 README "cat_layouts 를 덮어쓰지 말 것")
+- **파츠는 게임 원본 배치표 그대로** — 자리·층·단계·색·`recolor` 규칙을 `CatSprite.layers_of(id)`(`cat_layouts.gd`)에서 읽고 `CatSprite._paint_layers` 와 같은 색 규칙을 쓴다(투명 틴트 = 원본색, 부위 색은 recolor 레이어만). 인계 201 의 `parts` 는 당시 값이라 게임과 21군데 다르다(char01 꼬리 무늬 x 229/226, char02 눈 하이라이트·가슴 배지 층 45/35, char04 등 소품 단계, char05 입, char06 수염 등) — **게임 값을 따른다**(인계 README "cat_layouts 를 덮어쓰지 말 것"). 단 char02 눈 두 줄은 게임 값이 틀려 원본 그림에 맞췄다(4.2절)
 - 부위 묶음(층 ÷ 10): 1 꼬리(흔들림) · 4 앞발(좌우 갈라 걷기) · 5·7·8 얼굴 장식(눈과 같이 `look` 만큼 움직임) · 6 눈(**눈만 크기가 바뀐다**, 가운데 `sky_data.EYES`) · 9 머리 소품(머리 출렁임). 앞발 층 위에 얹은 소품(char02 배지 45)은 몸을, 눈 층의 눈 아닌 것은 얼굴 장식을 따라간다
 - 움직임·충돌·입력·중력·점프·대시·판정은 건드리지 않는다 — `player.gd` 에 더한 것은 그림용 값 읽기(`_sky.sample(...)` 값 인자)와 `_sky_drop`(빠른 낙하 중인가) 뿐이다(5절 시험)
 
@@ -89,6 +89,13 @@
 | `minFall` 3칸 | 3칸 이상 급강하 뒤 착지 + 부딪힌 속도 300 넘음(웹과 같은 추가 조건) → 18프레임 질끈 감고 6프레임에 걸쳐 다시 뜬다 |
 | `rims` | 감은 눈 테 — char02 5, 나머지 0 |
 | 정확히 1.8칸에서 착지 | 착지 프레임이라 확대 없음(1.8칸을 지나 내려오는 중이어야 커진다) |
+
+### 4.2 까망(char02) 눈 배치값 (2026-12-24 원더 "검은 고양이 눈이 원본과 다른거 같아")
+
+- 증상: Sky Race 타이틀·판 위 까망 눈이 노란 테 안이 하얗게 비어 보였다(원본 그림은 노란 테 + 검은 눈동자 + 크림 반짝이).
+- 원인: 게임 배치표 `cat_layouts.gd`(+ `parts/char02/layout.json`)의 char02 눈 두 줄이 틀려 있었다 — `Cat_Eyes_Color`(흰 눈동자 틀 그림) 색이 `#000000` 이 아니라 `#ffffff` 라 눈동자가 흰색, `Cat_Eyes_Highlight` 는 자리 (91, 83) · 색 `#363736` 이라 이마 털 색으로 엉뚱한 곳에 그려졌다. 완성 그림 한 장(`char02_t0.png`)을 쓰는 화면은 멀쩡했고, 파츠를 겹쳐 그리는 곳(Sky Race `sky_cat.gd`, 캐릭터 화면 발 흔들기 `_paint_layers`)만 틀렸다.
+- 고침: `Cat_Eyes_Color` 색 `#000000`, `Cat_Eyes_Highlight` 자리 (80, 134) · 색 `#f9f2bb` — 인계 201 `parts` 와 웹 시안 값이고, 겹친 그림이 원본 그림과 같아진다. 다른 다섯 냥이·눈 규칙(115%·감기 18/6·테 5)은 그대로. `tools/extract_cat_sheet.py` 를 다시 돌리면 되돌아가니 그때 이 두 줄을 다시 확인할 것.
+- 확인 캡처 `res://tests/sky_eye_shots.tscn -- --out=<폴더>`(창 모드): char01~06 한 줄씩 [원본 그림 | 평소 눈 | 115% | 감은 눈].
 
 ## 5. 점검
 
