@@ -467,6 +467,7 @@ func _ready() -> void:
 	if player_id == "":
 		randomize()
 		player_id = "%08x" % (randi() & 0x7fffffff)
+		grant_starter_gear()  # 처음 실행 — 저장이 없던 기기만 (2026-12-24 원더)
 		save_game()
 	if install_day == "":
 		install_day = Time.get_date_string_from_system()
@@ -996,6 +997,18 @@ func _pin_weapon(id: String) -> void:
 
 
 ## 판에 들고 나갈 무기 — 장착했고 갖고 있으면 그 id, 아니면 "".
+## 처음 실행 선물 (2026-12-24 원더 "게임을 처음 실행하면 기본으로 발톱빔 장비 1개를 무료로 지급하도록 해줘. 자동 장착.")
+## 발톱 빔 카드 1장(1단계) + 맨손이면 바로 장착. 저장이 없던 첫 실행(_ready 의 player_id 만들 때)에만 부른다 —
+## 이미 하던 유저는 받지 않는다. 클라우드 복원은 그 저장으로 덮인다. docs/systems/weapons.md 2.0절
+const STARTER_GEAR := "claw"
+func grant_starter_gear() -> void:
+	if int(weapon_copies.get(STARTER_GEAR, 0)) <= 0:
+		weapon_copies[STARTER_GEAR] = 1
+		weapon_levels[STARTER_GEAR] = 1
+	if equipped_weapon() == "":
+		weapon_equipped = STARTER_GEAR
+
+
 func equipped_weapon() -> String:
 	return weapon_equipped if weapon_level(weapon_equipped) > 0 else ""
 

@@ -21,6 +21,7 @@ func _ready() -> void:
 	_test_board(GameState.MODE_ENDLESS)
 	_test_keys()
 	_test_stack_order()
+	_test_starter_gear()
 	_test_no_dash()
 	if failures == 0:
 		print("ALL TESTS PASSED")
@@ -116,6 +117,22 @@ func _test_tables() -> void:
 	_check(Weapons.effect_text("bomb", 4).contains("14") and Weapons.effect_text("bomb", 1).contains("16"),
 			"bomb: info shows the cooldown (%s)" % Weapons.effect_text("bomb", 1))
 	_check(Weapons.area("nade", 2).size() == 13, "nade: same area helper (diamond 13)")
+
+
+## 처음 실행 선물: 발톱 빔 1장·1단계·맨손이면 장착, 이미 다른 장비를 끼고 있으면 그대로 (2026-12-24)
+func _test_starter_gear() -> void:
+	GameState.weapon_copies = {}
+	GameState.weapon_levels = {}
+	GameState.weapon_equipped = ""
+	GameState.grant_starter_gear()
+	_check(int(GameState.weapon_copies.get("claw", 0)) == 1 and GameState.weapon_level("claw") == 1
+			and GameState.equipped_weapon() == "claw", "starter: claw beam Lv1 given and auto-equipped")
+	GameState.weapon_copies = {"yarn": 1}
+	GameState.weapon_levels = {"yarn": 1}
+	GameState.weapon_equipped = "yarn"
+	GameState.grant_starter_gear()
+	_check(GameState.equipped_weapon() == "yarn" and GameState.weapon_level("claw") == 1,
+			"starter: keeps the gear already equipped")
 
 
 func _test_gacha() -> void:
