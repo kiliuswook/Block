@@ -4,6 +4,7 @@ extends Control
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
+const UiMotion := preload("res://core/scripts/ui_motion.gd")
 
 const SCALE_MAX := 1.45
 
@@ -11,6 +12,7 @@ var _card: Panel
 var _head: Label
 var _body: Control  # 카드 안쪽 (좌우 40, 위 110 여백) — 내용은 자식이 짓는다
 var _up := false  # 세로 화면
+var _dim: Button
 var _close_btn: Button  # 위 오른쪽 ✕ (닫을 수 없는 창은 숨긴다 — 업데이트 강제 창)
 
 
@@ -30,6 +32,7 @@ func _ready() -> void:
 		dim.add_theme_stylebox_override(st, sb)
 	dim.pressed.connect(close)
 	add_child(dim)
+	_dim = dim
 	_card = Panel.new()
 	_card.size = sz
 	_card.pivot_offset = sz / 2.0
@@ -59,9 +62,21 @@ func _ready() -> void:
 		for d: Vector2 in [Vector2(12.0, 12.0), Vector2(12.0, -12.0)]:
 			face.draw_line(Vector2(32.0, 32.0) - d, Vector2(32.0, 32.0) + d, UiKit.INK, 6.0, true))
 	x.add_child(face)
-	x.pressed.connect(close)
-	_card.add_child(x)
-	_close_btn = x
+	x.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 그림 버튼은 64 그대로, 누르는 칸은 사방 22 넓은 투명 버튼이 맡는다 (2026-12-25 UI/UX — 화면 77 px 로 작았다)
+	var hit := Button.new()
+	hit.focus_mode = Control.FOCUS_NONE
+	hit.size = x.size + Vector2(44.0, 44.0)
+	hit.position = x.position - Vector2(22.0, 22.0)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		hit.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	x.position = Vector2(22.0, 22.0)
+	hit.add_child(x)
+	hit.button_down.connect(func() -> void: x.position.y = 26.0)
+	hit.button_up.connect(func() -> void: x.position.y = 22.0)
+	hit.pressed.connect(close)
+	_card.add_child(hit)
+	_close_btn = hit
 	_body = Control.new()
 	_body.position = Vector2(40.0, 110.0)
 	_body.size = sz - Vector2(80.0, 140.0)
@@ -75,14 +90,20 @@ func _card_size() -> Vector2:
 
 func _set_title(s: String) -> void:
 	_head.text = s
+	UiKit.parent_k = _card.scale.x if _up and _card != null else 1.0
 	_head.add_theme_font_size_override("font_size",
 			UiKit.fs(UiKit.fit_size(UiKit.font_bold(), s, _head.size.x, 46)))
+	UiKit.parent_k = 1.0
 
 
 func _show() -> void:
 	if get_parent() != null:
 		get_parent().move_child(self, -1)
+	var was := visible
 	visible = true
+	UiKit.lift_small(_card)  # 카드 배율로 깎인 작은 글자를 36 px 로
+	if not was:
+		UiMotion.pop_in(self, _card, _dim)  # 열림 연출 (docs/art/ui_motion.md)
 
 
 func close() -> void:
@@ -129,7 +150,10 @@ func _text_label(r: Rect2, s: String, size_px: int, col: Color, bold := false,
 	l.text = s
 	if center:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# 카드는 통째로 줄거나 커진다 — 그 배율을 알려 화면에서 5단계(36 px~)에 서게 (2026-12-25 UI/UX)
+	UiKit.parent_k = _card.scale.x if _up and _card != null else 1.0
 	UiKit.label(l, _fit_lines(s, r.size, size_px, bold), col, bold)
+	UiKit.parent_k = 1.0
 	_body.add_child(l)
 	l.size = r.size
 	return l

@@ -122,6 +122,9 @@ static var _tier_force := 0
 static var _tier_hold := 0
 ## 뷰포트 px → 화면 px 배율(로비 1.2 · 인게임 1.0) — ScreenFit.use_zoom() 이 넣는다.
 static var view_k := 1.0
+## 판을 통째로 줄여 그리는 화면(상점 본문 ×_k 등)이 짓는 동안만 넣는 배율 — 줄어든 뒤에도 글자가 5단계에 서게 (2026-12-25 UI/UX).
+## 짓는 함수 앞뒤로 parent_k = k / 1.0 을 넣는다. 그리기 시점(_draw)에는 1.0 이다.
+static var parent_k := 1.0
 ## 설명 글 색 — 회색 글자 금지(#6B5544 이상 진하게). 모바일 세로에서 MUTED·SOFT 가 이 색이 된다(ScreenFit).
 const DESC_INK := Color("6b5544")
 
@@ -133,7 +136,40 @@ static func fs(size: int) -> int:
 	var px := size * text_k
 	if not _tiers_active():
 		return int(round(px))
-	return int(round(tier_px(px * view_k) / view_k))
+	var vk := view_k * parent_k
+	return int(round(tier_px(px * vk) / vk))
+
+
+## 팝업이 열릴 때 부른다 — 카드를 통째로 줄여 그려서 화면에서 36 px(5단계 최소) 아래가 된 Label·Button 글자를
+## 36 px 로 올린다 (2026-12-25 UI/UX 점검: 팝업 카드 배율 0.85~0.95 가 단계 글자를 30~34 px 로 깎았다).
+## 칸이 좁으면 TextFit 이 다시 줄인다(하한 0.85) — 그런 칸은 화면마다 넓힌다. meta `tier_free` 는 건너뛴다.
+static func lift_small(root: Node) -> void:
+	if not _tiers_active() or root == null:
+		return
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if not (n is Label or n is Button) or n.has_meta("tier_free"):
+			continue
+		var c := n as Control
+		var txt: String = (c as Label).text if c is Label else (c as Button).text
+		if txt.strip_edges() == "":
+			continue
+		var k := c.get_global_transform_with_canvas().get_scale().y * view_k
+		if k <= 0.0:
+			continue
+		var cur := c.get_theme_font_size("font_size")
+		var base := cur
+		if c.has_meta("tf_set") and int(c.get_meta("tf_set")) == cur:
+			base = int(c.get_meta("tf_base"))
+		if base * k >= TIERS[0] - 0.5:
+			continue
+		var want := int(ceil(TIERS[0] / k - 0.01))
+		c.add_theme_font_size_override("font_size", want)
+		if c.has_meta("tf_base"):
+			c.set_meta("tf_base", want)
+			c.remove_meta("tf_set")
 
 
 ## 화면 px 글자 크기 → 5단계 중 가장 가까운 값 (36 아래는 36, TIER_FREE 넘으면 그대로).
@@ -151,7 +187,7 @@ static func tier_px(screen_px: float) -> float:
 static func tier(screen_px: int) -> int:
 	if text_k == 1.0:
 		return screen_px
-	return int(round(screen_px / (text_k * view_k)))
+	return int(round(screen_px / (text_k * view_k * parent_k)))
 
 
 ## 글자를 칸에 맞춰 줄일 때의 하한 (원래 크기의 배수) — TextFit.MIN_K 와 같다.

@@ -4,6 +4,7 @@ extends Node2D
 ## 그림 에셋은 UiKit.tex()로 읽고, 나머지는 _draw()로 직접 그린다.
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
+const UiMotion := preload("res://core/scripts/ui_motion.gd")
 
 const CREAM := UiKit.CREAM
 const GOLD_COL := UiKit.GOLD_DEEP  # 흰 패널 위에서도 읽히는 진한 금색
@@ -913,6 +914,9 @@ func _fix_seat_cats() -> void:
 ## 어두운 딤 + 흰 카드 + 제목을 갖춘 공용 팝업 껍데기.
 ## "body" 메타에 내용물을 붙일 빈 Control, "head"에 제목 Label, "card"에 카드.
 ## with_close = 우상단 ✕ (피그마: 선택 뽑기 캐릭터 팝업만 ✕가 있다).
+const CLOSE_HIT_PAD := 22.0  # 팝업 ✕ 누르는 칸 여유 (그림 밖, 사방)
+
+
 func _make_overlay(title_text: String, on_close: Callable,
 		size: Vector2 = Vector2.ZERO, with_close := false,
 		dim: Color = UiKit.DIM) -> Control:
@@ -966,12 +970,14 @@ func _make_overlay(title_text: String, on_close: Callable,
 	if with_close:
 		var close := Button.new()
 		# 글자 ✕는 웹(OS 폰트 없음)에서 깨진다 — 그림 버튼을 쓴다.
-		close.size = Vector2(64.0, 69.0)
-		close.position = Vector2(pw - 64.0 - 40.0, 34.0)
+		# 그림은 64 그대로, 누르는 칸만 사방 CLOSE_HIT_PAD 넓힌다 (2026-12-25 UI/UX — 화면 69 px 로 작았다)
+		var hp := CLOSE_HIT_PAD
+		close.size = Vector2(64.0, 69.0) + Vector2(hp, hp) * 2.0
+		close.position = Vector2(pw - 64.0 - 40.0, 34.0) - Vector2(hp, hp)
 		for st in ["normal", "hover", "pressed", "focus"]:
 			close.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		close.draw.connect(func() -> void: UiKit.draw_tex(close, "ic_close_btn.svg",
-				Rect2(0.0, 5.0 if close.is_pressed() else 0.0, 64.0, 64.0)))
+				Rect2(hp, hp + (5.0 if close.is_pressed() else 0.0), 64.0, 64.0)))
 		close.pressed.connect(on_close)
 		card.add_child(close)
 	var body := Control.new()
@@ -980,6 +986,7 @@ func _make_overlay(title_text: String, on_close: Callable,
 	card.add_child(body)
 	root.set_meta("body", body)
 	root.set_meta("card", card)
+	UiMotion.auto_pop(root, card, dim_btn)  # 열림 연출 — 여는 곳이 여럿이라 visible 이 켜질 때 저절로 (docs/art/ui_motion.md)
 	return root
 
 
@@ -2745,10 +2752,10 @@ func _ease_out_back(x: float) -> float:
 func _build_unlock_pop() -> void:
 	_unlock_pop = _make_overlay(tr("CHAR_UNLOCK_TITLE"),
 			func() -> void: _next_unlock(),
-			Vector2(minf(vw - 100.0, 800.0), minf(vh - 140.0, 620.0)))
+			Vector2(minf(vw - 100.0, 800.0), minf(vh - 140.0, 700.0)))  # 2026-12-25 UI/UX: 620 → 700 (부제·냥이·안내가 제목과 겹쳤다)
 	var body: Control = _unlock_pop.get_meta("body")
 	_unlock_face = Control.new()
-	_unlock_face.position = Vector2(0.0, -30.0)
+	_unlock_face.position = Vector2(0.0, -10.0)
 	_unlock_face.size = Vector2(body.size.x, body.size.y - 70.0)
 	_unlock_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_unlock_face.draw.connect(func() -> void: _draw_unlock(_unlock_face))
@@ -2837,16 +2844,17 @@ func _draw_unlock(ci: Control) -> void:
 	var head_line := tr("CHAR_RECRUITED").format({"name": nm}) if grade <= 1 \
 			else tr("CHAR_STAGE_UP").format({"name": nm, "grade": grade})
 	# 제목(50) 아랫단과 겹치지 않게 닉네임 팝업의 부제와 같은 높이에 둔다.
-	UiKit.text(ci, head_line, Vector2(w / 2.0, 40.0), 20, TEXT, false, 1, w - 20.0)
+	# 2026-12-25 UI/UX: 글자 단계(36 px)로 커진 부제가 제목·냥이와 겹쳐 아래로 (UNLOCK_CY)
+	UiKit.text(ci, head_line, Vector2(w / 2.0, 56.0), 20, TEXT, false, 1, w - 20.0)
 	var tier := clampi(grade - 1, 0, GameState.CustomCat.TIER_MAX)
-	var cy := 200.0
+	var cy := UNLOCK_CY
 	var hero := _unlock_hero(w, grade)
 	# 냥이 뒤 금빛 빛살 + 정체가 드러나는 순간의 종이 조각.
 	GachaShow.rays(ci, hero, 200.0, _unlock_t * 0.6, 12, Color(1.0, 0.80, 0.2, 0.6))
 	GachaShow.ring(ci, hero, (_unlock_t - 0.45) / 0.5, 190.0)
 	GachaShow.burst(ci, hero, (_unlock_t - 0.45) / 1.3, 24, 220.0, 5)
 	if grade <= 1:
-		UiKit.text(ci, tr("CHAR_UNLOCK_HINT"), Vector2(w / 2.0, cy + 160.0), 17,
+		UiKit.text(ci, tr("CHAR_UNLOCK_HINT"), Vector2(w / 2.0, cy + 175.0), 17,
 				UiKit.MUTED, false, 1, w - 40.0)
 		return
 	Player.paint_cat(ci, Vector2(w * 0.3, cy), 150.0, 0.0, true, false,
@@ -2863,14 +2871,17 @@ func _draw_unlock(ci: Control) -> void:
 		for key in gains:
 			names.append(tr(key))
 		line = tr("CHAR_UNLOCK_PARTS_GAIN").format({"parts": " · ".join(names)})
-	UiKit.text(ci, line, Vector2(w / 2.0, cy + 130.0), 20, TEXT, true, 1, w - 20.0)
-	UiKit.text(ci, tr("CHAR_UNLOCK_PARTS_HINT"), Vector2(w / 2.0, cy + 162.0), 17,
+	UiKit.text(ci, line, Vector2(w / 2.0, cy + 140.0), 20, TEXT, true, 1, w - 20.0)
+	UiKit.text(ci, tr("CHAR_UNLOCK_PARTS_HINT"), Vector2(w / 2.0, cy + 185.0), 17,
 			UiKit.MUTED, false, 1, w - 40.0)
+
+
+const UNLOCK_CY := 235.0  # 해금 팝업 냥이 가운데 y (본문 그림 판 좌표, 2026-12-25 200 → 235)
 
 
 ## 새로 얻은 모습이 서는 자리 (합류 = 가운데, 파츠 = 화살표 오른쪽).
 func _unlock_hero(w: float, grade: int) -> Vector2:
-	return Vector2(w * (0.5 if grade <= 1 else 0.7), 200.0)
+	return Vector2(w * (0.5 if grade <= 1 else 0.7), UNLOCK_CY)
 
 
 ## 새 모습 — 어두운 실루엣으로 떴다가 0.45초 뒤 하얗게 번쩍이며 제 색을 찾는다.
@@ -2885,7 +2896,7 @@ func _draw_unlock_cat(ci: Control) -> void:
 	else:
 		var lum := lerpf(14.0, 1.0, clampf(u / 0.35, 0.0, 1.0))
 		ci.modulate = Color(lum, lum, lum)
-	var s := 190.0 if grade <= 1 else 150.0
+	var s := 172.0 if grade <= 1 else 150.0  # 2026-12-25 190 → 172 (베개 냥이 귀가 부제에 닿았다)
 	var pop := _ease_out_back(clampf(_unlock_t / 0.25, 0.0, 1.0))
 	var hop := sin(clampf(u / 0.4, 0.0, 1.0) * PI) * 26.0
 	if pop <= 0.02:

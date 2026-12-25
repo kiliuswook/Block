@@ -12,6 +12,8 @@ extends "res://tests/visual_capture.gd"
 
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const UiAudit := preload("res://tests/ui_audit.gd")
+const UiMeasure := preload("res://tests/ui_measure.gd")
+const UiMotion := preload("res://core/scripts/ui_motion.gd")  # --measure (2026-12-25 UI/UX 점검)
 const SIZES := ["1080x1920", "1080x2400", "1080x2640", "1440x1920", "1640x1920"]
 const T := "res://mobile/ui/title_mobile.tscn"
 const M := "res://mobile/ui/main_mobile.tscn"
@@ -23,6 +25,8 @@ var _xp := -1
 var _tag := ""
 var _audit := false
 var _audit_log: PackedStringArray = []
+var _measure := false
+var _measure_log: PackedStringArray = []
 
 
 func _ready() -> void:
@@ -34,6 +38,8 @@ func _ready() -> void:
 			_only = a.get_slice("=", 1).split(",")
 		elif a == "--audit":
 			_audit = true
+		elif a == "--measure":  # 글자 크기·누를 곳 크기 측정 → measure_<크기>.txt (tests/ui_measure.gd)
+			_measure = true
 		elif a == "--plays":  # 행동력·판 수 표시를 켜고 찍는다 (위 줄 행동력 알약 등, 2026-12-14)
 			Bm.plays_force = 1
 		elif a.begins_with("--xp="):  # 계정 경험치 (위 바 프로필 원 게이지 확인, 2026-12-14)
@@ -51,7 +57,12 @@ func _ready() -> void:
 		_tag = s
 		await _fit(Vector2i(s.get_slice("x", 0).to_int(), s.get_slice("x", 1).to_int()))
 		_audit_log = []
+		_measure_log = []
 		await _run_all()
+		if _measure:
+			var fm := FileAccess.open("%s/measure_%s.txt" % [_out, s], FileAccess.WRITE)
+			fm.store_string("\n".join(_measure_log) + "\n")
+			fm.close()
 		if _audit:
 			var fa := FileAccess.open("%s/audit_%s.txt" % [_out, s], FileAccess.WRITE)
 			fa.store_string("
@@ -91,6 +102,8 @@ func _shot(path: String, name: String, setup: Callable = Callable(), frames := 4
 		await get_tree().process_frame
 	var img := get_viewport().get_texture().get_image()
 	img.save_png("%s/%s@%s.png" % [_out, name, _tag])
+	if _measure:
+		_measure_log.append(UiMeasure.line(name, UiMeasure.measure(get_tree().root, get_viewport().get_visible_rect().size)))
 	if _audit:
 		UiAudit.begin()
 		UiAudit.redraw_all(get_tree().root)

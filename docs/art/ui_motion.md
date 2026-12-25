@@ -1,0 +1,34 @@
+# UI 연출 공용 규칙
+
+| 최종 수정일 | 2026-12-25 UI/UX 점검 1차 (원더 "UI/UX 개선 작업을 시작해줘", 점검 기록 [ui_uxscore_20261225.md](ui_uxscore_20261225.md)) |
+|---|---|
+| 게임 버전 | 1.0.4 |
+| 코드 | `core/scripts/ui_motion.gd` (class_name 없음 — preload `UiMotion`) |
+
+모바일 세로 화면의 UI 연출은 이 표 하나를 따른다. 새 연출을 만들기 전에 표에 있는 것을 먼저 쓴다. 판 안 연출(타격감·이펙트)은 [../systems/fx_sprites.md](../systems/fx_sprites.md) 몫이다.
+
+## 1. 표
+
+| 이름 | 길이 | 이징 | 무엇 | 쓰는 곳 |
+|---|---|---|---|---|
+| `POP_IN` | 0.20 s | `TRANS_BACK` · `EASE_OUT` | 팝업 카드가 0.90배에서 1배로 커지며(끝에 살짝 튕김) 0.12초 동안 불투명해진다 | `title.gd._make_overlay()`로 지은 팝업 전부(`UiMotion.auto_pop` — `visible`이 켜질 때 저절로), `bm_popup.gd._show()`를 쓰는 팝업 전부 |
+| `DIM_IN` | 0.14 s | `TRANS_SINE` · `EASE_OUT` | 팝업 뒤 딤이 투명에서 불투명으로 | 같은 곳 |
+| `POP_OUT` | 0.12 s | `TRANS_SINE` · `EASE_IN` | 닫기: 카드가 0.94배로 줄며 딤과 함께 사라진다 | `UiMotion.pop_out()` (닫기 연출이 필요한 곳에서 부른다. 지금 팝업 닫기는 바로 사라진다 — 2절) |
+
+## 2. 규칙
+
+- **입력을 막지 않는다.** 연출이 도는 동안에도 카드 버튼은 첫 프레임부터 눌린다. 닫기를 눌러 연출 중에 닫아도 된다(연출은 그 자리에서 멈추고 배율·투명도가 원래대로 돌아간다).
+- 지금 팝업을 닫을 때는 연출 없이 바로 사라진다. 여는 곳·닫는 곳이 수십 군데라 `visible = false`를 기다리는 코드(다음 팝업 열기, 시험)가 많기 때문이다. 닫기 연출은 `pop_out(root, card, done)`으로 한 곳씩 옮긴다.
+- 카드 배율: 세로 팝업은 화면에 맞춰 통째로 키운 배율이 있다. 연출은 그 배율을 '제 크기'로 삼아 거기까지 키운다(`ui_motion_base` meta).
+- **캡처·시험은 연출 없이 끝 상태로 찍는다.** `res://tests/` 씬을 직접 띄운 실행(`platform/dev_run.gd`)은 연출을 건너뛴다. 연출 띠를 찍을 때만 `-- --motion`을 붙인다. 코드에서 끄려면 `UiMotion.instant = true`.
+- 팝업이 열릴 때 `UiKit.lift_small(card)`가 카드 배율 때문에 화면에서 36 px 아래로 깎인 Label·Button 글자를 36 px로 올린다([ui_spacing.md](ui_spacing.md) 글자 단계).
+
+## 3. 이미 있던 연출 (그대로 둔다)
+
+| 연출 | 길이 | 코드 |
+|---|---|---|
+| 아래 탭 넘기기 | `SNAP_TIME` · `TRANS_CUBIC` · `EASE_OUT` | `mobile/ui/lobby_pager.gd` `goto()` |
+| 판 결과창 차례 등장 | [../systems/result_fx.md](../systems/result_fx.md) | `mobile/battle/battle_result.gd` |
+| 뽑기 기계·캡슐 | [../systems/gacha.md](../systems/gacha.md) | `gacha_show.gd`·`gacha_machine.gd` |
+| 해금 창 냥이 실루엣 → 번쩍 | 0.45 s 실루엣 · 0.35 s 밝아짐 · 0.25 s `_ease_out_back` | `title.gd._draw_unlock_cat()` |
+| 버튼 눌림 | 눌린 동안 4~5 px 내려앉음 | `UiKit` 버튼 스타일·각 버튼 `is_pressed()` |

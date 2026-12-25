@@ -231,6 +231,13 @@ func _say(s: String, bad := false) -> void:
 
 
 func _rebuild() -> void:
+	# 본문은 _k 배로 줄여 그린다 — 짓는 동안 그 배율을 알려 글자가 줄어든 뒤에도 36 px 단계 이상 (2026-12-25 UI/UX)
+	UiKit.parent_k = _body.scale.x if _body != null and _body.scale.x > 0.0 else 1.0
+	_rebuild_body()
+	UiKit.parent_k = 1.0
+
+
+func _rebuild_body() -> void:
 	_clear_body()
 	var y := 0.0
 	var w := _body.size.x
