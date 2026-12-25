@@ -450,6 +450,12 @@ func _do_upgrade() -> void:
 ## 카드 수 게이지 — 냥이·장비 목록 칸 공통 (2026-12-15 원더 "3단계가 넘어가면 99/100 처럼 텍스트 공간이 부족해").
 ## 막대가 칸 폭을 다 쓰고 `모은 수/필요 수`(만렙은 MAX)는 막대 한가운데에 잉크 테 흰 글자로 얹는다 — 옆에 숫자 자리를
 ## 따로 두지 않아 151/151 같은 세 자리 수도 잘리지 않는다(넘치면 막대 폭에 맞춰 글자를 줄인다).
+## 숫자가 든 막대 키: 숫자(size, 글자 단계 적용)의 글자 키 + 여백, 최소 min_h.
+static func bar_h(ci: CanvasItem, size: int, min_h: float) -> float:
+	var px := UiKit.fs_at(ci, size)
+	return maxf(min_h, UiKit.font_bold().get_height(px) + 6.0)  # 글자 칸(위·아래 여백 포함)이 막대 안에
+
+
 static func draw_count_bar(ci: CanvasItem, r: Rect2, ratio: float, s: String, size: int) -> void:
 	if UiKit.jelly_on():
 		# UiKit.draw_jelly_bar 와 같은 그림. 차오른 몫은 홈 안에 들어앉은 그림이라 UI 점검(JellyBox.audit)에는 홈만
@@ -465,14 +471,14 @@ static func draw_count_bar(ci: CanvasItem, r: Rect2, ratio: float, s: String, si
 	else:
 		UiKit.progress_bar(ci, r, ratio, UiKit.GREEN)
 	# 글자는 막대 안쪽 면(둥근 끝·테 안) 가운데에 — 글자 윗선~밑줄(ascent×0.78)을 세로 가운데에 맞춘다
-	UiKit.tier_hold(true)  # 막대 안 숫자는 막대 높이에 묶여 글자 단계를 따르지 않는다 (2026-12-19)
+	# 2026-12-25 UI/UX 2차: 막대 안 숫자도 글자 단계(화면 36 px)를 따른다 — 막대 높이에 묶어 둔 숫자는 화면 20 px 였다.
+	# 막대보다 조금 큰 숫자는 흰 글자 + 진한 테두리라 막대 위에 얹혀 읽힌다.
 	var f := UiKit.font_bold()
-	var px := UiKit.fs(size)
+	var px := UiKit.fs_at(ci, size)
 	var base := r.get_center().y + f.get_ascent(px) * 0.39
 	var side := r.size.y * 0.45
 	UiKit.center_text_outlined(ci, s, base, r.size.x - side * 2.0, size, UiKit.WHITE, r.position.x + side,
 			maxi(4, int(px * 0.3)))
-	UiKit.tier_hold(false)
 
 
 ## 업그레이드 버튼 얼굴 — 냥이·장비 팝업 공통 (2026-12-15 원더 "업그레이드를 할때도 골드 재화가 필요하도록").
@@ -874,7 +880,8 @@ func _draw_tile(ci: Control, id: String) -> void:
 	var f := _tile(ci, "tile_yellow" if equipped else ("tile_peach" if have else "tile_gray"), r.grow(-2.0),
 			Color("fff3c4") if have else Color("eceff3"))
 	# 아래에서 위로 쌓는다 (ui_spacing.md 3절 규칙 4): 게이지 → 별 → 이름 → 남는 자리에 그림
-	var gy := f.end.y - 10.0 - 26.0
+	var bh := bar_h(ci, 15, 26.0)  # 막대 키 = 숫자 키 (2026-12-25 2차 — 36 px 숫자가 막대·칸 테를 넘었다)
+	var gy := f.end.y - 10.0 - bh
 	var star_y := gy - 22.0
 	var ny := star_y - 20.0
 	var a := minf(f.size.x - 36.0, ny - 30.0 - f.position.y - 10.0)
@@ -888,7 +895,7 @@ func _draw_tile(ci: Control, id: String) -> void:
 	elif not have:
 		UiKit.lock_icon(ci, corner, 18.0, Color("8b95a1"))
 	UiKit.text(ci, tr(str(Weapons.NAME_KEY[id])), Vector2(f.get_center().x, ny), 23,
-			UiKit.TEXT if have else Color("8c93a8"), true, 1, f.size.x - 16.0)
+			UiKit.TEXT if have else Color("565d70"), true, 1, f.size.x - 16.0)  # 잠긴 이름 565d70 — 회색 칸 위 대비 4.5:1 (2026-12-25 2차, 예전 8c93a8)
 	var sr := 10.0
 	var step := sr * 2.0 + 5.0
 	var sx := f.get_center().x - step * (Weapons.LV_MAX - 1) / 2.0
@@ -904,7 +911,7 @@ func _draw_tile(ci: Control, id: String) -> void:
 	if ready:  # 업그레이드 기다림 — 게이지 왼쪽 끝에 업그레이드 그림
 		UiKit.art_icon(ci, "art_upgrade.png", Vector2(gx + 13.0, gy + 13.0), 32.0)
 		gx += 30.0
-	var gauge := Rect2(gx, gy, f.end.x - 12.0 - gx, 26.0)
+	var gauge := Rect2(gx, gy, f.end.x - 12.0 - gx, bh)
 	var ratio := 1.0 if maxed or ready else minf(1.0, float(p[0]) / maxf(float(p[1]), 1.0))
 	draw_count_bar(ci, gauge, ratio if have else 0.0, prog, 15)
 	if viewing:

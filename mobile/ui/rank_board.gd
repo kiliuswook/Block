@@ -16,8 +16,8 @@ const INFO_H := 48.0
 const LIST_Y := 122.0
 const ROW_H := 68.0
 const ROW_GAP := 8.0
-const MINE_H := 78.0
-const CLOSE_H := 60.0
+const MINE_H := 104.0  # 2026-12-25 UI/UX 2차: 78 → 104 — 두 줄 안내(36 px 단계)가 칸을 넘어 닫기 버튼과 겹쳤다
+const CLOSE_H := 100.0  # 2026-12-25 2차: 60 → 100 — 팝업 주 버튼 화면 120 px 규칙으로 커진 버튼이 내 순위 줄을 덮었다
 const MAX_ROWS := 50
 const WEEK_BG := Color("fff8d6")
 const ALL_BG := Color("e6f6ff")
@@ -244,8 +244,8 @@ func _make_row(rank: int, e: Dictionary, mine: bool) -> Control:
 		var name_room := w - 130.0 - col_w - 28.0 - (58.0 if replay else 0.0)
 		var me := tr("RANK_ME")
 		var me_w := (UiKit.text_width(me, 14, true) + 20.0 + 8.0) if mine else 0.0
-		var nw := UiKit.text(row, name_text, Vector2(130.0, ROW_H / 2.0 + 8.0), 21, UiKit.TEXT,
-				true, 0, maxf(name_room - me_w, 60.0))
+		var nw := UiKit.text_ellipsis(row, name_text, Vector2(130.0, ROW_H / 2.0 + 8.0), 21, UiKit.TEXT,
+				true, 0, maxf(name_room - me_w, 60.0))  # 줄이지 않고 … (2026-12-25 2차 — 이름이 화면 20 px 로 줄었다)
 		if mine:
 			UiKit.pill(row, me, Vector2(130.0 + nw + 8.0, ROW_H / 2.0 - 13.0), 26.0, 14,
 					UiKit.WHITE, UiKit.GOLD_DEEP, true, 10.0))
@@ -285,16 +285,16 @@ func _draw_mine() -> void:
 	var h := MINE_H - 5.0
 	var rank := Ranks.my_rank(mode, weekly)
 	var v := Ranks.board_value(mode, weekly)
-	UiKit.text(ci, tr("RANK_MINE"), Vector2(18.0, 26.0), 14, UiKit.MUTED, true)
+	UiKit.text(ci, tr("RANK_MINE"), Vector2(18.0, 36.0), 14, UiKit.MUTED, true, 0, 92.0)
 	UiKit.text(ci, tr("RANK_POSITION").format({"rank": rank}) if rank > 0 else "-",
-			Vector2(18.0, 58.0), 27, UiKit.TEXT, true, 0, 92.0)
-	_draw_face(ci, Rect2(118.0, (h - 46.0) / 2.0, 46.0, 46.0), GameState.selected_cat)
+			Vector2(18.0, 80.0), 27, UiKit.TEXT, true, 0, 92.0)
+	_draw_face(ci, Rect2(118.0, (h - 52.0) / 2.0, 52.0, 52.0), GameState.selected_cat)
 	if rank <= 0:
 		var line := tr("RANK_NONE") if v <= 0 else tr("RANK_SUBMITTING")
 		# 두 줄까지 나눠 가운데에 (2026-12-19 글자 단계 — 한 줄이면 칸을 넘는다)
-		var wl := UiKit.wrap_lines(line, 17, true, w - 196.0, 2)
+		var wl := UiKit.wrap_lines(line, 17, true, w - 196.0, 2, ci)
 		var lh := UiKit.font_bold().get_height(int(wl[0]))
-		UiKit.text_wrap(ci, line, Vector2(176.0, h / 2.0 + 7.0 - lh * (wl.size() - 2) / 2.0), 17, UiKit.MUTED,
+		UiKit.text_wrap(ci, line, Vector2(176.0, h / 2.0 + lh * 0.36 - lh * (wl.size() - 2) / 2.0), 17, UiKit.MUTED,
 				true, w - 196.0, 2)
 		return
 	var right := w - 18.0
@@ -308,5 +308,5 @@ func _draw_mine() -> void:
 	elif weekly:
 		col_w = maxf(col_w, UiKit.text(ci, tr("RANK_NO_PRIZE").format({"n": Ranks.CAN_RANKS}),
 				Vector2(right, 60.0), 13, UiKit.MUTED, true, 2))
-	UiKit.text(ci, GameState.display_name(), Vector2(176.0, h / 2.0 + 8.0), 21, UiKit.TEXT, true,
+	UiKit.text_ellipsis(ci, GameState.display_name(), Vector2(176.0, h / 2.0 + 8.0), 21, UiKit.TEXT, true,
 			0, maxf(w - 176.0 - col_w - 40.0, 60.0))

@@ -137,15 +137,15 @@ func _ready() -> void:
 	_record_label = Label.new()
 	_record_label.text = tr("POP_NEW_RECORD")
 	_record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.label(_record_label, 26, GOLD, true)
+	UiKit.label(_record_label, 28 if _up else 26, Color("8a5d00") if _up else GOLD, true)  # 세로: 화면 36 px · 대비 4.5:1 (12-25 2차)
 	_record_label.clip_text = _up
 	_record_label.visible = false
 	v.add_child(_record_label)
 
 	_stats_box = Control.new()
 	_stats_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stats_box.custom_minimum_size = Vector2(600.0, 110.0)
-	_stats_box.draw.connect(_draw_stats)
+	_stats_box.custom_minimum_size = Vector2(600.0, 130.0 if _up else 110.0)  # 세로: 글자 단계로 커진 제목·값 (2026-12-25 2차)
+	_stats_box.draw.connect(func() -> void: _scoped(_draw_stats))
 	v.add_child(_stats_box)
 
 	_stats_label = Label.new()
@@ -160,21 +160,21 @@ func _ready() -> void:
 
 	_coin_row = Control.new()
 	_coin_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_coin_row.custom_minimum_size = Vector2(300.0, 40.0)
-	_coin_row.draw.connect(_draw_coin_row)
+	_coin_row.custom_minimum_size = Vector2(300.0, 52.0 if _up else 40.0)
+	_coin_row.draw.connect(func() -> void: _scoped(_draw_coin_row))
 	_coin_row.visible = false
 	v.add_child(_coin_row)
 
 	_xp_gauge = Control.new()
 	_xp_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_xp_gauge.custom_minimum_size = Vector2(560.0, 30.0)
-	_xp_gauge.draw.connect(_draw_xp_gauge)
+	_xp_gauge.custom_minimum_size = Vector2(560.0, 44.0 if _up else 30.0)
+	_xp_gauge.draw.connect(func() -> void: _scoped(_draw_xp_gauge))
 	_xp_gauge.visible = false
 	v.add_child(_xp_gauge)
 
 	_xp_label = Label.new()
 	_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.label(_xp_label, 20, UiKit.TEXT)
+	UiKit.label(_xp_label, 28 if _up else 20, UiKit.TEXT)  # 세로: 화면 27 → 36 px (12-25 2차)
 	_xp_label.visible = false
 	v.add_child(_xp_label)
 
@@ -193,7 +193,8 @@ func _ready() -> void:
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	btns.add_theme_constant_override("separation", 16)
 	v.add_child(btns)
-	var to_title := _make_button(tr("POP_TO_TITLE"), false)
+	# 모바일은 타이틀 = 로비 (2026-12-25 2차 말 맞춤)
+	var to_title := _make_button(tr("BATTLE_TO_LOBBY" if _up else "POP_TO_TITLE"), false)
 	to_title.pressed.connect(func() -> void:
 		_finish_all()
 		title_pressed.emit())
@@ -519,8 +520,9 @@ func _draw_stats() -> void:
 	for i in n:
 		var col: Array = _stat_cols[i]
 		var cx := cw * (i + 0.5)
-		UiKit.text(ci, str(col[0]), Vector2(cx, 34.0), 16, UiKit.TEXT, true, 1, cw - 16.0)
-		UiKit.text(ci, str(col[1]), Vector2(cx, 84.0), 32, UiKit.TEXT, true, 1, cw - 16.0)
+		var dy := 10.0 if _up else 0.0
+		UiKit.text(ci, str(col[0]), Vector2(cx, 34.0 + dy * 0.6), 16, UiKit.TEXT, true, 1, cw - 16.0)
+		UiKit.text(ci, str(col[1]), Vector2(cx, 84.0 + dy * 2.0), 32, UiKit.TEXT, true, 1, cw - 16.0)
 		if i > 0:
 			ci.draw_line(Vector2(cw * i, 20.0), Vector2(cw * i, h - 20.0), UiKit.PANEL_LINE,
 					2.0)
@@ -532,17 +534,20 @@ func _draw_coin_row() -> void:
 	var amount := _gold_to - _gold_from if _phase != "done" or _gold_to > _gold_from \
 			else _earned_gold
 	if amount <= 0 and _reward_label.text != "":
-		UiKit.text(ci, _reward_label.text, Vector2(ci.size.x / 2.0, 28.0), 22, GOLD, true, 1)
+		UiKit.text(ci, _reward_label.text, Vector2(ci.size.x / 2.0, 36.0 if _up else 28.0), 22,
+				Color("8a5d00") if _up else GOLD, true, 1)  # 세로: 대비 4.5:1 (12-25 2차, GOLD_DEEP 은 3.0:1)
 		return
-	var label := tr("POP_COIN")
+	var label := tr("POP_REWARD_GOLD" if _up else "POP_COIN")  # 모바일 재화 이름은 골드
 	var num := "+%s" % UiKit.commas(amount)
-	var lw := UiKit.text_width(label, 22, false)
-	var nw := UiKit.text_width(num, 26, true)
+	# 그리는 크기(글자 단계 포함)로 잰다 — text_width 는 단계를 모른다
+	var lw := UiKit.font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs_at(ci, 22)).x
+	var nw := UiKit.font_bold().get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs_at(ci, 26)).x
 	var total := lw + 8.0 + nw + 10.0 + 30.0
 	var x := (ci.size.x - total) / 2.0
-	UiKit.text(ci, label, Vector2(x, 28.0), 22, UiKit.TEXT)
-	UiKit.text(ci, num, Vector2(x + lw + 8.0, 29.0), 26, UiKit.TEXT, true)
-	UiKit.coin_icon(ci, Vector2(x + lw + 8.0 + nw + 10.0 + 15.0, 20.0), 30.0)
+	var by := 36.0 if _up else 28.0
+	UiKit.text(ci, label, Vector2(x, by), 22, UiKit.TEXT)
+	UiKit.text(ci, num, Vector2(x + lw + 8.0, by + 1.0), 26, UiKit.TEXT, true)
+	UiKit.coin_icon(ci, Vector2(x + lw + 8.0 + nw + 10.0 + 15.0, by - 8.0), 30.0)
 
 
 ## 경험치 게이지: Lv.N [파란 바] 64 / 120 XP
@@ -552,19 +557,20 @@ func _draw_xp_gauge() -> void:
 	var lv := Account.level_at(total)
 	var w: float = ci.size.x
 	var lv_text := tr("MENU_LEVEL").format({"level": lv})
-	var lv_w := UiKit.text(ci, lv_text, Vector2(0.0, 22.0), 18, UiKit.TEXT, true)
+	var ty := 34.0 if _up else 22.0  # 세로: 글자 단계로 커진 글자 밑줄
+	var lv_w := UiKit.text(ci, lv_text, Vector2(0.0, ty), 18, UiKit.TEXT, true)
 	var need := Account.xp_to_next_at(total)
 	var count_w := 0.0
 	if need <= 0:
-		count_w = UiKit.text(ci, tr("MENU_LEVEL_MAX"), Vector2(w, 22.0), 18, UiKit.TEXT,
+		count_w = UiKit.text(ci, tr("MENU_LEVEL_MAX"), Vector2(w, ty), 18, UiKit.TEXT,
 				true, 2)
 	else:
 		var rest := " / %d XP" % need
-		var rw := UiKit.text(ci, rest, Vector2(w, 22.0), 18, UiKit.TEXT, false, 2)
-		var cw := UiKit.text(ci, str(Account.xp_in_level_at(total)), Vector2(w - rw, 22.0),
+		var rw := UiKit.text(ci, rest, Vector2(w, ty), 18, UiKit.TEXT, false, 2)
+		var cw := UiKit.text(ci, str(Account.xp_in_level_at(total)), Vector2(w - rw, ty),
 				18, UiKit.TEXT, true, 2)
 		count_w = rw + cw
-	var bar := Rect2(lv_w + 12.0, 6.0, w - lv_w - 12.0 - count_w - 12.0, 16.0)
+	var bar := Rect2(lv_w + 12.0, 16.0 if _up else 6.0, w - lv_w - 12.0 - count_w - 12.0, 16.0)
 	UiKit.round_rect(ci, bar, Color("ededed"), 8)
 	var fill := bar
 	fill.size.x = maxf(8.0, bar.size.x * Account.progress_at(total))
@@ -587,12 +593,12 @@ func _build_levelup() -> void:
 	_lvup.add_child(dim)
 	_lvup_face = Control.new()
 	_lvup_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lvup_face.draw.connect(_draw_levelup)
+	_lvup_face.draw.connect(func() -> void: _scoped(_draw_levelup))
 	_lvup.add_child(_lvup_face)
 	var ok := Button.new()
 	ok.text = tr("UI_CONFIRM")
-	ok.size = Vector2(400.0, 68.0)
-	UiKit.btn_card(ok, UiKit.GRAY_DEEP, 26)
+	ok.size = Vector2(400.0, 110.0)  # 2026-12-25 2차: 68 → 110 (팝업 주 버튼 화면 120 px — 화면 75 px 였다)
+	UiKit.btn_card(ok, UiKit.GRAY_DEEP, 28)
 	ok.pressed.connect(func() -> void:
 		Sfx.play("click")
 		_lvup.visible = false)
@@ -609,7 +615,7 @@ func _build_levelup() -> void:
 func _open_levelup() -> void:
 	var vp := get_viewport_rect().size
 	_refresh_bm()
-	var card := Vector2(850.0, 860.0 if _lv2x_btn.visible else 770.0)
+	var card := Vector2(850.0, 900.0 if _lv2x_btn.visible else 810.0)  # 12-25 2차 확인 버튼 +42
 	_lv2x_btn.position = Vector2((card.x - 400.0) / 2.0, card.y - 30.0 - 68.0 - 90.0)
 	_lvup_face.position = ((vp - card) / 2.0).floor()
 	_lvup_face.size = card
@@ -631,9 +637,11 @@ func _draw_levelup() -> void:
 	# 별 + LEVEL N.
 	var star := Rect2(w / 2.0 - 100.0, 120.0, 200.0, 190.0)
 	UiKit.draw_tex(ci, "star_big.png", star)
-	UiKit.text(ci, tr("HUD_LEVEL_CAPTION"), Vector2(w / 2.0, 212.0), 14, Color("b8860b"),
-			false, 1)
-	UiKit.text(ci, "%02d" % _lvup_level, Vector2(w / 2.0, 250.0), 36, UiKit.WHITE, true, 1)
+	# 2026-12-25 2차: 글자 단계로 커진 LEVEL 이 숫자와 겹쳤고, 노란 별 위 연한 금색·흰 글자는 대비가 2.5·1.3:1 이었다
+	UiKit.text(ci, tr("HUD_LEVEL_CAPTION"), Vector2(w / 2.0, 206.0 if _up else 212.0), 14,
+			Color("6b4500") if _up else Color("b8860b"), true if _up else false, 1, 120.0)
+	UiKit.text(ci, "%02d" % _lvup_level, Vector2(w / 2.0, 262.0 if _up else 250.0), 36,
+			UiKit.BROWN if _up else UiKit.WHITE, true, 1)
 	# 보상 칩 — 골드.
 	var chip := Rect2(w / 2.0 - 110.0, 340.0, 220.0, 200.0)
 	UiKit.round_rect_outline(ci, chip, Color("f5f5f5"), 14, 2, UiKit.PANEL_LINE)
@@ -657,6 +665,17 @@ func _draw_levelup() -> void:
 	var count := tr("MENU_LEVEL_MAX") if need <= 0 \
 			else "%d / %d XP" % [Account.xp_in_level_at(total), need]
 	UiKit.text(ci, count, Vector2(bar.end.x + 12.0, bar.position.y + 14.0), 18, UiKit.TEXT)
+
+
+## 세로(모바일) 결과창은 그리는 동안만 글자 단계를 켠다 — 인게임 뷰포트는 단계가 꺼져 있어 판 위 숫자·라벨이
+## 화면 19~29 px 였다 (2026-12-25 UI/UX 2차). 인게임 HUD 는 그대로다.
+func _scoped(f: Callable) -> void:
+	if not _up:
+		f.call()
+		return
+	UiKit.tier_scope(true)
+	f.call()
+	UiKit.tier_scope(false)
 
 
 func _spacer(h: float) -> Control:

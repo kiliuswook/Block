@@ -17,30 +17,51 @@ func _run_all() -> void:
 				func(i: Node) -> void: i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)), STEP, false)
 	await _strip("popup_open_mail", func(i: Node) -> void: _lobby(i),
 			func(i: Node) -> void: i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
-	await _strip("popup_close_mail", func(i: Node) -> void:
-			_lobby(i)
-			i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)),
-			func(i: Node) -> void: i._mail_pop.close())
+	await _strip("popup_close_mail", func(i: Node) -> void: _lobby(i),
+			func(i: Node) -> void: i._mail_pop.close(), STEP,
+			func(i: Node) -> void: i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
 	await _strip("overlay_open_nick", func(i: Node) -> void: _lobby(i),
 			func(i: Node) -> void: i._open_nick_pop())
 	await _strip("tab_switch", func(i: Node) -> void: _lobby(i),
 			func(i: Node) -> void: i._lobby_goto(i.TAB_SHOP, true))
+	# 누름: 두 칸(0·35ms)은 누르기 전, 70ms 에 누르고 175ms 에 뗀다 — 누르고 있는 칸·떼고 튕기는 칸이 다 들어간다
 	await _strip("press", func(i: Node) -> void: _lobby(i),
 			func(i: Node) -> void:
-				var b := _big_button(i)
-				if b != null:
-					if OS.get_cmdline_user_args().has("--dbg"):
-						print("DBG press ", b.text, " ", b.get_global_rect(), " meta=", b.has_meta("press_squish"), " sc=", b.scale)
-					b.button_down.emit()
-					get_tree().create_timer(0.07).timeout.connect(func() -> void:
-						if OS.get_cmdline_user_args().has("--dbg"):
-							print("DBG up sc=", b.scale, " tw=", b.has_meta("squish_tw"), " conns=", b.button_down.get_connections().size(), " ts=", Engine.time_scale)
-						b.button_up.emit()), 0.03)
+				var b: Button = i._battle.start_btn if i._battle != null else _big_button(i)  # 플레이 탭 큰 시작 버튼
+				if b == null:
+					return
+				_press_later(b))
+	await _strip("overlay_close_nick", func(i: Node) -> void: _lobby(i),
+			func(i: Node) -> void:
+				var root: Control = i._nick_pop
+				(root.get_meta("user_close") as Callable).call(), STEP,
+			func(i: Node) -> void: i._open_nick_pop())
 	await _strip("toast", func(i: Node) -> void: _lobby(i),
 			func(i: Node) -> void: i._show_toast(tr("RANK_REPLAY_FAIL"), Color(1.0, 0.55, 0.5)), 0.03)
+	# 알림 글 퇴장: 1.6초 머문 뒤 0.25초 — 1.55초부터 찍는다
+	await _strip("toast_out", func(i: Node) -> void: _lobby(i),
+			func(i: Node) -> void: pass, 0.045,
+			func(i: Node) -> void:
+				i._show_toast(tr("RANK_REPLAY_FAIL"), Color(1.0, 0.55, 0.5))
+				await get_tree().create_timer(1.05).timeout)
 	var f := FileAccess.open("%s/strips.txt" % _out, FileAccess.WRITE)
 	f.store_string("\n".join(_strip_log) + "\n")
 	f.close()
+
+
+## 띠 시각(느린 시간)으로 70 ms 에 누르고 175 ms 에 뗀다 — 타이머는 데우기 판의 것이 다음 판에 섞여 쓰지 않는다.
+func _press_later(b: Button) -> void:
+	var t0 := Time.get_ticks_usec()
+	var down := false
+	while is_instance_valid(b):
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0 * SLOW
+		if not down and ms >= 70.0:
+			down = true
+			b.button_down.emit()
+		if ms >= 175.0:
+			b.button_up.emit()
+			return
+		await get_tree().process_frame
 
 
 ## 화면에 보이는 가장 큰 글자 버튼 (누름 몸짓 띠용) — 누르지는 않는다(신호만).
@@ -61,19 +82,26 @@ func _lobby(i: Node) -> void:
 	i._lobby_goto(i.TAB_BATTLE, false)
 
 
-func _strip(name: String, setup: Callable, act: Callable, step := STEP) -> void:
+## pre = 판이 자리 잡은 뒤(50 프레임) 띠 직전에 부른다 — 닫힘 띠는 여기서 팝업을 열어 둔다
+## (설정 단계에서 연 팝업은 로비가 처음 그려지며 닫혀 첫 칸부터 비어 있었다, 2026-12-25 2차).
+func _strip(name: String, setup: Callable, act: Callable, step := STEP, pre := Callable()) -> void:
 	if not _only.is_empty() and not (name in _only):
 		return
-	await _strip_once(name, setup, act, step, false)  # 데우기 — 첫 연출은 셰이더·글꼴 준비로 프레임이 길어 한 칸에 끝난다
-	await _strip_once(name, setup, act, step, true)
+	await _strip_once(name, setup, act, step, false, pre)  # 데우기 — 첫 연출은 셰이더·글꼴 준비로 프레임이 길어 한 칸에 끝난다
+	await _strip_once(name, setup, act, step, true, pre)
 
 
-func _strip_once(name: String, setup: Callable, act: Callable, step: float, keep: bool) -> void:
+func _strip_once(name: String, setup: Callable, act: Callable, step: float, keep: bool,
+		pre := Callable()) -> void:
 	var inst: Node = (load(T) as PackedScene).instantiate()
 	get_tree().root.add_child(inst)
 	setup.call(inst)
 	for k in 50:
 		await get_tree().process_frame
+	if pre.is_valid():
+		await pre.call(inst)
+		for k in 30:  # 열림 연출(0.2초)이 다 끝나게
+			await get_tree().process_frame
 	Engine.time_scale = SLOW
 	act.call(inst)
 	var frames: Array[Image] = []
@@ -86,8 +114,8 @@ func _strip_once(name: String, setup: Callable, act: Callable, step: float, keep
 		await RenderingServer.frame_post_draw
 		at.append("%.0f" % ((Time.get_ticks_usec() - t0) / 1000.0 * SLOW))
 		if keep and OS.get_cmdline_user_args().has("--dbg"):
-			var mp: Node = inst.get("_mail_pop")
-			print("DBG ", name, " ", at[-1], " vis=", mp.visible, " a=", mp.get("_card").modulate.a, " ra=", mp.modulate.a)
+			var sb: Button = inst._battle.start_btn
+			print("DBG ", name, " ", at[-1], " sc=", sb.scale, " mod=", sb.self_modulate, " pos=", sb.global_position, " sz=", sb.size)
 		if keep:
 			var img := get_viewport().get_texture().get_image()
 			img.resize(img.get_width() / 4, img.get_height() / 4, Image.INTERPOLATE_BILINEAR)

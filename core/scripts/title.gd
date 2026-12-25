@@ -928,11 +928,26 @@ func _make_overlay(title_text: String, on_close: Callable,
 	_overlays.append(root)
 	var dim_btn := Button.new()
 	dim_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# 딤·✕ 로 닫을 때 닫힘 연출(0.12초) 뒤에 on_close — 2026-12-25 UI/UX 2차 (docs/art/ui_motion.md).
+	# 다른 코드가 visible = false 로 바로 닫는 길은 그대로(기다리는 코드가 많다).
+	var user_close := func() -> void:
+		if root.has_meta("closing"):
+			return
+		var cd: Variant = root.get_meta("card", null)
+		if not (cd is Control) or not vh > vw:
+			on_close.call()
+			return
+		root.set_meta("closing", true)
+		UiMotion.pop_out(root, cd as Control, func() -> void:
+			root.remove_meta("closing")
+			on_close.call())
+	root.set_meta("user_close", user_close)
+	root.visibility_changed.connect(func() -> void: root.remove_meta("closing"))  # 다른 길로 닫혀 연출이 끊겨도 다음 닫기가 먹게
 	var dim_sb := StyleBoxFlat.new()
 	dim_sb.bg_color = dim
 	for st in ["normal", "hover", "pressed", "focus"]:
 		dim_btn.add_theme_stylebox_override(st, dim_sb)
-	dim_btn.pressed.connect(on_close)
+	dim_btn.pressed.connect(user_close)
 	root.add_child(dim_btn)
 	dim_btn.offset_left = -ScreenFit.ui_left  # PC 가로 로비: 왼쪽 레일까지 딤으로 덮는다
 	var pw: float = size.x if size.x > 0.0 else minf(vw - 80.0, 900.0)
@@ -983,7 +998,7 @@ func _make_overlay(title_text: String, on_close: Callable,
 			close.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		close.draw.connect(func() -> void: UiKit.draw_tex(close, "ic_close_btn.svg",
 				Rect2(hp, hp + (5.0 if close.is_pressed() else 0.0), cx, cx)))
-		close.pressed.connect(on_close)
+		close.pressed.connect(user_close)
 		card.add_child(close)
 	var body := Control.new()
 	body.position = Vector2(40.0, 110.0)
@@ -2862,8 +2877,12 @@ func _draw_unlock(ci: Control) -> void:
 	GachaShow.ring(ci, hero, (_unlock_t - 0.45) / 0.5, 190.0)
 	GachaShow.burst(ci, hero, (_unlock_t - 0.45) / 1.3, 24, 220.0, 5)
 	if grade <= 1:
-		UiKit.text(ci, tr("CHAR_UNLOCK_HINT"), Vector2(w / 2.0, cy + 175.0), 17,
-				UiKit.MUTED, false, 1, w - 40.0)
+		if vh > vw:  # 두 줄까지 (2026-12-25 2차)
+			UiKit.text_wrap(ci, tr("CHAR_UNLOCK_HINT"), Vector2(w / 2.0, cy + 160.0), 17,
+					UiKit.DESC_INK, false, w - 40.0, 2, 1)
+		else:
+			UiKit.text(ci, tr("CHAR_UNLOCK_HINT"), Vector2(w / 2.0, cy + 175.0), 17,
+					UiKit.MUTED, false, 1, w - 40.0)
 		return
 	Player.paint_cat(ci, Vector2(w * 0.3, cy), 150.0, 0.0, true, false,
 			GameState.cat_skin(id, tier - 1))
@@ -2879,9 +2898,14 @@ func _draw_unlock(ci: Control) -> void:
 		for key in gains:
 			names.append(tr(key))
 		line = tr("CHAR_UNLOCK_PARTS_GAIN").format({"parts": " · ".join(names)})
-	UiKit.text(ci, line, Vector2(w / 2.0, cy + 140.0), 20, TEXT, true, 1, w - 20.0)
-	UiKit.text(ci, tr("CHAR_UNLOCK_PARTS_HINT"), Vector2(w / 2.0, cy + 185.0), 17,
-			UiKit.MUTED, false, 1, w - 40.0)
+	UiKit.text(ci, line, Vector2(w / 2.0, cy + (122.0 if vh > vw else 140.0)), 20, TEXT, true, 1, w - 20.0)
+	# 2026-12-25 UI/UX 2차: 한 줄에 맞춰 화면 26 px 로 줄던 안내 — 세로는 두 줄까지 줄바꿈 (가로는 예전대로)
+	if vh > vw:
+		UiKit.text_wrap(ci, tr("CHAR_UNLOCK_PARTS_HINT"), Vector2(w / 2.0, cy + 162.0), 17,
+				UiKit.DESC_INK, false, w - 40.0, 2, 1)
+	else:
+		UiKit.text(ci, tr("CHAR_UNLOCK_PARTS_HINT"), Vector2(w / 2.0, cy + 185.0), 17,
+				UiKit.MUTED, false, 1, w - 40.0)
 
 
 const UNLOCK_CY := 235.0  # 해금 팝업 냥이 가운데 y (본문 그림 판 좌표, 2026-12-25 200 → 235)

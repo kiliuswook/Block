@@ -105,6 +105,15 @@ func _set_title(s: String) -> void:
 	UiKit.parent_k = prev_k
 
 
+## 카드 키를 바꾸고 화면 가운데에 다시 앉힌다 (내용 따라 키가 다른 팝업 — 2026-12-25 UI/UX 2차).
+func _resize_h(h: float) -> void:
+	var vp := ScreenFit.ui_size(self)
+	var sa := ScreenFit.safe(self)
+	_card.size.y = h
+	_card.pivot_offset = _card.size / 2.0
+	_card.position.y = floorf(sa.x + (vp.y - sa.x - sa.y - h) / 2.0)
+
+
 func _show() -> void:
 	if get_parent() != null:
 		get_parent().move_child(self, -1)

@@ -31,6 +31,21 @@ var bottom_inset := 0.0
 var end_w := 0.0  # 오른쪽 끝에 비워 두는 폭 — 설정 톱니 자리 (title_mobile 이 버튼을 앉힌다, 2026-12-10)
 
 var _down := -1
+var _pop_i := -1  # 방금 고른 탭 — 아이콘이 한 번 튄다 (2026-12-25 UI/UX 2차, ui_motion.md TAB)
+var _pop_t := 1.0
+
+
+## 탭 아이콘 튕김 0.28초 (1 → 1.18 → 1).
+func bounce(i: int) -> void:
+	_pop_i = i
+	_pop_t = 0.0
+	if preload("res://core/scripts/ui_motion.gd")._skip():
+		_pop_t = 1.0
+		return
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		_pop_t = t
+		queue_redraw(), 0.0, 1.0, 0.28)
 
 
 func _ready() -> void:
@@ -119,6 +134,8 @@ func _draw() -> void:
 		var lift := LIFT * on
 		var pressed := i == _down
 		var isz := lerpf(86.0, 112.0, on) * (0.94 if pressed else 1.0)
+		if i == _pop_i and _pop_t < 1.0:
+			isz *= 1.0 + 0.18 * sin(PI * _pop_t)
 		var cy := lerpf(BAR_H * 0.42, BAR_H * 0.38 - lift, on)
 		var fs := int(lerpf(26.0, 32.0, on))
 		var y := lerpf(BAR_H - 22.0, BAR_H - 26.0 - lift, on)

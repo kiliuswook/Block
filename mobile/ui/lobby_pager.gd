@@ -14,6 +14,9 @@ signal page_changed(index: int)
 const SWIPE_START := 12.0  # 이만큼 움직여야 방향을 정한다
 const FLICK_SPEED := 650.0  # px/s — 이보다 빠르게 놓으면 이웃 페이지로
 const SNAP_TIME := 0.24
+const CONTENT_IN := 0.15  # 새 탭 내용이 떠오르는 시간 (docs/art/ui_motion.md TAB)
+const UiMotion := preload("res://core/scripts/ui_motion.gd")
+var _goto_gen := 0
 const EDGE_PULL := 0.3  # 양 끝에서 더 끌면 이 비율만큼만 따라온다
 
 var page := 0
@@ -62,13 +65,28 @@ func goto(i: int, animate := true) -> void:
 	page = i
 	if _tw != null:
 		_tw.kill()
-	if animate and is_inside_tree():
+	if changed:
+		page_changed.emit(i)  # 들어설 페이지를 먼저 새로 그린다(상점은 무겁다)
+	if animate and is_inside_tree() and changed and not _dragging and not UiMotion._skip():
+		# 2026-12-25 UI/UX 2차: 무거운 새로 그리기가 든 프레임 다음에 미끄러지기 시작 — 그 프레임의 긴 시간이
+		# 트윈 첫 칸에 들어가 띠가 거의 순간 이동했다. 새 페이지 내용은 0.15초에 걸쳐 떠오른다.
+		var gen := _goto_gen + 1
+		_goto_gen = gen
+		await get_tree().process_frame
+		if gen != _goto_gen or not is_inside_tree():
+			return
+		_tw = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_tw.tween_method(_set_x, _x, -i * size.x, SNAP_TIME)
+		if i < slots.size() and slots[i] is CanvasItem:
+			var sl := slots[i] as CanvasItem
+			sl.modulate.a = 0.55
+			var tw2 := create_tween()
+			tw2.tween_property(sl, "modulate:a", 1.0, CONTENT_IN).set_delay(SNAP_TIME * 0.25)
+	elif animate and is_inside_tree():
 		_tw = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_tw.tween_method(_set_x, _x, -i * size.x, SNAP_TIME)
 	else:
 		_set_x(-i * size.x)
-	if changed:
-		page_changed.emit(i)
 
 
 ## 지금 띠 위치를 페이지 단위로 (2.0 = 셋째 페이지에 딱 붙음). 탭 바가 강조를 따라 움직인다.

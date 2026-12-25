@@ -524,7 +524,7 @@ func _make_shelf(w: float) -> Control:
 	var pad := SKIN_PAD if UiKit.jelly_on() else Rect2(20.0, 18.0, 20.0, 22.0)
 	var iw := w - pad.position.x - pad.size.x - 16.0
 	var cw := (iw - SHELF_GAP * (SHELF_COLS - 1)) / SHELF_COLS
-	var ch := cw + 52.0
+	var ch := cw + 92.0  # 이름 두 줄 자리 (2026-12-25 UI/UX 2차, 52 → 92)
 	var rows := ceili(float(Achv.trophies().size()) / SHELF_COLS)
 	var h := pad.position.y + SHELF_HEAD + rows * ch + (rows - 1) * SHELF_GAP + pad.size.y + 10.0
 	var card := Control.new()

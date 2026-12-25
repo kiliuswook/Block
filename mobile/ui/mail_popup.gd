@@ -18,7 +18,8 @@ const ROW_GAP := 14.0
 const PAD := 20.0  # 줄 안쪽 여백 (docs/art/ui_spacing.md 2절)
 const ICON_BOX := 96.0
 const BTN := Vector2(150.0, 84.0)  # 줄의 [받기]
-const CELL := Vector2(118.0, 62.0)  # 첨부 한 칸
+const GOLD_INK := Color("7d5a0a")  # 노란 띠 위 금색 글자 — 대비 4.5:1 (2026-12-25 2차, GOLD_DEEP 은 3:1)
+const CELL := Vector2(204.0, 66.0)  # 첨부 한 칸 — 2026-12-25 UI/UX 2차: 118 → 170 → 204 (×1,000 이 칸에 맞춰 화면 18 · 28 px 로 줄었다)
 const FOOT_H := 104.0  # 아래 [모두 받기]
 const FOOT_AIR := 18.0
 const INFO_BG := Color("fff8d6")
@@ -159,7 +160,7 @@ func _draw_info(ci: Control) -> void:
 	UiKit.round_rect(ci, Rect2(0.0, 0.0, w, INFO_H), INFO_BG, 16)
 	var left := tr("MAIL_COUNT").format({"n": MailBox.count()}) if MailBox.state == "ok" else tr("MAIL_TITLE")
 	var lw := UiKit.text(ci, left, Vector2(18.0, INFO_H / 2.0 + 9.0), 23, UiKit.TEXT, true, 0, w * 0.4)
-	UiKit.text(ci, tr("MAIL_EXPIRE_NOTE"), Vector2(w - 18.0, INFO_H / 2.0 + 8.0), 19, UiKit.GOLD_DEEP, true, 2,
+	UiKit.text(ci, tr("MAIL_EXPIRE_NOTE"), Vector2(w - 18.0, INFO_H / 2.0 + 8.0), 19, GOLD_INK, true, 2,
 			w - lw - 60.0)
 
 
@@ -193,7 +194,7 @@ func _make_row(m: Dictionary) -> Control:
 		if items.is_empty():  # 첨부가 없는 알림 — 내용 한 줄
 			var body := MailBox.body_of(m).replace("\n", " ")
 			if body != "":
-				UiKit.text(row, body, Vector2(x, PAD + 84.0), 22, UiKit.DESC_INK, false, 0, room)
+				UiKit.text_ellipsis(row, body, Vector2(x, PAD + 84.0), 22, UiKit.DESC_INK, false, 0, room)  # 줄이지 않고 … (2026-12-25 2차)
 		else:
 			_draw_items(row, Vector2(x, ROW_H - PAD - CELL.y), items, room))
 	var b := Button.new()
@@ -232,7 +233,7 @@ func _draw_items(ci: CanvasItem, at: Vector2, items: Array, room: float) -> void
 			UiKit.text(ci, "+%d" % (items.size() - shown + 1), r.get_center() + Vector2(0.0, 9.0), 24, UiKit.MUTED,
 					true, 1)
 			break
-		_draw_cell(ci, r, items[i], 22)
+		_draw_cell(ci, r, items[i], 26)
 
 
 ## 첨부 한 칸: 왼쪽 그림 + 오른쪽 ×n.
@@ -250,7 +251,7 @@ func _draw_cell(ci: CanvasItem, r: Rect2, it: Dictionary, fsz: int) -> void:
 		"vip":  # VIP 이용 일수 — 왕관 그림 + "n일"
 			UiKit.draw_tex(ci, "art_crown.png", Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)))
 			UiKit.text(ci, tr("MAIL_VIP_DAYS").format({"n": int(it.get("n", 0))}),
-					Vector2(r.end.x - 10.0, r.get_center().y + fsz * 0.38), fsz, UiKit.GOLD_DEEP, true, 2,
+					Vector2(r.end.x - 10.0, r.get_center().y + fsz * 0.38), fsz, GOLD_INK, true, 2,
 					r.size.x - d - 22.0)
 			return
 		"cat":
@@ -296,6 +297,11 @@ func _claim(ids: Array) -> void:
 
 
 ## 받은 보상 판 — 같은 종류는 합쳐 보인다.
+## 받은 보상 판 가운데 (캔버스 좌표) — 위 바로 날아갈 코인의 출발점.
+func got_center() -> Vector2:
+	return _got.get_global_transform_with_canvas() * (_got.size / 2.0)
+
+
 func show_got(results: Array) -> void:
 	var sum := {}
 	var order: Array = []
@@ -320,7 +326,7 @@ func show_got(results: Array) -> void:
 func _draw_got() -> void:
 	var w := _got.size.x
 	var h := _got.size.y
-	_got.draw_rect(Rect2(Vector2.ZERO, _got.size), Color(1, 1, 1, 0.94))
+	_got.draw_rect(Rect2(Vector2.ZERO, _got.size), Color.WHITE)  # 뒤 목록이 비쳐 겹쳐 보였다 (2026-12-25 2차)
 	var cols := 3
 	var cw := 250.0
 	var ch := 96.0

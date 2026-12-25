@@ -137,7 +137,41 @@ static func fs(size: int) -> int:
 	if not _tiers_active():
 		return int(round(px))
 	var vk := view_k * parent_k
-	return int(round(tier_px(px * vk) / vk))
+	# 올림 — 반올림이면 부모 배율에 따라 화면 35.x px 로 단계(36) 아래가 됐다 (2026-12-25 UI/UX 2차)
+	return int(ceil(tier_px(px * vk) / vk - 0.02))
+
+
+## 그리는 자리(ci)의 쉬는 배율 — 부모 Control 들의 scale 을 곱한다. 열림 연출(UiMotion)의 잠깐 배율·누름 몸짓은 빼고
+## 연출이 끝난 뒤의 값을 쓴다 (그 사이에 그린 글자가 작게 굳지 않게). 2026-12-25 UI/UX 2차.
+static func rest_k(ci: CanvasItem) -> float:
+	var k := 1.0
+	var n: Node = ci
+	while n != null and not (n is CanvasLayer) and not (n is Viewport):
+		if n is Control:
+			var c := n as Control
+			if c.has_meta("ui_motion_base"):
+				k *= (c.get_meta("ui_motion_base") as Vector2).y
+			elif not c.has_meta("squish_tw"):
+				k *= c.scale.y
+		elif n is Node2D:
+			k *= (n as Node2D).scale.y
+		n = n.get_parent()
+	return k
+
+
+## 그려 쓰는 글자(_draw)의 크기 — fs() 와 같은데, 그 자리가 통째로 줄어 그려지면(상점 본문·팝업 카드 배율)
+## 그 배율까지 넣어 화면에서 5단계(36 px~)에 서게 한다. 짓는 동안(parent_k ≠ 1) 은 fs() 그대로.
+## 2026-12-25 UI/UX 2차: Label 만 단계에 맞고 그려 쓰는 글자는 32·28 px 로 남아 있었다.
+static func fs_at(ci: CanvasItem, size: int) -> int:
+	if ci == null or parent_k != 1.0 or not _tiers_active():
+		return fs(size)
+	var k := rest_k(ci)
+	if absf(k - 1.0) < 0.01 or k <= 0.0:
+		return fs(size)
+	parent_k = k
+	var out := fs(size)
+	parent_k = 1.0
+	return out
 
 
 ## 팝업 ✕ (2026-12-25 UI/UX 점검: 화면에서 그림 ≥ 96 px · 누르는 칸 ≥ 120 px, 모든 팝업 같은 자리)
@@ -742,7 +776,7 @@ static func font_black() -> Font:
 static func text(ci: CanvasItem, s: String, at: Vector2, size: int, col: Color,
 		bold := false, align := 0, width := 0.0) -> float:
 	var f := font_bold() if bold else font()
-	size = fs(size)
+	size = fs_at(ci, size)
 	if width > 0.0:
 		size = _fit_raw(f, s, width, size)
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -752,7 +786,26 @@ static func text(ci: CanvasItem, s: String, at: Vector2, size: int, col: Color,
 	elif align == 2:
 		x -= w
 	ci.draw_string(f, Vector2(x, at.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
-	_audit_text(ci, s, f, Vector2(x, at.y), w, size)
+	_audit_text(ci, s, f, Vector2(x, at.y), w, size, col)
+	return w
+
+
+## 한 줄 미리보기 글(우편 내용·이름 등): 글자를 줄이지 않고(단계 크기 그대로) 폭을 넘으면 끝을 "…" 로 자른다.
+## 2026-12-25 UI/UX 2차 — 폭에 맞춰 줄이던 글이 화면 20~28 px 로 작아졌다. 쓴 폭을 돌려준다.
+static func text_ellipsis(ci: CanvasItem, s: String, at: Vector2, size: int, col: Color,
+		bold := false, align := 0, width := 0.0) -> float:
+	var f := font_bold() if bold else font()
+	var px := fs_at(ci, size)
+	var t := s
+	if width > 0.0 and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+		var cut := t.length()
+		while cut > 1 and f.get_string_size(t.left(cut).strip_edges() + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+			cut -= 1
+		t = t.left(cut).strip_edges() + "…"
+	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var x := at.x - (w / 2.0 if align == 1 else (w if align == 2 else 0.0))
+	ci.draw_string(f, Vector2(x, at.y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+	_audit_text(ci, t, f, Vector2(x, at.y), w, px, col)
 	return w
 
 
@@ -760,7 +813,7 @@ static func text(ci: CanvasItem, s: String, at: Vector2, size: int, col: Color,
 ## (원래의 0.7배까지), 그래도 넘치면 마지막 줄을 그대로 둔다. at.y = 첫 줄 기준선. 쓴 줄 수를 돌려준다.
 static func text_wrap(ci: CanvasItem, s: String, at: Vector2, size: int, col: Color,
 		bold := false, width := 0.0, max_lines := 2, align := 0) -> int:
-	var lines := wrap_lines(s, size, bold, width, max_lines)
+	var lines := wrap_lines(s, size, bold, width, max_lines, ci)
 	var px: int = lines[0]
 	var f := font_bold() if bold else font()
 	var lh := f.get_height(px)
@@ -771,14 +824,15 @@ static func text_wrap(ci: CanvasItem, s: String, at: Vector2, size: int, col: Co
 		var x := at.x - (w / 2.0 if align == 1 else (w if align == 2 else 0.0))
 		var base := Vector2(x, at.y + lh * (i - 1))
 		ci.draw_string(f, base, ln, HORIZONTAL_ALIGNMENT_LEFT, -1, lpx, col)
-		_audit_text(ci, ln, f, base, w, lpx)
+		_audit_text(ci, ln, f, base, w, lpx, col)
 	return lines.size() - 1
 
 
 ## text_wrap 의 줄 나누기만: [글자 크기(px), 줄1, 줄2, ...]. size 는 fs() 전 값.
-static func wrap_lines(s: String, size: int, bold := false, width := 0.0, max_lines := 2) -> Array:
+static func wrap_lines(s: String, size: int, bold := false, width := 0.0, max_lines := 2,
+		ci: CanvasItem = null) -> Array:
 	var f := font_bold() if bold else font()
-	var px := fs(size)
+	var px := fs_at(ci, size)
 	var floor_px := maxi(8, int(round(px * 0.7)))  # 줄 수가 늘면 칸 밖으로 나간다 — 하한은 예전 그대로
 	var lines: Array = []
 	while true:
@@ -811,12 +865,13 @@ static func _break_lines(f: Font, s: String, px: int, width: float) -> Array:
 
 
 ## UI 겹침 점검용: 그린 글자 자리를 JellyBox.audit 에 남긴다 (점검을 켰을 때만).
-static func _audit_text(ci: CanvasItem, s: String, f: Font, base: Vector2, w: float, size: int) -> void:
+static func _audit_text(ci: CanvasItem, s: String, f: Font, base: Vector2, w: float, size: int,
+		col := Color(0, 0, 0, 0)) -> void:
 	if not JellyBox.audit_on or s.strip_edges() == "":
 		return
 	var asc := f.get_ascent(size) * 0.78  # 글자 윗선 (대문자·한글 높이쯤)
 	JellyBox.audit.append({"ci": ci.get_canvas_item(), "outer": Rect2(base.x, base.y - asc, w, asc),
-			"face": Rect2(), "kind": "text", "s": s})
+			"face": Rect2(), "kind": "text", "s": s, "node": ci, "px": size, "col": col})  # node·px = 실제 보이는 크기 측정 (ui_measure.drawn)
 
 
 static func text_width(s: String, size: int, bold := false) -> float:
@@ -1321,9 +1376,9 @@ static func pair_row(no: Button, yes: Button, at: Vector2, w: float, h: float, g
 static func pill(ci: CanvasItem, s: String, at: Vector2, h: float, size: int,
 		fg: Color, bg: Color, bold := true, pad := 14.0, border := 0,
 		border_col := INK) -> float:
-	var w := text_width(s, size, bold) + pad * 2.0
+	var eff := float(fs_at(ci, size))  # 그리는 자리 배율까지 (text() 와 같은 크기)
+	var w := (font_bold() if bold else font()).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(eff)).x + pad * 2.0
 	# 글자 단계(2026-12-19)로 글자가 커지면 알약 키도 글자에 맞춰 키운다 — 가운데는 그대로
-	var eff := float(fs(size))
 	if eff * 1.3 > h:
 		at.y -= (eff * 1.3 - h) / 2.0
 		h = eff * 1.3
@@ -1443,11 +1498,11 @@ static func block_text_width(s: String, cell: float, gap: float = 0.0) -> float:
 static func center_text(ci: CanvasItem, s: String, at_y: float, width: float,
 		size: int, col: Color, x0: float = 0.0, bold := false) -> float:
 	var f := font_bold() if bold else font()
-	size = _fit_raw(f, s, width, fs(size))
+	size = _fit_raw(f, s, width, fs_at(ci, size))
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	ci.draw_string(f, Vector2(x0 + (width - w) / 2.0, at_y), s,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
-	_audit_text(ci, s, f, Vector2(x0 + (width - w) / 2.0, at_y), w, size)
+	_audit_text(ci, s, f, Vector2(x0 + (width - w) / 2.0, at_y), w, size, col)
 	return w
 
 
@@ -1456,13 +1511,13 @@ static func center_text_outlined(ci: CanvasItem, s: String, at_y: float,
 		width: float, size: int, col: Color, x0: float = 0.0,
 		outline: int = 8, fnt: Font = null) -> void:
 	var f := fnt if fnt != null else font_bold()
-	size = _fit_raw(f, s, width, fs(size))
+	size = _fit_raw(f, s, width, fs_at(ci, size))
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var at := Vector2(x0 + (width - w) / 2.0, at_y)
 	ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
 			outline, INK)
 	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
-	_audit_text(ci, s, f, at, w, size)
+	_audit_text(ci, s, f, at, w, size, col)
 
 
 ## 주어진 폭에 들어가는 가장 큰 글자 크기 (최소 min_size까지 줄인다).

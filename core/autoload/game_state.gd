@@ -473,12 +473,13 @@ func _ready() -> void:
 		install_day = Time.get_date_string_from_system()
 		save_game()
 	if nickname == "":
-		nickname = tr("NICKNAME_DEFAULT").format({"n": "%04d" % (randi() % 10000)})
+		nickname = tr("NICKNAME_DEFAULT").format({"n": "%04d" % (randi() % 10000)}).replace("\u2060", "").replace("\u00a0", " ")
 		save_game()
 	EventBus.game_started.connect(func() -> void: games_played += 1)
 
 
 func set_nickname(n: String) -> void:
+	n = n.replace("\u2060", "").replace("\u00a0", " ")  # 한국어 줄바꿈용 글자(I18n KoKeep)가 이름에 섞이지 않게
 	n = n.strip_edges().left(12)
 	if n == "":
 		return

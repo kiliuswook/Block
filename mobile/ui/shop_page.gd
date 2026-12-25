@@ -11,7 +11,7 @@ const DESIGN_W := 820.0  # 카드들을 짓는 폭 — 화면 폭에 맞춰 통�
 const HEAD_DROP := 118.0  # 유저 HUD 아래에서 헤더가 시작한다 (다른 페이지와 같다)
 const HEAD_H := 188.0
 const PAD := 32.0
-const SEC_H := 58.0
+const SEC_H := 72.0  # 2026-12-25 UI/UX 2차: 58 이면 단계(42 px)로 오른 절 제목이 칸을 넘어 clip_text 로 통째로 사라졌다
 const SCALE_LIMIT := 1.5
 ## VIP 대표 카드 — 상점에서 가장 강조하는 상품이라 맨 위에 크게 선다 (2026-12-03 원더).
 const VIP_H := 560.0
@@ -345,6 +345,8 @@ func _section(y: float, key: String) -> float:
 	var l := _text_label(Rect2(4.0, y, _body.size.x - 8.0, SEC_H - 10.0), tr(key), 28,
 			UiKit.BROWN, true)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.clip_text = false  # 한 줄 제목 — _fit_lines 로 줄어든 뒤 단계로 다시 올라 칸을 넘으면 통째로 사라졌다 (2026-12-25)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	return y + SEC_H
 
 
@@ -736,14 +738,20 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 				UiKit.text(ci, cards, Vector2(box.position.x + 140.0, mid + 9.0), 24, tc, true, 0, 420.0)
 			else:
 				var vx0 := box.end.x - 22.0 if state in ["now", "next"] else box.position.x + 560.0
-				var tw_room := vx0 - 130.0 - 16.0 - (box.position.x + 140.0)  # 값 칸(오른쪽 맞춤 130) 앞까지
-				UiKit.text(ci, cards, Vector2(box.position.x + 140.0, mid - 6.0), 26, tc, true, 0, tw_room)
-				UiKit.text(ci, bonus, Vector2(box.position.x + 140.0, mid + 30.0), 22,
+				# 값 칸 130 → 170 (2026-12-25 UI/UX 2차: ₩5,900 이 칸에 맞춰 화면 32 px 로 줄었다)
+				var tw_room := vx0 - 170.0 - 12.0 - (box.position.x + 140.0)  # 값 칸(오른쪽 맞춤 170) 앞까지
+				if state == "done":  # 산 회차는 값을 빼고 `구매 완료` 알약 앞까지 쓴다 (2026-12-25 2차 — 덤 줄이 27 px 로 줄었다)
+					var dt := tr("PKG_STEP_DONE")
+					var dw := UiKit.text_width(dt, UiKit.fit_size(UiKit.font_bold(), dt, 120.0, 19), true) + 24.0
+					tw_room = box.end.x - 16.0 - dw - 16.0 - (box.position.x + 140.0)
+				UiKit.text_ellipsis(ci, cards, Vector2(box.position.x + 140.0, mid - 6.0), 26, tc, true, 0, tw_room)
+				UiKit.text_ellipsis(ci, bonus, Vector2(box.position.x + 140.0, mid + 30.0), 22,
 						Color(UiKit.TEXT, 0.35) if dim else UiKit.DESC_INK, true, 0, tw_room)
 				# 값 — 지금·다음 회차는 상태 알약 없이 오른쪽 끝 (2026-12-19 UI/UX 2차 3단계: 지금 회차는 노란 줄로 보인다)
 				var vx := box.end.x - 22.0 if state in ["now", "next"] else box.position.x + 560.0
-				UiKit.text(ci, Bm.price_text(Packages.sku_of(kind, int(st.n))),
-						Vector2(vx, mid + 10.0), 27, tc, true, 2, 130.0)
+				if state != "done":
+					UiKit.text(ci, Bm.price_text(Packages.sku_of(kind, int(st.n))),
+							Vector2(vx, mid + 10.0), 27, tc, true, 2, 170.0)
 			if state in ["now", "next"]:
 				continue
 			# 상태 (완료 · 이미 모음만)

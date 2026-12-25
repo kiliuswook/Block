@@ -253,7 +253,7 @@ func _draw_head(ci: Control) -> void:
 			var r := Rect2(c - Vector2(AVATAR, AVATAR) * 0.36, Vector2(AVATAR, AVATAR) * 0.72)
 			ci.draw_texture_rect_region(t, r, CatSprite.face_rect(char_id))
 	var x := AVATAR + 30.0
-	var name_w := ci.size.x - x - (262.0 if mine else 0.0)
+	var name_w := ci.size.x - x - (310.0 if mine else 0.0)  # [이름 바꾸기] 290 + 틈 20 (12-25 2차 — 일본어 줄이 버튼 밑으로 들어갔다)
 	UiKit.text(ci, str(data.get("name", "")), Vector2(x, 66.0), 38, UiKit.TEXT, true, 0, name_w)
 	var line := ""
 	var lv := int(data.get("level", 0))
@@ -263,7 +263,7 @@ func _draw_head(ci: Control) -> void:
 	var n := (owned as Array).size() if owned is Array else 0
 	if state == "ok" or mine:
 		line += tr("PROFILE_TROPHY_N").format({"n": n, "m": Achv.trophies().size()})
-	UiKit.text(ci, line, Vector2(x, 112.0), 24, UiKit.MUTED, true, 0, name_w)
+	UiKit.text_wrap(ci, line.replace("   ", " · "), Vector2(x, 112.0), 24, UiKit.MUTED, true, name_w, 2)  # 길면 두 줄
 
 
 ## 트로피 칸 하나 — 그림 + 이름. 빈칸은 내 프로필이면 "+ 걸기", 남이면 흐린 "비어 있음".
@@ -349,7 +349,7 @@ func _build_picker() -> void:
 	_text_label(Rect2(0.0, 50.0, w, 70.0), tr("PROFILE_PICK_NONE") if owned.is_empty()
 			else tr("PROFILE_PICK_HINT"), 21, UiKit.MUTED, false, true)
 	var cw := (w - 12.0 * (PICK_COLS - 1)) / PICK_COLS
-	var ch := cw + 64.0
+	var ch := cw + 96.0  # 이름 두 줄 자리 (2026-12-25 2차, 64 → 96)
 	for i in Achv.trophies().size():
 		var t: Dictionary = Achv.trophies()[i]
 		var id := str(t.id)
@@ -414,5 +414,10 @@ static func draw_trophy_cell(ci: Control, id: String, has: bool, selected := fal
 	if not has:
 		UiKit.lock_icon(ci, pic.get_center(), s * 0.28)
 	var name_s := TranslationServer.translate("TROPHY_%s_NAME" % id.trim_prefix("TR_"))
-	UiKit.text(ci, name_s, Vector2(r.size.x / 2.0, r.size.y - 18.0), 18,
-			UiKit.TEXT if has else UiKit.MUTED, true, 1, r.size.x - 10.0)
+	# 2026-12-25 UI/UX 2차: 한 줄에 맞춰 줄이면 이름마다 크기가 달랐다(화면 28~34 px) — 같은 크기로 두 줄까지
+	var lines := UiKit.wrap_lines(name_s, 18, true, r.size.x - 10.0, 2, ci)
+	var lh := UiKit.font_bold().get_height(int(lines[0]))
+	var n := lines.size() - 1
+	var y0 := pic.end.y + (r.size.y - pic.end.y - lh * n) / 2.0 + lh * 0.74
+	UiKit.text_wrap(ci, name_s, Vector2(r.size.x / 2.0, y0), 18,
+			UiKit.TEXT if has else UiKit.MUTED, true, r.size.x - 10.0, 2, 1)

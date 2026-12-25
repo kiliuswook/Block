@@ -14,6 +14,7 @@ const DIM_IN := 0.14
 const POP_OUT := 0.12
 const POP_FROM := 0.90
 const POP_TO_OUT := 0.94
+const PRESS_DARK := 0.86  # 누르고 있는 동안 버튼 바탕 밝기 (self_modulate — 글자·아이콘 자식은 그대로)
 const PRESS_K := 0.95
 const PRESS_DOWN := 0.06
 const PRESS_UP := 0.16
@@ -137,6 +138,28 @@ static func press_squish(b: Button) -> void:
 	b.button_up.connect(func() -> void: _squish(b, false))
 
 
+## root 아래에 생기는 버튼마다 누름 몸짓을 붙인다 (로비·인게임 팝업 공용, root 가 나가면 저절로 끊는다).
+static func watch_presses(root: Node) -> void:
+	var tree := root.get_tree()
+	if tree == null or root.has_meta("press_watch"):
+		return
+	var cb := func(n: Node) -> void:
+		if n is Button and is_instance_valid(root) and root.is_ancestor_of(n):
+			press_squish(n as Button)
+	root.set_meta("press_watch", true)
+	tree.node_added.connect(cb)
+	root.tree_exiting.connect(func() -> void:
+		if tree.node_added.is_connected(cb):
+			tree.node_added.disconnect(cb)
+		root.remove_meta("press_watch"), CONNECT_ONE_SHOT)
+	var st: Array[Node] = [root]  # 이미 있는 버튼
+	while not st.is_empty():
+		var n: Node = st.pop_back()
+		st.append_array(n.get_children())
+		if n is Button:
+			press_squish(n as Button)
+
+
 static func _squish(b: Button, down: bool) -> void:
 	if not is_instance_valid(b) or not b.is_inside_tree() or _skip():
 		return
@@ -149,10 +172,19 @@ static func _squish(b: Button, down: bool) -> void:
 		if old != null and old.is_valid():
 			old.kill()
 	b.pivot_offset = b.size / 2.0
+	if down and not b.has_meta("squish_mod"):
+		b.set_meta("squish_mod", b.self_modulate)  # 다른 코드가 넣어 둔 색으로 돌아가게
+	var base_mod: Color = b.get_meta("squish_mod", Color.WHITE)
 	var tw := b.create_tween()
-	if down:
+	tw.set_parallel(true)
+	if down:  # 누르고 있는 동안: 0.95 배 + 살짝 어둡게 (2026-12-25 UI/UX 2차)
 		tw.tween_property(b, "scale", Vector2.ONE * PRESS_K, PRESS_DOWN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(b, "self_modulate", base_mod * Color(PRESS_DARK, PRESS_DARK, PRESS_DARK), PRESS_DOWN)
 	else:
 		tw.tween_property(b, "scale", Vector2.ONE, PRESS_UP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_callback(func() -> void: b.remove_meta("squish_tw"))
+		tw.tween_property(b, "self_modulate", base_mod, PRESS_UP * 0.6)
+		tw.chain()
+		tw.tween_callback(func() -> void:
+			b.remove_meta("squish_tw")
+			b.remove_meta("squish_mod"))
 	b.set_meta("squish_tw", tw)

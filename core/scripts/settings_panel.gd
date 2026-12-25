@@ -919,7 +919,7 @@ func _build_pause() -> void:
 	UiKit.label(_pause_title, 60 if vh > vw else 44, UiKit.WHITE, true)
 	_pause.add_child(_pause_title)
 	_pause_quit = Button.new()
-	_pause_quit.text = tr("SET_TO_TITLE")
+	_pause_quit.text = tr("BATTLE_TO_LOBBY" if vh > vw else "SET_TO_TITLE")  # 모바일: 로비로 (2026-12-25 2차)
 	UiKit.btn_card(_pause_quit, UiKit.GRAY_DEEP, 34 if vh > vw else 26)
 	_pause_quit.pressed.connect(func() -> void:
 		Sfx.play("click")
@@ -1014,7 +1014,7 @@ func _build_pause_card() -> void:
 		close())
 	_pause_card.add_child(_p_close)
 	_p_exit = Button.new()
-	_p_exit.text = tr("SET_EXIT_SAVE")
+	_p_exit.text = tr("SET_EXIT_LOBBY" if vh > vw else "SET_EXIT_SAVE")  # 모바일: 로비로 나가기
 	_p_exit.size = Vector2(inner, 110.0)
 	UiKit.btn_card(_p_exit, UiKit.GRAY_DEEP, 34)
 	_p_exit.pressed.connect(func() -> void:

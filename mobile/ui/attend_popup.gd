@@ -16,11 +16,12 @@ const SLOT_H := 210.0
 const PAD := 18.0  # 칸·판 안쪽 여백
 ## VIP 출석 보상 띠 (2026-12-20 원더 "VIP 출석체크 보상이 다르다는 점 강조") — 7일 칸과 주사위 판 사이
 const VIP_Y := 600.0
-const VIP_H := 96.0
+const VIP_H := 176.0  # 2026-12-25 UI/UX 2차: 96 → 176 — 위·아래 줄을 줄이지 않고 두 줄까지(화면 26·31 px 였다)
+const VIP_HEAD := 70.0  # VIP 띠 위 줄(제목 한 줄, 띠 폭 다 씀) 높이 — 그 아래 왼쪽 설명 · 오른쪽 [VIP 보기]
 const VIP_FACE := Color("7a2bd9")
 const VIP_GOLD := Color("ffd84a")
 const VIP_BTN_W := 264.0  # 2026-12-25 UI/UX 196 → 236 (글자가 칸에 맞춰 29 px 로 줄었다)
-const DICE_Y := 720.0  # 주사위 판 위 (VIP 띠가 들어오며 608 → 720)
+const DICE_Y := 800.0  # 주사위 판 위 (VIP 띠가 들어오며 608 → 720, 12-25 띠 +80 → 800)
 const DICE_H := 540.0
 const DICE_D := 236.0  # 주사위 그림 크기
 const BTN_H := 92.0
@@ -53,7 +54,7 @@ var _got := 0  # 오늘 굴려 받은 캔 (이 팝업이 열려 있는 동안)
 
 
 func _card_size() -> Vector2:
-	return Vector2(900.0, 1532.0 - _vip_gap() - _dice_gap())  # 12-20 VIP 띠 +112
+	return Vector2(900.0, 1612.0 - _vip_gap() - _dice_gap())  # 12-20 VIP 띠 +112, 12-25 +80
 
 
 ## VIP 를 살 수 없는 판(CrazyGames 웹 빌드 등 — 결제 꺼짐)에서는 VIP 띠를 통째로 빼고 그만큼 줄인다.
@@ -78,10 +79,10 @@ func _ready() -> void:
 	_vip_band = _plate(Rect2(0.0, VIP_Y, w, VIP_H), _draw_vip_band)
 	_vip_btn = Button.new()
 	_vip_btn.text = tr("ATTEND_VIP_GO")
-	_vip_btn.size = Vector2(VIP_BTN_W, VIP_H - PAD * 2.0)
+	_vip_btn.size = Vector2(VIP_BTN_W, VIP_H - VIP_HEAD - PAD)  # 위 줄(제목) 아래 오른쪽 (2026-12-25 2차)
 	_vip_btn.set_meta("no_lift", true)  # 띠 안 작은 버튼 — 주 버튼 키우기(UiKit._lift_main_btn)에서 뺀다
 	UiKit.grow_hit(_vip_btn, 120.0, 36.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
-	_vip_btn.position = Vector2(w - PAD - VIP_BTN_W, VIP_Y + PAD)
+	_vip_btn.position = Vector2(w - PAD - VIP_BTN_W, VIP_Y + VIP_HEAD)
 	_vip_btn.focus_mode = Control.FOCUS_NONE
 	UiKit.btn_yellow(_vip_btn, 26)
 	_vip_btn.pressed.connect(func() -> void:
@@ -287,7 +288,7 @@ func _draw_bonus_slot(ci: Control, r: Rect2) -> void:
 	UiKit.text(ci, "x%d" % int(Bm.ATTEND_BONUS.energy), Vector2(x + 52.0, y + 10.0), 26, UiKit.TEXT, true, 0,
 			room - 52.0)
 	UiKit.text(ci, tr("ATTEND_PLUS_DAILY").format({"n": Bm.attend_cans()}),
-			Vector2(x, r.end.y - PAD - 4.0), 19, UiKit.MUTED, true, 0, room)
+			Vector2(x, r.end.y - PAD - 4.0), 19, UiKit.DESC_INK, true, 0, room)
 
 
 ## VIP 띠: 보라 바탕 · 왕관 · `VIP는 출석 보상이 10배다냥!`(이용 중이면 `VIP라서 …`) · 캔 1 → 10 · 주사위 광고 없음.
@@ -296,23 +297,31 @@ func _draw_vip_band(ci: Control) -> void:
 	var w := ci.size.x
 	var on := Bm.vip_on()
 	UiKit.round_rect(ci, Rect2(0.0, 0.0, w, VIP_H), VIP_FACE, 20)
-	var d := VIP_H - PAD
+	var d := minf(VIP_H - PAD, 120.0)  # 띠가 176 으로 커져도 왕관은 그대로 (12-25 2차)
 	if not UiKit.art_icon(ci, "art_crown.png", Vector2(PAD + d / 2.0, VIP_H / 2.0), d):
 		UiKit.draw_tex(ci, "art_attend.png", Rect2(PAD, PAD / 2.0, d, d))
 	var x := PAD + d + 14.0
 	var right := w - PAD
 	var xs := "x%d" % Bm.vip_attend_x()
-	if on:
+	var low_right := right  # 아래 줄(설명) 오른쪽 끝 — [VIP 보기] 버튼 앞
+	if on:  # 이용 중: 금색 x10 알약은 위 줄 오른쪽
 		var pw := UiKit.text_width(xs, 30, true) + 36.0
 		right -= pw
-		UiKit.pill(ci, xs, Vector2(right, (VIP_H - 56.0) / 2.0), 56.0, 30, UiKit.INK, VIP_GOLD, true, 18.0, 3)
+		UiKit.pill(ci, xs, Vector2(right, (VIP_HEAD - 56.0) / 2.0 + PAD / 2.0), 56.0, 30, UiKit.INK, VIP_GOLD,
+				true, 18.0, 3)
+		right -= 14.0
 	elif _vip_btn != null and _vip_btn.visible:
-		right -= VIP_BTN_W
-	var room := right - x - 14.0
+		low_right -= VIP_BTN_W + 14.0
+	# 2026-12-25 UI/UX 2차: 제목은 띠 폭을 다 쓰는 한 줄, 설명은 그 아래 두 줄까지 — 버튼 옆 좁은 칸에 맞춰
+	# 둘 다 화면 26·31 px 로 줄었다.
 	var head := tr("ATTEND_VIP_ON" if on else "ATTEND_VIP_AD").format({"x": Bm.vip_attend_x()})
-	UiKit.text(ci, head, Vector2(x, PAD + 26.0), 28, VIP_GOLD, true, 0, room)
-	UiKit.text(ci, tr("VIP_ATTEND_SUB").format({"a": Bm.ATTEND_CANS, "b": Bm.VIP_DAILY_CANS}),
-			Vector2(x, VIP_H - PAD - 2.0), 21, UiKit.WHITE, true, 0, room)
+	UiKit.text(ci, head, Vector2(x, VIP_HEAD - 16.0), 28, VIP_GOLD, true, 0, right - x)
+	var sub := tr("VIP_ATTEND_SUB").format({"a": Bm.ATTEND_CANS, "b": Bm.VIP_DAILY_CANS})
+	var sl := UiKit.wrap_lines(sub, 21, true, low_right - x, 2, ci)
+	var sh := UiKit.font_bold().get_height(int(sl[0]))
+	var mid := VIP_HEAD + (VIP_H - VIP_HEAD - PAD / 2.0) / 2.0
+	UiKit.text_wrap(ci, sub, Vector2(x, mid - sh * (sl.size() - 1) / 2.0 + sh * 0.74), 21, UiKit.WHITE, true,
+			low_right - x, 2)
 
 
 ## 받은 칸의 체크 도장 — 오늘 칸은 열 때 크게 찍혔다 내려앉는다.

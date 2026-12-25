@@ -138,6 +138,9 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	if vs.y > vs.x:  # 세로(모바일): 결과·일시정지·부활 팝업 버튼도 누름 몸짓 (2026-12-25 UI/UX 2차, ui_motion.md PRESS)
+		preload("res://core/scripts/ui_motion.gd").watch_presses(self)
 	if Replays.has_pending():
 		_replay = Replays.take_pending()
 		replaying = true

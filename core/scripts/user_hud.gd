@@ -20,6 +20,7 @@ signal gear_pressed  # ⚙ — 닉네임 변경 팝업
 signal plus_pressed(kind: String)  # 재화 알약의 [+] ("gold" / "cans") — 상점으로
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
+const UiMotion := preload("res://core/scripts/ui_motion.gd")
 const CatSprite := preload("res://core/scripts/cat_sprite.gd")
 const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 
@@ -97,6 +98,7 @@ var _stacked := false
 ## 화면 위 카드(대기룸 등)가 떠서 로비가 딤 아래 있을 때 — HUD 를 숨기지 않고 같은 딤 아래 있는 것처럼 어둡게 그리고
 ## 누르지 못하게 한다 (2026-12-15 원더 "대기룸 화면에서 왼쪽위에 프로필 UI가 사라지고 있어 … 사라지지 않도록").
 ## HUD 는 제 층(LAYER)이라 딤 위에 떠서, 그냥 두면 어두운 위 바 위에 밝게 튀고 누르면 아래 화면이 열린다.
+var _dim_tw: Tween
 var dimmed := false:
 	set(v):
 		if dimmed == v:
@@ -104,12 +106,22 @@ var dimmed := false:
 		dimmed = v
 		var a := UiKit.DIM.a
 		var tint := Color(1.0 - a + UiKit.DIM.r * a, 1.0 - a + UiKit.DIM.g * a, 1.0 - a + UiKit.DIM.b * a)
+		# 2026-12-25 UI/UX 2차: 딤이 떠오르는 시간(열림 0.20 · 닫힘 0.12초)에 맞춰 같이 어두워진다 — 예전엔 한 프레임에 바뀌었다
+		if _dim_tw != null and _dim_tw.is_valid():
+			_dim_tw.kill()
+		var anim := is_inside_tree() and not UiMotion._skip()
+		if anim:
+			_dim_tw = create_tween().set_parallel(true)
 		for c in get_children():
 			if c is CanvasItem:
 				# 재화는 흐리지 않는다 — 사고·뽑고·올리는 팝업에서 남은 골드·캔을 늘 보게 (2026-12-19 UI/UX 2차 2단계).
 				# 누르는 것은 막는다(아래 _block_input).
 				var keep := c == _wallet and UiKit.text_k != 1.0
-				(c as CanvasItem).modulate = tint if v and not keep else Color.WHITE
+				var to := tint if v and not keep else Color.WHITE
+				if anim:
+					_dim_tw.tween_property(c, "modulate", to, UiMotion.DIM_IN if v else UiMotion.POP_OUT)
+				else:
+					(c as CanvasItem).modulate = to
 		_block_input(self, dimmed or locked)
 
 
@@ -159,6 +171,11 @@ var _plus_can: Button
 ## 새 값을 보여 주면 "골드가 날아와 더해졌다"는 연출이 성립하지 않으므로,
 ## 연출이 끝날 때까지 **표시값만** 옛 값에 붙들어 둔다 (-1 = 실제 값 그대로).
 var _gold_shown := -1
+var _cans_shown := -1  # 보상 받기 연출 중 캔 표시값 (-1 = 실제 값)
+var _can_rect := Rect2()  # 캔 숫자 자리 (알약 로컬) — 캔이 날아올 과녁
+const CELEB_COINS := 6  # 보상 받기에 날리는 코인·캔 수 상한
+const CELEB_STEP := 0.07
+const CELEB_FLY := 0.45
 var _xp_shown := -1
 var _gain_text := ""  # 골드 위에 잠깐 뜨는 "+49 G"
 var _gain_a := 0.0
@@ -290,7 +307,7 @@ func _layout() -> void:
 	# 지갑 알약 둘 — 오른쪽 가장자리에서 왼쪽으로.
 	_wallet.visible = show_wallet and header != "lv_only"
 	_num_px = NUM_PX
-	var pw := _pill_w(_gold_text()) + PILL_GAP + _pill_w(UiKit.commas(GameState.cans))
+	var pw := _pill_w(_gold_text()) + PILL_GAP + _pill_w(_cans_text())
 	_wallet.size = Vector2(pw, PILL_H)
 	var right := vp.x - MARGIN.x
 	if header == "page":
@@ -341,7 +358,7 @@ func _layout() -> void:
 		while not one_row and header == "menu" and _placed == Vector2.INF and not align_right \
 				and _num_px > NUM_PX_MIN:
 			_num_px -= 1
-			pw = _pill_w(_gold_text()) + PILL_GAP + _pill_w(UiKit.commas(GameState.cans))
+			pw = _pill_w(_gold_text()) + PILL_GAP + _pill_w(_cans_text())
 			_wallet.size.x = pw
 			_wallet.position.x = vp.x - 24.0 - pw - reserve_right
 			one_row = _wallet.position.x >= _card.position.x + w + 12.0
@@ -409,6 +426,90 @@ func _pill_w(num: String) -> float:
 
 func _gold_text() -> String:
 	return UiKit.commas(gold_shown())
+
+
+func _cans_text() -> String:
+	return UiKit.commas(GameState.cans if _cans_shown < 0 else _cans_shown)
+
+
+## 보상 받기 연출 (2026-12-25 UI/UX 2차, docs/art/ui_motion.md REWARD) — 우편·업적·출석에서 받은 골드·캔이
+## from(화면 좌표)에서 위 바 재화 알약으로 날아가고, 닿을 때마다 숫자가 올라간다. 값은 이미 지갑에 들어가 있고
+## 표시만 받기 전 값에서 출발한다. 재화 알약이 안 보이는 화면이면 숫자만 바로 맞춘다.
+func celebrate(from: Vector2, d_gold: int, d_cans: int) -> void:
+	if (d_gold <= 0 and d_cans <= 0) or not is_instance_valid(_wallet) or not _wallet.visible \
+			or UiMotion._skip():
+		refresh()
+		return
+	var g0 := GameState.gold - maxi(0, d_gold)
+	var c0 := GameState.cans - maxi(0, d_cans)
+	_gold_shown = g0 if d_gold > 0 else -1
+	_cans_shown = c0 if d_cans > 0 else -1
+	refresh()
+	var kinds: Array = []
+	if d_gold > 0:
+		kinds.append(["gold", d_gold, g0])
+	if d_cans > 0:
+		kinds.append(["cans", d_cans, c0])
+	var k := 0
+	for kd: Array in kinds:
+		var n := clampi(int(kd[1]), 1, CELEB_COINS)
+		for i in n:
+			var last := i == n - 1
+			var kind: String = kd[0]
+			var amt: int = kd[1]
+			var base: int = kd[2]
+			var part := func() -> void:
+				var v := base + int(round(float(amt) * float(i + 1) / float(n)))
+				if kind == "gold":
+					_gold_shown = -1 if last else v
+				else:
+					_cans_shown = -1 if last else v
+				refresh()
+				if i == 0:
+					Sfx.play("coin")
+				if last and kind == "gold":
+					pop_gain(amt)
+			var jitter := Vector2(randf_range(-26.0, 26.0), randf_range(-16.0, 16.0))
+			_fly(from + jitter, k * 0.05 + i * CELEB_STEP, CELEB_FLY, part, kind == "cans")
+		k += 1
+
+
+func _fly(from: Vector2, delay: float, dur: float, on_land: Callable, can: bool) -> void:
+	var to := gold_target()
+	if can:
+		to = _wallet.position + _can_rect.get_center()
+	var coin := Control.new()
+	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coin.position = from
+	coin.modulate.a = 0.0
+	coin.draw.connect(func() -> void:
+		if can:
+			UiKit.draw_tex(coin, "can.png", Rect2(-20.0, -20.0, 40.0, 40.0))
+		else:
+			_draw_coin(coin))
+	add_child(coin)
+	var lift := minf(from.distance_to(to) * 0.35, 220.0)
+	var mid := (from + to) * 0.5 - Vector2(0.0, lift)
+	var tw := create_tween()
+	tw.tween_interval(delay)
+	tw.tween_property(coin, "modulate:a", 1.0, 0.06)
+	tw.parallel().tween_method(func(t: float) -> void:
+		coin.position = from.lerp(mid, t).lerp(mid.lerp(to, t), t), 0.0, 1.0, dur) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func() -> void:
+		on_land.call()
+		_bump_wallet())
+	tw.tween_callback(coin.queue_free)
+
+
+## 재화 알약이 한 번 통통 — 닿았다는 표시.
+func _bump_wallet() -> void:
+	if not is_instance_valid(_wallet):
+		return
+	_wallet.pivot_offset = _wallet.size / 2.0
+	var tw := create_tween()
+	tw.tween_property(_wallet, "scale", Vector2.ONE * 1.08, 0.05)
+	tw.tween_property(_wallet, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## 골드·경험치·이름·캐릭터가 바뀐 뒤 호출.
@@ -679,8 +780,9 @@ func _draw_wallet() -> void:
 	_draw_pill(ci, Rect2(0.0, 0.0, gw, PILL_H), "coin.png", gold)
 	_gold_rect = Rect2(_icon_rect(Rect2(0.0, 0.0, gw, PILL_H), "coin.png").end.x + 8.0, 20.0,
 			UiKit.text_width(gold, _num_px, true), 38.0)
-	var can := UiKit.commas(GameState.cans)
+	var can := _cans_text()
 	_draw_pill(ci, Rect2(gw + PILL_GAP, 0.0, _pill_w(can), PILL_H), "can.png", can)
+	_can_rect = Rect2(gw + PILL_GAP, 0.0, _pill_w(can), PILL_H)
 	if _gain_a > 0.0 and _gain_text != "":
 		UiKit.text(ci, _gain_text, Vector2(_gold_rect.end.x, 12.0 - _gain_rise * 16.0),
 				22, Color(UiKit.GOLD_DEEP, clampf(_gain_a, 0.0, 1.0)), true, 2)
@@ -688,7 +790,7 @@ func _draw_wallet() -> void:
 
 ## 쌓은 알약 폭 — 골드·캔 중 긴 숫자에 맞춰 둘이 같은 폭.
 func _pill_s_w() -> float:
-	var tw := maxf(UiKit.text_width(_gold_text(), PILL_S_FONT, true), UiKit.text_width(UiKit.commas(GameState.cans), PILL_S_FONT, true))
+	var tw := maxf(UiKit.text_width(_gold_text(), PILL_S_FONT, true), UiKit.text_width(_cans_text(), PILL_S_FONT, true))
 	return maxf(150.0, 10.0 + (PILL_S_H - 8.0) + 8.0 + tw + 18.0 + (PILL_PAD.x * 2.0 if _block() else 0.0))
 
 
@@ -701,7 +803,8 @@ func _draw_wallet_stacked() -> void:
 	_draw_pill_s(ci, gr, "coin.png", gold)
 	var gi := _icon_s_rect(gr, "coin.png")
 	_gold_rect = Rect2(gi.end.x + 6.0, gr.position.y + 6.0, UiKit.text_width(gold, PILL_S_FONT, true), PILL_S_H - 12.0)
-	_draw_pill_s(ci, Rect2(0.0, PILL_S_H + PILL_S_GAP, w, PILL_S_H), "can.png", UiKit.commas(GameState.cans))
+	_draw_pill_s(ci, Rect2(0.0, PILL_S_H + PILL_S_GAP, w, PILL_S_H), "can.png", _cans_text())
+	_can_rect = Rect2(0.0, PILL_S_H + PILL_S_GAP, w, PILL_S_H)
 	if _gain_a > 0.0 and _gain_text != "":
 		UiKit.text(ci, _gain_text, Vector2(_gold_rect.end.x, 4.0 - _gain_rise * 16.0),
 				22, Color(UiKit.GOLD_DEEP, clampf(_gain_a, 0.0, 1.0)), true, 2)

@@ -129,10 +129,7 @@ func _draw_cat_tile(ci: Control, id: String) -> void:
 			UiKit.TEXT, true, 1, sz.x - 16.0)
 	var grade := GameState.cat_grade(id)
 	if grade == 0:
-		var pill := Rect2(sz.x / 2.0 - 34.0, name_y + 4.0, 68.0, 22.0)
-		UiKit.round_rect(ci, pill, UiKit.YELLOW, 11)
-		UiKit.text(ci, tr("ODDS_CAT_NEW"), Vector2(pill.get_center().x, pill.end.y - 5.0), 15,
-				UiKit.BROWN, true, 1, pill.size.x - 8.0)
+		_new_pill(ci, sz.x / 2.0, name_y + 4.0, 22.0, 15)
 	else:
 		UiKit.text(ci, tr("ODDS_COPIES").format({"left": GameState.copies_to_next(id),
 				"grade": grade + 1}), Vector2(sz.x / 2.0, name_y + line_h - 2.0), 15,
@@ -181,12 +178,18 @@ func _draw_gear_tile(ci: Control, id: String) -> void:
 	UiKit.text(ci, tr(str(Weapons.NAME_KEY[id])), Vector2(sz.x / 2.0, name_y), 24,
 			UiKit.TEXT, true, 1, sz.x - 16.0)
 	if lv == 0:
-		var pill := Rect2(sz.x / 2.0 - 38.0, name_y + 6.0, 76.0, 26.0)
-		UiKit.round_rect(ci, pill, UiKit.YELLOW, 13)
-		UiKit.text(ci, tr("ODDS_CAT_NEW"), Vector2(pill.get_center().x, pill.end.y - 6.0), 17,
-				UiKit.BROWN, true, 1, pill.size.x - 8.0)
+		_new_pill(ci, sz.x / 2.0, name_y + 6.0, 26.0, 17)
 	else:
 		var pr := GameState.weapon_progress(id)
 		UiKit.text(ci, tr("ODDS_GEAR_LEFT").format({"left": maxi(0, int(pr[1]) - int(pr[0])),
 				"grade": lv + 1}), Vector2(sz.x / 2.0, name_y + line_h), 18,
 				UiKit.MUTED, false, 1, sz.x - 16.0)
+
+
+## `NEW` 알약 — 글자 단계 크기(UiKit.pill 이 글자에 맞춰 알약을 키운다)로 가운데 맞춤.
+## 2026-12-25 UI/UX 2차: 고정 68×22 알약에 맞춰 글자가 화면 27 px 로 줄었다.
+func _new_pill(ci: Control, cx: float, y: float, h: float, size: int) -> void:
+	var t := tr("ODDS_CAT_NEW")
+	var pad := 10.0
+	var w := UiKit.font_bold().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs_at(ci, size)).x + pad * 2.0
+	UiKit.pill(ci, t, Vector2(cx - w / 2.0, y), h, size, UiKit.BROWN, UiKit.YELLOW, true, pad)

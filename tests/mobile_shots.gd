@@ -104,6 +104,16 @@ func _shot(path: String, name: String, setup: Callable = Callable(), frames := 4
 	img.save_png("%s/%s@%s.png" % [_out, name, _tag])
 	if _measure:
 		_measure_log.append(UiMeasure.line(name, UiMeasure.measure(get_tree().root, get_viewport().get_visible_rect().size)))
+		# 그려 쓰는 글자의 실제 크기 (2026-12-25 UI/UX 2차) — 다시 그려 기록을 받는다
+		UiAudit.begin()
+		UiAudit.redraw_all(get_tree().root)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var dr := UiMeasure.drawn(get_viewport().get_visible_rect().size, get_tree().root)
+		var lowc := UiMeasure.contrast(get_viewport().get_visible_rect().size, img, get_tree().root)
+		UiAudit.end()
+		_measure_log.append("%s\tlow_contrast=%d\t%s" % [name, lowc.size(), ",".join(PackedStringArray(lowc.slice(0, 14)))])
+		_measure_log.append("%s\tdrawn_small=%d\t%s" % [name, dr.size(), ",".join(PackedStringArray(dr.slice(0, 14)))])
 	if _audit:
 		UiAudit.begin()
 		UiAudit.redraw_all(get_tree().root)
@@ -574,11 +584,13 @@ func _run_all() -> void:
 	Platform.impl = keep_impl
 	await _shot(M, "death", func(i: Node) -> void:
 			i.get_node("Board")._kill_player()
+			i._revive_pending = false  # 부활 창이 0.7초 뒤 결과창 위에 떠오르던 것(찍는 시각에 따라 반쯤 보였다)
 			i._reveal_user_hud()
 			i.get_node("PopupLayer/DeathPopup").open("", true, "+76", "", "+55", {},
 					[["SCORE", "1,520"], ["LEVEL", "2"], ["LINES", "3"]]))
 	await _shot(M, "levelup", func(i: Node) -> void:
 			i.get_node("Board")._kill_player()
+			i._revive_pending = false
 			i._reveal_user_hud()
 			var d: Node = i.get_node("PopupLayer/DeathPopup")
 			d.open("", true, "+76", "", "+55", {}, [["SCORE", "1,520"], ["LEVEL", "2"], ["LINES", "3"]])

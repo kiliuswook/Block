@@ -34,7 +34,11 @@ const PSEUDO := "en_XA"
 signal locale_changed
 
 
+const KoKeep := preload("res://core/scripts/ko_keep.gd")
+
+
 func _ready() -> void:
+	_install_ko_keep()
 	# Dev override: `--locale=de` / `--locale=en_XA` (pseudo). Not persisted, so
 	# a layout-test run does not overwrite the player's real choice.
 	var forced := _locale_arg()
@@ -43,6 +47,30 @@ func _ready() -> void:
 		locale_changed.emit()
 		return
 	apply(GameState.locale)
+
+
+## 한국어 줄바꿈: 한국어 번역 세 벌을 KoKeep 하나로 감싼다 — 낱말 가운데에서 줄이 바뀌지 않게 (2026-12-25 UI/UX 2차).
+## `--no-ko-keep` 이면 끈다(비교 캡처용).
+func _install_ko_keep() -> void:
+	if (OS.get_cmdline_args() + OS.get_cmdline_user_args()).has("--no-ko-keep"):
+		return
+	var wrap: Translation = KoKeep.new()
+	wrap.locale = "ko"
+	for path: String in ProjectSettings.get_setting("internationalization/locale/translations", PackedStringArray()):
+		if not path.get_file().contains(".ko."):
+			continue
+		var t := load(path) as Translation
+		if t == null:
+			continue
+		TranslationServer.remove_translation(t)
+		wrap.inner.append(t)
+	if not wrap.inner.is_empty():
+		TranslationServer.add_translation(wrap)
+
+
+## 서버·저장으로 보내는 글에서 줄바꿈용 보이지 않는 글자를 지운다 (KoKeep).
+static func plain(s: String) -> String:
+	return KoKeep.plain(s)
 
 
 func _locale_arg() -> String:

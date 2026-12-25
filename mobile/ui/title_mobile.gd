@@ -103,7 +103,7 @@ var _mail_poll := 0.0
 var _mail_seen := -1
 var _energy_btn: Button  # 위 줄 행동력 알약 (2026-12-14, docs/systems/energy.md) — Lv 카드와 톱니 사이
 const ENERGY_PILL := Vector2(236.0, 96.0)  # 두 줄(숫자 · 충전 시간)이 글자 단계 크기로 들어가게 [우편][설정]과 같은 96 (2026-12-22)
-const ACHV_TOP := Vector2(200.0, 96.0)  # 위 바 업적 알약 — 행동력 알약 · [우편][설정]과 같은 높이 (2026-12-22)
+const ACHV_TOP := Vector2(226.0, 96.0)  # 2026-12-25 UI/UX 2차 200 → 226 (6 / 32 가 화면 35 px 로 줄었다) · 위 바 업적 알약 — 행동력 알약 · [우편][설정]과 같은 높이 (2026-12-22)
 var _core_drop := false  # 모드 선택 페이지는 예전 헤더 자리를 그대로 쓴다
 var _tab_at := -1.0
 
@@ -111,13 +111,7 @@ var _tab_at := -1.0
 func _enter_tree() -> void:
 	super()
 	# 버튼 누름 몸짓 (2026-12-25 UI/UX, docs/art/ui_motion.md PRESS) — 로비에 생기는 버튼마다 붙인다
-	if not get_tree().node_added.is_connected(_on_node_added):
-		get_tree().node_added.connect(_on_node_added)
-
-
-func _on_node_added(n: Node) -> void:
-	if n is Button and is_ancestor_of(n):
-		UiMotion.press_squish(n as Button)
+	UiMotion.watch_presses(self)
 
 
 func _ready() -> void:
@@ -178,8 +172,6 @@ func _open_account_return() -> void:
 
 
 func _exit_tree() -> void:
-	if get_tree().node_added.is_connected(_on_node_added):
-		get_tree().node_added.disconnect(_on_node_added)
 	ScreenFit.ui_left = 0.0  # 인게임·다른 화면은 레일 없이 화면 전체
 	if _lobby:
 		get_tree().set_quit_on_go_back(true)
@@ -524,6 +516,17 @@ func _show_toast(text: String, col: Color) -> void:
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(_toast, "position:y", y0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_toast, "modulate:a", 1.0, 0.12)
+	# 퇴장: 1.6초 뒤 아래로 12 px 가라앉으며 0.25초에 사라진다 (title.gd 의 0.5초 흐려짐 대신, ui_motion.md TOAST_OUT)
+	if _toast_tween:
+		_toast_tween.kill()
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(1.6)
+	_toast_tween.set_parallel(true)
+	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_toast_tween.tween_property(_toast, "position:y", y0 + 12.0, 0.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_toast_tween.chain().tween_callback(func() -> void:
+		_toast.visible = false
+		_toast.position.y = y0)
 
 
 ## 모드 카드 얼굴 높이 — 화면이 낮으면 냥이 자리(최소 300)를 남기고 줄인다.
@@ -1148,6 +1151,8 @@ func _lobby_goto(i: int, animate := true) -> void:
 
 ## 탭에 들어설 때 그 페이지를 새로 그린다 (넘기기를 시작하는 순간 — 미끄러지는 동안 이미 맞다).
 func _on_lobby_page(i: int) -> void:
+	if _tabs != null and _tabs.has_method("bounce"):
+		_tabs.bounce(i)
 	match i:
 		TAB_SHOP:
 			_shop.open()
@@ -1786,8 +1791,9 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	var need := 1 if maxed else GameState.copies_need(id)
 	var ring := 1 if maxed else GameState.copies_have(id)
 	var prog := "MAX" if maxed else "%d/%d" % [GameState.copies_have_raw(id), need]
-	var gy := card.end.y - 13.0 * k - 22.0 * k
-	WEAPON_PANEL.draw_count_bar(ci, Rect2(15.0 * k, gy, ts.x - 30.0 * k, 22.0 * k), float(ring) / need if unlocked else 0.0,
+	var bh := WEAPON_PANEL.bar_h(ci, int(16.0 * k), 22.0 * k)  # 막대 키 = 숫자 키 (2026-12-25 2차)
+	var gy := card.end.y - 13.0 * k - bh
+	WEAPON_PANEL.draw_count_bar(ci, Rect2(15.0 * k, gy, ts.x - 30.0 * k, bh), float(ring) / need if unlocked else 0.0,
 			prog, int(16.0 * k))
 
 
@@ -1814,12 +1820,18 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 		UiKit.check_badge(ci, corner, 15.0 * k, Color("272727"))
 		var tag := tr("CHAR_FEATURE_TAG")  # 대표 리본
 		var tfs := int(17.0 * k)
-		var tw := UiKit.text_width(tag, tfs, true) + 20.0 * k
-		UiKit.pill(ci, tag, Vector2((ts.x - tw) / 2.0, plate.end.y - 30.0 * k), 30.0 * k, tfs, UiKit.WHITE,
-				UiKit.ORANGE_DEEP, true, 9.0 * k)
+		# 그리는 크기(글자 단계 포함)로 잰다 — text_width 로 재면 알약이 가운데에서 밀려 칸 밖으로 나갔다 (2026-12-25 2차, 유럽 언어)
+		var room := plate.size.x - 12.0 * k  # 칸 테 안 — 긴 번역(Chat principal 등)은 글자가 폭에 맞춰 준다
+		var tw := minf(room, UiKit.font_bold().get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				UiKit.fs_at(ci, tfs)).x + 18.0 * k)
+		var th := 30.0 * k
+		var ty := plate.end.y - th
+		UiKit.round_rect(ci, Rect2((ts.x - tw) / 2.0, ty, tw, th), UiKit.ORANGE_DEEP, int(th / 2.0))
+		var tpx := UiKit.fs_at(ci, tfs)
+		UiKit.text(ci, tag, Vector2(ts.x / 2.0, ty + th * 0.5 + tpx * 0.36), tfs, UiKit.WHITE, true, 1, tw - 14.0 * k)
 	elif not unlocked:
 		UiKit.lock_icon(ci, corner + Vector2(0.0, -2.0 * k), 18.0 * k, Color("8b95a1"))
-	var ink := UiKit.TEXT if unlocked else Color("8c93a8")
+	var ink := UiKit.TEXT if unlocked else Color("565d70")  # 잠긴 이름 — 회색 칸 위 대비 4.5:1 (2026-12-25 2차, 예전 8c93a8 은 2:1)
 	var name_y := plate.end.y + 30.0 * k
 	UiKit.text(ci, tr(str(cat.name)), Vector2(ts.x / 2.0, name_y), int(25.0 * k), ink, true, 1,
 			ts.x - 24.0)
@@ -1836,8 +1848,9 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 	var ring := 1 if maxed else GameState.copies_have(id)
 	var prog := "MAX" if maxed else "%d/%d" % [GameState.copies_have_raw(id), need]
 	# 막대가 칸 폭을 다 쓰고 수는 막대 한가운데 (2026-12-15 원더 — 옆 숫자 자리가 "50/50" 폭이라 99/100 이 잘렸다)
-	var gy := card.end.y - 20.0 * k - 28.0 * k
-	var gauge := Rect2(16.0 * k, gy, ts.x - 32.0 * k, 28.0 * k)
+	var bh := WEAPON_PANEL.bar_h(ci, int(15.0 * k), 28.0 * k)  # 막대 키 = 숫자 키 (2026-12-25 2차)
+	var gy := card.end.y - 20.0 * k - bh
+	var gauge := Rect2(16.0 * k, gy, ts.x - 32.0 * k, bh)
 	var ready := GameState.can_upgrade_cat(id)
 	var ratio := float(ring) / need if unlocked else 0.0
 	if ready:
@@ -2410,13 +2423,13 @@ func _build_mail(slot: Control) -> void:
 		var n := MAIL_BOX.count()
 		if n > 0:  # 안 받은 우편 수 — 빨간 점 (버튼 테를 밟지 않게 얼굴 안 오른쪽 위)
 			var s := str(mini(n, 99))
-			var rr := 14.0 if n < 10 else 17.0
-			var c := Vector2(_mail_btn.size.x - rr - 10.0, rr + 8.0 + dy)
+			# 2026-12-25 UI/UX 2차: 점 숫자도 화면 36 px — 점을 키운다(반지름 14 → 20, 두 자리 17 → 24)
+			var rr := 20.0 if n < 10 else 24.0
+			var c := Vector2(_mail_btn.size.x - rr - 4.0, rr + 2.0 + dy)
 			face.draw_circle(c, rr + 3.0, UiKit.INK)
 			face.draw_circle(c, rr, UiKit.RED)
-			UiKit.tier_hold(true)  # 알림 점 숫자는 점 크기에 묶인다 (2026-12-19)
-			UiKit.text(face, s, c + Vector2(0.0, 6.0), 16, UiKit.WHITE, true, 1)
-			UiKit.tier_hold(false))
+			var px := UiKit.fs_at(face, 18)
+			UiKit.text(face, s, c + Vector2(0.0, UiKit.font_bold().get_ascent(px) * 0.38), 18, UiKit.WHITE, true, 1))
 	_mail_btn.add_child(face)
 	_mail_btn.button_down.connect(face.queue_redraw)
 	_mail_btn.button_up.connect(face.queue_redraw)
@@ -2462,11 +2475,20 @@ func _on_mail_arrived() -> void:
 
 ## 우편을 받았다 — 지갑·화면을 맞추고 단계가 오른 냥이는 해금 팝업으로.
 func _on_mail_claimed(results: Array) -> void:
+	var dg := 0
+	var dc := 0
 	for r: Dictionary in results:
 		for it: Dictionary in r.get("items", []):
 			if str(it.get("kind", "")) == "cat" and bool(it.get("grade_up", false)):
 				_unlock_queue.append({"cat": str(it.id), "grade": int(it.get("grade", 1))})
+			match str(it.get("kind", "")):
+				"gold":
+					dg += int(it.get("n", 0))
+				"cans":
+					dc += int(it.get("n", 0))
 	_refresh_currency()
+	if _user_hud != null:  # 받은 골드·캔이 위 바로 날아가며 숫자가 오른다 (2026-12-25 UI/UX 2차, ui_motion.md REWARD)
+		_user_hud.celebrate(_mail_pop.got_center(), dg, dc)
 	if is_instance_valid(_battle):
 		_battle.refresh()
 	if _wpn != null:
