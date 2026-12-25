@@ -139,6 +139,12 @@ static func mock_profile(base: Dictionary) -> Dictionary:
 
 
 func _rebuild() -> void:
+	_rebuild_body()
+	if is_visible_in_tree():  # 응답 뒤 다시 지은 버튼도 36 px 단계로 (4차 67: 실패 화면 '이름 바꾸기' 32 px)
+		UiKit.lift_small(_body)
+
+
+func _rebuild_body() -> void:
 	_clear_body()
 	if _pick_slot >= 0:
 		_build_picker()
