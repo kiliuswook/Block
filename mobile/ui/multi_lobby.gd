@@ -137,7 +137,7 @@ func _ready() -> void:
 	rank_btn.name = "MultiRank"
 	rank_btn.text = tr("MULTI_RANK_BTN")
 	rank_btn.focus_mode = Control.FOCUS_NONE
-	UiKit.btn_yellow(rank_btn, 28)
+	UiKit.btn_normal(rank_btn, 28)  # 순위 = 흰 보조# 12-25 3차 버튼 색 규칙 (docs/art/ui_buttons.md)
 	rank_btn.pressed.connect(func() -> void:
 		Sfx.play("click")
 		rank_pressed.emit())
@@ -154,7 +154,7 @@ func _ready() -> void:
 	reward_btn.name = "MultiReward"
 	reward_btn.text = "   " + tr("CHAR_REWARD")  # 왼쪽에 선물 그림
 	reward_btn.focus_mode = Control.FOCUS_NONE
-	UiKit.btn_yellow(reward_btn, 28)
+	UiKit.btn_normal(reward_btn, 28)  # 보상 = 흰 보조# 12-25 3차 버튼 색 규칙 (docs/art/ui_buttons.md)
 	reward_btn.pressed.connect(func() -> void:
 		Sfx.play("click")
 		reward_pressed.emit("multi"))
@@ -211,7 +211,7 @@ func _ready() -> void:
 	UiKit.grow_hit(solo_rank_btn)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	solo_rank_btn.text = tr("MULTI_RANK_BTN")
 	solo_rank_btn.focus_mode = Control.FOCUS_NONE
-	UiKit.btn_yellow(solo_rank_btn, 30)
+	UiKit.btn_normal(solo_rank_btn, 30)  # 순위 = 흰 보조# 12-25 3차 버튼 색 규칙 (docs/art/ui_buttons.md)
 	solo_rank_btn.draw.connect(func() -> void:  # 시안: 트로피 그림만
 		if not _hero_on():
 			return

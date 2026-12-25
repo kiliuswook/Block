@@ -57,6 +57,8 @@ func _check_game(inst: Node, tag: String) -> void:
 		_check(tag + " pause apart", not r.grow(-1.0).intersects(menu))
 	_check(tag + " pause below notch", menu.position.y >= safe.x)
 	for n: String in ["MovePad", "RotateButton", "DropButton", "JumpButton"]:
+		if not (tc.get_node(n) as CanvasItem).visible:
+			continue  # 회전·낙하 버튼은 모바일에서 뺐다(2026-12-09 cattris-no-spin) — 숨긴 버튼은 자리를 따지지 않는다 (12-25 3차 라)
 		var c := (tc.get_node(n) as Control).get_rect()
 		_check(tag + " %s in deck" % n, c.position.y >= deck.position.y
 				and c.end.y <= vp.y - safe.y and c.position.x >= 0.0 and c.end.x <= vp.x)
@@ -221,14 +223,13 @@ func _test_title_menu() -> void:
 					and top_r.end.y >= safe.x + 150.0)
 			_check(tag + ": tab bar on the bottom edge", is_equal_approx(tab_r.end.y, vp.y)
 					and tab_r.position.y <= vp.y - safe.y - 150.0 and is_equal_approx(tab_r.size.x, vp.x))
-			# 위 바 안: 프로필 카드 · 재화 (톱니는 2026-12-10 부터 아래 탭 바 오른쪽 끝).
+			# 위 바 안: 프로필 카드 · 재화 · 톱니 (톱니는 12-10 아래 탭 바 오른쪽 끝 → 지금은 위 바 오른쪽 — 12-25 3차 라에서 시험을 지금 자리로).
 			var head := {"card": t._user_hud.rect(),
 					"wallet": Rect2(t._user_hud._wallet.position, t._user_hud._wallet.size)}
 			for k: String in head:
 				var r: Rect2 = head[k]
 				_check("%s: %s in the top bar" % [tag, k], top_r.encloses(r) and area.encloses(r))
-			_check(tag + ": gear at the right end of the tab bar", tab_r.encloses(t._gear_btn.get_global_rect())
-					and t._gear_btn.get_global_rect().position.x >= t._tabs.tab_rect(t.TAB_KINDS.size() - 1).end.x)
+			_check(tag + ": gear in the top bar", top_r.encloses(t._gear_btn.get_global_rect()))
 			_check(tag + ": card / wallet apart", not head.card.intersects(head.wallet))
 			# 멀티 탭 — 대전·협동 한 화면(갈래 줄 없음, 2026-12-09 원더 2차). 위 줄 왼쪽에 업적 알약.
 			_check(tag + ": tab kinds", t.TAB_KINDS == ["shop", "gacha", "battle", "chars", "items"])

@@ -351,6 +351,19 @@ func _run_all() -> void:
 				var sc: ScrollContainer = i._shop._scroll
 				var vmax := sc.get_v_scroll_bar().max_value - sc.size.y
 				sc.scroll_vertical = int(vmax * k / 2.0))
+	# VIP 인 상점 — 위 · 가운데 (12-25 UI/UX 3차 증거: VIP 아님 · VIP 두 상태)
+	var vip_keep := GameState.vip_until
+	GameState.vip_until = Bm.day_after(Bm.today(), 20)
+	for k in 2:
+		await _shot(T, "shop_vip%d" % k, func(i: Node) -> void:
+				i._dismiss_splash()
+				i._lobby_goto(i.TAB_SHOP, false)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				var sc: ScrollContainer = i._shop._scroll
+				var vmax := sc.get_v_scroll_bar().max_value - sc.size.y
+				sc.scroll_vertical = int(vmax * k / 2.0))
+	GameState.vip_until = vip_keep
 	# 패키지 큰 카드 — 장비 · 캐릭터 (2026-12-15, docs/systems/package.md 6절)
 	for k in 2:
 		await _shot(T, "shop_pkg%d" % k, func(i: Node) -> void:

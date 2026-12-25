@@ -65,7 +65,7 @@ func _ready() -> void:
 	_invite = Button.new()
 	_invite.name = "Invite"
 	_invite.text = tr("COOP_FRIEND_INVITE")
-	UiKit.btn_yellow(_invite, 34)
+	UiKit.btn_normal(_invite, 34)  # 초대 = 흰 보조 (옆 [시작] 이 초록)# 12-25 3차 버튼 색 규칙 (docs/art/ui_buttons.md)
 	_invite.pressed.connect(_copy_invite)
 	add_child(_invite)
 	_start = Button.new()

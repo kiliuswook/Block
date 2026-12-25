@@ -219,6 +219,7 @@ static func _lift_main_btn(b: Button, root: Node) -> void:
 
 ## 빈 상태(목록이 비었다·불러오는 중·실패) 글 위에 있는 그림 하나를 얹는다 — 글 칸 옆(같은 부모)에 두고 글과 같이 보이고 숨는다
 ## (Label 의 clip_text 가 자식까지 잘라 자식으로는 못 둔다). 그림은 이미 있는 것만 쓴다(기본 ghost_cat.png).
+## 3차 43번(12-25): 쓰러진 유령 냥이는 판에서 쓰러졌을 때 그림이라 목록 빈 상태는 화면에 맞는 차분한 그림을 넘긴다(우편 art_mail · 순위 art_trophy · 프로필 art_medal).
 ## 2026-12-25 UI/UX 27번 "글 한 줄만 있던 빈 상태". 글 칸은 부모에 붙인 뒤 부른다.
 static func empty_art(label: Control, tex_name := "ghost_cat.png", d := 150.0, air := 14.0) -> Control:
 	var art := Control.new()
@@ -1073,6 +1074,11 @@ static func btn_ghost(b: Button, font_size: int = 22) -> void:
 static func btn_yellow(b: Button, font_size: int = 24) -> void:
 	# 피그마 btn(대표 캐릭터 해제 · 원본냥이): #ffcd03 · 테 3 · 두께 7 · 모서리 11.
 	style_button(b, Color("ffcd03"), Color("c79a00"), BTN_TEXT, font_size, 11, true, 3, 7)
+
+
+## 값 버튼 (2026-12-25 UI/UX 3차 버튼 색 규칙 — 값이 붙은 버튼은 ₩·캔·골드 모두 노랑, 통화는 ₩ 글자나 아이콘으로 가른다).
+static func btn_price(b: Button, font_size: int = 26) -> void:
+	style_button(b, YELLOW, YELLOW_DEEP, BTN_TEXT, font_size, 16, true, 3, 7)
 
 
 ## 빨간 위험 버튼 (게임 초기화).

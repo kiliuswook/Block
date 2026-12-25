@@ -32,7 +32,7 @@ const BAND_H := 40.0  # 등급이 바뀌는 자리의 구분 띠 `── 고수 
 const ROW_H := 84.0
 const ROW_GAP := 8.0
 const GAP_H := 44.0  # 상위권과 내 주변 사이 "⋯" 줄
-const MINE_H := 110.0
+const MINE_H := 126.0  # 12-25 3차 42번: 110 → 126 — 등급 이름이 아래 테에 닿고 안내 줄이 작았다
 const WEEK_BG := Color("fff8d6")
 const MINE_BG := Color("fff3bf")
 const TOP_BG := [Color("fff6a8"), Color("efefef"), Color("f6dcb4")]
@@ -71,7 +71,7 @@ func _ready() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_list)
 	_empty = _text_label(Rect2(30.0, LIST_Y + 200.0, w - 60.0, 300.0), "", 28, UiKit.MUTED, true, true)
-	UiKit.empty_art(_empty)  # 빈 상태 그림 (2026-12-25 UI/UX 27번)
+	UiKit.empty_art(_empty, "art_trophy.png")  # 빈 상태 그림 (27번) — 쓰러진 유령 대신 차분한 트로피 (3차 43번)
 	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_mine = _plate(Rect2(0.0, mine_y, w, MINE_H), _draw_mine)
 
@@ -385,8 +385,8 @@ func _draw_mine(ci: Control) -> void:
 	var trophy := int(me.get("trophy", Store.trophy())) if state == "ok" else Store.trophy()
 	var mid := h / 2.0
 	_mine_rank(ci, h, rank)
-	_tier(ci, mid - 10.0, trophy)
-	UiKit.text(ci, tr(Rules.tier_key(trophy)), Vector2(COL_TIER_C, h - 14.0), 16, Rules.tier_color(trophy).darkened(0.25),
+	_tier(ci, mid - 14.0, trophy)
+	UiKit.text(ci, tr(Rules.tier_key(trophy)), Vector2(COL_TIER_C, h - 18.0), 19, Rules.tier_color(trophy).darkened(0.25),
 			true, 1, 70.0)
 	_score(ci, mid, trophy, 28)
 	var sub := ""
@@ -415,11 +415,11 @@ func _mine_name(ci: Control, r: Rect2, sub: String, prize_rank: int) -> void:
 	var x := r.position.x + FACE + 12.0
 	var me := tr("RANK_ME")
 	var me_w := UiKit.text_width(me, 18, true) + 24.0 + 10.0
-	var nw := UiKit.text(ci, GameState.display_name(), Vector2(x, 46.0), 26, UiKit.TEXT, true, 0, maxf(r.end.x - x - me_w, 80.0))
-	UiKit.pill(ci, me, Vector2(x + nw + 10.0, 46.0 - 27.0), 32.0, 18, UiKit.WHITE, UiKit.GOLD_DEEP, true, 12.0)
+	var nw := UiKit.text(ci, GameState.display_name(), Vector2(x, 50.0), 26, UiKit.TEXT, true, 0, maxf(r.end.x - x - me_w, 80.0))
+	UiKit.pill(ci, me, Vector2(x + nw + 10.0, 50.0 - 27.0), 32.0, 18, UiKit.WHITE, UiKit.GOLD_DEEP, true, 12.0)
 	var pw := 0.0  # 캔 그림 + xN 자리 (_prize 와 같은 셈)
 	if prize_rank > 0:
 		pw = 12.0 + UiKit.text_width("x%d" % int(Reward.rank_prize(prize_rank)[1]), 19, true) + 2.0 + 19 * 1.4
-	var sw := UiKit.text(ci, sub, Vector2(x, 81.0), 17, UiKit.MUTED, true, 0, maxf(r.end.x - x - pw, 60.0))
+	var sw := UiKit.text(ci, sub, Vector2(x, 88.0), 20, UiKit.MUTED, true, 0, maxf(r.end.x - x - pw, 60.0))
 	if prize_rank > 0:
-		_prize(ci, x + sw + pw, 75.0, prize_rank, 19)
+		_prize(ci, x + sw + pw, 82.0, prize_rank, 19)

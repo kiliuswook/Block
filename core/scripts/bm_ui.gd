@@ -66,14 +66,15 @@ static func _draw_ad_button(ci: Control, b: Button) -> void:
 	var show_ad: bool = bool(b.get_meta("ad")) and state == READY
 	var ad_w := size * 1.3 + 10.0 if show_ad else 0.0
 	var ic_w := size * 1.25 + 4.0 if reward != "" else 0.0
-	var room := ci.size.x - 28.0 - ad_w - ic_w
-	var gap := 12.0 if amount != "" or reward != "" else 0.0
+	var room := ci.size.x - 28.0 - ad_w - ic_w - (0.0 if UiKit.text_k == 1.0 else 6.0)
+	var gap := (12.0 if UiKit.text_k == 1.0 else 20.0) if amount != "" or reward != "" else 0.0  # 세로: 글자 · 그림 · 값이 붙어 보였다 (3차 42번)
+	var ic_air := 0.0 if UiKit.text_k == 1.0 else 6.0  # 그림과 값 사이
 	while size > 11 and UiKit.text_width(label, size, true) + gap \
 			+ UiKit.text_width(amount, size, true) > room:
 		size -= 1
 	var lw := UiKit.text_width(label, size, true)
 	var aw := UiKit.text_width(amount, size, true)
-	var x := (ci.size.x - (ad_w + lw + gap + ic_w + aw)) / 2.0
+	var x := (ci.size.x - (ad_w + lw + gap + ic_w + ic_air + aw)) / 2.0
 	var base := h / 2.0 + size * 0.36
 	if show_ad:
 		ad_icon(ci, Vector2(x + (ad_w - 10.0) / 2.0, h / 2.0), (ad_w - 10.0) / 1.3)
@@ -88,4 +89,4 @@ static func _draw_ad_button(ci: Control, b: Button) -> void:
 			UiKit.draw_tex(ci, "art_energy.png", Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)))
 		else:
 			UiKit.coin_icon(ci, c, ic_w - 6.0)
-	UiKit.text(ci, amount, Vector2(x + ic_w, base), size, col, true)
+	UiKit.text(ci, amount, Vector2(x + ic_w + ic_air, base), size, col, true)

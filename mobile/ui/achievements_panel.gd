@@ -170,7 +170,7 @@ func _ready() -> void:
 	_all.size = Vector2(241.0, 84.0)
 	_all.position = Vector2(52.0, 60.0 + drop)
 	_all.focus_mode = Control.FOCUS_NONE
-	UiKit.btn_yellow(_all, 30)
+	UiKit.btn_primary(_all, 30)  # 모두 받기 = 초록# 12-25 3차 버튼 색 규칙 (docs/art/ui_buttons.md)
 	_all.pressed.connect(func() -> void:
 		Sfx.play("click")
 		var from := _all.position + _all.size / 2.0
@@ -217,7 +217,7 @@ func _make_row(c: Dictionary, w: float) -> Control:
 		b.size = Vector2(SIDE - 32.0, 70.0)
 		UiKit.grow_hit(b, 120.0, 20.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 		b.position = Vector2(w - SIDE + 8.0, ROW_H - 70.0 - 20.0)
-		UiKit.btn_yellow(b, 30)
+		UiKit.btn_primary(b, 30)  # 받기 = 초록# 12-25 3차 버튼 색 규칙 (docs/art/ui_buttons.md)
 		b.pressed.connect(func() -> void:
 			var from := b.global_position - global_position + b.size / 2.0
 			var got := Achv.claim(c)

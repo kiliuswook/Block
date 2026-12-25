@@ -17,7 +17,12 @@ func _run_all() -> void:
 	print("update_shots ver_lt %s" % ("ok" if fails == 0 else "FAIL %d" % fails))
 	for kind: String in ["soft", "force"]:
 		await _shot(T, "update_" + kind, func(i: Node) -> void:
-			i._check_update()
+			# 실제로는 스플래시를 넘겨 로비에 들어올 때 뜬다(title_mobile._check_update) — 뒤 화면도 로비로 (12-25 UI/UX 3차 31번)
+			i._dismiss_splash()
+			await get_tree().process_frame
+			if i._update_pop == null:
+				i._update_checked = false
+				i._check_update()
 			i._update_pop._open(kind == "force", UPD.PLAY_URL)
 			i._raise(i._update_pop)
 			i._sync_hud())

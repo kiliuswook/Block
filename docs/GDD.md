@@ -689,6 +689,7 @@ boot.tscn               플랫폼 타이틀로 라우팅 (피처 태그 steam/mo
 
 - [art/ui_uxscore_20261225.md](art/ui_uxscore_20261225.md) — 2026-12-25~ UI/UX 점수 점검 (10점 만점 채점·측정·라운드별 개선, 9점 이상까지 반복)
 - [art/ui_motion.md](art/ui_motion.md) — UI 연출 공용 규칙 (팝업 열림 길이·이징 표, `UiMotion`)
+- [art/ui_buttons.md](art/ui_buttons.md) — 버튼 색 규칙 (초록 시작·긍정 / 노랑 값 / 흰 보조 / 회색 못 누름, 화면별 표, 2026-12-25 UI/UX 3차)
 - [art/ui_renewal_20261213.md](art/ui_renewal_20261213.md) — 2026-12-13 UI·아트 개선안 적용 (플레이 탭·상점·뽑기·장비 빈 화면·설정·서바이벌 경고, 새 그림 21장)
 
 ### 있는 문서

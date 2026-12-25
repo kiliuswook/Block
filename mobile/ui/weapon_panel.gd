@@ -806,8 +806,9 @@ func _draw_rep(ci: Button) -> void:
 	_gear_art(ci, id, lv, Rect2(f.position.x + 6.0, f.position.y, cs, cs).grow(-8.0), true)
 	var x := f.position.x + cs + 26.0
 	var ready := GameState.can_upgrade_weapon(id)
-	var icon_d := 86.0
-	var right := f.end.x - (icon_d + 12.0 if ready else 8.0)
+	# 캐릭터 대표 칸(title_mobile._draw_char_rep)과 같은 틀: 오른쪽 200 폭 [업그레이드] 모양 버튼 — 누르면 정보 팝업 (12-25 UI/UX 3차)
+	var btn_w := 200.0
+	var right := f.end.x - btn_w - 16.0
 	var tw := right - x
 	var y := f.position.y + 28.0
 	UiKit.text(ci, tr("WPN_REP"), Vector2(x, y), 24, Color("8a6a12"), true, 0, tw)
@@ -824,8 +825,13 @@ func _draw_rep(ci: Button) -> void:
 	var bar := Rect2(x, f.end.y - 24.0, maxf(40.0, tw - pw - 14.0), 22.0)
 	UiKit.progress_bar(ci, bar, 1.0 if maxed else minf(1.0, float(p[0]) / maxf(1.0, float(p[1]))), UiKit.GREEN)
 	UiKit.text(ci, prog, Vector2(bar.end.x + 12.0, bar.end.y - 2.0), 24, UiKit.GREEN_DEEP if ready else UiKit.TEXT, true)
-	if ready:
-		UiKit.art_icon(ci, "art_upgrade.png", Vector2(f.end.x - icon_d / 2.0 - 4.0, f.get_center().y), icon_d)
+	var br := Rect2(f.end.x - btn_w - 4.0, f.get_center().y - 36.0, btn_w, 64.0)
+	var face := UiKit.GREEN if ready else (Color("c9ced6") if maxed else UiKit.YELLOW)
+	var deep := UiKit.GREEN_DEEP if ready else (Color("9aa1ab") if maxed else UiKit.YELLOW_DEEP)
+	UiKit.round_rect(ci, Rect2(br.position + Vector2(0.0, 7.0), br.size), deep, 18)
+	UiKit.round_rect_outline(ci, br, face, 18, 3, UiKit.INK)
+	UiKit.text(ci, tr("CHAR_UPGRADE_MAX") if maxed else tr("CHAR_UPGRADE"), Vector2(br.get_center().x,
+			br.get_center().y + 10.0), 26, UiKit.INK, true, 1, btn_w - 20.0)
 
 
 ## 장비를 하나도 안 가졌나 — 대표 칸이 빈 화면 안내로 바뀐다.

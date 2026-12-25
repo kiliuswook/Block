@@ -1385,11 +1385,13 @@ func _open_list(anchor: Button, labels: Array, cur: int, on_pick: Callable) -> v
 	panel.position = Vector2(at.position.x, y)
 	panel.size = Vector2(at.size.x, h)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = UiKit.WHITE
+	# 세로: 팝업 카드 면과 같은 크림 + 노란 테 (12-25 UI/UX 3차 26번 — 흰 기본 드롭다운처럼 보였다)
+	sb.bg_color = Color("fff8e4") if portrait else UiKit.WHITE
 	sb.set_corner_radius_all(22 if portrait else 16)
 	sb.set_border_width_all(5 if portrait else 4)
 	sb.border_color = UiKit.INK
-	if portrait:  # 다른 카드처럼 아래 두께 (블록 카드 톤)
+	if portrait:  # 다른 카드처럼 아래 두께 (블록 카드 톤) — 테는 팝업 판의 노란 테 색
+		sb.border_color = UiKit.YELLOW_DEEP
 		sb.border_width_bottom = 10
 		sb.shadow_color = Color(0, 0, 0, 0.18)
 		sb.shadow_size = 10

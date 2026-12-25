@@ -59,7 +59,7 @@ func _ready() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_list)
 	_empty = _text_label(Rect2(30.0, LIST_Y + 260.0, w - 60.0, 200.0), "", 30, UiKit.MUTED, true, true)
-	UiKit.empty_art(_empty)  # 빈 상태 그림 (2026-12-25 UI/UX 27번)
+	UiKit.empty_art(_empty, "art_mail.png")  # 빈 상태 그림 (27번) — 쓰러진 유령 대신 편지 그림 (3차 43번)
 	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_retry = Button.new()
 	_retry.text = tr("MAIL_RETRY")
@@ -221,7 +221,7 @@ func _make_row(m: Dictionary) -> Control:
 		row.add_child(b)
 		return row
 	if items.is_empty():
-		UiKit.btn_yellow(b, 28)
+		UiKit.btn_primary(b, 28)  # 확인 = 초록# 12-25 3차 버튼 색 규칙 (docs/art/ui_buttons.md)
 	else:
 		UiKit.btn_primary(b, 30)
 	b.disabled = _claiming

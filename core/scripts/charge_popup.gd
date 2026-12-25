@@ -235,7 +235,10 @@ func _build_pack(r: Rect2, sku: String) -> void:
 			var fs := UiKit.fit_size(UiKit.font_bold(), s, w - 60.0, 17)
 			var pw := UiKit.text_width(s, fs, true) + 28.0
 			UiKit.pill(ci, s, Vector2((w - pw) / 2.0, 148.0), 30.0, fs, UiKit.WHITE, UiKit.RED)))
-	_buy_button(Rect2(r.position.x + 18.0, r.end.y - 72.0, r.size.x - 36.0, 54.0), sku)
+	if UiKit.text_k != 1.0:  # 세로: 격자 카드 버튼은 캔 · 골드 카드가 같은 자리 · 크기 (3차 상점 카드 3종)
+		_buy_button(Rect2(r.position.x + GRID_BTN_X, r.end.y - GRID_BTN_B, r.size.x - GRID_BTN_X * 2.0, GRID_BTN_H), sku)
+	else:
+		_buy_button(Rect2(r.position.x + 18.0, r.end.y - 72.0, r.size.x - 36.0, 54.0), sku)
 
 
 ## 캔 팩 그림 — 작은 것부터 한 줌 · 묶음 · 상자 · 트럭 · 금고 (shared/assets/ui/shop_can_1~5.png, 힉스필드 2026-12-13).
@@ -270,12 +273,21 @@ func _draw_pack_big(ci: Control, sku: String, art: Texture2D) -> void:
 		UiKit.pill(ci, tag, Vector2(10.0, 8.0), 34.0, fs, UiKit.WHITE, col, true, 12.0, 3)
 
 
+## 격자 카드(캔 · 골드)의 값 버튼 — 카드 안 좌우 여백 · 아래에서 · 높이 (세로)
+const GRID_BTN_X := 18.0
+const GRID_BTN_B := 86.0
+const GRID_BTN_H := 66.0
+
+
 func _buy_button(r: Rect2, sku: String) -> Button:
 	var b := Button.new()
 	b.position = r.position
 	b.size = r.size
 	b.focus_mode = Control.FOCUS_NONE
-	UiKit.btn_primary(b, 26)
+	if UiKit.text_k != 1.0:  # 세로(모바일): 값 버튼 = 노랑 (2026-12-25 UI/UX 3차 버튼 색 규칙)
+		UiKit.btn_price(b, 26)
+	else:
+		UiKit.btn_primary(b, 26)
 	if sku != "":
 		var price: String = Bm.price_text(sku)
 		b.text = price if price != "" else "-"
@@ -328,8 +340,14 @@ func _build_gold(y: float) -> float:
 		var b := Button.new()
 		b.position = Vector2(r.position.x + (cw - 260.0) / 2.0, r.end.y - 92.0)
 		b.size = Vector2(260.0, 64.0)
+		if UiKit.text_k != 1.0:  # 세로: 캔 카드와 같은 버튼 자리 · 크기
+			b.position = Vector2(r.position.x + GRID_BTN_X, r.end.y - GRID_BTN_B)
+			b.size = Vector2(cw - GRID_BTN_X * 2.0, GRID_BTN_H)
 		b.focus_mode = Control.FOCUS_NONE
-		UiKit.btn_primary(b, 28)
+		if UiKit.text_k != 1.0:  # 세로: 캔 값 버튼도 노랑 (3차 버튼 색 규칙)
+			UiKit.btn_price(b, 28)
+		else:
+			UiKit.btn_primary(b, 28)
 		UiKit.grow_hit(b, 120.0, 36.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 		var face := Control.new()
 		face.set_anchors_preset(Control.PRESET_FULL_RECT)

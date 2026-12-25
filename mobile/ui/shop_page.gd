@@ -20,7 +20,8 @@ const VIP_FACE_LIGHT := Color("9a6bff")
 const VIP_DEEP := Color("4425a8")
 const VIP_GOLD := Color("ffd84a")
 ## 패키지 큰 카드 (docs/systems/package.md 6절) — VIP 처럼 한 줄에 한 장, 장비 → 캐릭터 (2026-12-15 원더).
-const PKG_BIG_H := 626.0  # 2026-12-25 560 → 626: 3단계 표 줄 78 → 100 (두 줄 글자가 붙고 덤 줄이 작았다, UI/UX 15번)
+const PKG_BIG_H := 638.0  # 12-25 3차: 626 → 638 — 값 버튼을 VIP 와 같은 84 높이 · 같은 안쪽 여백으로
+#  # 2026-12-25 560 → 626: 3단계 표 줄 78 → 100 (두 줄 글자가 붙고 덤 줄이 작았다, UI/UX 15번)
 const Packages := preload("res://core/scripts/packages.gd")
 const Weapons := preload("res://core/scripts/weapons.gd")
 
@@ -48,6 +49,8 @@ const VIP_MORE_H := 190.0
 const VIP_INFO := 72.0  # ⓘ 버튼
 ## 2026-12-20 원더 "VIP 출석체크 보상이 다르다는 점 강조": 혜택 상자 아래 보라 띠 (달력 · 출석 보상 n배 · 캔 1 → 10)
 const VIP_ATTEND_H := 96.0
+const ROW_H := 150.0  # 줄 카드(출석 · 스타터) 한 줄 내용 높이 (3차 상점 카드 3종)
+const ROW_BTN_W := 212.0
 var _vip_more := false
 ## 12-18: 첫 결제 할인 알약을 값 버튼 바로 위로 옮기며 640 → 664 (원더 "VIP 첫결제 50% 할인을 구매버튼 바로 위로")
 var _cat_btns: Array[Button] = []
@@ -248,7 +251,7 @@ func _rebuild_body() -> void:
 	# 출석체크 → VIP → 장비 패키지 → 캐릭터 패키지 → 캔 → 스타터 → 골드.
 	_sec_y[0] = 0.0
 	if Bm.attend_on() and _side == null:  # 2026-12-14 원더: 매일 무료(매일 캔 광고)를 없애고 출석체크로
-		y = _build_attend(_section(y, "SHOP_SEC_ATTEND"))
+		y = (_build_attend(_section(y, "SHOP_SEC_ATTEND")) if lobby else _build_attend_old(_section(y, "SHOP_SEC_ATTEND")))
 	if _side != null:  # PC 가로: 출석 → VIP 는 왼쪽 열 (같은 짓기 함수를 왼쪽 판에 대고 부른다)
 		for c in _side.get_children():
 			_side.remove_child(c)
@@ -257,7 +260,7 @@ func _rebuild_body() -> void:
 		_body = _side
 		var sy := 0.0
 		if Bm.attend_on():
-			sy = _build_attend(_section(sy, "SHOP_SEC_ATTEND"))
+			sy = _build_attend_old(_section(sy, "SHOP_SEC_ATTEND"))
 		_build_vip_hero(Rect2(0.0, sy + 4.0, w, VIP_H))
 		sy += 4.0 + VIP_H + 8.0
 		_body = main
@@ -294,9 +297,12 @@ func _rebuild_body() -> void:
 				y = _build_pack_row(y, w, row, 390.0)  # 큰 카드 = 상품 그림 (charge_popup._draw_pack_big)
 		if Bm.on_sale(Bm.STARTER):
 			y = _section(y + 6.0, "SHOP_SEC_PICK")
-			# 2026-12-25 UI/UX: 150 → 190 — 내용 두 줄이 36 px 에서 들어가게 (칸에 맞춰 27 px 로 줄었다)
-			_build_offer(Rect2(0.0, y, w, 190.0), Bm.STARTER)
-			y += 190.0 + GAP
+			if lobby:  # 세로 로비: 출석과 같은 줄 카드 (3차)
+				y = _build_starter(y)
+			else:
+				# 2026-12-25 UI/UX: 150 → 190 — 내용 두 줄이 36 px 에서 들어가게 (칸에 맞춰 27 px 로 줄었다)
+				_build_offer(Rect2(0.0, y, w, 190.0), Bm.STARTER)
+				y += 190.0 + GAP
 	else:
 		_sec_y[1] = y
 		y = _build_soon(_section(y, "SHOP_SEC_CANS"))
@@ -311,8 +317,62 @@ func _rebuild_body() -> void:
 	_hold.custom_minimum_size = Vector2(0.0, y * _k)
 
 
-## 출석체크 카드 — 달력 그림 · 연속 n일째 · 오늘 주사위 남았는지 · [열기]. 누르면 출석 팝업.
+## 출석체크 카드 — 줄 카드(①, 스타터 팩과 같은 틀): 달력 그림 · 연속 n일째 · 오늘 주사위 남았는지 · [열기](초록 = 시작·긍정).
 func _build_attend(y: float) -> float:
+	var sub := tr("ATTEND_SHOP_DICE") if Bm.dice_left() else tr("ATTEND_SHOP_DONE")
+	var b := _row_card(y, ROW_H, "art_attend.png", tr("ATTEND_STREAK").format({"n": Bm.attend_streak()}), "", sub)
+	b.text = tr("ATTEND_OPEN")
+	UiKit.btn_primary(b, 28)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click")
+		attend_pressed.emit())
+	return y + ROW_H + GAP
+
+
+## 스타터 팩 — 줄 카드(①): 선물 그림 · 이름 + 남은 날 · 내용 두 줄 · 노란 값 버튼.
+func _build_starter(y: float) -> float:
+	var p: Dictionary = Bm.PRODUCTS[Bm.STARTER]
+	var desc := tr("BM_STARTER_DESC").format({"cans": int(p.cans), "gold": UiKit.commas(int(p.gold))})
+	var h := ROW_H + 40.0  # 내용이 두 줄
+	var b := _row_card(y, h, "gift.png", tr(str(p.name)), tr("BM_DAYS_LEFT").format({"n": Bm.starter_days_left()}), desc)
+	var price: String = Bm.price_text(Bm.STARTER)
+	b.text = price if price != "" else "-"
+	b.disabled = price == "" or Bm.busy
+	if Bm.showcase():
+		b.modulate.a = 0.75
+	UiKit.btn_price(b, 28)
+	b.disabled = price == "" or Bm.busy
+	b.pressed.connect(_on_buy.bind(Bm.STARTER))
+	return y + h + GAP
+
+
+## 줄 카드 한 장 (상점 카드 3종의 ①, 2026-12-25 UI/UX 3차): 크림 판 + 노란 테 · 왼쪽 그림 · 제목(+ 빨간 알약) ·
+## 설명 · 오른쪽 가운데 버튼(212 × 84, 색은 부르는 쪽이). 버튼을 돌려준다.
+func _row_card(y: float, h: float, art: String, title: String, tag: String, sub: String) -> Button:
+	var w := _body.size.x
+	var pad := 18.0
+	var d := ROW_H - pad * 2.0
+	var x := pad + d + 18.0
+	var room := w - x - ROW_BTN_W - pad - 18.0
+	_plate(Rect2(0.0, y, w, h), func(ci: Control) -> void:
+		UiKit.round_rect_outline(ci, Rect2(Vector2.ZERO, ci.size), UiKit.TRAY, 16, 3, UiKit.YELLOW_DEEP)
+		UiKit.draw_tex(ci, art, Rect2(pad, (h - d) / 2.0, d, d))
+		var tw := UiKit.text(ci, title, Vector2(x, pad + 36.0), 28, UiKit.BROWN, true, 0, room * (0.62 if tag != "" else 1.0))
+		if tag != "":
+			UiKit.pill(ci, tag, Vector2(x + tw + 14.0, pad + 4.0), 36.0, 18, UiKit.WHITE, UiKit.RED, true, 14.0, 3))
+	var sl := _text_label(Rect2(x, y + pad + 48.0, room, h - pad * 2.0 - 48.0), sub, 21, UiKit.DESC_INK)
+	sl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	var b := Button.new()
+	b.size = Vector2(ROW_BTN_W, 84.0)
+	b.position = Vector2(w - ROW_BTN_W - pad, y + (h - 84.0) / 2.0)
+	b.focus_mode = Control.FOCUS_NONE
+	_body.add_child(b)
+	UiKit.grow_hit(b)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
+	return b
+
+
+## (가로·옛 줄) 출석체크 카드 — 달력 그림 · 연속 n일째 · 오늘 주사위 남았는지 · [열기]. 누르면 출석 팝업.
+func _build_attend_old(y: float) -> float:
 	var w := _body.size.x
 	var h := 132.0
 	var pad := 18.0
@@ -744,9 +804,20 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 					var dt := tr("PKG_STEP_DONE")
 					var dw := UiKit.text_width(dt, UiKit.fit_size(UiKit.font_bold(), dt, 120.0, 19), true) + 24.0
 					tw_room = box.end.x - 16.0 - dw - 16.0 - (box.position.x + 140.0)
-				UiKit.text_ellipsis(ci, cards, Vector2(box.position.x + 140.0, mid - 6.0), 26, tc, true, 0, tw_room)
-				UiKit.text_ellipsis(ci, bonus, Vector2(box.position.x + 140.0, mid + 30.0), 22,
-						Color(UiKit.TEXT, 0.35) if dim else UiKit.DESC_INK, true, 0, tw_room)
+				# 덤 줄은 자르지 않는다 (12-25 3차 40번): 덤 줄에 안 들어가면 넘친 카드 환급을 카드 줄 뒤로 옮긴다
+				# (환급은 카드가 넘쳐 생기는 것이라 카드 줄과 같은 이야기다). 그래도 길면 글자를 줄여 다 보인다.
+				var bc := Color(UiKit.TEXT, 0.35) if dim else UiKit.DESC_INK
+				var bx := box.position.x + 140.0
+				var refund := ""
+				if int(st.get("refund", 0)) > 0:
+					refund = tr("PKG_REFUND").format({"n": int(st.refund) * GameState.PKG_REFUND_CANS})
+				if refund != "" and UiKit.text_width(bonus, 22, true) > tw_room:
+					cards += " · " + refund
+					bonus = " · ".join(bonus_parts)
+				UiKit.text(ci, cards, Vector2(bx, mid - 6.0), UiKit.fit_size(UiKit.font_bold(), cards, tw_room, 26, 20),
+						tc, true, 0, tw_room)
+				UiKit.text(ci, bonus, Vector2(bx, mid + 30.0), UiKit.fit_size(UiKit.font_bold(), bonus, tw_room, 22, 18),
+						bc, true, 0, tw_room)
 				# 값 — 지금·다음 회차는 상태 알약 없이 오른쪽 끝 (2026-12-19 UI/UX 2차 3단계: 지금 회차는 노란 줄로 보인다)
 				var vx := box.end.x - 22.0 if state in ["now", "next"] else box.position.x + 560.0
 				if state != "done":
@@ -764,7 +835,7 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 					else (UiKit.RED if state == "now" else Color("b9c2cc")))
 			UiKit.pill(ci, tag_t, Vector2(box.end.x - 16.0 - tw, mid - 18.0), 36.0, tfs, UiKit.WHITE, bg, true, 12.0)
 		)
-	var at := Rect2(r.position + Vector2(24.0, h - 24.0 - 72.0 - 8.0 + 6.0), Vector2(w - 48.0, 72.0))
+	var at := Rect2(r.position + Vector2(24.0, h - 24.0 - 84.0 - 8.0), Vector2(w - 48.0, 84.0))  # VIP 와 같은 자리 규칙 (3차 큰 카드 ②)
 	var b: Button
 	if to < 0:
 		b = _buy_button(at, "")

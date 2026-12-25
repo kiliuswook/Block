@@ -470,8 +470,9 @@ func _draw_row(f: RefCounted, r: Rect2, i: int) -> void:
 			UiKit.ORANGE_DEEP, true, 2)  # 무한의 계단 우물 — 층수 (2026-12-09)
 	right -= fw + 18.0
 	if out:
-		right -= UiKit.pill(self, tr("BATTLE_OUT"), Vector2(right - UiKit.text_width(tr("BATTLE_OUT"), 22, true) - 28.0,
-				cy - 19.0), 38.0, 22, Color("6f6a60"), Color("e6e1d6"), true, 14.0) + 14.0
+		# 3차 42번(12-25): 22 → 26 (탈락 알약 글자가 작았다)
+		right -= UiKit.pill(self, tr("BATTLE_OUT"), Vector2(right - UiKit.text_width(tr("BATTLE_OUT"), 26, true) - 28.0,
+				cy - 21.0), 42.0, 26, Color("6f6a60"), Color("e6e1d6"), true, 14.0) + 14.0
 	# 이름 + 알약 (나 · AI)
 	var tag := tr("BATTLE_ME") if mine else ""  # AI 알약은 뺐다 (2026-12-19 UI/UX 2차 3단계)
 	var tag_w := (UiKit.text_width(tag, 24, true) + 32.0) if tag != "" else 0.0
@@ -534,7 +535,7 @@ func _gauge(box: Rect2, ratio: float, col: Color, caption: String) -> void:
 ## 얻은 것 칸 공통: 위 가운데 그림 · 그 아래 큰 `+n` (올라감) · 맨 아래 한 줄 (지금 값).
 func _gain(box: Rect2, big: String, col: Color, caption: String, cap_col: Color) -> void:
 	UiKit.text(self, big, Vector2(box.get_center().x, box.position.y + 138.0), 60, col, true, 1, box.size.x - 24.0)
-	UiKit.text(self, caption, Vector2(box.get_center().x, box.position.y + 174.0), 26, cap_col, true, 1,
+	UiKit.text(self, caption, Vector2(box.get_center().x, box.position.y + 178.0), 30, cap_col, true, 1,  # 3차 42번: 26 → 30
 			box.size.x - 24.0)
 
 

@@ -16,7 +16,7 @@ const AVATAR := 130.0
 const SLOT_Y := 196.0  # "대표 트로피" 제목 줄
 const SLOT_H := 262.0
 const SLOT_GAP := 18.0
-const WEEK_Y := 524.0  # "주간 랭킹 기록" 제목 줄
+const WEEK_Y := 552.0  # "주간 랭킹 기록" 제목 줄 (12-25 3차 42번: 524 → 552 — 트로피 칸과 틈 10 → 38)
 const ROW_H := 66.0
 const ROW_GAP := 8.0
 const PICK_COLS := 5
@@ -195,7 +195,7 @@ func _rebuild() -> void:
 				msg = tr("PROFILE_OFFLINE")
 		# 빈 상태: 그림 + 한 줄, 카드는 그 끝까지만 (2026-12-25 UI/UX 23·27번 — 아래 절반이 비었다)
 		var lab := _text_label(Rect2(20.0, top + 150.0, w - 40.0, 110.0), msg, 24, UiKit.MUTED, false, true)
-		UiKit.empty_art(lab, "ghost_cat.png", 120.0, 10.0)
+		UiKit.empty_art(lab, "art_medal.png", 120.0, 10.0)  # 3차 43번: 유령 대신 메달
 		_card.size.y = minf(_card_size().y, _body.position.y + top + 150.0 + 110.0 + 40.0)
 		return
 	_card.size.y = _card_size().y
@@ -389,7 +389,7 @@ func _build_picker() -> void:
 		rm.size = Vector2(260.0, 80.0)
 		rm.position = Vector2(w / 2.0 - 270.0, by)
 		rm.focus_mode = Control.FOCUS_NONE
-		UiKit.btn_yellow(rm, 28)
+		UiKit.btn_normal(rm, 28)  # 빼기 = 흰 부정# 12-25 3차 버튼 색 규칙 (docs/art/ui_buttons.md)
 		rm.pressed.connect(func() -> void:
 			Sfx.play("click")
 			var slot := _pick_slot
