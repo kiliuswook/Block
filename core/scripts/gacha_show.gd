@@ -100,6 +100,7 @@ var _vid: Control
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_meta("ui_dim", true)  # 화면을 다 덮는 연출 판 — 간격 감사·측정이 뒤 로비를 보지 않게 (2026-12-25)
 	visible = false
 	_cat = _layer(_draw_cat)
 	_front = _layer(_draw_front)

@@ -15,10 +15,11 @@ const PLACE_Y := 92.0
 const TIER_Y := 250.0
 const RANK_Y := 660.0
 const NOTE_Y := 1066.0
+const NOTE_PAD := 30.0  # 2026-12-25 UI/UX: 아래 안내 세 줄 칸을 넓힌다 (줄어 33 px 이었다)
 
 
 func _card_size() -> Vector2:
-	return Vector2(900.0, 1420.0)  # 글자 5단계(2026-12-19) — 아래 안내 세 줄이 들어가게 1300 → 1420
+	return Vector2(900.0, 1420.0 + NOTE_PAD)  # 글자 5단계(2026-12-19) — 아래 안내 세 줄이 들어가게 1300 → 1420
 
 
 func _ready() -> void:
@@ -31,9 +32,10 @@ func open() -> void:
 	var w := _body.size.x
 	var cat := GameState.battle_cat()
 	var nm := tr(str(GameState.get_cat(cat).name)) if cat != "" else ""
-	_text_label(Rect2(0.0, -4.0, w, 44.0), tr("BATTLE_RW_CAT").format({"name": nm}), 28, UiKit.TEXT,
+	# 2026-12-25 UI/UX 덜어내기: 아래 줄 '보상은 모두 이번 기간 보상 카드 냥이다냥(카드 1장 = 냥이 1마리)' 은
+	# 이 줄과 같은 말이라 뺐다(36 px 단계에서 두 줄이 안 들어가 26 px 로 줄었다). 이 줄이 두 줄까지 쓴다.
+	_text_label(Rect2(0.0, -8.0, w, 92.0), tr("BATTLE_RW_CAT").format({"name": nm}), 28, UiKit.TEXT,
 			true, true)
-	_text_label(Rect2(0.0, 40.0, w, 34.0), tr("BATTLE_RW_CARD_NOTE"), 20, UiKit.MUTED, false, true)
 	_plate(Rect2(0.0, PLACE_Y, w, TIER_Y - PLACE_Y - 16.0), _draw_place)
 	_plate(Rect2(0.0, TIER_Y, w, RANK_Y - TIER_Y - 16.0), _draw_tiers)
 	_plate(Rect2(0.0, RANK_Y, w, NOTE_Y - RANK_Y - 16.0), _draw_ranks)

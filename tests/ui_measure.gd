@@ -67,6 +67,10 @@ static func measure(root: Node, vp: Vector2) -> Dictionary:
 			sizes[key] = int(sizes.get(key, 0)) + 1
 			if fs < SMALL_TEXT - 0.5:
 				small_text.append("%s(%d)" % [txt.strip_edges().left(12), key])
+				if OS.get_cmdline_user_args().has("--measure-why"):  # 왜 작아졌나 (칸·TextFit 기록)
+					print("[small] %s fs=%d sy=%.3f size=%s base=%s set=%s min=%s" % [txt.strip_edges().left(16),
+							c.get_theme_font_size("font_size"), sy, c.size, c.get_meta("tf_base", "-"),
+							c.get_meta("tf_set", "-"), c.get_meta("tf_min", "-")])
 		if c is BaseButton and c.mouse_filter != Control.MOUSE_FILTER_IGNORE \
 				and not (c as BaseButton).disabled and r.size.x > 4.0 and r.size.y > 4.0:
 			btns.append([r, txt.strip_edges().left(10) if txt != "" else str(c.name).left(14)])

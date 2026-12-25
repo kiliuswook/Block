@@ -148,8 +148,8 @@ func _rebuild() -> void:
 	if mine:
 		var pen := Button.new()
 		pen.focus_mode = Control.FOCUS_NONE
-		pen.size = Vector2(250.0, 66.0)
-		pen.position = Vector2(w - 250.0, (HEAD_H - 66.0) / 2.0)
+		pen.size = Vector2(290.0, 66.0)  # 2026-12-25 250 → 290 (글자가 칸에 맞춰 줄었다)
+		pen.position = Vector2(w - 290.0, (HEAD_H - 66.0) / 2.0)
 		pen.text = tr("PROFILE_RENAME")
 		pen.clip_text = true
 		UiKit.btn_card(pen, UiKit.GRAY_DEEP, 24)
@@ -193,7 +193,7 @@ func _rebuild() -> void:
 				msg = tr("PROFILE_FAIL")
 			"offline":
 				msg = tr("PROFILE_OFFLINE")
-		_text_label(Rect2(20.0, top + 40.0, w - 40.0, 120.0), msg, 24, UiKit.MUTED, false, true)
+		_text_label(Rect2(20.0, top + 40.0, w - 40.0, 170.0), msg, 24, UiKit.MUTED, false, true)
 		return
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(0.0, top)

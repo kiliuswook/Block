@@ -13,6 +13,8 @@ var random_name := NAMES[0]  # 일반 뽑기 이름 키 — 모바일 로비는 
 # 포함 냥이 격자 (일반 뽑기)
 const GRID_GAP := 14.0
 const GRID_TOP := 96.0
+const GEAR_GRID_TOP := 100.0  # 장비 뽑기 격자 시작 (2026-12-25 — 겹치는 머리 줄을 빼서)
+const GEAR_NOTE_H := 180.0  # 장비 뽑기 아래 안내 두 줄 칸 (2026-12-25 — 잘렸다)
 const NOTE_H := 96.0
 const TILE_H_MAX := 168.0
 # 냥이 그림 비율 — title.gd _fit_cat 과 같은 값
@@ -144,21 +146,22 @@ func _open_gears() -> void:
 	var w := _body.size.x
 	var pool := GameState.weapon_pool()
 	var n := pool.size()
-	_text_label(Rect2(0.0, -6.0, w, 46.0), tr(NAMES[GameState.GACHA_GEAR]), 26, UiKit.TEXT, true, true)
+	# 2026-12-25 UI/UX: 제목(포함 장비) 아래 '장비 뽑기' 줄은 겹치는 말이라 뺐다 — 요약 한 줄 + 격자 + 안내(잘리던 것)
 	if n == 0:
-		_text_label(Rect2(0.0, 220.0, w, 120.0), tr("WPN_ALL_MAX"), 26, UiKit.MUTED, true, true)
+		_text_label(Rect2(0.0, 220.0, w, 120.0), tr("WPN_ALL_MAX"), 26, UiKit.TEXT, true, true)
 		return
-	_text_label(Rect2(0.0, 42.0, w, 46.0), tr("ODDS_GEARS_SUMMARY").format(
+	_text_label(Rect2(0.0, -6.0, w, 94.0), tr("ODDS_GEARS_SUMMARY").format(
 			{"n": n, "p": String.num(100.0 / n, 2)}), 24, UiKit.TEXT, false, true)
+	var top := GEAR_GRID_TOP
 	var cols := 3
 	var rows := ceili(float(n) / cols)
 	var tw := (w - GRID_GAP * (cols - 1)) / cols
-	var th := minf(TILE_H_MAX * 1.5, (_body.size.y - GRID_TOP - NOTE_H - GRID_GAP * (rows - 1)) / rows)
+	var th := minf(TILE_H_MAX * 1.5, (_body.size.y - top - GEAR_NOTE_H - GRID_GAP * (rows - 1)) / rows)
 	for i in n:
 		var id := pool[i]
-		var r := Rect2((i % cols) * (tw + GRID_GAP), GRID_TOP + (i / cols) * (th + GRID_GAP), tw, th)
+		var r := Rect2((i % cols) * (tw + GRID_GAP), top + (i / cols) * (th + GRID_GAP), tw, th)
 		_plate(r, func(ci: Control) -> void: _draw_gear_tile(ci, id))
-	var note_y := GRID_TOP + rows * th + (rows - 1) * GRID_GAP + 10.0
+	var note_y := top + rows * th + (rows - 1) * GRID_GAP + 12.0
 	_text_label(Rect2(0.0, note_y, w, _body.size.y - note_y), tr("ODDS_GEAR_NOTE"), 19,
 			UiKit.MUTED, false, true)
 

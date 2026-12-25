@@ -71,6 +71,10 @@ func row2_bottom() -> float:
 ## 세로 로비 위 바: 골드·캔 알약을 작게 위아래로 쌓아 Lv 카드 높이 안에 넣는다 — 오른쪽 위에 [우편][설정]
 ## 두 버튼 자리(reserve_right)를 내기 위해 (2026-12-14 원더 "우편, 설정이 우측상단에 … 재화 UX 영역때문에 공간이
 ## 안나오고 있어"). header "menu" 일 때만 — 페이지(뒤로가기)·인게임은 예전 한 줄 알약 그대로.
+## 큰 알약 숫자 글자 — 로비 위 바에서 금액이 길면 NUM_PX_MIN 까지 줄인다 (2026-12-25)
+const NUM_PX := 28
+const NUM_PX_MIN := 25  # 화면 36 px (글자 1.2 × 로비 1.2)
+var _num_px := NUM_PX
 var stack_wallet := false:
 	set(v):
 		stack_wallet = v
@@ -284,6 +288,7 @@ func _layout() -> void:
 	_gear.position = Vector2(w - 16.0 - 38.0, 16.0)  # 이름 오른쪽 끝 자리 — 그릴 때 이름 옆으로 옮긴다
 	# 지갑 알약 둘 — 오른쪽 가장자리에서 왼쪽으로.
 	_wallet.visible = show_wallet and header != "lv_only"
+	_num_px = NUM_PX
 	var pw := _pill_w(_gold_text()) + PILL_GAP + _pill_w(UiKit.commas(GameState.cans))
 	_wallet.size = Vector2(pw, PILL_H)
 	var right := vp.x - MARGIN.x
@@ -330,6 +335,15 @@ func _layout() -> void:
 				_card_hit.size = _card.size
 				_gear.position = Vector2(w - 16.0 - 38.0, 16.0)
 		var one_row := _wallet.position.x >= _card.position.x + w + 12.0
+		# 2026-12-25 UI/UX: 로비 위 바는 금액이 길어져도(캔 10,013 등) 아랫줄로 내려가지 않는다 —
+		# 숫자 글자를 NUM_PX_MIN 까지 줄여 같은 줄에 맞춘다 (재화 자리 고정)
+		while not one_row and header == "menu" and _placed == Vector2.INF and not align_right \
+				and _num_px > NUM_PX_MIN:
+			_num_px -= 1
+			pw = _pill_w(_gold_text()) + PILL_GAP + _pill_w(UiKit.commas(GameState.cans))
+			_wallet.size.x = pw
+			_wallet.position.x = vp.x - 24.0 - pw - reserve_right
+			one_row = _wallet.position.x >= _card.position.x + w + 12.0
 		_row2 = not one_row and header == "menu" and _placed == Vector2.INF
 		if not one_row:
 			_wallet.position = Vector2(vp.x - MARGIN.x + 28.0 - pw, top + CARD.y + 10.0)
@@ -388,7 +402,7 @@ func _icon_rect(r: Rect2, icon: String) -> Rect2:
 
 ## 알약 하나의 폭: 7 + 아이콘 60 + 8 + 숫자 + 8 + [+] 56 + 7 (블록 스킨은 양옆 여백만큼 더).
 func _pill_w(num: String) -> float:
-	var w := 7.0 + 60.0 + 8.0 + UiKit.text_width(num, 28, true) + 8.0 + (56.0 if SHOW_PLUS else 6.0) + 7.0
+	var w := 7.0 + 60.0 + 8.0 + UiKit.text_width(num, _num_px, true) + 8.0 + (56.0 if SHOW_PLUS else 6.0) + 7.0
 	return w + (PILL_PAD.x * 2.0 + 8.0 if _block() else 0.0)
 
 
@@ -663,7 +677,7 @@ func _draw_wallet() -> void:
 	var gw := _pill_w(gold)
 	_draw_pill(ci, Rect2(0.0, 0.0, gw, PILL_H), "coin.png", gold)
 	_gold_rect = Rect2(_icon_rect(Rect2(0.0, 0.0, gw, PILL_H), "coin.png").end.x + 8.0, 20.0,
-			UiKit.text_width(gold, 28, true), 38.0)
+			UiKit.text_width(gold, _num_px, true), 38.0)
 	var can := UiKit.commas(GameState.cans)
 	_draw_pill(ci, Rect2(gw + PILL_GAP, 0.0, _pill_w(can), PILL_H), "can.png", can)
 	if _gain_a > 0.0 and _gain_text != "":
@@ -729,7 +743,7 @@ func _draw_pill(ci: CanvasItem, r: Rect2, icon: String, num: String) -> void:
 	var ir := _icon_rect(r, icon)
 	UiKit.draw_tex(ci, icon, ir)
 	var ty := _pill_face(r, icon).get_center().y + 10.0 + (PILL_PAD_TOP - PILL_PAD.y) / 2.0
-	UiKit.text(ci, num, Vector2(ir.end.x + 8.0, ty), 28, Color.BLACK, true)
+	UiKit.text(ci, num, Vector2(ir.end.x + 8.0, ty), _num_px, Color.BLACK, true)
 
 
 ## 1234567 → "1,234,567" (예전 호출부 호환).

@@ -965,6 +965,8 @@ func _make_overlay(title_text: String, on_close: Callable,
 		head.position.x = inset
 		head.size.x = pw - inset * 2.0
 		head.clip_text = true
+		# 팝업 제목은 화면에서 늘 한 크기(56 px) — 카드 배율과 상관없이 (2026-12-25 UI/UX, UiKit.popup_title_size)
+		head.add_theme_font_size_override("font_size", UiKit.popup_title_size(50, card.scale.y))
 	card.add_child(head)
 	root.set_meta("head", head)
 	if with_close:
@@ -4313,19 +4315,20 @@ func _draw_gear(ci: CanvasItem, at: Vector2, r: float, col: Color) -> void:
 
 func _build_feature_ask() -> void:
 	_feature_ask = _make_overlay(tr("CHAR_FEATURE_TITLE"),
-			func() -> void: _feature_ask.visible = false, Vector2(800.0, 603.0))
+			func() -> void: _feature_ask.visible = false, Vector2(800.0, 660.0))  # 2026-12-25 603 → 660: 안내 두 줄
 	var body: Control = _feature_ask.get_meta("body")
 	var ask := Label.new()
 	ask.text = tr("CHAR_FEATURE_ASK")
-	ask.position = Vector2(0.0, -14.0)
-	ask.size = Vector2(body.size.x, 30.0)
+	ask.position = Vector2(0.0, -20.0)
+	ask.size = Vector2(body.size.x, 100.0)  # 2026-12-25 UI/UX: 한 줄 30 → 두 줄 84 (36 px 단계 글자가 한 줄에 맞춰 줄었다)
 	ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ask.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ask.clip_text = true
-	ask.set_meta("tf_min", 0.6)  # 긴 번역은 TextFit 이 한 줄에 맞춰 줄인다 (2026-12-19 13개 언어 점검)
+	ask.set_meta("tf_min", 0.6)  # 긴 번역은 TextFit 이 두 줄에 맞춰 줄인다 (2026-12-19 13개 언어 점검)
 	UiKit.label(ask, 20, TEXT)
 	body.add_child(ask)
 	_feature_face = Control.new()
-	_feature_face.position = Vector2(0.0, 30.0)
+	_feature_face.position = Vector2(0.0, 70.0)
 	_feature_face.size = Vector2(body.size.x, 300.0)
 	_feature_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_feature_face.draw.connect(func() -> void:

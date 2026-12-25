@@ -1194,7 +1194,7 @@ func _fit_pop_cards() -> bool:
 		if card == null:
 			continue
 		if not card.has_meta("fit_s0"):
-			card.set_meta("fit_s0", card.scale.x)
+			card.set_meta("fit_s0", UiMotion.base_of(card).x)  # 열림 연출 중이면 연출 전 배율
 		var rim := UiKit.card_rim()
 		var top := _lobby_top() + POP_TOP_AIR
 		var bottom := vh - sa.y - POP_TOP_AIR
@@ -1202,7 +1202,10 @@ func _fit_pop_cards() -> bool:
 		var s := clampf(minf(float(card.get_meta("fit_s0")),
 				minf((vw - 40.0) / full.x, (bottom - top) / full.y)), 0.3, POPUP_SCALE_V)
 		card.pivot_offset = card.size / 2.0
-		card.scale = Vector2.ONE * s
+		UiMotion.set_base(card, Vector2.ONE * s)  # 열림 연출 중이면 연출 배율을 곱해 둔다 (docs/art/ui_motion.md)
+		if absf(float(card.get_meta("lift_s", 0.0)) - s) > 0.001:  # 배율이 바뀌면 36 px 아래로 깎인 글자를 다시 올린다
+			card.set_meta("lift_s", s)
+			UiKit.lift_small(card)
 		# 테 포함 그림이 [top, bottom] 가운데 오게 — pivot 이 가운데라 position 은 축소 전 왼쪽 위
 		var mid := top + ((bottom - top) - full.y * s) / 2.0 + (rim[1] + card.size.y / 2.0) * s
 		card.position = Vector2((vw - card.size.x) / 2.0, mid - card.size.y / 2.0).floor()

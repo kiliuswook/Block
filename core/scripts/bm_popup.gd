@@ -13,6 +13,7 @@ var _head: Label
 var _body: Control  # 카드 안쪽 (좌우 40, 위 110 여백) — 내용은 자식이 짓는다
 var _up := false  # 세로 화면
 var _dim: Button
+var _closing := false  # 닫힘 연출 중 (두 번 닫지 않게)
 var _close_btn: Button  # 위 오른쪽 ✕ (닫을 수 없는 창은 숨긴다 — 업데이트 강제 창)
 
 
@@ -44,8 +45,9 @@ func _ready() -> void:
 	_card.scale = Vector2.ONE * minf(k, SCALE_MAX if _up else 1.0)
 	add_child(_card)
 	_head = Label.new()
-	_head.position = Vector2(sz.x * 0.32, 28.0)
-	_head.size = Vector2(sz.x * 0.36, 64.0)
+	# 제목 줄은 ✕(오른쪽 위 64 + 여백 30) 와 겹치지 않는 가운데 폭 — 2026-12-25 0.36 → 0.62 (긴 제목이 줄었다)
+	_head.position = Vector2(sz.x * 0.19, 28.0)
+	_head.size = Vector2(sz.x * 0.62, 64.0)
 	_head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_head.clip_text = true
@@ -90,16 +92,21 @@ func _card_size() -> Vector2:
 
 func _set_title(s: String) -> void:
 	_head.text = s
-	UiKit.parent_k = _card.scale.x if _up and _card != null else 1.0
-	_head.add_theme_font_size_override("font_size",
-			UiKit.fs(UiKit.fit_size(UiKit.font_bold(), s, _head.size.x, 46)))
-	UiKit.parent_k = 1.0
+	var prev_k := UiKit.parent_k
+	if _up and _card != null:
+		UiKit.parent_k = prev_k * _card.scale.x
+	var fs := UiKit.fs(UiKit.fit_size(UiKit.font_bold(), s, _head.size.x, 46))
+	if _up and _card != null:
+		fs = UiKit.popup_title_size(46, _card.scale.y * prev_k)  # 팝업 제목 한 크기 (TextFit 이 긴 번역을 줄인다)
+	_head.add_theme_font_size_override("font_size", fs)
+	UiKit.parent_k = prev_k
 
 
 func _show() -> void:
 	if get_parent() != null:
 		get_parent().move_child(self, -1)
-	var was := visible
+	var was := visible and not _closing
+	_closing = false
 	visible = true
 	UiKit.lift_small(_card)  # 카드 배율로 깎인 작은 글자를 36 px 로
 	if not was:
@@ -107,10 +114,13 @@ func _show() -> void:
 
 
 func close() -> void:
-	if not visible:
+	if not visible or _closing:
 		return
 	Sfx.play("click")
-	visible = false
+	_closing = true
+	UiMotion.pop_out(self, _card, func() -> void:  # 닫힘 연출 0.12초 (docs/art/ui_motion.md)
+		_closing = false
+		visible = false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -151,9 +161,11 @@ func _text_label(r: Rect2, s: String, size_px: int, col: Color, bold := false,
 	if center:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# 카드는 통째로 줄거나 커진다 — 그 배율을 알려 화면에서 5단계(36 px~)에 서게 (2026-12-25 UI/UX)
-	UiKit.parent_k = _card.scale.x if _up and _card != null else 1.0
+	var prev_k := UiKit.parent_k  # 상점처럼 본문을 줄여 짓는 쪽이 넣어 둔 배율에 곱한다
+	if _up and _card != null:
+		UiKit.parent_k = prev_k * _card.scale.x
 	UiKit.label(l, _fit_lines(s, r.size, size_px, bold), col, bold)
-	UiKit.parent_k = 1.0
+	UiKit.parent_k = prev_k
 	_body.add_child(l)
 	l.size = r.size
 	return l

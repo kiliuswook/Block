@@ -1,6 +1,6 @@
 # UI/UX 점수 점검 (2026-12-25~)
 
-| 최종 수정일 | 2026-12-25 1차 개선 1묶음 |
+| 최종 수정일 | 2026-12-25 1차 개선 2묶음 |
 |---|---|
 | 게임 버전 | 1.0.4 |
 | 요청 | 원더 2026-12-25 "UI/UX 개선 작업을 시작해줘. 10점 만점 기준으로 UI/UX 점수를 평가해줘(UI 연출 포함). 평가를 기초로 개선 방향을 잡고 진행. 개선 이후 다시 평가를 시작, 총점 9점 이상이 될 때까지 반복" |
@@ -42,3 +42,15 @@ PC 쪽은 측정·문제 목록·제안 점수를 내고, 확정 점수는 프�
 | 1 | 카드를 통째로 줄여 그리는 화면도 글자가 36 px 단계 아래로 안 내려가게: 상점 본문(`UiKit.parent_k`), 팝업 카드(`UiKit.lift_small`), `bm_popup._text_label`·제목 | `ui_kit.gd`, `shop_page.gd._rebuild()`, `bm_popup.gd` |
 | 1 | 해금 창: 부제·냥이가 제목과 겹치던 것 — 창 높이 620 → 700, 부제 y 40 → 56, 냥이 가운데 200 → 235(`UNLOCK_CY`), 합류 냥이 190 → 172 | `title.gd._build_unlock_pop()`·`_draw_unlock()` |
 | 1 | 출석 창 `VIP 보기` 버튼 폭 196 → 236 | `attend_popup.gd` `VIP_BTN_W` |
+| 2 | 닫힘 연출 0.12 s (`bm_popup` 팝업), 로비 팝업 맞춤 배율과 연출이 함께 돌게 · 맞춤 뒤 작은 글자 다시 올림 | `bm_popup.gd`·`ui_motion.gd`(`set_base`)·`title_mobile.gd._fit_pop_cards()` |
+| 2 | 팝업 제목 한 크기: 화면 56 px(`UiKit.POPUP_TITLE_PX`), 제목 칸 폭 0.36 → 0.62(✕ 와 겹치지 않는 가운데) | `ui_kit.gd` `popup_title_size()`, `bm_popup._set_title()`, `title.gd._make_overlay()`, `matching_overlay.gd`(86 → 56) |
+| 2 | 위 바 재화(14번): 금액이 길어도 아랫줄로 내려가지 않고 숫자 글자를 28 → 25(화면 36 px)까지 줄여 한 줄에 둔다 | `user_hud.gd` `NUM_PX`·`NUM_PX_MIN` |
+| 2 | 업적 받기 연출·뽑기 연출 판을 딤으로 표시(뒤 화면이 감사·측정에 잡히던 것 — 감사 18건 → 0) | `achievements_panel.gd`·`gacha_show.gd` `ui_dim` meta |
+| 2 | 장비 확률(22번): 제목과 같은 '장비 뽑기' 줄을 빼고 안내 칸 96 → 180(잘리던 것) | `gacha_odds.gd._open_gears()` `GEAR_GRID_TOP`·`GEAR_NOTE_H` |
+| 2 | 칸이 좁아 36 px 아래로 줄던 글자: 출석 `VIP 보기` 236 → 264, 프로필 `이름 바꾸기` 250 → 290·서버 안내 칸 120 → 170, 대표 캐릭터 확인 안내 두 줄(창 603 → 660), 서바이벌 보상 맨 위 줄 두 줄·같은 말 반복 줄(`BATTLE_RW_CARD_NOTE`) 뺌·아래 안내 칸 +30, 상점 스타터 팩 150 → 190·환불 안내 132 → 236 | 각 파일 |
+
+### 1차 2묶음 뒤 측정 (맞춘 화면 25개)
+
+간격 감사 0건 · 36 px 미만 글자 0곳(그려 쓰는 글자 제외).
+시험: test_flow PASS · test_touch ALL PASSED · test_sky_motion ALL PASSED · test_mobile_layout 실패 61 → 62(늘어난 1건은 실행마다 바뀌는 로비 넘기기 판정 — 1묶음 전에도 같은 줄이 4~8개 오간다).
+

@@ -140,6 +140,15 @@ static func fs(size: int) -> int:
 	return int(round(tier_px(px * vk) / vk))
 
 
+## 팝업 제목 글자 크기 — 세로 화면은 화면에서 늘 POPUP_TITLE_PX(56, 5단계 '제목') 가 되게 카드 배율 k 로 나눈 값
+## (2026-12-25 UI/UX: 팝업마다 35~86 px 로 제각각이었다). 가로(PC)는 design 그대로 fs().
+const POPUP_TITLE_PX := 56
+static func popup_title_size(design: int, card_k: float) -> int:
+	if not _tiers_active() or card_k <= 0.0:
+		return fs(design)
+	return int(round(POPUP_TITLE_PX / (card_k * view_k)))
+
+
 ## 팝업이 열릴 때 부른다 — 카드를 통째로 줄여 그려서 화면에서 36 px(5단계 최소) 아래가 된 Label·Button 글자를
 ## 36 px 로 올린다 (2026-12-25 UI/UX 점검: 팝업 카드 배율 0.85~0.95 가 단계 글자를 30~34 px 로 깎았다).
 ## 칸이 좁으면 TextFit 이 다시 줄인다(하한 0.85) — 그런 칸은 화면마다 넓힌다. meta `tier_free` 는 건너뛴다.

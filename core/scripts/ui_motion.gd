@@ -35,13 +35,16 @@ static func pop_in(root: CanvasItem, card: Control, dim: CanvasItem = null) -> v
 	_kill(root)
 	if card.pivot_offset == Vector2.ZERO and base == Vector2.ONE:  # 배율이 1 일 때만 — 아니면 축을 옮기는 순간 자리가 뛴다
 		card.pivot_offset = card.size / 2.0
+	card.set_meta("ui_motion_k", POP_FROM)
 	card.scale = base * POP_FROM
 	card.modulate.a = 0.0
 	root.modulate.a = 1.0
 	if dim != null:
 		dim.modulate.a = 0.0
 	var tw := root.create_tween().set_parallel(true)
-	tw.tween_property(card, "scale", base, POP_IN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# 배율은 '제 크기 × k' 로 민다 — 배치 코드(로비 위 바 아래 맞춤 등)가 연출 중에 제 크기를 바꿔도(set_base) 따라간다
+	tw.tween_method(func(k: float) -> void: _apply(card, k), POP_FROM, 1.0, POP_IN) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(card, "modulate:a", 1.0, POP_IN * 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if dim != null:
 		tw.tween_property(dim, "modulate:a", 1.0, DIM_IN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -53,13 +56,16 @@ static func pop_out(root: CanvasItem, card: Control, done: Callable) -> void:
 	if root == null or card == null or not root.is_inside_tree() or not root.visible or _skip():
 		done.call()
 		return
-	var base: Vector2 = card.get_meta("ui_motion_base", card.scale)
+	if not _busy(root):
+		card.set_meta("ui_motion_base", card.scale)
 	_kill(root)
+	card.set_meta("ui_motion_k", 1.0)
 	var tw := root.create_tween().set_parallel(true)
-	tw.tween_property(card, "scale", base * POP_TO_OUT, POP_OUT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_method(func(k: float) -> void: _apply(card, k), 1.0, POP_TO_OUT, POP_OUT) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tw.tween_property(root, "modulate:a", 0.0, POP_OUT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(func() -> void:
-		card.scale = base
+		_apply(card, 1.0)
 		card.modulate.a = 1.0
 		root.modulate.a = 1.0
 		done.call())
@@ -74,12 +80,32 @@ static func auto_pop(root: CanvasItem, card: Control, dim: CanvasItem = null) ->
 			pop_in(root, card, dim)
 		else:
 			if _busy(root):
-				card.scale = card.get_meta("ui_motion_base", card.scale)
+				_apply(card, 1.0)
 			_kill(root)
 			card.modulate.a = 1.0
 			root.modulate.a = 1.0
 			if dim != null:
 				dim.modulate.a = 1.0)
+
+
+## 배치 코드가 카드의 제 크기(배율)를 정할 때 쓴다 — 연출 중이면 연출 배율 k 를 곱해 둔다.
+static func set_base(card: Control, base: Vector2) -> void:
+	card.set_meta("ui_motion_base", base)
+	card.scale = base * float(card.get_meta("ui_motion_k", 1.0))
+
+
+## 연출이 돌지 않을 때의 제 크기 (연출 중이면 기억해 둔 값).
+static func base_of(card: Control) -> Vector2:
+	if float(card.get_meta("ui_motion_k", 1.0)) != 1.0:
+		return card.get_meta("ui_motion_base", card.scale)
+	return card.scale
+
+
+static func _apply(card: Control, k: float) -> void:
+	if not is_instance_valid(card):
+		return
+	card.set_meta("ui_motion_k", k)
+	card.scale = card.get_meta("ui_motion_base", card.scale) * k
 
 
 static func _busy(root: CanvasItem) -> bool:

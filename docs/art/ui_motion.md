@@ -1,6 +1,6 @@
 # UI 연출 공용 규칙
 
-| 최종 수정일 | 2026-12-25 UI/UX 점검 1차 (원더 "UI/UX 개선 작업을 시작해줘", 점검 기록 [ui_uxscore_20261225.md](ui_uxscore_20261225.md)) |
+| 최종 수정일 | 2026-12-25 UI/UX 점검 1차 2묶음 (bm_popup 닫힘 연출 · 로비 팝업 맞춤 배율과 함께 돌기) · 2026-12-25 UI/UX 점검 1차 (원더 "UI/UX 개선 작업을 시작해줘", 점검 기록 [ui_uxscore_20261225.md](ui_uxscore_20261225.md)) |
 |---|---|
 | 게임 버전 | 1.0.4 |
 | 코드 | `core/scripts/ui_motion.gd` (class_name 없음 — preload `UiMotion`) |
@@ -13,13 +13,14 @@
 |---|---|---|---|---|
 | `POP_IN` | 0.20 s | `TRANS_BACK` · `EASE_OUT` | 팝업 카드가 0.90배에서 1배로 커지며(끝에 살짝 튕김) 0.12초 동안 불투명해진다 | `title.gd._make_overlay()`로 지은 팝업 전부(`UiMotion.auto_pop` — `visible`이 켜질 때 저절로), `bm_popup.gd._show()`를 쓰는 팝업 전부 |
 | `DIM_IN` | 0.14 s | `TRANS_SINE` · `EASE_OUT` | 팝업 뒤 딤이 투명에서 불투명으로 | 같은 곳 |
-| `POP_OUT` | 0.12 s | `TRANS_SINE` · `EASE_IN` | 닫기: 카드가 0.94배로 줄며 딤과 함께 사라진다 | `UiMotion.pop_out()` (닫기 연출이 필요한 곳에서 부른다. 지금 팝업 닫기는 바로 사라진다 — 2절) |
+| `POP_OUT` | 0.12 s | `TRANS_SINE` · `EASE_IN` | 닫기: 카드가 0.94배로 줄며 딤과 함께 사라진다 | `bm_popup.gd` 팝업 전부(`close()` — 상점 충전·쿠폰·확률·순위·보상 정보·출석·우편·모드 설명·프로필·업데이트). `_make_overlay()` 팝업은 아직 바로 사라진다(2절) |
 
 ## 2. 규칙
 
 - **입력을 막지 않는다.** 연출이 도는 동안에도 카드 버튼은 첫 프레임부터 눌린다. 닫기를 눌러 연출 중에 닫아도 된다(연출은 그 자리에서 멈추고 배율·투명도가 원래대로 돌아간다).
-- 지금 팝업을 닫을 때는 연출 없이 바로 사라진다. 여는 곳·닫는 곳이 수십 군데라 `visible = false`를 기다리는 코드(다음 팝업 열기, 시험)가 많기 때문이다. 닫기 연출은 `pop_out(root, card, done)`으로 한 곳씩 옮긴다.
-- 카드 배율: 세로 팝업은 화면에 맞춰 통째로 키운 배율이 있다. 연출은 그 배율을 '제 크기'로 삼아 거기까지 키운다(`ui_motion_base` meta).
+- `_make_overlay()` 팝업은 닫을 때 연출 없이 바로 사라진다. 여는 곳·닫는 곳이 수십 군데라 `visible = false`를 기다리는 코드(다음 팝업 열기, 시험)가 많기 때문이다. 닫기 연출은 `pop_out(root, card, done)`으로 한 곳씩 옮긴다.
+- 카드 배율: 세로 팝업은 화면에 맞춰 통째로 키운 배율이 있다. 연출은 그 배율을 '제 크기'로 삼아 `제 크기 × k`(k 0.90 → 1)로 민다(`ui_motion_base`·`ui_motion_k` meta).
+- 로비는 팝업이 뜬 뒤 매 프레임 카드를 위 바 아래로 맞춘다(`title_mobile.gd._fit_pop_cards()`). 제 크기는 `UiMotion.set_base(card, s)`로 바꾸고(연출 중이면 k 를 곱해 둔다), 제 크기가 바뀌면 `UiKit.lift_small(card)`를 다시 부른다 — 예전에는 맞춤이 연출 배율을 덮어 연출이 안 보였고, 맞춤으로 더 줄어든 글자는 36 px 아래로 남았다.
 - **캡처·시험은 연출 없이 끝 상태로 찍는다.** `res://tests/` 씬을 직접 띄운 실행(`platform/dev_run.gd`)은 연출을 건너뛴다. 연출 띠를 찍을 때만 `-- --motion`을 붙인다. 코드에서 끄려면 `UiMotion.instant = true`.
 - 팝업이 열릴 때 `UiKit.lift_small(card)`가 카드 배율 때문에 화면에서 36 px 아래로 깎인 Label·Button 글자를 36 px로 올린다([ui_spacing.md](ui_spacing.md) 글자 단계).
 

@@ -146,6 +146,7 @@ func _ready() -> void:
 	_fx.visible = false
 	_fx.size = Vector2(_vw, _vh)
 	_fx.mouse_filter = Control.MOUSE_FILTER_STOP  # 연출 중에는 아래 버튼이 눌리지 않는다
+	_fx.set_meta("ui_dim", true)  # 연출 뒤는 딤(_draw_fx 의 draw_rect) — 간격 감사·측정이 뒤 화면을 보지 않게 (2026-12-25)
 	_fx.draw.connect(_draw_fx)
 	_fx.gui_input.connect(func(ev: InputEvent) -> void:
 		var down: bool = (ev is InputEventMouseButton and ev.pressed) \

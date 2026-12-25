@@ -292,8 +292,9 @@ func _rebuild_body() -> void:
 				y = _build_pack_row(y, w, row, 390.0)  # 큰 카드 = 상품 그림 (charge_popup._draw_pack_big)
 		if Bm.on_sale(Bm.STARTER):
 			y = _section(y + 6.0, "SHOP_SEC_PICK")
-			_build_offer(Rect2(0.0, y, w, 150.0), Bm.STARTER)
-			y += 150.0 + GAP
+			# 2026-12-25 UI/UX: 150 → 190 — 내용 두 줄이 36 px 에서 들어가게 (칸에 맞춰 27 px 로 줄었다)
+			_build_offer(Rect2(0.0, y, w, 190.0), Bm.STARTER)
+			y += 190.0 + GAP
 	else:
 		_sec_y[1] = y
 		y = _build_soon(_section(y, "SHOP_SEC_CANS"))
@@ -302,8 +303,9 @@ func _rebuild_body() -> void:
 	y = _section(_gold_y, "SHOP_SEC_GOLD")
 	y = _build_gold(y)
 	if Bm.iap_on():
-		_text_label(Rect2(0.0, y, w, 132.0), tr("BM_REFUND"), 17, UiKit.MUTED)  # 36px 세 줄 (2026-12-19 글자 단계)
-		y += 146.0
+		# 36 px 다섯 줄 (2026-12-19 글자 단계 · 2026-12-25 132 → 236, 세 줄 칸에 맞춰 28 px 로 줄었다)
+		_text_label(Rect2(0.0, y, w, 236.0), tr("BM_REFUND"), 17, UiKit.MUTED)
+		y += 250.0
 	_hold.custom_minimum_size = Vector2(0.0, y * _k)
 
 

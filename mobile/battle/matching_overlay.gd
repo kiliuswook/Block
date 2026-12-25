@@ -278,7 +278,8 @@ func _draw() -> void:
 		title = ln[0]
 		sub = ln[1]
 		title_col = ln[2]
-	UiKit.center_text(self, title, 110.0, CARD_W - 80.0, 60, title_col, 40.0, true)
+	# 팝업 제목 한 크기 56 px (2026-12-25 UI/UX — 86 px 였다)
+	UiKit.center_text(self, title, 110.0, CARD_W - 80.0, UiKit.tier(UiKit.POPUP_TITLE_PX), title_col, 40.0, true)
 	var sub_col := UiKit.MUTED
 	if mm.fell_back:
 		# 서버에 못 붙어 AI 와 시작한다 (2026-12-11, coop.md 6.5절) — 같은 줄·같은 크기
