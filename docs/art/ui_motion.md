@@ -1,6 +1,6 @@
 # UI 연출 공용 규칙
 
-| 최종 수정일 | 2026-12-25 UI/UX 점검 1차 5묶음 (로비 알림 글 `TOAST_IN` · 연출 띠 도구) · 2026-12-25 UI/UX 점검 1차 2묶음 (bm_popup 닫힘 연출 · 로비 팝업 맞춤 배율과 함께 돌기) · 2026-12-25 UI/UX 점검 1차 (원더 "UI/UX 개선 작업을 시작해줘", 점검 기록 [ui_uxscore_20261225.md](ui_uxscore_20261225.md)) |
+| 최종 수정일 | 2026-12-25 UI/UX 점검 1차 6묶음 (버튼 누름 `PRESS`) · 1차 5묶음 (로비 알림 글 `TOAST_IN` · 연출 띠 도구) · 2026-12-25 UI/UX 점검 1차 2묶음 (bm_popup 닫힘 연출 · 로비 팝업 맞춤 배율과 함께 돌기) · 2026-12-25 UI/UX 점검 1차 (원더 "UI/UX 개선 작업을 시작해줘", 점검 기록 [ui_uxscore_20261225.md](ui_uxscore_20261225.md)) |
 |---|---|
 | 게임 버전 | 1.0.4 |
 | 코드 | `core/scripts/ui_motion.gd` (class_name 없음 — preload `UiMotion`) |
@@ -15,6 +15,7 @@
 | `DIM_IN` | 0.14 s | `TRANS_SINE` · `EASE_OUT` | 팝업 뒤 딤이 투명에서 불투명으로 | 같은 곳 |
 | `POP_OUT` | 0.12 s | `TRANS_SINE` · `EASE_IN` | 닫기: 카드가 0.94배로 줄며 딤과 함께 사라진다 | `bm_popup.gd` 팝업 전부(`close()` — 상점 충전·쿠폰·확률·순위·보상 정보·출석·우편·모드 설명·프로필·업데이트). `_make_overlay()` 팝업은 아직 바로 사라진다(2절) |
 
+| `PRESS` | 눌림 0.06 s · 돌아옴 0.16 s | `TRANS_SINE` · `EASE_OUT` / `TRANS_BACK` · `EASE_OUT` | 버튼을 누르면 0.95배로 눌렸다가 떼면 살짝 튕기며 1배로. 누르는 칸은 그대로. 배율을 따로 쓰는 버튼·딤처럼 큰 투명 버튼·`flat`·`no_squish` meta 는 뺀다 | 세로 로비에 생기는 버튼 전부(`title_mobile.gd` 가 `node_added` 로 `UiMotion.press_squish()` 를 붙인다). 인게임·PC 는 그대로 |
 | `TOAST_IN` | 0.18 s (투명도 0.12 s) | `TRANS_BACK` · `EASE_OUT` | 로비 알림 글이 24 px 아래에서 떠오르며 나타난다. 1.6초 뒤 0.5초에 걸쳐 사라지는 것은 예전 그대로 | `title_mobile.gd._show_toast()` (세로 로비만 — PC 는 그대로) |
 
 ## 2. 규칙
@@ -26,7 +27,7 @@
 - **캡처·시험은 연출 없이 끝 상태로 찍는다.** `res://tests/` 씬을 직접 띄운 실행(`platform/dev_run.gd`)은 연출을 건너뛴다. 연출 띠를 찍을 때만 `-- --motion`을 붙인다. 코드에서 끄려면 `UiMotion.instant = true`.
 - 팝업이 열릴 때 `UiKit.lift_small(card)`가 카드 배율 때문에 화면에서 36 px 아래로 깎인 Label·Button 글자를 36 px로 올린다([ui_spacing.md](ui_spacing.md) 글자 단계).
 
-- **연출 띠**: `godot --path . res://tests/motion_strip.tscn -- --mobile --motion --sizes=1080x1920 --out=res://.tmp_shots/motion` → `strip_<이름>.png`(8칸, 칸 하나 = 화면 1/4)·`strips.txt`(칸마다 연출 시작 뒤 ms). 화면을 읽는 데 한 프레임보다 오래 걸려서 찍는 동안 `Engine.time_scale` 을 0.1 로 늦추고, 같은 장면을 한 번 데워 둔 뒤 찍는다(첫 장면은 셰이더·글꼴 준비로 프레임이 길어 연출이 한 칸에 끝난다). 장면: 우편함 열기·닫기, 닉네임 창 열기, 탭 넘김, 알림 글.
+- **연출 띠**: `godot --path . res://tests/motion_strip.tscn -- --mobile --motion --sizes=1080x1920 --out=res://.tmp_shots/motion` → `strip_<이름>.png`(8칸, 칸 하나 = 화면 1/4)·`strips.txt`(칸마다 연출 시작 뒤 ms). 화면을 읽는 데 한 프레임보다 오래 걸려서 찍는 동안 `Engine.time_scale` 을 0.1 로 늦추고, 같은 장면을 한 번 데워 둔 뒤 찍는다(첫 장면은 셰이더·글꼴 준비로 프레임이 길어 연출이 한 칸에 끝난다). 장면: 우편함 열기·닫기, 닉네임 창 열기, 탭 넘김, 버튼 누름, 알림 글.
 
 ## 3. 이미 있던 연출 (그대로 둔다)
 

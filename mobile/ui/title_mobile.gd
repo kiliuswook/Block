@@ -108,6 +108,18 @@ var _core_drop := false  # 모드 선택 페이지는 예전 헤더 자리를 �
 var _tab_at := -1.0
 
 
+func _enter_tree() -> void:
+	super()
+	# 버튼 누름 몸짓 (2026-12-25 UI/UX, docs/art/ui_motion.md PRESS) — 로비에 생기는 버튼마다 붙인다
+	if not get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.connect(_on_node_added)
+
+
+func _on_node_added(n: Node) -> void:
+	if n is Button and is_ancestor_of(n):
+		UiMotion.press_squish(n as Button)
+
+
 func _ready() -> void:
 	# F6로 이 씬을 직접 실행해도 세로 창이 되도록 (boot을 거치면 이미 세로 상태)
 	if not OS.has_feature("mobile") \
@@ -166,6 +178,8 @@ func _open_account_return() -> void:
 
 
 func _exit_tree() -> void:
+	if get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.disconnect(_on_node_added)
 	ScreenFit.ui_left = 0.0  # 인게임·다른 화면은 레일 없이 화면 전체
 	if _lobby:
 		get_tree().set_quit_on_go_back(true)

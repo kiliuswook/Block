@@ -14,7 +14,11 @@ const DIM_IN := 0.14
 const POP_OUT := 0.12
 const POP_FROM := 0.90
 const POP_TO_OUT := 0.94
+const PRESS_K := 0.95
+const PRESS_DOWN := 0.06
+const PRESS_UP := 0.16
 ## 켜면 연출 없이 바로 끝 상태. tests/ 씬 실행(DevRun)은 늘 켜진 셈이다 — 캡처 프레임이 연출 중간이 되지 않게.
+## | PRESS       | 0.06 s 눌림 · 0.16 s 돌아옴 | SINE · BACK | 버튼이 0.95 배로 눌렸다 튕겨 돌아온다 |
 ## 연출 띠를 찍을 때만 `-- --motion` 을 붙인다.
 static var instant := false
 const DevRun := preload("res://platform/dev_run.gd")
@@ -121,3 +125,34 @@ static func _kill(root: CanvasItem) -> void:
 		if old != null and old.is_valid():
 			old.kill()
 		root.remove_meta("ui_motion_tw")
+
+
+## 버튼 누름 몸짓: 누르면 PRESS_K 배로 눌리고 떼면 튕기며 돌아온다. 그림 버튼(위에 Control 을 얹은 것)도 함께 움직인다.
+## 배율을 따로 쓰는 버튼(scale ≠ 1)·`no_squish` meta 는 건드리지 않는다. 판정 칸은 그대로라 손가락이 빠져나가지 않는다.
+static func press_squish(b: Button) -> void:
+	if b.has_meta("press_squish") or b.has_meta("no_squish"):
+		return
+	b.set_meta("press_squish", true)
+	b.button_down.connect(func() -> void: _squish(b, true))
+	b.button_up.connect(func() -> void: _squish(b, false))
+
+
+static func _squish(b: Button, down: bool) -> void:
+	if not is_instance_valid(b) or not b.is_inside_tree() or _skip():
+		return
+	if down and b.scale != Vector2.ONE and not b.has_meta("squish_tw"):
+		return  # 배치 코드가 배율을 쓰는 버튼
+	if b.size.x * b.size.y > 300000.0 or b.flat:
+		return  # 딤·카드 전체를 덮는 투명 버튼
+	if b.has_meta("squish_tw"):
+		var old: Tween = b.get_meta("squish_tw")
+		if old != null and old.is_valid():
+			old.kill()
+	b.pivot_offset = b.size / 2.0
+	var tw := b.create_tween()
+	if down:
+		tw.tween_property(b, "scale", Vector2.ONE * PRESS_K, PRESS_DOWN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	else:
+		tw.tween_property(b, "scale", Vector2.ONE, PRESS_UP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_callback(func() -> void: b.remove_meta("squish_tw"))
+	b.set_meta("squish_tw", tw)

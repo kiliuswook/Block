@@ -25,11 +25,35 @@ func _run_all() -> void:
 			func(i: Node) -> void: i._open_nick_pop())
 	await _strip("tab_switch", func(i: Node) -> void: _lobby(i),
 			func(i: Node) -> void: i._lobby_goto(i.TAB_SHOP, true))
+	await _strip("press", func(i: Node) -> void: _lobby(i),
+			func(i: Node) -> void:
+				var b := _big_button(i)
+				if b != null:
+					if OS.get_cmdline_user_args().has("--dbg"):
+						print("DBG press ", b.text, " ", b.get_global_rect(), " meta=", b.has_meta("press_squish"), " sc=", b.scale)
+					b.button_down.emit()
+					get_tree().create_timer(0.07).timeout.connect(func() -> void:
+						if OS.get_cmdline_user_args().has("--dbg"):
+							print("DBG up sc=", b.scale, " tw=", b.has_meta("squish_tw"), " conns=", b.button_down.get_connections().size(), " ts=", Engine.time_scale)
+						b.button_up.emit()), 0.03)
 	await _strip("toast", func(i: Node) -> void: _lobby(i),
 			func(i: Node) -> void: i._show_toast(tr("RANK_REPLAY_FAIL"), Color(1.0, 0.55, 0.5)), 0.03)
 	var f := FileAccess.open("%s/strips.txt" % _out, FileAccess.WRITE)
 	f.store_string("\n".join(_strip_log) + "\n")
 	f.close()
+
+
+## 화면에 보이는 가장 큰 글자 버튼 (누름 몸짓 띠용) — 누르지는 않는다(신호만).
+func _big_button(i: Node) -> Button:
+	var best: Button = null
+	var st: Array[Node] = [i]
+	while not st.is_empty():
+		var n: Node = st.pop_back()
+		st.append_array(n.get_children())
+		if n is Button and (n as Button).is_visible_in_tree() and (n as Button).text != "" \
+				and (best == null or (n as Button).size.x > best.size.x) and (n as Button).size.y < 300.0:
+			best = n
+	return best
 
 
 func _lobby(i: Node) -> void:
