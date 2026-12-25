@@ -187,7 +187,7 @@ func _ready() -> void:
 	layer = LAYER
 	_card = Control.new()
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE  # 클릭은 아래 화면으로 통과
-	_card.draw.connect(_draw_card)
+	_card.draw.connect(func() -> void: _in_tiers(_draw_card))
 	add_child(_card)
 	_gear = Button.new()
 	_gear.size = Vector2(38.0, 38.0)
@@ -220,7 +220,7 @@ func _ready() -> void:
 	_card.add_child(_card_hit)
 	_wallet = Control.new()
 	_wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_wallet.draw.connect(_draw_wallet)
+	_wallet.draw.connect(func() -> void: _in_tiers(_draw_wallet))
 	add_child(_wallet)
 	_plus_gold = _make_plus("gold")
 	_plus_can = _make_plus("cans")
@@ -313,11 +313,13 @@ func _layout() -> void:
 	if header == "page":
 		right -= BACK_W + HEADER_GAP
 	_wallet.position = Vector2(right - pw, top + (CARD.y - PILL_H) / 2.0)
-	_compact = port and compact_card and _placed == Vector2.INF and not align_right
+	# 인게임 결과 위 HUD(_placed)도 로비와 같은 큰 얼굴 카드 (12-25 UI/UX 4차 59: 390 폭 카드의 `Lv.1`·`/ 120 XP` 가
+	# 화면 24 px 였고, 글자를 36 px 단계로 올리면 카드에 안 들어갔다) — main.gd 가 세로 결과 화면에서 compact_card 를 켠다.
+	_compact = port and compact_card and not align_right
 	if _compact:
 		w = CARD.y
 		_card.size = Vector2(w, CARD.y)
-		_card.position.x = MARGIN.x
+		_card.position.x = MARGIN.x if _placed == Vector2.INF else _placed.x
 		_card_hit.size = _card.size
 	_gear.visible = not _compact
 	_stacked = port and stack_wallet and header == "menu" and _placed == Vector2.INF and not align_right
@@ -886,3 +888,11 @@ func _draw_pill(ci: CanvasItem, r: Rect2, icon: String, num: String) -> void:
 ## 1234567 → "1,234,567" (예전 호출부 호환).
 static func _commas(n: int) -> String:
 	return UiKit.commas(n)
+
+
+## 글자 5단계(36 px~)를 켠 채로 그린다 — 인게임 결과 화면에 뜬 HUD 가 로비와 같은 글자 크기가 되게
+## (12-25 UI/UX 4차 59: 판 위에서는 단계가 꺼져 있어 `Lv.1`·`/ 120 XP` 가 화면 24 px 였다). 로비는 이미 켜져 있어 같다.
+func _in_tiers(f: Callable) -> void:
+	UiKit.tier_scope(true)
+	f.call()
+	UiKit.tier_scope(false)

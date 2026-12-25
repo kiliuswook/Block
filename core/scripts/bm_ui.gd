@@ -26,7 +26,11 @@ static func ad_button(font_size := 26) -> Button:
 	var face := Control.new()
 	face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.draw.connect(func() -> void: _draw_ad_button(face, b))
+	face.draw.connect(func() -> void:
+		# 인게임 위 팝업(레벨업 창 `보상 2배`)에서도 글자 5단계 — 판 위에서는 단계가 꺼져 화면 34 px 였다 (12-25 UI/UX 4차 59)
+		UiKit.tier_scope(true)
+		_draw_ad_button(face, b)
+		UiKit.tier_scope(false))
 	b.add_child(face)
 	b.set_meta("face", face)
 	set_ad_button(b, "", "", "", WAIT)

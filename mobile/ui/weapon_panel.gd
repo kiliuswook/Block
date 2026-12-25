@@ -587,7 +587,7 @@ func refresh() -> void:
 	_equip_btn.visible = lv > 0
 	_equip_btn.disabled = equipped
 	_equip_btn.text = tr("WPN_EQUIPPED") if equipped else tr("WPN_EQUIP")
-	UiKit.btn_yellow(_equip_btn, 30)
+	UiKit.btn_primary(_equip_btn, 30)  # 버튼 색 규칙 (12-25 UI/UX 4차 64): 장착 = 초록
 	var ready := GameState.can_upgrade_weapon(_view)
 	_upg_btn.visible = lv > 0
 	# 버튼 줄이 없는(아직 없는) 장비는 카드를 사용 방법 칸 끝까지만 — 아래가 비던 것 (2026-12-25 UI/UX 23번)
@@ -596,7 +596,7 @@ func refresh() -> void:
 	_upg_btn.disabled = not GameState.weapon_cards_ready(_view)  # 골드만 모자라면 눌려서 `골드 부족` 알림
 	_upg_btn.text = ""  # 글자·골드 값은 draw_upgrade_btn 이 그린다
 	if ready:
-		UiKit.btn_primary(_upg_btn, 32)
+		UiKit.btn_yellow(_upg_btn, 32)  # 버튼 색 규칙 (12-25 UI/UX 4차 64): 골드를 쓰는 업그레이드 = 노랑
 	else:
 		UiKit.btn_normal(_upg_btn, 30)
 	_sort_tiles()
@@ -756,7 +756,7 @@ func _draw_stage_btn(ci: Control, lvl: int) -> void:
 	var a := minf(f.size.x - 24.0, f.size.y - fs - 30.0)
 	_gear_art(ci, _view, lvl, Rect2(f.get_center().x - a / 2.0, f.position.y + 8.0, a, a), done)
 	UiKit.text(ci, tr("CHAR_REWARD_STEP").format({"n": lvl}), Vector2(f.get_center().x, f.end.y - 8.0), fs,
-			Color("2e1d00") if done else Color("6a6a6a"), true, 1, f.size.x - 16.0)
+			Color("2e1d00") if done else Color("4f4f4f"), true, 1, f.size.x - 16.0)
 	if not done:
 		UiKit.lock_icon(ci, Vector2(f.end.x - 20.0, f.position.y + 20.0), 18.0)
 	if on:
@@ -811,7 +811,7 @@ func _draw_rep(ci: Button) -> void:
 	var right := f.end.x - btn_w - 16.0
 	var tw := right - x
 	var y := f.position.y + 28.0
-	UiKit.text(ci, tr("WPN_REP"), Vector2(x, y), 24, Color("8a6a12"), true, 0, tw)
+	UiKit.text(ci, tr("WPN_REP"), Vector2(x, y), 24, Color("6b5208"), true, 0, tw)
 	y += 52.0
 	var sr := 13.0
 	var stars_w := Weapons.LV_MAX * (sr * 2.0 + 8.0)
@@ -865,7 +865,7 @@ func _draw_sec_head(ci: Control, locked: bool) -> void:
 	var total := Weapons.IDS.size()
 	var y := ci.size.y - 24.0
 	var title := tr("WPN_SEC_LOCKED") if locked else tr("WPN_SEC_OWNED")
-	var w := UiKit.text(ci, title, Vector2(PAD * 0.5 + 4.0, y), 32, Color("6b7480") if locked else UiKit.BROWN, true)
+	var w := UiKit.text(ci, title, Vector2(PAD * 0.5 + 4.0, y), 32, Color("4f5763") if locked else UiKit.BROWN, true)
 	var pill := str(total - owned) if locked else "%d / %d" % [owned, total]
 	UiKit.pill(ci, pill, Vector2(PAD * 0.5 + w + 18.0, y - 31.0), 40.0, 23, UiKit.WHITE,
 			Color("9aa3ad") if locked else Color("2f86bd"), true, 16.0)
@@ -901,7 +901,7 @@ func _draw_tile(ci: Control, id: String) -> void:
 	elif not have:
 		UiKit.lock_icon(ci, corner, 18.0, Color("8b95a1"))
 	UiKit.text(ci, tr(str(Weapons.NAME_KEY[id])), Vector2(f.get_center().x, ny), 23,
-			UiKit.TEXT if have else Color("565d70"), true, 1, f.size.x - 16.0)  # 잠긴 이름 565d70 — 회색 칸 위 대비 4.5:1 (2026-12-25 2차, 예전 8c93a8)
+			UiKit.TEXT if have else Color("474d5e"), true, 1, f.size.x - 16.0)  # 잠긴 이름 565d70 — 회색 칸 위 대비 4.5:1 (2026-12-25 2차, 예전 8c93a8)
 	var sr := 10.0
 	var step := sr * 2.0 + 5.0
 	var sx := f.get_center().x - step * (Weapons.LV_MAX - 1) / 2.0

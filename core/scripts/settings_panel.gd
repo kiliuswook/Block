@@ -1016,24 +1016,28 @@ func _build_pause_card() -> void:
 	_p_exit = Button.new()
 	_p_exit.text = tr("SET_EXIT_LOBBY" if vh > vw else "SET_EXIT_SAVE")  # 모바일: 로비로 나가기
 	_p_exit.size = Vector2(inner, 110.0)
-	UiKit.btn_card(_p_exit, UiKit.GRAY_DEEP, 34)
+	UiKit.btn_card(_p_exit, UiKit.GRAY_DEEP, P_BTN_FS)
 	_p_exit.pressed.connect(func() -> void:
 		Sfx.play("click")
 		suspend_requested.emit())
 	_pause_card.add_child(_p_exit)
 	_p_give_up = Button.new()
 	_p_give_up.text = tr("SET_GIVE_UP")
-	UiKit.btn_card(_p_give_up, UiKit.GRAY_DEEP, 38)
+	UiKit.btn_card(_p_give_up, UiKit.GRAY_DEEP, P_BTN_FS)
 	_p_give_up.pressed.connect(_ask_give_up)
 	_pause_card.add_child(_p_give_up)
 	_p_continue = Button.new()
 	_p_continue.text = tr("SET_CONTINUE")
-	UiKit.btn_primary(_p_continue, 42)
+	UiKit.btn_primary(_p_continue, P_BTN_FS)
 	_p_continue.pressed.connect(func() -> void:
 		Sfx.play("click")
 		close())
 	_pause_card.add_child(_p_continue)
 	_place_pause_buttons()
+
+
+## 일시정지 카드 아래 버튼 셋의 글자 — 한 크기 (12-25 UI/UX 4차 63: 34·38·42 로 화면 41~50 px 였다 → 화면 42 px)
+const P_BTN_FS := 35
 
 
 ## 일시정지 카드 아래 버튼 자리 — 저장하고 나가기(있을 때) 한 줄 → [포기하기 | 계속하기] 한 줄.

@@ -729,7 +729,7 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 	var who := tr(str(GameState.get_cat(id).name)) if cat else tr(str(Weapons.NAME_KEY[id]))
 	var face := Color("c9b8ff") if cat else Color("9fdcf7")
 	var deep := Color("8b6fe0") if cat else Color("4fa6cf")
-	var ink := UiKit.PURPLE_DEEP if cat else Color("1d6f96")
+	var ink := Color("5a2a9e") if cat else Color("15587a")  # 글자 대비 4.5:1↑ (12-25 UI/UX 4차 62 — 7038c0·1d6f96 은 3.5~4.2)
 	var w := r.size.x
 	var h := r.size.y - 8.0
 	_plate(r, func(ci: Control) -> void:
@@ -753,7 +753,7 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 		# 오른쪽 위 진행 n/3 — 칸 셋 (산 회차 금색 · 이미 모은 카드로 닿은 회차 초록)
 		var label := tr("PKG_PROGRESS").format({"n": reached, "m": Packages.BUY_MAX})
 		var lw := UiKit.text_width(label, 20, true)
-		var pip := 22.0
+		var pip := 26.0
 		var pgap := 8.0
 		var pw := lw + 12.0 + Packages.BUY_MAX * pip + (Packages.BUY_MAX - 1) * pgap
 		var px := w - 22.0 - pw
@@ -761,8 +761,11 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 		px += lw + 12.0
 		for i in Packages.BUY_MAX:
 			var ps := str(steps[i].state)
-			UiKit.round_rect(ci, Rect2(px, 30.0, pip, pip), UiKit.GOLD if ps == "done" \
-					else (UiKit.GREEN_DEEP if ps == "have" else Color(1, 1, 1, 0.75)), 6)
+			# 칸은 정수 px 에 맞추고 잉크 테를 둘러 또렷하게 (12-25 UI/UX 4차 60 — 흰 칸이 판 색에 번져 흐렸다)
+			var pr := Rect2(roundf(px), 28.0, pip, pip)
+			UiKit.round_rect(ci, pr, UiKit.GOLD if ps == "done" \
+					else (UiKit.GREEN_DEEP if ps == "have" else UiKit.WHITE), 7)
+			UiKit.round_rect_outline(ci, pr, Color(0, 0, 0, 0), 7, 3, Color(UiKit.INK, 0.55))
 			px += pip + pgap
 		UiKit.text(ci, tr(str(p.name)), Vector2(x, 78.0), 40, ink, true, 0, w - x - pw - 40.0)
 		UiKit.text(ci, who, Vector2(x, 136.0), 34, UiKit.TEXT, true, 0, room)
@@ -770,6 +773,18 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 		var box := Rect2(16.0, 200.0, w - 32.0, 300.0)
 		UiKit.round_rect(ci, box, Color(1, 1, 1, 0.9), 18)
 		var rh := box.size.y / float(steps.size())
+		# 회차 줄 글자 — 세 줄이 같은 크기 (12-25 UI/UX 4차 60: 줄마다 칸에 따로 맞춰 3차만 작았다).
+		# 먼저 줄마다 문구·칸을 정하고, 가장 빡빡한 줄에 맞춘 크기 하나로 셋 다 그린다.
+		PKG_STEP_COL = clampf(UiKit.text_width(tr("PKG_STEP").format({"n": Packages.BUY_MAX}), 24, true) + 36.0, 96.0, 150.0)
+		var rows_txt: Array = []
+		var cards_fs := 26
+		var bonus_fs := 22
+		for i in steps.size():
+			var rt := _pkg_row_text(kind, steps[i], box)
+			rows_txt.append(rt)
+			if str(rt.state) != "have":
+				cards_fs = mini(cards_fs, UiKit.fit_size(UiKit.font_bold(), str(rt.cards), float(rt.room), 26, 20))
+				bonus_fs = mini(bonus_fs, UiKit.fit_size(UiKit.font_bold(), str(rt.bonus), float(rt.room), 22, 18))
 		for i in steps.size():
 			var st: Dictionary = steps[i]
 			var state := str(st.state)
@@ -784,45 +799,15 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 			var tc := Color(UiKit.TEXT, 0.45) if dim else UiKit.TEXT
 			# 회차
 			UiKit.text(ci, tr("PKG_STEP").format({"n": int(st.n)}), Vector2(box.position.x + 22.0, mid + 9.0), 24,
-					ink if not dim else tc, true, 0, 110.0)
-			# 카드 장수 → 단계
-			var cards := tr("PKG_CARDS_UP").format({"n": int(st.cards), "g": int(st.grade)})
-			if state == "have":  # 뽑기 등으로 이미 그 단계 카드를 모았다 — 살 필요 없음
-				cards = tr("PKG_STEP_OWNED").format({"g": int(st.grade)})
-			# 회차 상품 — 값·덤이 회차마다 다르다 (2026-12-15 계단식)
-			var sp: Dictionary = Bm.PRODUCTS[Packages.sku_of(kind, int(st.n))]
-			var bonus_parts: Array[String] = []  # 덤 — 캔·골드 둘 다 있으면 `캔 5개 덤 · 골드 600 덤` (2026-12-15)
-			if int(sp.cans) > 0:
-				bonus_parts.append(tr("PKG_BONUS_CANS").format({"n": int(sp.cans)}))
-			if int(sp.get("gold", 0)) > 0:
-				bonus_parts.append(tr("PKG_BONUS_GOLD").format({"n": UiKit.commas(int(sp.gold))}))
-			var bonus := " · ".join(bonus_parts)
-			if int(st.get("refund", 0)) > 0:  # 장비: 최대를 넘는 카드는 캔으로 (2026-12-15)
-				bonus += " · " + tr("PKG_REFUND").format({"n": int(st.refund) * GameState.PKG_REFUND_CANS})
+					ink if not dim else tc, true, 0, PKG_STEP_COL - 30.0)
+			var rt: Dictionary = rows_txt[i]
+			var bx := box.position.x + PKG_STEP_COL
 			if state == "have":  # 살 필요 없는 회차 — 값·덤 없이 한 줄 (값 칸까지 쓴다)
-				UiKit.text(ci, cards, Vector2(box.position.x + 140.0, mid + 9.0), 24, tc, true, 0, 420.0)
+				UiKit.text(ci, str(rt.cards), Vector2(bx, mid + 9.0), 24, tc, true, 0, 420.0 + 140.0 - PKG_STEP_COL)
 			else:
-				var vx0 := box.end.x - 22.0 if state in ["now", "next"] else box.position.x + 560.0
-				# 값 칸 130 → 170 (2026-12-25 UI/UX 2차: ₩5,900 이 칸에 맞춰 화면 32 px 로 줄었다)
-				var tw_room := vx0 - 170.0 - 12.0 - (box.position.x + 140.0)  # 값 칸(오른쪽 맞춤 170) 앞까지
-				if state == "done":  # 산 회차는 값을 빼고 `구매 완료` 알약 앞까지 쓴다 (2026-12-25 2차 — 덤 줄이 27 px 로 줄었다)
-					var dt := tr("PKG_STEP_DONE")
-					var dw := UiKit.text_width(dt, UiKit.fit_size(UiKit.font_bold(), dt, 120.0, 19), true) + 24.0
-					tw_room = box.end.x - 16.0 - dw - 16.0 - (box.position.x + 140.0)
-				# 덤 줄은 자르지 않는다 (12-25 3차 40번): 덤 줄에 안 들어가면 넘친 카드 환급을 카드 줄 뒤로 옮긴다
-				# (환급은 카드가 넘쳐 생기는 것이라 카드 줄과 같은 이야기다). 그래도 길면 글자를 줄여 다 보인다.
 				var bc := Color(UiKit.TEXT, 0.35) if dim else UiKit.DESC_INK
-				var bx := box.position.x + 140.0
-				var refund := ""
-				if int(st.get("refund", 0)) > 0:
-					refund = tr("PKG_REFUND").format({"n": int(st.refund) * GameState.PKG_REFUND_CANS})
-				if refund != "" and UiKit.text_width(bonus, 22, true) > tw_room:
-					cards += " · " + refund
-					bonus = " · ".join(bonus_parts)
-				UiKit.text(ci, cards, Vector2(bx, mid - 6.0), UiKit.fit_size(UiKit.font_bold(), cards, tw_room, 26, 20),
-						tc, true, 0, tw_room)
-				UiKit.text(ci, bonus, Vector2(bx, mid + 30.0), UiKit.fit_size(UiKit.font_bold(), bonus, tw_room, 22, 18),
-						bc, true, 0, tw_room)
+				UiKit.text(ci, str(rt.cards), Vector2(bx, mid - 6.0), cards_fs, tc, true, 0, float(rt.room))
+				UiKit.text(ci, str(rt.bonus), Vector2(bx, mid + 30.0), bonus_fs, bc, true, 0, float(rt.room))
 				# 값 — 지금·다음 회차는 상태 알약 없이 오른쪽 끝 (2026-12-19 UI/UX 2차 3단계: 지금 회차는 노란 줄로 보인다)
 				var vx := box.end.x - 22.0 if state in ["now", "next"] else box.position.x + 560.0
 				if state != "done":
@@ -888,3 +873,41 @@ func _on_buy(sku: String) -> void:
 ## (2026-12-10 — 예전엔 0.86배로 12 px 가 되어 간격 검사에 걸렸다).
 func _cell_gap() -> float:
 	return ceilf(maxf(GAP, UiKit.CARD_GAP) / minf(_k, 1.0))
+
+
+## 패키지 회차 줄 왼쪽 칸(`1차`) 폭 — 예전 140 고정 → 그 언어의 `3차` 글자 폭 + 36 (96~150).
+## 12-25 UI/UX 4차 60: 3차 줄 `카드 100장 → 4단계 · 캔 30개 환급` 이 화면 32 px 로 줄던 것을 36 px 에 세우려고
+## 한국어처럼 짧은 회차 글자는 칸을 좁힌다 (`Покупка 3` 처럼 긴 언어는 넓은 칸 그대로).
+var PKG_STEP_COL := 140.0
+
+
+## 패키지 회차 줄 하나의 문구와 칸 — {state, cards, bonus, room}. 그리는 쪽이 세 줄을 같은 크기로 맞추려고 먼저 모은다.
+func _pkg_row_text(kind: String, st: Dictionary, box: Rect2) -> Dictionary:
+	var state := str(st.state)
+	var cards := tr("PKG_CARDS_UP").format({"n": int(st.cards), "g": int(st.grade)})
+	if state == "have":  # 뽑기 등으로 이미 그 단계 카드를 모았다 — 살 필요 없음
+		return {"state": state, "cards": tr("PKG_STEP_OWNED").format({"g": int(st.grade)}), "bonus": "", "room": 0.0}
+	# 회차 상품 — 값·덤이 회차마다 다르다 (2026-12-15 계단식)
+	var sp: Dictionary = Bm.PRODUCTS[Packages.sku_of(kind, int(st.n))]
+	var bonus_parts: Array[String] = []  # 덤 — 캔·골드 둘 다 있으면 `캔 5개 덤 · 골드 600 덤` (2026-12-15)
+	if int(sp.cans) > 0:
+		bonus_parts.append(tr("PKG_BONUS_CANS").format({"n": int(sp.cans)}))
+	if int(sp.get("gold", 0)) > 0:
+		bonus_parts.append(tr("PKG_BONUS_GOLD").format({"n": UiKit.commas(int(sp.gold))}))
+	var bonus := " · ".join(bonus_parts)
+	var vx0 := box.end.x - 22.0 if state in ["now", "next"] else box.position.x + 560.0
+	# 값 칸 130 → 170 (2026-12-25 UI/UX 2차: ₩5,900 이 칸에 맞춰 화면 32 px 로 줄었다)
+	var room := vx0 - 170.0 - 12.0 - (box.position.x + PKG_STEP_COL)  # 값 칸(오른쪽 맞춤 170) 앞까지
+	if state == "done":  # 산 회차는 값을 빼고 `구매 완료` 알약 앞까지 쓴다 (2026-12-25 2차 — 덤 줄이 27 px 로 줄었다)
+		var dt := tr("PKG_STEP_DONE")
+		var dw := UiKit.text_width(dt, UiKit.fit_size(UiKit.font_bold(), dt, 120.0, 19), true) + 24.0
+		room = box.end.x - 16.0 - dw - 16.0 - (box.position.x + PKG_STEP_COL)
+	# 덤 줄은 자르지 않는다 (12-25 3차 40번): 장비 환급(최대를 넘는 카드 → 캔)은 덤 줄에 들어가면 덤 줄,
+	# 안 들어가면 카드 줄 뒤로 (카드가 넘쳐 생기는 것이라 카드 줄과 같은 이야기다).
+	if int(st.get("refund", 0)) > 0:
+		var refund := tr("PKG_REFUND").format({"n": int(st.refund) * GameState.PKG_REFUND_CANS})
+		if UiKit.text_width(bonus + " · " + refund, 22, true) > room:
+			cards += " · " + refund
+		else:
+			bonus += " · " + refund
+	return {"state": state, "cards": cards, "bonus": bonus, "room": room}

@@ -680,6 +680,7 @@ func _reveal_user_hud() -> void:
 				g.erase("rect")  # 큰 숫자 카드를 접는다 (보이는 노드가 없으면 안 그린다)
 		if is_instance_valid(hud_cards):
 			hud_cards.queue_redraw()
+		user_hud.compact_card = true  # 로비와 같은 큰 얼굴 카드 (12-25 UI/UX 4차 59)
 		user_hud.place(Vector2((vp.x - user_hud.rect().size.x) / 2.0,
 				USER_HUD.MARGIN.y + _safe.x))
 	user_hud.show_wallet = true  # 코인이 날아갈 지갑 알약

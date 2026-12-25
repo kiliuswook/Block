@@ -4287,7 +4287,7 @@ func _draw_stage_btn(ci: Control, lvl: int) -> void:
 			else GameState.cat_shadow_skin(_char_view, lvl - 1))
 	UiKit.text(ci, tr("CHAR_REWARD_STEP").format({"n": lvl}),
 			Vector2(f.get_center().x, f.end.y - (8.0 if block else 12.0)), fs,
-			Color("2e1d00") if done else Color("6a6a6a"), true, 1, f.size.x - 16.0)
+			Color("2e1d00") if done else Color("4f4f4f"), true, 1, f.size.x - 16.0)
 	if not done:
 		UiKit.lock_icon(ci, Vector2(f.end.x - 20.0, f.position.y + 20.0) if block
 				else Vector2(r.end.x - 24.0, 24.0), 18.0 if block else 20.0)

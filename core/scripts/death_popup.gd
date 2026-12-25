@@ -239,6 +239,7 @@ func open(stats: String, new_record: bool, earned := "", title_text := "",
 	visible = true
 	_panel.modulate.a = 0.0
 	await get_tree().process_frame
+	_lift_buttons(_panel)
 	_panel.pivot_offset = _panel.size / 2.0
 	_panel.scale = Vector2(0.7, 0.7)
 	var tw := create_tween()
@@ -635,6 +636,7 @@ func _open_levelup() -> void:
 	ok.position = Vector2((card.x - ok.size.x) / 2.0, card.y - 30.0 - ok.size.y)
 	_lvup.visible = true
 	_lvup_face.queue_redraw()
+	_lift_buttons(_lvup)
 	Sfx.play("record")
 	if _lvup_tw != null and _lvup_tw.is_valid():
 		_lvup_tw.kill()
@@ -724,3 +726,14 @@ func _make_button(label: String, primary: bool) -> Button:
 	else:
 		UiKit.btn_card(b, UiKit.GRAY_DEEP, 28)
 	return b
+
+
+## 주 버튼 글자를 로비 팝업과 같은 화면 42 px 로 (12-25 UI/UX 4차 63: 판 위 결과·레벨업 창은 38 px 였다).
+## 판 위에서는 글자 단계가 꺼져 있어 잠깐 켜고 UiKit.lift_small 을 부른다 (세로 화면만 — 가로는 그대로).
+func _lift_buttons(root: Control) -> void:
+	var vp := get_viewport_rect().size
+	if vp.y <= vp.x:
+		return
+	UiKit.tier_scope(true)
+	UiKit.lift_small(root)
+	UiKit.tier_scope(false)

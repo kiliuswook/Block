@@ -189,7 +189,7 @@ func _ready() -> void:
 		friend_btn.name = "FriendStart"
 		friend_btn.text = tr("COOP_FRIEND_BTN")
 		friend_btn.focus_mode = Control.FOCUS_NONE
-		UiKit.btn_yellow(friend_btn, 40)
+		UiKit.btn_normal(friend_btn, 40)  # 버튼 색 규칙 (12-25 UI/UX 4차 64): 친구와 하기 = 흰색
 		friend_btn.visible = false
 		friend_btn.pressed.connect(func() -> void:
 			Sfx.play("click")

@@ -12,8 +12,8 @@ const CatSprite := preload("res://core/scripts/cat_sprite.gd")
 
 const SEG_H := 54.0
 const INFO_Y := 64.0
-const INFO_H := 48.0
-const LIST_Y := 122.0
+const INFO_H := 80.0  # 12-25 UI/UX 4차 59: 48 → 80 — 시즌 안내 한 줄이 칸에 맞춰 화면 33 px 로 줄었다 → 두 줄 36 px
+const LIST_Y := 154.0
 const ROW_H := 68.0
 const ROW_GAP := 8.0
 const MINE_H := 104.0  # 2026-12-25 UI/UX 2차: 78 → 104 — 두 줄 안내(36 px 단계)가 칸을 넘어 닫기 버튼과 겹쳤다
@@ -161,8 +161,11 @@ func _draw_info() -> void:
 	var w := _info.size.x
 	UiKit.round_rect(_info, Rect2(0.0, 0.0, w, INFO_H), WEEK_BG if weekly else ALL_BG, 14)
 	if not weekly:  # 시즌(모바일) / 누적(스팀·HTTP) — 안내 한 줄
-		UiKit.text(_info, tr("RANK_SEASON_NOTE" if Ranks.seasonal() else "RANK_ALLTIME_NOTE"),
-				Vector2(w / 2.0, INFO_H / 2.0 + 6.0), 16, UiKit.MUTED, true, 1, w - 32.0)
+		var note := tr("RANK_SEASON_NOTE" if Ranks.seasonal() else "RANK_ALLTIME_NOTE")
+		var lines := UiKit.wrap_lines(note, 16, true, w - 32.0, 2, _info)
+		var lh := UiKit.font_bold().get_height(int(lines[0]))
+		UiKit.text_wrap(_info, note, Vector2(w / 2.0, INFO_H / 2.0 + 8.0 - lh * (lines.size() - 2) / 2.0), 16,
+				UiKit.MUTED, true, w - 32.0, 2, 1)
 		return
 	var right := tr("RANK_REWARD_UPTO").format({"n": Ranks.CAN_RANKS})
 	var rw := UiKit.text(_info, right, Vector2(w - 16.0, INFO_H / 2.0 + 6.0), 16,

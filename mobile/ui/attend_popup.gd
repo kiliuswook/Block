@@ -88,7 +88,7 @@ func _ready() -> void:
 	UiKit.grow_hit(_vip_btn, 120.0, 36.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	_vip_btn.position = Vector2(w - PAD - VIP_BTN_W, VIP_Y + VIP_HEAD)
 	_vip_btn.focus_mode = Control.FOCUS_NONE
-	UiKit.btn_yellow(_vip_btn, 26)
+	UiKit.btn_normal(_vip_btn, 26)  # 버튼 색 규칙 (12-25 UI/UX 4차 64): VIP 보러 가기 = 흰색
 	_vip_btn.pressed.connect(func() -> void:
 		Sfx.play("click")
 		close()
@@ -276,7 +276,7 @@ func _draw_grid(ci: Control) -> void:
 			var c := Vector2(r.get_center().x, r.position.y + 112.0)
 			UiKit.can_icon(ci, c, 82.0)
 			UiKit.text(ci, "x%d" % Bm.attend_cans(), Vector2(r.get_center().x, r.end.y - PAD - 4.0), 26,
-					VIP_FACE if Bm.vip_on() else UiKit.TEXT, true, 1)  # VIP 는 보라 x10
+					Color("561c9e") if Bm.vip_on() else UiKit.TEXT, true, 1)  # VIP 는 보라 x10 — 글자는 진한 보라(대비 4.5:1↑, 4차 62)
 		if past:
 			_draw_check(ci, r, n == day and _stamp_t >= 0.0)
 
@@ -389,4 +389,4 @@ func _draw_dice_box(ci: Control) -> void:
 		var t := tr("ATTEND_DICE_GOT").format({"n": _got})
 		var tw := UiKit.text_width(t, 28, true)
 		UiKit.can_icon(ci, Vector2(w / 2.0 - tw / 2.0 - 26.0, y - 10.0), 40.0)
-		UiKit.text(ci, t, Vector2(w / 2.0 + 4.0, y), 28, UiKit.GOLD_DEEP, true, 1)
+		UiKit.text(ci, t, Vector2(w / 2.0 + 4.0, y), 28, UiKit.GOLD_TEXT, true, 1)

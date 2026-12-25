@@ -1979,7 +1979,7 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 		UiKit.text(ci, tag, Vector2(ts.x / 2.0, ty + th * 0.5 + tpx * 0.36), tfs, UiKit.WHITE, true, 1, tw - 14.0 * k)
 	elif not unlocked:
 		UiKit.lock_icon(ci, corner + Vector2(0.0, -2.0 * k), 18.0 * k, Color("8b95a1"))
-	var ink := UiKit.TEXT if unlocked else Color("565d70")  # 잠긴 이름 — 회색 칸 위 대비 4.5:1 (2026-12-25 2차, 예전 8c93a8 은 2:1)
+	var ink := UiKit.TEXT if unlocked else Color("474d5e")  # 잠긴 이름 — 회색 칸 위 대비 4.5:1 (2026-12-25 2차, 예전 8c93a8 은 2:1)
 	var name_y := plate.end.y + 30.0 * k
 	UiKit.text(ci, tr(str(cat.name)), Vector2(ts.x / 2.0, name_y), int(25.0 * k), ink, true, 1,
 			ts.x - 24.0)
@@ -2210,11 +2210,11 @@ func _refresh_char_page() -> void:
 	_char_upg.text = ""  # 글자·골드 값은 WEAPON_PANEL.draw_upgrade_btn 이 그린다 (만렙 `최대 단계` 도)
 	_char_upg.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if ready:
-		UiKit.btn_primary(_char_upg, 32)
+		UiKit.btn_yellow(_char_upg, 32)  # 버튼 색 규칙 (12-25 UI/UX 4차 64): 골드를 쓰는 업그레이드 = 노랑
 	else:
 		UiKit.btn_normal(_char_upg, 30)
-	# 대표 버튼은 core 가 노랑으로 칠한다 — 글자만 크게
-	UiKit.btn_yellow(_char_star, 30)
+	# 대표 캐릭터 설정 = 초록 (4차 64) — 글자만 크게
+	UiKit.btn_primary(_char_star, 30)
 	_char_upg.queue_redraw()
 	_char_rep.queue_redraw()
 	for h in _char_heads:
@@ -2299,7 +2299,7 @@ func _draw_char_rep(ci: Button) -> void:
 	var tw := right - x
 	# 세 줄: `대표 캐릭터` · 이름 + 단계 별 · 막대 (안쪽 면 위·아래 여백 안에서)
 	var y := f.position.y + 28.0
-	UiKit.text(ci, tr("CHAR_FEATURE_TAG"), Vector2(x, y), 24, Color("8a6a12"), true, 0, tw)
+	UiKit.text(ci, tr("CHAR_FEATURE_TAG"), Vector2(x, y), 24, Color("6b5208"), true, 0, tw)
 	y += 52.0
 	var sr := 13.0
 	var stars_w := GameState.GRADE_MAX * (sr * 2.0 + 8.0)
@@ -2336,7 +2336,7 @@ func _draw_sec_head(ci: Control, locked: bool) -> void:
 		owned += 1 if GameState.is_unlocked(str(cat.id)) else 0
 	var y := ci.size.y - 24.0
 	var title := tr("CHAR_SEC_LOCKED") if locked else tr("CHAR_SEC_OWNED")
-	var w := UiKit.text(ci, title, Vector2(4.0, y), 32, Color("6b7480") if locked else UiKit.BROWN, true)
+	var w := UiKit.text(ci, title, Vector2(4.0, y), 32, Color("4f5763") if locked else UiKit.BROWN, true)
 	var pill := str(cats.size() - owned) if locked else "%d / %d" % [owned, cats.size()]
 	UiKit.pill(ci, pill, Vector2(w + 18.0, y - 31.0), 40.0, 23, UiKit.WHITE,
 			Color("9aa3ad") if locked else BAR_BLUE, true, 16.0)

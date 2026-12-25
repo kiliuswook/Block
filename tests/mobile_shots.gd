@@ -14,6 +14,7 @@ const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const UiAudit := preload("res://tests/ui_audit.gd")
 const UiMeasure := preload("res://tests/ui_measure.gd")
 const UiMotion := preload("res://core/scripts/ui_motion.gd")  # --measure (2026-12-25 UI/UX 점검)
+const UiKit := preload("res://core/scripts/ui_kit.gd")  # 4차 63 주 버튼 글자 표
 const SIZES := ["1080x1920", "1080x2400", "1080x2640", "1440x1920", "1640x1920"]
 const T := "res://mobile/ui/title_mobile.tscn"
 const M := "res://mobile/ui/main_mobile.tscn"
@@ -121,6 +122,7 @@ func _shot(path: String, name: String, setup: Callable = Callable(), frames := 4
 		UiAudit.end()
 		_measure_log.append("%s\tlow_contrast=%d\t%s" % [name, lowc.size(), ",".join(PackedStringArray(lowc.slice(0, 14)))])
 		_measure_log.append("%s\tdrawn_small=%d\t%s" % [name, dr.size(), ",".join(PackedStringArray(dr.slice(0, 14)))])
+		_measure_log.append("%s\tmain_btn=%s" % [name, ",".join(PackedStringArray(_main_btn_px()))])  # 4차 63
 	if _audit:
 		UiAudit.begin()
 		UiAudit.redraw_all(get_tree().root)
@@ -306,6 +308,31 @@ func _run_all() -> void:
 			i._lobby_goto(i.TAB_CHARS, false)
 			i._char_view = "cheese"
 			i._open_char_pop())
+	# 12-25 UI/UX 4차 64 버튼 색: 업그레이드할 수 있는 냥이(노랑) · 대표로 정할 수 있는 냥이(초록)
+	var keep64 := [GameState.copies.duplicate(), GameState.cat_levels.duplicate(), GameState.gold,
+			GameState.weapon_copies.duplicate(), GameState.weapon_levels.duplicate(), GameState.weapon_equipped]
+	await _shot(T, "char_pop_ready", func(i: Node) -> void:
+			GameState.copies["cheese"] = GameState.copies_for("cheese", 2)
+			GameState.cat_levels["cheese"] = 1
+			GameState.gold = 99999
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_CHARS, false)
+			i._char_view = "cheese"
+			i._open_char_pop())
+	await _shot(T, "gear_pop_ready", func(i: Node) -> void:
+			GameState.weapon_copies["yarn"] = 11
+			GameState.weapon_levels["yarn"] = 1
+			GameState.weapon_equipped = "claw"
+			GameState.gold = 99999
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_ITEMS, false)
+			i._wpn._open_pop("yarn"))
+	GameState.copies = keep64[0]
+	GameState.cat_levels = keep64[1]
+	GameState.gold = keep64[2]
+	GameState.weapon_copies = keep64[3]
+	GameState.weapon_levels = keep64[4]
+	GameState.weapon_equipped = keep64[5]
 	await _shot(T, "profile_pop", func(i: Node) -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_BATTLE, false)
@@ -732,3 +759,25 @@ func _seed_board(mode_key: String, weekly: bool, at: int, my_v: int) -> void:
 		GameState.classic_best = my_v
 	else:
 		GameState.best_height = my_v
+
+
+## 화면의 주 버튼(폭 화면 280 px↑ · 목록 밖 · 글자 있는 버튼) 글자 크기 — `글자@화면px` (12-25 UI/UX 4차 63 표).
+func _main_btn_px() -> Array:
+	var out: Array = []
+	var vk := UiKit.view_k
+	for n in get_tree().root.find_children("*", "Button", true, false):
+		var b := n as Button
+		if not b.is_visible_in_tree() or b.text.strip_edges() == "" or b.toggle_mode:
+			continue
+		var p := b.get_parent()
+		var in_scroll := false
+		while p != null:
+			if p is ScrollContainer:
+				in_scroll = true
+				break
+			p = p.get_parent()
+		var k := b.get_global_transform_with_canvas().get_scale().y * vk
+		if in_scroll or b.size.x * k < 280.0:
+			continue
+		out.append("%s@%d" % [b.text.replace("\u2060", "").left(10), int(round(b.get_theme_font_size("font_size") * k))])
+	return out

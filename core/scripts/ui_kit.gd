@@ -50,6 +50,11 @@ const ORANGE := Color("f7861d")
 const ORANGE_DEEP := Color("d1660a")
 const GOLD := Color("f5b400")
 const GOLD_DEEP := Color("b8860b")
+## 밝은 바탕 위 금색 글자 — GOLD_DEEP(대비 3:1)은 테·두께용, 글자는 이 색(4.5:1↑) (12-25 UI/UX 4차 62)
+const GOLD_TEXT := Color("8a6400")
+## 밝은 바탕 위 초록·빨강 글자 (같은 까닭 — GREEN_DEEP 2.7:1 · RED 2.8:1)
+const GREEN_TEXT := Color("3d7300")
+const RED_TEXT := Color("c0392b")
 const CYAN := Color("5cc4ea")
 const CYAN_DEEP := Color("2f9cc4")
 const PURPLE := Color("9b5de5")
@@ -180,6 +185,8 @@ const CLOSE_PAD := 16.0
 const CLOSE_TOP := 18.0  # 카드 위에서 — 그림 끝(106)이 본문(위 110)에 닿지 않게
 ## 팝업 주 버튼(확인·취소·받기 …) 화면 높이 하한 — lift_small 이 올린다 (2026-12-25 UI/UX 점검 결정)
 const MAIN_BTN_PX := 120.0
+## 팝업 주 버튼 글자 화면 크기 — 5단계의 본문(42) 하나 (12-25 UI/UX 4차 63)
+const MAIN_BTN_FONT_PX := 42.0
 
 
 ## 팝업 제목 글자 크기 — 세로 화면은 화면에서 늘 POPUP_TITLE_PX(56, 5단계 '제목') 가 되게 카드 배율 k 로 나눈 값
@@ -207,7 +214,17 @@ static func _lift_main_btn(b: Button, root: Node) -> void:
 			return
 		p = p.get_parent()
 	var k := b.get_global_transform_with_canvas().get_scale().y * view_k
-	if k <= 0.0 or b.size.x * k < 280.0 or b.size.y * k >= MAIN_BTN_PX - 0.5:
+	if k <= 0.0 or b.size.x * k < 280.0:
+		return
+	# 팝업 주 버튼 글자는 화면 MAIN_BTN_FONT_PX 하나로 (12-25 UI/UX 4차 63: 팝업마다 36~48 px 로 달랐다).
+	# 긴 번역은 TextFit 이 줄인다(tf_base 를 같이 바꾼다).
+	if b.text.strip_edges() != "":
+		var want := int(ceil(MAIN_BTN_FONT_PX / k - 0.01))
+		b.add_theme_font_size_override("font_size", want)
+		if b.has_meta("tf_base"):
+			b.set_meta("tf_base", want)
+			b.remove_meta("tf_set")
+	if b.size.y * k >= MAIN_BTN_PX - 0.5:
 		return
 	var need := ceilf(MAIN_BTN_PX / k)
 	if b.get_parent() is Container:

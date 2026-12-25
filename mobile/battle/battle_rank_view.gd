@@ -32,7 +32,7 @@ const BAND_H := 40.0  # 등급이 바뀌는 자리의 구분 띠 `── 고수 
 const ROW_H := 84.0
 const ROW_GAP := 8.0
 const GAP_H := 44.0  # 상위권과 내 주변 사이 "⋯" 줄
-const MINE_H := 126.0  # 12-25 3차 42번: 110 → 126 — 등급 이름이 아래 테에 닿고 안내 줄이 작았다
+const MINE_H := 150.0  # 12-25 3차 42번: 110 → 126 · 4차 59: 126 → 150 — 안내 줄(`이번 기간 2/5판 · …`)을 두 줄로 (한 줄이면 화면 24 px)
 const WEEK_BG := Color("fff8d6")
 const MINE_BG := Color("fff3bf")
 const TOP_BG := [Color("fff6a8"), Color("efefef"), Color("f6dcb4")]
@@ -297,7 +297,7 @@ func _score_left() -> float:
 
 ## 점수 칸 — 트로피 숫자 (오른쪽 맞춤, 이름보다 한 단계 작게).
 func _score(ci: Control, mid_y: float, v: int, fs: int) -> void:
-	UiKit.text(ci, UiKit.commas(v), Vector2(_score_right(), mid_y + fs * 0.42), fs, UiKit.GOLD_DEEP, true, 2, SCORE_W)
+	UiKit.text(ci, UiKit.commas(v), Vector2(_score_right(), mid_y + fs * 0.42), fs, UiKit.GOLD_TEXT, true, 2, SCORE_W)
 
 
 func _score_head() -> String:
@@ -441,6 +441,9 @@ func _mine_name(ci: Control, r: Rect2, sub: String, prize_rank: int) -> void:
 	var pw := 0.0  # 캔 그림 + xN 자리 (_prize 와 같은 셈)
 	if prize_rank > 0:
 		pw = 12.0 + UiKit.text_width("x%d" % int(Reward.rank_prize(prize_rank)[1]), 19, true) + 2.0 + 19 * 1.4
+	if prize_rank <= 0:  # 안내 줄 — 칸에 맞춰 줄이지 않고 두 줄로 (12-25 UI/UX 4차 59)
+		UiKit.text_wrap(ci, sub, Vector2(x, 86.0), 20, UiKit.MUTED, true, maxf(r.end.x - x, 60.0), 2)
+		return
 	var sw := UiKit.text(ci, sub, Vector2(x, 88.0), 20, UiKit.MUTED, true, 0, maxf(r.end.x - x - pw, 60.0))
 	if prize_rank > 0:
 		_prize(ci, x + sw + pw, 82.0, prize_rank, 19)

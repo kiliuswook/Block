@@ -112,7 +112,7 @@ func _draw_coop_trophy(ci: Control) -> void:
 		UiKit.text(ci, tr("RANK_POSITION").format({"rank": i + 1}), Vector2(cell.get_center().x, cell.position.y + 50.0),
 				28, UiKit.TEXT, true, 1, cw - 10.0)
 		UiKit.text(ci, ("+%d" % d) if d > 0 else str(d), Vector2(cell.get_center().x, cell.position.y + 112.0), 40,
-				UiKit.GREEN_DEEP if d > 0 else UiKit.RED, true, 1, cw - 10.0)
+				UiKit.GREEN_TEXT if d > 0 else UiKit.RED_TEXT, true, 1, cw - 10.0)
 	var y := _wrap(ci, tr("COOP_INFO_ELO"), top + 190.0, ci.size.x - 10.0, 1)
 	_wrap(ci, tr("COOP_INFO_PLACE_DESC"), y + 6.0, ci.size.x - 10.0, 1)
 
