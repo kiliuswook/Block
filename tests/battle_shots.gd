@@ -48,7 +48,7 @@ func _run_all() -> void:
 		i._dismiss_splash()
 		i._lobby_goto(i.TAB_BATTLE, false)
 		i._battle.refresh()
-		i._battle.info_btn.pressed.emit())
+		i._battle.reward_btn.pressed.emit())  # 예전 info_btn 은 없다 (4차 67: 여기서 멈춰 뒤 캡처가 빠졌다)
 	await _shot(T, "battle_rank", func(i: Node) -> void:  # 상위 10 + ⋯ + 내 위아래 (나 26위)
 		i._dismiss_splash()
 		i._lobby_goto(i.TAB_BATTLE, false)

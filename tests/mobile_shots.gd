@@ -739,6 +739,7 @@ func _run_all() -> void:
 			i._reveal_user_hud()
 			i.get_node("PopupLayer/DeathPopup").open("", true, "+76", "", "+55", {},
 					[["SCORE", "1,520"], ["LEVEL", "2"], ["LINES", "3"]]))
+	var xp_keep := GameState.xp
 	await _shot(M, "levelup", func(i: Node) -> void:
 			i.get_node("Board")._kill_player()
 			i._revive_pending = false
@@ -746,12 +747,21 @@ func _run_all() -> void:
 			var d: Node = i.get_node("PopupLayer/DeathPopup")
 			d.open("", true, "+76", "", "+55", {}, [["SCORE", "1,520"], ["LEVEL", "2"], ["LINES", "3"]])
 			# 실제 값으로 (12-25 4차 49·67: 예전 캡처는 레벨업을 거치지 않아 "LEVEL 00 · 골드 +0" 이었다)
+			# 게이지도 실제처럼 그 레벨에 막 오른 값 (4차 67: Lv.1 0/120 게이지 위에 LEVEL 02 창이 떴다)
+			if Account.level() < 2:
+				GameState.xp = Account.xp_need(1) + 10
+				i._reveal_user_hud()
 			var lv := maxi(2, Account.level())
 			d._lvup_level = lv
 			d._lvup_gold = Account.level_reward(lv)
+			d._xp_val = float(GameState.xp)  # 결과창 · 레벨업 창 게이지도 오른 뒤 값
+			d._xp_to = GameState.xp
+			if d.get("_xp_gauge") != null:
+				d._xp_gauge.queue_redraw()
 			d._open_levelup())
 	GameState.copies = caps
 	GameState.gold = gold
+	GameState.xp = xp_keep
 
 
 ## 랭킹 보드에 봇 줄을 채우고 내 줄을 at 번째(0부터, -1 = 없음)에 넣는다.

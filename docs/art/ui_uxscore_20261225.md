@@ -247,3 +247,19 @@ PC 쪽은 측정·문제 목록·제안 점수를 내고, 확정 점수는 프�
 | `core/autoload/bm.gd` `STARTER_ON := false` → `on_sale("starter")` 거짓 — 상점 '추천 상품' 절 · 충전 창에서 빠지고 `buy` 도 거절. 지급 · 밀린 구매 지급 · 초기화 뒤 라면 세트는 그대로. 스토어 · 서버는 건드리지 않음(스토어 상품 내리기는 store_release.md 8절 할 일) | 전·후 `ev/r4/ba_starter_VIP아님.jpg` · `ba_starter_VIP.jpg`, audit 0, `test_bm` ALL TESTS PASSED(스타터 시험을 '안 판다 · 밀린 구매는 받는다' 로 고침) |
 | 13개 언어 문구: 스타터·라면을 말하는 문구는 `BM_STARTER`·`_DESC`·`_GOT` 셋뿐이고 모두 판매 · 지급 때만 보인다 → 고칠 화면 문구 없음, 키는 지급 안내용으로 남김 | `ui.csv` 검색 |
 | 사실 보고: `CHAR_UNLOCK_PARTS_HINT`("이 냥이의 파츠는 합류한 순간부터 나만의 캐릭터 꾸미기 재료로 열려 있다냥.") · `CHAR_UNLOCK_PARTS_GAIN`("새로 붙은 파츠 {parts}") · `CHAR_COPIES_MAX`("최고 단계 — 파츠 전부 해금")는 단계가 오를 때 · 최고 단계에 뜬다. 그런데 모바일 로비 캐릭터 격자는 나만의 캐릭터 칸을 빼고 그려(`title_mobile.gd` `is_custom_cat` 건너뜀) 꾸미기 화면에 갈 길이 없고, 드라이브 냥이 34종(char17~50)은 파츠 레이어가 없어 꾸미기 재료가 되지 않는다 — 모바일에서는 HINT 문구가 사실과 맞지 않는다. 고치지 않음(원더 결정 필요) | 보고만 |
+
+### 바 묶음 (완성도 67·68)
+
+**67 캡처 도구 가짜 상태** — 고친 것: 발바닥 전환이 남던 캡처(나 묶음, 전환이 끝날 때까지 기다림) · 레벨업 창 `LEVEL 00 · +0`(가 묶음) → 이번에 게이지까지 실제 값(Lv.2 10/180 — 예전엔 LEVEL 02 창 위에 Lv.1 0/120) · 업적 받기 팝업이 안 찍히던 것(achv_claim · _cans · _all 모두 찍힘 확인) · `battle_shots` 가 없어진 `info_btn` 에서 오류를 내던 것(`reward_btn`). `test_bm` 의 모바일 [+] 시험도 전환이 끝나기 전에 눌러 실패하던 것을 기다리게 고침.
+4차 전체 캡처: `mobile_shots` 109 · `battle_shots` 25 · `update_shots` 2 · `room_shots` 6 = 142장(`.tmp_shots/r4final/`, 시트 `ev/r4/sheets/*.jpg` 칸 360×640). 열어 본 뒤 남은 시험 자료 어색함(화면 결함 아님, 도구 값): 서바이벌 결과 1등이 `0층`, 중도 합류 결과 `+0 골드`, 2등 결과의 `Lv.3` 이 위 바 Lv.1 과 다름 — 판 시뮬레이션 없이 값을 넣어 찍기 때문. audit 0 이 아닌 화면은 3차와 같은 목록(PC 스테이지·모드 선택·나만의 냥이·버튼 편집·판 HUD — 모바일에서 닿지 않거나 판 HUD).
+
+**68 다른 능력처럼 읽히는 냥이 설명 (고치지 않음 — 모바일은 모든 냥이 능력치가 같다, `GameState.equal_stats()`)**
+
+| 읽히는 능력 | 냥이 (설명 키 `CAT_<KEY>_DESC`) |
+|---|---|
+| 빠르다 | BLACK · NINJA · SUMMER · POSTAL · VAMPIRE · PHOTOGRAPHER · COWBOY("제일 빠른 발") · LEMONADE · RAINY |
+| 점프가 높다 · 잘 튄다 | SLEEPY("꿈속 점프는 제일 높다") · SPACE · STRAWBERRY("두 배로 튄다") · BEE · MUSHROOM · DIVER · BUTTER_POPCORN · CHERRY_PUDDING · GRAY("점프는 가볍다") |
+| 무겁다 · 안 밀린다 · 버틴다 | CHEESE("블록을 밀어낸다") · COW · GRAY · FIREFIGHTER · MUMMY · KNIGHT · CARAMEL_POPCORN |
+| 블록을 부순다 · 다룬다 | PIRATE("대포알처럼 들이받는다") · CONDUCTOR("블록이 박자에 맞춰 떨어진다") · USHER("블록마다 제자리를 안내") · CARPENTER("계단을 만든다") · ASTRONOMER("어디 떨어질지 안다") |
+| 오르기를 잘한다 | PRINCE · EXPLORER · TENNIS("어떤 턱도 다 받아 낸다") |
+| 그 밖 | WIZARD("대시에서 마법 냄새") · BIRTHDAY("줄을 지우는 친구에게 선물") |
