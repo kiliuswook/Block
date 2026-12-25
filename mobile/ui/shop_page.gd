@@ -7,6 +7,7 @@ extends "res://core/scripts/charge_popup.gd"
 ## 출석체크 카드를 누르면 — 로비가 출석 팝업을 연다 (2026-12-14, docs/systems/attendance.md).
 signal attend_pressed
 
+const PIP_AIR := 14.0  # 패키지 카드 '진행 n/3' 글자와 칸 사이 (5차 75: 12 이상)
 const DESIGN_W := 820.0  # 카드들을 짓는 폭 — 화면 폭에 맞춰 통째로 키운다
 const HEAD_DROP := 118.0  # 유저 HUD 아래에서 헤더가 시작한다 (다른 페이지와 같다)
 const HEAD_H := 188.0
@@ -752,13 +753,14 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 		var room := w - x - 20.0
 		# 오른쪽 위 진행 n/3 — 칸 셋 (산 회차 금색 · 이미 모은 카드로 닿은 회차 초록)
 		var label := tr("PKG_PROGRESS").format({"n": reached, "m": Packages.BUY_MAX})
-		var lw := UiKit.text_width(label, 20, true)
+		# 12-25 5차 75: 글자 폭을 그리는 자리 배율로 재지 않아 '진행 0/3' 이 칸에 붙었다 — 칸을 오른쪽 끝에 먼저 두고
+		# 글자는 그 왼쪽 PIP_AIR 에서 끝나게 오른쪽 맞춤으로 그린다
 		var pip := 26.0
 		var pgap := 8.0
-		var pw := lw + 12.0 + Packages.BUY_MAX * pip + (Packages.BUY_MAX - 1) * pgap
-		var px := w - 22.0 - pw
-		UiKit.text(ci, label, Vector2(px, 48.0), 20, ink, true)
-		px += lw + 12.0
+		var pips_w := Packages.BUY_MAX * pip + (Packages.BUY_MAX - 1) * pgap
+		var px := w - 22.0 - pips_w
+		var lw := UiKit.text(ci, label, Vector2(px - PIP_AIR, 48.0), 20, ink, true, 2)
+		var pw := lw + PIP_AIR + pips_w
 		for i in Packages.BUY_MAX:
 			var ps := str(steps[i].state)
 			# 칸은 정수 px 에 맞추고 잉크 테를 둘러 또렷하게 (12-25 UI/UX 4차 60 — 흰 칸이 판 색에 번져 흐렸다)

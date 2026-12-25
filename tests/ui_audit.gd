@@ -23,6 +23,11 @@ const DIM_SCRIPTS := ["battle_result.gd", "matching_overlay.gd"]
 const SKIP_SCRIPTS := ["user_hud.gd", "lobby_tabs.gd", "lobby_head.gd"]
 ## 큰 카드(블록 테까지 넣은 바깥)끼리 최소 틈 — 이보다 붙으면 "간격" 으로 적는다 (2026-12-09 원더 "UI 간격 지침")
 const MIN_GAP := 14.0  # = UiKit.CARD_GAP
+## 일부러 판 밖으로 내민 장식 그림 (정밀 점검 '그림↔테' 에서 뺀다 — 눈으로 확인한 것)
+## art_dice 는 draw_set_transform 아래에서 그려 기록 좌표가 화면과 다르다.
+const DECO_PICS := ["art_dice.png", "capsule_lid.png", "art_check.png"]
+const TEXT_TEXT := 4.0  # 두 글자 줄이 위아래로 이만큼 넘게 겹치면 (아래 획 끝끼리 살짝 닿는 것은 뺀다)
+const TEXT_AIR := 6.0  # 버튼 밖 글자와 버튼 사이 최소 틈 (5차 83)
 const BIG := Vector2(200.0, 150.0)  # 이보다 큰 판(카드·패널)만 "테"로 본다 — 작은 알약·칩 속 겹침은 디자인
 
 
@@ -108,7 +113,10 @@ static func analyze(root: Node, vp: Vector2) -> Array:
 			dim_at = i
 	# 기록 → 화면 좌표
 	var recs: Array = []
+	var hud_recs: Array = []  # 위 바(user_hud) 그림 자리 — 화면 버튼·글자를 덮는지 (5차 83)
+	var seq := -1
 	for e: Dictionary in JellyBox.audit:
+		seq += 1
 		var ci: CanvasItem = node_of.get(e.ci)
 		if ci == null or not ci.is_visible_in_tree():
 			continue
@@ -117,6 +125,8 @@ static func analyze(root: Node, vp: Vector2) -> Array:
 			continue  # 딤 뒤
 		var xf := ci.get_global_transform_with_canvas()
 		if _script_name(ci) in SKIP_SCRIPTS or _under_skip(ci):
+			if (_script_name(ci) == "user_hud.gd" or _under(ci, "user_hud.gd")) and e.kind != "text":
+				hud_recs.append({"outer": xf * (e.outer as Rect2), "node": ci})
 			continue
 		var local_only := _script_name(ci) in LOCAL_ONLY
 		var clip := _clip_of(ci, vp)
@@ -125,9 +135,11 @@ static func analyze(root: Node, vp: Vector2) -> Array:
 		var vis := outer.intersection(clip)
 		if vis.size.x <= 1.0 or vis.size.y <= 1.0:
 			continue
+		var full: Rect2 = xf * (e.get("full", e.outer) as Rect2)
 		recs.append({"kind": e.kind, "outer": outer, "face": face, "vis": vis, "clip": clip,
 				"ci": e.ci, "local": local_only, "node": ci, "s": e.get("s", ""),
-				"lo": e.outer, "lf": e.face})
+				"lo": e.outer, "lf": e.face, "full": full, "lfull": e.get("full", e.outer),
+				"name": e.get("name", ""), "ord": Vector2i(at, seq)})
 	# Label 노드 글자
 	for it: Array in items:
 		var l = it[2]
@@ -142,8 +154,10 @@ static func analyze(root: Node, vp: Vector2) -> Array:
 		var vis := tr.intersection(clip)
 		if vis.size.x <= 1.0 or vis.size.y <= 1.0:
 			continue
+		var tf := _label_rect(l, true)
 		recs.append({"kind": "text", "outer": tr, "face": Rect2(), "vis": vis, "clip": clip,
-				"ci": (l as Label).get_canvas_item(), "local": false, "node": l, "s": (l as Label).text})
+				"ci": (l as Label).get_canvas_item(), "local": false, "node": l, "s": (l as Label).text,
+				"full": tf, "lfull": tf, "ord": Vector2i(rank[(l as Label).get_canvas_item()], 1 << 30)})
 	var found: Array = []
 	var seen := {}
 	# 5. 글자 넘침 — Label·Button 글자가 제 칸이나 담긴 판 밖으로 나가거나 잘림 (2026-12-17 언어 전수 점검)
@@ -154,6 +168,8 @@ static func analyze(root: Node, vp: Vector2) -> Array:
 		_overflow(c as Control, vp, found, seen)
 	for i in recs.size():
 		var a: Dictionary = recs[i]
+		if a.kind == "pic":
+			continue  # 그림은 아래 정밀 점검(_strict)이 본다 (날아가는 코인 등은 화면 밖에서 출발한다)
 		# 3. 화면 밖
 		if a.kind != "text" and not a.local and a.clip.size.x >= vp.x - 1.0 \
 				and a.outer.size.x < vp.x * 0.97:
@@ -163,7 +179,7 @@ static func analyze(root: Node, vp: Vector2) -> Array:
 						[a.outer])
 		for j in range(i + 1, recs.size()):
 			var b: Dictionary = recs[j]
-			if a.kind == "text" and b.kind == "text":
+			if (a.kind == "text" and b.kind == "text") or b.kind == "pic":
 				continue
 			var same: bool = a.ci == b.ci
 			if (a.local or b.local) and not same:
@@ -210,7 +226,163 @@ static func analyze(root: Node, vp: Vector2) -> Array:
 			else:
 				_add(found, seen, "판↔판", "%s %s 와 %s %s 겹침" % [_who(a), a.kind, _who(b), b.kind],
 						[ao, bo])
+	_strict(recs, hud_recs, items, rank, dim_at, vp, found, seen)
 	return found
+
+
+## 정밀 겹침 (12-25 UI/UX 5차 83 — 감사 0건인데 재화 알약이 [쿠폰 입력]을 덮고, 레벨업 두 버튼이 붙고,
+## 보상 그림이 카드 테를 밟고, NEW 딱지가 이름을 가린 것을 못 잡았다). 실제 그린 사각형끼리 잰다:
+##   글자↔글자 · 글자↔버튼(아래 획까지) · 버튼↔버튼 · 그림↔카드 테 · 위 바↔화면 버튼·글자
+static func _strict(recs0: Array, hud_recs: Array, items: Array, rank: Dictionary, dim_at: int, vp: Vector2,
+		found: Array, seen: Dictionary) -> void:
+	var recs := recs0.duplicate()
+	var jelly_ci := {}  # 젤리 그림 기록이 있는 버튼 — 노드 자리(누르는 칸까지 큰)는 쓰지 않는다
+	for r0: Dictionary in recs0:
+		if r0.kind == "btn":
+			jelly_ci[r0.ci] = true
+	# 그림 버튼(StyleBox 로 그리는 Button 노드)도 버튼으로 — 젤리 그림 기록이 없는 회색·납작 버튼 (73 [오늘 주사위 끝])
+	for it: Array in items:
+		var n = it[2]
+		if not (n is Button) or rank[(n as CanvasItem).get_canvas_item()] < dim_at:
+			continue
+		if not _visible_button(n as Button, vp) or _script_name(n) in SKIP_SCRIPTS or _under_skip(n):
+			continue
+		if jelly_ci.has((n as CanvasItem).get_canvas_item()):
+			continue
+		var c := n as Control
+		var r := c.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, c.size)
+		var clip := _clip_of(c, vp)
+		var vis := r.intersection(clip)
+		if vis.size.x <= 1.0 or vis.size.y <= 1.0:
+			continue
+		recs.append({"kind": "btn", "outer": r, "face": r, "vis": vis, "clip": clip, "ci": c.get_canvas_item(),
+				"local": false, "node": c, "s": "", "full": vis, "ord": Vector2i(rank[c.get_canvas_item()], -1)})
+	for i in recs.size():
+		var a: Dictionary = recs[i]
+		for j in range(i + 1, recs.size()):
+			var b: Dictionary = recs[j]
+			var same: bool = a.ci == b.ci
+			if (a.local or b.local) and not same:
+				continue
+			var key := "local" if same and (a.local or b.local) else ""
+			var af: Rect2 = a.lfull if key != "" and a.has("lfull") else a.get("full", a.vis)
+			var bf: Rect2 = b.lfull if key != "" and b.has("lfull") else b.get("full", b.vis)
+			var ao: Rect2 = a.lo if key != "" else a.vis
+			var bo: Rect2 = b.lo if key != "" else b.vis
+			var bface: Rect2 = b.lf if key != "" else b.face
+			var aface: Rect2 = a.lf if key != "" else a.face
+			if a.kind == "text" and b.kind == "text":
+				if str(a.s) == str(b.s):
+					continue  # 그림자·외곽선으로 같은 글자를 겹쳐 그림
+				var x := af.grow(-2.0).intersection(bf.grow(-2.0))
+				if x.size.x > 2.0 and x.size.y > TEXT_TEXT:
+					_add(found, seen, "글자↔글자", "'%s' 와 '%s' 글자가 겹침" % [_short(str(a.s)), _short(str(b.s))],
+							[af, bf])
+				continue
+			if a.kind == "text" or b.kind == "text":
+				var t: Dictionary = a if a.kind == "text" else b
+				var o: Dictionary = b if a.kind == "text" else a
+				var tf: Rect2 = af if a.kind == "text" else bf
+				var oo: Rect2 = bo if a.kind == "text" else ao
+				if o.kind != "btn" and o.kind != "pic":
+					continue
+				# 버튼·그림 바깥에 있는 글자인데 아래 획까지 넣은 자리가 버튼·그림에 덮임 (글자 가운데가 그 밖)
+				var of: Rect2 = (bface if a.kind == "text" else aface) if o.kind == "btn" else oo
+				if of.has_point(tf.get_center()) or str(t.s).begins_with(" "):
+					continue  # 버튼 위 글자 · 앞 여백에 아이콘을 얹은 줄
+				if not _after(o, t):
+					continue  # 버튼·그림이 글자보다 먼저 그려졌다 — 글자가 위에 있어 가려지지 않는다 (딱지·리본)
+				if o.kind == "pic" and tf.grow(TOL).encloses(oo):
+					continue  # 글자 칸 안 앞 여백에 얹은 아이콘 (설정 줄 등)
+				# 버튼은 틈 TEXT_AIR 안으로 붙어도 가려진 것처럼 보인다 (73 '캔 +7개' 아래가 버튼 돌기에 닿음)
+				var x := tf.grow(TEXT_AIR if o.kind == "btn" else 0.0).intersection(oo.grow(0.0 if o.kind == "btn" else -TOL))
+				if x.size.x > 4.0 and x.size.y > 2.0:
+					_add(found, seen, "글자↔" + ("버튼" if o.kind == "btn" else "그림"),
+							"'%s' 글자가 %s %s 에 가려짐" % [_short(str(t.s)), _who(o), o.kind], [tf, oo])
+				continue
+			if a.kind == "btn" and b.kind == "btn" and not same:
+				if ao.grow(-TOL).intersects(bo.grow(-TOL)) and not ao.encloses(bo) and not bo.encloses(ao):
+					_add(found, seen, "버튼↔버튼", "%s 와 %s 버튼이 겹침" % [_who(a), _who(b)], [ao, bo])
+				continue
+			if (a.kind == "pic") != (b.kind == "pic"):
+				var p: Dictionary = a if a.kind == "pic" else b
+				var c: Dictionary = b if a.kind == "pic" else a
+				var po: Rect2 = ao if a.kind == "pic" else bo
+				var co: Rect2 = bo if a.kind == "pic" else ao
+				var cf: Rect2 = bface if a.kind == "pic" else aface
+				if c.kind != "card" and not _big(c):
+					continue
+				if str(p.get("name", "")) in DECO_PICS:
+					continue
+				if po.size.x > co.size.x * 0.6 or not co.has_point(po.get_center()):
+					continue  # 카드만 한 그림(배경)·카드 밖 그림은 뺀다
+				if cf.grow(TOL).encloses(po):
+					continue
+				if po.intersects(co.grow(-TOL)):
+					_add(found, seen, "그림↔테", "%s 그림(%s)이 %s %s 테를 밟음" % [str(p.node.name), str(p.get("name", "")), _who(c), c.kind],
+							[po, co])
+	# 위 바 ↔ 화면 버튼·글자 (위 바는 늘 맨 위 층이라 덮인 것은 못 누르거나 못 읽는다)
+	if hud_recs.is_empty():
+		return
+	for it: Array in items:
+		var n = it[2]
+		if not (n is Button) or rank[(n as CanvasItem).get_canvas_item()] < dim_at:
+			continue
+		if _script_name(n) in SKIP_SCRIPTS or _under_skip(n) or not (n as Control).is_visible_in_tree():
+			continue
+		var c := n as Control
+		if c.mouse_filter == Control.MOUSE_FILTER_IGNORE or c.size.x < 8.0:
+			continue
+		var r := c.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, c.size)
+		r = r.intersection(_clip_of(c, vp))
+		if r.size.x >= vp.x * 0.9 and r.size.y >= vp.y * 0.6:
+			continue  # 화면을 덮는 '바깥 누르면 닫기' 막
+		for h: Dictionary in hud_recs:
+			var x: Rect2 = (h.outer as Rect2).grow(-TOL).intersection(r)
+			if x.size.x > 2.0 and x.size.y > 2.0:
+				_add(found, seen, "위 바↔버튼", "위 바 %s 가 %s 버튼을 덮음 %s" % [str(h.node.name), _who({"node": c}), _r(r)],
+						[h.outer, r])
+	for t: Dictionary in recs:
+		if t.kind != "text":
+			continue
+		for h: Dictionary in hud_recs:
+			var x: Rect2 = (h.outer as Rect2).grow(-TOL).intersection(t.get("full", t.vis))
+			if x.size.x > 2.0 and x.size.y > 2.0:
+				_add(found, seen, "위 바↔글자", "위 바 %s 가 '%s' 글자를 덮음" % [str(h.node.name), _short(str(t.s))],
+						[h.outer, t.get("full", t.vis)])
+
+
+## 그림 버튼인가 — 투명한 누름 칸(hit_pad·납작 버튼)·화면을 덮는 막은 빼고, 보이는 판을 그리는 Button 만.
+static func _visible_button(b: Button, vp: Vector2) -> bool:
+	if not b.is_visible_in_tree() or b.size.x < 40.0 or b.size.y < 30.0 or _script_name(b) == "hit_pad.gd":
+		return false
+	if b.size.x >= vp.x * 0.9 and b.size.y >= vp.y * 0.6:
+		return false
+	if b.flat:
+		return false
+	var sb := b.get_theme_stylebox("disabled" if b.disabled else "normal")
+	if sb == null or sb is StyleBoxEmpty:
+		return false
+	if sb is StyleBoxFlat:
+		var f := sb as StyleBoxFlat
+		return f.bg_color.a > 0.1 or (f.border_width_bottom > 0 and f.border_color.a > 0.1)
+	return true
+
+
+## a 가 b 보다 나중에(위에) 그려졌나.
+static func _after(a: Dictionary, b: Dictionary) -> bool:
+	var x: Vector2i = a.get("ord", Vector2i.ZERO)
+	var y: Vector2i = b.get("ord", Vector2i.ZERO)
+	return x.x > y.x or (x.x == y.x and x.y > y.y)
+
+
+static func _under(n: Node, script: String) -> bool:
+	var p := n.get_parent()
+	while p != null:
+		if _script_name(p) == script:
+			return true
+		p = p.get_parent()
+	return false
 
 
 ## 글자 넘침 (2026-12-17 원더 "언어 변경시 텍스트가 UI영역을 넘기는 경우" — docs/art/ui_spacing.md 6절).
@@ -340,7 +512,7 @@ static func _clip_of(n: Node, vp: Vector2) -> Rect2:
 
 
 ## Label 이 실제로 글자를 그리는 자리 (화면 좌표, 대략).
-static func _label_rect(l: Label) -> Rect2:
+static func _label_rect(l: Label, full := false) -> Rect2:
 	if l.text.strip_edges() == "" or l.visible_ratio <= 0.0:
 		return Rect2()
 	var f := l.get_theme_font("font")
@@ -367,7 +539,7 @@ static func _label_rect(l: Label) -> Rect2:
 	# 글자 윗선·아랫선만 (줄 높이의 위아래 여백은 뺀다)
 	var asc := f.get_ascent(fs)
 	var top := y + (lh - f.get_height(fs)) * 0.5 + asc * 0.22
-	var bottom := y + h - f.get_descent(fs) * 0.6
+	var bottom := y + h - f.get_descent(fs) * (0.15 if full else 0.6)
 	var local := Rect2(x, top, w, maxf(bottom - top, 1.0))
 	return l.get_global_transform_with_canvas() * local
 

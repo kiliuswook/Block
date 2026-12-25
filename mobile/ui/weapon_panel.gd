@@ -685,8 +685,8 @@ func _draw_detail() -> void:
 	var ix := plate.end.x + 28.0
 	var iw := ci.size.x - ix
 	# 이름 · 알약 줄 (종류 · 패키지 · 보는 단계 · 장착 중)
-	UiKit.text(ci, tr(str(Weapons.NAME_KEY[id])), Vector2(ix, 44.0), 44, Color("2e1d00"), true, 0, iw)
-	var py := 66.0
+	UiKit.text(ci, tr(str(Weapons.NAME_KEY[id])), Vector2(ix, 62.0), 44, Color("2e1d00"), true, 0, iw)
+	var py := 84.0  # 12-25 5차 76: 이름이 팝업 제목(장비 정보)에 붙었다 — 이름·알약 줄을 18 내림
 	var kx := ix
 	kx += UiKit.pill(ci, tr(str(Weapons.KIND_KEY[id])), Vector2(kx, py), 42.0, 23, UiKit.WHITE, UiKit.CYAN_DEEP) + 8.0
 	if GameState.is_package_gear(id):  # 상점 주간 패키지로만 얻는 장비 (docs/systems/package.md)

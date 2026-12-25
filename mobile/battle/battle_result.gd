@@ -27,6 +27,7 @@ const CARD_W := 900.0
 const GAIN_TOP := 272.0
 const GAIN_H := 190.0
 const ROW_TOP := GAIN_TOP + GAIN_H + 44.0
+const NOTE_H := 44.0  # 싱글 골드 안내 줄 (5차 76)
 const ROW_H := 104.0
 const ME_H := 136.0
 const ROW_GAP := 10.0
@@ -171,7 +172,12 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func card_h() -> float:
-	return SOLO_CARD_H if solo else CARD_H
+	return SOLO_CARD_H + _note_h() if solo else CARD_H
+
+
+## 싱글 결과의 골드 안내 한 줄 자리 — 얻은 것 칸과 순위 줄 사이에 따로 둔다 (12-25 5차 76: 칸 사이에 끼어 붙었다).
+func _note_h() -> float:
+	return NOTE_H if solo and solo_note != "" else 0.0
 
 
 func card() -> Rect2:
@@ -321,7 +327,7 @@ func _draw() -> void:
 		draw_set_transform_matrix(base)
 	_draw_title(base)
 	# 순위 줄 — 꼴찌부터 1등까지 하나씩 튀어나온다. 내 줄만 높다(ME_H, 2026-12-19 개선안)
-	var y := ROW_TOP
+	var y := ROW_TOP + _note_h()
 	var n := rows.size()
 	for i in n:
 		var h := ME_H if bool(rows[i].is_me) else ROW_H
@@ -344,7 +350,7 @@ func _draw() -> void:
 	if solo and solo_note != "" and _t >= FX_PAY:
 		# 오늘 싱글 골드를 다 받았다 = 골드 칸 바로 아래 한 줄 (12-25 UI/UX 4차 66 — 전에는 아래 최고 기록 줄 안에 있었다)
 		var gx := 40.0 + (CARD_W - 80.0 - CELL_GAP * 2.0) / 3.0 * 1.5 + CELL_GAP
-		UiKit.text(self, solo_note, Vector2(gx, ROW_TOP - 10.0), 24, UiKit.DESC_INK, true, 1, CARD_W - 80.0)
+		UiKit.text(self, solo_note, Vector2(gx, ROW_TOP + 8.0), 24, UiKit.DESC_INK, true, 1, CARD_W - 80.0)
 	else:
 		draw_line(Vector2(120.0, ROW_TOP - 22.0), Vector2(CARD_W - 120.0, ROW_TOP - 22.0), UiKit.PANEL_LINE, 3.0)
 	var cw := (CARD_W - 80.0 - CELL_GAP * 2.0) / 3.0

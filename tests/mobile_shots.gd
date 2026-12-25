@@ -25,6 +25,7 @@ var _only: PackedStringArray = []
 var _xp := -1
 var _tag := ""
 var _audit := false
+var _wallet := Vector2i(-1, -1)  # --wallet=
 var _audit_log: PackedStringArray = []
 var _measure := false
 var _measure_log: PackedStringArray = []
@@ -45,6 +46,9 @@ func _ready() -> void:
 			Bm.plays_force = 1
 		elif a.begins_with("--xp="):  # 계정 경험치 (위 바 프로필 원 게이지 확인, 2026-12-14)
 			_xp = a.get_slice("=", 1).to_int()
+		elif a.begins_with("--wallet="):  # 골드,캔 — 재화 자릿수를 바꿔 위 바가 버튼을 덮는지 (12-25 UI/UX 5차 69·83)
+			var wv := a.get_slice("=", 1).split(",")
+			_wallet = Vector2i(wv[0].to_int(), wv[1].to_int() if wv.size() > 1 else wv[0].to_int())
 		elif a.begins_with("--out="):
 			_out = a.get_slice("=", 1)
 		elif a.begins_with("--loc="):
@@ -99,6 +103,11 @@ func _shot(path: String, name: String, setup: Callable = Callable(), frames := 4
 		inst.get_node("TouchControls").visible = true
 	if setup.is_valid():
 		setup.call(inst)
+	var wallet_keep := Vector2i(GameState.gold, GameState.cans)
+	if _wallet.x >= 0:
+		GameState.gold = _wallet.x
+		GameState.cans = _wallet.y
+		GameState.wallet_changed.emit()
 	for i in range(frames):
 		await get_tree().process_frame
 	# 타이틀 → 로비 꾹꾹이 전환이 아직 걷히는 중이면 끝날 때까지 기다린다 (12-25 UI/UX 4차 47·67:
@@ -136,6 +145,9 @@ func _shot(path: String, name: String, setup: Callable = Callable(), frames := 4
 			_audit_log.append("- [%s] %s" % [f.kind, f.msg])
 		if not found.is_empty():
 			UiAudit.mark(img, found, vp).save_png("%s/%s@%s_audit.png" % [_out, name, _tag])
+	if _wallet.x >= 0:
+		GameState.gold = wallet_keep.x
+		GameState.cans = wallet_keep.y
 	inst.queue_free()
 	await get_tree().process_frame
 
@@ -435,12 +447,14 @@ func _run_all() -> void:
 			GameState.energy = 3
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_BATTLE, false))
+	Bm.plays_force = 1  # 휴대폰과 같이 행동력·광고 충전을 켠다 — 광고는 시험에서 안 불러와져 회색 + 이유 줄 (5차 74)
 	await _shot(T, "energy_short", func(i: Node) -> void:  # 행동력이 없을 때 시작을 누름 (4차 54)
 			GameState.energy = 0
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_BATTLE, false)
 			await get_tree().process_frame
 			i.open_energy_pop(), 40)
+	Bm.plays_force = -1
 	GameState.energy = 10
 	GameState.vip_until = vip_keep57
 	# 상점 탭 — 위 · 가운데 · 끝까지 내린 자리 (2026-12-05 카드 겹침 점검)

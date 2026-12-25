@@ -382,6 +382,7 @@ static func draw_tex(ci: CanvasItem, name: String, rect: Rect2,
 	var size := ts * s
 	ci.draw_texture_rect(t, Rect2(rect.position + (rect.size - size) / 2.0, size),
 			false, modulate)
+	_audit_pic(ci, Rect2(rect.position + (rect.size - size) / 2.0, size), name)
 
 
 ## 그림을 폭 w에 맞춰 (center 기준) 그린다. 그린 높이를 돌려준다.
@@ -394,6 +395,7 @@ static func draw_tex_w(ci: CanvasItem, name: String, center: Vector2, w: float,
 	var h := w * ts.y / ts.x
 	ci.draw_texture_rect(t, Rect2(center - Vector2(w, h) / 2.0, Vector2(w, h)),
 			false, modulate)
+	_audit_pic(ci, Rect2(center - Vector2(w, h) / 2.0, Vector2(w, h)), name)
 	return h
 
 
@@ -888,8 +890,29 @@ static func _audit_text(ci: CanvasItem, s: String, f: Font, base: Vector2, w: fl
 	if not JellyBox.audit_on or s.strip_edges() == "":
 		return
 	var asc := f.get_ascent(size) * 0.78  # 글자 윗선 (대문자·한글 높이쯤)
+	# full = 아래로 내려가는 획까지 — 겹침 정밀 점검용 (12-25 UI/UX 5차 83: 아래가 가려진 글자를 못 잡았다)
 	JellyBox.audit.append({"ci": ci.get_canvas_item(), "outer": Rect2(base.x, base.y - asc, w, asc),
+			"full": Rect2(base.x, base.y - asc, w, asc + f.get_descent(size) * 0.9),
 			"face": Rect2(), "kind": "text", "s": s, "node": ci, "px": size, "col": col})  # node·px = 실제 보이는 크기 측정 (ui_measure.drawn)
+
+
+## UI 겹침 점검용: 그린 그림(아이콘) 자리 (12-25 UI/UX 5차 83 — 보상 그림이 카드 테를 밟는 것).
+static func _audit_pic(ci: CanvasItem, r: Rect2, name: String) -> void:
+	if not JellyBox.audit_on or r.size.x < 8.0:
+		return
+	# 그림의 투명 여백은 뺀다 — 보이는 픽셀이 차지한 칸만 (영웅 그림의 빈 위쪽이 제목을 덮는다고 잘못 잡았다)
+	var t := tex(name) if name != "" else null
+	if t != null:
+		if not _pic_used.has(name):
+			var img := t.get_image()
+			_pic_used[name] = Rect2(img.get_used_rect()) if img != null else Rect2(Vector2.ZERO, t.get_size())
+		var u: Rect2 = _pic_used[name]
+		var k := r.size / t.get_size()
+		r = Rect2(r.position + u.position * k, u.size * k)
+	JellyBox.audit.append({"ci": ci.get_canvas_item(), "outer": r, "face": Rect2(), "kind": "pic", "name": name})
+
+
+static var _pic_used := {}  # 그림 이름 → 보이는 픽셀 칸 (겹침 점검 전용)
 
 
 static func text_width(s: String, size: int, bold := false) -> float:
@@ -1434,6 +1457,7 @@ static func art_icon(ci: CanvasItem, name: String, at: Vector2, d: float, mod :=
 	if t == null:
 		return false
 	ci.draw_texture_rect(t, Rect2(at - Vector2(d, d) / 2.0, Vector2(d, d)), false, mod)
+	_audit_pic(ci, Rect2(at - Vector2(d, d) / 2.0, Vector2(d, d)), name)
 	return true
 
 
@@ -1577,6 +1601,39 @@ static func commas(n: int) -> String:
 	return ("-" if n < 0 else "") + out
 
 
+## 큰 수를 줄여 쓴다 — 위 바 재화 알약이 한 줄에 안 들어갈 때만 (12-25 UI/UX 5차 69).
+## 한국어 10.0만·1.2억, 일본어 10.0万·1.2億, 간체 10.0万·1.2亿, 번체 10.0萬·1.2億, 그 밖 100.5K·1.2M(·1.2B).
+## 내림이라 가진 것보다 크게 보이지 않는다. 소수점은 언어 관례(독·불·러·스페인어 외 콤마 쓰는 말은 ,).
+## 10,000 아래는 그대로 쉼표.
+static func short_num(n: int, frac := true) -> String:
+	var a := absi(n)
+	if a < 10000:
+		return commas(n)
+	var loc := TranslationServer.get_locale()
+	var lang := loc.get_slice("_", 0)
+	var units: Array = []  # [[나눌 수, 붙일 글자]...] 큰 것부터
+	match lang:
+		"ko":
+			units = [[100000000, "억"], [10000, "만"]]
+		"ja":
+			units = [[100000000, "億"], [10000, "万"]]
+		"zh":
+			units = [[100000000, "亿" if loc != "zh_TW" else "億"], [10000, "万" if loc != "zh_TW" else "萬"]]
+		_:
+			units = [[1000000000, "B"], [1000000, "M"], [1000, "K"]]
+	var dec := "," if lang in ["de", "fr", "ru", "pt", "it", "tr", "pl"] else "."
+	for u: Array in units:
+		var d: int = u[0]
+		if a >= d:
+			var whole := a / d
+			var tenth := (a % d) * 10 / d if frac else 0
+			var t := str(whole) if whole >= 1000 or tenth == 0 else "%d%s%d" % [whole, dec, tenth]
+			if whole >= 1000:
+				t = commas(whole)
+			return ("-" if n < 0 else "") + t + str(u[1])
+	return commas(n)
+
+
 ## 통조림 캔 아이콘 — 피그마 캔 그림(can.png)을 `at` 중심, 높이 h로.
 static func can_icon(ci: CanvasItem, at: Vector2, h: float, _outline := true) -> void:
 	var t := tex("can.png")
@@ -1586,6 +1643,7 @@ static func can_icon(ci: CanvasItem, at: Vector2, h: float, _outline := true) ->
 	var ts := t.get_size()
 	var w := h * ts.x / ts.y
 	ci.draw_texture_rect(t, Rect2(at - Vector2(w, h) / 2.0, Vector2(w, h)), false)
+	_audit_pic(ci, Rect2(at - Vector2(w, h) / 2.0, Vector2(w, h)), "can.png")
 
 
 ## 골드 코인 아이콘 (coin.png).
@@ -1597,3 +1655,4 @@ static func coin_icon(ci: CanvasItem, at: Vector2, h: float) -> void:
 	var ts := t.get_size()
 	var w := h * ts.x / ts.y
 	ci.draw_texture_rect(t, Rect2(at - Vector2(w, h) / 2.0, Vector2(w, h)), false)
+	_audit_pic(ci, Rect2(at - Vector2(w, h) / 2.0, Vector2(w, h)), "coin.png")

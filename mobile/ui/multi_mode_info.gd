@@ -25,8 +25,9 @@ func open(m: String) -> void:
 	_set_title(tr("BATTLE_TITLE" if mode == "battle" else "COOP_TITLE"))
 	_clear_body()
 	# 대전은 아래 판이 짧고 위 줄 설명이 길다 — 위 판 +80 (2026-12-25 2차: 두 줄에 맞춰 35 px 로 줄던 설명을 세 줄까지)
-	var up := 80.0 if mode == "battle" else 0.0
-	_resize_h(1020.0 + up if mode == "battle" else _card_size().y)
+	# 12-25 5차 76: 협동도 위 판 +80 — 세 줄 설명 줄의 제목이 위 구분선에 붙었다
+	var up := 80.0
+	_resize_h(1020.0 + up if mode == "battle" else _card_size().y + up)
 	var w := _body.size.x
 	_plate(Rect2(0.0, ROWS_Y, w, ROWS_H + up), _draw_rows)
 	_plate(Rect2(0.0, LOW_Y + up, w, LOW_H), _draw_tiers if mode == "battle" else _draw_coop_trophy)

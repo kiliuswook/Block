@@ -11,6 +11,7 @@ const PRE := 2  # 연출 시작 2칸 전부터 찍는다 (2026-12-25 UI/UX 3차)
 const CELL_W := 270
 const Weapons := preload("res://core/scripts/weapons.gd")
 var _achv_keep: Array = []
+var _achv_kept := false
 var _scene := T  # 띠를 찍을 씬 (결과창 띠는 협동 씬 — 12-25 4차 48)
 const COOP := "res://mobile/coop/coop_main.tscn"
 var _fresh_title := false  # 타이틀 스플래시부터 찍는 띠
@@ -95,9 +96,11 @@ func _run_all() -> void:
 				i._wpn._open_pop("claw"))
 	await _strip_n("achv_claim", 14, func(i: Node) -> void:
 				GameState.gold_earned = maxi(GameState.gold_earned, 25000)  # 금액 사냥꾼 한 단계 받을 수 있게
-				if not _achv_keep.is_empty():  # 데우기 판이 받은 것을 되돌린다
+				if _achv_kept:  # 데우기 판이 받은 것을 되돌린다 (12-25 5차 81: 처음 받은 목록이 비어 있으면 안 되돌려 두 번째 띠에 받을 것이 없었다)
 					GameState.achv_claimed = _achv_keep.duplicate()
 				_achv_keep = GameState.achv_claimed.duplicate()
+				_achv_kept = true
+				Achv.check()
 				_lobby(i),
 			func(i: Node) -> void: i._achv._all.pressed.emit(), 0.12,
 			func(i: Node) -> void: i._open_achv())

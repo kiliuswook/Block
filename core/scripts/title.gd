@@ -406,6 +406,7 @@ var _plays_msg: Label
 var _plays_ad: Button
 var _plays_vip: Button
 var _plays_buy: Button  # 행동력 창 — 캔으로 사기 (2026-12-14)
+var _plays_why: Label  # 행동력 창 — 회색 광고 버튼의 이유 한 줄
 var _plays_tick: Timer  # 행동력 창 — 다음 1개까지 남은 시간을 1초마다
 
 
@@ -425,24 +426,31 @@ func _open_plays_pop(mode: int) -> void:
 
 func _build_plays_pop() -> void:
 	_plays_pop = _make_overlay("", func() -> void: _plays_pop.visible = false,
-			Vector2(800.0, 470.0), true)
+			Vector2(800.0, 590.0), true)  # 12-25 5차 74: 470 → 590 (글자·버튼이 붙고 버튼이 낮았다)
 	var body: Control = _plays_pop.get_meta("body")
 	_plays_msg = Label.new()
 	_plays_msg.position = Vector2(0.0, 0.0)
-	_plays_msg.size = Vector2(body.size.x, 120.0)
+	_plays_msg.size = Vector2(body.size.x, 150.0)
 	_plays_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_plays_msg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_plays_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiKit.label(_plays_msg, 26, TEXT)
 	body.add_child(_plays_msg)
 	_plays_ad = BmUi.ad_button(28)
-	_plays_ad.size = Vector2(520.0, 84.0)
-	_plays_ad.position = Vector2((body.size.x - 520.0) / 2.0, 140.0)
+	_plays_ad.size = Vector2(520.0, 100.0)  # 화면 120 px (로비 1.2배)
+	_plays_ad.position = Vector2((body.size.x - 520.0) / 2.0, 170.0)
 	_plays_ad.pressed.connect(_on_plays_ad)
 	body.add_child(_plays_ad)
+	# 회색 [충전하기] 아래 한 줄 이유 — 광고가 아직 준비되지 않았다 (12-25 5차 74)
+	_plays_why = Label.new()
+	_plays_why.position = Vector2(0.0, 282.0)
+	_plays_why.size = Vector2(body.size.x, 40.0)
+	_plays_why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.label(_plays_why, 20, UiKit.MUTED)
+	body.add_child(_plays_why)
 	_plays_vip = Button.new()
-	_plays_vip.size = Vector2(520.0, 76.0)
-	_plays_vip.position = Vector2((body.size.x - 520.0) / 2.0, 240.0)
+	_plays_vip.size = Vector2(520.0, 100.0)
+	_plays_vip.position = Vector2((body.size.x - 520.0) / 2.0, 340.0)
 	UiKit.btn_cta(_plays_vip, 28)
 	_plays_vip.pressed.connect(func() -> void:
 		Sfx.play("click")
@@ -450,8 +458,8 @@ func _build_plays_pop() -> void:
 		_on_plus("cans"))  # 상점 (VIP 카드는 캔 절에 있다)
 	body.add_child(_plays_vip)
 	_plays_buy = BmUi.ad_button(28)
-	_plays_buy.size = Vector2(520.0, 84.0)
-	_plays_buy.position = Vector2((body.size.x - 520.0) / 2.0, 240.0)
+	_plays_buy.size = Vector2(520.0, 100.0)
+	_plays_buy.position = Vector2((body.size.x - 520.0) / 2.0, 340.0)
 	_plays_buy.pressed.connect(_on_energy_buy)
 	body.add_child(_plays_buy)
 	_plays_tick = Timer.new()
@@ -497,9 +505,18 @@ func _refresh_energy_pop() -> void:
 		BmUi.set_ad_button(_plays_ad, tr("ENERGY_AD_BTN"), "energy", "+%d" % Bm.ENERGY_REFILL,
 				BmUi.DONE, false)
 	_plays_ad.visible = Bm.vip_on() or Bm.ads_on()
+	# 회색일 때 이유 한 줄 — 광고가 아직 안 불러와졌거나(다른 광고가 도는 중 포함) 오늘 광고 충전을 다 썼다
+	var why := ""
+	if _plays_ad.visible and not Bm.vip_on():
+		if Bm.play_ad_offered(Bm.PLAY_MULTI):
+			if not (Bm.ad_ready(Bm.MORE_PLAYS) and not Bm.busy):
+				why = tr("BM_AD_WAIT")
+		elif Bm.plays_on() and Bm.PLAY_ADS_PER_DAY > 0 and Bm.play_ads_left(Bm.PLAY_MULTI) <= 0:
+			why = tr("PLAYS_AD_DONE")
+	_plays_why.text = why
 	BmUi.set_ad_button(_plays_buy, tr("ENERGY_BUY_BTN").format({"n": Bm.ENERGY_BUY_CANS}), "energy",
 			"+%d" % Bm.ENERGY_REFILL, BmUi.READY if GameState.cans >= Bm.ENERGY_BUY_CANS else BmUi.WAIT, false)
-	UiKit.btn_cta(_plays_buy, 28)
+	UiKit.btn_price(_plays_buy, 28)  # 캔을 내는 값 버튼 = 노랑 (12-25 5차 74, docs/art/ui_buttons.md)
 	_plays_buy.visible = true
 	_plays_vip.visible = false
 
@@ -510,6 +527,8 @@ func _refresh_plays_pop() -> void:
 		return
 	if _plays_buy != null:
 		_plays_buy.visible = false
+	if _plays_why != null:
+		_plays_why.text = ""
 	_plays_ad.visible = true
 	var m := tr(Bm.play_mode_key(_plays_mode))
 	(_plays_pop.get_meta("head") as Label).text = tr("PLAYS_OUT_TITLE")
@@ -2900,9 +2919,10 @@ func _draw_unlock(ci: Control) -> void:
 		line = tr("CHAR_UNLOCK_PARTS_GAIN").format({"parts": " · ".join(names)})
 	UiKit.text(ci, line, Vector2(w / 2.0, cy + (122.0 if vh > vw else 140.0)), 20, TEXT, true, 1, w - 20.0)
 	# 2026-12-25 UI/UX 2차: 한 줄에 맞춰 화면 26 px 로 줄던 안내 — 세로는 두 줄까지 줄바꿈 (가로는 예전대로)
+	# 12-25 UI/UX 5차 79: 세로(모바일)는 '나만의 캐릭터 꾸미기 재료' 안내를 뺀다 — 모바일에 숨긴 기능을 광고했다
+	# (파츠가 열리는 동작은 그대로 — 가로(PC 보류)는 예전대로)
 	if vh > vw:
-		UiKit.text_wrap(ci, tr("CHAR_UNLOCK_PARTS_HINT"), Vector2(w / 2.0, cy + 162.0), 17,
-				UiKit.DESC_INK, false, w - 40.0, 2, 1)
+		pass
 	else:
 		UiKit.text(ci, tr("CHAR_UNLOCK_PARTS_HINT"), Vector2(w / 2.0, cy + 185.0), 17,
 				UiKit.MUTED, false, 1, w - 40.0)

@@ -90,6 +90,7 @@ func _ready() -> void:
 			_got.visible = false)
 	# 받은 보상 판이 떠 있는 동안 아래 줄 버튼은 숨긴다 (판 칸이 흐린 버튼 위에 겹쳐 보이지 않게, 2026-12-19)
 	_got.visibility_changed.connect(func() -> void:
+		_scroll.visible = not _got.visible  # 12-25 5차 78: 판 뒤 목록을 아예 숨겨 흰 판으로 가릴 필요가 없다
 		for row in _list.get_children():
 			for c in row.get_children():
 				if c is Button:
@@ -335,14 +336,14 @@ func show_got(results: Array) -> void:
 func _draw_got() -> void:
 	var w := _got.size.x
 	var h := _got.size.y
-	_got.draw_rect(Rect2(Vector2.ZERO, _got.size), Color.WHITE)  # 뒤 목록이 비쳐 겹쳐 보였다 (2026-12-25 2차)
+	# 12-25 5차 78: 크림 카드 안 큰 흰 판이 비어 보였다 — 뒤 목록은 숨기고(_scroll) 판은 칠하지 않는다, 내용은 세로 가운데
 	var cols := 3
 	var cw := 250.0
 	var ch := 96.0
 	var gap := 20.0
 	var rows := ceili(_got_items.size() / float(cols))
 	var grid_h := rows * ch + (rows - 1) * gap
-	var top := maxf(200.0, (h - grid_h) / 2.0 - 40.0)
+	var top := maxf(200.0, h / 2.0 - (grid_h - 98.0) / 2.0)  # 반짝이(top-198)~'눌러서 닫기'(top+grid_h+100) 가 가운데
 	UiKit.art_icon(_got, "art_sparkle.png", Vector2(w / 2.0, top - 150.0), 96.0)
 	UiKit.text(_got, tr("MAIL_GOT"), Vector2(w / 2.0, top - 50.0), 40, UiKit.BROWN, true, 1)
 	for i in _got_items.size():

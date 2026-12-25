@@ -23,7 +23,7 @@ const VIP_GOLD := Color("ffd84a")
 const VIP_BTN_W := 264.0  # 2026-12-25 UI/UX 196 → 236 (글자가 칸에 맞춰 29 px 로 줄었다)
 const DICE_Y := 800.0  # 주사위 판 위 (VIP 띠가 들어오며 608 → 720, 12-25 띠 +80 → 800)
 const DICE_H := 540.0
-const DICE_D := 236.0  # 주사위 그림 크기
+const DICE_D := 200.0  # 주사위 그림 크기 (12-25 5차 73: 236 → 200 — 아래 '캔 +n개' 가 [오늘 주사위 끝] 버튼에 가렸다)
 const BTN_H := 92.0
 ## art_dice.png 의 빈 앞면 (그림 크기에 대한 비율) — 눈 숫자를 여기 쓴다.
 const FACE_C := Vector2(0.41, 0.586)
@@ -385,7 +385,7 @@ func _draw_dice_box(ci: Control) -> void:
 		ci.draw_string(f, fc + Vector2(-sw / 2.0, fsz * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, face_w, fsz, col)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _got > 0 and (_roll_t < 0.0 or _roll_t >= ROLL_TIME):
-		var y := cy + DICE_D / 2.0 + 40.0
+		var y := cy + DICE_D / 2.0 + 44.0
 		var t := tr("ATTEND_DICE_GOT").format({"n": _got})
 		var tw := UiKit.text_width(t, 28, true)
 		UiKit.can_icon(ci, Vector2(w / 2.0 - tw / 2.0 - 26.0, y - 10.0), 40.0)

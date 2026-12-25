@@ -76,6 +76,10 @@ func row2_bottom() -> float:
 const NUM_PX := 28
 const NUM_PX_MIN := 25  # 화면 36 px (글자 1.2 × 로비 1.2)
 var _num_px := NUM_PX
+## 글자를 NUM_PX_MIN 까지 줄여도 한 줄에 안 들어가면 큰 수를 줄여 쓴다(10.0만 · 100.5K, UiKit.short_num) —
+## 재화 알약은 어느 화면에서도 둘째 줄로 내려가지 않는다 (12-25 UI/UX 5차 69: 골드 100,599 · 캔 10,229 일 때
+## 알약이 둘째 줄로 내려와 설정의 [쿠폰 입력]·상점 탭을 덮었다)
+var _abbr := 0  # 0 = 그대로 · 1 = 큰 쪽 하나만 줄여 쓰기 · 2 = 둘 다 · 3 = 둘 다 소수점 없이
 var stack_wallet := false:
 	set(v):
 		stack_wallet = v
@@ -307,6 +311,7 @@ func _layout() -> void:
 	# 지갑 알약 둘 — 오른쪽 가장자리에서 왼쪽으로.
 	_wallet.visible = show_wallet and header != "lv_only"
 	_num_px = NUM_PX
+	_abbr = 0
 	var pw := _pill_w(_gold_text()) + PILL_GAP + _pill_w(_cans_text())
 	_wallet.size = Vector2(pw, PILL_H)
 	var right := vp.x - MARGIN.x
@@ -359,14 +364,23 @@ func _layout() -> void:
 		var gap := 8.0 if _compact else 12.0
 		var one_row := _wallet.position.x >= _card.position.x + w + gap
 		# 2026-12-25 UI/UX: 로비 위 바는 금액이 길어져도(캔 10,013 등) 아랫줄로 내려가지 않는다 —
-		# 숫자 글자를 NUM_PX_MIN 까지 줄여 같은 줄에 맞춘다 (재화 자리 고정)
-		while not one_row and header == "menu" and _placed == Vector2.INF and not align_right \
-				and _num_px > NUM_PX_MIN:
-			_num_px -= 1
-			pw = _pill_w(_gold_text()) + PILL_GAP + _pill_w(_cans_text())
-			_wallet.size.x = pw
-			_wallet.position.x = vp.x - 24.0 - pw - reserve_right
-			one_row = _wallet.position.x >= _card.position.x + w + gap
+		# 숫자 글자를 NUM_PX_MIN 까지 줄이고, 그래도 안 되면 큰 수를 줄여 쓴다 (5차 69 — 모든 탭·페이지·팝업)
+		var fit_row := _placed == Vector2.INF and not align_right and (header == "menu" or header == "page")
+		var res_r := reserve_right if header == "menu" else 0.0
+		for pass_i in 4:
+			if one_row or not fit_row:
+				break
+			if pass_i > 0:
+				_abbr = pass_i
+				_num_px = NUM_PX
+			while true:
+				pw = _pill_w(_gold_text()) + PILL_GAP + _pill_w(_cans_text())
+				_wallet.size.x = pw
+				_wallet.position.x = vp.x - 24.0 - pw - res_r
+				one_row = _wallet.position.x >= _card.position.x + w + gap
+				if one_row or _num_px <= NUM_PX_MIN:
+					break
+				_num_px -= 1
 		_row2 = not one_row and header == "menu" and _placed == Vector2.INF
 		if not one_row:
 			_wallet.position = Vector2(vp.x - MARGIN.x + 28.0 - pw, top + CARD.y + 10.0)
@@ -430,11 +444,13 @@ func _pill_w(num: String) -> float:
 
 
 func _gold_text() -> String:
-	return UiKit.commas(gold_shown())
+	var big := gold_shown() >= (GameState.cans if _cans_shown < 0 else _cans_shown)
+	return UiKit.short_num(gold_shown(), _abbr < 3) if _abbr >= 2 or (_abbr == 1 and big) else UiKit.commas(gold_shown())
 
 
 func _cans_text() -> String:
-	return UiKit.commas(GameState.cans if _cans_shown < 0 else _cans_shown)
+	var n := GameState.cans if _cans_shown < 0 else _cans_shown
+	return UiKit.short_num(n, _abbr < 3) if _abbr >= 2 or (_abbr == 1 and n > gold_shown()) else UiKit.commas(n)
 
 
 ## 보상 받기 연출 (2026-12-25 UI/UX 2차, docs/art/ui_motion.md REWARD) — 우편·업적·출석에서 받은 골드·캔이

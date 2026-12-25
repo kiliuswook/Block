@@ -433,7 +433,7 @@ func _fx_spot(i: int) -> Vector2:
 	var row := i / FX_COLS
 	var in_row := mini(FX_COLS, n - row * FX_COLS)
 	var col := i % FX_COLS
-	return Vector2(_vw / 2.0 + (col - (in_row - 1) / 2.0) * FX_CELL.x,
+	return Vector2(_vw / 2.0 + (col - (in_row - 1) / 2.0) * _fx_cell_x(),
 			_vh * 0.44 + (row - (rows - 1) / 2.0) * FX_CELL.y)
 
 
@@ -502,9 +502,14 @@ func _draw_fx() -> void:
 		if u >= 1.0:
 			var pop := clampf((_fx_t - FX_STAGGER * i - FX_FLY) / 0.18, 0.0, 1.0)
 			var ts := 0.6 + 0.4 * GachaShow._back(pop)
-			_fx.draw_set_transform(p + Vector2(0.0, 84.0), 0.0, Vector2(ts, ts))
-			UiKit.text(_fx, "×%d" % int(it.n), Vector2(0.0, 16.0), 50, Color(UiKit.TEXT, a),
-					true, 1)
+			if ts >= 0.999 and out <= 0.0:  # 다 튀어나온 뒤에는 변환 없이 제자리에 (겹침 점검이 칸을 바로 읽는다)
+				_fx.draw_set_transform(Vector2.ZERO)
+				UiKit.text(_fx, "×%d" % int(it.n), p + Vector2(0.0, 100.0), 50, Color(UiKit.TEXT, a),
+						true, 1)
+			else:
+				_fx.draw_set_transform(p + Vector2(0.0, 84.0), 0.0, Vector2(ts, ts))
+				UiKit.text(_fx, "×%d" % int(it.n), Vector2(0.0, 16.0), 50, Color(UiKit.TEXT, a),
+						true, 1)
 	_fx.draw_set_transform(Vector2.ZERO)
 	GachaShow.burst(_fx, mid, (_fx_t - gather) / 1.2, 16 + 6 * mini(n, 4), 460.0, 7)
 	_fx.draw_set_transform(Vector2.ZERO)
@@ -512,6 +517,20 @@ func _draw_fx() -> void:
 	if la > 0.0:
 		UiKit.text(_fx, _fx_line, Vector2(_vw / 2.0, mid.y + float(lay.line_y)), FX_LINE_SIZE,
 				Color(UiKit.BROWN, la), true, 1, line_w)
+
+
+## 보상 칸 가로 간격 — 화면 폭(로비 900)에 한 줄 4칸이 다 들어가게 줄인다 (12-25 UI/UX 5차 71:
+## 4칸 줄이 카드보다 넓어 양 끝 보상이 노란 테를 넘었다).
+func _fx_room() -> float:
+	var ins := _fx_insets()
+	return _vw - 96.0 - ins[0] - ins[2] - FX_PAD * 2.0
+
+
+func _fx_cell_x() -> float:
+	var cols := mini(_fx_items.size(), FX_COLS)
+	if cols <= 1:
+		return FX_CELL.x
+	return minf(FX_CELL.x, (_fx_room() - FX_ICON - 14.0 - 24.0) / float(cols - 1))
 
 
 ## 보상 카드 자리 (가운데 기준, 크기 1일 때). 크림 안쪽 면 = 내용(맨 위 냥이 칸 ~ 맨 아래 안내 줄)을
@@ -524,8 +543,8 @@ func _fx_layout(n: int, rows: int) -> Dictionary:
 	var f := UiKit.font_bold()
 	var bottom := line_y + f.get_descent(FX_LINE_SIZE)
 	var ins := _fx_insets()
-	var room := _vw - 96.0 - ins[0] - ins[2] - FX_PAD * 2.0  # 화면에 들어가는 내용 폭
-	var row_w := (mini(n, FX_COLS) - 1) * FX_CELL.x + FX_ICON + 14.0
+	var room := _fx_room()  # 화면에 들어가는 내용 폭
+	var row_w := (mini(n, FX_COLS) - 1) * _fx_cell_x() + FX_ICON + 14.0 + 24.0
 	var line_w := minf(UiKit.text_width(_fx_line, FX_LINE_SIZE, true), room)
 	var w := minf(maxf(row_w, line_w), room)
 	var face := Rect2(-w / 2.0 - FX_PAD, top - FX_PAD, w + FX_PAD * 2.0, bottom - top + FX_PAD * 2.0)

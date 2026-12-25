@@ -586,6 +586,10 @@ func _draw_xp_gauge() -> void:
 # --- 레벨업 팝업 (피그마 "팝업_레벨업") --------------------------------------------------
 
 
+const LVUP_BTN_H := 110.0
+const LVUP_BTN_GAP := 34.0  # 젤리 돌기 10 + 틈 24
+
+
 func _build_levelup() -> void:
 	_lvup = Control.new()
 	_lvup.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -616,7 +620,7 @@ func _build_levelup() -> void:
 	UiKit.grow_hit(ok, 120.0, 40.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	_lvup.set_meta("ok", ok)
 	_lv2x_btn = BmUi.ad_button(26)
-	_lv2x_btn.size = Vector2(400.0, 68.0)
+	_lv2x_btn.size = Vector2(400.0, LVUP_BTN_H)  # 12-25 5차 70: [확인]과 같은 높이
 	_lv2x_btn.pressed.connect(_on_levelup2x)
 	_lvup_face.add_child(_lv2x_btn)
 	UiKit.grow_hit(_lv2x_btn, 120.0, 40.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
@@ -625,8 +629,10 @@ func _build_levelup() -> void:
 func _open_levelup() -> void:
 	var vp := get_viewport_rect().size
 	_refresh_bm()
-	var card := Vector2(850.0, 900.0 if _lv2x_btn.visible else 810.0)  # 12-25 2차 확인 버튼 +42
-	_lv2x_btn.position = Vector2((card.x - 400.0) / 2.0, card.y - 30.0 - 68.0 - 90.0)
+	# 12-25 5차 70: [보상 2배]가 [확인]에 겹쳐 닿았다 — 두 버튼 같은 높이 LVUP_BTN_H, 사이 LVUP_BTN_GAP(돌기 포함)
+	var card := Vector2(850.0, 950.0 if _lv2x_btn.visible else 810.0)
+	_lv2x_btn.position = Vector2((card.x - 400.0) / 2.0,
+			card.y - 30.0 - LVUP_BTN_H - LVUP_BTN_GAP - LVUP_BTN_H)
 	_lvup_face.position = ((vp - card) / 2.0).floor()
 	_lvup_face.size = card
 	if vp.y > vp.x:
@@ -683,7 +689,7 @@ func _draw_levelup() -> void:
 	# 게이지.
 	var total := _xp_to
 	var lv := Account.level_at(total)
-	var bar := Rect2(w / 2.0 - 220.0, 590.0, 440.0, 16.0)
+	var bar := Rect2(w / 2.0 - 180.0, 590.0, 360.0, 16.0)  # 12-25 5차 70: 'n / m XP' 가 카드 테에 닿아 줄임
 	var lv_text := tr("MENU_LEVEL").format({"level": lv})
 	UiKit.text(ci, lv_text, Vector2(bar.position.x - 12.0, bar.position.y + 14.0), 18,
 			UiKit.TEXT, true, 2)

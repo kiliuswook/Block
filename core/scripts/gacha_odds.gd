@@ -116,24 +116,23 @@ func _open_cats(pool: Array[String]) -> void:
 func _draw_cat_tile(ci: Control, id: String) -> void:
 	var sz := ci.size
 	UiKit.round_rect(ci, Rect2(Vector2.ZERO, sz), UiKit.PANEL, 16)
-	var name_h := 34.0
-	var line_h := 26.0
-	var art := Rect2(10.0, 8.0, sz.x - 20.0, sz.y - 14.0 - name_h - line_h)
+	# 12-25 5차 72: 글자 단계로 커진 글자 키로 줄 높이를 잰다 — NEW·'n단계까지' 가 이름 아래를 가렸다
+	var name_px := float(UiKit.fs_at(ci, 21))
+	var sub_px := float(UiKit.fs_at(ci, 15))
+	var name_h := name_px * 1.05 + 6.0
+	var line_h := sub_px * 1.3 + 8.0
+	var art := Rect2(10.0, 8.0, sz.x - 20.0, sz.y - 12.0 - name_h - line_h)
 	# 시트 그림은 둘레 여백이 커서 _fit_cat 비율보다 1.25배 크게 그려야 칸을 채운다
 	var s := minf(art.size.y / (CAT_UP + CAT_DOWN), art.size.x / (CAT_SIDE * 2.0)) * 1.25
 	var at := Vector2(art.get_center().x,
 			art.position.y + (art.size.y - s * (CAT_UP + CAT_DOWN)) / 2.0 + s * CAT_UP)
 	Player.paint_cat(ci, at, s, 0.0, true, false, GameState.cat_skin(id))
-	var name_y := art.end.y + name_h - 4.0
+	var name_y := art.end.y + name_px * 0.82 + 4.0
 	UiKit.text(ci, tr(str(GameState.get_cat(id).name)), Vector2(sz.x / 2.0, name_y), 21,
 			UiKit.TEXT, true, 1, sz.x - 16.0)
-	var grade := GameState.cat_grade(id)
-	if grade == 0:
-		_new_pill(ci, sz.x / 2.0, name_y + 4.0, 22.0, 15)
-	else:
-		UiKit.text(ci, tr("ODDS_COPIES").format({"left": GameState.copies_to_next(id),
-				"grade": grade + 1}), Vector2(sz.x / 2.0, name_y + line_h - 2.0), 15,
-				UiKit.MUTED, false, 1, sz.x - 16.0)
+	_sub_line(ci, name_y + name_px * 0.3 + 8.0, sub_px, 15, GameState.cat_grade(id) == 0,
+			tr("ODDS_COPIES").format({"left": GameState.copies_to_next(id),
+			"grade": GameState.cat_grade(id) + 1}))
 
 
 ## 장비 뽑기 — 포함 장비를 그림 카드 격자로 (냥이 일반 뽑기의 "포함 냥이"와 같은 꼴, 2026-12-11).
@@ -167,23 +166,31 @@ func _open_gears() -> void:
 func _draw_gear_tile(ci: Control, id: String) -> void:
 	var sz := ci.size
 	UiKit.round_rect(ci, Rect2(Vector2.ZERO, sz), UiKit.PANEL, 16)
-	var name_h := 38.0
-	var line_h := 28.0
+	var name_px := float(UiKit.fs_at(ci, 24))
+	var sub_px := float(UiKit.fs_at(ci, 17))
+	var name_h := name_px * 1.05 + 6.0
+	var line_h := sub_px * 1.3 + 8.0
 	var lv := GameState.weapon_level(id)
-	var side := minf(sz.x - 28.0, sz.y - 22.0 - name_h - line_h)
+	var side := minf(sz.x - 28.0, sz.y - 18.0 - name_h - line_h)
 	var tex := Weapons.icon_tex(id, maxi(lv, 1))
 	if tex != null:
-		ci.draw_texture_rect(tex, Rect2((sz.x - side) / 2.0, 10.0, side, side), false)
-	var name_y := 10.0 + side + name_h - 6.0
+		ci.draw_texture_rect(tex, Rect2((sz.x - side) / 2.0, 8.0, side, side), false)
+	var name_y := 8.0 + side + name_px * 0.82 + 4.0
 	UiKit.text(ci, tr(str(Weapons.NAME_KEY[id])), Vector2(sz.x / 2.0, name_y), 24,
 			UiKit.TEXT, true, 1, sz.x - 16.0)
-	if lv == 0:
-		_new_pill(ci, sz.x / 2.0, name_y + 6.0, 26.0, 17)
+	var pr := GameState.weapon_progress(id)
+	_sub_line(ci, name_y + name_px * 0.3 + 8.0, sub_px, 17, lv == 0,
+			tr("ODDS_GEAR_LEFT").format({"left": maxi(0, int(pr[1]) - int(pr[0])), "grade": lv + 1}))
+
+
+## 이름 아래 한 줄 — 없는 것은 NEW 알약, 있는 것은 '다음 단계까지' 글자. top = 그 줄 윗선 (이름 글자 아래 + 틈).
+func _sub_line(ci: Control, top: float, px: float, size: int, is_new: bool, s: String) -> void:
+	var sz := ci.size
+	if is_new:
+		var h := px * 1.3
+		_new_pill(ci, sz.x / 2.0, top, h, size)
 	else:
-		var pr := GameState.weapon_progress(id)
-		UiKit.text(ci, tr("ODDS_GEAR_LEFT").format({"left": maxi(0, int(pr[1]) - int(pr[0])),
-				"grade": lv + 1}), Vector2(sz.x / 2.0, name_y + line_h), 18,
-				UiKit.MUTED, false, 1, sz.x - 16.0)
+		UiKit.text(ci, s, Vector2(sz.x / 2.0, top + px * 0.86), size, UiKit.MUTED, false, 1, sz.x - 16.0)
 
 
 ## `NEW` 알약 — 글자 단계 크기(UiKit.pill 이 글자에 맞춰 알약을 키운다)로 가운데 맞춤.
