@@ -14,7 +14,7 @@ const SEG_H := 54.0
 const INFO_Y := 64.0
 const INFO_H := 80.0  # 12-25 UI/UX 4차 59: 48 → 80 — 시즌 안내 한 줄이 칸에 맞춰 화면 33 px 로 줄었다 → 두 줄 36 px
 const LIST_Y := 154.0
-const ROW_H := 68.0
+const ROW_H := 100.0  # 줄 높이 화면 120 px (12-25 UI/UX 4차 65, 전 68 = 화면 82)
 const ROW_GAP := 8.0
 const MINE_H := 104.0  # 2026-12-25 UI/UX 2차: 78 → 104 — 두 줄 안내(36 px 단계)가 칸을 넘어 닫기 버튼과 겹쳤다
 const CLOSE_H := 100.0  # 2026-12-25 2차: 60 → 100 — 팝업 주 버튼 화면 120 px 규칙으로 커진 버튼이 내 순위 줄을 덮었다
@@ -238,13 +238,13 @@ func _make_row(rank: int, e: Dictionary, mine: bool) -> Control:
 		var has_prize := weekly and (Ranks.weekly_gold(rank) > 0 or Ranks.weekly_cans(rank) > 0)
 		var two := has_prize or stage > 0
 		var vw_ := UiKit.text(row, Ranks.value_text(mode, v),
-				Vector2(right, 31.0 if two else ROW_H / 2.0 + 8.0), 21, UiKit.TEXT, true, 2)
+				Vector2(right, ROW_H / 2.0 - 3.0 if two else ROW_H / 2.0 + 8.0), 21, UiKit.TEXT, true, 2)
 		var col_w := vw_
 		if has_prize:
-			col_w = maxf(col_w, _draw_prize(row, right, 49.0, rank, 15))
+			col_w = maxf(col_w, _draw_prize(row, right, ROW_H / 2.0 + 15.0, rank, 15))
 		elif stage > 0:
 			col_w = maxf(col_w, UiKit.text(row, "%s %d" % [tr("RANK_STAGE"), stage],
-					Vector2(right, 54.0), 15, UiKit.MUTED, true, 2))
+					Vector2(right, ROW_H / 2.0 + 20.0), 15, UiKit.MUTED, true, 2))
 		var name_room := w - 130.0 - col_w - 28.0 - (58.0 if replay else 0.0)
 		var me := tr("RANK_ME")
 		var me_w := (UiKit.text_width(me, 14, true) + 20.0 + 8.0) if mine else 0.0

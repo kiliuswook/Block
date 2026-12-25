@@ -341,7 +341,12 @@ func _draw() -> void:
 			_draw_solo_best(rr)
 			draw_set_transform_matrix(base)
 	# 얻은 것 셋 — 트로피 · 골드 · 경험치 (같은 모양 칸 + 큰 +n). 가는 선으로 순위 줄과 나눈다
-	draw_line(Vector2(120.0, ROW_TOP - 22.0), Vector2(CARD_W - 120.0, ROW_TOP - 22.0), UiKit.PANEL_LINE, 3.0)
+	if solo and solo_note != "" and _t >= FX_PAY:
+		# 오늘 싱글 골드를 다 받았다 = 골드 칸 바로 아래 한 줄 (12-25 UI/UX 4차 66 — 전에는 아래 최고 기록 줄 안에 있었다)
+		var gx := 40.0 + (CARD_W - 80.0 - CELL_GAP * 2.0) / 3.0 * 1.5 + CELL_GAP
+		UiKit.text(self, solo_note, Vector2(gx, ROW_TOP - 10.0), 24, UiKit.DESC_INK, true, 1, CARD_W - 80.0)
+	else:
+		draw_line(Vector2(120.0, ROW_TOP - 22.0), Vector2(CARD_W - 120.0, ROW_TOP - 22.0), UiKit.PANEL_LINE, 3.0)
 	var cw := (CARD_W - 80.0 - CELL_GAP * 2.0) / 3.0
 	var ats := [FX_TROPHY, FX_PAY, FX_PAY + 0.08]
 	for j in 3:
@@ -580,11 +585,7 @@ func _draw_solo_best(r: Rect2) -> void:
 	var best := tr("HUD_FLOOR").format({"n": maxi(solo_best, team_floors)})
 	var bw := UiKit.text(self, best, Vector2(right, cy + 14.0), 40, UiKit.ORANGE_DEEP, true, 2)
 	var cap := tr("SOLO_STAT_BEST")
-	if solo_note != "":
-		UiKit.text(self, cap, Vector2(x, cy - 4.0), 32, UiKit.TEXT, true, 0, right - bw - 18.0 - x)
-		UiKit.text(self, solo_note, Vector2(x, cy + 34.0), 24, UiKit.DESC_INK, true, 0, right - bw - 18.0 - x)
-	else:
-		UiKit.text(self, cap, Vector2(x, cy + 11.0), 32, UiKit.TEXT, true, 0, right - bw - 18.0 - x)
+	UiKit.text(self, cap, Vector2(x, cy + 11.0), 32, UiKit.TEXT, true, 0, right - bw - 18.0 - x)  # 골드 안내는 골드 칸 아래로 (4차 66)
 
 
 ## 싱글: 첫 칸 = 버틴 시간 (트로피가 없는 판). 그림은 계단이 되는 블록 (시계 그림은 없다).
