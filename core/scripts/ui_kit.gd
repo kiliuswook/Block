@@ -140,6 +140,13 @@ static func fs(size: int) -> int:
 	return int(round(tier_px(px * vk) / vk))
 
 
+## 팝업 ✕ (2026-12-25 UI/UX 점검: 화면에서 그림 ≥ 96 px · 누르는 칸 ≥ 120 px, 모든 팝업 같은 자리)
+const CLOSE_PX := 88.0
+const CLOSE_PAD := 16.0
+## 팝업 주 버튼(확인·취소·받기 …) 화면 높이 하한 — lift_small 이 올린다 (2026-12-25 UI/UX 점검 결정)
+const MAIN_BTN_PX := 120.0
+
+
 ## 팝업 제목 글자 크기 — 세로 화면은 화면에서 늘 POPUP_TITLE_PX(56, 5단계 '제목') 가 되게 카드 배율 k 로 나눈 값
 ## (2026-12-25 UI/UX: 팝업마다 35~86 px 로 제각각이었다). 가로(PC)는 design 그대로 fs().
 const POPUP_TITLE_PX := 56
@@ -152,6 +159,41 @@ static func popup_title_size(design: int, card_k: float) -> int:
 ## 팝업이 열릴 때 부른다 — 카드를 통째로 줄여 그려서 화면에서 36 px(5단계 최소) 아래가 된 Label·Button 글자를
 ## 36 px 로 올린다 (2026-12-25 UI/UX 점검: 팝업 카드 배율 0.85~0.95 가 단계 글자를 30~34 px 로 깎았다).
 ## 칸이 좁으면 TextFit 이 다시 줄인다(하한 0.85) — 그런 칸은 화면마다 넓힌다. meta `tier_free` 는 건너뛴다.
+## 팝업 주 버튼(넓은 글자 버튼 — 확인·취소·받기·모두 받기 …)이 화면에서 MAIN_BTN_PX 보다 낮으면 아래 끝을 두고 위로 키운다.
+## 목록(ScrollContainer) 안 버튼·토글(탭)·글자 없는 버튼(그려 쓰는 버튼은 meta `main_btn` 을 단다)·meta `no_lift` 는
+## 건드리지 않는다 (2026-12-25 UI/UX 점검 결정).
+static func _lift_main_btn(b: Button, root: Node) -> void:
+	if (b.text.strip_edges() == "" and not b.has_meta("main_btn")) or b.toggle_mode or b.has_meta("no_lift") \
+			or b.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+		return
+	var p := b.get_parent()
+	while p != null and p != root:
+		if p is ScrollContainer:
+			return
+		p = p.get_parent()
+	var k := b.get_global_transform_with_canvas().get_scale().y * view_k
+	if k <= 0.0 or b.size.x * k < 280.0 or b.size.y * k >= MAIN_BTN_PX - 0.5:
+		return
+	var need := ceilf(MAIN_BTN_PX / k)
+	if b.get_parent() is Container:
+		b.custom_minimum_size.y = need
+		return
+	b.position.y -= need - b.size.y
+	b.size.y = need
+
+
+## 작은 버튼(목록 [받기]·탭·칩·? 아이콘)의 누르는 칸만 화면 min_px 까지 넓힌다 — 그림은 그대로 (core/scripts/hit_pad.gd).
+## 이미 다른 스크립트가 붙은 버튼은 건드리지 않는다. 옆 버튼과 겹치지 않게 한쪽 pad_max 까지만.
+static func grow_hit(b: Button, min_px := 120.0, pad_max := 28.0) -> void:
+	if b == null:
+		return
+	if b.get_script() == null:
+		b.set_script(load("res://core/scripts/hit_pad.gd"))
+	if b.get_script() != null and b.has_method("hit_pad"):
+		b.set("hit_min_px", min_px)
+		b.set("hit_pad_max", pad_max)
+
+
 static func lift_small(root: Node) -> void:
 	if not _tiers_active() or root == null:
 		return
@@ -159,6 +201,8 @@ static func lift_small(root: Node) -> void:
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		stack.append_array(n.get_children())
+		if n is Button:
+			_lift_main_btn(n as Button, root)
 		if not (n is Label or n is Button) or n.has_meta("tier_free"):
 			continue
 		var c := n as Control
@@ -1226,10 +1270,10 @@ static func round_rect_outline(ci: CanvasItem, r: Rect2, col: Color, radius: int
 
 
 ## 알약(캡슐 모양 배지). 글자 폭에 맞춰 늘어난다. 그린 폭을 돌려준다.
-## 두 버튼 한 줄 (2026-12-19 UI/UX 2차 2단계, docs/art/ui_spacing.md 8절): 왼쪽 = 부정(흰, 좁게 38%),
-## 오른쪽 = 긍정(초록, 넓게). 세로 화면(모바일)만 자리를 바꾸고 PC 가로는 그대로 둔다.
+## 두 버튼 한 줄 (2026-12-19 UI/UX 2차 2단계, docs/art/ui_spacing.md 8절): 왼쪽 = 부정(흰), 오른쪽 = 긍정(초록), 같은 폭(2026-12-25).
+## 세로 화면(모바일)만 자리를 바꾸고 PC 가로는 그대로 둔다.
 ## no_style·yes_style 이 참이면 색도 같이 입힌다(부정 = btn_normal, 긍정 = btn_primary).
-const PAIR_NO_K := 0.38
+const PAIR_NO_K := 0.5  # 2026-12-25 UI/UX 점검 결정: 두 버튼 같은 폭 (예전 부정 38%)
 static func pair_row(no: Button, yes: Button, at: Vector2, w: float, h: float, gap := 24.0,
 		font := 32, style := true) -> void:
 	if text_k == 1.0:

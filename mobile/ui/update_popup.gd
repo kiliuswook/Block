@@ -122,7 +122,7 @@ func _open(force: bool, url: String) -> void:
 		_go.size.x = 320.0
 		_later.position = Vector2(w / 2.0 - 320.0 - 12.0, y)
 		_go.position = Vector2(w / 2.0 + 12.0, y)
-		UiKit.pair_row(_later, _go, Vector2(0.0, y), w, BTN_H, 24.0, 32, false)  # 부정 좁게 · 긍정 넓게 (2026-12-19)
+		UiKit.pair_row(_later, _go, Vector2(0.0, y), w, BTN_H, 24.0, 32, false)  # 부정 왼쪽 · 긍정 오른쪽, 같은 폭 (2026-12-19 · 12-25)
 	_show()
 
 

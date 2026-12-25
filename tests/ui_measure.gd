@@ -52,7 +52,8 @@ static func measure(root: Node, vp: Vector2) -> Dictionary:
 			continue
 		var xf := c.get_global_transform_with_canvas()
 		var sy := xf.get_scale().y * k
-		var r: Rect2 = xf * Rect2(Vector2.ZERO, c.size)
+		var hp: Vector2 = c.call("hit_pad") if c.has_method("hit_pad") else Vector2.ZERO  # 누르는 칸만 넓힌 버튼 (hit_pad.gd)
+		var r: Rect2 = xf * Rect2(-hp, c.size + hp * 2.0)
 		r = Rect2(r.position * k, r.size * k)
 		if r.end.x < 0.0 or r.end.y < 0.0 or r.position.x > 1080.0 or r.position.y > vp.y * k:
 			continue

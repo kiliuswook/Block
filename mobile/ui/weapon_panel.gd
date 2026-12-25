@@ -108,6 +108,7 @@ func _ready() -> void:
 	head.visible = not lobby
 	var back := Button.new()
 	back.text = tr("SET_BACK_FULL")
+	UiKit.grow_hit(back, 120.0, 14.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	back.size = Vector2(241.0, 84.0)
 	back.position = Vector2(_vw - 241.0 - 52.0, 60.0 + drop)
 	UiKit.btn_normal(back, 30)

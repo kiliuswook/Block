@@ -149,6 +149,7 @@ func _ready() -> void:
 		UiKit.draw_tex(rank_btn, "art_trophy.png", Rect2(Vector2(20.0, (rank_btn.size.y - d) / 2.0 - 4.0 + dy),
 				Vector2(d, d))))
 	add_child(rank_btn)
+	UiKit.grow_hit(rank_btn)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	reward_btn = Button.new()
 	reward_btn.name = "MultiReward"
 	reward_btn.text = "   " + tr("CHAR_REWARD")  # 왼쪽에 선물 그림
@@ -164,6 +165,7 @@ func _ready() -> void:
 		UiKit.draw_tex(reward_btn, "gift.png", Rect2(Vector2(x, (reward_btn.size.y - d) / 2.0 - 4.0 + dy),
 				Vector2(d, d))))
 	add_child(reward_btn)
+	UiKit.grow_hit(reward_btn)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	reward_btns = [reward_btn]
 	for i in MODES.size():
 		var mode: String = MODES[i]
@@ -196,6 +198,7 @@ func _ready() -> void:
 		_probe_friend.call_deferred()
 	solo_btn = Button.new()
 	solo_btn.name = "SoloStart"
+	UiKit.grow_hit(solo_btn)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	solo_btn.text = tr("SOLO_START")
 	solo_btn.focus_mode = Control.FOCUS_NONE
 	UiKit.btn_play(solo_btn, 36)
@@ -205,6 +208,7 @@ func _ready() -> void:
 	add_child(solo_btn)
 	solo_rank_btn = Button.new()
 	solo_rank_btn.name = "SoloRank"
+	UiKit.grow_hit(solo_rank_btn)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	solo_rank_btn.text = tr("MULTI_RANK_BTN")
 	solo_rank_btn.focus_mode = Control.FOCUS_NONE
 	UiKit.btn_yellow(solo_rank_btn, 30)
@@ -238,6 +242,7 @@ func _icon_btn(id: String, icon: String, on_press: Callable) -> Button:
 		var d := minf(b.size.x, b.size.y) * 0.78
 		UiKit.draw_tex(b, icon, Rect2((b.size - Vector2(d, d)) / 2.0 - Vector2(0.0, 3.0), Vector2(d, d))))
 	add_child(b)
+	UiKit.grow_hit(b)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	return b
 
 

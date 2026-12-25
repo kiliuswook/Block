@@ -708,6 +708,7 @@ func _build_corner_buttons() -> void:
 		_user_hud.reserve_right = _top_reserve()  # 재화 알약이 [우편][톱니] 왼쪽에서 끝나게
 	_achv_btn = Button.new()
 	_achv_btn.name = "AchvPill"
+	UiKit.grow_hit(_achv_btn, 120.0, 12.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	_achv_btn.size = Vector2(220.0, 72.0)
 	_achv_btn.position = Vector2(52.0, _lobby_top() + PILL_GAP)
 	_achv_btn.focus_mode = Control.FOCUS_NONE
@@ -761,6 +762,7 @@ func _build_energy_pill() -> void:
 		return
 	_energy_btn = Button.new()
 	_energy_btn.name = "EnergyPill"
+	UiKit.grow_hit(_energy_btn, 120.0, 12.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	_energy_btn.size = ENERGY_PILL
 	var card: Rect2 = _user_hud.rect()
 	_energy_btn.position = Vector2(card.end.x + ENERGY_GAP, card.get_center().y - ENERGY_PILL.y / 2.0 - 3.0)

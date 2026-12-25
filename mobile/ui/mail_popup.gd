@@ -199,6 +199,7 @@ func _make_row(m: Dictionary) -> Control:
 	b.text = tr("MAIL_CLAIM") if not items.is_empty() else tr("MAIL_OK")
 	b.size = BTN
 	b.position = Vector2(rw - PAD - BTN.x, ROW_H - PAD - BTN.y)
+	UiKit.grow_hit(b, 120.0, PAD)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	b.focus_mode = Control.FOCUS_NONE
 	b.visible = not (_got != null and _got.visible)  # 받은 보상 판 아래에서는 숨김
 	if got:  # 받은 우편: 누를 수 없는 회색 [받음]

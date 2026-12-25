@@ -97,6 +97,7 @@ func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부
 		add_child(note)
 	var back := Button.new()
 	back.text = tr("SET_BACK_FULL")
+	UiKit.grow_hit(back, 120.0, 14.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	back.size = Vector2(241.0, 84.0)
 	back.position = Vector2(vp.x - 241.0 - 52.0, 60.0 + drop)
 	UiKit.btn_normal(back, 30)
@@ -114,6 +115,7 @@ func _ready() -> void:  # 팝업 껍데기를 쓰지 않으므로 super()를 부
 			cb.size = Vector2(cw, CAT_H - 8.0)
 			cb.pressed.connect(_jump.bind(i))
 			add_child(cb)
+			UiKit.grow_hit(cb, 120.0, 16.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 			_cat_btns.append(cb)
 		_style_cats()
 		card_top += CAT_H + 14.0
@@ -327,6 +329,7 @@ func _build_attend(y: float) -> float:
 	var b := Button.new()
 	b.text = tr("ATTEND_OPEN")
 	b.size = Vector2(212.0, 84.0)
+	UiKit.grow_hit(b)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	b.position = Vector2(w - 212.0 - pad, y + (h - 84.0) / 2.0)
 	b.focus_mode = Control.FOCUS_NONE
 	UiKit.btn_yellow(b, 28)
@@ -554,6 +557,7 @@ func _build_vip_compact(r: Rect2) -> void:
 		_vip_more = not _vip_more
 		_rebuild())
 	_body.add_child(info)
+	UiKit.grow_hit(info, 120.0, 22.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	var at := Rect2(r.position + Vector2(24.0, h - 24.0 - 84.0 - 8.0), Vector2(w - 48.0, 84.0))
 	var b: Button
 	if Bm.vip_active():

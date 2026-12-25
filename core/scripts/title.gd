@@ -834,6 +834,7 @@ func _make_page(on_back: Callable) -> Control:
 	_flow_bgs.append(bg)
 	var back := Button.new()
 	back.text = tr("SET_BACK_FULL")
+	UiKit.grow_hit(back, 120.0, 14.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	back.size = BACK_BTN_V if vh > vw else BACK_BTN
 	# 피그마 헤더 줄: x 51.5 + 1817 - 241, y 40 + (118 - 78) / 2 = 60.
 	back.position = Vector2(vw - BACK_BTN.x - PAGE_MARGIN, 60.0 + _page_drop())
@@ -914,7 +915,7 @@ func _fix_seat_cats() -> void:
 ## 어두운 딤 + 흰 카드 + 제목을 갖춘 공용 팝업 껍데기.
 ## "body" 메타에 내용물을 붙일 빈 Control, "head"에 제목 Label, "card"에 카드.
 ## with_close = 우상단 ✕ (피그마: 선택 뽑기 캐릭터 팝업만 ✕가 있다).
-const CLOSE_HIT_PAD := 22.0  # 팝업 ✕ 누르는 칸 여유 (그림 밖, 사방)
+const CLOSE_HIT_PAD := UiKit.CLOSE_PAD  # 팝업 ✕ 누르는 칸 여유 (그림 밖, 사방)
 
 
 func _make_overlay(title_text: String, on_close: Callable,
@@ -961,7 +962,7 @@ func _make_overlay(title_text: String, on_close: Callable,
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.label(head, 50, UiKit.BROWN, true)
 	if vh > vw:  # 세로: 긴 번역 제목이 카드·✕ 밖으로 나가지 않게 칸에 가두고 TextFit 이 줄인다 (2026-12-17 언어 전수 점검)
-		var inset := 112.0 if with_close else 40.0
+		var inset := UiKit.CLOSE_PX + 30.0 + 16.0 if with_close else 40.0  # ✕ 와 16 띄운다
 		head.position.x = inset
 		head.size.x = pw - inset * 2.0
 		head.clip_text = true
@@ -972,14 +973,16 @@ func _make_overlay(title_text: String, on_close: Callable,
 	if with_close:
 		var close := Button.new()
 		# 글자 ✕는 웹(OS 폰트 없음)에서 깨진다 — 그림 버튼을 쓴다.
-		# 그림은 64 그대로, 누르는 칸만 사방 CLOSE_HIT_PAD 넓힌다 (2026-12-25 UI/UX — 화면 69 px 로 작았다)
+		# ✕ 는 모든 팝업이 같은 자리·크기(UiKit.CLOSE_PX, 카드 오른쪽 30 · 위 24), 누르는 칸은 사방 CLOSE_HIT_PAD 더
+		# (2026-12-25 UI/UX — 그림 64 는 화면 69 px 로 작았고 자리가 bm_popup 과 10 px 달랐다)
 		var hp := CLOSE_HIT_PAD
-		close.size = Vector2(64.0, 69.0) + Vector2(hp, hp) * 2.0
-		close.position = Vector2(pw - 64.0 - 40.0, 34.0) - Vector2(hp, hp)
+		var cx := UiKit.CLOSE_PX
+		close.size = Vector2(cx, cx + 5.0) + Vector2(hp, hp) * 2.0
+		close.position = Vector2(pw - cx - 30.0, 24.0) - Vector2(hp, hp)
 		for st in ["normal", "hover", "pressed", "focus"]:
 			close.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		close.draw.connect(func() -> void: UiKit.draw_tex(close, "ic_close_btn.svg",
-				Rect2(hp, hp + (5.0 if close.is_pressed() else 0.0), 64.0, 64.0)))
+				Rect2(hp, hp + (5.0 if close.is_pressed() else 0.0), cx, cx)))
 		close.pressed.connect(on_close)
 		card.add_child(close)
 	var body := Control.new()
@@ -1115,6 +1118,7 @@ func _build_gacha() -> void:
 				Sfx.play("click")
 				_set_gacha_tab(i))
 			_gacha.add_child(tab)
+			UiKit.grow_hit(tab, 120.0, 12.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 			_gacha_tabs.append(tab)
 		# 2026-12-05: 블록 판의 귀·노란 테(위 34 · 아래 25, 열 배율만큼 커진다)가 탭과 아래 탭 바에
 		# 닿지 않게 그만큼 더 띄운다.
@@ -1310,6 +1314,7 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 	odds_b.position = area.position + Vector2(14.0, 14.0)
 	odds_b.size = Vector2(140.0 if cats_list else 104.0, 48.0)
 	odds_b.focus_mode = Control.FOCUS_NONE
+	UiKit.grow_hit(odds_b)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	UiKit.style_button(odds_b, UiKit.WHITE, Color("888888"), Color.BLACK, 20, 14, true, 3, 5)
 	odds_b.pressed.connect(func() -> void:
 		Sfx.play("click")
@@ -1323,6 +1328,7 @@ func _build_gacha_col(parent: Control, mode: int, at: Vector2, s: float) -> void
 		fb.position = Vector2((SHOP_COL.x - 330.0) / 2.0, area.end.y - 48.0 - 12.0)
 		fb.pressed.connect(func() -> void: _on_free_gacha(place))
 		col.add_child(fb)
+		UiKit.grow_hit(fb)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 		if mode == GameState.GACHA_GEAR:
 			_free_gear_btn = fb
 		else:
@@ -3454,7 +3460,7 @@ func _rank_row(rank: int, name_text: String, v: int, mine: bool,
 
 func _build_nick_pop() -> void:
 	_nick_pop = _make_overlay(tr("NICK_TITLE"), func() -> void: _nick_pop.visible = false,
-			Vector2(800.0, 373.0))  # 피그마 800×373
+			Vector2(800.0, 420.0))  # 피그마 800×373 → 2026-12-25 420 (버튼 화면 120 px)
 	var body: Control = _nick_pop.get_meta("body")
 	var rule := Label.new()
 	rule.text = tr("NICK_RULE")
@@ -3515,7 +3521,8 @@ func _build_nick_pop() -> void:
 		if _ranks.visible:
 			_refresh_rank_list())
 	body.add_child(_nick_save)
-	UiKit.pair_row(cancel, _nick_save, cancel.position, 520.0, 71.0, 20.0, 30, false)  # 세로: 부정 좁게 · 긍정 넓게 (2026-12-19)
+	# 2026-12-25 UI/UX: 세로는 본문 폭 · 높이 100(화면 120 px) · 입력 칸과 띄움, 창 373 → 420
+	UiKit.pair_row(cancel, _nick_save, Vector2(0.0, 150.0), body.size.x, 100.0, 24.0, 30, false)  # 세로: 부정 왼쪽 · 긍정 오른쪽, 같은 폭 (2026-12-19 · 12-25)
 
 
 ## ⚙ — 스팀 페르소나가 있으면 그 이름을 잠근 채 안내만 보여 준다.

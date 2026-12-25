@@ -54,28 +54,31 @@ func _ready() -> void:
 	UiKit.label(_head, 46, UiKit.BROWN, true)
 	_card.add_child(_head)
 	var x := Button.new()
-	x.size = Vector2(64.0, 64.0)
-	x.position = Vector2(sz.x - 64.0 - 30.0, 28.0)
+	# ✕ 는 모든 팝업이 같은 자리·크기: 그림 CLOSE_PX, 카드 오른쪽 30 · 위 24 (2026-12-25 UI/UX — 64 는 화면 69 px 로 작았다)
+	x.size = Vector2(UiKit.CLOSE_PX, UiKit.CLOSE_PX)
+	x.position = Vector2(sz.x - UiKit.CLOSE_PX - 30.0, 24.0)
 	UiKit.btn_card(x, UiKit.GRAY_DEEP, 28)
 	var face := Control.new()
 	face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.draw.connect(func() -> void:
-		for d: Vector2 in [Vector2(12.0, 12.0), Vector2(12.0, -12.0)]:
-			face.draw_line(Vector2(32.0, 32.0) - d, Vector2(32.0, 32.0) + d, UiKit.INK, 6.0, true))
+		var c := Vector2(UiKit.CLOSE_PX, UiKit.CLOSE_PX) / 2.0
+		for d: Vector2 in [Vector2(16.0, 16.0), Vector2(16.0, -16.0)]:
+			face.draw_line(c - d, c + d, UiKit.INK, 7.0, true))
 	x.add_child(face)
 	x.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# 그림 버튼은 64 그대로, 누르는 칸은 사방 22 넓은 투명 버튼이 맡는다 (2026-12-25 UI/UX — 화면 77 px 로 작았다)
+	# 누르는 칸은 그림보다 사방 CLOSE_PAD 넓은 투명 버튼이 맡는다 (2026-12-25 UI/UX)
+	var pad := UiKit.CLOSE_PAD
 	var hit := Button.new()
 	hit.focus_mode = Control.FOCUS_NONE
-	hit.size = x.size + Vector2(44.0, 44.0)
-	hit.position = x.position - Vector2(22.0, 22.0)
+	hit.size = x.size + Vector2(pad, pad) * 2.0
+	hit.position = x.position - Vector2(pad, pad)
 	for st in ["normal", "hover", "pressed", "focus"]:
 		hit.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-	x.position = Vector2(22.0, 22.0)
+	x.position = Vector2(pad, pad)
 	hit.add_child(x)
-	hit.button_down.connect(func() -> void: x.position.y = 26.0)
-	hit.button_up.connect(func() -> void: x.position.y = 22.0)
+	hit.button_down.connect(func() -> void: x.position.y = pad + 4.0)
+	hit.button_up.connect(func() -> void: x.position.y = pad)
 	hit.pressed.connect(close)
 	_card.add_child(hit)
 	_close_btn = hit

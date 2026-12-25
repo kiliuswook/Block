@@ -47,7 +47,7 @@ const LABEL_MAX_K := 0.42
 const ICON_PAD := "      "  # 줄 앞 그림 아이콘 자리
 var _label_w := LABEL_W
 var _ctrl_x := LABEL_W + CTRL_GAP  # 컨트롤이 시작하는 x (카드 안쪽 기준)
-const ROW_H := 98.0
+const ROW_H := 102.0  # 2026-12-25 98 → 102: 줄 간격이 화면 120 px 이 돼 칸마다 누르는 칸 120 px (grow_hit 18)
 const BIND_CARD_W := 1300.0  # 컨트롤러·키보드 카드
 const CHIP_W := 350.0
 const CHIP_H := 70.0
@@ -183,6 +183,7 @@ func _page_drop() -> float:
 func _build_header() -> void:
 	_back_btn = Button.new()
 	_back_btn.text = tr("SET_BACK_FULL")
+	UiKit.grow_hit(_back_btn, 120.0, 14.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	_back_btn.size = Vector2(241.0, 71.0)  # 피그마 btn_normal 241×78 (얼굴 71 + 두께 7)
 	_back_btn.position = Vector2(vw - 241.0 - 52.0, 60.0 + _page_drop())
 	if vh > vw:
@@ -208,6 +209,7 @@ func _build_header() -> void:
 		# 쿠폰 입력 (2026-12-14) — 오른쪽 위, 뒤로 버튼과 같은 줄·같은 크기. 카드 안에 줄을 더하면 화면 밖으로 넘친다.
 		_coupon_btn = Button.new()
 		_coupon_btn.text = tr("SET_COUPON")
+		UiKit.grow_hit(_coupon_btn, 120.0, 14.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 		_coupon_btn.size = Vector2(_head_btn_w(tr("SET_COUPON"), 68.0), _back_btn.size.y)
 		_coupon_btn.position = Vector2(vw - 52.0 - _coupon_btn.size.x, _back_btn.position.y)
 		_coupon_btn.focus_mode = Control.FOCUS_NONE
@@ -357,6 +359,7 @@ func _build_main_page() -> Control:
 	_reset_btn.size = Vector2(inner, 70.0)
 	UiKit.btn_danger(_reset_btn, 30)
 	_reset_btn.pressed.connect(_on_reset_pressed)
+	UiKit.grow_hit(_reset_btn, 120.0, 28.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	page.add_child(_reset_btn)
 	if _tall():  # 세로: 맨 아래 작은 빨간 글자 (지우기는 눈에 덜 띄게, 두 번 눌러 확정은 그대로)
 		_reset_btn.flat = true
@@ -462,6 +465,7 @@ func _build_vib_segments(row: Control, ctrl_w: float) -> void:
 		x += w + gap
 		b.size = Vector2(w, 66.0)
 		b.focus_mode = Control.FOCUS_NONE
+		UiKit.grow_hit(b, 120.0, 18.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 		var lv := i
 		b.pressed.connect(func() -> void:
 			GameState.vibration = lv
@@ -666,6 +670,7 @@ func _build_dropdown(page: Control, label_key: String, ctrl_w: float,
 	var value := Button.new()
 	value.position = Vector2(_ctrl_x, 0.0)
 	value.size = Vector2(ctrl_w, 66.0)
+	UiKit.grow_hit(value, 120.0, 18.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	value.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	value.clip_text = true
 	var sb := StyleBoxFlat.new()
@@ -991,16 +996,19 @@ func _build_pause_card() -> void:
 	var studs := 22.0 if UiKit.jelly_on() and UiKit.skin_opt("studs") else 0.0
 	y += studs
 	# 2026-12-19 UI/UX 2차 2단계(원더 "긍정/부정 버튼 위치 일관성"): 맨 아래 한 줄 [포기하기 | 계속하기] —
-	# 왼쪽 부정(흰, 좁게) · 오른쪽 긍정(초록, 넓게), 그 위에 저장하고 나가기(흰, 이어하기 되는 판만),
+	# 왼쪽 부정(흰) · 오른쪽 긍정(초록) 같은 폭(2026-12-25), 그 위에 저장하고 나가기(흰, 이어하기 되는 판만),
 	# 카드 오른쪽 위 ✕ = 계속하기. 자리는 _layout_pause() 가 판 종류(can_suspend)에 맞춰 정한다.
 	_p_btn_y = y
 	_p_close = Button.new()
-	_p_close.size = Vector2(64.0, 69.0)
-	_p_close.position = Vector2(cw - 64.0 - 34.0, 30.0)
+	# ✕ 는 팝업과 같은 자리·크기(UiKit.CLOSE_PX, 오른쪽 30 · 위 24) + 누르는 칸 사방 CLOSE_PAD (2026-12-25 UI/UX)
+	var cx := UiKit.CLOSE_PX
+	var hp := UiKit.CLOSE_PAD
+	_p_close.size = Vector2(cx, cx + 5.0) + Vector2(hp, hp) * 2.0
+	_p_close.position = Vector2(cw - cx - 30.0, 24.0) - Vector2(hp, hp)
 	for st in ["normal", "hover", "pressed", "focus"]:
 		_p_close.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	_p_close.draw.connect(func() -> void: UiKit.draw_tex(_p_close, "ic_close_btn.svg",
-			Rect2(0.0, 5.0 if _p_close.is_pressed() else 0.0, 64.0, 64.0)))
+			Rect2(hp, hp + (5.0 if _p_close.is_pressed() else 0.0), cx, cx)))
 	_p_close.pressed.connect(func() -> void:
 		Sfx.play("click")
 		close())
@@ -1229,6 +1237,7 @@ func _build_touch_row(page: Control, ctrl_w: float, track := true) -> Control:
 	b.text = tr("SET_TOUCH_EDIT")
 	b.position = Vector2.ZERO
 	b.size = row.size
+	UiKit.grow_hit(b, 120.0, 18.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	b.clip_text = true
 	UiKit.btn_normal(b, 30)
 	b.pressed.connect(func() -> void: _on_touch_row())
@@ -1916,8 +1925,9 @@ func _ask(title: String, body: String, yes_text: String, danger: bool,
 	else:
 		UiKit.btn_primary(yes, 32)
 	card.add_child(yes)
-	UiKit.pair_row(no, yes, Vector2(40.0, by), cw - 80.0, 84.0, 24.0, 32, false)  # 세로: 왼쪽 부정 좁게 · 오른쪽 긍정 넓게 (2026-12-19)
-	var ch := by + 84.0 + 48.0
+	# 세로: 왼쪽 부정 · 오른쪽 긍정 같은 폭 (2026-12-19 · 2026-12-25 같은 폭, 높이 84 → 104 = 화면 120 px)
+	UiKit.pair_row(no, yes, Vector2(40.0, by), cw - 80.0, 104.0, 24.0, 32, false)
+	var ch := by + no.size.y + 48.0
 	card.size = Vector2(cw, ch)
 	card.position = Vector2((vw - cw) / 2.0, (vh - ch) / 2.0)
 	var close_it := func() -> void:

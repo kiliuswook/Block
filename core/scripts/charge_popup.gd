@@ -284,6 +284,7 @@ func _buy_button(r: Rect2, sku: String) -> Button:
 			b.modulate.a = 0.75  # 웹은 보여 주기만 — 누르면 앱 안내
 		b.pressed.connect(_on_buy.bind(sku))
 	_body.add_child(b)
+	UiKit.grow_hit(b, 120.0, 16.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	return b
 
 

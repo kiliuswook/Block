@@ -79,6 +79,7 @@ func _ready() -> void:
 	_vip_btn = Button.new()
 	_vip_btn.text = tr("ATTEND_VIP_GO")
 	_vip_btn.size = Vector2(VIP_BTN_W, VIP_H - PAD * 2.0)
+	_vip_btn.set_meta("no_lift", true)  # 띠 안 작은 버튼 — 주 버튼 키우기(UiKit._lift_main_btn)에서 뺀다
 	_vip_btn.position = Vector2(w - PAD - VIP_BTN_W, VIP_Y + PAD)
 	_vip_btn.focus_mode = Control.FOCUS_NONE
 	UiKit.btn_yellow(_vip_btn, 26)
@@ -94,6 +95,7 @@ func _ready() -> void:
 	_dice_btn.size = Vector2(560.0, BTN_H)
 	_dice_btn.position = Vector2((w - 560.0) / 2.0, dice_y + DICE_H - PAD - BTN_H)
 	_dice_btn.pressed.connect(_on_dice)
+	_dice_btn.set_meta("main_btn", true)  # 글자를 그려 쓰는 주 버튼 — 화면 120 px 까지 키운다 (UiKit._lift_main_btn)
 	_dice_box.visible = _dice_gap() == 0.0
 	_dice_btn.visible = _dice_box.visible
 	_body.add_child(_dice_btn)
