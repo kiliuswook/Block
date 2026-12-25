@@ -358,8 +358,9 @@ func _row_card(y: float, h: float, art: String, title: String, tag: String, sub:
 		UiKit.round_rect_outline(ci, Rect2(Vector2.ZERO, ci.size), UiKit.TRAY, 16, 3, UiKit.YELLOW_DEEP)
 		UiKit.draw_tex(ci, art, Rect2(pad, (h - d) / 2.0, d, d))
 		var tw := UiKit.text(ci, title, Vector2(x, pad + 36.0), 28, UiKit.BROWN, true, 0, room * (0.62 if tag != "" else 1.0))
-		if tag != "":
-			UiKit.pill(ci, tag, Vector2(x + tw + 14.0, pad + 4.0), 36.0, 18, UiKit.WHITE, UiKit.RED, true, 14.0, 3))
+		if tag != "":  # 알약은 버튼 앞에서 멈춘다 — 긴 언어(프 · 이)는 글자를 줄인다
+			var pfs := UiKit.fit_size(UiKit.font_bold(), tag, room - tw - 14.0 - 28.0, 18, 13)
+			UiKit.pill(ci, tag, Vector2(x + tw + 14.0, pad + 4.0), 36.0, pfs, UiKit.WHITE, UiKit.RED, true, 14.0, 3))
 	var sl := _text_label(Rect2(x, y + pad + 48.0, room, h - pad * 2.0 - 48.0), sub, 21, UiKit.DESC_INK)
 	sl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	var b := Button.new()
@@ -551,14 +552,18 @@ func _build_vip_compact(r: Rect2) -> void:
 		var tag := _vip_left_text() if Bm.vip_active() else ""
 		var tag_w := 0.0
 		if tag != "":  # 이용 중 남은 날 — ⓘ 왼쪽
-			var fs := UiKit.fit_size(UiKit.font_bold(), tag, 220.0, 20)
+			var fs := UiKit.fit_size(UiKit.font_bold(), tag, 200.0, 20)
 			tag_w = UiKit.text_width(tag, fs, true) + 30.0
-			UiKit.pill(ci, tag, Vector2(w - 24.0 - VIP_INFO - 14.0 - tag_w, 30.0), 38.0, fs, UiKit.WHITE, UiKit.RED,
+			# ⓘ 누르는 칸(120)이 버튼(72)보다 24 씩 넓다 — 알약은 그 밖에 둔다 (12-25 3차, 프 · 이 남은 날)
+			UiKit.pill(ci, tag, Vector2(w - 24.0 - VIP_INFO - 30.0 - tag_w, 30.0), 38.0, fs, UiKit.WHITE, UiKit.RED,
 					true, 15.0, 3)
 		UiKit.text(ci, tr(str(p.name)), Vector2(x, 72.0), 56, Color("7a2bd9"), true, 0,
-				w - x - VIP_INFO - 40.0 - tag_w)
-		UiKit.text(ci, tr("SHOP_VIP_TERM").format({"d": Bm.VIP_DAYS}), Vector2(x, 116.0), 24, UiKit.DESC_INK, true, 0,
-				w - x - 24.0)
+				w - x - VIP_INFO - 56.0 - tag_w)
+		# ⓘ 누르는 칸 아래까지 오지 않게 (긴 언어 6곳이 밟았다, 12-25 3차 13개 언어 점검)
+		var term := tr("SHOP_VIP_TERM").format({"d": Bm.VIP_DAYS})
+		var term_w := w - x - VIP_INFO - 40.0
+		UiKit.text(ci, term, Vector2(x, 116.0), UiKit.fit_size(UiKit.font_bold(), term, term_w, 24, 18),
+				UiKit.DESC_INK, true, 0, term_w)
 		# 큰 한 줄: 캔 최대 n개
 		var box := Rect2(16.0, 152.0, w - 32.0, 226.0 + (VIP_MORE_H if _vip_more else 0.0))
 		UiKit.round_rect(ci, box, Color(1, 1, 1, 0.82), 18)

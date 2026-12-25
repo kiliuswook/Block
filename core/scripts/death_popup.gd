@@ -586,6 +586,10 @@ func _build_levelup() -> void:
 	_lvup.visible = false
 	_lvup.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_lvup)
+	# 세로: 뒤 결과 카드가 레벨업 카드 위아래로 삐져나와 회색 판처럼 겹쳐 보였다 — 레벨업이 떠 있는 동안 접어 둔다 (12-25 UI/UX 3차 28)
+	_lvup.visibility_changed.connect(func() -> void:
+		if _up:
+			(_panel.get_parent() as Control).visible = not _lvup.visible)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.35)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)

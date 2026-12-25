@@ -62,6 +62,32 @@ func _run_all() -> void:
 	await _strip("settings_close", func(i: Node) -> void: _lobby(i),
 			func(i: Node) -> void: i._settings.close(), STEP,
 			func(i: Node) -> void: i._settings.open())
+	# --- 3차 띠 (2026-12-25): 뽑기 1회 · 10회 전부 · 캐릭터 업그레이드 ---
+	await _strip("gacha_1", func(i: Node) -> void:
+				GameState.gold = 99999
+				i._dismiss_splash()
+				i._lobby_goto(i.TAB_GACHA, false),
+			func(i: Node) -> void:
+				i._gacha_n[GameState.GACHA_RANDOM] = 1
+				i._on_gacha(GameState.GACHA_RANDOM), 0.35)
+	await _strip("gacha_10", func(i: Node) -> void:
+				GameState.gold = 99999
+				i._dismiss_splash()
+				i._lobby_goto(i.TAB_GACHA, false),
+			func(i: Node) -> void:
+				i._gacha_n[GameState.GACHA_RANDOM] = 10
+				i._on_gacha(GameState.GACHA_RANDOM), 0.8)
+	await _strip("upgrade_cat", func(i: Node) -> void:
+				GameState.gold = 99999
+				i._dismiss_splash()
+				i._lobby_goto(i.TAB_CHARS, false),
+			func(i: Node) -> void: i._do_char_upgrade(), 0.2,
+			func(i: Node) -> void:  # 데우기 판이 이미 올렸으니 판마다 1단계로 돌려 2단계 몫을 채운다
+				var id := GameState.selected_cat
+				GameState.cat_levels[id] = 1
+				GameState.copies[id] = GameState.copies_for(id, 2, 0)
+				i._char_view = id
+				i._open_char_pop())
 	for t in 5:
 		await _strip("tab_%d_%s" % [t, i_kind(t)], func(i: Node) -> void:
 					i._dismiss_splash()
