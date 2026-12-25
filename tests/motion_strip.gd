@@ -9,6 +9,8 @@ const SLOW := 0.1  # 찍는 동안 Engine.time_scale — 화면 읽기가 한 �
 const CELLS := 8
 const PRE := 2  # 연출 시작 2칸 전부터 찍는다 (2026-12-25 UI/UX 3차)
 const CELL_W := 270
+var _fresh_title := false  # 타이틀 스플래시부터 찍는 띠
+var _cells := CELLS  # 긴 연출은 칸을 더 쓴다 (12-25 4차 48: 타이틀→로비 등)
 var _strip_log: PackedStringArray = []
 
 
@@ -50,6 +52,14 @@ func _run_all() -> void:
 	await _strip("mail_claim", func(i: Node) -> void: _lobby(i),
 			func(i: Node) -> void: i._mail_pop._all.pressed.emit(), 0.16,
 			func(i: Node) -> void: i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
+	await _strip("mail_claim_fine", func(i: Node) -> void: _lobby(i),
+			func(i: Node) -> void: i._mail_pop._all.pressed.emit(), 0.017,
+			func(i: Node) -> void: i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
+	# 4차 47·48: 타이틀 → 로비 꾸꾹이 전환과 그 뒤 자동 출석 창 (전환이 다 끝나고 0.2초 뒤에 떠야 한다)
+	_fresh_title = true
+	await _strip_n("title_to_lobby_attend", 20, func(i: Node) -> void: GameState.attend_day = "",
+			func(i: Node) -> void: i._dismiss_splash(), 0.1)
+	_fresh_title = false
 	await _strip("mail_list_in", func(i: Node) -> void: _lobby(i),
 			func(i: Node) -> void: i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
 	await _strip("achv_open", func(i: Node) -> void: _lobby(i),
@@ -136,6 +146,13 @@ func _lobby(i: Node) -> void:
 	i._lobby_goto(i.TAB_BATTLE, false)
 
 
+## 칸 수를 바꿔 찍는다 (긴 연출).
+func _strip_n(name: String, n: int, setup: Callable, act: Callable, step := STEP, pre := Callable()) -> void:
+	_cells = n
+	await _strip(name, setup, act, step, pre)
+	_cells = CELLS
+
+
 ## pre = 판이 자리 잡은 뒤(50 프레임) 띠 직전에 부른다 — 닫힘 띠는 여기서 팝업을 열어 둔다
 ## (설정 단계에서 연 팝업은 로비가 처음 그려지며 닫혀 첫 칸부터 비어 있었다, 2026-12-25 2차).
 func _strip(name: String, setup: Callable, act: Callable, step := STEP, pre := Callable()) -> void:
@@ -147,7 +164,12 @@ func _strip(name: String, setup: Callable, act: Callable, step := STEP, pre := C
 
 func _strip_once(name: String, setup: Callable, act: Callable, step: float, keep: bool,
 		pre := Callable()) -> void:
-	var inst: Node = (load(T) as PackedScene).instantiate()
+	var scene := load(T) as PackedScene
+	if _fresh_title:  # 앱을 막 켠 것처럼 스플래시부터 (static _splash_seen 은 앞 띠에서 켜져 있다)
+		load("res://mobile/ui/title_mobile.gd").set("_splash_seen", false)
+	var inst: Node = scene.instantiate()
+	if _fresh_title:
+		inst.set("_splash_seen", false)
 	get_tree().root.add_child(inst)
 	setup.call(inst)
 	for k in 50:
@@ -164,7 +186,7 @@ func _strip_once(name: String, setup: Callable, act: Callable, step: float, keep
 	var at: Array[String] = []
 	var last := tstart
 	var worst := 0.0  # 띠 동안 가장 긴 프레임(실제 ms) — 끊김 확인용
-	for c in CELLS + PRE:
+	for c in _cells + PRE:
 		if c == PRE and not acted:
 			acted = true
 			t0 = Time.get_ticks_usec()

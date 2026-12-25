@@ -100,6 +100,13 @@ func _shot(path: String, name: String, setup: Callable = Callable(), frames := 4
 		setup.call(inst)
 	for i in range(frames):
 		await get_tree().process_frame
+	# 타이틀 → 로비 꾹꾹이 전환이 아직 걷히는 중이면 끝날 때까지 기다린다 (12-25 UI/UX 4차 47·67:
+	# 40 프레임 안에 다 안 걷혀 출석·업데이트 캡처에 발바닥이 남았다 — 실제 화면에는 없는 가짜 상태)
+	for k in 600:
+		var sr: Variant = inst.get("_sky_race")
+		if not (sr is Node and is_instance_valid(sr) and (sr as Node).is_inside_tree() and float(sr.get("transition")) >= 0.0):
+			break
+		await get_tree().process_frame
 	var img := get_viewport().get_texture().get_image()
 	img.save_png("%s/%s@%s.png" % [_out, name, _tag])
 	if _measure:
@@ -627,6 +634,10 @@ func _run_all() -> void:
 			i._reveal_user_hud()
 			var d: Node = i.get_node("PopupLayer/DeathPopup")
 			d.open("", true, "+76", "", "+55", {}, [["SCORE", "1,520"], ["LEVEL", "2"], ["LINES", "3"]])
+			# 실제 값으로 (12-25 4차 49·67: 예전 캡처는 레벨업을 거치지 않아 "LEVEL 00 · 골드 +0" 이었다)
+			var lv := maxi(2, Account.level())
+			d._lvup_level = lv
+			d._lvup_gold = Account.level_reward(lv)
 			d._open_levelup())
 	GameState.copies = caps
 	GameState.gold = gold

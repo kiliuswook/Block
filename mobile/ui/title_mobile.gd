@@ -1277,7 +1277,10 @@ func _tick_lobby() -> void:
 	_toast_follow()
 	if _pager == null:
 		return
-	var full := _splash or _settings_open() or _achv.visible or _wpn_open() or _modes.visible
+	# 설정 화면이 떠오르거나 흐려지는 동안(0.15 · 0.12 초)은 로비를 남겨 둔다 — 한 프레임에 로비가 사라져
+	# 빈 하늘만 보였다 (12-25 UI/UX 4차 51). 다 뜨면 예전처럼 숨긴다.
+	var set_full := _settings_open() and _settings.modulate.a >= 0.999
+	var full := _splash or set_full or _achv.visible or _wpn_open() or _modes.visible
 	_pager.visible = not full or (_modes.visible and not _splash)
 	_topbar.visible = not full or ((_settings_open() or _achv.visible) and not _splash and not _wpn_open())
 	if _topbar.visible and _settings_open() and _topbar.get_index() < _settings.get_index():
@@ -1384,12 +1387,56 @@ func _sync_hud() -> void:
 		var on_play: bool = _pager.page == TAB_BATTLE and _user_hud.header == "menu" and not _settings_open() \
 				and not (_achv != null and _achv.visible) \
 				and _wallet_peek == 0  # 보상 받는 동안만 재화를 보인다(아래 _celebrate)
-		if _user_hud.show_wallet == on_play:
-			_user_hud.show_wallet = not on_play
-		if _energy_btn != null and _energy_btn.visible != on_play:
-			_energy_btn.visible = on_play
-		if _achv_btn != null and _achv_btn.get_parent() == _topbar and _achv_btn.visible != on_play:
-			_achv_btn.visible = on_play
+		if _bar_tw != null and _bar_tw.is_valid():
+			pass  # 위 바 교차 중 — 끝나면 맞춘다
+		elif _user_hud.show_wallet == on_play:
+			_swap_bar(on_play)
+		else:
+			if _energy_btn != null and _energy_btn.visible != on_play:
+				_energy_btn.visible = on_play
+			if _achv_btn != null and _achv_btn.get_parent() == _topbar and _achv_btn.visible != on_play:
+				_achv_btn.visible = on_play
+
+
+const BAR_SWAP := 0.1  # 탭을 옮길 때 위 바 [업적·행동력] ↔ [골드·캔] 교차 (12-25 UI/UX 4차 51 — 한 프레임에 바뀌었다)
+var _bar_tw: Tween
+
+
+## 위 바 내용을 바꾼다 — 나가는 쪽은 흐려지고 들어오는 쪽은 떠오른다(BAR_SWAP 초, 겹쳐 돈다).
+## 보상 연출의 재화 엿보기(_wallet_peek)는 제 페이드를 쓰므로 여기를 거치지 않는다.
+func _swap_bar(on_play: bool) -> void:
+	var play_nodes: Array[CanvasItem] = []
+	if _energy_btn != null:
+		play_nodes.append(_energy_btn)
+	if _achv_btn != null and _achv_btn.get_parent() == _topbar:
+		play_nodes.append(_achv_btn)
+	if UiMotion._skip() or not _user_hud.visible:
+		_user_hud.show_wallet = not on_play
+		for n in play_nodes:
+			n.visible = on_play
+			n.modulate.a = 1.0
+		return
+	_bar_tw = create_tween().set_parallel(true)
+	if on_play:  # 골드·캔 → 업적·행동력
+		_bar_tw.tween_property(_user_hud._wallet, "modulate:a", 0.0, BAR_SWAP)
+		for n in play_nodes:
+			n.visible = true
+			n.modulate.a = 0.0
+			_bar_tw.tween_property(n, "modulate:a", 1.0, BAR_SWAP)
+	else:
+		_user_hud.show_wallet = true
+		_user_hud._wallet.modulate.a = 0.0
+		_bar_tw.tween_property(_user_hud._wallet, "modulate:a", 1.0, BAR_SWAP)
+		for n in play_nodes:
+			_bar_tw.tween_property(n, "modulate:a", 0.0, BAR_SWAP)
+	_bar_tw.chain().tween_callback(func() -> void:
+		if not is_instance_valid(_user_hud):
+			return
+		_user_hud.show_wallet = not on_play
+		_user_hud._wallet.modulate.a = 1.0
+		for n in play_nodes:
+			n.visible = on_play
+			n.modulate.a = 1.0)
 
 
 # --- 페이지 열기·닫기 (core 흐름을 탭 이동으로) --------------------------------------
@@ -2359,11 +2406,31 @@ func _set_splash(on: bool) -> void:
 	if not on:
 		Voice.greet_lobby()  # 대표 냥이 인사 — 앱을 켜고 로비에 처음 들어올 때 한 번 (voice.md 3절)
 	if not on:
+		# 자동으로 뜨는 창(업데이트·첫 닉네임·출석)은 꾹꾹이 전환이 다 걷히고 AUTO_POP_GAP 뒤에 연다
+		# (12-25 UI/UX 4차 47: 전환은 발바닥이 화면을 덮은 순간 여기를 부르고 0.5초 더 걷히는데,
+		# 그사이 연 출석 창 위로 발바닥이 그려졌다). 전환 연출 자체는 그대로(원더 확정).
+		await _after_title_wipe()
+		if _splash or not is_inside_tree():
+			return
+	if not on:
 		_check_update.call_deferred()
 	if not on and _need_first_nick():
 		_open_first_nick.call_deferred()
 	elif not on:
 		_maybe_attend.call_deferred()
+
+
+const AUTO_POP_GAP := 0.2
+
+
+## 타이틀 → 로비 꾹꾹이 전환(sky_race)이 끝날 때까지 기다린다. 연출을 건너뛰는 시험 실행은 바로 돌아온다.
+func _after_title_wipe() -> void:
+	if UiMotion._skip():
+		return
+	if is_instance_valid(_sky_race) and _sky_race.is_inside_tree():
+		await _sky_race.tree_exited
+	if is_inside_tree():
+		await get_tree().create_timer(AUTO_POP_GAP).timeout
 
 
 func _need_first_nick() -> bool:
@@ -2648,7 +2715,8 @@ func _celebrate(from: Vector2, dg: int, dc: int, held := false) -> void:
 	if not is_instance_valid(_user_hud) or _wallet_peek > 0:
 		return
 	_sync_hud()
-	_user_hud.wallet_fade(1.0, 0.0)  # 다음에 보일 때를 위해 불투명으로 되돌린다 (이미 숨겨진 뒤)
+	if not (_bar_tw != null and _bar_tw.is_valid()):  # 위 바 교차가 돌면 그 끝에서 되돌린다
+		_user_hud.wallet_fade(1.0, 0.0)  # 다음에 보일 때를 위해 불투명으로 되돌린다 (이미 숨겨진 뒤)
 
 
 func _build_attend() -> void:

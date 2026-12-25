@@ -113,7 +113,7 @@ var dimmed := false:
 		if anim:
 			_dim_tw = create_tween().set_parallel(true)
 		for c in get_children():
-			if c is CanvasItem:
+			if c is CanvasItem and not c.has_meta("fly"):  # 날아가는 보상은 흐리지 않는다 (12-25 4차 46: 출석 캔이 어둡게 날았다)
 				# 재화는 흐리지 않는다 — 사고·뽑고·올리는 팝업에서 남은 골드·캔을 늘 보게 (2026-12-19 UI/UX 2차 2단계).
 				# 누르는 것은 막는다(아래 _block_input).
 				var keep := c == _wallet and UiKit.text_k != 1.0
@@ -352,7 +352,10 @@ func _layout() -> void:
 				_card.position.x = MARGIN_TIGHT
 				_card_hit.size = _card.size
 				_gear.position = Vector2(w - 16.0 - 38.0, 16.0)
-		var one_row := _wallet.position.x >= _card.position.x + w + 12.0
+		# 얼굴 원(_compact)은 테가 둥글어 알약과 8 px 만 띄워도 닿지 않는다 — 12 를 고집하면 골드·캔이 둘 다
+		# 다섯 자리일 때 4 px 모자라 알약이 아랫줄(팝업 윗테 위)로 내려갔다 (12-25 UI/UX 4차 50)
+		var gap := 8.0 if _compact else 12.0
+		var one_row := _wallet.position.x >= _card.position.x + w + gap
 		# 2026-12-25 UI/UX: 로비 위 바는 금액이 길어져도(캔 10,013 등) 아랫줄로 내려가지 않는다 —
 		# 숫자 글자를 NUM_PX_MIN 까지 줄여 같은 줄에 맞춘다 (재화 자리 고정)
 		while not one_row and header == "menu" and _placed == Vector2.INF and not align_right \
@@ -361,7 +364,7 @@ func _layout() -> void:
 			pw = _pill_w(_gold_text()) + PILL_GAP + _pill_w(_cans_text())
 			_wallet.size.x = pw
 			_wallet.position.x = vp.x - 24.0 - pw - reserve_right
-			one_row = _wallet.position.x >= _card.position.x + w + 12.0
+			one_row = _wallet.position.x >= _card.position.x + w + gap
 		_row2 = not one_row and header == "menu" and _placed == Vector2.INF
 		if not one_row:
 			_wallet.position = Vector2(vp.x - MARGIN.x + 28.0 - pw, top + CARD.y + 10.0)
@@ -496,6 +499,7 @@ func _fly(from: Vector2, delay: float, dur: float, on_land: Callable, can: bool)
 	if can:
 		to = _wallet.position + _can_rect.get_center()
 	var coin := Control.new()
+	coin.set_meta("fly", true)
 	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coin.position = from
 	coin.modulate.a = 0.0
@@ -603,6 +607,7 @@ func gold_target() -> Vector2:
 func fly_coin(from: Vector2, delay: float, dur: float, on_land: Callable) -> void:
 	var to := gold_target()
 	var coin := Control.new()
+	coin.set_meta("fly", true)
 	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coin.position = from
 	coin.modulate.a = 0.0

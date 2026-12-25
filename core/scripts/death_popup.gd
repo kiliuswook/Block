@@ -14,6 +14,11 @@ signal title_pressed
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const BmUi := preload("res://core/scripts/bm_ui.gd")
+const GachaShow := preload("res://core/scripts/gacha_show.gd")
+const UiMotion := preload("res://core/scripts/ui_motion.gd")
+const LVUP_FX := 0.6  # 레벨업 창 축하 연출 (12-25 UI/UX 4차 49) — 별 튐 + 빛줄기 + 고리 + 별 조각, 업그레이드 연출과 같은 공용 그림
+var _lvup_fx := 1.0  # 0 → 1
+var _lvup_tw: Tween
 
 const GOLD := UiKit.GOLD_DEEP
 const INK := UiKit.INK
@@ -602,7 +607,7 @@ func _build_levelup() -> void:
 	var ok := Button.new()
 	ok.text = tr("UI_CONFIRM")
 	ok.size = Vector2(400.0, 110.0)  # 2026-12-25 2차: 68 → 110 (팝업 주 버튼 화면 120 px — 화면 75 px 였다)
-	UiKit.btn_card(ok, UiKit.GRAY_DEEP, 28)
+	UiKit.btn_primary(ok, 28)  # 하나뿐인 [확인] = 초록 (12-25 4차 64, docs/art/ui_buttons.md)
 	ok.pressed.connect(func() -> void:
 		Sfx.play("click")
 		_lvup.visible = false)
@@ -631,6 +636,15 @@ func _open_levelup() -> void:
 	_lvup.visible = true
 	_lvup_face.queue_redraw()
 	Sfx.play("record")
+	if _lvup_tw != null and _lvup_tw.is_valid():
+		_lvup_tw.kill()
+	_lvup_fx = 1.0
+	if not UiMotion._skip():
+		_lvup_fx = 0.0
+		_lvup_tw = create_tween()
+		_lvup_tw.tween_method(func(v: float) -> void:
+			_lvup_fx = v
+			_lvup_face.queue_redraw(), 0.0, 1.0, LVUP_FX)
 
 
 func _draw_levelup() -> void:
@@ -638,8 +652,18 @@ func _draw_levelup() -> void:
 	var w := ci.size.x
 	UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), UiKit.WHITE, 28)
 	UiKit.text(ci, tr("POP_LEVEL_UP"), Vector2(w / 2.0, 90.0), 44, UiKit.BROWN, true, 1)
-	# 별 + LEVEL N.
-	var star := Rect2(w / 2.0 - 100.0, 120.0, 200.0, 190.0)
+	# 별 + LEVEL N. 열릴 때 LVUP_FX 초: 빛줄기가 떴다 잦아들고, 별이 튀어 앉고, 고리·별 조각이 한 번 터진다 (4차 49)
+	var u := _lvup_fx
+	var sc := Vector2(w / 2.0, 215.0)
+	if u < 1.0:
+		var ra := sin(u * PI)  # 떴다 잦아듦
+		GachaShow.rays(ci, sc, 260.0, u * 1.4, 12, Color(1.0, 0.86, 0.35, 0.55 * ra))
+		GachaShow.ring(ci, sc, (u - 0.15) / 0.7, 190.0)
+		GachaShow.burst(ci, sc, (u - 0.1) / 0.9, 12, 200.0, 23, true)
+	var pop := 1.0
+	if u < 1.0:
+		pop = lerpf(0.55, 1.15, minf(u / 0.45, 1.0)) if u < 0.45 else lerpf(1.15, 1.0, (u - 0.45) / 0.55)
+	var star := Rect2(sc - Vector2(100.0, 95.0) * pop, Vector2(200.0, 190.0) * pop)
 	UiKit.draw_tex(ci, "star_big.png", star)
 	# 2026-12-25 2차: 글자 단계로 커진 LEVEL 이 숫자와 겹쳤고, 노란 별 위 연한 금색·흰 글자는 대비가 2.5·1.3:1 이었다
 	UiKit.text(ci, tr("HUD_LEVEL_CAPTION"), Vector2(w / 2.0, 206.0 if _up else 212.0), 14,
