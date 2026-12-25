@@ -44,6 +44,28 @@ func _run_all() -> void:
 			func(i: Node) -> void:
 				i._show_toast(tr("RANK_REPLAY_FAIL"), Color(1.0, 0.55, 0.5))
 				await get_tree().create_timer(1.05).timeout)
+	# --- 2차 띠 (2026-12-25): 보상 받기 · 목록 등장 · 설정 · 다섯 탭 ---
+	await _strip("mail_claim", func(i: Node) -> void: _lobby(i),
+			func(i: Node) -> void: i._mail_pop._all.pressed.emit(), 0.07,
+			func(i: Node) -> void: i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
+	await _strip("mail_list_in", func(i: Node) -> void: _lobby(i),
+			func(i: Node) -> void: i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
+	await _strip("achv_open", func(i: Node) -> void: _lobby(i),
+			func(i: Node) -> void: i._open_achv())
+	await _strip("attend_stamp", func(i: Node) -> void:
+				GameState.attend_day = ""
+				_lobby(i),
+			func(i: Node) -> void: i._attend_pop.open(), 0.07)
+	await _strip("settings_open", func(i: Node) -> void: _lobby(i),
+			func(i: Node) -> void: i._settings.open())
+	await _strip("settings_close", func(i: Node) -> void: _lobby(i),
+			func(i: Node) -> void: i._settings.close(), STEP,
+			func(i: Node) -> void: i._settings.open())
+	for t in 5:
+		await _strip("tab_%d_%s" % [t, i_kind(t)], func(i: Node) -> void:
+					i._dismiss_splash()
+					i._lobby_goto((t + 1) % 5, false),
+				func(i: Node) -> void: i._lobby_goto(t, true))
 	var f := FileAccess.open("%s/strips.txt" % _out, FileAccess.WRITE)
 	f.store_string("\n".join(_strip_log) + "\n")
 	f.close()
@@ -77,6 +99,10 @@ func _big_button(i: Node) -> Button:
 	return best
 
 
+func i_kind(t: int) -> String:
+	return ["shop", "gacha", "play", "chars", "items"][t]
+
+
 func _lobby(i: Node) -> void:
 	i._dismiss_splash()
 	i._lobby_goto(i.TAB_BATTLE, false)
@@ -107,10 +133,15 @@ func _strip_once(name: String, setup: Callable, act: Callable, step: float, keep
 	var frames: Array[Image] = []
 	var t0 := Time.get_ticks_usec()
 	var at: Array[String] = []
+	var last := t0
+	var worst := 0.0  # 띠 동안 가장 긴 프레임(실제 ms) — 끊김 확인용
 	for c in CELLS:
 		var due := t0 + int(c * step / SLOW * 1000000.0)
 		while Time.get_ticks_usec() < due:
 			await get_tree().process_frame
+			var now := Time.get_ticks_usec()
+			worst = maxf(worst, (now - last) / 1000.0)
+			last = now
 		await RenderingServer.frame_post_draw
 		at.append("%.0f" % ((Time.get_ticks_usec() - t0) / 1000.0 * SLOW))
 		if keep and OS.get_cmdline_user_args().has("--dbg"):
@@ -120,6 +151,7 @@ func _strip_once(name: String, setup: Callable, act: Callable, step: float, keep
 			var img := get_viewport().get_texture().get_image()
 			img.resize(img.get_width() / 4, img.get_height() / 4, Image.INTERPOLATE_BILINEAR)
 			frames.append(img)
+		last = Time.get_ticks_usec()  # 찍는 데 든 시간은 빼고 잰다
 	Engine.time_scale = 1.0
 	if keep:
 		var cw := frames[0].get_width()
@@ -129,6 +161,6 @@ func _strip_once(name: String, setup: Callable, act: Callable, step: float, keep
 		for c in CELLS:
 			sheet.blit_rect(frames[c], Rect2i(0, 0, cw, ch), Vector2i(c * (cw + 6), 0))
 		sheet.save_png("%s/strip_%s.png" % [_out, name])
-		_strip_log.append("%s\tstep=%.3fs\tms=%s" % [name, step, ",".join(at)])
+		_strip_log.append("%s\tstep=%.3fs\tms=%s\tworst_frame=%.1fms" % [name, step, ",".join(at), worst])
 	inst.queue_free()
 	await get_tree().process_frame

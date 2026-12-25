@@ -44,7 +44,13 @@ static func measure(root: Node, vp: Vector2) -> Dictionary:
 	for i in items.size():
 		if UiAudit._is_dim(items[i][2], vp):
 			dim_at = i
+	# 화면을 다 덮고 입력을 받는 판(펼친 목록의 바깥 받이 등) 아래의 버튼은 눌리지 않는다 (2026-12-25 2차 — 겹침 측정)
+	var catch_at := dim_at
 	for i in range(dim_at + 1, items.size()):
+		var cn: Node = items[i][2]
+		if cn is Control and cn.get_meta("catcher", false):
+			catch_at = i
+	for i in range(catch_at + 1, items.size()):
 		var n: Node = items[i][2]
 		if not (n is Control):
 			continue
@@ -56,6 +62,16 @@ static func measure(root: Node, vp: Vector2) -> Dictionary:
 		var hp: Vector2 = c.call("hit_pad") if c.has_method("hit_pad") else Vector2.ZERO  # 누르는 칸만 넓힌 버튼 (hit_pad.gd)
 		var r: Rect2 = xf * Rect2(-hp, c.size + hp * 2.0)
 		r = Rect2(r.position * k, r.size * k)
+		# 잘라 그리는 부모(스크롤 목록 등) 밖은 눌리지 않는다 — 그 칸으로 자른다 (2026-12-25 2차, 겹침 측정)
+		var anc := c.get_parent()
+		while anc != null and r.size.x > 0.0:
+			if anc is Control and (anc as Control).clip_contents:
+				var ax := (anc as Control).get_global_transform_with_canvas()
+				var ar: Rect2 = ax * Rect2(Vector2.ZERO, (anc as Control).size)
+				r = r.intersection(Rect2(ar.position * k, ar.size * k))
+			anc = anc.get_parent()
+		if r.size.x <= 0.0 or r.size.y <= 0.0:
+			continue
 		if r.end.x < 0.0 or r.end.y < 0.0 or r.position.x > 1080.0 or r.position.y > vp.y * k:
 			continue
 		var txt := ""
@@ -79,12 +95,16 @@ static func measure(root: Node, vp: Vector2) -> Dictionary:
 			if minf(r.size.x, r.size.y) < SMALL_HIT - 0.5:
 				small_hit.append("%s %dx%d" % [btns[-1][1], int(r.size.x), int(r.size.y)])
 	var near: Array = []
+	var overlap: Array = []  # 누르는 칸끼리 겹침 (2026-12-25 2차 — 한 손가락이 두 버튼에 걸린다)
 	for i in btns.size():
 		for j in range(i + 1, btns.size()):
 			var a: Rect2 = btns[i][0]
 			var b: Rect2 = btns[j][0]
 			if a.intersects(b):
-				continue  # 겹침은 ui_audit 몫 (붙여 그린 묶음·겹친 투명 판)
+				var ov := a.intersection(b)
+				if ov.size.x > 2.0 and ov.size.y > 2.0 and not a.encloses(b) and not b.encloses(a):
+					overlap.append("%s|%s" % [btns[i][1], btns[j][1]])
+				continue
 			var dx := maxf(0.0, maxf(a.position.x - b.end.x, b.position.x - a.end.x))
 			var dy := maxf(0.0, maxf(a.position.y - b.end.y, b.position.y - a.end.y))
 			if maxf(dx, dy) < NEAR:
@@ -92,7 +112,7 @@ static func measure(root: Node, vp: Vector2) -> Dictionary:
 	var keys := sizes.keys()
 	keys.sort()
 	return {"sizes": keys, "min": keys[0] if not keys.is_empty() else 0, "small_text": small_text,
-			"buttons": btns.size(), "small_hit": small_hit, "near": near}
+			"buttons": btns.size(), "small_hit": small_hit, "near": near, "overlap": overlap}
 
 
 ## 그려 쓰는 글자(UiKit.text·text_wrap·pill 등 _audit_text 를 거치는 것)의 실제 화면 크기 — 2026-12-25 UI/UX 2차.
@@ -213,8 +233,11 @@ static func _lum(c: Color) -> float:
 
 
 static func line(name: String, m: Dictionary) -> String:
-	return "%s\tsizes=%d\tmin=%d\tsmall_text=%d\tbuttons=%d\tsmall_hit=%d\tnear=%d\t%s\t%s" % [
+	var ovl: Array = m.get("overlap", [])
+	return "%s\tsizes=%d\tmin=%d\tsmall_text=%d\tbuttons=%d\tsmall_hit=%d\tnear=%d\toverlap=%d\t%s\t%s\tnear:%s\toverlap:%s" % [
 			name, (m.sizes as Array).size(), int(m.min), (m.small_text as Array).size(), int(m.buttons),
-			(m.small_hit as Array).size(), (m.near as Array).size(),
+			(m.small_hit as Array).size(), (m.near as Array).size(), ovl.size(),
 			",".join(PackedStringArray((m.small_text as Array).slice(0, 6))),
-			",".join(PackedStringArray((m.small_hit as Array).slice(0, 6)))]
+			",".join(PackedStringArray((m.small_hit as Array).slice(0, 6))),
+			",".join(PackedStringArray((m.near as Array).slice(0, 20))),
+			",".join(PackedStringArray(ovl.slice(0, 20)))]

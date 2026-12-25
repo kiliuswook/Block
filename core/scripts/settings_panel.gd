@@ -1274,6 +1274,7 @@ func _open_touch_list() -> void:
 	_list = Control.new()
 	_list.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_list.mouse_filter = Control.MOUSE_FILTER_STOP
+	_list.set_meta("catcher", true)  # 바깥 받이 — 뒤 줄은 눌리지 않는다(측정 도구가 본다)
 	_list.gui_input.connect(func(ev: InputEvent) -> void:
 		var mb := ev as InputEventMouseButton
 		if mb != null and mb.pressed:
@@ -1352,6 +1353,7 @@ func _open_list(anchor: Button, labels: Array, cur: int, on_pick: Callable) -> v
 	_list = Control.new()
 	_list.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_list.mouse_filter = Control.MOUSE_FILTER_STOP
+	_list.set_meta("catcher", true)  # 바깥 받이 — 뒤 줄은 눌리지 않는다(측정 도구가 본다)
 	_list.gui_input.connect(func(ev: InputEvent) -> void:
 		var mb := ev as InputEventMouseButton
 		if mb != null and mb.pressed:
@@ -1359,22 +1361,39 @@ func _open_list(anchor: Button, labels: Array, cur: int, on_pick: Callable) -> v
 		elif ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
 			_close_list())
 	add_child(_list)
+	var portrait := vh > vw
+	if portrait:  # 세로: 목록 뒤를 옅게 덮어 지금은 목록만 눌린다는 것을 보인다 (2026-12-25 UI/UX 2차)
+		_list.draw.connect(func() -> void:
+			_list.draw_rect(Rect2(Vector2.ZERO, _list.size), Color(0.09, 0.13, 0.18, 0.28)))
 	var at := anchor.get_global_rect()
 	at.position -= global_position
 	var rows := mini(labels.size(), LIST_MAX_ROWS)
 	var pad := 8.0
-	var h := rows * LIST_ROW_H + pad * 2.0
+	# 세로는 흰 카드 안에서만 펼친다 — 위로 펼치면 머리 줄([쿠폰 입력])까지 덮었다 (2026-12-25 2차)
+	var top_lim := _card_rect.position.y + 12.0 if portrait and _card_rect.size.y > 0.0 else 20.0
+	var bot_lim := _card_rect.end.y - 12.0 if portrait and _card_rect.size.y > 0.0 else vh - 20.0
+	var below := bot_lim - (at.end.y + 6.0)
+	var above := (at.position.y - 6.0) - top_lim
+	var room := maxf(below, above)
+	while rows > 3 and rows * LIST_ROW_H + pad * 2.0 > room:
+		rows -= 1
+	var h := rows * LIST_ROW_H + pad * 2.0 + (4.0 if portrait else 0.0)  # 세로 아래 두께 10 이 여백 8 을 넘는 만큼
 	var y := at.end.y + 6.0
-	if y + h > vh - 20.0:
-		y = maxf(20.0, at.position.y - 6.0 - h)  # 아래가 모자라면 위로 펼친다
+	if y + h > bot_lim:
+		y = maxf(top_lim, at.position.y - 6.0 - h)  # 아래가 모자라면 위로 펼친다
 	var panel := Panel.new()
 	panel.position = Vector2(at.position.x, y)
 	panel.size = Vector2(at.size.x, h)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = UiKit.WHITE
-	sb.set_corner_radius_all(16)
-	sb.set_border_width_all(4)
+	sb.set_corner_radius_all(22 if portrait else 16)
+	sb.set_border_width_all(5 if portrait else 4)
 	sb.border_color = UiKit.INK
+	if portrait:  # 다른 카드처럼 아래 두께 (블록 카드 톤)
+		sb.border_width_bottom = 10
+		sb.shadow_color = Color(0, 0, 0, 0.18)
+		sb.shadow_size = 10
+		sb.shadow_offset = Vector2(0, 6)
 	panel.add_theme_stylebox_override("panel", sb)
 	_list.add_child(panel)
 	var scroll := ScrollContainer.new()
@@ -1407,6 +1426,9 @@ func _open_list(anchor: Button, labels: Array, cur: int, on_pick: Callable) -> v
 			Sfx.play("click")
 			_close_list()
 			on_pick.call(idx))
+		if on and portrait:  # 지금 고른 줄에 체크 (2026-12-25 2차)
+			b.draw.connect(func() -> void:
+				UiKit.check_badge(b, Vector2(b.size.x - 34.0, b.size.y / 2.0), 14.0, UiKit.INK))
 		box.add_child(b)
 	# 지금 값이 보이게 스크롤.
 	scroll.set_deferred("scroll_vertical", int(maxf(0.0, (cur - rows / 2) * LIST_ROW_H)))
@@ -1660,6 +1682,11 @@ func open(on_title := true) -> void:
 		_coupon_btn.visible = on_title and COUPON_POPUP.shown()
 	move_to_front()
 	visible = true
+	if on_title and vh > vw and not preload("res://core/scripts/ui_motion.gd")._skip():
+		# 세로 설정 화면 들어옴 (2026-12-25 UI/UX 2차, ui_motion.md PAGE) — 탭 전환과 같은 0.15 초 떠오름
+		modulate.a = 0.0
+		create_tween().tween_property(self, "modulate:a", 1.0, 0.15) \
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_show_page(PAGE_MAIN)
 	if acct:
 		_refresh_account()

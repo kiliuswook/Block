@@ -89,6 +89,15 @@ func goto(i: int, animate := true) -> void:
 		_set_x(-i * size.x)
 
 
+## 지금 페이지 내용이 0.15 초에 떠오른다 — 덮었던 설정·업적 화면이 닫힐 때 (2026-12-25 UI/UX 2차, ui_motion.md PAGE).
+func content_in() -> void:
+	if page < 0 or page >= slots.size() or UiMotion._skip() or not is_inside_tree():
+		return
+	var sl := slots[page]
+	sl.modulate.a = 0.55
+	create_tween().tween_property(sl, "modulate:a", 1.0, CONTENT_IN)
+
+
 ## 지금 띠 위치를 페이지 단위로 (2.0 = 셋째 페이지에 딱 붙음). 탭 바가 강조를 따라 움직인다.
 func position_pages() -> float:
 	return -_x / maxf(size.x, 1.0)

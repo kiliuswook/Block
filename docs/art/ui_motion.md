@@ -1,6 +1,6 @@
 # UI 연출 공용 규칙
 
-| 최종 수정일 | 2026-12-25 UI/UX 점검 2차 (누름 어둡게·인게임 팝업 버튼 · `_make_overlay` 닫힘 · 탭 넘김 `TAB` · 알림 글 퇴장 `TOAST_OUT` · 보상 받기 `REWARD` · 위 바 어두워짐 `HUD_DIM`) · 1차 6묶음 (버튼 누름 `PRESS`) · 1차 5묶음 (로비 알림 글 `TOAST_IN` · 연출 띠 도구) · 2026-12-25 UI/UX 점검 1차 2묶음 (bm_popup 닫힘 연출 · 로비 팝업 맞춤 배율과 함께 돌기) · 2026-12-25 UI/UX 점검 1차 (원더 "UI/UX 개선 작업을 시작해줘", 점검 기록 [ui_uxscore_20261225.md](ui_uxscore_20261225.md)) |
+| 최종 수정일 | 2026-12-25 UI/UX 점검 2차 (목록 등장 `LIST_IN` · 설정·업적 화면 `PAGE` · 출석 보상 날기 · 플레이 탭 재화 잠깐 보임 · 누름 어둡게·인게임 팝업 버튼 · `_make_overlay` 닫힘 · 탭 넘김 `TAB` · 알림 글 퇴장 `TOAST_OUT` · 보상 받기 `REWARD` · 위 바 어두워짐 `HUD_DIM`) · 1차 6묶음 (버튼 누름 `PRESS`) · 1차 5묶음 (로비 알림 글 `TOAST_IN` · 연출 띠 도구) · 2026-12-25 UI/UX 점검 1차 2묶음 (bm_popup 닫힘 연출 · 로비 팝업 맞춤 배율과 함께 돌기) · 2026-12-25 UI/UX 점검 1차 (원더 "UI/UX 개선 작업을 시작해줘", 점검 기록 [ui_uxscore_20261225.md](ui_uxscore_20261225.md)) |
 |---|---|
 | 게임 버전 | 1.0.4 |
 | 코드 | `core/scripts/ui_motion.gd` (class_name 없음 — preload `UiMotion`) |
@@ -20,7 +20,9 @@
 | `TOAST_IN` | 0.18 s (투명도 0.12 s) | `TRANS_BACK` · `EASE_OUT` | 로비 알림 글이 24 px 아래에서 떠오르며 나타난다 | `title_mobile.gd._show_toast()` (세로 로비만 — PC 는 그대로) |
 | `TOAST_OUT` | 1.6 s 머문 뒤 0.25 s | `TRANS_SINE` · `EASE_IN` | 알림 글이 12 px 가라앉으며 사라진다 (예전 0.5초 흐려짐) | 같은 곳 |
 | `TAB` | 띠 `SNAP_TIME` 0.24 s · 내용 0.15 s · 아이콘 0.28 s | `TRANS_CUBIC` · `EASE_OUT` / 직선 / 사인 | 탭을 누르면 들어설 페이지를 먼저 새로 그리고 **다음 프레임에** 미끄러지기 시작한다(무거운 새로 그리기 프레임이 트윈 첫 칸을 먹어 띠가 78 ms 에 끝나던 문제). 새 페이지 내용은 0.55 → 1 투명도로 떠오르고(띠의 1/4 뒤 시작), 고른 탭 아이콘이 1 → 1.18 → 1 로 한 번 튄다. 손가락으로 끄는 넘김은 예전 그대로 | `lobby_pager.gd` `goto()` · `lobby_tabs.gd` `bounce()` |
-| `REWARD` | 코인 한 닢 0.45 s, 0.07 s 간격, 최대 6닢 | `TRANS_SINE` · `EASE_IN_OUT` 호 | 받은 골드·캔이 보상 판 가운데에서 위 바 재화 알약으로 날아가고, 닿을 때마다 숫자가 올라가며(받기 전 값 → 받은 뒤 값) 알약이 1.08배로 한 번 통통 튄다. 첫 닢에 `coin` 소리, 마지막에 `+n G` | `user_hud.gd` `celebrate(from, 골드, 캔)` — 우편 받기(`title_mobile._on_mail_claimed`). 업적 받기는 업적 화면 자체 연출(`achievements_panel._play_fx`), 출석은 도장·주사위 연출 |
+| `REWARD` | 코인 한 닢 0.45 s, 0.07 s 간격, 최대 6닢 | `TRANS_SINE` · `EASE_IN_OUT` 호 | 받은 골드·캔이 보상 판 가운데에서 위 바 재화 알약으로 날아가고, 닿을 때마다 숫자가 올라가며(받기 전 값 → 받은 뒤 값) 알약이 1.08배로 한 번 통통 튄다. 첫 닢에 `coin` 소리, 마지막에 `+n G`. 플레이 탭은 위 바에 재화가 없어(12-14 원더) 받는 순간만 재화 알약을 1.8 초(`WALLET_PEEK`) 보였다가 행동력으로 되돌린다 | `title_mobile._celebrate()` → `user_hud.gd` `celebrate(from, 골드, 캔)` — 우편 받기 · 출석 캔(오늘 칸 · 주사위, `attend_popup.got_cans`/`got_from`). 업적 받기는 업적 화면 자체 연출(`achievements_panel._play_fx`) |
+| `LIST_IN` | 줄마다 0.18 s, 0.04 s 간격(처음 8줄), 0.06 s 뒤 시작 | 투명도 `TRANS_SINE` · 배율 `TRANS_BACK` · `EASE_OUT` | 목록을 열면 줄이 위에서부터 차례로 옅게 → 진하게, 0.97 → 1 배로 들어온다(자리는 컨테이너가 정하므로 건드리지 않는다) | `UiMotion.list_in(rows)` — 우편함 열기 · 업적 화면 열기 · 순위 목록(`rank_board`) |
+| `PAGE` | 0.15 s | `TRANS_SINE` · `EASE_OUT` | 세로 설정 화면이 열릴 때 0 → 1 투명도로 떠오르고, 설정·업적 화면이 닫히면 밑의 탭 내용이 0.55 → 1 로 떠오른다(`TAB` 내용과 같은 값) | `settings_panel.open()`(세로 타이틀만), `lobby_pager.content_in()` |
 
 ## 2. 규칙
 
@@ -31,7 +33,7 @@
 - **캡처·시험은 연출 없이 끝 상태로 찍는다.** `res://tests/` 씬을 직접 띄운 실행(`platform/dev_run.gd`)은 연출을 건너뛴다. 연출 띠를 찍을 때만 `-- --motion`을 붙인다. 코드에서 끄려면 `UiMotion.instant = true`.
 - 팝업이 열릴 때 `UiKit.lift_small(card)`가 카드 배율 때문에 화면에서 36 px 아래로 깎인 Label·Button 글자를 36 px로 올린다([ui_spacing.md](ui_spacing.md) 글자 단계).
 
-- **연출 띠**: `godot --path . res://tests/motion_strip.tscn -- --mobile --motion --sizes=1080x1920 --out=res://.tmp_shots/motion` → `strip_<이름>.png`(8칸, 칸 하나 = 화면 1/4)·`strips.txt`(칸마다 연출 시작 뒤 ms). 화면을 읽는 데 한 프레임보다 오래 걸려서 찍는 동안 `Engine.time_scale` 을 0.1 로 늦추고, 같은 장면을 한 번 데워 둔 뒤 찍는다(첫 장면은 셰이더·글꼴 준비로 프레임이 길어 연출이 한 칸에 끝난다). 장면: 우편함 열기·닫기, 닉네임 창 열기·닫기, 탭 넘김, 버튼 누름(누르기 전 두 칸 → 누르고 있는 칸 → 떼고 튕김), 알림 글 들어옴·나감. 닫힘 띠는 `pre` 로 팝업을 열어 둔 뒤(열림 연출이 다 끝난 뒤) 닫기 시작부터 찍는다 — 설정 단계에서 연 팝업은 로비가 처음 그려지며 닫혀 첫 칸부터 비어 있었다(2026-12-25 2차).
+- **연출 띠**: `godot --path . res://tests/motion_strip.tscn -- --mobile --motion --sizes=1080x1920 --out=res://.tmp_shots/motion` → `strip_<이름>.png`(8칸, 칸 하나 = 화면 1/4)·`strips.txt`(칸마다 연출 시작 뒤 ms). 화면을 읽는 데 한 프레임보다 오래 걸려서 찍는 동안 `Engine.time_scale` 을 0.1 로 늦추고, 같은 장면을 한 번 데워 둔 뒤 찍는다(첫 장면은 셰이더·글꼴 준비로 프레임이 길어 연출이 한 칸에 끝난다). 장면: 우편함 열기·닫기, 닉네임 창 열기·닫기, 탭 넘김, 버튼 누름(누르기 전 두 칸 → 누르고 있는 칸 → 떼고 튕김), 알림 글 들어옴·나감, 우편 모두 받기(보상 날기)·우편 목록 등장·업적 화면 열기·출석 도장(캔 날기)·설정 열기·닫기·다섯 탭 각각. `strips.txt` 의 `worst_frame` 은 띠 동안 가장 긴 실제 프레임(찍는 시간은 뺐지만 0.1배속·캡처 부하가 섞여 끊김 비교용으로만 본다). 닫힘 띠는 `pre` 로 팝업을 열어 둔 뒤(열림 연출이 다 끝난 뒤) 닫기 시작부터 찍는다 — 설정 단계에서 연 팝업은 로비가 처음 그려지며 닫혀 첫 칸부터 비어 있었다(2026-12-25 2차).
 
 ## 2-1. 소리 (2026-12-25 2차 점검 — 있는 것만, 새 소리 없음)
 

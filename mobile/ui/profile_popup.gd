@@ -149,7 +149,7 @@ func _rebuild() -> void:
 		var pen := Button.new()
 		pen.focus_mode = Control.FOCUS_NONE
 		pen.size = Vector2(290.0, 66.0)  # 2026-12-25 250 → 290 (글자가 칸에 맞춰 줄었다)
-		pen.position = Vector2(w - 290.0, (HEAD_H - 66.0) / 2.0)
+		pen.position = Vector2(w - 290.0, HEAD_H - 66.0 - 12.0)  # 12-25 2차: 아래로 — ✕ 누르는 칸과 겹쳤다(42 → 72)
 		pen.text = tr("PROFILE_RENAME")
 		pen.clip_text = true
 		UiKit.btn_card(pen, UiKit.GRAY_DEEP, 24)

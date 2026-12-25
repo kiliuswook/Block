@@ -141,6 +141,7 @@ func show_board(mode_key: String, is_weekly: bool) -> void:
 	for i in mini(list.size(), MAX_ROWS):
 		var e: Dictionary = list[i]
 		_list.add_child(_make_row(i + 1, e, str(e.get("id")) == mine))
+	preload("res://core/scripts/ui_motion.gd").list_in(_list.get_children())  # 줄 차례 등장 (12-25 2차)
 
 
 func _draw_seg() -> void:

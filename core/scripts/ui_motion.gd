@@ -18,6 +18,9 @@ const PRESS_DARK := 0.86  # 누르고 있는 동안 버튼 바탕 밝기 (self_m
 const PRESS_K := 0.95
 const PRESS_DOWN := 0.06
 const PRESS_UP := 0.16
+const LIST_STEP := 0.04  # 목록 줄이 차례로 들어오는 간격 (2026-12-25 UI/UX 2차, ui_motion.md LIST_IN)
+const LIST_IN := 0.18
+const LIST_MAX := 8  # 처음 8줄만 차례로 — 그 아래는 화면 밖이라 바로 보인다
 ## 켜면 연출 없이 바로 끝 상태. tests/ 씬 실행(DevRun)은 늘 켜진 셈이다 — 캡처 프레임이 연출 중간이 되지 않게.
 ## | PRESS       | 0.06 s 눌림 · 0.16 s 돌아옴 | SINE · BACK | 버튼이 0.95 배로 눌렸다 튕겨 돌아온다 |
 ## 연출 띠를 찍을 때만 `-- --motion` 을 붙인다.
@@ -54,6 +57,30 @@ static func pop_in(root: CanvasItem, card: Control, dim: CanvasItem = null) -> v
 	if dim != null:
 		tw.tween_property(dim, "modulate:a", 1.0, DIM_IN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	root.set_meta("ui_motion_tw", tw)
+
+
+## 목록 등장 — 줄(rows)이 위에서부터 0.04 초 간격으로 옅게 → 진하게, 0.97 → 1 배로 들어온다.
+## 컨테이너가 자리를 정하므로 자리는 건드리지 않고 투명도·배율만 민다.
+static func list_in(rows: Array, delay := 0.06) -> void:
+	if _skip():
+		return
+	var i := 0
+	for r: Variant in rows:
+		var c := r as Control
+		if c == null or not c.is_inside_tree():
+			continue
+		if i >= LIST_MAX:
+			break
+		c.modulate.a = 0.0
+		c.pivot_offset = c.custom_minimum_size / 2.0
+		c.scale = Vector2.ONE * 0.97
+		var tw := c.create_tween().set_parallel(true)
+		var t := delay + LIST_STEP * i
+		tw.tween_property(c, "modulate:a", 1.0, LIST_IN).set_delay(t) \
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(c, "scale", Vector2.ONE, LIST_IN).set_delay(t) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		i += 1
 
 
 ## 닫기 — 짧게 줄어들며 사라진 뒤 done 을 부른다(보통 visible = false).

@@ -102,6 +102,7 @@ func open() -> void:
 	_got.visible = false
 	_rebuild()
 	_show()
+	preload("res://core/scripts/ui_motion.gd").list_in(_list.get_children())  # 줄 차례 등장 (12-25 2차)
 	_load()
 
 

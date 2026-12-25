@@ -493,6 +493,7 @@ func open() -> void:
 	Achv.check()
 	refresh()
 	visible = true
+	preload("res://core/scripts/ui_motion.gd").list_in(_list.get_children())  # 줄 차례 등장 (12-25 2차)
 
 
 ## 줄을 다시 짓는다 — 받을 보상이 있는 줄기 → 진행 중 → 다 끝낸 줄기 순서.

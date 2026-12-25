@@ -131,6 +131,14 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(func() -> void: _resize_wait = RESIZE_HOLD)
 	_achv = ACHV_PANEL.new()
 	$UI.add_child(_achv)
+	# 설정·업적 화면이 닫히면 밑의 탭 내용이 떠오른다 (2026-12-25 UI/UX 2차, ui_motion.md PAGE)
+	_achv.closed.connect(func() -> void:
+		if _pager != null:
+			_pager.content_in())
+	if _settings != null:
+		_settings.closed.connect(func() -> void:
+			if _pager != null and _lobby:
+				_pager.content_in())
 	if not _lobby:  # 로비에서는 아이템 탭이 짓는다 (_build_lobby)
 		_wpn = WEAPON_PANEL.new()
 		_wire_wpn()
@@ -1282,7 +1290,8 @@ func _sync_hud() -> void:
 	# 2026-12-14 원더 "행동력과 재화가 필요한 페이지에서만 노출되도록 해줘. 플레이 페이지에서는 재화는 사라지고, 그 외에는
 	# 행동력을 가리고": 플레이 탭(위 바 메뉴)은 [얼굴][행동력], 나머지 탭·페이지는 [얼굴][골드][캔]. 바뀔 때만 다시 놓는다.
 	if not _rail() and _pager != null:
-		var on_play: bool = _pager.page == TAB_BATTLE and _user_hud.header == "menu" and not _settings_open()
+		var on_play: bool = _pager.page == TAB_BATTLE and _user_hud.header == "menu" and not _settings_open() \
+				and Time.get_ticks_msec() > _wallet_peek_until  # 보상 받는 순간만 재화를 잠깐 보인다(아래 _celebrate)
 		if _user_hud.show_wallet == on_play:
 			_user_hud.show_wallet = not on_play
 		if _energy_btn != null and _energy_btn.visible != on_play:
@@ -2488,7 +2497,7 @@ func _on_mail_claimed(results: Array) -> void:
 					dc += int(it.get("n", 0))
 	_refresh_currency()
 	if _user_hud != null:  # 받은 골드·캔이 위 바로 날아가며 숫자가 오른다 (2026-12-25 UI/UX 2차, ui_motion.md REWARD)
-		_user_hud.celebrate(_mail_pop.got_center(), dg, dc)
+		_celebrate(_mail_pop.got_center(), dg, dc)
 	if is_instance_valid(_battle):
 		_battle.refresh()
 	if _wpn != null:
@@ -2502,6 +2511,22 @@ func _on_mail_claimed(results: Array) -> void:
 # --- 출석체크 (2026-12-14 원더, docs/systems/attendance.md) ------------------------------------
 
 
+## 보상 받기 연출 (2026-12-25 UI/UX 2차, ui_motion.md REWARD) — 플레이 탭은 위 바에 재화가 없어(12-14 원더) 받은 골드·캔이
+## 날아갈 곳이 없었다. 받는 순간만 재화 알약을 WALLET_PEEK 초 보였다가 행동력으로 되돌린다.
+const WALLET_PEEK := 1.8
+var _wallet_peek_until := 0
+
+
+func _celebrate(from: Vector2, dg: int, dc: int) -> void:
+	if _user_hud == null or (dg <= 0 and dc <= 0):
+		return
+	_wallet_peek_until = Time.get_ticks_msec() + int(WALLET_PEEK * 1000.0)
+	_sync_hud()
+	await get_tree().process_frame  # 재화 알약 자리가 잡힌 뒤 날린다
+	if is_instance_valid(_user_hud):
+		_user_hud.celebrate(from, dg, dc)
+
+
 func _build_attend() -> void:
 	if not Bm.attend_on():
 		return
@@ -2511,6 +2536,9 @@ func _build_attend() -> void:
 	_overlays.append(_attend_pop)
 	_attend_pop.rewarded.connect(func() -> void:
 		_refresh_currency()
+		if _user_hud != null and _attend_pop.got_cans > 0:  # 받은 캔이 위 바로 날아간다 (12-25 2차, ui_motion.md REWARD)
+			_celebrate(_attend_pop.got_from, 0, _attend_pop.got_cans)
+			_attend_pop.got_cans = 0
 		if _tabs != null:
 			_tabs.queue_redraw())
 	_attend_pop.vip_pressed.connect(func() -> void:  # VIP 띠의 [VIP 보기] → 상점 탭 맨 위(출석 · VIP 카드)

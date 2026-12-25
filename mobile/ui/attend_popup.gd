@@ -40,6 +40,10 @@ const FUTURE_BG := Color("fffaf0")  # 흰색(WHITE)은 블록 스킨 카드로 �
 
 var _band: Control
 var _grid: Control
+## 방금 받은 캔 수와 날아갈 출발점 (2026-12-25 UI/UX 2차, ui_motion.md REWARD) — rewarded 를 받는 쪽이 읽어
+## 위 바 캔 알약으로 날린다.
+var got_cans := 0
+var got_from := Vector2.ZERO
 var _dice_box: Control
 var _dice_btn: Button
 var _vip_band: Control
@@ -139,6 +143,8 @@ func open() -> void:
 	_stamp_t = 0.0 if not r.is_empty() else -1.0
 	if not r.is_empty():
 		Sfx.play("record")
+		got_cans = int(r.get("cans", 0)) + (int(Bm.ATTEND_BONUS.get("cans", 0)) if bool(r.get("bonus", false)) else 0)
+		got_from = _grid.get_global_rect().get_center()
 		rewarded.emit()
 	_refresh()
 	_show()
@@ -185,6 +191,8 @@ func _process(delta: float) -> void:
 			_shown = _roll_n
 			_got = _roll_n
 			Sfx.play("record")
+			got_cans = _roll_n
+			got_from = _dice_box.get_global_rect().get_center()
 			rewarded.emit()
 			_refresh()
 		if _roll_t > ROLL_TIME + POP_TIME:
