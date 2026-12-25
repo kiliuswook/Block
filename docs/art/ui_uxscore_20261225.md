@@ -106,3 +106,14 @@ PC 쪽은 측정·문제 목록·제안 점수를 내고, 확정 점수는 프�
 
 측정(2026-12-25): 겹침 — 로비 · 팝업 화면 0곳(전에는 상점 3화면 · 프로필 · 순위 4화면 · 언어 목록이 남았다 — 대부분 스크롤 밖 줄이 센 것, 프로필 · 언어 목록은 실제 겹침이라 고쳤다). 남은 3곳은 모바일에서 갈 수 없는 옛 화면(모드 선택 `modes`). 연출 띠 `motion4`: 우편 받기 · 출석 도장에서 코인이 위 바로 날아가고, 설정 열기가 4칸에 걸쳐 떠오른다.
 시험: test_flow PASS · test_sky_motion ALL PASSED · test_reward_fx 두 번 중 한 번 통과(다른 세션 Godot 여럿이 돌아 시간 재기가 흔들림 — 고치기 전 코드도 같다) · test_mobile_layout 62(고치기 전) → 63.
+
+### 2차 라 묶음 (흐름 맞춤)
+
+| 바꾼 것 | 코드 |
+|---|---|
+| 싱글 결과창을 서바이벌과 같은 틀로: 순위 도장 자리에 오른 층, 트로피 칸 자리에 버틴 시간, 내 줄 + 최고 기록 줄, 버튼 `로비로` · `다시 도전`(예전 death_popup 은 유령 그림 · 통계 판 · 버튼 이름이 달랐다) | `battle_result.gd`(`solo`), `coop_main._finish_solo()`, `solo_reward.pay()` 에 `vip` · `levels` · `level_gold` |
+| 알림 글이 팝업 카드(블록 테 · 세로 배율 포함)를 덮을 자리면 카드 위로 올린다 — 뽑기 결과 `[확인]`을 가리던 일(전체 재측정에서 찾음, 캡처 `gacha_result_toast`) | `title_mobile._toast_y()` |
+| 업적 화면 머리 줄 = 설정 규칙: 위 바 그대로(누를 수 없게), `[← 업적]` 왼쪽 위 · `모두 받기` 오른쪽 위 · 그 사이 진행 글자 | `achievements_panel._portrait_head()`, `title_mobile._tick_lobby()` · `_sync_hud()` |
+
+빈 상태 그림은 1차 4묶음(`ghost_cat.png` — 우편 · 순위 · 프로필)과 업적 트로피 자물쇠 그림으로 이미 들어가 있어 새로 넣지 않았다.
+측정: `solo_result` · `solo_result_record` · `coop_result` · `achv` · `achv_mid` · `menu` · `settings` 간격 감사 0건 · 36 px 미만 0곳. 업적 받기 연출 세 화면(`achv_claim` · `_cans` · `_all`)에 남던 "판이 화면 밖" 1건씩은 판을 그리기 변환으로 키워 점검 도구가 (0,0) 둘레로 읽은 것이라, 배율을 칸에 바로 곱해 0건(`achievements_panel._draw_fx`).

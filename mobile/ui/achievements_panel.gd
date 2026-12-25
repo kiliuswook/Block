@@ -64,6 +64,38 @@ var _row_w := 0.0
 var _vw := 0.0
 var _vh := 0.0
 var _tinfo: Control  # 업적 트로피 상세 창 (진열장 칸을 눌렀을 때)
+var _back: Button  # 세로: 왼쪽 위 [← 업적]
+
+
+func fx_playing() -> bool:
+	return _fx != null and _fx.visible
+
+
+## 세로 머리 줄을 설정 화면과 같은 규칙으로 (2026-12-25 UI/UX 2차 라): 왼쪽 위 [← 업적](뒤로 그림 + 화면 이름),
+## 오른쪽 위 행동 버튼 [모두 받기], 그 사이 한 줄 진행 글자. 가운데 큰 제목은 없앤다.
+func _portrait_head(head: Label, back: Button, drop: float) -> void:
+	head.visible = false
+	_back = back
+	back.text = tr("ACHV_TITLE")
+	var need := 66.0 + UiKit.text_width(back.text, 30, true) + 40.0
+	back.size = Vector2(clampf(ceilf(need), 250.0, floorf((_vw - 52.0 * 2.0 - 24.0) / 2.0)), 84.0)
+	back.position = Vector2(52.0, 60.0 + drop)
+	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.pad_label(back, 22.0 + 52.0 - 8.0)  # 그림 자리 (settings_panel 과 같은 값)
+	var ic := Control.new()
+	ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ic.draw.connect(func() -> void:
+		var d := 52.0
+		var dy := 4.0 if back.is_pressed() else 0.0
+		UiKit.draw_tex(ic, "art_back.png", Rect2(Vector2(22.0, (back.size.y - d) / 2.0 - 4.0 + dy), Vector2(d, d))))
+	back.add_child(ic)
+	_all.size = Vector2(maxf(250.0, ceilf(UiKit.text_width(_all.text, 30, true) + 56.0)), 84.0)
+	_all.size.x = minf(_all.size.x, floorf((_vw - 52.0 * 2.0 - 24.0) / 2.0))
+	_all.position = Vector2(_vw - 52.0 - _all.size.x, 60.0 + drop)
+	_count.position.y = 60.0 + drop + (84.0 - 36.0) / 2.0 - 4.0
+	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_count.add_theme_color_override("font_color", UiKit.DESC_INK)
 var _tinfo_id := ""
 
 
@@ -143,6 +175,8 @@ func _ready() -> void:
 		if not got.is_empty():
 			_play_fx(got, from))
 	add_child(_all)
+	if _vh > _vw:
+		_portrait_head(head, back, drop)
 	_build_trophy_info()
 	_fx = Control.new()
 	_fx.visible = false
@@ -407,10 +441,12 @@ func _draw_fx() -> void:
 	var lay := _fx_layout(n, rows)
 	var card: Rect2 = lay.card
 	var line_w: float = lay.line_w
-	_fx.draw_set_transform(mid, 0.0, Vector2(cs, cs))
 	if UiKit.jelly_on():  # 그림 스킨: 판 그림이 테두리·두께를 다 갖고 있다 — 잉크 판·그림자를 깔면 뒤로 검게 비친다
-		UiKit.draw_jelly(_fx, "glass_panel", card, false, FX_CORNER, 0.0, Color(1, 1, 1, a * cu))
-	else:
+		# 배율을 그리기 변환 대신 칸에 바로 곱한다 — 겹침 점검(--audit)은 그리기 변환을 모르고 칸을 (0,0) 둘레로 읽었다 (2026-12-25)
+		UiKit.draw_jelly(_fx, "glass_panel", Rect2(mid + card.position * cs, card.size * cs), false, FX_CORNER,
+				0.0, Color(1, 1, 1, a * cu))
+	_fx.draw_set_transform(mid, 0.0, Vector2(cs, cs))
+	if not UiKit.jelly_on():
 		UiKit.round_rect(_fx, Rect2(card.position + Vector2(0.0, 10.0), card.size).grow(6.0),
 				Color(UiKit.INK, a * cu), 46)
 		UiKit.round_rect(_fx, card.grow(6.0), Color(UiKit.INK, a * cu), 46)
@@ -500,6 +536,16 @@ func open() -> void:
 func refresh() -> void:
 	_count.text = tr("ACHV_DONE_COUNT").format({"n": Achv.done_count(), "m": Achv.total()})
 	_all.visible = Achv.claimable_count() > 0
+	if _vh > _vw and _back != null:  # 세로 머리 줄: 진행 글자는 [← 업적] 오른쪽 ~ [모두 받기] 왼쪽 (없으면 화면 끝까지)
+		var x0 := _back.position.x + _back.size.x + 20.0
+		var x1 := (_all.position.x - 20.0) if _all.visible else _vw - 52.0
+		_count.position.x = x0
+		_count.size.x = maxf(x1 - x0, 60.0)
+		# 긴 언어(영·포·터·폴)는 문장이 사이 칸에 안 들어간다 — 숫자만 "11 / 32" 로 줄인다 (12-25 2차 13개 언어 점검)
+		var f: Font = _count.get_theme_font("font")
+		var px: int = _count.get_theme_font_size("font_size")
+		if f != null and f.get_string_size(_count.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > _count.size.x:
+			_count.text = "%d / %d" % [Achv.done_count(), Achv.total()]
 	for row in _list.get_children():
 		_list.remove_child(row)
 		row.queue_free()

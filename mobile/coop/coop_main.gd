@@ -534,18 +534,23 @@ func _finish_solo(wait := 0.9) -> void:
 	SoloRecord.submit()  # 못 올리면 로비·순위 창에서 다시
 	var pay := SoloReward.pay(solo_floor)  # 소량 골드·경험치, 하루 상한 (solo_endless.md 3절)
 	Cloud.log_play("single", sec, solo_floor, 0, 1, GameState.selected_cat, _my_gear())  # 운영툴 지표
-	if user_hud:
-		user_hud.hold(int(pay.gold_from), int(pay.xp_from))  # 연출이 끝날 때까지 판 전 값
-	var cols := [[tr("SOLO_STAT_FLOOR"), tr("HUD_FLOOR").format({"n": solo_floor})],
-			[tr("SOLO_STAT_BEST"), tr("HUD_FLOOR").format({"n": SoloRecord.best()})],
-			[tr("SOLO_STAT_TIME"), "%d:%02d" % [sec / 60, sec % 60]]]
 	var tw := create_tween()
 	tw.tween_interval(wait)
 	tw.tween_callback(func() -> void:
 		coop.visible = false
-		if user_hud:
-			_reveal_user_hud()
-		death_popup.open("", record, tr("SOLO_REWARD_CAPPED") if pay.capped else "", tr("SOLO_RESULT_TITLE"), "", pay, cols))
+		# 결과창 = 서바이벌과 같은 battle_result 틀에 싱글 갈래 (2026-12-25 UI/UX 2차 — 예전 death_popup 은 모양이 달랐다)
+		var me := RESULT.Row.new()
+		me.id = "me"
+		me.nick = GameState.nickname
+		me.is_me = true
+		me.cat = GameState.selected_cat
+		me.gear = _my_gear()
+		me.rank = 1
+		me.floors = solo_floor
+		result.size = get_viewport_rect().size
+		result.open([me], 1, 0, 0, {}, pay,
+				{"solo": true, "floors": solo_floor, "best": SoloRecord.best(), "record": record,
+				"time": sec, "note": tr("SOLO_REWARD_CAPPED") if pay.capped else "", "again": "POP_RETRY"}))
 
 
 ## 연결 문제로 판에서 빠졌다 (앱이 오래 뒤에 있었다 · 다른 기기가 내 자리를 AI 로 바꿨다).

@@ -150,7 +150,7 @@ func _no_reward_run() -> void:
 			await _shot("give_up")
 		inst._give_up()
 	await _wait(2.5)
-	_check(not b.playing and inst.death_popup.visible and not inst.result.visible, "판이 끝나면 싱글 결과창")
+	_check(not b.playing and inst.result.visible and inst.result.solo and not inst.death_popup.visible, "판이 끝나면 싱글 결과창 (서바이벌과 같은 틀)")
 	var top: int = b.best_height
 	_check(top > 0 and SoloRecord.best() == top, "최고 층수가 남는다 (%d층)" % top)
 	_check(not SoloRecord.note(top - 1) and SoloRecord.best() == top, "낮은 기록은 덮지 않는다")
@@ -281,7 +281,7 @@ func _revive_run() -> void:
 	await _wait(1.5)
 	inst.solo_down.quit_btn.pressed.emit()
 	await _wait(0.6)
-	_check(inst.death_popup.visible and not inst.solo_down.visible, "[그만하기] → 결과창")
+	_check(inst.result.visible and not inst.solo_down.visible, "[그만하기] → 결과창")
 	_check(before == _state(), "되살아나도 캔·트로피·카드·다른 기록은 그대로")
 	_check(inst.solo_floor == b.best_height, "순위 층은 판이 끝날 때까지 오른 층 (%d / %d층)" % [inst.solo_floor, b.best_height])
 	inst.queue_free()
@@ -315,7 +315,7 @@ func _revive_once() -> void:
 		b.me.set("invuln", 0.0)
 		b.hazard_kill(b.me, "bolt")
 		await _wait(1.5)
-		var done: bool = not inst.solo_down.visible and inst.death_popup.visible
+		var done: bool = not inst.solo_down.visible and inst.result.visible
 		_check(pop and up and on_top and done and GameState.revives == ups0 + 1
 				and label == tr("REVIVE_VIP" if vip else "REVIVE_YES") and ad_icon != vip,
 				"%s 부활 한 번: 창 → 부활(%s) → 다시 쓰러지면 결과창 %s"
@@ -513,11 +513,11 @@ func _flow() -> void:
 	await _wait(0.5)
 	var s: Node = tree.current_scene
 	_check(s != null and s.get("solo") == true, "[싱글 무한모드] → 매칭 없이 바로 싱글 판")
-	s.death_popup.restart_pressed.emit()
+	s.result.again_pressed.emit()
 	await _wait(0.5)
 	var s2: Node = tree.current_scene
 	_check(s2 != null and s2 != s and s2.get("solo") == true, "[다시 도전] → 새 싱글 판")
-	s2.death_popup.title_pressed.emit()
+	s2.result.lobby_pressed.emit()
 	await _wait(1.0)
 	var s3: Node = tree.current_scene
 	_check(s3 != null and s3.get("solo") == null, "[타이틀로] → 판에서 나간다")

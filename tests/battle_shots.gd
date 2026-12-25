@@ -222,21 +222,45 @@ func _run_all() -> void:
 				{"gold": 12, "xp": 20, "levels": [], "level_gold": 0},
 				{"coop": true, "floors": 27, "record": false, "again": "POP_RETRY"})
 		i.result.skip(), 60)
-	# 싱글 무한모드 결과 — death_popup (세로), 골드·경험치 정산이 끝난 모습 (2026-12-12 solo_endless.md)
+	# 싱글 무한모드 결과 — 서바이벌과 같은 결과창 틀(battle_result 의 solo 갈래, 2026-12-25 UI/UX 2차), 정산이 끝난 모습
 	await _shot(C, "solo_result", func(i: Node) -> void:
 		await get_tree().process_frame
 		i._count = 0.0
 		i.board.is_paused = true
 		i.board.playing = false
 		i.coop.visible = false
-		i._reveal_user_hud()
-		var cols := [[tr("SOLO_STAT_FLOOR"), tr("HUD_FLOOR").format({"n": 34})],
-				[tr("SOLO_STAT_BEST"), tr("HUD_FLOOR").format({"n": 51})], [tr("SOLO_STAT_TIME"), "4:12"]]
-		var pay := {"gold": 17, "gold_from": GameState.gold, "xp": 34, "xp_from": GameState.xp, "base": 17,
-				"vip2x": false, "lv2x": false}
-		i.death_popup.open("", false, "", tr("SOLO_RESULT_TITLE"), "", pay, cols)
-		i.death_popup.skip()
-		i.death_popup.skip(), 60)
+		var me: RefCounted = i.RESULT.Row.new()
+		me.nick = GameState.nickname
+		me.is_me = true
+		me.alive = true
+		me.cat = GameState.selected_cat
+		me.rank = 1
+		me.floors = 34
+		var pay := {"gold": 17, "gold_from": GameState.gold, "xp": 34, "xp_from": GameState.xp, "levels": [],
+				"level_gold": 0, "vip": false}
+		i.result.size = i.get_viewport_rect().size
+		i.result.open([me], 1, 0, 0, {}, pay, {"solo": true, "floors": 34, "best": 51, "record": false,
+				"time": 252, "note": "", "again": "POP_RETRY"})
+		i.result.skip(), 60)
+	await _shot(C, "solo_result_record", func(i: Node) -> void:
+		await get_tree().process_frame
+		i._count = 0.0
+		i.board.is_paused = true
+		i.board.playing = false
+		i.coop.visible = false
+		var me: RefCounted = i.RESULT.Row.new()
+		me.nick = GameState.nickname
+		me.is_me = true
+		me.alive = true
+		me.cat = GameState.selected_cat
+		me.rank = 1
+		me.floors = 58
+		var pay := {"gold": 0, "gold_from": GameState.gold, "xp": 40, "xp_from": GameState.xp, "levels": [],
+				"level_gold": 0, "vip": false}
+		i.result.size = i.get_viewport_rect().size
+		i.result.open([me], 1, 0, 0, {}, pay, {"solo": true, "floors": 58, "best": 58, "record": true,
+				"time": 431, "note": tr("SOLO_REWARD_CAPPED"), "again": "POP_RETRY"})
+		i.result.skip(), 60)
 	# 1등 + 첫 카드로 합류
 	_battle_meta()
 	await _shot(B, "battle_result_join", func(i: Node) -> void:

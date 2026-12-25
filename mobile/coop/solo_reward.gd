@@ -41,5 +41,8 @@ static func pay(floors: int) -> Dictionary:
 		GameState.add_currency(base * k, false)
 	var got := Account.add_xp(xp * k)
 	out["lv2x"] = Bm.vip_levelup2x(int(got.get("gold", 0))) > 0
+	out["vip"] = vip  # 결과창(서바이벌과 같은 battle_result) 골드 칸 ×2 알약 · 경험치 칸 레벨 오름 (2026-12-25 UI/UX 2차)
+	out["levels"] = got.get("levels", [])
+	out["level_gold"] = int(got.get("gold", 0))
 	GameState.save_game()
 	return out

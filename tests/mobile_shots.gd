@@ -399,6 +399,19 @@ func _run_all() -> void:
 			i._pull_t = 99.0
 			i._process(0.0)
 			i._gacha_tray.queue_redraw())
+	# 뽑기 결과 위 알림 글 — 카드 아래 [확인]을 가리지 않고 카드 위에 뜬다 (2026-12-25 UI/UX 2차)
+	await _shot(T, "gacha_result_toast", func(i: Node) -> void:
+			i._open_gacha()
+			i._gacha_n[0] = GameState.GACHA_MAX
+			i._on_gacha(0)
+			i._unlock_queue.clear()
+			i._pull_t = 99.0
+			i._process(0.0)
+			i._pull_toast = []
+			i._show_toast(tr("SHOP_GACHA_GOT").format({"name": "Cream", "prog": "3/10"}), Color.WHITE)
+			if i._toast_tween:
+				i._toast_tween.kill()  # 캡처가 늦게 찍혀도 사라지지 않게
+			i._gacha_tray.queue_redraw())
 	GameState.gold = gold
 	GameState.copies = caps
 	await _shot(T, "unlock", func(i: Node) -> void:

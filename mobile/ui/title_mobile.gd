@@ -512,13 +512,36 @@ func _build_toast() -> void:
 	_toast.set_meta("y0", _toast.position.y)
 
 
+## 알림 글 자리: 평소는 아래 탭 바로 위. 팝업 카드가 그 자리를 덮고 있으면 카드 위로 올린다 —
+## 뽑기 결과의 [확인] 처럼 카드 아래 버튼을 가리던 일 (2026-12-25 UI/UX 2차, 알림 글은 누를 수 없는 띠라 버튼을 막는다).
+func _toast_y() -> float:
+	var y0: float = _toast.get_meta("y0", _toast.position.y)
+	var band := Rect2(_toast.position.x, y0, _toast.size.x, _toast.size.y)
+	for i in range($UI.get_child_count() - 1, -1, -1):
+		var ov := $UI.get_child(i) as Control
+		if ov == null or ov == _toast or not ov.visible or not ov.has_meta("card"):
+			continue
+		var cd := ov.get_meta("card") as Control
+		if cd == null or not is_instance_valid(cd) or not cd.is_visible_in_tree():
+			continue
+		# 카드는 세로에서 통째로 키우고(scale) 블록 테가 rect 바깥으로 나간다 — 변환 + 테까지 넣어 잰다
+		var rim := UiKit.card_rim()
+		var loc := Rect2(-rim[0], -rim[1], cd.size.x + rim[0] + rim[2], cd.size.y + rim[1] + rim[3])
+		var r: Rect2 = cd.get_global_transform() * loc
+		if r.intersects(band):
+			return maxf(r.position.y - _toast.size.y - 20.0, ScreenFit.safe(self).y + 20.0)
+		break
+	return y0
+
+
 ## 알림 글: 맨 위로 올리고 아래에서 살짝 떠오르며 나타난다 (0.18 s, docs/art/ui_motion.md TOAST_IN).
 func _show_toast(text: String, col: Color) -> void:
 	_raise(_toast)
 	super(text, col)
+	_toast.position.y = _toast_y()
 	if UiMotion.instant or (DevRun.offline() and not ("--motion" in OS.get_cmdline_user_args())):
 		return
-	var y0: float = _toast.get_meta("y0", _toast.position.y)
+	var y0: float = _toast_y()
 	_toast.position.y = y0 + 24.0
 	_toast.modulate.a = 0.0
 	var tw := create_tween().set_parallel(true)
@@ -1197,14 +1220,22 @@ func _tick_lobby() -> void:
 		return
 	var full := _splash or _settings_open() or _achv.visible or _wpn_open() or _modes.visible
 	_pager.visible = not full or (_modes.visible and not _splash)
-	_topbar.visible = not full or (_settings_open() and not _splash and not _achv.visible and not _wpn_open())
+	_topbar.visible = not full or ((_settings_open() or _achv.visible) and not _splash and not _wpn_open())
 	if _topbar.visible and _settings_open() and _topbar.get_index() < _settings.get_index():
 		$UI.move_child(_topbar, _settings.get_index())  # 설정 화면 위에 같은 위 바
+	# 업적 화면도 같은 위 바 — 보이기만, 누를 수 없다 (2026-12-25 UI/UX 2차: 머리 규칙을 설정과 맞춤)
+	# 받기 연출(딤)이 도는 동안은 위 바를 업적 화면 밑으로 — 연출 딤이 위 바까지 덮는다
+	if _topbar.visible and _achv.visible:
+		var fx_on: bool = _achv.has_method("fx_playing") and _achv.fx_playing()
+		if not fx_on and _topbar.get_index() < _achv.get_index():
+			$UI.move_child(_topbar, _achv.get_index())
+		elif fx_on and _topbar.get_index() > _achv.get_index():
+			$UI.move_child(_topbar, _achv.get_index())
 	# 설정 화면의 확인 창·쿠폰 창이 떠 있으면 위 바 우편·설정은 딤 아래처럼 어둡게, 누를 수 없게 (재화는 밝게 — user_hud)
 	var pop_on: bool = _settings_open() and _settings.has_method("popup_open") and _settings.popup_open()
 	# 설정 화면 자체에서도 위 바(우편·설정·프로필·재화)는 보이기만 하고 누를 수 없다 — 2026-12-19 원더
 	# "설정 화면에서 뒷배경 버튼은 눌리지 않게 해줘". 설정은 아래 '뒤로가기'로만 닫는다.
-	var set_on: bool = _settings_open() and not _splash
+	var set_on: bool = (_settings_open() or _achv.visible) and not _splash
 	for b: Button in [_gear_btn, _mail_btn]:
 		if b == null:
 			continue
@@ -1276,7 +1307,7 @@ func _sync_hud() -> void:
 	# 팝업(캐릭터·장비 정보, 우편, 출석, 랭킹 …)도 같다 — 2026-12-17 원더 "상세보기 팝업을 띄웠을 때 상단메뉴(프로필, 재화)
 	# UI가 사라지고 있어 … 상단 UI가 특정상황에 사라지는 현상 체크해서 수정해줘". 팝업 카드는 위 바 아래로 내린다(_fit_pop_cards).
 	if _user_hud != null:
-		_user_hud.locked = _settings_open() and not _splash  # 설정 화면은 위 바를 보이기만 (2026-12-19 원더)
+		_user_hud.locked = (_settings_open() or (_achv != null and _achv.visible)) and not _splash  # 설정 · 업적 화면은 위 바를 보이기만 (2026-12-19 원더, 업적은 12-25 UI/UX 2차)
 		var pop := _fit_pop_cards()
 		_user_hud.dimmed = pop or (_matching != null and _matching.visible) \
 				or (_settings_open() and _settings.has_method("popup_open") and _settings.popup_open())
@@ -1286,11 +1317,12 @@ func _sync_hud() -> void:
 	if _settings_open() and _user_hud.header == "lv_only":
 		_user_hud.header = "menu"
 	if _user_hud.header != "lv_only":
-		_user_hud.header = "page" if (_achv != null and _achv.visible) or _wpn_open() else "menu"
+		_user_hud.header = "page" if _wpn_open() else "menu"  # 업적 화면도 설정처럼 로비와 같은 위 바 (2026-12-25 UI/UX 2차)
 	# 2026-12-14 원더 "행동력과 재화가 필요한 페이지에서만 노출되도록 해줘. 플레이 페이지에서는 재화는 사라지고, 그 외에는
 	# 행동력을 가리고": 플레이 탭(위 바 메뉴)은 [얼굴][행동력], 나머지 탭·페이지는 [얼굴][골드][캔]. 바뀔 때만 다시 놓는다.
 	if not _rail() and _pager != null:
 		var on_play: bool = _pager.page == TAB_BATTLE and _user_hud.header == "menu" and not _settings_open() \
+				and not (_achv != null and _achv.visible) \
 				and Time.get_ticks_msec() > _wallet_peek_until  # 보상 받는 순간만 재화를 잠깐 보인다(아래 _celebrate)
 		if _user_hud.show_wallet == on_play:
 			_user_hud.show_wallet = not on_play

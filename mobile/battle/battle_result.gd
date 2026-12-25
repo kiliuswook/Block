@@ -37,6 +37,8 @@ const BTN_GAP := 40.0
 const BTN_H := 130.0
 const BTN_PAD := 44.0
 const CARD_H := ROW_TOP + ME_H + ROW_H * 3.0 + ROW_GAP * 2.0 + BTN_GAP + BTN_H + BTN_PAD
+## 싱글 무한모드: 내 줄 하나 + 기록 줄 하나 (2026-12-25 UI/UX 2차 — 서바이벌과 같은 결과창 틀)
+const SOLO_CARD_H := ROW_TOP + ME_H + ROW_GAP + ROW_H + BTN_GAP + BTN_H + BTN_PAD
 
 ## 연출 시각 (초, 결과창이 열린 때부터).
 const FX_CARD := 0.28  # 카드 튀어나옴
@@ -77,7 +79,11 @@ var cards := {}  # battle_reward.award_match() 결과 (빈 사전 = 카드 칸 �
 var pay := {}  # battle_reward.pay_match() 결과 — 골드·경험치 줄
 var coop := false  # 협동 결과 (opts.coop)
 var team_floors := 0  # 협동: 팀 기록 층
-var new_record := false  # 협동: 팀 기록이 내 최고 기록
+var new_record := false  # 협동: 팀 기록이 내 최고 기록 · 싱글: 내 최고 층 갱신
+var solo := false  # 싱글 무한모드 결과 (opts.solo) — 순위 대신 오른 층, 트로피 칸 대신 버틴 시간
+var solo_best := 0
+var solo_time := 0
+var solo_note := ""  # 오늘 싱글 골드를 다 받았다 등 한 줄
 var speed := 1.0  # 연출 속도 — 캡처 시험은 0 으로 멈춰 두고 _t 를 정한다
 var _t := 0.0
 var _fired := {}  # 한 번만 내는 효과음
@@ -123,6 +129,10 @@ func open(standings: Array, rank: int, trophy_before: int, trophy_delta: int,
 	coop = bool(opts.get("coop", false))
 	team_floors = int(opts.get("floors", 0))
 	new_record = bool(opts.get("record", false))
+	solo = bool(opts.get("solo", false))
+	solo_best = int(opts.get("best", 0))
+	solo_time = int(opts.get("time", 0))
+	solo_note = str(opts.get("note", ""))
 	_again_word = tr(str(opts.get("again", "BATTLE_AGAIN")))
 	_again.text = _again_word
 	_auto = float(opts.get("auto_again", 0.0))
@@ -152,10 +162,14 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+func card_h() -> float:
+	return SOLO_CARD_H if solo else CARD_H
+
+
 func card() -> Rect2:
-	var s := minf(1.0, minf((size.x - 60.0) / CARD_W, (size.y - 120.0) / CARD_H))
+	var s := minf(1.0, minf((size.x - 60.0) / CARD_W, (size.y - 120.0) / card_h()))
 	var w := CARD_W * s
-	var h := CARD_H * s
+	var h := card_h() * s
 	return Rect2((size.x - w) / 2.0, (size.y - h) / 2.0, w, h)
 
 
@@ -229,12 +243,13 @@ var _pushed := Transform2D.IDENTITY  # 마지막 _push 변환 — 줄 안에서 
 
 ## 한 번만 내는 효과음들 — 시각이 지나면 낸다(건너뛰기 중엔 소리 없이 지난 것으로).
 func _cues() -> void:
-	_cue("rank", FX_RANK + 0.3, "impact" if my_rank > 1 else "record")
+	_cue("rank", FX_RANK + 0.3, "record" if (my_rank == 1 and not solo) or (solo and new_record) else "impact")
 	for j in rows.size():
 		_cue("row%d" % j, FX_ROWS + j * FX_ROW_STEP, "click", 0.9 + 0.1 * j)
 	_cue("trophy", FX_TROPHY, "reveal")
-	_cue("delta", FX_TROPHY + 0.25 + FX_COUNT, "milestone" if delta > 0 else "puff")
-	if _tier_changed():
+	if not solo:
+		_cue("delta", FX_TROPHY + 0.25 + FX_COUNT, "milestone" if delta > 0 else "puff")
+	if not solo and _tier_changed():
 		_cue("tier", FX_TROPHY + 0.35 + FX_COUNT, "record")
 	# 이번 기간 카드 칸은 뺐다 (2026-12-19) — 캡슐 소리도 없음. 합류·단계 소리는 남긴다
 	if bool(cards.get("grade_up", false)):
@@ -242,7 +257,7 @@ func _cues() -> void:
 	_cue("pay", FX_PAY + 0.1, "gold")
 	_cue("pay_end", FX_PAY + 0.1 + FX_PAY_COUNT, "coin")
 	# 냥이 목소리 (voice.md 3절) — 1등·트로피 등급 오름·팀 신기록이면 승리, 아니면 아쉬움 / 새 냥이 합류면 획득
-	_voice("cheer", FX_SUB, "win" if my_rank == 1 or new_record or (delta > 0 and _tier_changed()) else "lose",
+	_voice("cheer", FX_SUB, "win" if (my_rank == 1 and not solo) or new_record or (delta > 0 and _tier_changed()) else "lose",
 			GameState.selected_cat)
 	if bool(cards.get("fresh", false)):
 		_voice("fresh", FX_CARDS + 0.2, "get", str(cards.get("cat", "")))
@@ -289,8 +304,8 @@ func _draw() -> void:
 	var base := Transform2D(0.0, Vector2(s, s) * pop, 0.0,
 			c.position + c.size * (1.0 - pop) / 2.0 + shake * s)
 	draw_set_transform_matrix(base)
-	UiKit.round_rect(self, Rect2(0.0, 0.0, CARD_W, CARD_H), UiKit.WHITE, 44)
-	if my_rank == 1:
+	UiKit.round_rect(self, Rect2(0.0, 0.0, CARD_W, card_h()), UiKit.WHITE, 44)
+	if my_rank == 1 and (not solo or new_record):
 		_draw_confetti()  # 순위 줄·칸 뒤로 떨어진다 (글자를 덮지 않게)
 		draw_set_transform_matrix(base)
 	_draw_title(base)
@@ -307,6 +322,13 @@ func _draw() -> void:
 		_push(base, r.get_center(), lerpf(0.55, 1.0, _back(k)))
 		_draw_row(rows[i], r, i)
 	draw_set_transform_matrix(base)
+	if solo:
+		var rr := Rect2(40.0, y, CARD_W - 80.0, ROW_H)
+		var rk := _k(FX_ROWS + FX_ROW_STEP, 0.26)
+		if rk > 0.0:
+			_push(base, rr.get_center(), lerpf(0.55, 1.0, _back(rk)))
+			_draw_solo_best(rr)
+			draw_set_transform_matrix(base)
 	# 얻은 것 셋 — 트로피 · 골드 · 경험치 (같은 모양 칸 + 큰 +n). 가는 선으로 순위 줄과 나눈다
 	draw_line(Vector2(120.0, ROW_TOP - 22.0), Vector2(CARD_W - 120.0, ROW_TOP - 22.0), UiKit.PANEL_LINE, 3.0)
 	var cw := (CARD_W - 80.0 - CELL_GAP * 2.0) / 3.0
@@ -318,7 +340,11 @@ func _draw() -> void:
 		_push(base, bx.get_center(), lerpf(0.6, 1.0, _back(_k(ats[j], 0.3))))
 		_cell(bx)
 		match j:
-			0: _draw_trophy(base, bx)
+			0:
+				if solo:
+					_draw_solo_time(bx)
+				else:
+					_draw_trophy(base, bx)
 			1: _draw_gold(base, bx)
 			2: _draw_xp(base, bx)
 		draw_set_transform_matrix(base)
@@ -333,6 +359,8 @@ func _grid_top() -> float:
 ## 내 순위 도장 (메달 + 크게 내려와 쾅) + 둘째 줄 (신기록이면 금색 알약).
 func _draw_title(base: Transform2D) -> void:
 	var title := tr("BATTLE_RANK").format({"n": my_rank})
+	if solo:  # 싱글 — 순위 대신 오른 층수, 메달 없음
+		title = tr("HUD_FLOOR").format({"n": team_floors})
 	var col: Color = [UiKit.GOLD, UiKit.GOLD, Color("9aa7b8"), Color("c98a55"), UiKit.MUTED][clampi(my_rank, 0, 4)]
 	var k := _k(FX_RANK, 0.3)
 	if k > 0.0:
@@ -342,7 +370,7 @@ func _draw_title(base: Transform2D) -> void:
 		if land > 0.0 and land < 1.0:
 			sc *= 1.0 + sin(land * PI) * 0.12
 		_push(base, pivot, sc)
-		var medal := my_rank >= 1 and my_rank <= 3 and UiKit.tex("medal%d.png" % my_rank) != null
+		var medal := not solo and my_rank >= 1 and my_rank <= 3 and UiKit.tex("medal%d.png" % my_rank) != null
 		var tw := UiKit.text_width(title, 130, true)
 		var off := 62.0 if medal else 0.0  # 메달 몫만큼 글자를 오른쪽으로
 		UiKit.center_text_outlined(self, title, 170.0, CARD_W - 80.0, 130, col, 40.0 + off, 14, UiKit.font_black())
@@ -350,15 +378,27 @@ func _draw_title(base: Transform2D) -> void:
 			var mc := Vector2(CARD_W / 2.0 + off - tw / 2.0 - 78.0, 124.0)
 			UiKit.draw_tex(self, "medal%d.png" % my_rank, Rect2(mc - Vector2(62.0, 62.0), Vector2(124.0, 124.0)))
 		draw_set_transform_matrix(base)
-		if my_rank == 1:
+		if my_rank == 1 and not solo:
 			_burst(Vector2(CARD_W / 2.0, 110.0), FX_RANK + 0.3, 10, 300.0, 58.0, 0.7)
 			_crown(base, Vector2(CARD_W / 2.0 + off + tw / 2.0 + 10.0, 66.0))
+		elif solo and new_record:
+			_burst(Vector2(CARD_W / 2.0, 110.0), FX_RANK + 0.3, 10, 300.0, 58.0, 0.7)
 	var sk := _k(FX_SUB, 0.22)
 	if sk <= 0.0:
 		return
 	_push(base, Vector2(CARD_W / 2.0, 225.0), lerpf(0.4, 1.0, _back(sk)))
 	var sub := tr("BATTLE_RESULT_SUB_%d" % clampi(my_rank, 1, 4))
-	if coop:
+	if solo:
+		sub = tr("SOLO_RESULT_TITLE")
+		if new_record:
+			sub = tr("POP_NEW_RECORD")
+			var fs := UiKit.fit_size(UiKit.font_bold(), sub, CARD_W - 200.0, 30, 18)
+			var ww := UiKit.text_width(sub, fs, true) + 56.0
+			UiKit.pill(self, sub, Vector2((CARD_W - ww) / 2.0, 200.0), 58.0, fs, Color("4e3f00"),
+					Color("ffcd03"), true, 28.0, 4)
+			draw_set_transform_matrix(base)
+			return
+	elif coop:
 		# 협동 — 팀 기록 층수. 신기록이면 금색 리본 알약 (2026-12-19 개선안)
 		sub = tr("COOP_STAT_TEAM") + " " + tr("HUD_FLOOR").format({"n": team_floors})
 		if new_record:
@@ -400,10 +440,11 @@ func _draw_row(f: RefCounted, r: Rect2, i: int) -> void:
 		UiKit.round_rect_outline(self, r, Color(0, 0, 0, 0), 24, w, UiKit.YELLOW_DEEP.lerp(UiKit.YELLOW, glow))
 	var cy := r.get_center().y
 	var rank_col: Color = [Color("d49b00"), Color("8a98ab"), Color("b8743f"), UiKit.MUTED][clampi(rk, 1, 4) - 1]
-	UiKit.text(self, str(rk), Vector2(r.position.x + 46.0, cy + (24.0 if mine else 20.0)),
-			66 if mine else 54, rank_col, true, 1)
+	if not solo:  # 싱글은 순위가 없다
+		UiKit.text(self, str(rk), Vector2(r.position.x + 46.0, cy + (24.0 if mine else 20.0)),
+				66 if mine else 54, rank_col, true, 1)
 	var fr := 60.0 if mine else 46.0
-	var fc := Vector2(r.position.x + 92.0 + fr, cy)
+	var fc := Vector2(r.position.x + (30.0 if solo else 92.0) + fr, cy)  # 싱글은 순위 숫자 자리를 비우지 않는다
 	draw_circle(fc, fr + 4.0, UiKit.INK)
 	draw_circle(fc, fr, Color("959595"))
 	var cat_sz := fr * 1.15
@@ -513,6 +554,31 @@ func _draw_trophy(_base: Transform2D, box: Rect2) -> void:
 		cap = tr("BATTLE_TIER_CHANGED").format({"tier": tr(Rules.tier_key(after))})
 	_gain(box, ("+%d" % d) if delta >= 0 else str(d), UiKit.GREEN_DEEP if delta >= 0 else UiKit.RED, cap,
 			Rules.tier_color(tier_pts).darkened(0.35))
+
+
+## 싱글: 기록 줄 — `최고 기록  n층` (+ 오늘 골드를 다 받았으면 한 줄 안내).
+func _draw_solo_best(r: Rect2) -> void:
+	UiKit.round_rect(self, r, UiKit.PANEL, 24)
+	var cy := r.get_center().y
+	UiKit.draw_tex(self, "art_trophy.png", Rect2(r.position.x + 30.0, cy - 30.0, 60.0, 60.0))
+	var x := r.position.x + 110.0
+	var right := r.end.x - 24.0
+	var best := tr("HUD_FLOOR").format({"n": maxi(solo_best, team_floors)})
+	var bw := UiKit.text(self, best, Vector2(right, cy + 14.0), 40, UiKit.ORANGE_DEEP, true, 2)
+	var cap := tr("SOLO_STAT_BEST")
+	if solo_note != "":
+		UiKit.text(self, cap, Vector2(x, cy - 4.0), 32, UiKit.TEXT, true, 0, right - bw - 18.0 - x)
+		UiKit.text(self, solo_note, Vector2(x, cy + 34.0), 24, UiKit.DESC_INK, true, 0, right - bw - 18.0 - x)
+	else:
+		UiKit.text(self, cap, Vector2(x, cy + 11.0), 32, UiKit.TEXT, true, 0, right - bw - 18.0 - x)
+
+
+## 싱글: 첫 칸 = 버틴 시간 (트로피가 없는 판). 그림은 계단이 되는 블록 (시계 그림은 없다).
+func _draw_solo_time(box: Rect2) -> void:
+	var k := _smooth(_k(FX_TROPHY + 0.1, FX_COUNT))
+	var sec := int(round(solo_time * k))
+	UiKit.draw_tex(self, "art_block.png", Rect2(box.get_center().x - 28.0, box.position.y + 12.0, 56.0, 56.0), UiKit.ORANGE)  # 흰 블록 그림을 주황 장난감 블록으로
+	_gain(box, "%d:%02d" % [sec / 60, sec % 60], UiKit.TEXT, tr("SOLO_STAT_TIME"), UiKit.DESC_INK)
 
 
 ## 골드 칸: 코인 · `+40` · 지갑 (VIP 면 `VIP ×2` 알약이 그림 옆).
@@ -660,7 +726,7 @@ func _draw_confetti() -> void:
 		if k <= 0.0 or k >= 1.0:
 			continue
 		var x := 60.0 + h * (CARD_W - 120.0) + sin(_t * (2.0 + h2 * 2.0) + j) * 30.0
-		var y := -40.0 + k * (CARD_H * 0.75)
+		var y := -40.0 + k * (card_h() * 0.75)
 		var sz := 26.0 + 18.0 * h2
 		var col: Color = CONFETTI_COLS[j % CONFETTI_COLS.size()]
 		col.a = 1.0 - pow(k, 4.0)
