@@ -584,6 +584,9 @@ func refresh() -> void:
 	UiKit.btn_yellow(_equip_btn, 30)
 	var ready := GameState.can_upgrade_weapon(_view)
 	_upg_btn.visible = lv > 0
+	# 버튼 줄이 없는(아직 없는) 장비는 카드를 사용 방법 칸 끝까지만 — 아래가 비던 것 (2026-12-25 UI/UX 23번)
+	if _pop != null and _pop.has_meta("card"):
+		(_pop.get_meta("card") as Control).size.y = POP_H if lv > 0 else POP_H - POP_BTN_H - POP_AIR
 	_upg_btn.disabled = not GameState.weapon_cards_ready(_view)  # 골드만 모자라면 눌려서 `골드 부족` 알림
 	_upg_btn.text = ""  # 글자·골드 값은 draw_upgrade_btn 이 그린다
 	if ready:

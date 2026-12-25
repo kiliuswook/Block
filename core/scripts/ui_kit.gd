@@ -143,6 +143,7 @@ static func fs(size: int) -> int:
 ## 팝업 ✕ (2026-12-25 UI/UX 점검: 화면에서 그림 ≥ 96 px · 누르는 칸 ≥ 120 px, 모든 팝업 같은 자리)
 const CLOSE_PX := 88.0
 const CLOSE_PAD := 16.0
+const CLOSE_TOP := 18.0  # 카드 위에서 — 그림 끝(106)이 본문(위 110)에 닿지 않게
 ## 팝업 주 버튼(확인·취소·받기 …) 화면 높이 하한 — lift_small 이 올린다 (2026-12-25 UI/UX 점검 결정)
 const MAIN_BTN_PX := 120.0
 
@@ -180,6 +181,35 @@ static func _lift_main_btn(b: Button, root: Node) -> void:
 		return
 	b.position.y -= need - b.size.y
 	b.size.y = need
+
+
+## 빈 상태(목록이 비었다·불러오는 중·실패) 글 위에 있는 그림 하나를 얹는다 — 글 칸 옆(같은 부모)에 두고 글과 같이 보이고 숨는다
+## (Label 의 clip_text 가 자식까지 잘라 자식으로는 못 둔다). 그림은 이미 있는 것만 쓴다(기본 ghost_cat.png).
+## 2026-12-25 UI/UX 27번 "글 한 줄만 있던 빈 상태". 글 칸은 부모에 붙인 뒤 부른다.
+static func empty_art(label: Control, tex_name := "ghost_cat.png", d := 150.0, air := 14.0) -> Control:
+	var art := Control.new()
+	art.name = "EmptyArt"
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.size = Vector2(d, d)
+	art.draw.connect(func() -> void: draw_tex(art, tex_name, Rect2(Vector2.ZERO, art.size)))
+	var parent := label.get_parent()
+	if parent == null:
+		return art
+	parent.add_child(art)
+	var place := func() -> void:  # 가운데 맞춤 글이면 첫 줄 바로 위 (글 줄 수가 바뀌면 따라간다)
+		if not is_instance_valid(art):
+			return
+		var top := 0.0
+		if label is Label and (label as Label).vertical_alignment == VERTICAL_ALIGNMENT_CENTER:
+			var lb := label as Label
+			var th := float(lb.get_visible_line_count() * lb.get_line_height())
+			top = maxf(0.0, (lb.size.y - th) / 2.0)
+		art.position = label.position + Vector2((label.size.x - d) / 2.0, top - d - air)
+		art.visible = label.visible and (label as Label).text != "" if label is Label else label.visible
+	label.draw.connect(place)
+	label.visibility_changed.connect(place)
+	place.call()
+	return art
 
 
 ## 작은 버튼(목록 [받기]·탭·칩·? 아이콘)의 누르는 칸만 화면 min_px 까지 넓힌다 — 그림은 그대로 (core/scripts/hit_pad.gd).

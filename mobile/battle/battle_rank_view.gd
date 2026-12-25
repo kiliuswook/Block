@@ -71,6 +71,7 @@ func _ready() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_list)
 	_empty = _text_label(Rect2(30.0, LIST_Y + 200.0, w - 60.0, 300.0), "", 28, UiKit.MUTED, true, true)
+	UiKit.empty_art(_empty)  # 빈 상태 그림 (2026-12-25 UI/UX 27번)
 	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_mine = _plate(Rect2(0.0, mine_y, w, MINE_H), _draw_mine)
 

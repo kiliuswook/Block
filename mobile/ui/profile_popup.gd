@@ -193,8 +193,12 @@ func _rebuild() -> void:
 				msg = tr("PROFILE_FAIL")
 			"offline":
 				msg = tr("PROFILE_OFFLINE")
-		_text_label(Rect2(20.0, top + 40.0, w - 40.0, 170.0), msg, 24, UiKit.MUTED, false, true)
+		# 빈 상태: 그림 + 한 줄, 카드는 그 끝까지만 (2026-12-25 UI/UX 23·27번 — 아래 절반이 비었다)
+		var lab := _text_label(Rect2(20.0, top + 150.0, w - 40.0, 110.0), msg, 24, UiKit.MUTED, false, true)
+		UiKit.empty_art(lab, "ghost_cat.png", 120.0, 10.0)
+		_card.size.y = minf(_card_size().y, _body.position.y + top + 150.0 + 110.0 + 40.0)
 		return
+	_card.size.y = _card_size().y
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(0.0, top)
 	scroll.size = Vector2(w, list_h)

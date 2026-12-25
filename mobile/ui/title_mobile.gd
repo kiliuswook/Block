@@ -1998,6 +1998,11 @@ func _refresh_char_page() -> void:
 	var unlocked := GameState.is_unlocked(id)
 	var ready := GameState.can_upgrade_cat(id)
 	_char_upg.visible = unlocked
+	# 버튼 줄이 없는(못 만난) 냥이는 카드를 내용 끝까지만 — 아래가 반쯤 비던 것 (2026-12-25 UI/UX 23번)
+	if _char_pop != null and _char_pop.has_meta("card"):
+		var lay := _char_detail_layout()
+		var end_y: float = (lay.star as Rect2).end.y if unlocked else (lay.keys as Rect2).end.y
+		(_char_pop.get_meta("card") as Control).size.y = minf(POP_H, 110.0 + end_y + 44.0)
 	_char_upg.disabled = not GameState.cat_cards_ready(id)  # 골드만 모자라면 눌려서 `골드 부족` 알림
 	_char_upg.text = ""  # 글자·골드 값은 WEAPON_PANEL.draw_upgrade_btn 이 그린다 (만렙 `최대 단계` 도)
 	_char_upg.alignment = HORIZONTAL_ALIGNMENT_CENTER

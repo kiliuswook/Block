@@ -20,7 +20,7 @@ const VIP_FACE_LIGHT := Color("9a6bff")
 const VIP_DEEP := Color("4425a8")
 const VIP_GOLD := Color("ffd84a")
 ## 패키지 큰 카드 (docs/systems/package.md 6절) — VIP 처럼 한 줄에 한 장, 장비 → 캐릭터 (2026-12-15 원더).
-const PKG_BIG_H := 560.0
+const PKG_BIG_H := 626.0  # 2026-12-25 560 → 626: 3단계 표 줄 78 → 100 (두 줄 글자가 붙고 덤 줄이 작았다, UI/UX 15번)
 const Packages := preload("res://core/scripts/packages.gd")
 const Weapons := preload("res://core/scripts/weapons.gd")
 
@@ -700,7 +700,7 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 		UiKit.text(ci, tr(str(p.name)), Vector2(x, 78.0), 40, ink, true, 0, w - x - pw - 40.0)
 		UiKit.text(ci, who, Vector2(x, 136.0), 34, UiKit.TEXT, true, 0, room)
 		# 3단계 표
-		var box := Rect2(16.0, 200.0, w - 32.0, 234.0)
+		var box := Rect2(16.0, 200.0, w - 32.0, 300.0)
 		UiKit.round_rect(ci, box, Color(1, 1, 1, 0.9), 18)
 		var rh := box.size.y / float(steps.size())
 		for i in steps.size():
@@ -735,9 +735,11 @@ func _build_package_big(r: Rect2, kind: String) -> void:
 			if state == "have":  # 살 필요 없는 회차 — 값·덤 없이 한 줄 (값 칸까지 쓴다)
 				UiKit.text(ci, cards, Vector2(box.position.x + 140.0, mid + 9.0), 24, tc, true, 0, 420.0)
 			else:
-				UiKit.text(ci, cards, Vector2(box.position.x + 140.0, mid - 1.0), 26, tc, true, 0, 380.0)
-				UiKit.text(ci, bonus, Vector2(box.position.x + 140.0, mid + 26.0), 18,
-						Color(UiKit.TEXT, 0.35) if dim else UiKit.DESC_INK, true, 0, 380.0)
+				var vx0 := box.end.x - 22.0 if state in ["now", "next"] else box.position.x + 560.0
+				var tw_room := vx0 - 130.0 - 16.0 - (box.position.x + 140.0)  # 값 칸(오른쪽 맞춤 130) 앞까지
+				UiKit.text(ci, cards, Vector2(box.position.x + 140.0, mid - 6.0), 26, tc, true, 0, tw_room)
+				UiKit.text(ci, bonus, Vector2(box.position.x + 140.0, mid + 30.0), 22,
+						Color(UiKit.TEXT, 0.35) if dim else UiKit.DESC_INK, true, 0, tw_room)
 				# 값 — 지금·다음 회차는 상태 알약 없이 오른쪽 끝 (2026-12-19 UI/UX 2차 3단계: 지금 회차는 노란 줄로 보인다)
 				var vx := box.end.x - 22.0 if state in ["now", "next"] else box.position.x + 560.0
 				UiKit.text(ci, Bm.price_text(Packages.sku_of(kind, int(st.n))),

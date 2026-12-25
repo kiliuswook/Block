@@ -58,6 +58,7 @@ func _ready() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_list)
 	_empty = _text_label(Rect2(30.0, LIST_Y + 260.0, w - 60.0, 200.0), "", 30, UiKit.MUTED, true, true)
+	UiKit.empty_art(_empty)  # 빈 상태 그림 (2026-12-25 UI/UX 27번)
 	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_retry = Button.new()
 	_retry.text = tr("MAIL_RETRY")

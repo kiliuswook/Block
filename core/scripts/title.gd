@@ -973,12 +973,12 @@ func _make_overlay(title_text: String, on_close: Callable,
 	if with_close:
 		var close := Button.new()
 		# 글자 ✕는 웹(OS 폰트 없음)에서 깨진다 — 그림 버튼을 쓴다.
-		# ✕ 는 모든 팝업이 같은 자리·크기(UiKit.CLOSE_PX, 카드 오른쪽 30 · 위 24), 누르는 칸은 사방 CLOSE_HIT_PAD 더
+		# ✕ 는 모든 팝업이 같은 자리·크기(UiKit.CLOSE_PX, 카드 오른쪽 30 · 위 18), 누르는 칸은 사방 CLOSE_HIT_PAD 더
 		# (2026-12-25 UI/UX — 그림 64 는 화면 69 px 로 작았고 자리가 bm_popup 과 10 px 달랐다)
 		var hp := CLOSE_HIT_PAD
 		var cx := UiKit.CLOSE_PX
 		close.size = Vector2(cx, cx + 5.0) + Vector2(hp, hp) * 2.0
-		close.position = Vector2(pw - cx - 30.0, 24.0) - Vector2(hp, hp)
+		close.position = Vector2(pw - cx - 30.0, UiKit.CLOSE_TOP) - Vector2(hp, hp)
 		for st in ["normal", "hover", "pressed", "focus"]:
 			close.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		close.draw.connect(func() -> void: UiKit.draw_tex(close, "ic_close_btn.svg",

@@ -1000,11 +1000,11 @@ func _build_pause_card() -> void:
 	# 카드 오른쪽 위 ✕ = 계속하기. 자리는 _layout_pause() 가 판 종류(can_suspend)에 맞춰 정한다.
 	_p_btn_y = y
 	_p_close = Button.new()
-	# ✕ 는 팝업과 같은 자리·크기(UiKit.CLOSE_PX, 오른쪽 30 · 위 24) + 누르는 칸 사방 CLOSE_PAD (2026-12-25 UI/UX)
+	# ✕ 는 팝업과 같은 자리·크기(UiKit.CLOSE_PX, 오른쪽 30 · 위 CLOSE_TOP 18) + 누르는 칸 사방 CLOSE_PAD (2026-12-25 UI/UX)
 	var cx := UiKit.CLOSE_PX
 	var hp := UiKit.CLOSE_PAD
 	_p_close.size = Vector2(cx, cx + 5.0) + Vector2(hp, hp) * 2.0
-	_p_close.position = Vector2(cw - cx - 30.0, 24.0) - Vector2(hp, hp)
+	_p_close.position = Vector2(cw - cx - 30.0, UiKit.CLOSE_TOP) - Vector2(hp, hp)
 	for st in ["normal", "hover", "pressed", "focus"]:
 		_p_close.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	_p_close.draw.connect(func() -> void: UiKit.draw_tex(_p_close, "ic_close_btn.svg",
