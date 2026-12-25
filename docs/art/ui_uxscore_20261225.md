@@ -113,6 +113,7 @@ PC 쪽은 측정·문제 목록·제안 점수를 내고, 확정 점수는 프�
 |---|---|
 | 싱글 결과창을 서바이벌과 같은 틀로: 순위 도장 자리에 오른 층, 트로피 칸 자리에 버틴 시간, 내 줄 + 최고 기록 줄, 버튼 `로비로` · `다시 도전`(예전 death_popup 은 유령 그림 · 통계 판 · 버튼 이름이 달랐다) | `battle_result.gd`(`solo`), `coop_main._finish_solo()`, `solo_reward.pay()` 에 `vip` · `levels` · `level_gold` |
 | 알림 글이 팝업 카드(블록 테 · 세로 배율 포함)를 덮을 자리면 카드 위로 올린다 — 뽑기 결과 `[확인]`을 가리던 일(전체 재측정에서 찾음, 캡처 `gacha_result_toast`) | `title_mobile._toast_y()` |
+| 순위 창 아래 내 줄: 칸 왼쪽 테에 붙던 작은 `내 랭킹` 글자를 빼고 순위 칸은 위 줄과 같은 자리 `n위` 하나, 이름 옆에 `나` 알약(서바이벌 · 싱글 순위) | `battle_rank_view._mine_rank()` · `_mine_name()` |
 | 업적 화면 머리 줄 = 설정 규칙: 위 바 그대로(누를 수 없게), `[← 업적]` 왼쪽 위 · `모두 받기` 오른쪽 위 · 그 사이 진행 글자 | `achievements_panel._portrait_head()`, `title_mobile._tick_lobby()` · `_sync_hud()` |
 
 빈 상태 그림은 1차 4묶음(`ghost_cat.png` — 우편 · 순위 · 프로필)과 업적 트로피 자물쇠 그림으로 이미 들어가 있어 새로 넣지 않았다.

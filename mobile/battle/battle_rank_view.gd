@@ -388,21 +388,24 @@ func _draw_mine(ci: Control) -> void:
 	_mine_name(ci, Rect2(_name_x(), 0.0, _score_left() - 12.0 - _name_x(), h), sub, rank if prize else 0)
 
 
-## 내 줄 순위 칸 — 작은 `내 랭킹` + 큰 `n위`.
+## 내 줄 순위 칸 — 위 줄과 같은 자리에 `n위` 하나(가운데). 예전 작은 `내 랭킹` 글자는 칸 왼쪽 테에 붙어
+## 삐져나와 뺐고, 내 줄이라는 표시는 이름 옆 `나` 알약이 맡는다 (2026-12-25 UI/UX 2차 #8).
 func _mine_rank(ci: Control, h: float, rank: int) -> void:
-	UiKit.text(ci, tr("RANK_MINE"), Vector2(COL_RANK_C, 34.0), 17, UiKit.MUTED, true, 1, 88.0)
-	UiKit.text(ci, tr("RANK_POSITION").format({"rank": UiKit.commas(rank)}) if rank > 0 else "-",
-			Vector2(COL_RANK_C, h - 22.0), 30, UiKit.TEXT, true, 1, 88.0)
+	var t := tr("RANK_POSITION").format({"rank": UiKit.commas(rank)}) if rank > 0 else "-"
+	UiKit.text(ci, t, Vector2(COL_RANK_C + 4.0, h / 2.0 + 11.0), 28, UiKit.TEXT, true, 1, 76.0)
 
 
 ## 내 줄 닉네임 칸 — 아랫줄(sub)이 있으면 이름은 위, sub 는 아래. prize_rank > 0 이면 sub 뒤에 그 순위 보상(캔).
 func _mine_name(ci: Control, r: Rect2, sub: String, prize_rank: int) -> void:
 	if sub == "":
-		_name_cell(ci, r, GameState.display_name(), GameState.selected_cat, false)
+		_name_cell(ci, r, GameState.display_name(), GameState.selected_cat, true)
 		return
 	_face(ci, Rect2(r.position.x, (r.size.y - FACE) / 2.0, FACE, FACE), GameState.selected_cat)
 	var x := r.position.x + FACE + 12.0
-	UiKit.text(ci, GameState.display_name(), Vector2(x, 46.0), 26, UiKit.TEXT, true, 0, r.end.x - x)
+	var me := tr("RANK_ME")
+	var me_w := UiKit.text_width(me, 18, true) + 24.0 + 10.0
+	var nw := UiKit.text(ci, GameState.display_name(), Vector2(x, 46.0), 26, UiKit.TEXT, true, 0, maxf(r.end.x - x - me_w, 80.0))
+	UiKit.pill(ci, me, Vector2(x + nw + 10.0, 46.0 - 27.0), 32.0, 18, UiKit.WHITE, UiKit.GOLD_DEEP, true, 12.0)
 	var pw := 0.0  # 캔 그림 + xN 자리 (_prize 와 같은 셈)
 	if prize_rank > 0:
 		pw = 12.0 + UiKit.text_width("x%d" % int(Reward.rank_prize(prize_rank)[1]), 19, true) + 2.0 + 19 * 1.4
