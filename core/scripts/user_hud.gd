@@ -435,16 +435,31 @@ func _cans_text() -> String:
 ## 보상 받기 연출 (2026-12-25 UI/UX 2차, docs/art/ui_motion.md REWARD) — 우편·업적·출석에서 받은 골드·캔이
 ## from(화면 좌표)에서 위 바 재화 알약으로 날아가고, 닿을 때마다 숫자가 올라간다. 값은 이미 지갑에 들어가 있고
 ## 표시만 받기 전 값에서 출발한다. 재화 알약이 안 보이는 화면이면 숫자만 바로 맞춘다.
-func celebrate(from: Vector2, d_gold: int, d_cans: int) -> void:
+## 보상을 받은 그 프레임에 부른다 — 재화 알약이 최종 값을 먼저 보였다가 이전 값으로 되돌아가는 깜박임을 막는다
+## (2026-12-25 UI/UX 3차, r2 문제 34). 숫자는 이전 값에 붙들리고 celebrate() 의 아이콘이 닿을 때 오른다.
+func pre_hold(d_gold: int, d_cans: int) -> void:
+	if d_gold > 0:
+		_gold_shown = GameState.gold - d_gold
+	if d_cans > 0:
+		_cans_shown = GameState.cans - d_cans
+	refresh()
+
+
+## 보상 아이콘을 from(화면 좌표)에서 재화 알약으로 날린다. 마지막 아이콘이 닿고 숫자가 다 오르는 데 걸리는 초를 돌려준다
+## (부르는 쪽이 그때까지 알약을 보인다 — title_mobile._celebrate). 모든 보상 받기(우편·출석·업적·쿠폰)가 이 함수 하나를 쓴다.
+func celebrate(from: Vector2, d_gold: int, d_cans: int) -> float:
 	if (d_gold <= 0 and d_cans <= 0) or not is_instance_valid(_wallet) or not _wallet.visible \
 			or UiMotion._skip():
+		_gold_shown = -1
+		_cans_shown = -1
 		refresh()
-		return
+		return 0.0
 	var g0 := GameState.gold - maxi(0, d_gold)
 	var c0 := GameState.cans - maxi(0, d_cans)
 	_gold_shown = g0 if d_gold > 0 else -1
 	_cans_shown = c0 if d_cans > 0 else -1
 	refresh()
+	var dur := 0.0
 	var kinds: Array = []
 	if d_gold > 0:
 		kinds.append(["gold", d_gold, g0])
@@ -471,7 +486,9 @@ func celebrate(from: Vector2, d_gold: int, d_cans: int) -> void:
 					pop_gain(amt)
 			var jitter := Vector2(randf_range(-26.0, 26.0), randf_range(-16.0, 16.0))
 			_fly(from + jitter, k * 0.05 + i * CELEB_STEP, CELEB_FLY, part, kind == "cans")
+			dur = maxf(dur, k * 0.05 + i * CELEB_STEP + CELEB_FLY + 0.15)  # + 알약 통통 0.15
 		k += 1
+	return dur
 
 
 func _fly(from: Vector2, delay: float, dur: float, on_land: Callable, can: bool) -> void:
@@ -500,6 +517,17 @@ func _fly(from: Vector2, delay: float, dur: float, on_land: Callable, can: bool)
 		on_land.call()
 		_bump_wallet())
 	tw.tween_callback(coin.queue_free)
+
+
+## 재화 알약을 서서히 보이거나 감춘다 (플레이 탭에서 보상을 받을 때만 잠깐 보이는 알약, 2026-12-25 UI/UX 3차).
+func wallet_fade(to: float, dur: float, from := -1.0) -> Tween:
+	if not is_instance_valid(_wallet):
+		return null
+	if from >= 0.0:
+		_wallet.modulate.a = from
+	var tw := create_tween()
+	tw.tween_property(_wallet, "modulate:a", to, dur).set_trans(Tween.TRANS_SINE)
+	return tw
 
 
 ## 재화 알약이 한 번 통통 — 닿았다는 표시.

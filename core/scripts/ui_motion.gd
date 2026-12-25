@@ -18,8 +18,10 @@ const PRESS_DARK := 0.86  # 누르고 있는 동안 버튼 바탕 밝기 (self_m
 const PRESS_K := 0.95
 const PRESS_DOWN := 0.06
 const PRESS_UP := 0.16
-const LIST_STEP := 0.04  # 목록 줄이 차례로 들어오는 간격 (2026-12-25 UI/UX 2차, ui_motion.md LIST_IN)
-const LIST_IN := 0.18
+const LIST_STEP := 0.05  # 목록 줄이 차례로 들어오는 간격 (2026-12-25 UI/UX 2차, 3차에 0.04 → 0.05, ui_motion.md LIST_IN)
+const LIST_IN := 0.20
+const LIST_DELAY := 0.14  # 첫 줄은 팝업 카드가 다 떠오른 뒤(0.20 의 2/3) — 카드와 함께 떠서 차례가 안 보였다 (3차, r2 문제 37)
+const LIST_FROM := 0.90
 const LIST_MAX := 8  # 처음 8줄만 차례로 — 그 아래는 화면 밖이라 바로 보인다
 ## 켜면 연출 없이 바로 끝 상태. tests/ 씬 실행(DevRun)은 늘 켜진 셈이다 — 캡처 프레임이 연출 중간이 되지 않게.
 ## | PRESS       | 0.06 s 눌림 · 0.16 s 돌아옴 | SINE · BACK | 버튼이 0.95 배로 눌렸다 튕겨 돌아온다 |
@@ -61,7 +63,7 @@ static func pop_in(root: CanvasItem, card: Control, dim: CanvasItem = null) -> v
 
 ## 목록 등장 — 줄(rows)이 위에서부터 0.04 초 간격으로 옅게 → 진하게, 0.97 → 1 배로 들어온다.
 ## 컨테이너가 자리를 정하므로 자리는 건드리지 않고 투명도·배율만 민다.
-static func list_in(rows: Array, delay := 0.06) -> void:
+static func list_in(rows: Array, delay := LIST_DELAY) -> void:
 	if _skip():
 		return
 	var i := 0
@@ -73,7 +75,7 @@ static func list_in(rows: Array, delay := 0.06) -> void:
 			break
 		c.modulate.a = 0.0
 		c.pivot_offset = c.custom_minimum_size / 2.0
-		c.scale = Vector2.ONE * 0.97
+		c.scale = Vector2.ONE * LIST_FROM
 		var tw := c.create_tween().set_parallel(true)
 		var t := delay + LIST_STEP * i
 		tw.tween_property(c, "modulate:a", 1.0, LIST_IN).set_delay(t) \
@@ -92,6 +94,7 @@ static func pop_out(root: CanvasItem, card: Control, done: Callable) -> void:
 		card.set_meta("ui_motion_base", card.scale)
 	_kill(root)
 	card.set_meta("ui_motion_k", 1.0)
+	root.set_meta("ui_closing", true)  # 닫히는 중 — 위 바 프로필 딤도 이때 같이 걷힌다 (2026-12-25 UI/UX 3차, r2 문제 35)
 	var tw := root.create_tween().set_parallel(true)
 	tw.tween_method(func(k: float) -> void: _apply(card, k), 1.0, POP_TO_OUT, POP_OUT) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
@@ -100,8 +103,14 @@ static func pop_out(root: CanvasItem, card: Control, done: Callable) -> void:
 		_apply(card, 1.0)
 		card.modulate.a = 1.0
 		root.modulate.a = 1.0
+		root.remove_meta("ui_closing")
 		done.call())
 	root.set_meta("ui_motion_tw", tw)
+
+
+## 닫힘 연출 중인가 — 화면에는 남아 있지만 이미 닫힌 팝업으로 친다.
+static func closing(root: CanvasItem) -> bool:
+	return root != null and root.has_meta("ui_closing")
 
 
 ## visible 이 켜질 때마다 저절로 pop_in — 팝업을 여는 곳이 여럿이어도 한 줄로 붙인다.
@@ -148,6 +157,8 @@ static func _busy(root: CanvasItem) -> bool:
 
 
 static func _kill(root: CanvasItem) -> void:
+	if root.has_meta("ui_closing"):
+		root.remove_meta("ui_closing")
 	if root.has_meta("ui_motion_tw"):
 		var old: Tween = root.get_meta("ui_motion_tw")
 		if old != null and old.is_valid():
@@ -187,13 +198,31 @@ static func watch_presses(root: Node) -> void:
 			press_squish(n as Button)
 
 
+## 투명 판정 버튼 몫: 줄(부모)을 살짝 어둡게만 한다 — 줄 배율은 목록 배치가 쓰므로 건드리지 않는다.
+static func _squish_row(row: Control, down: bool) -> void:
+	if not row.has_meta("squish_row"):
+		row.set_meta("squish_row", row.self_modulate)
+	var base: Color = row.get_meta("squish_row")
+	var tw := row.create_tween()
+	tw.tween_property(row, "self_modulate", base * Color(PRESS_DARK, PRESS_DARK, PRESS_DARK) if down else base, PRESS_DOWN if down else PRESS_UP * 0.6)
+	if not down:
+		tw.tween_callback(func() -> void: row.remove_meta("squish_row"))
+
+
 static func _squish(b: Button, down: bool) -> void:
 	if not is_instance_valid(b) or not b.is_inside_tree() or _skip():
 		return
 	if down and b.scale != Vector2.ONE and not b.has_meta("squish_tw"):
 		return  # 배치 코드가 배율을 쓰는 버튼
-	if b.size.x * b.size.y > 300000.0 or b.flat:
+	if b.size.x * b.size.y > 300000.0:
 		return  # 딤·카드 전체를 덮는 투명 버튼
+	# flat 버튼도 눌린다(3차 — 업적 칸·장비 칸·프로필 칸처럼 제 그림을 그리는 작은 버튼). 그림 없는 투명 판정 칸이면
+	# 바로 위 줄(부모)을 대신 눌러 보인다 — 순위 줄의 hit 처럼
+	if b.flat and b.get_child_count() == 0 and b.draw.get_connections().is_empty():
+		var row := b.get_parent() as Control
+		if row != null and not (row is Container) and row.size.x * row.size.y < 300000.0:
+			_squish_row(row, down)
+		return
 	if b.has_meta("squish_tw"):
 		var old: Tween = b.get_meta("squish_tw")
 		if old != null and old.is_valid():

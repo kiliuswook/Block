@@ -1978,9 +1978,23 @@ func popup_open() -> bool:
 			or (_coupon_pop != null and is_instance_valid(_coupon_pop) and _coupon_pop.visible)
 
 
+var _closing := false
+
+
 func close() -> void:
-	if not visible:
+	if not visible or _closing:
 		return
+	# 세로 설정 화면 나감 (2026-12-25 UI/UX 3차, r2 문제 38) — 들어올 때의 떠오름과 짝으로 0.12 초 흐려진 뒤 닫는다.
+	# 탭 내용 떠오름(closed 신호)은 다 흐려진 뒤에 시작한다. 가로(PC)·일시정지는 예전처럼 바로 닫는다.
+	if _on_title and vh > vw and not preload("res://core/scripts/ui_motion.gd")._skip():
+		_closing = true
+		var tw := create_tween()
+		tw.tween_property(self, "modulate:a", 0.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		await tw.finished
+		_closing = false
+		modulate.a = 1.0
+		if not visible:
+			return
 	_cancel_capture()
 	_close_list()
 	if _coupon_pop != null:

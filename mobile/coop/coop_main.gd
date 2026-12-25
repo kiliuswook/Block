@@ -699,7 +699,7 @@ func _restart() -> void:
 	if solo:  # 혼자라 매칭 없이 곧바로 새 판
 		Bm.use_play(Bm.PLAY_SINGLE)
 		Engine.set_meta("coop_setup", SoloRules.setup())
-		get_tree().change_scene_to_file(SCENE)
+		preload("res://core/scripts/scene_fade.gd").go(get_tree(), SCENE)  # 짧은 페이드 (12-25 UI/UX 3차)
 		return
 	# [다시 도전] = 동료를 새로 찾는다 (2026-12-10 — 협동도 매칭). 로비 멀티 탭에서 곧바로 매칭을 연다.
 	# 대기룸 판이면 [대기룸으로] — 같은 길로 로비가 대기 화면을 열고, 서버가 같은 방으로 돌려 보낸다 (2026-12-13).
@@ -708,7 +708,7 @@ func _restart() -> void:
 		online.leave()
 	Engine.set_meta("coop_rematch", true)
 	(load(TITLE_MOBILE) as GDScript).call("set_return_kind", "coop")
-	get_tree().change_scene_to_file("res://core/scenes/boot.tscn")
+	preload("res://core/scripts/scene_fade.gd").go(get_tree(), "res://core/scenes/boot.tscn")
 
 
 func _to_title() -> void:

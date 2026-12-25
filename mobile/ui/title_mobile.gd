@@ -132,6 +132,8 @@ func _ready() -> void:
 	_achv = ACHV_PANEL.new()
 	$UI.add_child(_achv)
 	# 설정·업적 화면이 닫히면 밑의 탭 내용이 떠오른다 (2026-12-25 UI/UX 2차, ui_motion.md PAGE)
+	_achv.reward_hold.connect(func(c: int) -> void: _celebrate_hold(0, c))
+	_achv.reward_fly.connect(func(from: Vector2, c: int) -> void: _celebrate(from, 0, c, true))
 	_achv.closed.connect(func() -> void:
 		if _pager != null:
 			_pager.content_in())
@@ -514,50 +516,106 @@ func _build_toast() -> void:
 
 ## 알림 글 자리: 평소는 아래 탭 바로 위. 팝업 카드가 그 자리를 덮고 있으면 카드 위로 올린다 —
 ## 뽑기 결과의 [확인] 처럼 카드 아래 버튼을 가리던 일 (2026-12-25 UI/UX 2차, 알림 글은 누를 수 없는 띠라 버튼을 막는다).
-func _toast_y() -> float:
-	var y0: float = _toast.get_meta("y0", _toast.position.y)
-	var band := Rect2(_toast.position.x, y0, _toast.size.x, _toast.size.y)
+## 알림 글 자리 규칙 (2026-12-25 UI/UX 3차, r2 문제 33·36): 버튼 · 팝업 카드 · 위 바를 가리지 않는 곳.
+## 기본 자리(아래 탭 위)에서 위로 훑어 올라가며 처음 비는 줄에 둔다. 팝업이 떠 있으면 그 카드만 피한다(뒤는 딤).
+## 뜬 동안 0.1초마다 다시 잰다 — 뽑기 결과처럼 알림 글이 먼저 뜨고 카드가 뒤에 커지는 경우도 따라 비킨다.
+var _toast_on_pop := false  # 마지막으로 잴 때 팝업 카드가 떠 있었나
+
+
+func _toast_blockers() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	_toast_on_pop = false
 	for i in range($UI.get_child_count() - 1, -1, -1):
 		var ov := $UI.get_child(i) as Control
-		if ov == null or ov == _toast or not ov.visible or not ov.has_meta("card"):
+		if ov == null or ov == _toast or not ov.visible or not ov.has_meta("card") or UiMotion.closing(ov):
 			continue
 		var cd := ov.get_meta("card") as Control
 		if cd == null or not is_instance_valid(cd) or not cd.is_visible_in_tree():
 			continue
-		# 카드는 세로에서 통째로 키우고(scale) 블록 테가 rect 바깥으로 나간다 — 변환 + 테까지 넣어 잰다
+		# 카드는 세로에서 통째로 키우고(scale) 블록 테가 rect 바깥으로 나간다 — 변환 + 테까지 넣어 잰다.
+		# 열림 연출 중이면 다 커진 크기로 (연출 배율을 뺀다)
 		var rim := UiKit.card_rim()
 		var loc := Rect2(-rim[0], -rim[1], cd.size.x + rim[0] + rim[2], cd.size.y + rim[1] + rim[3])
-		var r: Rect2 = cd.get_global_transform() * loc
-		if r.intersects(band):
-			return maxf(r.position.y - _toast.size.y - 20.0, ScreenFit.safe(self).y + 20.0)
-		break
+		var xf := cd.get_global_transform()
+		var k: float = float(cd.get_meta("ui_motion_k", 1.0))
+		if k > 0.05 and absf(k - 1.0) > 0.001:
+			var c := xf * (cd.size / 2.0)
+			xf = Transform2D(0.0, xf.get_scale() / k, 0.0, Vector2.ZERO)
+			xf.origin = c - xf.basis_xform(cd.size / 2.0)
+		out.append(xf * loc)
+		_toast_on_pop = true
+		return out
+	for n: Node in find_children("*", "BaseButton", true, false):
+		var bt := n as Control
+		if bt == null or not bt.is_visible_in_tree() or bt.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+			continue
+		out.append(bt.get_global_rect())
+	return out
+
+
+func _toast_y() -> float:
+	var y0: float = _toast.get_meta("y0", _toast.position.y)
+	var top := _lobby_top() + 12.0
+	var blocks := _toast_blockers()
+	var y := y0
+	while y >= top:
+		var band := Rect2(_toast.position.x, y, _toast.size.x, _toast.size.y).grow(10.0)
+		var hit := false
+		for r: Rect2 in blocks:
+			if r.intersects(band):
+				hit = true
+				break
+		if not hit:
+			return y
+		y -= 12.0
+	# 빈 줄이 없으면 팝업 카드 바로 위, 그것도 없으면 기본 자리
+	if _toast_on_pop and not blocks.is_empty():
+		return maxf(blocks[0].position.y - _toast.size.y - 20.0, ScreenFit.safe(self).y + 20.0)
 	return y0
+
+
+var _toast_off := 0.0  # 떠오름 · 가라앉음 몫 (자리는 _toast_y, 0.1초마다 다시 잰다)
+var _toast_at := 0.0
+var _toast_next := 0
+
+
+func _toast_follow() -> void:
+	if _toast == null or not _toast.visible:
+		return
+	var now := Time.get_ticks_msec()
+	if now >= _toast_next:
+		_toast_next = now + 100
+		_toast_at = _toast_y()
+	_toast.position.y = _toast_at + _toast_off
 
 
 ## 알림 글: 맨 위로 올리고 아래에서 살짝 떠오르며 나타난다 (0.18 s, docs/art/ui_motion.md TOAST_IN).
 func _show_toast(text: String, col: Color) -> void:
 	_raise(_toast)
 	super(text, col)
-	_toast.position.y = _toast_y()
+	_toast_next = 0
+	_toast_at = _toast_y()
+	_toast_off = 0.0
+	_toast.position.y = _toast_at
 	if UiMotion.instant or (DevRun.offline() and not ("--motion" in OS.get_cmdline_user_args())):
 		return
-	var y0: float = _toast_y()
-	_toast.position.y = y0 + 24.0
+	_toast_off = 24.0
+	_toast.position.y = _toast_at + _toast_off
 	_toast.modulate.a = 0.0
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(_toast, "position:y", y0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "_toast_off", 0.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_toast, "modulate:a", 1.0, 0.12)
 	# 퇴장: 1.6초 뒤 아래로 12 px 가라앉으며 0.25초에 사라진다 (title.gd 의 0.5초 흐려짐 대신, ui_motion.md TOAST_OUT)
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast_tween = create_tween()
+	# (r2 문제 36) 예전엔 set_parallel(true) 가 머묾(interval)과 흐려짐을 같이 돌려 알림 글이 뜨자마자 사라졌다 — 차례로 잇는다
 	_toast_tween.tween_interval(1.6)
-	_toast_tween.set_parallel(true)
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	_toast_tween.tween_property(_toast, "position:y", y0 + 12.0, 0.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	_toast_tween.chain().tween_callback(func() -> void:
+	_toast_tween.parallel().tween_property(self, "_toast_off", 12.0, 0.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_toast_tween.tween_callback(func() -> void:
 		_toast.visible = false
-		_toast.position.y = y0)
+		_toast_off = 0.0)
 
 
 ## 모드 카드 얼굴 높이 — 화면이 낮으면 냥이 자리(최소 300)를 남기고 줄인다.
@@ -1216,6 +1274,7 @@ func _covering_page() -> bool:
 ## 매 프레임 — 위·아래 바는 전체 화면 페이지(설정·업적·모드 선택)가 덮으면 숨기고,
 ## 탭 강조는 페이지 띠 위치를 따라간다.
 func _tick_lobby() -> void:
+	_toast_follow()
 	if _pager == null:
 		return
 	var full := _splash or _settings_open() or _achv.visible or _wpn_open() or _modes.visible
@@ -1277,7 +1336,8 @@ func _fit_pop_cards() -> bool:
 	for o: Control in _overlays:
 		if not is_instance_valid(o) or not o.visible or _popup_hides_hud(o):
 			continue
-		any = true
+		if not UiMotion.closing(o):  # 닫히는 중이면 프로필 딤은 지금 걷는다 (2026-12-25 UI/UX 3차, r2 문제 35)
+			any = true
 		var card: Control = o.get_meta("card") if o.has_meta("card") else o.get("_card") as Control
 		if card == null:
 			continue
@@ -1323,7 +1383,7 @@ func _sync_hud() -> void:
 	if not _rail() and _pager != null:
 		var on_play: bool = _pager.page == TAB_BATTLE and _user_hud.header == "menu" and not _settings_open() \
 				and not (_achv != null and _achv.visible) \
-				and Time.get_ticks_msec() > _wallet_peek_until  # 보상 받는 순간만 재화를 잠깐 보인다(아래 _celebrate)
+				and _wallet_peek == 0  # 보상 받는 동안만 재화를 보인다(아래 _celebrate)
 		if _user_hud.show_wallet == on_play:
 			_user_hud.show_wallet = not on_play
 		if _energy_btn != null and _energy_btn.visible != on_play:
@@ -2544,19 +2604,51 @@ func _on_mail_claimed(results: Array) -> void:
 
 
 ## 보상 받기 연출 (2026-12-25 UI/UX 2차, ui_motion.md REWARD) — 플레이 탭은 위 바에 재화가 없어(12-14 원더) 받은 골드·캔이
-## 날아갈 곳이 없었다. 받는 순간만 재화 알약을 WALLET_PEEK 초 보였다가 행동력으로 되돌린다.
-const WALLET_PEEK := 1.8
-var _wallet_peek_until := 0
+## 날아갈 곳이 없었다. 3차(r2 문제 34): 알약은 서서히 나타나 마지막 아이콘이 닿고 숫자가 다 오를 때까지 보이고,
+## 끝난 뒤 WALLET_PEEK_TAIL 초 있다가 서서히 사라진다(게임 시간 — 예전엔 실제 시각 1.8초라 느린 연출에서 먼저 꺼졌다).
+## 숫자는 받은 그 프레임에 이전 값으로 붙들고(pre_hold) 아이콘이 닿을 때 오른다 — 최종 값이 먼저 보이던 깜박임을 없앴다.
+const WALLET_PEEK_TAIL := 0.4
+const WALLET_FADE := 0.18
+var _wallet_peek := 0  # 지금 돌고 있는 보상 연출 수 — 0 이 아니면 플레이 탭에서도 재화 알약을 보인다
 
 
-func _celebrate(from: Vector2, dg: int, dc: int) -> void:
+## 보상을 받은 그 프레임에 부른다 — 알약을 이전 값으로 붙들고(플레이 탭이면) 서서히 띄운다. 날리기는 _celebrate.
+func _celebrate_hold(dg: int, dc: int) -> void:
 	if _user_hud == null or (dg <= 0 and dc <= 0):
 		return
-	_wallet_peek_until = Time.get_ticks_msec() + int(WALLET_PEEK * 1000.0)
+	_user_hud.pre_hold(dg, dc)
+	var was_hidden: bool = not _user_hud.show_wallet
+	_wallet_peek += 1
 	_sync_hud()
+	if was_hidden and _user_hud.show_wallet:
+		_user_hud.wallet_fade(1.0, WALLET_FADE, 0.0)
+
+
+func _celebrate(from: Vector2, dg: int, dc: int, held := false) -> void:
+	if _user_hud == null or (dg <= 0 and dc <= 0):
+		return
+	if not held:
+		_celebrate_hold(dg, dc)
 	await get_tree().process_frame  # 재화 알약 자리가 잡힌 뒤 날린다
-	if is_instance_valid(_user_hud):
-		_user_hud.celebrate(from, dg, dc)
+	if not is_instance_valid(_user_hud):
+		return
+	var dur: float = _user_hud.celebrate(from, dg, dc)
+	await get_tree().create_timer(dur + WALLET_PEEK_TAIL).timeout
+	if not is_instance_valid(_user_hud):
+		return
+	_wallet_peek = maxi(0, _wallet_peek - 1)
+	if _wallet_peek > 0:
+		return
+	var on_play: bool = _pager != null and _pager.page == TAB_BATTLE and _user_hud.header == "menu" \
+			and not _settings_open() and not (_achv != null and _achv.visible)
+	if on_play:
+		var tw: Tween = _user_hud.wallet_fade(0.0, WALLET_FADE)
+		if tw != null:
+			await tw.finished
+	if not is_instance_valid(_user_hud) or _wallet_peek > 0:
+		return
+	_sync_hud()
+	_user_hud.wallet_fade(1.0, 0.0)  # 다음에 보일 때를 위해 불투명으로 되돌린다 (이미 숨겨진 뒤)
 
 
 func _build_attend() -> void:

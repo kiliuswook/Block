@@ -82,6 +82,7 @@ func open() -> void:
 	var req := _req
 	state = "loading"
 	data = {}
+	_shown_ms = Time.get_ticks_msec()
 	_rebuild()
 	_show()
 	if not Server.available():
@@ -97,10 +98,18 @@ func open() -> void:
 
 
 ## 받은 값으로 바로 연다 (시험·캡처).
+var _shown_ms := 0
+
+
+func _just_opened() -> bool:
+	return Time.get_ticks_msec() - _shown_ms < 150
+
+
 func open_with(d: Dictionary) -> void:
 	_req += 1
 	state = "ok"
 	data = d
+	_shown_ms = Time.get_ticks_msec()
 	_rebuild()
 	_show()
 
@@ -162,6 +171,8 @@ func _rebuild() -> void:
 		_list.add_child(row)
 		if rank == my_rank:
 			focus = row
+	# 줄 차례 등장 — 우편·업적과 같은 규칙 (2026-12-25 UI/UX 3차, ui_motion.md LIST_IN). 불러오는 중 → 받은 목록은 바로 차례로
+	preload("res://core/scripts/ui_motion.gd").list_in(_list.get_children(), 0.0 if state == "ok" and _list.get_child_count() > 0 and not _just_opened() else preload("res://core/scripts/ui_motion.gd").LIST_DELAY)
 	if focus != null and my_rank > TOP:  # 내 줄이 상위권 아래면 내 주변으로 내려 보여 준다
 		await get_tree().process_frame
 		if is_instance_valid(focus):

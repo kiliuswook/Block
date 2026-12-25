@@ -44,15 +44,18 @@ const SOLO_CARD_H := ROW_TOP + ME_H + ROW_GAP + ROW_H + BTN_GAP + BTN_H + BTN_PA
 const FX_CARD := 0.28  # 카드 튀어나옴
 const FX_RANK := 0.25  # 순위 도장 시작 (0.3초 뒤 쾅)
 const FX_SUB := 0.62
-const FX_ROWS := 0.8  # 첫 줄(꼴찌) 등장
-const FX_ROW_STEP := 0.14
-const FX_TROPHY := 1.55  # 트로피 칸
+# 2026-12-25 UI/UX 3차: 위에서 아래로 — 도장 → 칸 숫자(트로피·카드·골드) → 순위 줄(내 줄) → 버튼.
+# 예전엔 순위 줄이 먼저 서고 칸이 그 뒤에 올라 눈이 위아래로 오갔다. 버튼은 나온 뒤 BTN_LIVE 초부터 눌린다(잘못 누름 방지).
+const FX_TROPHY := 0.8  # 트로피 칸 (싱글은 버틴 시간 칸)
 const FX_COUNT := 0.85  # 트로피 숫자가 올라가는 시간
-const FX_CARDS := 2.85  # 냥이 카드 칸
-const FX_PAY := 3.25  # 골드·경험치 줄
+const FX_CARDS := 2.1  # 냥이 카드 칸
+const FX_PAY := 2.45  # 골드·경험치 줄
 const FX_PAY_COUNT := 0.6
-const FX_BTNS := 3.9
-const FX_END := 4.2
+const FX_ROWS := 2.75  # 첫 줄(꼴찌) 등장 — 내 줄은 마지막에 선다
+const FX_ROW_STEP := 0.14
+const FX_BTNS := 3.55
+const FX_END := 3.85
+const BTN_LIVE := 0.5
 const CONFETTI := 34
 const CONFETTI_COLS := [Color("ffd84a"), Color("ff7a8a"), Color("5cc4ea"), Color("a8e63a"), Color("c79bff"),
 		Color("ffffff")]
@@ -86,6 +89,7 @@ var solo_time := 0
 var solo_note := ""  # 오늘 싱글 골드를 다 받았다 등 한 줄
 var speed := 1.0  # 연출 속도 — 캡처 시험은 0 으로 멈춰 두고 _t 를 정한다
 var _t := 0.0
+var _btn_t := -1.0
 var _fired := {}  # 한 번만 내는 효과음
 var _quiet := false  # 건너뛰기 중 — 효과음을 내지 않고 지난 것으로 친다
 var _lobby: Button
@@ -138,6 +142,7 @@ func open(standings: Array, rank: int, trophy_before: int, trophy_delta: int,
 	_auto = float(opts.get("auto_again", 0.0))
 	_t = 0.0
 	_fired.clear()
+	_btn_t = -1.0
 	_quiet = false
 	visible = true
 	_layout()
@@ -189,9 +194,12 @@ func _layout() -> void:
 	_again.size = Vector2(bw, bh)
 	# 버튼은 연출 끝에 튀어나온다 (그 전엔 누를 수 없다 — 화면 누름은 건너뛰기)
 	var k := _back(_k(FX_BTNS, 0.3))
+	if _t >= FX_BTNS and _btn_t < 0.0:
+		_btn_t = _t  # 버튼이 처음 보인 때 (건너뛰기로 한 번에 보여도 거기서부터 BTN_LIVE 초)
 	for b: Button in [_lobby, _again]:
 		_fit_btn(b)
 		b.visible = _t >= FX_BTNS
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if (_btn_t < 0.0 or _t < _btn_t + BTN_LIVE) else Control.MOUSE_FILTER_STOP  # 회색으로 바꾸지 않고 누름만 막는다
 		b.pivot_offset = b.size / 2.0
 		b.scale = Vector2.ONE * maxf(k, 0.01)
 

@@ -331,7 +331,7 @@ func _suspend_to_title() -> void:
 		_to_title()
 		return
 	GameState.save_game()  # 판 중에 주운 골드 블록 몫
-	get_tree().change_scene_to_file("res://core/scenes/boot.tscn")
+	preload("res://core/scripts/scene_fade.gd").go(get_tree(), "res://core/scenes/boot.tscn")  # 세로만 짧은 페이드 (12-25 UI/UX 3차)
 
 
 ## 일시정지 > `포기하기`: 판을 여기서 끝내고 결과(기록·골드·경험치)를 정산한다. 부활은 묻지 않는다.
@@ -1229,7 +1229,7 @@ func _to_title() -> void:
 	RunSuspend.discard(GameState.mode)
 	# 인게임에서 주운 골드 블록은 저장을 미뤄 뒀다 — 나가기 전에 한 번 쓴다.
 	GameState.save_game()
-	get_tree().change_scene_to_file("res://core/scenes/boot.tscn")
+	preload("res://core/scripts/scene_fade.gd").go(get_tree(), "res://core/scenes/boot.tscn")  # 세로만 짧은 페이드 (12-25 UI/UX 3차)
 
 
 ## 세로 화면(모바일) 배치 전부 — 계기판 자리 · 터치 덱 · 우물 배율을 뷰포트 크기와 안전 여백

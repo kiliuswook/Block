@@ -50,6 +50,9 @@ const FX_LINE_GAP := 170.0  # 마지막 줄 냥이 가운데 → 안내 줄 바�
 const FX_CORNER := 60.0
 
 signal closed
+## 업적 보상 캔이 위 바 재화로 날아가는 연출 (2026-12-25 UI/UX 3차 — 우편·출석과 같은 함수, title_mobile._celebrate)
+signal reward_hold(cans: int)  # 받은 그 프레임 — 알약 숫자를 이전 값으로 붙든다
+signal reward_fly(from: Vector2, cans: int)  # 가운데 보상 카드가 걷힌 순간 — 캔 자리(화면 좌표)에서 날린다
 
 var _list: Container  # 세로 화면 = 한 줄씩(VBox), PC 가로 = 두 열(Grid)
 var _count: Label
@@ -371,10 +374,19 @@ func _fx_bundle(got: Array) -> Array[Dictionary]:
 
 
 ## 보상 획득 연출을 튼다. from = 누른 버튼의 가운데 (이 화면 좌표).
+var _fx_cans := 0  # 이번 연출의 캔 — 끝나면 위 바로 날린다
+
+
 func _play_fx(got: Array, from: Vector2) -> void:
 	_fx_items = _fx_bundle(got)
 	if _fx_items.is_empty():
 		return
+	_fx_cans = 0
+	for it: Dictionary in _fx_items:
+		if str(it.cat) == "" and not it.get("energy", false):
+			_fx_cans += int(it.n)
+	if _fx_cans > 0:
+		reward_hold.emit(_fx_cans)
 	_fx_line = _reward_line(got[0]) if got.size() == 1 else tr("ACHV_GOT_ALL")
 	_fx_from = from
 	_fx_t = 0.0
@@ -403,6 +415,13 @@ func _process(delta: float) -> void:
 	if _fx_t >= _fx_end + FX_OUT or not visible:
 		_fx_t = -1.0
 		_fx.visible = false
+		if _fx_cans > 0:
+			var spot := _fx_spot(_fx_items.size() - 1)
+			for i in _fx_items.size():
+				if str(_fx_items[i].cat) == "" and not _fx_items[i].get("energy", false):
+					spot = _fx_spot(i)
+			reward_fly.emit(get_global_transform_with_canvas() * spot, _fx_cans)
+			_fx_cans = 0
 		return
 	_fx.queue_redraw()
 

@@ -7,6 +7,7 @@ extends "res://tests/mobile_shots.gd"
 const STEP := 0.035  # 칸 간격 (게임 시간 초) — 열림 0.20 s 가 6칸쯤에 걸친다
 const SLOW := 0.1  # 찍는 동안 Engine.time_scale — 화면 읽기가 한 프레임보다 느려 실시간으론 칸이 건너뛴다
 const CELLS := 8
+const PRE := 2  # 연출 시작 2칸 전부터 찍는다 (2026-12-25 UI/UX 3차)
 var _strip_log: PackedStringArray = []
 
 
@@ -46,7 +47,7 @@ func _run_all() -> void:
 				await get_tree().create_timer(1.05).timeout)
 	# --- 2차 띠 (2026-12-25): 보상 받기 · 목록 등장 · 설정 · 다섯 탭 ---
 	await _strip("mail_claim", func(i: Node) -> void: _lobby(i),
-			func(i: Node) -> void: i._mail_pop._all.pressed.emit(), 0.07,
+			func(i: Node) -> void: i._mail_pop._all.pressed.emit(), 0.16,
 			func(i: Node) -> void: i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
 	await _strip("mail_list_in", func(i: Node) -> void: _lobby(i),
 			func(i: Node) -> void: i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
@@ -55,7 +56,7 @@ func _run_all() -> void:
 	await _strip("attend_stamp", func(i: Node) -> void:
 				GameState.attend_day = ""
 				_lobby(i),
-			func(i: Node) -> void: i._attend_pop.open(), 0.07)
+			func(i: Node) -> void: i._attend_pop.open(), 0.16)
 	await _strip("settings_open", func(i: Node) -> void: _lobby(i),
 			func(i: Node) -> void: i._settings.open())
 	await _strip("settings_close", func(i: Node) -> void: _lobby(i),
@@ -129,14 +130,19 @@ func _strip_once(name: String, setup: Callable, act: Callable, step: float, keep
 		for k in 30:  # 열림 연출(0.2초)이 다 끝나게
 			await get_tree().process_frame
 	Engine.time_scale = SLOW
-	act.call(inst)
 	var frames: Array[Image] = []
-	var t0 := Time.get_ticks_usec()
+	var tstart := Time.get_ticks_usec()
+	var t0 := tstart + int(PRE * step / SLOW * 1000000.0)  # 연출 시작 — 앞 PRE 칸은 시작 전 (3차, 칸 ms 는 음수)
+	var acted := false
 	var at: Array[String] = []
-	var last := t0
+	var last := tstart
 	var worst := 0.0  # 띠 동안 가장 긴 프레임(실제 ms) — 끊김 확인용
-	for c in CELLS:
-		var due := t0 + int(c * step / SLOW * 1000000.0)
+	for c in CELLS + PRE:
+		if c == PRE and not acted:
+			acted = true
+			t0 = Time.get_ticks_usec()
+			act.call(inst)
+		var due := t0 + int((c - PRE) * step / SLOW * 1000000.0)
 		while Time.get_ticks_usec() < due:
 			await get_tree().process_frame
 			var now := Time.get_ticks_usec()
@@ -156,9 +162,10 @@ func _strip_once(name: String, setup: Callable, act: Callable, step: float, keep
 	if keep:
 		var cw := frames[0].get_width()
 		var ch := frames[0].get_height()
-		var sheet := Image.create(cw * CELLS + 6 * (CELLS - 1), ch, false, frames[0].get_format())
+		var nf := frames.size()
+		var sheet := Image.create(cw * nf + 6 * (nf - 1), ch, false, frames[0].get_format())
 		sheet.fill(Color.WHITE)
-		for c in CELLS:
+		for c in nf:
 			sheet.blit_rect(frames[c], Rect2i(0, 0, cw, ch), Vector2i(c * (cw + 6), 0))
 		sheet.save_png("%s/strip_%s.png" % [_out, name])
 		_strip_log.append("%s\tstep=%.3fs\tms=%s\tworst_frame=%.1fms" % [name, step, ",".join(at), worst])

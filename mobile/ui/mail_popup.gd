@@ -102,6 +102,7 @@ func open() -> void:
 	_got.visible = false
 	_rebuild()
 	_show()
+	_opened_ms = Time.get_ticks_msec()
 	preload("res://core/scripts/ui_motion.gd").list_in(_list.get_children())  # 줄 차례 등장 (12-25 2차)
 	_load()
 
@@ -112,12 +113,19 @@ func open_with(list: Array) -> void:
 	_got.visible = false
 	_rebuild()
 	_show()
+	preload("res://core/scripts/ui_motion.gd").list_in(_list.get_children())  # 줄 차례 등장 — 시험·캡처도 같게 (12-25 3차)
+
+
+var _opened_ms := 0
 
 
 func _load() -> void:
 	await MailBox.refresh()
 	if is_inside_tree():
 		_rebuild()
+		# 서버 목록이 열림 연출 중에 오면 새 줄도 차례로 (예전엔 다시 지은 줄이 한 번에 떠 차례 등장이 안 보였다, r2 문제 37)
+		if Time.get_ticks_msec() - _opened_ms < 600:
+			preload("res://core/scripts/ui_motion.gd").list_in(_list.get_children(), 0.0)
 
 
 func _process(_d: float) -> void:

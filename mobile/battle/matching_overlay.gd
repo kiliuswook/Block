@@ -175,10 +175,10 @@ func _on_matched(setup: Dictionary) -> void:
 	tw.tween_callback(func() -> void:
 		if coop:
 			Engine.set_meta("coop_setup", setup)
-			get_tree().change_scene_to_file(COOP_SCENE)
+			preload("res://core/scripts/scene_fade.gd").go(get_tree(), COOP_SCENE)  # 짧은 페이드 (12-25 UI/UX 3차)
 		else:
 			Engine.set_meta("battle_setup", setup)
-			get_tree().change_scene_to_file(SCENE))
+			preload("res://core/scripts/scene_fade.gd").go(get_tree(), SCENE))
 
 
 func card() -> Rect2:
