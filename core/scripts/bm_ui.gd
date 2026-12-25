@@ -30,6 +30,7 @@ static func ad_button(font_size := 26) -> Button:
 	b.add_child(face)
 	b.set_meta("face", face)
 	set_ad_button(b, "", "", "", WAIT)
+	UiKit.grow_hit(b, 120.0, 40.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX) — 보이는 크기는 그대로
 	return b
 
 

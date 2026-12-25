@@ -480,8 +480,36 @@ func _gacha_tab_name(mode: int) -> String:
 
 func _build_toast() -> void:
 	super()
+	# 2026-12-25 UI/UX 점검: 로비 알림 글은 진한 알약 위에(하늘·카드 위에서 흰 글자가 묻혔다), 아래 탭 위 18 px
+	_toast.size = Vector2(minf(1000.0, vw - 80.0), 76.0)
+	_toast.position = Vector2((vw - _toast.size.x) / 2.0, vh - _toast.size.y - 40.0 - sa.y)
+	_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_toast.add_theme_constant_override("outline_size", 0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(UiKit.INK, 0.9)
+	sb.set_corner_radius_all(38)
+	sb.content_margin_left = 28.0
+	sb.content_margin_right = 28.0
+	_toast.add_theme_stylebox_override("normal", sb)
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _lobby and not _rail():
-		_toast.position.y -= LOBBY_TABS.BAR_H
+		_toast.position.y -= LOBBY_TABS.BAR_H - 22.0
+	_toast.set_meta("y0", _toast.position.y)
+
+
+## 알림 글: 맨 위로 올리고 아래에서 살짝 떠오르며 나타난다 (0.18 s, docs/art/ui_motion.md TOAST_IN).
+func _show_toast(text: String, col: Color) -> void:
+	_raise(_toast)
+	super(text, col)
+	if UiMotion.instant or (DevRun.offline() and not ("--motion" in OS.get_cmdline_user_args())):
+		return
+	var y0: float = _toast.get_meta("y0", _toast.position.y)
+	_toast.position.y = y0 + 24.0
+	_toast.modulate.a = 0.0
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(_toast, "position:y", y0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_toast, "modulate:a", 1.0, 0.12)
 
 
 ## 모드 카드 얼굴 높이 — 화면이 낮으면 냥이 자리(최소 300)를 남기고 줄인다.

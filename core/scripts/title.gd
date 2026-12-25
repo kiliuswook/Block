@@ -3154,6 +3154,7 @@ func _build_ranks() -> void:
 		sb_btn.text = str(entry[1])
 		sb_btn.position = Vector2(float(entry[2]), 0.0)
 		sb_btn.size = Vector2(tab_w, 60.0)
+		sb_btn.set_meta("no_lift", true)  # 탭 — 팝업 주 버튼 키우기(UiKit._lift_main_btn)에서 뺀다
 		sb_btn.pressed.connect(func() -> void:
 			Sfx.play("click")
 			_rank_weekly = entry[0]
@@ -3184,6 +3185,7 @@ func _build_ranks() -> void:
 		b.text = str(entry[1])
 		b.position = Vector2(19.0 + float(entry[2]), 16.0)
 		b.size = Vector2(mode_w, 60.0)
+		b.set_meta("no_lift", true)  # 탭 — 팝업 주 버튼 키우기에서 뺀다
 		b.pressed.connect(_on_rank_tab.bind(str(entry[0])))
 		_rank_frame.add_child(b)
 		_rank_tabs[entry[0]] = b

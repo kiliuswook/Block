@@ -174,6 +174,7 @@ func _ready() -> void:
 	add_child(_card)
 	_gear = Button.new()
 	_gear.size = Vector2(38.0, 38.0)
+	UiKit.grow_hit(_gear, 120.0, 44.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	_gear.focus_mode = Control.FOCUS_NONE
 	_gear.pressed.connect(func() -> void:
 		Sfx.play("click")

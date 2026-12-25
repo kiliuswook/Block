@@ -597,11 +597,13 @@ func _build_levelup() -> void:
 		Sfx.play("click")
 		_lvup.visible = false)
 	_lvup_face.add_child(ok)
+	UiKit.grow_hit(ok, 120.0, 40.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	_lvup.set_meta("ok", ok)
 	_lv2x_btn = BmUi.ad_button(26)
 	_lv2x_btn.size = Vector2(400.0, 68.0)
 	_lv2x_btn.pressed.connect(_on_levelup2x)
 	_lvup_face.add_child(_lv2x_btn)
+	UiKit.grow_hit(_lv2x_btn, 120.0, 40.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 
 
 func _open_levelup() -> void:
@@ -669,7 +671,7 @@ func _make_button(label: String, primary: bool) -> Button:
 	b.text = label
 	b.clip_text = true  # 긴 번역이 카드를 넓히지 않게
 	b.pressed.connect(func() -> void: Sfx.play("click"))
-	b.custom_minimum_size = Vector2(380.0, 70.0)
+	b.custom_minimum_size = Vector2(380.0, 110.0)  # 2026-12-25 70 → 110 (화면 120 px, UI/UX 점검)
 	if primary:
 		UiKit.btn_primary(b, 28)
 	else:

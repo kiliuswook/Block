@@ -97,7 +97,7 @@ func _ready() -> void:
 	_no.text = tr("REVIVE_NO")
 	_no.clip_text = true
 	_no.focus_mode = Control.FOCUS_NONE
-	_no.custom_minimum_size = Vector2(0.0, 70.0)
+	_no.custom_minimum_size = Vector2(0.0, 110.0)  # 2026-12-25 70 → 110 (화면 91 → 120 px, UI/UX 점검)
 	UiKit.btn_card(_no, UiKit.GRAY_DEEP, 28)
 	_no.pressed.connect(func() -> void:
 		Sfx.play("click")

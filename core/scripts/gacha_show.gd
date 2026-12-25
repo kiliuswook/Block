@@ -112,6 +112,7 @@ func _ready() -> void:
 		Sfx.play("click")
 		skip())
 	add_child(_skip)
+	UiKit.grow_hit(_skip, 120.0, 40.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 
 
 func _layer(painter: Callable) -> Control:

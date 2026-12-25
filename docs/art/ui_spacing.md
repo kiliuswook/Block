@@ -119,7 +119,7 @@ godot --path . res://tests/mobile_shots.tscn -- --mobile --sizes=1080x1920,1080x
 | 두 버튼 한 줄 | 왼쪽 = 부정(흰) · 오른쪽 = 긍정(초록), **두 버튼 같은 폭**(2026-12-25 UI/UX 점검 결정, 예전 부정 38%). 세로 두 줄로 쌓지 않는다 | `UiKit.pair_row(no, yes, at, w, h)` `PAIR_NO_K` 0.5 (세로만 자리를 바꾼다) |
 | 팝업 주 버튼 높이 (2026-12-25) | 화면에서 보이는 높이 120 px 이상. 넓은 글자 버튼(폭 280 px 이상, 목록 밖)은 맞춤 배율이 정해진 뒤 아래 끝을 두고 위로 키운다. 그려 쓰는 버튼은 meta `main_btn`, 빼려면 `no_lift` | `UiKit._lift_main_btn()` (`lift_small` 안), `MAIN_BTN_PX` |
 | ✕ (2026-12-25) | 모든 팝업 같은 자리·크기: 그림 88(`UiKit.CLOSE_PX`, 화면 96 px 이상), 카드 오른쪽 30 · 위 18, 누르는 칸은 사방 16 더(화면 120 px 이상) | `bm_popup.gd`, `title.gd._make_overlay()`, `settings_panel.gd` 일시정지 |
-| 작은 버튼 누르는 칸 (2026-12-25) | 목록 [받기]·탭·칩·아이콘·[뒤로가기]는 그림은 그대로, 누르는 칸만 화면 120 px 까지(한쪽 최대 12~28) 넓힌다. 옆 버튼 그림을 덮지 않게 모자란 축만 | `UiKit.grow_hit(b, min_px, pad_max)` → `core/scripts/hit_pad.gd` (`_has_point`) |
+| 작은 버튼 누르는 칸 (2026-12-25) | 목록 [받기]·탭·칩·아이콘·[뒤로가기]·광고 버튼·값 버튼·리플레이 바는 그림은 그대로, 누르는 칸만 화면 120 px 까지(한쪽 최대 12~44) 넓힌다. 옆 버튼 그림을 덮지 않게 모자란 축만 | `UiKit.grow_hit(b, min_px, pad_max)` → `core/scripts/hit_pad.gd` (`_has_point`) |
 | 일시정지 | 맨 아래 `[포기하기 | 계속하기]`(높이 150), 이어하기 되는 판만 그 위에 `저장하고 나가기`(흰, 한 줄), 카드 오른쪽 위 ✕ = 계속하기 | `settings_panel.gd` `_place_pause_buttons()` |
 | 빨간 버튼 | 계정 초기화·계정 삭제에만. 포기하기 확인·앱 종료 확인은 초록 | `settings_panel.gd` `_ask_give_up()` · `title_mobile.gd` `_build_quit_pop()` |
 | 닫기 | 카드 오른쪽 위 ✕ 하나. [확인] 하나로 닫는 창(출석체크)은 ✕ 없음. 바깥(딤)을 눌러도 닫힌다 | `attend_popup.gd` |

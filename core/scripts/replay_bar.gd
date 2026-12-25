@@ -55,6 +55,7 @@ func _make_btn(key: String, act: Callable) -> Button:
 		Sfx.play_rec("click")
 		act.call())
 	add_child(b)
+	UiKit.grow_hit(b, 120.0, 30.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	return b
 
 

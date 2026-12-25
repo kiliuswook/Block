@@ -80,6 +80,7 @@ func _ready() -> void:
 	_vip_btn.text = tr("ATTEND_VIP_GO")
 	_vip_btn.size = Vector2(VIP_BTN_W, VIP_H - PAD * 2.0)
 	_vip_btn.set_meta("no_lift", true)  # 띠 안 작은 버튼 — 주 버튼 키우기(UiKit._lift_main_btn)에서 뺀다
+	UiKit.grow_hit(_vip_btn, 120.0, 36.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	_vip_btn.position = Vector2(w - PAD - VIP_BTN_W, VIP_Y + PAD)
 	_vip_btn.focus_mode = Control.FOCUS_NONE
 	UiKit.btn_yellow(_vip_btn, 26)

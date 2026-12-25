@@ -284,7 +284,7 @@ func _buy_button(r: Rect2, sku: String) -> Button:
 			b.modulate.a = 0.75  # 웹은 보여 주기만 — 누르면 앱 안내
 		b.pressed.connect(_on_buy.bind(sku))
 	_body.add_child(b)
-	UiKit.grow_hit(b, 120.0, 16.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
+	UiKit.grow_hit(b, 120.0, 36.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	return b
 
 
@@ -330,6 +330,7 @@ func _build_gold(y: float) -> float:
 		b.size = Vector2(260.0, 64.0)
 		b.focus_mode = Control.FOCUS_NONE
 		UiKit.btn_primary(b, 28)
+		UiKit.grow_hit(b, 120.0, 36.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 		var face := Control.new()
 		face.set_anchors_preset(Control.PRESET_FULL_RECT)
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE

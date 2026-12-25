@@ -1162,7 +1162,7 @@ func _res_options() -> Array[Vector2i]:
 ## 값 칸을 누르면 그 아래로 목록이 펼쳐지고, 한 줄을 눌러 고른다(바깥 · ESC = 닫기).
 ## 해상도·언어는 고르는 즉시가 아니라 "적용"에서 반영한다 — 진동은 바로 들어간다.
 
-const LIST_ROW_H := 62.0
+const LIST_ROW_H := 100.0  # 2026-12-25 62 → 100: 펼친 목록 한 줄이 화면 120 px (UI/UX 점검)
 const LIST_MAX_ROWS := 7
 
 var _list: Control  # 펼친 목록 (바깥 누름 받이 + 판) — 닫히면 null
