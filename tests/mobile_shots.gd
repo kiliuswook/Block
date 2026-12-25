@@ -453,6 +453,22 @@ func _run_all() -> void:
 				var sc: ScrollContainer = i._shop._scroll
 				var vmax := sc.get_v_scroll_bar().max_value - sc.size.y
 				sc.scroll_vertical = int(vmax * k / 2.0))
+	# 스타터 팩 자리 (12-25 4차 44: 판매를 끈 전후) — 설치 첫날 · 안 산 계정, VIP 아님 · VIP
+	var st_keep := [GameState.install_day, GameState.starter_bought, GameState.vip_until]
+	GameState.install_day = Bm.today()
+	GameState.starter_bought = false
+	for k in 2:
+		GameState.vip_until = Bm.day_after(Bm.today(), 20) if k == 1 else ""
+		await _shot(T, "shop_starter%d" % k, func(i: Node) -> void:
+				i._dismiss_splash()
+				i._lobby_goto(i.TAB_SHOP, false)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				var sc: ScrollContainer = i._shop._scroll  # 골드 절 제목이 화면 아래쪽에 오게 = 그 위 스타터 팩 자리
+				sc.scroll_vertical = int(float(i._shop._gold_y) * float(i._shop._k) - sc.size.y + 260.0))
+	GameState.install_day = st_keep[0]
+	GameState.starter_bought = st_keep[1]
+	GameState.vip_until = st_keep[2]
 	# VIP 인 상점 — 위 · 가운데 (12-25 UI/UX 3차 증거: VIP 아님 · VIP 두 상태)
 	var vip_keep := GameState.vip_until
 	GameState.vip_until = Bm.day_after(Bm.today(), 20)

@@ -239,3 +239,11 @@ PC 쪽은 측정·문제 목록·제안 점수를 내고, 확정 점수는 프�
 |---|---|---|
 | 65 | 순위 줄 높이 화면 120 px: 싱글 순위(`rank_board.gd` ROW_H 68→100, 둘째 줄 자리를 줄 높이 기준으로) · 서바이벌 순위(`battle_rank_view.gd` 84→100). 로비 뷰포트 900 이라 100 = 화면 120. 보기 괜찮아 예외 없음 | `ev/r4/ba_row_ranks_all.jpg` · `ba_row_battle_rank.jpg`, audit 0 |
 | 66 | 싱글 결과 "오늘 싱글 골드를 모두 받았다냥" 을 최고 기록 줄 안 → 골드 칸 바로 아래 가운데로 (그때는 구분선 대신 이 줄) | `ev/r4/ba_solo_gold_note.jpg`, audit 0 |
+
+### 44 스타터 팩 (해결 — 원더 결정: 스타터 팩 제거, 2026-12-25 결정 카드 "스타터 팩 판매 끄기")
+
+| 한 일 | 확인 |
+|---|---|
+| `core/autoload/bm.gd` `STARTER_ON := false` → `on_sale("starter")` 거짓 — 상점 '추천 상품' 절 · 충전 창에서 빠지고 `buy` 도 거절. 지급 · 밀린 구매 지급 · 초기화 뒤 라면 세트는 그대로. 스토어 · 서버는 건드리지 않음(스토어 상품 내리기는 store_release.md 8절 할 일) | 전·후 `ev/r4/ba_starter_VIP아님.jpg` · `ba_starter_VIP.jpg`, audit 0, `test_bm` ALL TESTS PASSED(스타터 시험을 '안 판다 · 밀린 구매는 받는다' 로 고침) |
+| 13개 언어 문구: 스타터·라면을 말하는 문구는 `BM_STARTER`·`_DESC`·`_GOT` 셋뿐이고 모두 판매 · 지급 때만 보인다 → 고칠 화면 문구 없음, 키는 지급 안내용으로 남김 | `ui.csv` 검색 |
+| 사실 보고: `CHAR_UNLOCK_PARTS_HINT`("이 냥이의 파츠는 합류한 순간부터 나만의 캐릭터 꾸미기 재료로 열려 있다냥.") · `CHAR_UNLOCK_PARTS_GAIN`("새로 붙은 파츠 {parts}") · `CHAR_COPIES_MAX`("최고 단계 — 파츠 전부 해금")는 단계가 오를 때 · 최고 단계에 뜬다. 그런데 모바일 로비 캐릭터 격자는 나만의 캐릭터 칸을 빼고 그려(`title_mobile.gd` `is_custom_cat` 건너뜀) 꾸미기 화면에 갈 길이 없고, 드라이브 냥이 34종(char17~50)은 파츠 레이어가 없어 꾸미기 재료가 되지 않는다 — 모바일에서는 HINT 문구가 사실과 맞지 않는다. 고치지 않음(원더 결정 필요) | 보고만 |

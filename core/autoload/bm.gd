@@ -64,6 +64,9 @@ const PRODUCTS := {
 	"pkg_gear_3": {"name": "BM_PKG_GEAR", "krw": 9900, "cans": 40, "gold": 4000},
 }
 const STARTER_DAYS := 7
+## 스타터 팩 판매 스위치 — 2026-12-25 원더 결정 "스타터팩은 제거": 게임에서 판매를 끈다(상점 · 충전 창에 안 뜬다).
+## 이미 산 사람의 지급 · 구매 확인 · 복원 경로는 그대로 둔다. 스토어 상품은 새 빌드 출시 뒤 내린다(docs/systems/bm.md).
+const STARTER_ON := false
 ## 스타터 팩의 라면 세트 — 히든 파츠 A 줄(a01~a03) 전부.
 const STARTER_SETS: Array[String] = ["hidden_a01", "hidden_a02", "hidden_a03"]
 ## 골드 교환 [캔, 골드].
@@ -547,7 +550,7 @@ func on_sale(sku: String) -> bool:
 	if sku == VIP or sku == VIP_FIRST:
 		return not vip_active() and sku == vip_sku()  # 이용 중에는 못 산다 (기간이 끝나면 다시)
 	if sku == STARTER:
-		return not GameState.starter_bought and starter_days_left() > 0
+		return STARTER_ON and not GameState.starter_bought and starter_days_left() > 0
 	var kind := Packages.kind_of(sku)
 	if kind != "":  # 지금 차례 회차 상품만 판다
 		return GameState.package_next_grade(kind) > 0 and Packages.step_of(sku) == GameState.package_tier(kind)

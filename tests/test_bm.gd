@@ -375,14 +375,12 @@ func _test_packs() -> void:
 
 func _test_starter() -> void:
 	_reset()
-	Bm.debug_day = "2026-12-07"
-	_chk(Bm.on_sale("starter") and Bm.starter_days_left() == 1, "설치 7일째까지 판다")
-	Bm.debug_day = "2026-12-08"
-	_chk(not Bm.on_sale("starter") and not await Bm.buy("starter"), "7일이 지나면 안 판다")
+	# 2026-12-25 원더 "스타터팩은 제거" — 판매는 꺼졌다(Bm.STARTER_ON). 지급 · 복원 경로는 그대로라 그 몫만 본다.
 	Bm.debug_day = "2026-12-01"
+	_chk(not Bm.STARTER_ON and not Bm.on_sale("starter") and not await Bm.buy("starter"), "스타터 팩은 안 판다 (설치 첫날도)")
 	var earned := GameState.gold_earned
-	_chk(await Bm.buy("starter"), "스타터 구매")
-	_chk(GameState.cans == 40 and GameState.gold == 3000, "스타터 = 캔 40 + 골드 3,000")
+	Bm.grant_recovered("starter")  # 예전에 결제했지만 못 받은 구매 = 지금도 받는다
+	_chk(GameState.starter_bought and GameState.cans == 40 and GameState.gold == 3000, "밀린 스타터 = 캔 40 + 골드 3,000")
 	_chk(GameState.gold_earned == earned, "산 골드는 누적 획득에 안 들어간다")
 	var ramen := _opt("hold", "ramen")
 	_chk(GameState.part_unlocked("hold", ramen), "라면 세트가 열린다")
@@ -611,6 +609,10 @@ func _test_mobile_shop() -> void:
 	add_child(t)
 	await get_tree().process_frame
 	t._dismiss_splash()
+	for _f in 240:  # 타이틀 → 로비 전환(연출)이 끝나야 스플래시가 걷힌다 — 그 전 [+] 는 무시된다
+		if not t._splash:
+			break
+		await get_tree().process_frame
 	t._user_hud.plus_pressed.emit("cans")
 	await get_tree().process_frame
 	await get_tree().process_frame
