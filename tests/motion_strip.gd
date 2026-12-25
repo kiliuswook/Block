@@ -8,6 +8,7 @@ const STEP := 0.035  # 칸 간격 (게임 시간 초) — 열림 0.20 s 가 6칸
 const SLOW := 0.1  # 찍는 동안 Engine.time_scale — 화면 읽기가 한 프레임보다 느려 실시간으론 칸이 건너뛴다
 const CELLS := 8
 const PRE := 2  # 연출 시작 2칸 전부터 찍는다 (2026-12-25 UI/UX 3차)
+const CELL_W := 270
 var _strip_log: PackedStringArray = []
 
 
@@ -181,7 +182,7 @@ func _strip_once(name: String, setup: Callable, act: Callable, step: float, keep
 			print("DBG ", name, " ", at[-1], " sc=", sb.scale, " mod=", sb.self_modulate, " pos=", sb.global_position, " sz=", sb.size)
 		if keep:
 			var img := get_viewport().get_texture().get_image()
-			img.resize(img.get_width() / 4, img.get_height() / 4, Image.INTERPOLATE_BILINEAR)
+			img.resize(CELL_W, roundi(img.get_height() * float(CELL_W) / img.get_width()), Image.INTERPOLATE_BILINEAR)  # 칸 폭 270 px (창 크기와 상관없이)
 			frames.append(img)
 		last = Time.get_ticks_usec()  # 찍는 데 든 시간은 빼고 잰다
 	Engine.time_scale = 1.0
