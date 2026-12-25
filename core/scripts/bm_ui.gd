@@ -73,11 +73,15 @@ static func _draw_ad_button(ci: Control, b: Button) -> void:
 	var room := ci.size.x - 28.0 - ad_w - ic_w - (0.0 if UiKit.text_k == 1.0 else 6.0)
 	var gap := (12.0 if UiKit.text_k == 1.0 else 20.0) if amount != "" or reward != "" else 0.0  # 세로: 글자 · 그림 · 값이 붙어 보였다 (3차 42번)
 	var ic_air := 0.0 if UiKit.text_k == 1.0 else 6.0  # 그림과 값 사이
-	while size > 11 and UiKit.text_width(label, size, true) + gap \
-			+ UiKit.text_width(amount, size, true) > room:
+	# 잴 때도 그릴 때(UiKit.text → fs_at)와 같은 크기로 — 인게임 레벨업 창은 부모 배율로 글자 단계가 달라
+	# 잰 폭보다 크게 그려져 독일어 'Belohnung x2' 가 테를 밟았다 (4차 67 언어 점검)
+	var tw := func(s: String, sz: int) -> float:
+		return UiKit.font_bold().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs_at(ci, sz)).x
+	room -= ic_air
+	while size > 11 and float(tw.call(label, size)) + gap + float(tw.call(amount, size)) > room:
 		size -= 1
-	var lw := UiKit.text_width(label, size, true)
-	var aw := UiKit.text_width(amount, size, true)
+	var lw: float = tw.call(label, size)
+	var aw: float = tw.call(amount, size)
 	var x := (ci.size.x - (ad_w + lw + gap + ic_w + ic_air + aw)) / 2.0
 	var base := h / 2.0 + size * 0.36
 	if show_ad:
