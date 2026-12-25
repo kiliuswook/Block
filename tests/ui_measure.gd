@@ -63,6 +63,7 @@ static func measure(root: Node, vp: Vector2) -> Dictionary:
 		var r: Rect2 = xf * Rect2(-hp, c.size + hp * 2.0)
 		r = Rect2(r.position * k, r.size * k)
 		# 잘라 그리는 부모(스크롤 목록 등) 밖은 눌리지 않는다 — 그 칸으로 자른다 (2026-12-25 2차, 겹침 측정)
+		var full := r  # 자르기 전 (스크롤 끝에 걸쳐 반만 보이는 버튼은 '작은 누를 곳'으로 세지 않는다 — 끌면 다 보인다)
 		var anc := c.get_parent()
 		while anc != null and r.size.x > 0.0:
 			if anc is Control and (anc as Control).clip_contents:
@@ -92,7 +93,7 @@ static func measure(root: Node, vp: Vector2) -> Dictionary:
 		if c is BaseButton and c.mouse_filter != Control.MOUSE_FILTER_IGNORE \
 				and not (c as BaseButton).disabled and r.size.x > 4.0 and r.size.y > 4.0:
 			btns.append([r, txt.strip_edges().left(10) if txt != "" else str(c.name).left(14)])
-			if minf(r.size.x, r.size.y) < SMALL_HIT - 0.5:
+			if minf(full.size.x, full.size.y) < SMALL_HIT - 0.5:
 				small_hit.append("%s %dx%d" % [btns[-1][1], int(r.size.x), int(r.size.y)])
 	var near: Array = []
 	var overlap: Array = []  # 누르는 칸끼리 겹침 (2026-12-25 2차 — 한 손가락이 두 버튼에 걸린다)
