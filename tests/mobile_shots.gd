@@ -104,7 +104,7 @@ func _shot(path: String, name: String, setup: Callable = Callable(), frames := 4
 	# 40 프레임 안에 다 안 걷혀 출석·업데이트 캡처에 발바닥이 남았다 — 실제 화면에는 없는 가짜 상태)
 	for k in 600:
 		var sr: Variant = inst.get("_sky_race")
-		if not (sr is Node and is_instance_valid(sr) and (sr as Node).is_inside_tree() and float(sr.get("transition")) >= 0.0):
+		if typeof(sr) != TYPE_OBJECT or not is_instance_valid(sr) or not (sr as Node).is_inside_tree() or float((sr as Node).get("transition")) < 0.0:
 			break
 		await get_tree().process_frame
 	var img := get_viewport().get_texture().get_image()
@@ -239,6 +239,49 @@ func _run_all() -> void:
 			i._dismiss_splash()
 			i._lobby_goto(i.TAB_BATTLE, false)
 			i._mail_pop.open_with([]))
+	# 12-25 UI/UX 4차 54·56: 불러오는 중 · 실패([다시 시도]) — 우편 · 순위 · 프로필 · 결제 중 · 결제 실패
+	await _shot(T, "mail_loading", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			i._mail_pop.open_with([])
+			MailBox.state = "loading"
+			i._mail_pop._rebuild())
+	await _shot(T, "mail_fail", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			i._mail_pop.open_with([])
+			MailBox.state = "fail"
+			i._mail_pop._rebuild())
+	await _shot(T, "rank_loading", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			var v: Node = i.get_node("UI/BattleRankView")
+			v.open_with({})
+			v.state = "loading"
+			v._rebuild())
+	await _shot(T, "rank_fail", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			var v: Node = i.get_node("UI/BattleRankView")
+			v.open_with({})
+			v.state = "fail"
+			v._rebuild())
+	for st2 in ["loading", "fail"]:
+		await _shot(T, "profile_" + st2, func(i: Node) -> void:
+				i._dismiss_splash()
+				i._lobby_goto(i.TAB_BATTLE, false)
+				i.open_profile()
+				await get_tree().process_frame
+				i._profile.state = st2
+				i._profile._rebuild())
+	await _shot(T, "buy_wait", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_SHOP, false)
+			i._shop._say(tr("BM_BUYING")))
+	await _shot(T, "buy_fail", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_SHOP, false)
+			i._shop._say(Bm.fail_text(false), true))
 	MailBox.set_local(MAIL_SAMPLE.duplicate(true))
 	await _shot(T, "splash")
 	await _shot(T, "menu", func(i: Node) -> void: i._dismiss_splash())
@@ -348,6 +391,31 @@ func _run_all() -> void:
 			i._on_gacha(GameState.GACHA_GEAR), 70)
 	GameState.gold = gold
 	GameState.weapon_copies = wcopies
+	# 12-25 UI/UX 4차 57: VIP 가 아닌 저장 — 상점 VIP 줄(값 · '첫 결제 50% 할인' 줄 · 사기 버튼) · 출석 광고 주사위 · 로비 행동력
+	var vip_keep57 := GameState.vip_until
+	GameState.vip_until = ""
+	await _shot(T, "novip_shop", func(i: Node) -> void:
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_SHOP, false))
+	await _shot(T, "novip_attend", func(i: Node) -> void:
+			GameState.attend_day = Bm.day_after(Bm.today(), -1)
+			GameState.attend_streak = 2
+			GameState.ad_counts = {}
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			i._open_attend(), 40)
+	await _shot(T, "novip_energy", func(i: Node) -> void:
+			GameState.energy = 3
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false))
+	await _shot(T, "energy_short", func(i: Node) -> void:  # 행동력이 없을 때 시작을 누름 (4차 54)
+			GameState.energy = 0
+			i._dismiss_splash()
+			i._lobby_goto(i.TAB_BATTLE, false)
+			await get_tree().process_frame
+			i.open_energy_pop(), 40)
+	GameState.energy = 10
+	GameState.vip_until = vip_keep57
 	# 상점 탭 — 위 · 가운데 · 끝까지 내린 자리 (2026-12-05 카드 겹침 점검)
 	for k in 3:
 		await _shot(T, "shop%d" % k, func(i: Node) -> void:

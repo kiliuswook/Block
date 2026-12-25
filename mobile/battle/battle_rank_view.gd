@@ -73,7 +73,27 @@ func _ready() -> void:
 	_empty = _text_label(Rect2(30.0, LIST_Y + 200.0, w - 60.0, 300.0), "", 28, UiKit.MUTED, true, true)
 	UiKit.empty_art(_empty, "art_trophy.png")  # 빈 상태 그림 (27번) — 쓰러진 유령 대신 차분한 트로피 (3차 43번)
 	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	# 못 받았으면 [다시 시도] (12-25 UI/UX 4차 56 — 우편·프로필과 같은 초록 버튼)
+	_retry = Button.new()
+	_retry.text = tr("MAIL_RETRY")
+	_retry.size = Vector2(320.0, 120.0)
+	_retry.position = Vector2((w - 320.0) / 2.0, LIST_Y + 520.0)
+	_retry.focus_mode = Control.FOCUS_NONE
+	_retry.visible = false
+	UiKit.btn_primary(_retry, 36)
+	_retry.pressed.connect(func() -> void:
+		Sfx.play("click")
+		open())
+	_body.add_child(_retry)
 	_mine = _plate(Rect2(0.0, mine_y, w, MINE_H), _draw_mine)
+
+
+var _retry: Button
+
+
+## [다시 시도] 를 보일 화면인가 — 싱글 순위(solo_rank_view)는 제 open 으로 다시 받는다.
+func _can_retry() -> bool:
+	return true
 
 
 ## 서버에서 받아 연다.
@@ -148,6 +168,7 @@ func _rebuild() -> void:
 	var rows := _rows()
 	_empty.visible = state != "ok" or rows.is_empty()
 	_empty.text = _empty_text()
+	_retry.visible = state == "fail" and _can_retry()
 	if _empty.visible:
 		return
 	var my_rank := int(_me().get("rank", 0))

@@ -862,6 +862,8 @@ func _on_buy(sku: String) -> void:
 		return
 	Sfx.play("click")
 	Bm.last_package = {}
+	if Bm.on_sale(sku) and not Bm.busy and not Bm.showcase():
+		_say(tr("BM_BUYING"))  # 결제하는 동안 (12-25 UI/UX 4차 56)
 	var ok: bool = await Bm.buy(sku)
 	if not ok:
 		_say(Bm.fail_text(false), true)

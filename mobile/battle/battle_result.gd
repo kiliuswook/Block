@@ -413,7 +413,9 @@ func _draw_title(base: Transform2D) -> void:
 		# 협동 — 팀 기록 층수. 신기록이면 금색 리본 알약 (2026-12-19 개선안)
 		sub = tr("COOP_STAT_TEAM") + " " + tr("HUD_FLOOR").format({"n": team_floors})
 		if new_record:
-			sub += "  " + tr("POP_NEW_RECORD")
+			# 판 최고 층(누가 올랐든 팀에서 가장 높은 층)이 이 기기에서 친 협동 판들의 판 최고보다 높을 때다 —
+			# 내 냥이 기록이 아니라 '팀 신기록'이라고 밝힌다 (12-25 UI/UX 4차 58, CoopRules.note_best)
+			sub += "  " + tr("COOP_TEAM_RECORD")
 			var size := UiKit.fit_size(UiKit.font_bold(), sub, CARD_W - 200.0, 30, 18)
 			var w := UiKit.text_width(sub, size, true) + 56.0
 			UiKit.pill(self, sub, Vector2((CARD_W - w) / 2.0, 200.0), 58.0, size, Color("4e3f00"),

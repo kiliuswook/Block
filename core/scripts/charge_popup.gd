@@ -303,6 +303,8 @@ func _buy_button(r: Rect2, sku: String) -> Button:
 func _on_buy(sku: String) -> void:
 	Sfx.play("click")
 	var before := GameState.cans
+	if Bm.on_sale(sku) and not Bm.busy and not Bm.showcase():
+		_say(tr("BM_BUYING"))  # 스토어 결제 창이 뜨기 전 · 돌아오는 동안 (12-25 UI/UX 4차 56)
 	var ok: bool = await Bm.buy(sku)
 	if not ok:
 		_say(Bm.fail_text(false), true)

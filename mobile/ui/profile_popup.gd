@@ -196,7 +196,20 @@ func _rebuild() -> void:
 		# 빈 상태: 그림 + 한 줄, 카드는 그 끝까지만 (2026-12-25 UI/UX 23·27번 — 아래 절반이 비었다)
 		var lab := _text_label(Rect2(20.0, top + 150.0, w - 40.0, 110.0), msg, 24, UiKit.MUTED, false, true)
 		UiKit.empty_art(lab, "art_medal.png", 120.0, 10.0)  # 3차 43번: 유령 대신 메달
-		_card.size.y = minf(_card_size().y, _body.position.y + top + 150.0 + 110.0 + 40.0)
+		var foot := 0.0
+		if state == "fail":  # 못 받았으면 [다시 시도] (12-25 UI/UX 4차 56 — 우편과 같은 초록 버튼)
+			var rb := Button.new()
+			rb.text = tr("MAIL_RETRY")
+			rb.size = Vector2(320.0, 120.0)
+			rb.position = Vector2((w - 320.0) / 2.0, top + 150.0 + 110.0 + 20.0)
+			rb.focus_mode = Control.FOCUS_NONE
+			UiKit.btn_primary(rb, 36)
+			rb.pressed.connect(func() -> void:
+				Sfx.play("click")
+				_load(str(data.get("id", ""))))
+			_body.add_child(rb)
+			foot = 20.0 + 120.0
+		_card.size.y = minf(_card_size().y, _body.position.y + top + 150.0 + 110.0 + foot + 40.0)
 		return
 	_card.size.y = _card_size().y
 	var scroll := ScrollContainer.new()

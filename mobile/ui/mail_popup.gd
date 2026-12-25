@@ -66,7 +66,7 @@ func _ready() -> void:
 	_retry.size = Vector2(300.0, 92.0)
 	_retry.position = Vector2((w - 300.0) / 2.0, LIST_Y + 500.0)
 	_retry.focus_mode = Control.FOCUS_NONE
-	UiKit.btn_yellow(_retry, 30)
+	UiKit.btn_primary(_retry, 36)  # 다시 시도 = 초록 (12-25 4차 64 — 시작·긍정)
 	_retry.pressed.connect(func() -> void:
 		Sfx.play("click")
 		_load())
