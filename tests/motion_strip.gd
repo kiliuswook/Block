@@ -9,6 +9,10 @@ const SLOW := 0.1  # 찍는 동안 Engine.time_scale — 화면 읽기가 한 �
 const CELLS := 8
 const PRE := 2  # 연출 시작 2칸 전부터 찍는다 (2026-12-25 UI/UX 3차)
 const CELL_W := 270
+const Weapons := preload("res://core/scripts/weapons.gd")
+var _achv_keep: Array = []
+var _scene := T  # 띠를 찍을 씬 (결과창 띠는 협동 씬 — 12-25 4차 48)
+const COOP := "res://mobile/coop/coop_main.tscn"
 var _fresh_title := false  # 타이틀 스플래시부터 찍는 띠
 var _cells := CELLS  # 긴 연출은 칸을 더 쓴다 (12-25 4차 48: 타이틀→로비 등)
 var _strip_log: PackedStringArray = []
@@ -60,6 +64,49 @@ func _run_all() -> void:
 	await _strip_n("title_to_lobby_attend", 20, func(i: Node) -> void: GameState.attend_day = "",
 			func(i: Node) -> void: i._dismiss_splash(), 0.1)
 	_fresh_title = false
+	# 4차 48: 결과창 — 도장 → 칸 숫자 → 보상 오름 → 순위 줄 → 버튼이 1.2초 안에 (battle_result PACE)
+	# 4차 48: 로비 → 매칭(찾는 중) — 판으로 넘어가는 씬 바꿈(SCENE 페이드)은 시험 씬을 갈아 치우므로 띠로 찍지 않는다
+	await _strip_n("lobby_to_matching", 10, func(i: Node) -> void: _lobby(i),
+			func(i: Node) -> void: i._open_matching(), 0.06)
+	_scene = COOP
+	# 판 시작 3·2·1 (대기룸이 다 차고 넘어온 판) — 0.3초 간격 12칸
+	await _strip_n("match_countdown", 12, func(i: Node) -> void: pass,
+			func(i: Node) -> void: pass, 0.3)
+	await _strip_n("result_solo", 14, func(i: Node) -> void: _res_prep(i),
+			func(i: Node) -> void: _res_open(i, "solo", 1), 0.1)
+	await _strip_n("result_survival_1st", 14, func(i: Node) -> void: _res_prep(i),
+			func(i: Node) -> void: _res_open(i, "coop", 1), 0.1)
+	await _strip_n("result_survival_out", 14, func(i: Node) -> void: _res_prep(i),
+			func(i: Node) -> void: _res_open(i, "coop", 4), 0.1)
+	_scene = T
+	# 4차 52: 구매 확인 → 끝 (모의 결제 0.3초 → 알림 글), 장비 업그레이드, 업적 받기, ✕ 누름, 목록 안 작은 버튼
+	await _strip_n("buy_cans", 14, func(i: Node) -> void:
+				i._dismiss_splash()
+				i._lobby_goto(i.TAB_SHOP, false),
+			func(i: Node) -> void: i._shop._on_buy("cans_10"), 0.06)
+	await _strip_n("upgrade_gear", 16, func(i: Node) -> void:
+				GameState.gold = 99999
+				i._dismiss_splash()
+				i._lobby_goto(i.TAB_ITEMS, false),
+			func(i: Node) -> void: i._wpn._do_upgrade(), 0.2,
+			func(i: Node) -> void:
+				GameState.weapon_copies["claw"] = Weapons.LV_COPIES[0] + Weapons.LV_COPIES[1]
+				GameState.weapon_levels["claw"] = 1
+				i._wpn._open_pop("claw"))
+	await _strip_n("achv_claim", 14, func(i: Node) -> void:
+				GameState.gold_earned = maxi(GameState.gold_earned, 25000)  # 금액 사냥꾼 한 단계 받을 수 있게
+				if not _achv_keep.is_empty():  # 데우기 판이 받은 것을 되돌린다
+					GameState.achv_claimed = _achv_keep.duplicate()
+				_achv_keep = GameState.achv_claimed.duplicate()
+				_lobby(i),
+			func(i: Node) -> void: i._achv._all.pressed.emit(), 0.12,
+			func(i: Node) -> void: i._open_achv())
+	await _strip_n("x_press", 12, func(i: Node) -> void: _lobby(i),
+			func(i: Node) -> void: _press_later(i._mail_pop._close_btn, true), STEP,
+			func(i: Node) -> void: i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
+	await _strip("list_small_btn", func(i: Node) -> void: _lobby(i),
+			func(i: Node) -> void: _press_later(_row_btn(i._mail_pop), true), STEP,
+			func(i: Node) -> void: i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
 	await _strip("mail_list_in", func(i: Node) -> void: _lobby(i),
 			func(i: Node) -> void: i._mail_pop.open_with(MAIL_SAMPLE.duplicate(true)))
 	await _strip("achv_open", func(i: Node) -> void: _lobby(i),
@@ -110,7 +157,26 @@ func _run_all() -> void:
 
 
 ## 띠 시각(느린 시간)으로 70 ms 에 누르고 175 ms 에 뗀다 — 타이머는 데우기 판의 것이 다음 판에 섞여 쓰지 않는다.
-func _press_later(b: Button) -> void:
+## 팝업 카드 오른쪽 위 ✕ (title._make_overlay 의 close 버튼).
+func _close_btn(root: Control) -> Button:
+	var card: Control = root.get_meta("card")
+	for c in card.get_children():
+		if c is Button and (c as Button).position.x > card.size.x * 0.6 and (c as Button).position.y < 200.0:
+			return c
+	return null
+
+
+## 우편 목록 첫 줄의 [받기].
+func _row_btn(pop: Node) -> Button:
+	var best: Button = null
+	for c in pop.find_children("*", "Button", true, false):
+		var b := c as Button
+		if b.visible and b.is_visible_in_tree() and b.text == tr("MAIL_CLAIM") and (best == null or b.global_position.y < best.global_position.y):
+			best = b
+	return best
+
+
+func _press_later(b: Button, fire := false) -> void:
 	var t0 := Time.get_ticks_usec()
 	var down := false
 	while is_instance_valid(b):
@@ -120,6 +186,8 @@ func _press_later(b: Button) -> void:
 			b.button_down.emit()
 		if ms >= 175.0:
 			b.button_up.emit()
+			if fire:
+				b.pressed.emit()
 			return
 		await get_tree().process_frame
 
@@ -146,6 +214,39 @@ func _lobby(i: Node) -> void:
 	i._lobby_goto(i.TAB_BATTLE, false)
 
 
+## 결과창 띠 준비 — 판을 멈추고 팀 줄을 걷는다(실제 판 끝처럼, battle_shots 와 같은 값).
+func _res_prep(i: Node) -> void:
+	await get_tree().process_frame
+	i._count = 0.0
+	i.board.is_paused = true
+	i.board.playing = false
+	i.coop.visible = false
+
+
+func _res_open(i: Node, kind: String, place: int) -> void:
+	i.result.size = i.get_viewport_rect().size
+	if kind == "solo":
+		var me: RefCounted = i.RESULT.Row.new()
+		me.nick = GameState.nickname
+		me.is_me = true
+		me.alive = true
+		me.cat = GameState.selected_cat
+		me.rank = 1
+		me.floors = 34
+		i.result.open([me], 1, 0, 0, {}, {"gold": 17, "gold_from": GameState.gold, "xp": 34,
+				"xp_from": GameState.xp, "levels": [], "level_gold": 0, "vip": false},
+				{"solo": true, "floors": 34, "best": 51, "record": false, "time": 252, "note": "", "again": "POP_RETRY"})
+		return
+	i.peaks = [31, 23, 18, 12] if place == 1 else [9, 27, 21, 14]  # 나(0번)가 1등
+	i.cat_downs = [0, 1, 2, 2] if place == 1 else [1, 0, 0, 0]
+	i.board.out_place = {2: 3, 3: 4} if place == 1 else {0: 4}
+	var bc := GameState.battle_cat()
+	i.result.open(i.result_rows() if place == 1 else i.result_rows(4), place, 1180, 15 if place == 1 else -8,
+			{"cat": bc, "n": 2 if place == 1 else 0, "grade_up": false, "grade": GameState.cat_grade(bc), "week_cards": 9},
+			{"gold": 40 if place == 1 else 12, "xp": 45 if place == 1 else 20, "levels": [], "level_gold": 0},
+			{"coop": true, "floors": 31 if place == 1 else 27, "record": false, "again": "POP_RETRY"})
+
+
 ## 칸 수를 바꿔 찍는다 (긴 연출).
 func _strip_n(name: String, n: int, setup: Callable, act: Callable, step := STEP, pre := Callable()) -> void:
 	_cells = n
@@ -164,7 +265,7 @@ func _strip(name: String, setup: Callable, act: Callable, step := STEP, pre := C
 
 func _strip_once(name: String, setup: Callable, act: Callable, step: float, keep: bool,
 		pre := Callable()) -> void:
-	var scene := load(T) as PackedScene
+	var scene := load(_scene) as PackedScene
 	if _fresh_title:  # 앱을 막 켠 것처럼 스플래시부터 (static _splash_seen 은 앞 띠에서 켜져 있다)
 		load("res://mobile/ui/title_mobile.gd").set("_splash_seen", false)
 	var inst: Node = scene.instantiate()
@@ -218,5 +319,6 @@ func _strip_once(name: String, setup: Callable, act: Callable, step: float, keep
 			sheet.blit_rect(frames[c], Rect2i(0, 0, cw, ch), Vector2i(c * (cw + 6), 0))
 		sheet.save_png("%s/strip_%s.png" % [_out, name])
 		_strip_log.append("%s\tstep=%.3fs\tms=%s\tworst_frame=%.1fms" % [name, step, ",".join(at), worst])
-	inst.queue_free()
+	if is_instance_valid(inst):
+		inst.queue_free()
 	await get_tree().process_frame

@@ -11,6 +11,7 @@ const ROOM := preload("res://mobile/coop/coop_room.gd")  # 서바이벌 대기�
 const Weapons := preload("res://core/scripts/weapons.gd")
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
 const SCENE := "res://mobile/battle/battle_main.tscn"
+const UiMotion := preload("res://core/scripts/ui_motion.gd")
 
 signal closed()
 
@@ -35,6 +36,7 @@ var _invite: Button  # [초대 링크] — 링크를 복사한다
 var _start: Button  # [시작] — 방장만
 var _fail := ""  # 방을 못 만들었거나 못 들어간 까닭 ("" = 없음)
 var _copied := 0.0  # "복사했다" 안내가 남은 초
+var _pop := 1.0  # 열림 연출 0 → 1 (12-25 UI/UX 4차 48 — 다른 팝업과 같은 POP: 0.90배 → 1, 0.20 s)
 
 
 func _ready() -> void:
@@ -125,6 +127,8 @@ func open(fake_time := Rules.MATCH_FAKE_TIME) -> void:
 	_tick = -1
 	_fail = ""
 	_copied = 0.0
+	_pop = 1.0 if UiMotion._skip() else 0.0
+	modulate.a = 1.0 if _pop >= 1.0 else 0.0
 	mm.coop = coop
 	room_mode = coop and (room_ok == 1 or (room_ok < 0 and ROOM.can_use()))
 	_cancel.text = tr("COOP_ROOM_LEAVE") if room_mode else tr("BATTLE_CANCEL")
@@ -185,6 +189,9 @@ func card() -> Rect2:
 	# PC 가로(2026-12-16): 위 지갑 줄(약 120px)을 피해 그 아래에 카드를 둔다 (play_pc.md 11절)
 	var top := 130.0 if size.x > size.y else 0.0
 	var s := minf(1.0, minf((size.x - 60.0) / CARD_W, (size.y - top - 120.0) / CARD_H))
+	if _pop < 1.0:  # 가운데를 축으로 0.90 → 1 (TRANS_BACK 처럼 살짝 넘쳤다 돌아옴)
+		var u := _pop - 1.0
+		s *= lerpf(UiMotion.POP_FROM, 1.0, 1.0 + 2.70158 * u * u * u + 1.70158 * u * u)
 	return Rect2((size.x - CARD_W * s) / 2.0, top + (size.y - top - CARD_H * s) / 2.0, CARD_W * s, CARD_H * s)
 
 
@@ -192,6 +199,10 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_t += delta
+	if _pop < 1.0:
+		_pop = minf(_pop + delta / UiMotion.POP_IN, 1.0)
+		modulate.a = clampf(_pop / 0.6, 0.0, 1.0)
+		queue_redraw()
 	if _done >= 0.0:
 		_done += delta
 	var c := card()

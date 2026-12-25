@@ -55,7 +55,10 @@ const FX_ROWS := 2.75  # 첫 줄(꼴찌) 등장 — 내 줄은 마지막에 선�
 const FX_ROW_STEP := 0.14
 const FX_BTNS := 3.55
 const FX_END := 3.85
-const BTN_LIVE := 0.5
+const BTN_LIVE := 0.5  # 실제 초
+## 2026-12-25 UI/UX 4차 48: 위 FX_* 는 순서·간격의 '연출 시각'이고 실제로는 PACE 배 빨리 흐른다 —
+## 도장 → 칸 숫자 → 보상 오름 → 순위 줄 → 버튼이 1.2 초(FX_END / PACE) 안에 다 선다. 화면 누름 = 끝 모습.
+const PACE := FX_END / 1.2
 const CONFETTI := 34
 const CONFETTI_COLS := [Color("ffd84a"), Color("ff7a8a"), Color("5cc4ea"), Color("a8e63a"), Color("c79bff"),
 		Color("ffffff")]
@@ -199,14 +202,14 @@ func _layout() -> void:
 	for b: Button in [_lobby, _again]:
 		_fit_btn(b)
 		b.visible = _t >= FX_BTNS
-		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if (_btn_t < 0.0 or _t < _btn_t + BTN_LIVE) else Control.MOUSE_FILTER_STOP  # 회색으로 바꾸지 않고 누름만 막는다
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if (_btn_t < 0.0 or _t < _btn_t + BTN_LIVE * PACE) else Control.MOUSE_FILTER_STOP  # 회색으로 바꾸지 않고 누름만 막는다
 		b.pivot_offset = b.size / 2.0
 		b.scale = Vector2.ONE * maxf(k, 0.01)
 
 
 func _process(delta_t: float) -> void:
 	if visible:
-		_t += delta_t * speed
+		_t += delta_t * speed * PACE
 		_cues()
 		if _auto > 0.0 and _t >= FX_BTNS and speed > 0.0:
 			_auto -= delta_t

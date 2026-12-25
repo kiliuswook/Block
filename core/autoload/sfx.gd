@@ -60,6 +60,12 @@ func _ready() -> void:
 var rec_sink := Callable()
 ## 리플레이 재생 중: 화면 코드가 스스로 내는 소리는 막고, 기록된 소리만 `play_rec()` 로 낸다.
 var live_mute := false
+var _last_ms := {}  # 소리마다 마지막으로 낸 시각 (ms) — 팝업 열림 소리가 누른 버튼의 click 과 겹치지 않게 (12-25 UI/UX 4차 53)
+
+
+## 이 소리를 최근 ms 안에 냈나.
+func played_within(sound: String, ms: int) -> bool:
+	return Time.get_ticks_msec() - int(_last_ms.get(sound, -100000)) <= ms
 
 
 ## Fire-and-forget SFX through a rotating player pool (oldest gets cut off).
@@ -68,6 +74,7 @@ func play(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 		rec_sink.call(sound, pitch, vol_db)
 	if live_mute:
 		return
+	_last_ms[sound] = Time.get_ticks_msec()
 	play_rec(sound, pitch, vol_db)
 
 

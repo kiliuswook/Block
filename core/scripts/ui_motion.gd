@@ -45,6 +45,11 @@ static func pop_in(root: CanvasItem, card: Control, dim: CanvasItem = null) -> v
 	_kill(root)
 	if card.pivot_offset == Vector2.ZERO and base == Vector2.ONE:  # 배율이 1 일 때만 — 아니면 축을 옮기는 순간 자리가 뛴다
 		card.pivot_offset = card.size / 2.0
+	# 버튼 없이 저절로 뜬 팝업(출석 · 업데이트 · 레벨업 등)만 열림 소리 — 누른 버튼이 있으면 그 click 이 대신한다
+	# (같은 순간 두 번 울리지 않게, 12-25 UI/UX 4차 53 · ui_motion.md 2-1)
+	var sfx: Node = root.get_tree().root.get_node_or_null("Sfx")
+	if sfx != null and not sfx.played_within("click", 250):
+		sfx.play("puff", 1.15, -6.0)
 	card.set_meta("ui_motion_k", POP_FROM)
 	card.scale = base * POP_FROM
 	card.modulate.a = 0.0
