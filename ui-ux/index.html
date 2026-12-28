@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=be1b96b49f8e61b3","experimentalVK":false,"fileSizes":{"index.pck":44065120,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=951022a267cb7b63","experimentalVK":false,"fileSizes":{"index.pck":44068476,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -319,9 +319,9 @@ const engine = new Engine(GODOT_CONFIG);
  </div>
  <div id="fl-panel" hidden role="dialog" aria-label="배경 층 이동">
  <header><strong>배경 층 이동</strong><button id="fl-close" aria-label="접기">접기</button></header>
- <p>블록과 용암이 멈춥니다. 고양이를 드래그하거나 좌우·점프 버튼으로 움직여 보세요. 종료하면 원래 위치에서 이어집니다.</p>
+ <p>블록과 용암이 멈춥니다. 고양이를 드래그하거나 좌우·점프 버튼으로 움직여 보세요. 테마를 누르면 표시 구간의 중간 층으로 이동합니다.</p>
  <form><button type="button" data-step="-1">−1</button><input type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{1,6}" required value="0" aria-label="테스트 층수"><button type="button" data-step="1">+1</button><button class="accent">이동</button></form>
- <input id="fl-range" aria-label="배경 높이" type="range" min="0" max="405" step="1" value="0">
+ <input id="fl-range" aria-label="배경 높이" type="range" min="0" max="410" step="1" value="0">
  <div id="fl-zones"></div>
  <footer><button id="fl-auto" class="accent">자동 상승</button><button id="fl-loop">13 → 01</button><button id="fl-reset">테스트 종료</button></footer>
  </div>
@@ -331,12 +331,12 @@ const engine = new Engine(GODOT_CONFIG);
  if(!location.pathname.includes('/ui-ux/'))return;
  const host=window.CattrisFloors={height:-1,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
  const $=s=>document.querySelector('#fl-'+s),root=document.getElementById('floor-lab'),panel=$('panel'),input=panel.querySelector('input'),slider=$('range'),names=['용암 지대','깊은 동굴','크리스털 동굴','지하 유적','지하 숲','지상 입구','구름 협곡','열린 하늘','살구빛 노을','달빛 하늘','지구 궤도','나선 은하','차원의 공허']
- let auto=false,end=0,last=0,prev='',base=0,timer
+ let starts,cycle,centres;let auto=false,end=0,last=0,prev='',base=0,timer
  const number=i=>String(i+1).padStart(2,'0')
  const active=()=>host.height>=0
  for(const e of ['pointerdown','pointerup','pointermove','touchstart','touchmove','touchend','touchcancel','mousedown','mouseup','keydown','keyup','click'])root.addEventListener(e,ev=>ev.stopPropagation())
  function sync(){
-  const n=Math.max(0,Math.floor(host.height)),i=Math.floor(n/30)%13
+  const n=Math.max(0,Math.floor(host.height)),local=n%cycle,i=starts.findIndex(v=>v>local)-1
   host.opened=!panel.hidden;const key=[host.lower,host.online,n,auto,host.standalone,panel.hidden,active()].join()
   if(key===prev)return
   prev=key;root.hidden=!host.ready||host.online;root.style.zIndex=panel.hidden?9:12
@@ -346,13 +346,13 @@ const engine = new Engine(GODOT_CONFIG);
   $('open').hidden=!panel.hidden
   $('bar').classList.toggle('live',!host.standalone);$('bar').classList.toggle('lower',host.lower)
   if(!panel.hidden||!host.standalone||!active())$('help').hidden=true
-  const near=Math.round(n/30),blend=near>0&&Math.abs(n-near*30)<5
-  $('info').textContent=n+'층 · '+(blend?number((near-1)%13)+' → '+number(near%13):names[i])
+  const near=local-starts[i]<starts[i+1]-local?i:i+1,blend=n-local+starts[near]>0&&Math.abs(local-starts[near])<host.blend/2
+  $('info').textContent=n+'층 · '+(blend?number((near+12)%13)+' → '+number(near%13):names[i])
   $('play').textContent=auto?'Ⅱ':'▶'
   $('play').setAttribute('aria-label',auto?'상승 정지':'자동 상승')
   if(document.activeElement!==input)input.value=n
-  if(n<base||n>base+405)base=390*Math.floor(n/390)
-  slider.min=base;slider.max=Math.min(999999,base+405);slider.value=n
+  if(n<base||n>base+cycle+centres[0])base=cycle*Math.floor(n/cycle)
+  slider.min=base;slider.max=Math.min(999999,base+cycle+centres[0]);slider.value=n
   Array.from($('zones').children).forEach((btn,j)=>btn.setAttribute('aria-pressed',String(j===i&&active())))
  }
  function move(n,close=true){
@@ -362,11 +362,24 @@ const engine = new Engine(GODOT_CONFIG);
  }
  function open(){auto=false;panel.hidden=false;sync()}
  function run(loop=false){
-  if(loop){base=0;move(375);end=405}
-  else{if(!active()||host.height>=999999)move(0);else move(host.height);end=Math.min(999999,(Math.floor((host.height-15)/390)+1)*390+15);if(end<30)end=405}
+  if(loop){base=0;move(centres[12]);end=cycle+centres[0]}
+  else{
+   move(!active()||host.height>=999999?0:host.height)
+   end=Math.min(999999,(Math.floor(host.height/cycle)+1)*cycle+centres[0])
+  }
   last=performance.now();auto=true;sync()
  }
- names.forEach((name,i)=>{let b=document.createElement('button');b.textContent=number(i)+' '+name;b.onclick=()=>{base=0;move(i*30+15)};$('zones').append(b)})
+ function initRoute(){
+  starts=JSON.parse(host.route);cycle=starts[names.length]
+  centres=names.map((name,i)=>Math.floor((starts[i]+starts[i+1])/2))
+  names.forEach((name,i)=>{
+   const b=document.createElement('button')
+   b.innerHTML=number(i)+' '+name+'<small style="display:block">'+starts[i]+'–'+(starts[i+1]-1)+'층</small>'
+   b.onclick=()=>{base=0;move(centres[i])}
+   $('zones').append(b)
+  })
+  $('loop').textContent='13 → 01 · '+cycle+'층'
+ }
  $('open').onclick=$('info').onclick=open
  $('close').onclick=()=>move(host.height)
  $('reset').onclick=$('exit').onclick=()=>{base=0;move(-1)}
@@ -392,6 +405,7 @@ const engine = new Engine(GODOT_CONFIG);
  let standalone=false
  function frame(now){
   if(host.ready){
+   if(!starts)initRoute()
    if(host.online){panel.hidden=true;host.height=-1;auto=false}
    if(auto){host.height=Math.min(end,host.height+Math.min(100,now-last)*.005);last=now;if(host.height>=end)auto=false}
    if(standalone!==host.standalone){standalone=host.standalone;if(standalone){$('help').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('help').hidden=true,3400)}}
