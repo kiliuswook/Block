@@ -189,6 +189,8 @@ func _new_board(mode: int, wid: String, lv: int) -> void:
 	add_child(board)
 	board.weapons = true
 	board.start_game()
+	board.bombs = true
+	board.haz_manual = true
 	board.grid.clear()
 	board.ore.clear()
 	board.piece_type = ""
@@ -215,6 +217,7 @@ func _run(sec: float) -> void:
 	for i in int(sec / DT):
 		board._plant_step(DT)
 		board._weapon_step(DT)
+		board._bomb_step(DT)  # 불붙은 폭탄(심지 0)이 터진다 — 판 폭탄은 haz_manual 이라 새로 떨어지지 않는다
 		board._age_fx(DT)
 
 
@@ -461,8 +464,8 @@ func _test_new(mode: int, tag: String, r: int) -> void:
 	_check(board.weapon_fire(), tag + ": nade thrown")
 	_check(board.wfx.size() == 1 and int(board.wfx[0][0]) == 5, tag + ": nade fx recorded")
 	_run(1.0)
-	_check(board.weapon_breaks >= 6 and board.weapon_breaks <= 9, tag + ": nade Lv1 breaks up to 3×3 (%d)" % board.weapon_breaks)
-	_check(board.bomb_count == 0, tag + ": nade never sets a bomb off")
+	_check(board.weapon_breaks >= 5 and board.weapon_breaks <= 8, tag + ": nade Lv1 breaks up to 3×3 (bomb goes off instead) (%d)" % board.weapon_breaks)
+	_check(board.bomb_count == 1 and not board.grid.has(Vector2i(6, r - 2)), tag + ": nade sets the bomb off (2026-12-28)")
 	_new_board(mode, "nade", 2)
 	_cat_at(Vector2i(2, r), 1)
 	for y in range(r - 4, r + 1):
@@ -477,8 +480,8 @@ func _test_new(mode: int, tag: String, r: int) -> void:
 	board.grid[bc] = EscapeBoard.BOMB
 	board.bomb_fuse[bc] = 3.0
 	_run(0.9)
-	_check(not board.grid.has(bc) and not board.bomb_fuse.has(bc) and board.bomb_count == 0 and player.alive,
-			tag + ": nade Lv2 breaks the bomb without exploding")
+	_check(not board.grid.has(bc) and not board.bomb_fuse.has(bc) and board.bomb_count == 1 and player.alive,
+			tag + ": nade Lv2 sets the bomb beside it off (2026-12-28)")
 	_test_all_blocks(mode, tag, r)
 	_test_bomb(mode, tag, r)
 
@@ -507,8 +510,13 @@ func _test_all_blocks(mode: int, tag: String, r: int) -> void:
 			for c: Vector2i in board.grid:
 				if str(board.grid[c]) == kind:
 					left += 1
+			if kind == EscapeBoard.BOMB:
+				# 장비에 맞은 폭탄은 부서지지 않고 곧바로 터진다 (2026-12-28 원더) — 맞은 것 + 3×3 에 휘말린 것
+				_check(left < cells.size() and board.bomb_count >= 1 and board.bomb_fuse.size() == left,
+						tag + ": %s sets %s off (%d/%d left, %d boom)" % [wid, kind, left, cells.size(), board.bomb_count])
+				continue
 			_check(left < cells.size() and board.weapon_breaks > 0 and board.bomb_count == 0
-					and board.bomb_fuse.size() == (left if kind == EscapeBoard.BOMB else 0),
+					and board.bomb_fuse.size() == 0,
 					tag + ": %s breaks %s (%d/%d left)" % [wid, kind, left, cells.size()])
 	# 떨어지는 폭탄 · 떨어지는 가시 블록
 	_new_board(mode, "claw", 1)
@@ -516,7 +524,8 @@ func _test_all_blocks(mode: int, tag: String, r: int) -> void:
 	board.bomb_drops.append([4, float((r - 5) * EscapeBoard.CELL), 0.0])
 	board.weapon_fire()
 	_run(0.5)
-	_check(board.bomb_drops.is_empty() and board.weapon_breaks == 1, tag + ": falling bomb breaks")
+	_check(board.bomb_drops.is_empty() and board.bomb_count == 1 and board.weapon_breaks == 0,
+			tag + ": falling bomb hit by gear goes off in the air (2026-12-28)")
 	_new_board(mode, "claw", 1)
 	board.loose.append({"t": "O", "r": 0, "p": Vector2i(4, r - 5), "s": 0, "ft": 0.0, "lt": 0.0, "o": -1, "f0": 0.0, "k": true})
 	_cat_at(Vector2i((board._loose_cells(board.loose[0])[0] as Vector2i).x, r), 1)
@@ -541,8 +550,6 @@ func _test_bomb(mode: int, tag: String, r: int) -> void:
 	board.playing = true
 	_cat_at(Vector2i(4, r), 1)
 	board.grid[Vector2i(5, r)] = "I"  # 십자 안
-	board.grid[Vector2i(4, r - 1)] = EscapeBoard.BOMB  # 십자 안 — 방해 폭탄도 부서진다(터지지 않고)
-	board.bomb_fuse[Vector2i(4, r - 1)] = 30.0
 	board.grid[Vector2i(5, r - 1)] = "I"  # 대각선 — 1단계 십자 밖
 	board.grid[Vector2i(7, r)] = "I"  # 밖
 	_check(board.weapon_fire() and board.plants.size() == 1 and is_equal_approx(board.weapon_cd, 16.0), tag + ": bomb planted, Lv1 cooldown 16 s")
@@ -552,7 +559,7 @@ func _test_bomb(mode: int, tag: String, r: int) -> void:
 	_cat_at(Vector2i(8, r), 1)  # 비킨다
 	_run(0.4)
 	# 5열: 십자 안 (5, r) 은 부서지고 대각선 (5, r-1) 하나만 남는다(무한은 그 칸이 내려앉는다)
-	_check(board.plants.is_empty() and not board.grid.has(Vector2i(4, r - 1))
+	_check(board.plants.is_empty()
 			and _col_cells(5, r) == 1 and board.grid.has(Vector2i(7, r)) and board.bomb_count == 0,
 			tag + ": bomb Lv1 breaks its + only")
 	_check(player.alive and board.playing, tag + ": cat that ran clear survives")
@@ -593,6 +600,70 @@ func _test_bomb(mode: int, tag: String, r: int) -> void:
 	_cat_at(Vector2i(8, r - 3), 1)
 	_run(3.3)
 	_check(board.plants.is_empty(), tag + ": second bomb in the blast goes off with the first")
+	# 째깍 폭탄 범위 안 방해 폭탄은 부서지지 않고 따라 터진다 (2026-12-28 원더)
+	_new_board(mode, "bomb", 1)
+	board.playing = true
+	_cat_at(Vector2i(2, r), 1)
+	board.grid[Vector2i(2, r - 1)] = EscapeBoard.BOMB
+	board.bomb_fuse[Vector2i(2, r - 1)] = 30.0
+	board.weapon_fire()
+	_cat_at(Vector2i(8, r - 3), 1)
+	_run(5.3)
+	_check(board.plants.is_empty() and board.bomb_count == 1 and not board.grid.has(Vector2i(2, r - 1)),
+			tag + ": tick bomb blast sets the hazard bomb off")
+	_test_jam_bomb(mode, tag, r)
+
+
+## 방해 블록에 닿은 폭탄은 남은 심지와 상관없이 곧바로 터진다 (2026-12-28 원더 "그 블록에 폭탄이 맞으면 바로 폭발").
+func _test_jam_bomb(mode: int, tag: String, r: int) -> void:
+	# ① 앉은 폭탄 위에 방해 칸이 쌓인다 (대전·협동 막대가 부르는 jam_settled)
+	_new_board(mode, "", 0)
+	board.playing = true
+	_cat_at(Vector2i(8, r), 1)
+	board.grid[Vector2i(3, r)] = EscapeBoard.BOMB
+	board.bomb_fuse[Vector2i(3, r)] = 30.0
+	board.grid[Vector2i(3, r - 1)] = EscapeBoard.GARBAGE
+	board.jam_settled(Vector2i(3, r - 1))
+	_run(0.1)
+	_check(board.bomb_count == 1 and not board.grid.has(Vector2i(3, r)) and not board.grid.has(Vector2i(3, r - 1)),
+			tag + ": jam on a bomb sets it off at once (jam cell broken too)")
+	# ② 보통 블록이 폭탄 위에 앉아도 그대로 (심지대로)
+	_new_board(mode, "", 0)
+	board.playing = true
+	_cat_at(Vector2i(8, r), 1)
+	board.grid[Vector2i(3, r)] = EscapeBoard.BOMB
+	board.bomb_fuse[Vector2i(3, r)] = 30.0
+	board.grid[Vector2i(3, r - 1)] = "O"
+	_run(0.5)
+	_check(board.bomb_count == 0 and board.grid.has(Vector2i(3, r)), tag + ": normal block on a bomb keeps the fuse")
+	# ③ 떨어지는 폭탄이 방해 블록 위에 앉으면 곧바로
+	_new_board(mode, "", 0)
+	board.playing = true
+	_cat_at(Vector2i(8, r), 1)
+	board.grid[Vector2i(3, r)] = EscapeBoard.GARBAGE
+	board.bomb_drops.append([3, float((r - 6) * EscapeBoard.CELL), 0.0])
+	_run(1.5)
+	_check(board.bomb_drops.is_empty() and board.bomb_count == 1 and not board.grid.has(Vector2i(3, r)),
+			tag + ": bomb landing on a jam block goes off at once")
+	# ④ 째깍 폭탄 칸을 방해 칸이 덮는다
+	_new_board(mode, "bomb", 1)
+	board.playing = true
+	_cat_at(Vector2i(3, r), 1)
+	board.weapon_fire()
+	_cat_at(Vector2i(8, r - 3), 1)
+	board.grid[Vector2i(3, r)] = EscapeBoard.GARBAGE
+	board.jam_settled(Vector2i(3, r))
+	_run(0.1)
+	_check(board.plants.is_empty() and not board.grid.has(Vector2i(3, r)), tag + ": jam on a tick bomb sets it off at once")
+	# ⑤ 떨어지는 방해 칸이 공중의 째깍 폭탄을 스친다
+	_new_board(mode, "bomb", 1)
+	board.playing = true
+	_cat_at(Vector2i(3, r - 3), 1)
+	board.weapon_fire()
+	_cat_at(Vector2i(8, r - 3), 1)
+	board.jam_touch(board._cell_rect(Vector2i(3, r - 3)).grow(-4.0))
+	_run(0.1)
+	_check(board.plants.is_empty(), tag + ": falling jam brushing a tick bomb sets it off")
 
 
 func _test_keys() -> void:

@@ -395,6 +395,27 @@ func _test_board_garbage() -> void:
 	_check("board: weapon broke the cell over the cat (alive %s)" % str(board.playing), board.playing
 			and not board.grid.has(Vector2i(col, 19)))
 	clean.call()
+	# ③-1 폭탄 위에 막대 칸이 떨어지면 남은 심지와 상관없이 곧바로 터진다 (2026-12-28 원더)
+	full_bar.call()
+	for x in board.COLS:
+		if x != 7:
+			board.bar.holes[x] = true
+	board.grid[Vector2i(7, 19)] = EscapeBoard.BOMB
+	board.bomb_fuse[Vector2i(7, 19)] = 30.0  # 막대 경고·낙하보다 길게 — 심지로 터지면 안 된다
+	var booms0: int = board.bomb_count
+	var tb := 0.0
+	var land_t := -1.0
+	while board.playing and tb < 8.0 and board.bomb_count == booms0:
+		board._bar_step(1.0 / 60.0)
+		if land_t < 0.0 and str(board.grid.get(Vector2i(7, 18), "")) == "G":
+			land_t = tb
+		board._bomb_step(1.0 / 60.0)
+		tb += 1.0 / 60.0
+	_check("board: bar cell landing on a bomb sets it off at once (%.2fs after landing)" % (tb - land_t), board.playing
+			and board.bomb_count == booms0 + 1 and land_t >= 0.0 and tb - land_t < 0.1 and not board.grid.has(Vector2i(7, 19))
+			and not board.grid.has(Vector2i(7, 18)))
+	board.bar = {}
+	clean.call()
 	# ③-2 물리 (2026-12-09 원더): 떨어지는 블록 위에 멈춘 칸은 블록과 같이 내려가고, 바닥에 닿아야 방해 블록이 된다
 	full_bar.call()
 	var op := Vector2i(6, 4)
@@ -477,6 +498,21 @@ func _test_board_garbage() -> void:
 	ai._bomb_t = 99.0
 	ai._bomb_step(EscapeBoard.BOMB_FUSE + 0.01)
 	_check("ai: bomb blew 3x3 (mirror updated)", not f.grid.has(bomb_at) and not ai._grid.has(bomb_at + Vector2i(0, 1)))
+	# AI 판도 방해 블록 위 폭탄은 곧바로 (2026-12-28)
+	ai._grid[bomb_at + Vector2i(0, 1)] = Feed.GARBAGE_T
+	ai._grid[bomb_at] = Feed.BOMB_T
+	ai._bomb_fuse[bomb_at] = EscapeBoard.BOMB_FUSE
+	ai._grid.erase(bomb_at + Vector2i(0, -1))
+	ai._bar = {"y": float(bomb_at.y - 4), "s": 1, "t": 0.0, "v": 0.0, "holes": {}}
+	for x in EscapeBoard.COLS:
+		if x != bomb_at.x:
+			ai._bar.holes[x] = true
+	ai._cx = float((bomb_at.x + 5) % EscapeBoard.COLS) + 0.5
+	for i in 120:
+		if ai._bar.is_empty():
+			break
+		ai._bar_step(1.0 / 60.0)
+	_check("ai: bar cell on a bomb lights it (fuse 0)", float(ai._bomb_fuse.get(bomb_at, 9.0)) <= 0.0)
 	board.queue_free()
 	await get_tree().process_frame
 

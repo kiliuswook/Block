@@ -291,7 +291,8 @@ func _scan() -> void:
 		for e: Array in board.bomb_drops:
 			var x := int(e[0])
 			var top := _top_row(x)
-			_bombs.append([Vector2i(x, top - 1), EscapeBoard.BOMB_FUSE + float(e[2]) + 0.6])
+			var on_jam := str(board.grid.get(Vector2i(x, top), "")) == EscapeBoard.GARBAGE  # 방해 블록 위면 앉자마자 터진다
+			_bombs.append([Vector2i(x, top - 1), (0.0 if on_jam else EscapeBoard.BOMB_FUSE) + float(e[2]) + 0.6])
 		for c: Vector2i in board.bomb_fuse:
 			_bombs.append([c, float(board.bomb_fuse[c])])
 	var hz: Node = board.haz

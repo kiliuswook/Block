@@ -2418,7 +2418,7 @@ func _bomb_step(delta: float) -> void:
 		var left := before - delta
 		bomb_fuse[c] = left
 		if ceili(left) < ceili(before) and left > 0.0:
-			Sfx.play("fuse", 1.0 + 0.12 * float(3 - ceili(left)))  # 째깍 — 남은 초가 줄 때마다 높아진다
+			Sfx.play("fuse", maxf(1.0 + 0.12 * float(3 - ceili(left)), 0.5))  # 째깍 — 남은 초가 줄 때마다 높아진다
 		if left <= 0.0:
 			due.append(c)
 	for c: Vector2i in due:
@@ -2500,7 +2500,40 @@ func _bomb_land(c: Vector2i) -> void:
 	Sfx.play("land")
 	if player and rect_hits_solid(player.rect()):
 		_shove_player_out_of_grid()  # 냥이 자리에 앉으면 냥이를 위로 밀어 올린다 (깔리지 않는다)
+	if str(grid.get(c + Vector2i(0, 1), "")) == GARBAGE:
+		bomb_fuse[c] = 0.0  # 방해 블록 위에 앉았다 — 심지 없이 곧바로 터진다 (2026-12-28 원더)
 	_bomb_rec()
+
+
+## 폭탄을 남은 심지와 상관없이 곧바로 터뜨린다 — 다음 걸음(_bomb_step)에서 터진다. 방해 블록에 닿거나(jam_settled)
+## 장비 스킬에 맞을 때(_weapon_land) 쓴다 (2026-12-28 원더, docs/systems/endless_bomb.md 1.1절).
+func bomb_ignite(c: Vector2i) -> void:
+	if str(grid.get(c, "")) != BOMB:
+		return
+	bomb_fuse[c] = 0.0
+	_bomb_rec()
+
+
+## 째깍 폭탄(장비)을 곧바로(또는 at 초 뒤) 터뜨린다 — 다음 걸음(_plant_step)에서 터진다.
+func plant_ignite(e: Array, at := 0.0) -> void:
+	e[1] = minf(float(e[1]), at)
+
+
+## 방해 블록(대전·협동·싱글의 뿌요뿌요식 막대)이 c 칸에 쌓였다 — 바로 아래 앉은 폭탄과 그 칸·아래 칸의 째깍 폭탄이
+## 곧바로 터진다 (2026-12-28 원더 "방해 블록에 폭탄이 맞으면 바로 폭발"). 터지면 3×3 안의 이 방해 칸도 부서진다.
+func jam_settled(c: Vector2i) -> void:
+	var below := c + Vector2i(0, 1)
+	bomb_ignite(below)
+	for e: Array in plants:
+		if e[0] == c or e[0] == below:
+			plant_ignite(e)
+
+
+## 떨어지는 방해 칸 r 이 지나가며 닿은 째깍 폭탄도 곧바로 터진다 (공중에 놓인 폭탄).
+func jam_touch(r: Rect2) -> void:
+	for e: Array in plants:
+		if _cell_rect(e[0]).grow(-2.0).intersects(r):
+			plant_ignite(e)
 
 
 ## 터진다: 3×3 안의 블록을 부수고(암반은 그대로, 다른 폭탄은 따라 터진다) 냥이가 휘말리면 튕긴다.
@@ -2524,6 +2557,9 @@ func _bomb_explode(c: Vector2i) -> void:
 			grid.erase(q)
 			cracked.erase(q)
 			ore.erase(q)
+	for e: Array in plants:  # 휘말린 째깍 폭탄도 따라 터진다 (2026-12-28)
+		if absi(e[0].x - c.x) <= 1 and absi(e[0].y - c.y) <= 1:
+			plant_ignite(e, Weapons.PLANT_CHAIN)
 	booms.append([center, 0.0])
 	rings.append([center, 0.0, CELL * 2.2, Color(1.0, 0.55, 0.15)])
 	_spawn_dust(center, 10, 1.2)
@@ -5340,12 +5376,15 @@ static func nade_pos(start: Vector2, f: float, t: float) -> Vector2:
 	return start + Vector2(f * Weapons.NADE_VX * t, -Weapons.NADE_VY * t + 0.5 * Weapons.NADE_G * t * t)
 
 
-## 수류탄 폭발 — size×size (round 1 = 네 모서리 빼고, 2 = 마름모). 안의 블록을 모두 부순다 —
-## 폭탄·가시·방해 블록도(폭탄은 터지지 않고 부서진다, 2026-12-13 원더).
+## 수류탄 폭발 — size×size (round 1 = 네 모서리 빼고, 2 = 마름모). 안의 블록을 모두 부순다 — 가시·방해 블록도.
+## 범위 안 폭탄·째깍 폭탄은 부서지지 않고 곧바로 터진다 (2026-12-28 원더, 예전엔 폭탄이 터지지 않고 부서졌다).
 func _nade_boom(c: Vector2i, lv: int) -> void:
 	var n := Weapons.stat("nade", "size", lv)
 	var rnd := Weapons.stat("nade", "round", lv)
-	_area_break(c, Weapons.area("nade", lv))
+	var area := _area_break(c, Weapons.area("nade", lv))
+	for e: Array in plants:
+		if area.has(e[0]):
+			plant_ignite(e)
 	var center := _cell_rect(c).get_center()
 	booms.append([center, 0.0])
 	if n >= 5 and rnd != 2:
@@ -5456,7 +5495,9 @@ func _weapon_land(target: Variant) -> void:
 		var c: Vector2i = target
 		if not grid.has(c) or anchor.has(c):
 			return  # 수류탄 폭발도 여기로 온다 — 암반만 남는다
-		var was_bomb := str(grid[c]) == BOMB
+		if str(grid[c]) == BOMB:
+			bomb_ignite(c)  # 장비에 맞은 폭탄은 부서지지 않고 그 자리에서 곧바로 터진다 (2026-12-28 원더)
+			return
 		_break_fx_at(c, _cell_color(grid[c]))
 		break_fx.append([c, 0.0])
 		if ore.has(c):
@@ -5464,8 +5505,6 @@ func _weapon_land(target: Variant) -> void:
 		grid.erase(c)
 		cracked.erase(c)
 		ore.erase(c)
-		if was_bomb:
-			_weapon_defuse(c)
 		_add_score(BREAK_SCORE)
 		weapon_breaks += 1
 		_wpn_dirty = true
@@ -5475,12 +5514,14 @@ func _weapon_land(target: Variant) -> void:
 		var c := Vector2i(int(e[0]), int(round(float(e[1]) / CELL)))
 		for i in bomb_drops.size():
 			if is_same(bomb_drops[i], e):
+				# 떨어지던 폭탄은 맞은 자리에서 곧바로 터진다 (2026-12-28 원더) — 그 칸에 앉혀 심지 0 으로 둔다.
 				bomb_drops.remove_at(i)
-				_break_fx_at(c, GARBAGE_COLOR)
-				_weapon_defuse(c)
-				_add_score(BREAK_SCORE)
-				weapon_breaks += 1
-				Sfx.play("break", 1.1)
+				while c.y > -1000 and grid.has(c):
+					c.y -= 1  # 그 칸이 막 막혔으면 바로 위 빈 칸에서
+				grid[c] = BOMB
+				cracked.erase(c)
+				ore.erase(c)
+				bomb_ignite(c)
 				return
 		if str(grid.get(c, "")) == BOMB:
 			_weapon_land(c)  # 발사체가 날아가는 사이 앉았다
@@ -5508,15 +5549,6 @@ func _weapon_land(target: Variant) -> void:
 				weapon_breaks += 1
 				Sfx.play("break", 1.0 + randf() * 0.2)
 				break
-
-
-## 장비에 맞은 폭탄은 터지지 않고 부서진다 — 심지를 지우고 픽 꺼지는 연기만.
-func _weapon_defuse(c: Vector2i) -> void:
-	bomb_fuse.erase(c)
-	_spawn_dust(_cell_rect(c).get_center(), 8, 0.9)
-	rings.append([_cell_rect(c).get_center(), 0.0, CELL * 1.1, Color(0.85, 0.88, 0.95)])
-	Sfx.play("puff", 1.3)
-	_bomb_rec()
 
 
 ## 스프링 발판 그림: 발판이 확 펴졌다가(0.12초) 눌린 채 남고, 끝에 옅어진다. 위로 짧은 속도선 셋.

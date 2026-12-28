@@ -168,6 +168,33 @@ func _hard_jam(b: Node) -> void:
 	b.grid[c + Vector2i.UP] = EscapeBoard.BOMB
 	b._bomb_explode(c + Vector2i.UP)
 	_check(not b.grid.has(c), "폭탄으로는 방해 블록이 부서진다")
+	# 방해 막대 칸이 폭탄 위에 떨어지면 남은 심지와 상관없이 곧바로 터진다 (2026-12-28 원더)
+	var bc := Vector2i(c.x, c.y)
+	for q: Vector2i in b.grid.keys():
+		if q.x == bc.x and q.y < bc.y:
+			b.grid.erase(q)
+	b.grid[bc] = EscapeBoard.BOMB
+	b.bomb_fuse[bc] = 30.0
+	var holes := {}
+	for x in EscapeBoard.COLS:
+		if x != bc.x:
+			holes[x] = true
+	b.bar = {"y": float(bc.y - 6), "s": 1, "t": 0.0, "v": 0.0, "gaps": holes.duplicate(), "holes": holes}
+	var was_playing: bool = b.playing
+	b.is_paused = true  # 판 걸음을 멈추고 막대·폭탄만 손으로 돌린다
+	b.playing = true
+	var booms0: int = b.bomb_count
+	var tt := 0.0
+	while tt < 3.0 and b.bomb_count == booms0:
+		b._jam_fall(1.0 / 60.0)
+		b._ride_step(1.0 / 60.0)
+		b._bomb_step(1.0 / 60.0)
+		tt += 1.0 / 60.0
+	_check(b.bomb_count == booms0 + 1 and not b.grid.has(bc) and tt < 2.0,
+			"방해 막대가 폭탄 위에 떨어지면 곧바로 터진다 (%.2f초)" % tt)
+	b.bar = {}
+	b.playing = was_playing
+	b.is_paused = false
 
 
 ## 갈고리 줄은 끌려가는 냥이에서 나간다 — AI 가 쓴 갈고리가 내 냥이에서 나가던 것 (2026-12-15 원더 제보).

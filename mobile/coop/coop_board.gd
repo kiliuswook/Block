@@ -801,6 +801,7 @@ func _jam_fall(delta: float) -> void:
 	for x in jam_cells():
 		var y := float(stop[x]) if stop.has(x) else float(bar.y)
 		var r := Rect2(x * CELL, y * CELL, CELL, CELL)
+		jam_touch(r)  # 지나가며 닿은 째깍 폭탄은 곧바로 터진다 (2026-12-28)
 		for c: Player in _jam_victims(r):
 			if not hit.has(c):
 				hit.append(c)
@@ -814,6 +815,7 @@ func _jam_fall(delta: float) -> void:
 				ride.append({"x": c.x, "y": float(c.y), "v": 0.0})  # 떨어지는 블록·방해 칸 위 — 같이 내려간다
 			else:
 				grid[c] = GARBAGE
+				jam_settled(c)  # 아래가 폭탄이면 곧바로 터진다 (2026-12-28 원더)
 		_impact(landed, JAM_COLOR, 0.7)
 		Sfx.play("land", 0.9)
 		_jam_unstick()
@@ -926,6 +928,7 @@ func _ride_step(delta: float) -> void:
 			var r: Dictionary = ride[to_grid[k]]
 			var c := Vector2i(int(r.x), int(round(float(r.y))))
 			grid[c] = GARBAGE
+			jam_settled(c)
 			cells.append(c)
 			ride.remove_at(to_grid[k])
 		_impact(cells, JAM_COLOR, 0.4)
@@ -933,6 +936,7 @@ func _ride_step(delta: float) -> void:
 	if moved:
 		var hit: Array = []
 		for r: Dictionary in ride:
+			jam_touch(_ride_rect(r))
 			for c: Player in _jam_victims(_ride_rect(r)):
 				if not hit.has(c):
 					hit.append(c)

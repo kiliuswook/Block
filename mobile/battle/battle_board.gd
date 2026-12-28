@@ -227,6 +227,11 @@ func _bar_fall(delta: float) -> void:
 		if ny >= float(land) - 0.001:
 			landed.append(Vector2i(x, land))
 	bar.y = ny
+	var stop := {}
+	for c: Vector2i in landed:
+		stop[c.x] = c.y
+	for x in bar_cells():  # 지나가며 닿은 째깍 폭탄은 곧바로 터진다 (2026-12-28)
+		jam_touch(Rect2(x * CELL, (float(stop[x]) if stop.has(x) else ny) * CELL, CELL, CELL))
 	# 아직 떨어지는 칸이 냥이에 닿았나 (쌓일 칸은 그 자리에서 본다)
 	if _bar_hits_cat(landed):
 		_bar_crush()
@@ -239,6 +244,7 @@ func _bar_fall(delta: float) -> void:
 				ride.append({"x": c.x, "y": float(c.y), "v": 0.0})  # 떨어지는 블록·방해 칸 위 — 같이 내려간다
 			else:
 				grid[c] = GARBAGE
+				jam_settled(c)  # 아래가 폭탄이면 곧바로 터진다 (2026-12-28 원더)
 		_impact(landed, BAR_COLOR, 0.7)
 		Sfx.play("land", 0.9)
 		if player != null and player.alive and rect_hits_solid(player.rect().grow(-CRUSH_MARGIN)):
@@ -310,6 +316,7 @@ func _ride_step(delta: float) -> void:
 			var r: Dictionary = ride[to_grid[k]]
 			var c := Vector2i(int(r.x), int(round(float(r.y))))
 			grid[c] = GARBAGE
+			jam_settled(c)
 			cells.append(c)
 			ride.remove_at(to_grid[k])
 		_impact(cells, BAR_COLOR, 0.4)
@@ -317,6 +324,8 @@ func _ride_step(delta: float) -> void:
 			_free_player_from_grid()
 		_send_grid()
 	if moved:
+		for r: Dictionary in ride:
+			jam_touch(Rect2(float(r.x) * CELL, float(r.y) * CELL, CELL, CELL))
 		if _ride_hits_cat():
 			_die_why = "bar"
 			_kill_player()

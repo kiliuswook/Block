@@ -534,6 +534,8 @@ func _bar_step(delta: float) -> void:
 			for c: Vector2i in landed:
 				_grid[c] = Feed.GARBAGE_T
 				_bar.holes[c.x] = true
+				if _bomb_fuse.has(c + Vector2i(0, 1)):
+					_bomb_fuse[c + Vector2i(0, 1)] = 0.0  # 방해 블록이 폭탄에 닿았다 — 곧바로 터진다 (사람 판과 같다, 2026-12-28)
 			if not landed.is_empty():
 				_send_grid()
 			if (_bar.holes as Dictionary).size() >= COLS:
@@ -715,7 +717,8 @@ func _bomb_drop() -> void:
 		if float(y) + 1.0 > _cy - HALF and float(y) < _cy + HALF and absf(x + 0.5 - _cx) < 0.9:
 			continue  # 냥이가 선 자리 — 다른 열
 		_grid[Vector2i(x, y)] = Feed.BOMB_T
-		_bomb_fuse[Vector2i(x, y)] = EscapeBoard.BOMB_FUSE
+		var on_jam := int(_grid.get(Vector2i(x, y + 1), -1)) == Feed.GARBAGE_T
+		_bomb_fuse[Vector2i(x, y)] = 0.0 if on_jam else EscapeBoard.BOMB_FUSE  # 방해 블록 위면 곧바로 터진다
 		_send_grid()
 		return
 
