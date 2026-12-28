@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=f8bafff72b1a11d0","experimentalVK":false,"fileSizes":{"index.pck":44058120,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=4111924634d5117e","experimentalVK":false,"fileSizes":{"index.pck":44061616,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -283,6 +283,115 @@ const engine = new Engine(GODOT_CONFIG);
  if(!active())notice(txt('전체화면 →','Full screen →'),3500);
 })();
 </script>
+<!-- floor-lab:start -->
+<style>
+#floor-lab{font:14px/1.4 system-ui,sans-serif;color:#172848;position:fixed;inset:0;pointer-events:none;z-index:12;touch-action:manipulation;word-break:keep-all}
+#floor-lab [hidden]{display:none!important}
+#floor-lab *{box-sizing:border-box}
+#floor-lab button,#floor-lab input{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+#floor-lab button{border:1px solid #cfdaed;background:white;border-radius:11px;font-weight:650;min-height:40px;padding:5px 9px}
+#floor-lab button:active{background:#dde9ff}
+#floor-lab #fl-open{position:absolute;right:env(safe-area-inset-right,0px);top:calc(42% + 53px);width:clamp(34px,8.3vw,42px);min-height:46px;padding:4px 0;border-radius:12px 0 0 12px;background:#152848e8;color:white;font-size:12px;pointer-events:auto}
+#fl-panel{position:absolute;pointer-events:auto;bottom:max(8px,env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(94vw,430px);max-height:88%;overflow:auto;overscroll-behavior:contain;background:#f2f6ff;border-radius:20px;padding:14px;box-shadow:0 4px 30px #07112861;touch-action:pan-y}
+#fl-panel header,#fl-panel form,#fl-panel footer,#fl-bar{display:flex;gap:6px;align-items:center;margin:0}
+#fl-panel header{justify-content:space-between;font-size:16px}
+#fl-panel p{margin:6px 0 10px;font-size:12px;color:#475a79}
+#fl-panel input[type=text]{width:0;flex:1;background:white;border:1px solid #b7c9e1;border-radius:10px;font-size:16px;padding:9px;text-align:center}
+#fl-panel input[type=range]{width:100%;margin:8px 0;accent-color:#485cc2;height:26px;touch-action:none}
+#fl-zones{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:0 0 10px}
+#fl-zones button{font-size:12px;padding:5px 0}
+#fl-zones button:last-child{grid-column:span 3}
+#fl-panel footer button{flex:1;font-size:13px;padding:5px}
+#floor-lab .accent,#fl-zones button[aria-pressed=true]{background:#233665;color:white}
+#fl-pad{position:absolute;inset:0;pointer-events:auto;touch-action:none}
+#fl-bar{pointer-events:auto;position:absolute;left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top,0px));width:max-content;max-width:97vw;background:#101f40ec;color:white;border-radius:15px;padding:4px;box-shadow:0 2px 9px #07112822}
+#fl-bar.live{top:10%}
+#fl-bar button{min-height:33px;padding:3px 7px;font-size:12px;color:white;background:#ffffff15;border-color:#ffffff42}
+#fl-bar #fl-info{min-width:99px;border:0;background:transparent}
+#fl-help{position:absolute;bottom:8%;left:50%;transform:translateX(-50%);border-radius:16px;text-align:center;padding:7px 12px;background:#14274cce;color:white;width:max-content;max-width:95%;font-size:12px}
+</style>
+<div id="floor-lab" hidden>
+ <div id="fl-pad" hidden></div>
+ <button id="fl-open" aria-label="배경 층 이동">층<br>이동</button>
+ <div id="fl-help" hidden>양쪽 벽을 터치해 보세요 · 잎과 구름은 위치에 따라 반응해요</div>
+ <div id="fl-bar" hidden>
+ <button data-side="0">왼쪽</button><button id="fl-info"></button><button data-side="1">오른쪽</button><button id="fl-play">▶</button><button id="fl-exit" aria-label="테스트 종료">✕</button>
+ </div>
+ <div id="fl-panel" hidden role="dialog" aria-label="배경 층 이동">
+ <header><strong>배경 층 이동</strong><button id="fl-close" aria-label="접기">접기</button></header>
+ <p>배경만 이동합니다. 실제 층수와 기록은 그대로예요.<br>테마는 대표 층으로 이동하며, 30층마다 배경이 바뀝니다.</p>
+ <form><button type="button" data-step="-1">−1</button><input type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{1,6}" required value="0" aria-label="테스트 층수"><button type="button" data-step="1">+1</button><button class="accent">이동</button></form>
+ <input id="fl-range" aria-label="배경 높이" type="range" min="0" max="405" step="1" value="0">
+ <div id="fl-zones"></div>
+ <footer><button id="fl-auto" class="accent">자동 상승</button><button id="fl-loop">13 → 01</button><button id="fl-reset">테스트 종료</button></footer>
+ </div>
+</div>
+<script>
+(()=>{
+ if(!location.pathname.includes('/ui-ux/'))return;
+ const host=window.CattrisFloors={height:-1,side:0,y:-1,serial:0,standalone:false,ready:false}
+ const $=s=>document.querySelector('#fl-'+s),root=document.getElementById('floor-lab'),panel=$('panel'),input=panel.querySelector('input'),slider=$('range'),names=['용암 지대','깊은 동굴','크리스털 동굴','지하 유적','지하 숲','지상 입구','구름 협곡','열린 하늘','살구빛 노을','달빛 하늘','지구 궤도','나선 은하','차원의 공허']
+ let auto=false,end=0,last=0,prev='',base=0,timer
+ const number=i=>String(i+1).padStart(2,'0')
+ const active=()=>host.height>=0
+ for(const e of ['pointerdown','pointerup','pointermove','touchstart','touchmove','touchend','touchcancel','mousedown','mouseup','keydown','keyup','click'])root.addEventListener(e,ev=>ev.stopPropagation())
+ function sync(){
+  const n=Math.max(0,Math.floor(host.height)),i=Math.floor(n/30)%13
+  const key=[n,auto,host.standalone,panel.hidden,active()].join()
+  if(key===prev)return
+  prev=key;root.hidden=!host.ready;root.style.zIndex=panel.hidden?9:12
+  $('pad').hidden=!host.standalone||!active()
+  $('bar').hidden=!active()||!panel.hidden
+  $('open').hidden=!panel.hidden
+  $('bar').classList.toggle('live',!host.standalone)
+  if(!panel.hidden||!host.standalone||!active())$('help').hidden=true
+  const near=Math.round(n/30),blend=near>0&&Math.abs(n-near*30)<5
+  $('info').textContent=n+'층 · '+(blend?number((near-1)%13)+' → '+number(near%13):names[i])
+  $('play').textContent=auto?'Ⅱ':'▶'
+  $('play').setAttribute('aria-label',auto?'상승 정지':'자동 상승')
+  if(document.activeElement!==input)input.value=n
+  if(n<base||n>base+405)base=390*Math.floor(n/390)
+  slider.min=base;slider.max=Math.min(999999,base+405);slider.value=n
+  Array.from($('zones').children).forEach((btn,j)=>btn.setAttribute('aria-pressed',String(j===i&&active())))
+ }
+ function move(n,close=true){
+  auto=false;host.height=Math.max(-1,Math.min(999999,n))
+  if(close){panel.hidden=true;input.blur();document.getElementById('canvas').focus({preventScroll:true})}
+  sync()
+ }
+ function open(){auto=false;panel.hidden=false;sync()}
+ function run(loop=false){
+  if(loop){base=0;move(375);end=405}
+  else{if(!active()||host.height>=999999)move(0);else move(host.height);end=Math.min(999999,(Math.floor((host.height-15)/390)+1)*390+15);if(end<30)end=405}
+  last=performance.now();auto=true;sync()
+ }
+ names.forEach((name,i)=>{let b=document.createElement('button');b.textContent=number(i)+' '+name;b.onclick=()=>{base=0;move(i*30+15)};$('zones').append(b)})
+ $('open').onclick=$('info').onclick=open
+ $('close').onclick=()=>move(host.height)
+ $('reset').onclick=$('exit').onclick=()=>{base=0;move(-1)}
+ $('panel').querySelector('form').onsubmit=e=>{e.preventDefault();move(Number(input.value))}
+ input.onfocus=()=>input.select()
+ slider.oninput=()=>move(+slider.value,false)
+ root.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>move(Math.max(0,(Number(input.value)||0)+Number(b.dataset.step)),false))
+ $('auto').onclick=()=>run()
+ $('loop').onclick=()=>run(true)
+ $('play').onclick=()=>{if(auto)move(Math.floor(host.height));else run()}
+ function touch(side,y=-1){host.side=side;host.y=y;host.serial++}
+ root.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>touch(+b.dataset.side))
+ $('pad').onpointerdown=e=>{const r=document.getElementById('canvas').getBoundingClientRect();touch(+(e.clientX>r.left+r.width/2),Math.max(.02,Math.min(.98,(e.clientY-r.top)/r.height)))}
+ let standalone=false
+ function frame(now){
+  if(host.ready){
+   if(auto){host.height=Math.min(end,host.height+Math.min(100,now-last)*.005);last=now;if(host.height>=end)auto=false}
+   if(standalone!==host.standalone){standalone=host.standalone;if(standalone){$('help').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('help').hidden=true,3400)}}
+   sync()
+  }
+  requestAnimationFrame(frame)
+ }
+ requestAnimationFrame(frame)
+})()
+</script>
+<!-- floor-lab:end -->
 </body>
 </html>
 
