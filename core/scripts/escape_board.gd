@@ -853,6 +853,7 @@ func _fx_reset() -> void:
 ## 연출 타이머 한 곳. 임팩트 프레임·셔터 연출 중에도 계속 돌아간다.
 func _age_fx(delta: float) -> void:
 	_aging = true
+	_plant_fx_sync()
 	for fx in break_fx:
 		fx[1] += delta
 	break_fx = break_fx.filter(func(fx: Array) -> bool: return fx[1] < BREAK_FX_TIME)
@@ -1251,7 +1252,46 @@ func _rect_hits_bounds(r: Rect2) -> bool:
 ## What the player collides with: locked grid, walls, and the falling piece.
 ## The falling piece is a solid body — the player can never pass through it.
 func rect_blocked_for_player(r: Rect2) -> bool:
-	return rect_hits_solid(r) or piece_hits_rect(r)
+	return rect_hits_solid(r) or piece_hits_rect(r) or bomb_blocks_rect(r)
+
+
+## 폭탄 몸 (2026-12-28 원더 "폭탄 블록에도 충돌 처리가 되게 해서 캐릭터가 뚫고 지나가지 않게") — 격자에 앉은 폭탄("B")은
+## 원래 블록처럼 막고, 떨어지는 폭탄과 째깍 폭탄(장비, 격자 칸이 아니다)도 냥이를 막는다(옆으로 못 지나가고 위에 선다).
+## 지금 어느 냥이든 몸이 걸쳐 있는 폭탄은 빼고 본다 — 놓은 칸에 서 있는 냥이·머리 위로 내려온 폭탄에 끼지 않고,
+## 몸이 그 칸을 벗어난 뒤부터 막는다. docs/systems/endless_bomb.md 1.2절.
+func bomb_blocks_rect(r: Rect2) -> bool:
+	if bomb_drops.is_empty() and plants.is_empty() and wfx.is_empty():
+		return false
+	for q: Rect2 in bomb_bodies():
+		if q.intersects(r) and not _body_in_cat(q):
+			return true
+	return false
+
+
+## 냥이를 막는 폭탄 몸들 — 떨어지는 폭탄(예고 끝난 것) + 째깍 폭탄 칸. 째깍 폭탄은 판을 굴리는 쪽은 plants, 동료 화면·리플레이는
+## 받은 그림(wfx 8번, 아직 안 터진 것)으로 안다.
+func bomb_bodies() -> Array:
+	var out: Array = []
+	for e: Array in bomb_drops:
+		if float(e[2]) <= 0.0:
+			out.append(Rect2(float(e[0]) * CELL, float(e[1]), CELL, CELL))
+	var cells := {}
+	for e: Array in plants:
+		cells[e[0]] = true
+	for e: Array in wfx:
+		if int(e[0]) == 8 and float(e[3]) < wfx_life(e):
+			var at: Vector2 = e[1]
+			cells[Vector2i(int(floor(at.x / CELL)), int(floor(at.y / CELL)))] = true
+	for c: Vector2i in cells:
+		out.append(_cell_rect(c))
+	return out
+
+
+func _body_in_cat(q: Rect2) -> bool:
+	for c: Player in _board_cats():
+		if c != null and c.alive and c.rect().intersects(q.grow(-1.0)):
+			return true
+	return false
 
 
 func piece_hits_rect(r: Rect2) -> bool:
@@ -2472,6 +2512,16 @@ func _bomb_fall(e: Array, delta: float, look: bool) -> Vector2i:
 	var none := Vector2i(0, -1000000)
 	var x := int(e[0])
 	var y := float(e[1]) + BOMB_FALL * delta
+	# 냥이 머리 위로 내려오면 그 위에 얹혀 기다린다 — 냥이를 뚫고 지나가지 않는다 (2026-12-28 원더). 이미 몸이 걸친 냥이는 뺀다.
+	var col := Rect2(float(x) * CELL, float(e[1]), CELL, CELL)
+	for p: Player in _board_cats():
+		if p == null or not p.alive:
+			continue
+		var pr := p.rect()
+		if pr.intersects(col.grow(-1.0)) or pr.end.x <= col.position.x or pr.position.x >= col.end.x:
+			continue
+		if pr.position.y >= col.end.y - 0.5 and y + CELL > pr.position.y:
+			y = maxf(pr.position.y - CELL, float(e[1]))
 	var cy := int(floor(y / CELL))
 	while grid.has(Vector2i(x, cy)):
 		cy -= 1  # 쌓인 칸 속으로 들어가지 않는다 (위에서 막 생긴 칸)
@@ -5098,6 +5148,8 @@ func _weapon_movers() -> Array:
 	for e: Array in bomb_drops:
 		if float(e[2]) <= 0.0:
 			out.append([Rect2(float(e[0]) * CELL, float(e[1]), CELL, CELL), {"bomb": e}])
+	for e: Array in plants:  # 째깍 폭탄도 맞는다 — 빔·산탄·펀치·드릴에 맞으면 곧바로 터진다 (2026-12-28 원더 "광선 발사체에 맞으면")
+		out.append([_cell_rect(e[0]), {"plant": e}])
 	return out
 
 
@@ -5408,6 +5460,8 @@ func _area_break(c: Vector2i, offs: Array[Vector2i]) -> Dictionary:
 		if grid.has(q):
 			_weapon_land(q)
 	for m: Array in _weapon_movers():
+		if (m[1] as Dictionary).has("plant"):
+			continue  # 째깍 폭탄은 폭발마다 따로 정한다 (수류탄 = 곧바로, 째깍 폭탄 연쇄 = PLANT_CHAIN)
 		if area.has(Vector2i(((m[0] as Rect2).get_center() / CELL).floor())):
 			_weapon_land(m[1])
 	for e: Dictionary in loose.duplicate():
@@ -5525,6 +5579,10 @@ func _weapon_land(target: Variant) -> void:
 				return
 		if str(grid.get(c, "")) == BOMB:
 			_weapon_land(c)  # 발사체가 날아가는 사이 앉았다
+	elif target is Dictionary and (target as Dictionary).has("plant"):
+		var pe: Array = target["plant"]
+		if plants.has(pe):
+			plant_ignite(pe)  # 장비 발사체에 맞은 째깍 폭탄은 곧바로 터진다 (놓은 냥이도 범위 안이면 쓰러진다)
 	elif target is Dictionary and (target as Dictionary).has("lp"):
 		# 떨어지는 블록은 맞은 한 칸만 부서진다 (2026-12-15 원더) — 남은 칸은 그대로 떨어진다
 		var k := int(target.i)
@@ -5642,6 +5700,25 @@ func _draw_weapon_fx() -> void:
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			else:
 				draw_circle(head, s1 * 0.4, Color(1.0, 0.6, 0.75, fade))
+
+
+## 째깍 폭탄 그림(wfx 8번)을 실제로 터진 때 걷는다 — 판을 굴리는 쪽은 _plant_boom 이 걷지만, 동료 화면·리플레이는 심지보다
+## 일찍 터진 것(빔·방해 막대·연쇄, 2026-12-28)을 그 자리 폭발 그림(booms)이 생긴 것으로 안다. 안 걷으면 터진 폭탄이 남아 냥이를 막는다.
+func _plant_fx_sync() -> void:
+	if booms.is_empty():
+		return
+	for e: Array in wfx:
+		if int(e[0]) != 8 or float(e[3]) >= wfx_life(e):
+			continue
+		for b: Array in booms:
+			if (b[0] as Vector2).distance_to(e[1]) < 1.0 and float(b[1]) <= float(e[3]):
+				var live := false
+				for p: Array in plants:
+					if _cell_rect(p[0]).get_center().distance_to(e[1]) < 1.0:
+						live = true  # 판을 굴리는 쪽: 같은 칸의 다른 폭탄(방해 폭탄 폭발 등)이면 그대로
+				if not live:
+					e[3] = wfx_life(e)
+				break
 
 
 ## 째깍 폭탄: 범위 칸이 붉게 깜빡이고(마지막 1초는 빠르고 진하게), 폭탄이 째깍마다 부풀며 남은 초를 머리에 띄운다.

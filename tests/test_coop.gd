@@ -173,6 +173,8 @@ func _hard_jam(b: Node) -> void:
 	for q: Vector2i in b.grid.keys():
 		if q.x == bc.x and q.y < bc.y:
 			b.grid.erase(q)
+	b.loose.clear()  # 그 열을 지나던 블록에 막대가 먼저 걸리면 시험이 흔들린다
+	b.ride.clear()
 	b.grid[bc] = EscapeBoard.BOMB
 	b.bomb_fuse[bc] = 30.0
 	var holes := {}

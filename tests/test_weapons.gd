@@ -664,6 +664,62 @@ func _test_jam_bomb(mode: int, tag: String, r: int) -> void:
 	board.jam_touch(board._cell_rect(Vector2i(3, r - 3)).grow(-4.0))
 	_run(0.1)
 	_check(board.plants.is_empty(), tag + ": falling jam brushing a tick bomb sets it off")
+	_test_bomb_body(mode, tag, r)
+
+
+## 2026-12-28 원더 "광선 발사체에 맞으면 폭탄이 바로 폭발 · 폭탄 블록에도 충돌 처리가 되게 해서 캐릭터가 뚫고 지나가지 않게".
+func _test_bomb_body(mode: int, tag: String, r: int) -> void:
+	var cell := func(c: Vector2i) -> Rect2: return board._cell_rect(c)
+	# ① 빔이 째깍 폭탄을 맞히면 곧바로 터진다 (다른 냥이가 놓은 폭탄 — 장비는 하나라 내 폭탄을 내 빔으로 쏠 일은 없다)
+	_new_board(mode, "bomb", 1)
+	board.playing = true
+	_cat_at(Vector2i(4, r - 3), 1)
+	board.weapon_fire()
+	board.weapon_id = "claw"
+	board.weapon_lv = 1
+	board.weapon_cd = 0.0
+	_cat_at(Vector2i(4, r), 1)
+	_check(board.weapon_fire(), tag + ": claw fires at the tick bomb above")
+	_run(0.4)
+	_check(board.plants.is_empty() and player.alive, tag + ": beam hit sets the tick bomb off at once (cat 3 below lives)")
+	# ② 째깍 폭탄은 막는다 — 놓은 냥이는 그 칸을 벗어날 때까지 빠져나갈 수 있다
+	_new_board(mode, "bomb", 1)
+	board.playing = true
+	_cat_at(Vector2i(4, r), 1)
+	board.weapon_fire()
+	var pc: Rect2 = cell.call(Vector2i(4, r))
+	_check(not board.rect_blocked_for_player(player.rect().grow(-2.0)), tag + ": planter standing on its tick bomb is not stuck")
+	_cat_at(Vector2i(6, r), 1)
+	_check(board.rect_blocked_for_player(Rect2(pc.position + Vector2(-20.0, 8.0), Vector2(50.0, 50.0))),
+			tag + ": tick bomb blocks a cat walking into it")
+	_check(board.rect_blocked_for_player(Rect2(pc.position + Vector2(7.0, -48.0), Vector2(50.0, 50.0)))
+			and not board.rect_blocked_for_player(Rect2(pc.position + Vector2(7.0, -50.5), Vector2(50.0, 50.0))),
+			tag + ": cat can stand on top of a tick bomb")
+	# ③ 떨어지는 폭탄은 막고, 냥이 머리 위로 오면 얹혀 기다리다 비키면 마저 떨어진다
+	_new_board(mode, "", 0)
+	board.playing = true
+	_cat_at(Vector2i(4, r), 1)
+	board.bomb_drops.append([4, float((r - 6) * EscapeBoard.CELL), 0.0])
+	_run(1.5)
+	var waited: bool = board.bomb_drops.size() == 1 and float(board.bomb_drops[0][1]) + EscapeBoard.CELL <= player.rect().position.y + 0.5
+	_check(waited, tag + ": falling bomb rests on the cat's head instead of passing through")
+	if waited:
+		var br := Rect2(float(board.bomb_drops[0][0]) * EscapeBoard.CELL, float(board.bomb_drops[0][1]), EscapeBoard.CELL, EscapeBoard.CELL)
+		_check(board.rect_blocked_for_player(Rect2(player.rect().position + Vector2(0.0, -12.0), player.rect().size)),
+				tag + ": cat cannot jump up through the falling bomb")
+		_check(br.end.y <= player.rect().position.y + 0.5, tag + ": bomb sits above the cat")
+	_cat_at(Vector2i(7, r), 1)
+	_run(1.5)
+	_check(board.bomb_drops.is_empty() and board.grid.get(Vector2i(4, r), "") == EscapeBoard.BOMB, tag + ": then it lands once the cat moves")
+	# ④ 동료 화면: 받은 그림(wfx 8번)만 있어도 막고, 그 자리 폭발 그림이 오면 걷는다
+	_new_board(mode, "", 0)
+	_cat_at(Vector2i(8, r), 1)
+	var at: Vector2 = (cell.call(Vector2i(3, r)) as Rect2).get_center()
+	board.wfx.append([8, at, Vector2(1.0, Weapons.PLANT_FUSE), 0.5, true])
+	_check(board.rect_blocked_for_player((cell.call(Vector2i(3, r)) as Rect2).grow(-8.0)), tag + ": follower view: tick bomb from wfx blocks")
+	board.booms.append([at, 0.0])
+	board._age_fx(DT)
+	_check(not board.rect_blocked_for_player((cell.call(Vector2i(3, r)) as Rect2).grow(-8.0)), tag + ": follower view: blown tick bomb stops blocking")
 
 
 func _test_keys() -> void:
