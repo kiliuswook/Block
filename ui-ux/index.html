@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=2608fc944d72e033","experimentalVK":false,"fileSizes":{"index.pck":45325548,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=99000e4e7165140a","experimentalVK":false,"fileSizes":{"index.pck":45327836,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -291,8 +291,8 @@ const engine = new Engine(GODOT_CONFIG);
 #floor-lab button,#floor-lab input{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #floor-lab button{border:1px solid #cfdaed;background:white;border-radius:11px;font-weight:650;min-height:40px;padding:5px 9px}
 #floor-lab button:active{background:#dde9ff}
-#floor-lab #fl-open{position:absolute;right:env(safe-area-inset-right,0px);top:calc(42% + 53px);width:clamp(34px,8.3vw,42px);min-height:46px;padding:4px 0;border-radius:12px 0 0 12px;background:#152848e8;color:white;font-size:12px;pointer-events:auto}
-#fl-panel{position:absolute;pointer-events:auto;bottom:max(8px,env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(94vw,430px);max-height:88%;overflow:auto;overscroll-behavior:contain;background:#f2f6ff;border-radius:20px;padding:14px;box-shadow:0 4px 30px #07112861;touch-action:pan-y}
+#floor-lab #fl-gear,#floor-lab #fl-open{position:absolute;right:env(safe-area-inset-right,0px);top:calc(42% + 53px);width:clamp(34px,8.3vw,42px);min-height:46px;padding:4px 0;border-radius:12px 0 0 12px;background:#152848e8;color:white;font-size:12px;pointer-events:auto}
+#fl-kit,#fl-panel{position:absolute;pointer-events:auto;bottom:max(8px,env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(94vw,430px);max-height:88%;overflow:auto;overscroll-behavior:contain;background:#f2f6ff;border-radius:20px;padding:14px;box-shadow:0 4px 30px #07112861;touch-action:pan-y}
 #fl-panel header,#fl-panel form,#fl-panel footer,#fl-bar{display:flex;gap:6px;align-items:center;margin:0}
 #fl-panel header{justify-content:space-between;font-size:16px}
 #fl-panel p{margin:6px 0 10px;font-size:12px;color:#475a79}
@@ -313,6 +313,16 @@ const engine = new Engine(GODOT_CONFIG);
  html.meadow-lobby #screen-toggle { top:20% }
  html.meadow-lobby #floor-lab #fl-open { top:calc(20% + 53px) }
 }
+#floor-lab #fl-gear{top:calc(42% - 53px);width:44px;white-space:pre-line}
+#floor-lab #fl-gear.on,#fl-kit button[aria-pressed=true]{background:#ffda59;color:#172848;border-color:#d99830}
+#fl-kit header,#fl-kit footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#fl-kit strong{font-size:18px}
+#fl-kit p{font-size:12px;color:#435578;margin:10px 0}
+#fl-kit section{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#fl-kit #fl-levels{grid-template-columns:repeat(4,1fr);margin:12px 0}
+#fl-kit button{min-height:44px;padding:5px 2px;font-size:clamp(12px,3.45vw,14px)}
+#fl-kit header button,#fl-kit footer button{padding:5px 12px}
+#fl-kit #fl-equip{flex:1;background:#214994;color:white}
 </style>
 <style>
 #play-meter{position:fixed;right:env(safe-area-inset-right,0px);top:min(calc(42% + 106px),calc(100% - 92px));z-index:10;color:#fff;background:#142747e8;border:1px solid #ffffff63;border-right:0;border-radius:11px 0 0 11px;min-height:42px;width:clamp(34px,8.3vw,42px);padding:5px 0;pointer-events:auto;touch-action:manipulation;font:700 11px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:pre;text-align:center}
@@ -323,6 +333,15 @@ const engine = new Engine(GODOT_CONFIG);
 <button type="button" id="play-meter" aria-label="성능 표시 · 초당 프레임, 평균 프레임 간격, 평균 처리 시간" title="FPS · 평균 간격 · 게임 처리 시간 (ms)"></button>
 
 <div id="floor-lab" hidden>
+ <button id="fl-gear" hidden>장비</button>
+ <div id="fl-kit" hidden role="dialog" aria-label="장비 테스트">
+ <header><strong>장비 테스트</strong><button id="fl-cancel">닫기</button></header>
+ <p>쿨타임 없이 하단 장비 버튼으로 반복 사용하세요. 대상이 없으면 동작만 표시됩니다.</p>
+ <section id="fl-items" aria-label="장비"></section>
+ <section id="fl-levels" aria-label="단계"></section>
+ <p>테스트 장착 시 이번 판은 결과 정산 없이 로비로 돌아갑니다.</p>
+ <footer><button id="fl-restore">원래 장비로</button><button id="fl-equip">장착</button></footer>
+ </div>
  <div id="fl-pad" hidden></div>
  <button id="fl-open" aria-label="배경 층 이동">층<br>이동</button>
  <div id="fl-help" hidden>화면을 드래그해 고양이를 벽에 닿게 해 보세요</div>
@@ -346,7 +365,7 @@ const engine = new Engine(GODOT_CONFIG);
 <script>
 (()=>{
  if(!location.pathname.includes('/ui-ux/'))return;
- const host=window.CattrisFloors={height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
+ const host=window.CattrisFloors={gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
  const meter=document.getElementById('play-meter')
  let generation=0,enabled=new URLSearchParams(location.search).get('fps')==='1'
  function resetMeter(){
@@ -369,18 +388,51 @@ const engine = new Engine(GODOT_CONFIG);
  const number=i=>String(i+1).padStart(2,'0')
  const active=()=>host.height>=0
  for(const e of ['pointerdown','pointerup','pointermove','touchstart','touchmove','touchend','touchcancel','mousedown','mouseup','keydown','keyup','click'])root.addEventListener(e,ev=>ev.stopPropagation())
+ const items={claw:'발톱 빔',yarn:'털실 산탄',paw:'냥냥 펀치',hook:'생선뼈 갈고리',drill:'발톱 드릴',nade:'캣닢 수류탄',spring:'스프링 발판',gust:'냥냥 장풍',bomb:'째깍 폭탄'}
+ let item,level
+ function choices(group,options,select){
+  for(const [value,name] of Object.entries(options)){
+   const btn=document.createElement('button')
+   btn.value=value;btn.textContent=name
+   btn.onclick=()=>{select(value);highlight()}
+   $(group).append(btn)
+  }
+ }
+ choices('items',items,v=>item=v)
+ choices('levels',{1:'1단계',2:'2단계',3:'3단계',4:'4단계'},v=>level=+v)
+ function highlight(){
+  for(const [group,value] of [['items',item],['levels',level]])
+   for(const btn of $(group).children)btn.setAttribute('aria-pressed',String(btn.value===String(value)))
+  $('equip').textContent=items[item]+' '+level+'단계 장착'
+ }
+ $('gear').onclick=()=>{
+  if(!host.gearAvailable)return
+  item=host.gearId||'claw';level=host.gearLv
+  $('restore').hidden=!host.gearId
+  host.gearOpen=true;highlight();sync()
+ }
+ function closeKit(){
+  host.gearOpen=false;sync();document.getElementById('canvas').focus({preventScroll:true})
+ }
+ $('cancel').onclick=closeKit
+ $('restore').onclick=()=>{host.gearId='';closeKit()}
+ $('equip').onclick=()=>{host.gearId=item;host.gearLv=level;closeKit()}
  function sync(){
   const n=Math.max(0,Math.floor(host.height)),local=n%cycle,i=starts.findIndex(v=>v>local)-1
   $('fxbox').hidden=!host.canFx
   if(!host.canFx||!active()){host.fx=0;$('fx').value='0'}
-  host.opened=!panel.hidden;const key=[host.fx,host.meadow,host.lower,host.online,n,auto,host.standalone,panel.hidden,active()].join()
+  host.opened=!panel.hidden;const key=[host.gearAvailable,host.gearOpen,host.gearId,host.gearLv,host.fx,host.meadow,host.lower,host.online,n,auto,host.standalone,panel.hidden,active()].join()
   if(key===prev)return
   document.documentElement.classList.toggle('meadow-lobby',!!host.meadow&&!host.standalone)
-  prev=key;root.hidden=!host.ready||host.online;root.style.zIndex=panel.hidden?9:12
+  prev=key;root.hidden=!host.ready||host.online;root.style.zIndex=panel.hidden&&!host.gearOpen?9:12
+  $('kit').hidden=!host.gearOpen
+  $('gear').hidden=!host.gearAvailable||host.gearOpen||active()||!panel.hidden
+  $('gear').classList.toggle('on',!!host.gearId)
+  $('gear').textContent=host.gearId?'장비\nLv.'+host.gearLv:'장비' 
   $('pad').hidden=!active()
   $('pad').style.inset=host.standalone?'0':'12% 0 20%'
   $('bar').hidden=!active()||!panel.hidden
-  $('open').hidden=!panel.hidden
+  $('open').hidden=host.gearOpen||!panel.hidden
   $('bar').classList.toggle('live',!host.standalone);$('bar').classList.toggle('lower',host.lower||host.fx===1)
   if(!panel.hidden||!host.standalone||!active())$('help').hidden=true
   const near=local-starts[i]<starts[i+1]-local?i:i+1,blend=n-local+starts[near]>0&&Math.abs(local-starts[near])<host.blend/2
