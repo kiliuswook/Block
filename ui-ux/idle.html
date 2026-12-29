@@ -19,13 +19,13 @@ button:active,a:active{transform:translateY(2px)}
 footer{margin-top:18px}input{width:100%;accent-color:#3166c7;margin:10px 0;height:26px}
 </style>
 <header><div><strong>CATTRIS / PLAY LAB</strong><h1>대기 모션 비교</h1></div><a href="./?idle=1">게임에서 비교 ↗</a></header>
-<p>가만히 서 있을 때의 호흡과 몸짓을 비교하세요.</p>
+<p>C안의 귀 움직임은 0.5배속과 확대로 확인해 보세요.</p>
 <main></main>
 <nav><button id="go">재생</button><button id="slow" aria-pressed="false">0.5배속</button><button id="loop" aria-pressed="false">반복 재생</button></nav>
 <footer><label for="seek">구간 살펴보기</label><output id="phase"></output></footer>
 <input type="range" min="0" max="155" step="1" value="48" id="seek">
 <nav style="margin-top:0"><button id="prev">‹ 이전</button><button id="zoom" aria-pressed="false">확대</button><button id="next">다음 ›</button></nav>
-<p>01 크림 · 게임에서 60fps로 렌더링한 156프레임<br>게임에서는 이동을 멈추고 잠시 기다려 보세요.</p>
+<p>01 크림 · 게임에서 60fps로 렌더링한 156프레임<br>혼합 적용 · 깊은 숨 세 번 뒤 귀를 쫑긋 세우며 기지개를 켜요.</p>
 <script>
 const $=id=>document.getElementById(id), cards=[],seek=$('seek'),phase=$('phase'),go=$('go')
 const variants=[['기존','기본 대기','#576e8e'],['A','깊은 숨','#255ed4'],['B','살랑살랑','#8344b8'],['C','기지개','#b74a21']]
@@ -36,7 +36,7 @@ const sheets=variants.map(([tag,name,color],i)=>{
  el.onclick=()=>play(0)
  document.querySelector('main').append(el)
  const g=el.lastChild.getContext('2d');g.scale(3,3);cards.push(g)
- const img=new Image();img.src='idle-'+i+'.webp?v=idle1';return img
+ const img=new Image();img.src='idle-'+i+'.webp?v=idle2';return img
 })
 function draw(){
  if(!ready)return
