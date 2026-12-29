@@ -19,54 +19,63 @@ button:active,a:active{transform:translateY(2px)}
 footer{margin-top:18px}input{width:100%;accent-color:#3166c7;margin:10px 0;height:26px}
 </style>
 <header><div><strong>CATTRIS / PLAY LAB</strong><h1>달리기 모션 비교</h1></div><a href="./?run=1">게임에서 비교 ↗</a></header>
-<p>탭하면 함께 출발해요. 방향을 바꿀 때도 비교해 보세요.</p>
+<p>네 칸을 함께 재생해 양발과 구름을 비교하세요.</p>
 <main></main>
-<nav><button id="go">다시 달리기</button><button id="slow" aria-pressed="false">0.5배속</button><button id="loop" aria-pressed="false">반복 재생</button></nav>
+<nav><button id="go">재생</button><button id="slow" aria-pressed="false">0.5배속</button><button id="loop" aria-pressed="false">반복 재생</button></nav>
 <footer><label for="seek">구간 살펴보기</label><output id="phase"></output></footer>
-<input type="range" min="0" max="1680" value="930" id="seek">
-<p>A와 B는 발걸음마다, C는 출발하거나 방향을 바꿀 때만 구름이 나와요. 달리기 동작은 비교용으로 재현했습니다.</p>
+<input type="range" min="0" max="99" step="1" value="54" id="seek">
+<nav style="margin-top:0"><button id="prev">‹ 이전</button><button id="zoom" aria-pressed="false">발 확대</button><button id="next">다음 ›</button></nav>
+<p>01 크림 · 게임에서 60fps로 렌더링한 100프레임<br>A와 B는 발걸음마다, C는 출발과 방향 전환 때 구름이 나와요.</p>
 <script>
-const cat=new Image(),cards=[],go=document.querySelector('#go'),slow=document.querySelector('#slow'),loop=document.querySelector('#loop'),seek=document.querySelector('#seek'),phase=document.querySelector('#phase')
-let ms=910,last=0,playing=false,repeat=false,speed=1
-function play(){ms=0;playing=true;last=performance.now();draw()}
-go.onclick=play
-slow.onclick=()=>{speed=speed===1?.5:1;slow.setAttribute('aria-pressed',speed===.5)}
-loop.onclick=()=>{repeat=!repeat;loop.setAttribute('aria-pressed',repeat);if(repeat&&!playing)play()}
-seek.oninput=()=>{playing=false;ms=+seek.value;draw()}
+const $=id=>document.getElementById(id), cards=[],seek=$('seek'),phase=$('phase'),go=$('go')
 const variants=[['기존','기본 달리기','#576e8e'],['A','작은 먼지','#255ed4'],['B','발걸음 구름','#8344b8'],['C','전환 구름','#b74a21']]
-variants.forEach(([tag,name,color])=>{
- const el=document.createElement('article');el.innerHTML='<h2><b style="--c:'+color+'">'+tag+'</b>'+name+'</h2><canvas width="540" height="510"></canvas>';el.onclick=play
+let initial=true,ready=false,playing=false,repeat=false,zoom=false,speed=1,last=0,frame=54,progress=0
+const sheets=variants.map(([tag,name,color],i)=>{
+ const el=document.createElement('article')
+ el.innerHTML='<h2><b style="--c:'+color+'">'+tag+'</b>'+name+'</h2><canvas width="540" height="510"></canvas>'
+ el.onclick=()=>play(0)
  document.querySelector('main').append(el)
  const g=el.lastChild.getContext('2d');g.scale(3,3);cards.push(g)
+ const img=new Image();img.src='run-'+i+'.webp?v=feet1';return img
 })
 function draw(){
- const clock=Math.min(1680,ms),dir=clock<840?1:-1,local=clock<840?clock:clock-840
- const d=dir===1?local:840-local,hop=Math.abs(Math.sin(Math.PI*local/210)),x=83+14*d/840
- seek.value=clock
- phase.value=(local<180?(dir===1?'출발':'방향 전환'):dir===1?'오른쪽으로':'왼쪽으로')+' · '+(clock/1000).toFixed(2)+'초'
+ if(!ready)return
+ seek.value=frame
+ phase.value=(frame<50?'오른쪽':'왼쪽')+' · '+(frame+1)+' / 100'
+ const d=(frame<50?frame+1:99-frame)*5.5
+ const pan=zoom?20*Math.tanh((49.5-frame)/3):0
+ const scale=zoom?1.55:1,ground=zoom?144:134,cell=64*scale,scroll=(d*scale-pan)%cell
  cards.forEach((g,i)=>{
- g.fillStyle='#263651';g.fillRect(0,0,180,170)
- const scroll=(d*.16)%64
- g.fillStyle='#304160';for(let j=0;j<4;j++)g.fillRect(j*64-scroll,0,1,134);for(let h of [6,70])g.fillRect(0,h,180,1)
- for(let j=-1;j<4;j++)for(const [dy,color] of [[0,'#101b45'],[3,'#416acb'],[9,'#5b8df3']]){
- g.fillStyle=color;g.beginPath();g.roundRect(j*64-scroll+1,134+dy,62,60,8);g.fill()}
- g.save();g.translate(x,134);g.scale(dir,1)
- g.fillStyle='#0d1d3b88';g.beginPath();g.ellipse(0,0,24-hop*4,3,0,0,7);g.fill()
- if(i){
- const age=i===3?local:local%210,t=age/[0,160,200,260][i]
- if(t<1){
- const e=t*(2-t),u=60,size=u*[0,.067,.094,.13][i],r=size*(1-t*t)
- g.fillStyle='#f3fcff';g.globalAlpha=.92*(1-t*t)
- for(let j=0;j<(i===1?2:3);j++){
- const high=j===1&&i>1
- g.beginPath();g.arc(-.32*u-age*(.16+14/840)-.18*e*u-j*(1.05+e*.3)*size,-size*(.55+e+(high?.7:0)),r*(high?1.1:.78),0,7);g.fill()
- }
- }}
- g.globalAlpha=1;g.translate(0,-hop*4);g.rotate(.09);g.scale(1+.08*(1-hop)**2,1-.1*(1-hop)**2)
- if(cat.naturalWidth)g.drawImage(cat,0,0,192,192,-40,-78.5,96,96)
- g.restore()
+  g.fillStyle='#263651';g.fillRect(0,0,180,170)
+  g.fillStyle='#304160';for(let j=0;j<4;j++)g.fillRect(j*cell-scroll,0,1,ground)
+  for(let h=ground-cell;h>0;h-=cell)g.fillRect(0,h,180,1)
+  for(let j=-1;j<4;j++)for(const [dy,color] of [[0,'#101b45'],[3,'#416acb'],[9,'#5b8df3']]){
+   g.fillStyle=color;g.beginPath();g.roundRect(j*cell-scroll+1,ground+dy,cell-2,cell,8);g.fill()}
+  g.drawImage(sheets[i],frame%10*352,Math.floor(frame/10)*224,352,224,90+pan-88*scale,ground-96*scale,176*scale,112*scale)
  })
 }
-function step(now){if(playing){ms+=Math.max(0,now-last)*speed;last=now;if(ms>=1680){ms=repeat?0:1680;playing=repeat}draw()}requestAnimationFrame(step)}
-cat.onload=()=>{draw();requestAnimationFrame(step)};cat.src='cat-pass/char01-0.webp'
+function pause(){playing=false;go.textContent='재생'}
+function step(now){
+ if(!playing)return
+ progress+=(now-last)*.06*speed;last=now
+ if(progress>=100){if(repeat)progress%=100;else{progress=99;pause()}}
+ frame=Math.floor(progress);draw()
+ if(playing)requestAnimationFrame(step)
+}
+function play(start){
+ if(!ready)return
+ initial=false;progress=start;last=performance.now()
+ if(!playing)requestAnimationFrame(step)
+ playing=true;go.textContent='일시정지'
+}
+function inspect(n){initial=false;pause();frame=Math.max(0,Math.min(99,n));draw()}
+go.onclick=()=>playing?pause():play(frame===99||initial?0:frame)
+seek.oninput=()=>inspect(+seek.value)
+$('prev').onclick=()=>inspect(frame-1)
+$('next').onclick=()=>inspect(frame+1)
+$('zoom').onclick=()=>{zoom=!zoom;$('zoom').setAttribute('aria-pressed',zoom);$('zoom').textContent=zoom?'전체 보기':'발 확대';draw()}
+$('slow').onclick=()=>{speed=speed===1?.5:1;$('slow').setAttribute('aria-pressed',speed===.5)}
+$('loop').onclick=()=>{repeat=!repeat;$('loop').setAttribute('aria-pressed',repeat);if(repeat&&!playing)play(0)}
+phase.value='프레임 불러오는 중…'
+Promise.all(sheets.map(img=>img.decode())).then(()=>{ready=true;draw()}).catch(()=>phase.value='새로고침해 주세요')
 </script></html>
