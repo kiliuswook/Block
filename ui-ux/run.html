@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>캣트리스 · 달리기 비교</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:auto;max-width:530px;padding:calc(18px + env(safe-area-inset-top)) 12px 24px;background:#eff6ff;color:#13294b;font:14px system-ui,sans-serif;user-select:none}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+strong{font-size:11px;letter-spacing:2px;color:#3869bc}
+h1{margin:3px 0;font-size:25px;letter-spacing:-1px}
+p{margin:12px 0;color:#475c7d;font-size:13px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+article{background:white;overflow:hidden;border-radius:17px;box-shadow:0 2px 5px #21365722}
+h2{margin:0;font-size:15px;padding:11px 8px;display:flex;align-items:center;gap:8px}
+b{display:inline-block;font-size:12px;min-width:37px;text-align:center;border-radius:7px;background:var(--c);color:white;padding:4px}
+canvas{display:block;width:100%;background:#263651;touch-action:manipulation;cursor:pointer}
+a,button{border:0;border-radius:13px;font:700 14px system-ui;color:inherit;background:white;padding:12px;box-shadow:0 3px #b5c8e4;cursor:pointer;touch-action:manipulation;text-decoration:none}
+a,#go{background:#ffd239;box-shadow:0 3px #c7821a}
+nav{margin-top:14px}button{flex:1;white-space:nowrap}button[aria-pressed=true]{background:#17365e;color:white}
+button:active,a:active{transform:translateY(2px)}
+footer{margin-top:18px}input{width:100%;accent-color:#3166c7;margin:10px 0;height:26px}
+</style>
+<header><div><strong>CATTRIS / PLAY LAB</strong><h1>달리기 모션 비교</h1></div><a href="./?run=1">게임에서 비교 ↗</a></header>
+<p>탭하면 함께 출발해요. 방향을 바꿀 때도 비교해 보세요.</p>
+<main></main>
+<nav><button id="go">다시 달리기</button><button id="slow" aria-pressed="false">0.5배속</button><button id="loop" aria-pressed="false">반복 재생</button></nav>
+<footer><label for="seek">구간 살펴보기</label><output id="phase"></output></footer>
+<input type="range" min="0" max="1680" value="930" id="seek">
+<p>A와 B는 발걸음마다, C는 출발하거나 방향을 바꿀 때만 구름이 나와요. 달리기 동작은 비교용으로 재현했습니다.</p>
+<script>
+const cat=new Image(),cards=[],go=document.querySelector('#go'),slow=document.querySelector('#slow'),loop=document.querySelector('#loop'),seek=document.querySelector('#seek'),phase=document.querySelector('#phase')
+let ms=910,last=0,playing=false,repeat=false,speed=1
+function play(){ms=0;playing=true;last=performance.now();draw()}
+go.onclick=play
+slow.onclick=()=>{speed=speed===1?.5:1;slow.setAttribute('aria-pressed',speed===.5)}
+loop.onclick=()=>{repeat=!repeat;loop.setAttribute('aria-pressed',repeat);if(repeat&&!playing)play()}
+seek.oninput=()=>{playing=false;ms=+seek.value;draw()}
+const variants=[['기존','기본 달리기','#576e8e'],['A','작은 먼지','#255ed4'],['B','발걸음 구름','#8344b8'],['C','전환 구름','#b74a21']]
+variants.forEach(([tag,name,color])=>{
+ const el=document.createElement('article');el.innerHTML='<h2><b style="--c:'+color+'">'+tag+'</b>'+name+'</h2><canvas width="540" height="510"></canvas>';el.onclick=play
+ document.querySelector('main').append(el)
+ const g=el.lastChild.getContext('2d');g.scale(3,3);cards.push(g)
+})
+function draw(){
+ const clock=Math.min(1680,ms),dir=clock<840?1:-1,local=clock<840?clock:clock-840
+ const d=dir===1?local:840-local,hop=Math.abs(Math.sin(Math.PI*local/210)),x=83+14*d/840
+ seek.value=clock
+ phase.value=(local<180?(dir===1?'출발':'방향 전환'):dir===1?'오른쪽으로':'왼쪽으로')+' · '+(clock/1000).toFixed(2)+'초'
+ cards.forEach((g,i)=>{
+ g.fillStyle='#263651';g.fillRect(0,0,180,170)
+ const scroll=(d*.16)%64
+ g.fillStyle='#304160';for(let j=0;j<4;j++)g.fillRect(j*64-scroll,0,1,134);for(let h of [6,70])g.fillRect(0,h,180,1)
+ for(let j=-1;j<4;j++)for(const [dy,color] of [[0,'#101b45'],[3,'#416acb'],[9,'#5b8df3']]){
+ g.fillStyle=color;g.beginPath();g.roundRect(j*64-scroll+1,134+dy,62,60,8);g.fill()}
+ g.save();g.translate(x,134);g.scale(dir,1)
+ g.fillStyle='#0d1d3b88';g.beginPath();g.ellipse(0,0,24-hop*4,3,0,0,7);g.fill()
+ if(i){
+ const age=i===3?local:local%210,t=age/[0,160,200,260][i]
+ if(t<1){
+ const e=t*(2-t),u=60,size=u*[0,.067,.094,.13][i],r=size*(1-t*t)
+ g.fillStyle='#f3fcff';g.globalAlpha=.92*(1-t*t)
+ for(let j=0;j<(i===1?2:3);j++){
+ const high=j===1&&i>1
+ g.beginPath();g.arc(-.32*u-age*(.16+14/840)-.18*e*u-j*(1.05+e*.3)*size,-size*(.55+e+(high?.7:0)),r*(high?1.1:.78),0,7);g.fill()
+ }
+ }}
+ g.globalAlpha=1;g.translate(0,-hop*4);g.rotate(.09);g.scale(1+.08*(1-hop)**2,1-.1*(1-hop)**2)
+ if(cat.naturalWidth)g.drawImage(cat,0,0,192,192,-40,-78.5,96,96)
+ g.restore()
+ })
+}
+function step(now){if(playing){ms+=Math.max(0,now-last)*speed;last=now;if(ms>=1680){ms=repeat?0:1680;playing=repeat}draw()}requestAnimationFrame(step)}
+cat.onload=()=>{draw();requestAnimationFrame(step)};cat.src='cat-pass/char01-0.webp'
+</script></html>

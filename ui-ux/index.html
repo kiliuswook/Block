@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=eed71e8e69e68144","experimentalVK":false,"fileSizes":{"index.pck":48183196,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=f48b8d3a0139578d","experimentalVK":false,"fileSizes":{"index.pck":48185292,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -420,7 +420,7 @@ const engine = new Engine(GODOT_CONFIG);
 <script>
 (()=>{
  if(!location.pathname.includes('/ui-ux/'))return;
- const host=window.CattrisFloors={buttonMode:2,landingMode:2,jumpMode:0,catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
+ const host=window.CattrisFloors={buttonMode:2,landingMode:2,jumpMode:2,runMode:0,catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
  const meter=document.getElementById('play-meter')
  let generation=0,enabled=new URLSearchParams(location.search).get('fps')==='1'
  function resetMeter(){
@@ -589,12 +589,12 @@ const engine = new Engine(GODOT_CONFIG);
  $('reset-cat').onclick=()=>{host.catId='';closeCat()}
  $('apply-cat').onclick=()=>{host.catTier=catTier;host.catId=catChoice;closeCat()}
  const params=new URLSearchParams(location.search)
- const compareButtons=params.get('buttons')==='1',compareLanding=params.get('landing')==='1'
- const modeField=compareButtons?'buttonMode':compareLanding?'landingMode':'jumpMode'
- let showModes=compareButtons||compareLanding||params.get('jump')==='1'
+ const compareButtons=params.get('buttons')==='1',compareLanding=params.get('landing')==='1',compareJump=params.get('jump')==='1'
+ const modeField=compareButtons?'buttonMode':compareLanding?'landingMode':compareJump?'jumpMode':'runMode'
+ let showModes=compareButtons||compareLanding||compareJump||params.get('run')==='1'
  function drawModes(){
   $('motion').hidden=$('gear').hidden
-  $('motion').textContent=(compareButtons?'버튼':compareLanding?'착지':'도약')+'\n'+$('modes').children[host[modeField]].textContent
+  $('motion').textContent=(compareButtons?'버튼':compareLanding?'착지':compareJump?'도약':'달리기')+'\n'+$('modes').children[host[modeField]].textContent
   $('motion').setAttribute('aria-expanded',String(showModes))
   $('modes').hidden=!showModes||$('gear').hidden
   Array.from($('modes').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===host[modeField])))
