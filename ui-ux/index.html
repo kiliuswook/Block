@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=7b4baa0dd84d602e","experimentalVK":false,"fileSizes":{"index.pck":45488796,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=75ca438e2632d2d1","experimentalVK":false,"fileSizes":{"index.pck":45970940,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -334,6 +334,11 @@ const engine = new Engine(GODOT_CONFIG);
  <p>블록과 용암이 멈춥니다. 고양이를 드래그하거나 좌우·점프 버튼으로 움직여 보세요. 테마를 누르면 표시 구간의 중간 층으로 이동합니다.</p>
  <form><button type="button" data-step="-1">−1</button><input type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{1,6}" required value="0" aria-label="테스트 층수"><button type="button" data-step="1">+1</button><button class="accent">이동</button></form>
  <input id="fl-range" aria-label="배경 높이" type="range" min="0" max="410" step="1" value="0">
+ <div id="fl-fxbox" hidden style="margin:8px 0">
+ <label for="fl-fx">효과 미리보기</label>
+ <select id="fl-fx" style="padding:8px;font:inherit;max-width:56%;border:1px solid #b7c9e1;border-radius:9px">
+ <option value="0">끔</option><option value="1">번개 구름 · 낙뢰</option><option value="2">불덩이</option><option value="3">다이너마이트</option><option value="4">째깍 폭탄 1단계</option><option value="5">째깍 폭탄 2단계</option><option value="6">째깍 폭탄 3단계</option><option value="7">째깍 폭탄 4단계</option><option value="8">캣닢 수류탄 1단계</option><option value="9">캣닢 수류탄 2단계</option><option value="10">캣닢 수류탄 3단계</option><option value="11">캣닢 수류탄 4단계</option></select>
+ <p>선택하면 효과만 반복합니다. 위쪽 층 표시를 눌러 변경하거나 ✕로 종료하세요.</p></div>
  <div id="fl-zones"></div>
  <footer><button id="fl-auto" class="accent">자동 상승</button><button id="fl-loop">13 → 01</button><button id="fl-reset">테스트 종료</button></footer>
  </div>
@@ -341,7 +346,7 @@ const engine = new Engine(GODOT_CONFIG);
 <script>
 (()=>{
  if(!location.pathname.includes('/ui-ux/'))return;
- const host=window.CattrisFloors={height:-1,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
+ const host=window.CattrisFloors={height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
  const meter=document.getElementById('play-meter')
  let generation=0,enabled=new URLSearchParams(location.search).get('fps')==='1'
  function resetMeter(){
@@ -366,7 +371,9 @@ const engine = new Engine(GODOT_CONFIG);
  for(const e of ['pointerdown','pointerup','pointermove','touchstart','touchmove','touchend','touchcancel','mousedown','mouseup','keydown','keyup','click'])root.addEventListener(e,ev=>ev.stopPropagation())
  function sync(){
   const n=Math.max(0,Math.floor(host.height)),local=n%cycle,i=starts.findIndex(v=>v>local)-1
-  host.opened=!panel.hidden;const key=[host.meadow,host.lower,host.online,n,auto,host.standalone,panel.hidden,active()].join()
+  $('fxbox').hidden=!host.canFx
+  if(!host.canFx||!active()){host.fx=0;$('fx').value='0'}
+  host.opened=!panel.hidden;const key=[host.fx,host.meadow,host.lower,host.online,n,auto,host.standalone,panel.hidden,active()].join()
   if(key===prev)return
   document.documentElement.classList.toggle('meadow-lobby',!!host.meadow&&!host.standalone)
   prev=key;root.hidden=!host.ready||host.online;root.style.zIndex=panel.hidden?9:12
@@ -374,7 +381,7 @@ const engine = new Engine(GODOT_CONFIG);
   $('pad').style.inset=host.standalone?'0':'12% 0 20%'
   $('bar').hidden=!active()||!panel.hidden
   $('open').hidden=!panel.hidden
-  $('bar').classList.toggle('live',!host.standalone);$('bar').classList.toggle('lower',host.lower)
+  $('bar').classList.toggle('live',!host.standalone);$('bar').classList.toggle('lower',host.lower||host.fx===1)
   if(!panel.hidden||!host.standalone||!active())$('help').hidden=true
   const near=local-starts[i]<starts[i+1]-local?i:i+1,blend=n-local+starts[near]>0&&Math.abs(local-starts[near])<host.blend/2
   $('info').textContent=n+'층 · '+(blend?number((near+12)%13)+' → '+number(near%13):names[i])
@@ -410,6 +417,7 @@ const engine = new Engine(GODOT_CONFIG);
   })
   $('loop').textContent='13 → 01 · '+cycle+'층'
  }
+ $('fx').onchange=()=>{host.fx=Number($('fx').value);move(active()?host.height:0)}
  $('open').onclick=$('info').onclick=open
  $('close').onclick=()=>move(host.height)
  $('reset').onclick=$('exit').onclick=()=>{base=0;move(-1)}
