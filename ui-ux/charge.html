@@ -17,18 +17,18 @@ a,#go{background:#ffd239;box-shadow:0 3px #c7821a}
 nav{margin-top:14px}button{flex:1;white-space:nowrap}button[aria-pressed=true]{background:#17365e;color:white}
 button:active,a:active{transform:translateY(2px)}
 footer{margin-top:18px}input{width:100%;accent-color:#3166c7;margin:10px 0;height:26px}
-</style>
+article:last-child{grid-column:span 2;order:-1}article:last-child canvas{height:128px;object-fit:contain;background:#e5effc}article:not(:last-child) canvas{height:100px;object-fit:contain;background:#e5effc}</style>
 <header><div><strong>CATTRIS / PLAY LAB</strong><h1>장비 충전 비교</h1></div><a href="./?charge=1">게임에서 비교 ↗</a></header>
-<p>장비를 다시 쓸 수 있는 순간, 네 버튼을 비교하세요.</p>
+<p>장비를 다시 쓸 수 있는 순간, 혼합 효과를 확인하세요.</p>
 <main></main>
 <nav><button id="go">재생</button><button id="slow" aria-pressed="true">0.5배속</button><button id="loop" aria-pressed="false">반복 재생</button></nav>
 <footer><label for="seek">충전 완료 시점</label><output id="phase"></output></footer>
 <input type="range" min="0" max="71" step="1" value="43" id="seek">
 <nav style="margin-top:0"><button id="prev">‹ 이전</button><button id="zoom" aria-pressed="false">확대</button><button id="next">다음 ›</button></nav>
-<p>집게 버튼 · 재사용 대기시간의 마지막 0.6초부터 재생해요.<br>게임에서 장비를 착용하고 충전 메뉴의 안을 눌러 보세요.</p>
+<p>집게 버튼 · 재사용 대기시간의 마지막 0.6초부터 재생해요.<br>게임에서 장비를 착용한 뒤 충전 메뉴의 혼합을 누르세요.</p>
 <script>
 const $=id=>document.getElementById(id), cards=[],seek=$('seek'),phase=$('phase'),go=$('go')
-const variants=[['기존','기본','#576e8e'],['A','빛나는 링','#255ed4'],['B','아이콘 반동','#8344b8'],['C','별빛','#b74a21']]
+const variants=[['기존','기본','#576e8e'],['A','빛나는 링','#255ed4'],['B','아이콘 반동','#8344b8'],['C','별빛','#b74a21'],['B+C','적용 중 · 아이콘 반동과 별빛','#7543bc']]
 let initial=true,ready=false,playing=false,repeat=false,zoom=false,speed=.5,last=0,frame=43,progress=0
 const sheets=variants.map(([tag,name,color],i)=>{
  const el=document.createElement('article')
