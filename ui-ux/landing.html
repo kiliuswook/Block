@@ -27,19 +27,28 @@ footer{margin-top:18px}input{width:100%;accent-color:#3166c7;margin:10px 0;heigh
 <p>점프와 먼지는 비교용 재현입니다. 실제 플레이에서는 낙하 속도에 따라 효과 크기가 달라져요.</p>
 <script>
 const cat=new Image(),cards=[],go=document.querySelector('#go'),slow=document.querySelector('#slow'),loop=document.querySelector('#loop'),seek=document.querySelector('#seek'),phase=document.querySelector('#phase')
-let ms=635,last=0,playing=false,repeat=false,speed=1
+const jump=location.pathname.endsWith('/jump.html')
+if(jump){
+ document.title='캣트리스 · 도약 비교'
+ document.querySelector('h1').textContent='도약 모션 비교'
+ document.querySelector('a').href='./?jump=1'
+ document.querySelector('p').textContent='아무 칸이나 탭해 보세요. 네 고양이가 동시에 점프해요.'
+ document.querySelector('p:last-of-type').textContent='착지는 모두 B안 구름 퍼프입니다. 점프 궤적과 먼지는 비교용으로 재현했어요.'
+}
+let ms=jump?115:635,last=0,playing=false,repeat=false,speed=1
 function play(){ms=0;playing=true;last=performance.now();draw()}
 go.onclick=play
 slow.onclick=()=>{speed=speed===1?.5:1;slow.setAttribute('aria-pressed',speed===.5)}
 loop.onclick=()=>{repeat=!repeat;loop.setAttribute('aria-pressed',repeat);if(repeat&&!playing)play()}
 seek.oninput=()=>{playing=false;ms=+seek.value;draw()}
-;[['기존','기본 착지','#576e8e'],['A','잔물결','#255ed4'],['B','구름 퍼프','#8344b8'],['C','별빛','#c44a26']].forEach(([tag,name,color])=>{
+const variants=jump?[['기존','기본 도약','#576e8e'],['A','속도선','#255ed4'],['B','물방울','#8344b8'],['C','금빛 발자국','#b74a21']]:[['기존','기본 착지','#576e8e'],['A','잔물결','#255ed4'],['B','구름 퍼프','#8344b8'],['C','별빛','#c44a26']]
+variants.forEach(([tag,name,color])=>{
  const el=document.createElement('article');el.innerHTML='<h2><b style="--c:'+color+'">'+tag+'</b>'+name+'</h2><canvas width="540" height="510"></canvas>';el.onclick=play
  document.querySelector('main').append(el)
  const g=el.lastChild.getContext('2d');g.scale(3,3);cards.push(g)
 })
 function draw(){
- seek.value=Math.min(1100,ms);phase.value=ms<260?'도약':ms<540?'낙하':ms<880?'착지 +'+Math.round(ms-540)+' ms':'복원'
+ seek.value=Math.min(1100,ms);phase.value=ms<270?'도약 +'+Math.round(ms)+' ms':ms<540?'낙하':ms<880?'착지 +'+Math.round(ms-540)+' ms':'복원'
  const q=Math.min(ms/540,1),y=-58*4*q*(1-q),t=Math.max(0,(ms-540)/340),e=1-(1-t)**3
  cards.forEach((g,i)=>{
  g.fillStyle='#263651';g.fillRect(0,0,180,170)
@@ -49,15 +58,35 @@ function draw(){
  g.save();g.translate(90,141)
  const dot=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
  g.fillStyle='#0d1d3b88';g.beginPath();g.ellipse(0,0,24+y*.22,3,0,0,7);g.fill()
+ if(jump&&ms<280){
+ const a=ms/280,b=1-(1-a)**2,u=60
+ g.globalAlpha=1-a*a
+ for(const s of [-1,1]){
+ if(i===1)for(let j=0;j<2;j++){
+ const x=s*(.21+j*.18+b*.18)*u,h=(-.05-b*.17)*u
+ g.lineWidth=.055*u*(1-a);g.strokeStyle='#f0fcff';g.beginPath();g.moveTo(x,h);g.lineTo(x+s*(.1+j*.12)*u*(1-a),h+(-.42+j*.21)*u*(1-a));g.stroke()
+ }
+ if(i===2)for(let j=0;j<3;j++){
+ const x=s*(.1+j*.12+b*(.11+j*.09))*u,h=(-.06-b*(.12+.26*(j%2)))*u,r=(.12-j*.024)*u*(1-a*a)
+ dot(x,h,r,'#a8e3ffd9');dot(x-r*.29,h-r*.29,r*.35,'#f0fcff')
+ }
+ if(i===3){
+ const x=s*(.19+.1*b)*u,h=(-.09-.17*b)*u,r=u*.1*(1-a*a)
+ dot(x,h,r,'#ffd445')
+ for(let j=-1;j<=1;j++)dot(x+j*1.16*r,h+(-1.7+.44*Math.abs(j))*r,r*.49,'#ffd445')
+ }
+ }
+ }
  if(ms>=540&&t<1){
+ const style=jump?2:i
  const u=60
  for(const s of [-1,1]){
  g.globalAlpha=.48*(1-t)
  for(let j=0;j<3;j++)dot(s*(13+e*(11+6*j)),-(2+Math.sin(t*Math.PI)*(4+j*3)),2.4-j*.5,'white')
  g.globalAlpha=.95*(1-t*t);g.save();g.scale(s,1)
- if(i===1){g.lineWidth=u*.055*(1-t);g.strokeStyle='#f3fcff';g.beginPath();g.ellipse(0,0,u*(.38+.58*e),u*.115,0,-.95,1.25);g.stroke()}
- if(i===2)for(let j=0;j<3;j++)dot(u*(.32+e*(.27+j*.17)),-u*(.04+Math.sin(Math.PI*t)*(.12+.15*(j%2))),u*(.115+j*.018)*(1-t*t),'#f3fcff')
- if(i===3)for(let j=0;j<2;j++){
+ if(style===1){g.lineWidth=u*.055*(1-t);g.strokeStyle='#f3fcff';g.beginPath();g.ellipse(0,0,u*(.38+.58*e),u*.115,0,-.95,1.25);g.stroke()}
+ if(style===2)for(let j=0;j<3;j++)dot(u*(.32+e*(.27+j*.17)),-u*(.04+Math.sin(Math.PI*t)*(.12+.15*(j%2))),u*(.115+j*.018)*(1-t*t),'#f3fcff')
+ if(style===3)for(let j=0;j<2;j++){
  g.save();g.translate(u*(.35+e*(.28+j*.28)),-u*(.04+(.45-.27*j)*e-.14*t*t));g.rotate(t*.65)
  const r=u*(.16-j*.055)*Math.sin(Math.PI*Math.sqrt(t));g.fillStyle=j?'white':'#ffd642'
  for(let k=0;k<4;k++){g.rotate(Math.PI/2);g.beginPath();g.moveTo(r,0);g.lineTo(0,r*.29);g.lineTo(0,-r*.29);g.fill()}g.restore()}

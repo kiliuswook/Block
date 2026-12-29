@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>캣트리스 · 착지 비교</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:auto;max-width:530px;padding:calc(18px + env(safe-area-inset-top)) 12px 24px;background:#eff6ff;color:#13294b;font:14px system-ui,sans-serif;user-select:none}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+strong{font-size:11px;letter-spacing:2px;color:#3869bc}
+h1{margin:3px 0;font-size:25px;letter-spacing:-1px}
+p{margin:12px 0;color:#475c7d;font-size:13px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+article{background:white;overflow:hidden;border-radius:17px;box-shadow:0 2px 5px #21365722}
+h2{margin:0;font-size:15px;padding:11px 8px;display:flex;align-items:center;gap:8px}
+b{display:inline-block;font-size:12px;min-width:37px;text-align:center;border-radius:7px;background:var(--c);color:white;padding:4px}
+canvas{display:block;width:100%;background:#263651;touch-action:manipulation;cursor:pointer}
+a,button{border:0;border-radius:13px;font:700 14px system-ui;color:inherit;background:white;padding:12px;box-shadow:0 3px #b5c8e4;cursor:pointer;touch-action:manipulation;text-decoration:none}
+a,#go{background:#ffd239;box-shadow:0 3px #c7821a}
+nav{margin-top:14px}button{flex:1;white-space:nowrap}button[aria-pressed=true]{background:#17365e;color:white}
+button:active,a:active{transform:translateY(2px)}
+footer{margin-top:18px}input{width:100%;accent-color:#3166c7;margin:10px 0;height:26px}
+</style>
+<header><div><strong>CATTRIS / PLAY LAB</strong><h1>착지 모션 비교</h1></div><a href="./?landing=1">게임에서 비교 ↗</a></header>
+<p>원하는 칸을 탭하면 네 고양이가 함께 점프해요.</p>
+<main></main>
+<nav><button id="go">다시 점프</button><button id="slow" aria-pressed="false">0.5배속</button><button id="loop" aria-pressed="false">반복 재생</button></nav>
+<footer><label for="seek">구간 살펴보기</label><output id="phase"></output></footer>
+<input type="range" min="0" max="1100" value="635" id="seek">
+<p>점프와 먼지는 비교용 재현입니다. 실제 플레이에서는 낙하 속도에 따라 효과 크기가 달라져요.</p>
+<script>
+const cat=new Image(),cards=[],go=document.querySelector('#go'),slow=document.querySelector('#slow'),loop=document.querySelector('#loop'),seek=document.querySelector('#seek'),phase=document.querySelector('#phase')
+const jump=location.pathname.endsWith('/jump.html')
+if(jump){
+ document.title='캣트리스 · 도약 비교'
+ document.querySelector('h1').textContent='도약 모션 비교'
+ document.querySelector('a').href='./?jump=1'
+ document.querySelector('p').textContent='아무 칸이나 탭해 보세요. 네 고양이가 동시에 점프해요.'
+ document.querySelector('p:last-of-type').textContent='착지는 모두 B안 구름 퍼프입니다. 점프 궤적과 먼지는 비교용으로 재현했어요.'
+}
+let ms=jump?115:635,last=0,playing=false,repeat=false,speed=1
+function play(){ms=0;playing=true;last=performance.now();draw()}
+go.onclick=play
+slow.onclick=()=>{speed=speed===1?.5:1;slow.setAttribute('aria-pressed',speed===.5)}
+loop.onclick=()=>{repeat=!repeat;loop.setAttribute('aria-pressed',repeat);if(repeat&&!playing)play()}
+seek.oninput=()=>{playing=false;ms=+seek.value;draw()}
+const variants=jump?[['기존','기본 도약','#576e8e'],['A','속도선','#255ed4'],['B','물방울','#8344b8'],['C','금빛 발자국','#b74a21']]:[['기존','기본 착지','#576e8e'],['A','잔물결','#255ed4'],['B','구름 퍼프','#8344b8'],['C','별빛','#c44a26']]
+variants.forEach(([tag,name,color])=>{
+ const el=document.createElement('article');el.innerHTML='<h2><b style="--c:'+color+'">'+tag+'</b>'+name+'</h2><canvas width="540" height="510"></canvas>';el.onclick=play
+ document.querySelector('main').append(el)
+ const g=el.lastChild.getContext('2d');g.scale(3,3);cards.push(g)
+})
+function draw(){
+ seek.value=Math.min(1100,ms);phase.value=ms<270?'도약 +'+Math.round(ms)+' ms':ms<540?'낙하':ms<880?'착지 +'+Math.round(ms-540)+' ms':'복원'
+ const q=Math.min(ms/540,1),y=-58*4*q*(1-q),t=Math.max(0,(ms-540)/340),e=1-(1-t)**3
+ cards.forEach((g,i)=>{
+ g.fillStyle='#263651';g.fillRect(0,0,180,170)
+ g.fillStyle='#304160';for(let x of [58,122])g.fillRect(x,0,1,140);for(let h of [13,77])g.fillRect(0,h,180,1)
+ for(let x of [-6,58,122])for(const [dy,color] of [[0,'#101b45'],[3,'#416acb'],[9,'#5b8df3']]){
+ g.fillStyle=color;g.beginPath();g.roundRect(x+1,141+dy,62,60,8);g.fill()}
+ g.save();g.translate(90,141)
+ const dot=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+ g.fillStyle='#0d1d3b88';g.beginPath();g.ellipse(0,0,24+y*.22,3,0,0,7);g.fill()
+ if(jump&&ms<280){
+ const a=ms/280,b=1-(1-a)**2,u=60
+ g.globalAlpha=1-a*a
+ for(const s of [-1,1]){
+ if(i===1)for(let j=0;j<2;j++){
+ const x=s*(.21+j*.18+b*.18)*u,h=(-.05-b*.17)*u
+ g.lineWidth=.055*u*(1-a);g.strokeStyle='#f0fcff';g.beginPath();g.moveTo(x,h);g.lineTo(x+s*(.1+j*.12)*u*(1-a),h+(-.42+j*.21)*u*(1-a));g.stroke()
+ }
+ if(i===2)for(let j=0;j<3;j++){
+ const x=s*(.1+j*.12+b*(.11+j*.09))*u,h=(-.06-b*(.12+.26*(j%2)))*u,r=(.12-j*.024)*u*(1-a*a)
+ dot(x,h,r,'#a8e3ffd9');dot(x-r*.29,h-r*.29,r*.35,'#f0fcff')
+ }
+ if(i===3){
+ const x=s*(.19+.1*b)*u,h=(-.09-.17*b)*u,r=u*.1*(1-a*a)
+ dot(x,h,r,'#ffd445')
+ for(let j=-1;j<=1;j++)dot(x+j*1.16*r,h+(-1.7+.44*Math.abs(j))*r,r*.49,'#ffd445')
+ }
+ }
+ }
+ if(ms>=540&&t<1){
+ const style=jump?2:i
+ const u=60
+ for(const s of [-1,1]){
+ g.globalAlpha=.48*(1-t)
+ for(let j=0;j<3;j++)dot(s*(13+e*(11+6*j)),-(2+Math.sin(t*Math.PI)*(4+j*3)),2.4-j*.5,'white')
+ g.globalAlpha=.95*(1-t*t);g.save();g.scale(s,1)
+ if(style===1){g.lineWidth=u*.055*(1-t);g.strokeStyle='#f3fcff';g.beginPath();g.ellipse(0,0,u*(.38+.58*e),u*.115,0,-.95,1.25);g.stroke()}
+ if(style===2)for(let j=0;j<3;j++)dot(u*(.32+e*(.27+j*.17)),-u*(.04+Math.sin(Math.PI*t)*(.12+.15*(j%2))),u*(.115+j*.018)*(1-t*t),'#f3fcff')
+ if(style===3)for(let j=0;j<2;j++){
+ g.save();g.translate(u*(.35+e*(.28+j*.28)),-u*(.04+(.45-.27*j)*e-.14*t*t));g.rotate(t*.65)
+ const r=u*(.16-j*.055)*Math.sin(Math.PI*Math.sqrt(t));g.fillStyle=j?'white':'#ffd642'
+ for(let k=0;k<4;k++){g.rotate(Math.PI/2);g.beginPath();g.moveTo(r,0);g.lineTo(0,r*.29);g.lineTo(0,-r*.29);g.fill()}g.restore()}
+ g.restore()
+ }}
+ g.globalAlpha=1;g.translate(0,y)
+ const k=q<1?.13*Math.cos(q*Math.PI*2):-.34*Math.sin(t*7.4)*Math.exp(-2.21*t)
+ g.scale(1-.7*k,1+k)
+ if(cat.naturalWidth)g.drawImage(cat,0,0,192,192,-40,-78.5,96,96)
+ g.restore()
+ })
+}
+function step(now){if(playing){ms+=Math.max(0,now-last)*speed;last=now;if(ms>=1350){ms=repeat?0:1100;playing=repeat}draw()}requestAnimationFrame(step)}
+cat.onload=()=>{draw();requestAnimationFrame(step)};cat.src='cat-pass/char01-0.webp'
+</script></html>
