@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=64f5c7d76b92c515","experimentalVK":false,"fileSizes":{"index.pck":47654424,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=59ba3a4effa317fc","experimentalVK":false,"fileSizes":{"index.pck":48124980,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -291,8 +291,8 @@ const engine = new Engine(GODOT_CONFIG);
 #floor-lab button,#floor-lab input{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #floor-lab button{border:1px solid #cfdaed;background:white;border-radius:11px;font-weight:650;min-height:40px;padding:5px 9px}
 #floor-lab button:active{background:#dde9ff}
-#floor-lab #fl-gear,#floor-lab #fl-open{position:absolute;right:env(safe-area-inset-right,0px);top:calc(42% + 53px);width:clamp(34px,8.3vw,42px);min-height:46px;padding:4px 0;border-radius:12px 0 0 12px;background:#152848e8;color:white;font-size:12px;pointer-events:auto}
-#fl-kit,#fl-panel{position:absolute;pointer-events:auto;bottom:max(8px,env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(94vw,430px);max-height:88%;overflow:auto;overscroll-behavior:contain;background:#f2f6ff;border-radius:20px;padding:14px;box-shadow:0 4px 30px #07112861;touch-action:pan-y}
+#floor-lab #fl-cat,#floor-lab #fl-gear,#floor-lab #fl-open{position:absolute;right:env(safe-area-inset-right,0px);top:calc(42% + 53px);width:clamp(34px,8.3vw,42px);min-height:46px;padding:4px 0;border-radius:12px 0 0 12px;background:#152848e8;color:white;font-size:12px;pointer-events:auto}
+#fl-cats,#fl-kit,#fl-panel{position:absolute;pointer-events:auto;bottom:max(8px,env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(94vw,430px);max-height:88%;overflow:auto;overscroll-behavior:contain;background:#f2f6ff;border-radius:20px;padding:14px;box-shadow:0 4px 30px #07112861;touch-action:pan-y}
 #fl-panel header,#fl-panel form,#fl-panel footer,#fl-bar{display:flex;gap:6px;align-items:center;margin:0}
 #fl-panel header{justify-content:space-between;font-size:16px}
 #fl-panel p{margin:6px 0 10px;font-size:12px;color:#475a79}
@@ -323,6 +323,19 @@ const engine = new Engine(GODOT_CONFIG);
 #fl-kit button{min-height:44px;padding:5px 2px;font-size:clamp(12px,3.45vw,14px)}
 #fl-kit header button,#fl-kit footer button{padding:5px 12px}
 #fl-kit #fl-equip{flex:1;background:#214994;color:white}
+#floor-lab #fl-cat{top:max(5px,calc(42% - 106px));width:44px;white-space:pre-line}
+#fl-cats header,#fl-cats footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#fl-cats p{color:#415374;font-size:13px;margin:9px 0}
+#fl-cats strong{font-size:18px}
+#fl-cats section{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#fl-cats #fl-tiers{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:7px}
+#fl-cats button{padding:6px 3px;min-height:44px;font-size:13px;overflow-wrap:anywhere}
+#fl-cats header button,#fl-cats footer button{padding-inline:12px}
+#fl-cats small{display:block;font-size:10px;color:#526682;font-weight:650}
+#floor-lab #fl-cat.on,#fl-cats button[aria-pressed=true]{background:#ffda59;color:#172848;border-color:#d99830}
+#fl-cats #fl-apply-cat{flex:1;background:#214994;color:white}
+#fl-cats h3{font-size:14px;margin:14px 0 4px}
+@media(max-width:360px){#fl-cats section button{font-size:12px}}
 </style>
 <style>
 #play-meter{position:fixed;right:env(safe-area-inset-right,0px);top:min(calc(42% + 106px),calc(100% - 92px));z-index:10;color:#fff;background:#142747e8;border:1px solid #ffffff63;border-right:0;border-radius:11px 0 0 11px;min-height:42px;width:clamp(34px,8.3vw,42px);padding:5px 0;pointer-events:auto;touch-action:manipulation;font:700 11px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:pre;text-align:center}
@@ -333,6 +346,16 @@ const engine = new Engine(GODOT_CONFIG);
 <button type="button" id="play-meter" aria-label="성능 표시 · 초당 프레임, 평균 프레임 간격, 평균 처리 시간" title="FPS · 평균 간격 · 게임 처리 시간 (ms)"></button>
 
 <div id="floor-lab" hidden>
+ <button id="fl-cat" hidden>캐릭터</button>
+ <div id="fl-cats" hidden role="dialog" aria-label="캐릭터 테스트">
+  <header><strong>캐릭터 테스트</strong><button id="fl-cat-close">닫기</button></header>
+  <p>내 캐릭터의 외형만 바뀝니다. 장비와 능력치는 유지됩니다.</p>
+  <section id="fl-roster" aria-label="캐릭터 선택"></section>
+  <h3>파츠 장착 단계</h3>
+  <section id="fl-tiers" aria-label="파츠 장착 단계"></section>
+  <p>적용하면 이번 판은 결과 정산 없이 종료됩니다. 보유 캐릭터와 성장 단계는 바뀌지 않습니다.</p>
+  <footer><button id="fl-reset-cat">원래 캐릭터로</button><button id="fl-apply-cat">적용</button></footer>
+ </div>
  <button id="fl-gear" hidden>장비</button>
  <div id="fl-kit" hidden role="dialog" aria-label="장비 테스트">
  <header><strong>장비 테스트</strong><button id="fl-cancel">닫기</button></header>
@@ -365,7 +388,7 @@ const engine = new Engine(GODOT_CONFIG);
 <script>
 (()=>{
  if(!location.pathname.includes('/ui-ux/'))return;
- const host=window.CattrisFloors={gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
+ const host=window.CattrisFloors={catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
  const meter=document.getElementById('play-meter')
  let generation=0,enabled=new URLSearchParams(location.search).get('fps')==='1'
  function resetMeter(){
@@ -417,22 +440,57 @@ const engine = new Engine(GODOT_CONFIG);
  $('cancel').onclick=closeKit
  $('restore').onclick=()=>{host.gearId='';closeKit()}
  $('equip').onclick=()=>{host.gearId=item;host.gearLv=level;closeKit()}
+ let catChoice,catTier,roster
+ function refreshCat(){
+  for(const [group,val] of [['roster',catChoice],['tiers',catTier]])
+   for(const btn of $(group).children)btn.setAttribute('aria-pressed',String(btn.value===String(val)))
+  $('apply-cat').textContent=roster[catChoice]+' · '+(catTier+1)+'단계 적용'
+ }
+ function catButton(group,value,top,label,choose){
+  const btn=document.createElement('button'),tag=document.createElement('small')
+  tag.textContent=top;btn.value=value;btn.append(tag,label)
+  btn.onclick=()=>{choose();refreshCat()}
+  $(group).append(btn)
+ }
+ $('cat').onclick=()=>{
+  if(!host.gearAvailable||host.gearOpen)return
+  if(!roster){
+   roster=JSON.parse(host.cats)
+   for(const [code,name] of Object.entries(roster))
+    catButton('roster',code,code.slice(-2),name,()=>catChoice=code)
+   for(let i=0;i<4;i++)catButton('tiers',i,(i+1)+'단계',['기본','파츠 1','파츠 2','전체'][i],()=>catTier=i)
+  }
+  catChoice=host.catId||(roster[host.initialCat]?host.initialCat:Object.keys(roster)[0])
+  catTier=host.catId?host.catTier:host.initialTier
+  $('reset-cat').hidden=!host.catId
+  host.catOpen=true;refreshCat();sync();$('cats').scrollTop=0
+ }
+ function closeCat(){
+  host.catOpen=false;sync();document.getElementById('canvas').focus({preventScroll:true})
+ }
+ $('cat-close').onclick=closeCat
+ $('reset-cat').onclick=()=>{host.catId='';closeCat()}
+ $('apply-cat').onclick=()=>{host.catTier=catTier;host.catId=catChoice;closeCat()}
  function sync(){
   const n=Math.max(0,Math.floor(host.height)),local=n%cycle,i=starts.findIndex(v=>v>local)-1
   $('fxbox').hidden=!host.canFx
   if(!host.canFx||!active()){host.fx=0;$('fx').value='0'}
-  host.opened=!panel.hidden;const key=[host.gearAvailable,host.gearOpen,host.gearId,host.gearLv,host.fx,host.meadow,host.lower,host.online,n,auto,host.standalone,panel.hidden,active()].join()
+  host.opened=!panel.hidden;const key=[host.catId,host.catTier,host.catOpen,host.gearAvailable,host.gearOpen,host.gearId,host.gearLv,host.fx,host.meadow,host.lower,host.online,n,auto,host.standalone,panel.hidden,active()].join()
   if(key===prev)return
   document.documentElement.classList.toggle('meadow-lobby',!!host.meadow&&!host.standalone)
-  prev=key;root.hidden=!host.ready||host.online;root.style.zIndex=panel.hidden&&!host.gearOpen?9:12
+  prev=key;root.hidden=!host.ready||host.online;root.style.zIndex=panel.hidden&&!host.gearOpen&&!host.catOpen?9:12
+  $('cats').hidden=!host.catOpen
+  $('cat').hidden=!host.gearAvailable||host.catOpen||host.gearOpen||active()||!panel.hidden
+  $('cat').classList.toggle('on',!!host.catId)
+  $('cat').textContent=host.catId?host.catId.slice(-2)+'번\n'+(host.catTier+1)+'단계':'캐릭터'
   $('kit').hidden=!host.gearOpen
-  $('gear').hidden=!host.gearAvailable||host.gearOpen||active()||!panel.hidden
+  $('gear').hidden=host.catOpen||!host.gearAvailable||host.gearOpen||active()||!panel.hidden
   $('gear').classList.toggle('on',!!host.gearId)
   $('gear').textContent=host.gearId?'장비\nLv.'+host.gearLv:'장비' 
   $('pad').hidden=!active()
   $('pad').style.inset=host.standalone?'0':'12% 0 20%'
   $('bar').hidden=!active()||!panel.hidden
-  $('open').hidden=host.gearOpen||!panel.hidden
+  $('open').hidden=host.catOpen||host.gearOpen||!panel.hidden
   $('bar').classList.toggle('live',!host.standalone);$('bar').classList.toggle('lower',host.lower||host.fx===1)
   if(!panel.hidden||!host.standalone||!active())$('help').hidden=true
   const near=local-starts[i]<starts[i+1]-local?i:i+1,blend=n-local+starts[near]>0&&Math.abs(local-starts[near])<host.blend/2
