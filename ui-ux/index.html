@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=64f5f61fd134cd01","experimentalVK":false,"fileSizes":{"index.pck":48570712,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=2ed00b72b500e59f","experimentalVK":false,"fileSizes":{"index.pck":48576836,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -356,6 +356,23 @@ const engine = new Engine(GODOT_CONFIG);
 #fl-modes{position:absolute;top:max(3px,calc(42% - 159px));right:calc(48px + env(safe-area-inset-right,0px));display:flex;gap:3px;background:#152848ef;padding:3px;pointer-events:auto;border-radius:14px}
 #fl-modes button{background:none;color:white;border:0;min-width:44px}
 #fl-modes button[aria-pressed=true]{background:#ffda59;color:#152848}
+#floor-lab #fl-reward{position:absolute;left:env(safe-area-inset-left,0px);top:42%;min-width:46px;border-radius:0 13px 13px 0;background:#ffe052;color:#10204b;border:2px solid #142851;pointer-events:auto;font-size:13px;line-height:1.25}
+#fl-demo{position:absolute;inset:0;pointer-events:auto;touch-action:none}
+#fl-events{position:absolute;bottom:max(5px,env(safe-area-inset-bottom));width:min(96%,460px);left:50%;transform:translateX(-50%);padding:7px;border-radius:17px;background:#102049f5;color:#fff;box-shadow:0 3px 15px #07102a44}
+#fl-events header,#fl-events footer{display:flex;align-items:center;gap:4px}
+#fl-events header{justify-content:space-between;padding-left:4px}
+#fl-events span{font-size:11px;color:#d1e0ff}
+#fl-picks{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:5px 0}
+#floor-lab #fl-events button{font-size:clamp(11px,3.25vw,14px);flex:1;min-height:39px;padding:3px 1px;border:none;color:#14274b}
+#floor-lab #fl-events header button{flex:none;padding:4px 9px}
+#floor-lab #fl-events footer button{background:#324a78;color:white}
+#floor-lab #fl-events [aria-pressed=true],#floor-lab #fl-back{background:#ffde44}
+#fl-demo.fold #fl-picks,#fl-demo.fold header span,#fl-demo.fold footer button:not(#fl-fold){display:none}
+#fl-demo.fold #fl-events{display:flex;justify-content:space-between;gap:5px}
+#fl-demo.fold header{flex:1}
+#fl-demo.fold footer{width:22%}
+html.rewards-on #play-meter{visibility:hidden}
+
 </style>
 <style>
 #play-meter{position:fixed;right:env(safe-area-inset-right,0px);top:min(calc(42% + 106px),calc(100% - 92px));z-index:10;color:#fff;background:#142747e8;border:1px solid #ffffff63;border-right:0;border-radius:11px 0 0 11px;min-height:42px;width:clamp(34px,8.3vw,42px);padding:5px 0;pointer-events:auto;touch-action:manipulation;font:700 11px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:pre;text-align:center}
@@ -366,6 +383,15 @@ const engine = new Engine(GODOT_CONFIG);
 <button type="button" id="play-meter" aria-label="성능 표시 · 초당 프레임, 평균 프레임 간격, 평균 처리 시간" title="FPS · 평균 간격 · 게임 처리 시간 (ms)"></button>
 
 <div id="floor-lab" hidden>
+ <button id="fl-reward" hidden>알림<br>보상</button>
+ <div id="fl-demo" hidden>
+  <div id="fl-events">
+   <header><strong>알림 · 보상</strong><span>게임 정지 중 · 자동 반복</span><button id="fl-back">게임 복귀</button></header>
+   <div id="fl-picks"></div>
+   <footer><button id="fl-replay">↺ 다시</button><button id="fl-stop">일시정지</button><button id="fl-rate">1배속</button><button id="fl-fold">접기</button></footer>
+  </div>
+ </div>
+
  <button id="fl-cat" hidden>캐릭터</button>
  <div id="fl-cats" hidden role="dialog" aria-label="캐릭터 테스트">
   <header><strong>캐릭터 테스트</strong><button id="fl-cat-close">닫기</button></header>
@@ -420,7 +446,7 @@ const engine = new Engine(GODOT_CONFIG);
 <script>
 (()=>{
  if(!location.pathname.includes('/ui-ux/'))return;
- const host=window.CattrisFloors={buttonMode:2,landingMode:2,jumpMode:2,runMode:2,idleMode:4,fallMode:0,flickMode:2,chargeMode:4,heightMode:0,heightReplay:0,catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
+ const host=window.CattrisFloors={rewardReady:false,rewardSolo:true,rewardId:-1,rewardPaused:false,rewardSpeed:1,rewardSerial:0,buttonMode:2,landingMode:2,jumpMode:2,runMode:2,idleMode:4,fallMode:0,flickMode:2,chargeMode:4,heightMode:0,heightReplay:0,catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
  const meter=document.getElementById('play-meter')
  let generation=0,enabled=new URLSearchParams(location.search).get('fps')==='1'
  function resetMeter(){
@@ -604,11 +630,42 @@ const engine = new Engine(GODOT_CONFIG);
  }
  $('motion').onclick=()=>{showModes=!showModes;drawModes()}
  Array.from($('modes').children).forEach((b,i)=>b.onclick=()=>{host[modeField]=i;if(modeField==='chargeMode')host.chargeReplay++;if(modeField==='heightMode')host.heightReplay++;drawModes();document.getElementById('canvas').focus({preventScroll:true})})
+ let rewardAuto=new URLSearchParams(location.search).get('rewards')==='1'
+ const rewardNames=['시작','1줄','더블','트리플','쿼드','콤보 4','신기록','경고','연속','10층']
+ function pickReward(i){
+  host.rewardPaused=false;host.rewardId=i;host.rewardSerial++;sync()
+ }
+ const picks=rewardNames.map((label,i)=>{
+  const b=document.createElement('button')
+  b.textContent=label;b.onclick=()=>pickReward(i)
+  $('picks').append(b);return b
+ })
+ function syncRewards(){
+  const on=host.rewardId>=0
+  $('demo').hidden=!on
+  document.documentElement.classList.toggle('rewards-on',on)
+  $('reward').hidden=on||!host.rewardReady||active()||!panel.hidden||host.gearOpen||host.catOpen
+  if(!on)return
+  picks[6].textContent=host.rewardSolo?'신기록':'탈락'
+  picks.forEach((b,i)=>b.setAttribute('aria-pressed',i===host.rewardId))
+  $('stop').textContent=host.rewardPaused?'재생':'일시정지'
+  $('rate').textContent=host.rewardSpeed+'배속'
+  $('events').querySelector('strong').textContent=picks[host.rewardId].textContent+' 테스트'
+  $('events').querySelector('span').textContent=host.rewardId===8?(host.rewardSolo?'트리플 → 신기록':'연속 탈락'):host.rewardId===7?(host.rewardSolo?'경고 → 신기록':'경고 → 탈락'):'게임 정지 · 자동 반복'
+ }
+ $('reward').onclick=()=>{showModes=false;pickReward(3)}
+ $('back').onclick=()=>{host.rewardId=-1;host.rewardSpeed=1;$('demo').classList.remove('fold');$('fold').textContent='접기';sync();document.getElementById('canvas').focus({preventScroll:true})}
+ $('stop').onclick=()=>{host.rewardPaused=!host.rewardPaused;syncRewards()}
+ $('rate').onclick=()=>{host.rewardSpeed=host.rewardSpeed===1?.5:host.rewardSpeed===.5?.25:1;syncRewards()}
+ $('replay').onclick=()=>pickReward(host.rewardId)
+ $('fold').onclick=()=>{$('fold').textContent=$('demo').classList.toggle('fold')?'펼치기':'접기'}
+
+
  function sync(){
   const n=Math.max(0,Math.floor(host.height)),local=n%cycle,i=starts.findIndex(v=>v>local)-1
   $('fxbox').hidden=!host.canFx
   if(!host.canFx||!active()){host.fx=0;$('fx').value='0'}
-  host.opened=!panel.hidden;const key=[host.catId,host.catTier,host.catOpen,host.gearAvailable,host.gearOpen,host.gearId,host.gearLv,host.fx,host.meadow,host.lower,host.online,n,auto,host.standalone,panel.hidden,active()].join()
+  host.opened=!panel.hidden;const key=[host.rewardId,host.rewardReady,host.rewardSolo,host.rewardSerial,host.catId,host.catTier,host.catOpen,host.gearAvailable,host.gearOpen,host.gearId,host.gearLv,host.fx,host.meadow,host.lower,host.online,n,auto,host.standalone,panel.hidden,active()].join()
   if(key===prev)return
   document.documentElement.classList.toggle('meadow-lobby',!!host.meadow&&!host.standalone)
   prev=key;root.hidden=!host.ready||host.online;root.style.zIndex=panel.hidden&&!host.gearOpen&&!host.catOpen?9:12
@@ -618,13 +675,15 @@ const engine = new Engine(GODOT_CONFIG);
   $('cat').textContent=host.catId?host.catId.slice(-2)+'번\n'+(host.catTier+1)+'단계':'캐릭터'
   $('kit').hidden=!host.gearOpen
   $('gear').hidden=host.catOpen||!host.gearAvailable||host.gearOpen||active()||!panel.hidden
+  if(host.rewardId>=0)$('gear').hidden=$('cat').hidden=true
+  syncRewards()
   drawModes()
   $('gear').classList.toggle('on',!!host.gearId)
   $('gear').textContent=host.gearId?'장비\nLv.'+host.gearLv:'장비' 
   $('pad').hidden=!active()
   $('pad').style.inset=host.standalone?'0':'12% 0 20%'
   $('bar').hidden=!active()||!panel.hidden
-  $('open').hidden=host.catOpen||host.gearOpen||!panel.hidden
+  $('open').hidden=host.rewardId>=0||host.catOpen||host.gearOpen||!panel.hidden
   $('bar').classList.toggle('live',!host.standalone);$('bar').classList.toggle('lower',host.lower||host.fx===1)
   if(!panel.hidden||!host.standalone||!active())$('help').hidden=true
   const near=local-starts[i]<starts[i+1]-local?i:i+1,blend=n-local+starts[near]>0&&Math.abs(local-starts[near])<host.blend/2
@@ -688,6 +747,7 @@ const engine = new Engine(GODOT_CONFIG);
  function frame(now){
   if(host.ready){
    if(!starts)initRoute()
+   if(rewardAuto&&host.rewardReady&&!host.online){rewardAuto=false;pickReward(3)}
    passTick(now)
    if(host.online){panel.hidden=true;host.height=-1;auto=false}
    if(auto){host.height=Math.min(end,host.height+Math.min(100,now-last)*.005);last=now;if(host.height>=end)auto=false}
