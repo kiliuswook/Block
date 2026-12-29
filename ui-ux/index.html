@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=739de607c6624ad2","experimentalVK":false,"fileSizes":{"index.pck":48146996,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=4ca5ae880947c2b2","experimentalVK":false,"fileSizes":{"index.pck":48148692,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -291,7 +291,7 @@ const engine = new Engine(GODOT_CONFIG);
 #floor-lab button,#floor-lab input{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #floor-lab button{border:1px solid #cfdaed;background:white;border-radius:11px;font-weight:650;min-height:40px;padding:5px 9px}
 #floor-lab button:active{background:#dde9ff}
-#floor-lab #fl-cat,#floor-lab #fl-gear,#floor-lab #fl-open{position:absolute;right:env(safe-area-inset-right,0px);top:calc(42% + 53px);width:clamp(34px,8.3vw,42px);min-height:46px;padding:4px 0;border-radius:12px 0 0 12px;background:#152848e8;color:white;font-size:12px;pointer-events:auto}
+#floor-lab #fl-motion,#floor-lab #fl-cat,#floor-lab #fl-gear,#floor-lab #fl-open{position:absolute;right:env(safe-area-inset-right,0px);top:calc(42% + 53px);width:clamp(34px,8.3vw,42px);min-height:46px;padding:4px 0;border-radius:12px 0 0 12px;background:#152848e8;color:white;font-size:12px;pointer-events:auto}
 #fl-cats,#fl-kit,#fl-panel{position:absolute;pointer-events:auto;bottom:max(8px,env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(94vw,430px);max-height:88%;overflow:auto;overscroll-behavior:contain;background:#f2f6ff;border-radius:20px;padding:14px;box-shadow:0 4px 30px #07112861;touch-action:pan-y}
 #fl-panel header,#fl-panel form,#fl-panel footer,#fl-bar{display:flex;gap:6px;align-items:center;margin:0}
 #fl-panel header{justify-content:space-between;font-size:16px}
@@ -352,6 +352,10 @@ const engine = new Engine(GODOT_CONFIG);
 #fl-cats #fl-apply-cat{flex:1;background:#214994;color:white}
 @media(max-width:360px){#floor-lab #fl-cats{padding:8px}#fl-cats button{font-size:11px}#fl-cats footer button{font-size:12px}}
 @media(max-height:520px){#floor-lab #fl-cats{overflow:auto}#fl-cats #fl-roster{min-height:145px}}
+#floor-lab #fl-motion{top:max(3px,calc(42% - 159px));width:44px;white-space:pre-line}
+#fl-modes{position:absolute;top:max(3px,calc(42% - 159px));right:calc(48px + env(safe-area-inset-right,0px));display:flex;gap:3px;background:#152848ef;padding:3px;pointer-events:auto;border-radius:14px}
+#fl-modes button{background:none;color:white;border:0;min-width:44px}
+#fl-modes button[aria-pressed=true]{background:#ffda59;color:#152848}
 </style>
 <style>
 #play-meter{position:fixed;right:env(safe-area-inset-right,0px);top:min(calc(42% + 106px),calc(100% - 92px));z-index:10;color:#fff;background:#142747e8;border:1px solid #ffffff63;border-right:0;border-radius:11px 0 0 11px;min-height:42px;width:clamp(34px,8.3vw,42px);padding:5px 0;pointer-events:auto;touch-action:manipulation;font:700 11px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:pre;text-align:center}
@@ -382,6 +386,8 @@ const engine = new Engine(GODOT_CONFIG);
   <p>외형만 변경되며 장비와 능력치는 유지됩니다. 적용한 판은 결과 정산에서 제외됩니다.</p>
   <footer><button id="fl-reset-cat">원래 캐릭터로</button><button id="fl-apply-cat">적용</button></footer>
  </div>
+ <button id="fl-motion" hidden aria-controls="fl-modes">버튼</button>
+ <div id="fl-modes" hidden><button>기존</button><button>A</button><button>B</button><button>C</button></div>
  <button id="fl-gear" hidden>장비</button>
  <div id="fl-kit" hidden role="dialog" aria-label="장비 테스트">
  <header><strong>장비 테스트</strong><button id="fl-cancel">닫기</button></header>
@@ -414,7 +420,7 @@ const engine = new Engine(GODOT_CONFIG);
 <script>
 (()=>{
  if(!location.pathname.includes('/ui-ux/'))return;
- const host=window.CattrisFloors={catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
+ const host=window.CattrisFloors={buttonMode:0,catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
  const meter=document.getElementById('play-meter')
  let generation=0,enabled=new URLSearchParams(location.search).get('fps')==='1'
  function resetMeter(){
@@ -582,6 +588,16 @@ const engine = new Engine(GODOT_CONFIG);
  $('cat-close').onclick=closeCat
  $('reset-cat').onclick=()=>{host.catId='';closeCat()}
  $('apply-cat').onclick=()=>{host.catTier=catTier;host.catId=catChoice;closeCat()}
+ let showModes=new URLSearchParams(location.search).get('buttons')==='1'
+ function drawModes(){
+  $('motion').hidden=$('gear').hidden
+  $('motion').textContent='버튼\n'+$('modes').children[host.buttonMode].textContent
+  $('motion').setAttribute('aria-expanded',String(showModes))
+  $('modes').hidden=!showModes||$('gear').hidden
+  Array.from($('modes').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===host.buttonMode)))
+ }
+ $('motion').onclick=()=>{showModes=!showModes;drawModes()}
+ Array.from($('modes').children).forEach((b,i)=>b.onclick=()=>{host.buttonMode=i;drawModes();document.getElementById('canvas').focus({preventScroll:true})})
  function sync(){
   const n=Math.max(0,Math.floor(host.height)),local=n%cycle,i=starts.findIndex(v=>v>local)-1
   $('fxbox').hidden=!host.canFx
@@ -596,6 +612,7 @@ const engine = new Engine(GODOT_CONFIG);
   $('cat').textContent=host.catId?host.catId.slice(-2)+'번\n'+(host.catTier+1)+'단계':'캐릭터'
   $('kit').hidden=!host.gearOpen
   $('gear').hidden=host.catOpen||!host.gearAvailable||host.gearOpen||active()||!panel.hidden
+  drawModes()
   $('gear').classList.toggle('on',!!host.gearId)
   $('gear').textContent=host.gearId?'장비\nLv.'+host.gearLv:'장비' 
   $('pad').hidden=!active()

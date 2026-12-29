@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>캣트리스 · 버튼 모션 비교</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0 auto;max-width:470px;color:#102545;background:#eff6ff;font:15px system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 10px calc(16px + env(safe-area-inset-bottom));user-select:none}
+header,nav,h2{display:flex;align-items:center;justify-content:space-between}
+strong{font-size:11px;letter-spacing:2px;color:#3869bc}
+h1{font-size:24px;margin:2px 0;letter-spacing:-1px}
+a,button{font:700 14px system-ui;cursor:pointer;color:inherit;border:none;padding:11px 14px;border-radius:14px;text-decoration:none;touch-action:manipulation;background:white;box-shadow:0 2px #b7cae6}
+a{background:#ffd239;box-shadow:0 3px #cf891b}
+p{margin:14px 0 10px;font-size:13px;color:#405679}
+nav{gap:8px;margin-bottom:14px}
+button{flex:1}button[aria-pressed=true]{background:#17335c;color:white;box-shadow:0 2px #081d40}
+button[aria-pressed=true]:before{content:'✓ ';color:#ffda58}
+article{background:white;border-radius:18px;overflow:hidden;margin-bottom:10px;box-shadow:0 2px 5px #24477720}
+h2{margin:0;font-size:15px;justify-content:flex-start;gap:9px;padding:7px 12px}
+b{font-size:13px;color:white;background:var(--tag);min-width:42px;text-align:center;border-radius:8px;padding:4px}
+small{margin-left:auto;color:#576782;font-size:12px;font-weight:500}
+canvas{display:block;width:100%;touch-action:none;cursor:pointer}
+@media(max-height:740px){body{padding-top:6px}article{margin-bottom:6px}h2{padding:4px 10px}nav{margin-bottom:8px}p{margin:6px 0}}
+</style>
+<header><div><strong>CATTRIS / PLAY LAB</strong><h1>버튼 모션 비교</h1></div><a href="./?buttons=1">게임에서 비교 ↗</a></header>
+<p>버튼을 짧게 탭하거나 길게 눌러 보세요.</p>
+<nav><button aria-pressed="true">동시 비교</button><button aria-pressed="false">느리게 0.5×</button></nav>
+<main></main>
+<script>
+const [sync,slow]=document.querySelectorAll('button'), touches=new Map(), decks=[]
+let time=0,last=performance.now(),frame=0
+const on=b=>b.getAttribute('aria-pressed')==='true'
+const tick=()=>{const now=performance.now();time+=(now-last)*(on(slow)?.0005:.001);last=now}
+for(const b of [sync,slow])b.onclick=()=>{tick();b.setAttribute('aria-pressed',String(!on(b)));update()}
+const claw=new Image();claw.onload=()=>update();claw.src='buttons-claw.png'
+const centers=[55,145,231,326]
+const pulse=(t,d)=>Math.sin(Math.PI*Math.max(0,Math.min(1,t/d)))
+function draw(g,m,i,state){
+ const p=time-state.start,r=time-state.end,h=+state.down
+ let sx=1,sy=1,z=0
+ if(m===1)sx=sy=1-.035*h-.045*pulse(p,.09)+.045*pulse(r-.04,.15)
+ if(m===2){const k=.05*h+.12*pulse(p,.14)-.11*pulse(r-.065,.14)+.04*pulse(r-.205,.12);sx+=k*.34;sy-=k}
+ if(m===3){z=8*pulse(p,.17)+3*h-3*pulse(r-.1,.13);sx=sy=1+.07*pulse(r-.05,.15)-.055*h}
+ g.save();g.translate(centers[i],52);g.scale(sx,sy)
+ const circle=(y,r,color)=>{g.fillStyle=color;g.beginPath();g.arc(0,y,r,0,Math.PI*2);g.fill()}
+ if(i===2){
+  circle(0,36,'#34265c');circle(0,33.84,'#7042ad')
+  g.translate(0,h?1.08:-2.16);circle(0,32.4,'#b692fb');circle(0,29.16,'#e4d6ff')
+  if(claw.naturalWidth)g.drawImage(claw,-26.64,-26.64-z*36/65,53.28,53.28)
+ }else{
+  const jump=i===3,w=jump?100:82,H=jump?86:80,u=H/80
+  g.strokeStyle=jump?'#102545':'#819dc4';g.lineWidth=2
+  const box=(y,height,color)=>{g.fillStyle=color;g.beginPath();g.roundRect(1-w/2,y+1,w-2,height-2,17*u);g.fill();g.stroke()}
+  box(-H/2,H,jump?'#c77815':'#9eb5d2')
+  box(-H/2+4*h*u,H-5*u,jump?(h?'#e0b932':'#ffd239'):(h?'#dedfe0':'#fcfeff'))
+  g.scale(u,u);g.translate(0,-2.5+4*h);g.strokeStyle='#102545';g.lineCap='round';g.lineJoin='round'
+  const line=(x,y,a,b,v=8)=>{g.lineWidth=v;g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke()}
+  if(!jump)g.scale(i?1:-1,1)
+  g.translate(jump?0:z,jump?-z:0)
+  if(z>4)for(const s of [-7,7])jump?line(s,15,s,15+z,3):line(-15,s,-15-z,s,3)
+  if(jump){line(-16,0,0,-15);line(16,0,0,-15);line(0,-15,0,18);line(-10,-24,10,-24,4)}
+  else{line(-8,15,8,0);line(-8,-15,8,0)}
+ }
+ g.restore()
+}
+function update(){
+ tick();cancelAnimationFrame(frame);let active=false
+ decks.forEach(({g,keys},m)=>{
+  g.fillStyle='#e5effc';g.fillRect(0,0,390,104)
+  keys.forEach((k,i)=>{
+   const down=Array.from(touches.values()).some(t=>t.i===i&&(on(sync)||t.m===m))
+   if(k.down!==down){k.down=down;if(down){k.start=time;k.end=-9}else k.end=time}
+   draw(g,m,i,k)
+   if(time-Math.max(k.start,k.end)<.36)active=true
+  })
+ })
+ if(active)frame=requestAnimationFrame(update)
+}
+;[['기존','기본','눌림과 밝기 변화','#546b88'],['A','절제된 탄성','짧고 단단한 복원','#295fd2'],['B','말랑한 젤리','납작하게 눌린 뒤 두 번 반동','#8041bd'],['C','경쾌한 아케이드','방향 강조와 반동','#c44a26']].forEach(([label,title,hint,color],m)=>{
+ const card=document.createElement('article')
+ card.innerHTML='<h2><b style="--tag:'+color+'">'+label+'</b>'+title+'<small>'+hint+'</small></h2><canvas width="1170" height="312"></canvas>'
+ document.querySelector('main').append(card)
+ const c=card.lastChild,g=c.getContext('2d');g.scale(3,3)
+ decks.push({g,keys:centers.map(()=>({down:false,start:-9,end:-9}))})
+ function track(e){
+  const rect=c.getBoundingClientRect(),x=(e.clientX-rect.left)*390/rect.width
+  const i=e.clientY<rect.top||e.clientY>rect.bottom||x<10||x>380?-1:x<100?0:x<190?1:x<272?2:3
+  touches.set(e.pointerId,{m,i});update()
+ }
+ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);track(e)}
+ c.onpointermove=e=>{if(touches.has(e.pointerId))track(e)}
+ c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{touches.delete(e.pointerId);update()}
+ c.oncontextmenu=e=>e.preventDefault()
+})
+window.onblur=()=>{touches.clear();update()};update()
+</script></html>
