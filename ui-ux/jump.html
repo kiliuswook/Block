@@ -32,16 +32,16 @@ if(jump){
  document.title='캣트리스 · 도약 비교'
  document.querySelector('h1').textContent='도약 모션 비교'
  document.querySelector('a').href='./?jump=1'
- document.querySelector('p').textContent='아무 칸이나 탭해 보세요. 네 고양이가 동시에 점프해요.'
- document.querySelector('p:last-of-type').textContent='착지는 모두 B안 구름 퍼프입니다. 점프 궤적과 먼지는 비교용으로 재현했어요.'
+ document.querySelector('p').textContent='탭하면 함께 점프해요. 착지는 모두 B안 구름 퍼프예요.'
+ document.querySelector('p:last-of-type').textContent='A는 낮게 퍼지고, B는 두 발을 따라 올라가요. C는 작은 구름이 뒤따라요. 점프 궤적과 먼지는 비교용으로 재현했어요.'
 }
-let ms=jump?115:635,last=0,playing=false,repeat=false,speed=1
+let ms=jump?95:635,last=0,playing=false,repeat=false,speed=1
 function play(){ms=0;playing=true;last=performance.now();draw()}
 go.onclick=play
 slow.onclick=()=>{speed=speed===1?.5:1;slow.setAttribute('aria-pressed',speed===.5)}
 loop.onclick=()=>{repeat=!repeat;loop.setAttribute('aria-pressed',repeat);if(repeat&&!playing)play()}
 seek.oninput=()=>{playing=false;ms=+seek.value;draw()}
-const variants=jump?[['기존','기본 도약','#576e8e'],['A','속도선','#255ed4'],['B','물방울','#8344b8'],['C','금빛 발자국','#b74a21']]:[['기존','기본 착지','#576e8e'],['A','잔물결','#255ed4'],['B','구름 퍼프','#8344b8'],['C','별빛','#c44a26']]
+const variants=jump?[['기존','기본 도약','#576e8e'],['A','낮은 구름','#255ed4'],['B','쌍구름','#8344b8'],['C','구름 꼬리','#b74a21']]:[['기존','기본 착지','#576e8e'],['A','잔물결','#255ed4'],['B','구름 퍼프','#8344b8'],['C','별빛','#c44a26']]
 variants.forEach(([tag,name,color])=>{
  const el=document.createElement('article');el.innerHTML='<h2><b style="--c:'+color+'">'+tag+'</b>'+name+'</h2><canvas width="540" height="510"></canvas>';el.onclick=play
  document.querySelector('main').append(el)
@@ -58,23 +58,15 @@ function draw(){
  g.save();g.translate(90,141)
  const dot=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
  g.fillStyle='#0d1d3b88';g.beginPath();g.ellipse(0,0,24+y*.22,3,0,0,7);g.fill()
- if(jump&&ms<280){
- const a=ms/280,b=1-(1-a)**2,u=60
- g.globalAlpha=1-a*a
+ if(jump&&i>0&&ms<280){
+ const [duration,size,spread,rise]=[[200,.095,.25,.07],[260,.126,.13,.32],[280,.115,.24,.48]][i-1]
+ const a=Math.min(ms/duration,1),b=a*(2-a),u=60
+ const r=u*size*(.65+.35*Math.sin(Math.PI*Math.min(a*2,.5)))*(1-a*a)
+ g.globalAlpha=.95*(1-a*a)
  for(const s of [-1,1]){
- if(i===1)for(let j=0;j<2;j++){
- const x=s*(.21+j*.18+b*.18)*u,h=(-.05-b*.17)*u
- g.lineWidth=.055*u*(1-a);g.strokeStyle='#f0fcff';g.beginPath();g.moveTo(x,h);g.lineTo(x+s*(.1+j*.12)*u*(1-a),h+(-.42+j*.21)*u*(1-a));g.stroke()
- }
- if(i===2)for(let j=0;j<3;j++){
- const x=s*(.1+j*.12+b*(.11+j*.09))*u,h=(-.06-b*(.12+.26*(j%2)))*u,r=(.12-j*.024)*u*(1-a*a)
- dot(x,h,r,'#a8e3ffd9');dot(x-r*.29,h-r*.29,r*.35,'#f0fcff')
- }
- if(i===3){
- const x=s*(.19+.1*b)*u,h=(-.09-.17*b)*u,r=u*.1*(1-a*a)
- dot(x,h,r,'#ffd445')
- for(let j=-1;j<=1;j++)dot(x+j*1.16*r,h+(-1.7+.44*Math.abs(j))*r,r*.49,'#ffd445')
- }
+ const x=s*(.2+b*spread),h=-.065-b*rise
+ for(let j=-1;j<=1;j++)dot((x+s*j*(1+b*.4)*size)*u,(h+(j===0?-.52:0)*size)*u,r*(j===0?1.1:.77),'#f3fcff')
+ if(i===3)for(let j=0;j<2;j++)dot(s*(.19+b*(.14-j*.1))*u,(-.04-b*(.24-j*.17))*u,r*(.68-j*.23),'#f3fcff')
  }
  }
  if(ms>=540&&t<1){
