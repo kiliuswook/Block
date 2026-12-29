@@ -335,17 +335,23 @@ const engine = new Engine(GODOT_CONFIG);
 #fl-roster button{position:relative;touch-action:pan-y}
 #fl-roster small{position:absolute;top:3px;left:4px;font-size:9px;color:#485d7c;font-weight:700}
 #fl-cats .cat-icon{display:block;width:min(100%,52px);aspect-ratio:1;margin:auto;background-image:url("cat-previews.webp?v=5e2a101b3fa0b0c8");background-size:1000% 1000%;background-repeat:no-repeat;pointer-events:none}
-#fl-cats #fl-preview{width:clamp(88px,29vw,128px);flex:none;margin:0}
-#fl-cats .cat-stage{display:flex;align-items:center;gap:8px;padding:7px;background:#dce8ff;border-radius:15px}
-#fl-cats .cat-stage>div{flex:1;min-width:0}
-#fl-cats #fl-picked{font-size:14px}
-#fl-cats #fl-tiers{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:5px;gap:4px}
-#fl-tiers button{font-size:11px}
-#fl-cats #fl-tiers .cat-icon{width:min(100%,46px)}
+#fl-cats .cat-stage{background:#dce8ff;border-radius:14px;overflow:hidden;flex:none}
+#fl-cats .cat-track{position:relative;aspect-ratio:420/190;background:#263651;max-height:22vh}
+#fl-cats #fl-pass{width:100%;height:100%;object-fit:contain;display:block}
+#fl-cats #fl-preview{position:absolute;inset:0;width:auto;height:90%}
+#fl-cats #fl-picked,#fl-cats #fl-phase{position:absolute;top:6px;color:white;line-height:1.45;font-size:12px;border-radius:7px;padding:2px 6px;background:#101e39c9}
+#fl-cats #fl-picked{left:6px}
+#fl-cats #fl-phase{right:6px}
+#fl-cats .cat-play{display:flex;align-items:center;padding:5px;gap:8px}
+#fl-cats .cat-play button{min-height:36px;padding:0 8px;white-space:nowrap}
+#fl-cats #fl-pass-time{min-width:0;flex:1;margin:0;accent-color:#2350a0;touch-action:none;height:32px}
+#fl-cats #fl-tiers{grid-template-columns:repeat(4,minmax(0,1fr));margin:0 5px 5px;gap:4px}
+#fl-cats #fl-tiers button{display:flex;align-items:center;justify-content:center;font-size:11px}
+#fl-cats #fl-tiers .cat-icon{width:min(53%,43px);margin:0}
 #floor-lab #fl-cat.on,#fl-cats button[aria-pressed=true]{background:#ffda59;color:#172848;border-color:#d99830;box-shadow:inset 0 0 0 1px #d99830}
 #fl-cats #fl-apply-cat{flex:1;background:#214994;color:white}
-@media(max-width:360px){#floor-lab #fl-cats{padding:8px}#fl-cats button{font-size:11px}#fl-cats footer button{font-size:12px}#fl-cats #fl-preview{width:82px}}
-@media(max-height:460px){#floor-lab #fl-cats{overflow:auto}#fl-cats #fl-roster{min-height:145px}}
+@media(max-width:360px){#floor-lab #fl-cats{padding:8px}#fl-cats button{font-size:11px}#fl-cats footer button{font-size:12px}}
+@media(max-height:520px){#floor-lab #fl-cats{overflow:auto}#fl-cats #fl-roster{min-height:145px}}
 </style>
 <style>
 #play-meter{position:fixed;right:env(safe-area-inset-right,0px);top:min(calc(42% + 106px),calc(100% - 92px));z-index:10;color:#fff;background:#142747e8;border:1px solid #ffffff63;border-right:0;border-radius:11px 0 0 11px;min-height:42px;width:clamp(34px,8.3vw,42px);padding:5px 0;pointer-events:auto;touch-action:manipulation;font:700 11px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:pre;text-align:center}
@@ -360,10 +366,17 @@ const engine = new Engine(GODOT_CONFIG);
  <div id="fl-cats" hidden role="dialog" aria-label="캐릭터 테스트">
   <header><strong>캐릭터 테스트</strong><button id="fl-cat-close">닫기</button></header>
   <div class="cat-stage">
-   <span class="cat-icon" id="fl-preview" role="img"></span>
-   <div><b id="fl-picked" aria-live="polite"></b>
-    <section id="fl-tiers" aria-label="파츠 장착 단계"></section>
+   <div class="cat-track">
+    <span class="cat-icon" id="fl-preview" role="img"></span>
+    <canvas id="fl-pass" width="840" height="380" hidden aria-label="블록 통과 모션"></canvas>
+    <b id="fl-picked" aria-live="polite"></b><span id="fl-phase"></span>
    </div>
+   <div class="cat-play">
+    <button id="fl-pass-toggle">▶ 재생</button>
+    <input type="range" id="fl-pass-time" min="0" max="1000" value="0" aria-label="블록 통과 위치">
+    <button id="fl-pass-dir">오른쪽 →</button>
+   </div>
+   <section id="fl-tiers" aria-label="파츠 장착 단계"></section>
   </div>
   <section id="fl-roster" aria-label="캐릭터 선택"></section>
   <p>외형만 변경되며 장비와 능력치는 유지됩니다. 적용한 판은 결과 정산에서 제외됩니다.</p>
@@ -459,7 +472,73 @@ const engine = new Engine(GODOT_CONFIG);
   const frame=catOrder.indexOf(code)*4+tier
   icon.style.backgroundPosition=(frame%10*100/9)+'% '+(Math.floor(frame/10)*100/9)+'%'
  }
+ const passVersions={"char01-0": "d4153c30e8b0", "char01-1": "67af0e600891", "char01-2": "1c1e079d5526", "char01-3": "ebaee254da81", "char02-0": "8ae2d97f09f3", "char02-1": "6c40b5807e13", "char02-2": "585581b32faf", "char02-3": "8a0365dad94b", "char03-0": "938bc0394546", "char03-1": "23f6f32e2033", "char03-2": "f78698387f45", "char03-3": "c4505a2b4e07", "char04-0": "9aa5aa552910", "char04-1": "c9e1e63b6942", "char04-2": "8251ba6b4d2b", "char04-3": "942accb72bc4", "char05-0": "74065346af9f", "char05-1": "02047bc53c04", "char05-2": "50870cc13057", "char05-3": "7335bec4e583", "char06-0": "4d05d31c87f3", "char06-1": "a880d9662c11", "char06-2": "470b830d750d", "char06-3": "80dc6d8d2380", "char07-0": "10649cf72a1f", "char07-1": "eeb036404e3e", "char07-2": "9bfbdbcff0b3", "char07-3": "a27e54e44cf2", "char08-0": "2db5812051e5", "char08-1": "4cec4b3c6fa7", "char08-2": "0e24d2be2f23", "char08-3": "3ed76cfe6311", "char09-0": "db0789bad38d", "char09-1": "1f7d54b48ec2", "char09-2": "62f085a4acab", "char09-3": "35724ffc0baa", "char10-0": "7635fcaaa191", "char10-1": "9bb7a7f1d618", "char10-2": "02f2f7093469", "char10-3": "af47772c3700", "char11-0": "3947c328e047", "char11-1": "871fc5da7cfe", "char11-2": "ec9c52e072bb", "char11-3": "6b23159379e6", "char13-0": "4da7a1e35f0a", "char13-1": "819c993a3140", "char13-2": "b0c072595622", "char13-3": "1ac0cc92eb85", "char16-0": "3c216c5dcb63", "char16-1": "838b14c6dfba", "char16-2": "37c2c3b590a8", "char16-3": "36a541317b0b", "char17-0": "4dc984c07b2a", "char17-1": "7a8b16e8a74e", "char17-2": "5e820c6be41b", "char17-3": "e68497e69e8f", "char21-0": "609611ede43c", "char21-1": "569626cea55a", "char21-2": "a5aa9915e10e", "char21-3": "8f64ff4d5c8b", "char22-0": "a333cdbdace0", "char22-1": "b4fa775e2fbd", "char22-2": "f6858160b1c2", "char22-3": "156bffae83f4", "char24-0": "814401c0413d", "char24-1": "67bb7a9641ba", "char24-2": "7e1f9c7d6046", "char24-3": "f30f8509850c", "char26-0": "1f617cbdb4d5", "char26-1": "9cad6f5dc315", "char26-2": "ad1c59bc734c", "char26-3": "f8938cb5e335", "char27-0": "5a0c14e5e63b", "char27-1": "e765f9a38d0c", "char27-2": "50b87c1d6a9e", "char27-3": "42e1a485eea3", "char28-0": "e645d5c5ee81", "char28-1": "86f4c8b146e6", "char28-2": "c3cf120819ef", "char28-3": "c243e1b82bd5", "char33-0": "4bdfc94320e3", "char33-1": "7d16a4eae078", "char33-2": "41c0b0c7e864", "char33-3": "4902c5811c13", "char34-0": "be54c89f7775", "char34-1": "2352f99aabc1", "char34-2": "b5af2e20bfba", "char34-3": "a3751afdd11c", "char38-0": "3ccd7dba82b4", "char38-1": "f51b1471137c", "char38-2": "1c1d72b0b173", "char38-3": "71fc092962ee", "char44-0": "e1fa75f4b506", "char44-1": "acb46c54c9fe", "char44-2": "b4a24e89ee2b", "char44-3": "6c5a6a1525a3", "char50-0": "a1c885fd40fa", "char50-1": "0dcf5dbabea2", "char50-2": "998c63827c16", "char50-3": "6f939c2e7b66"}
+ const stage=$('pass'),ctx=stage.getContext('2d'),sliderPass=$('pass-time')
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ let sheet=null,passKey='',progress=0,passLast=0,direction=1,running=!reduced.matches
+ function controls(){
+  $('pass-toggle').textContent=running?'Ⅱ 일시정지':'▶ 재생'
+  $('pass-dir').textContent=direction===1?'오른쪽 →':'← 왼쪽'
+  sliderPass.value=Math.round(progress*1000)
+ }
+ function drawPass(){
+  if(!sheet)return
+  const t=progress,cell=247*.49/1.2
+  // Camera follows the player while the block crosses one cell over the feet.
+  let gap,pose,phase
+  if(t<.16){gap=3-2.123*t/.16;pose=0;phase='접근'}
+  else if(t<.40){const u=(t-.16)/.24;gap=.877-.566*u;pose=Math.round(20*u);phase='진입'}
+  else if(t<.69){gap=.311-1.283*(t-.40)/.29;pose=20;phase='눌림'}
+  else if(t<.88){const u=(t-.69)/.19;gap=-.972-.88*u;pose=20+Math.floor(11*u);phase='복원'}
+  else{gap=-1.852-1.148*(t-.88)/.12;pose=31;phase='기본'}
+  if(direction<0)pose+=32
+  const x=210-direction*32*Math.sin(2*Math.PI*t), y=157
+  ctx.setTransform(2,0,0,2,0,0)
+  ctx.fillStyle='#263651';ctx.fillRect(0,0,420,190)
+  function block(cx,top,fill,edge){
+   ctx.fillStyle=edge;ctx.beginPath();ctx.roundRect(cx-cell/2+1,top,cell-2,cell-1,12);ctx.fill()
+   ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(cx-cell/2+5,top+4,cell-10,cell-12,9);ctx.fill()
+   ctx.fillStyle='#ffffff88';ctx.beginPath();ctx.roundRect(cx-cell/2+13,top+8,cell-26,6,3);ctx.fill()
+  }
+  for(let i=-4;i<=4;i++)block(x+direction*gap*cell+i*cell,y,'#4178ee','#10173d')
+  block(x+direction*gap*cell,y-cell*2,'#9050ed','#160f44')
+  ctx.fillStyle='#09132766';ctx.beginPath();ctx.ellipse(x,y,46,5,0,0,Math.PI*2);ctx.fill()
+  ctx.drawImage(sheet,pose%8*192,Math.floor(pose/8)*192,192,192,x-80,y-157,192,192)
+  if($('phase').textContent!==phase)$('phase').textContent=phase
+  sliderPass.value=Math.round(t*1000)
+ }
+ function loadPass(){
+  const key=catChoice+'-'+catTier
+  if(key===passKey&&sheet){drawPass();return}
+  passKey=key;sheet=null
+  stage.hidden=true;$('preview').hidden=false
+  $('phase').textContent='준비 중'
+  if(running)progress=0
+  controls()
+  const img=new Image()
+  img.onload=()=>{
+   if(passKey!==key)return
+   sheet=img;stage.hidden=false;$('preview').hidden=true
+   passLast=performance.now();drawPass()
+  }
+  img.onerror=()=>{if(key===passKey){passKey='';$('phase').textContent='재시도'}}
+  img.src='cat-pass/'+key+'.webp?v='+passVersions[key]
+ }
+ $('pass-toggle').onclick=()=>{
+  if(!passKey){loadPass();return}
+  running=!running
+  if(running&&progress===1)progress=0
+  passLast=performance.now();controls()
+ }
+ $('pass-dir').onclick=()=>{direction*=-1;controls();drawPass()}
+ sliderPass.oninput=()=>{running=false;progress=+sliderPass.value/1000;controls();drawPass()}
+ function passTick(now){
+  if(!host.catOpen||!sheet||!running)return
+  progress=(progress+Math.min(80,Math.max(0,now-passLast))/3800)%1
+  passLast=now;drawPass()
+ }
  function refreshCat(){
+  loadPass()
   portrait($('preview'),catChoice,catTier)
   const name=catChoice.slice(-2)+' '+roster[catChoice]+' · '+(catTier+1)+'단계'
   $('picked').textContent=name
@@ -586,6 +665,7 @@ const engine = new Engine(GODOT_CONFIG);
  function frame(now){
   if(host.ready){
    if(!starts)initRoute()
+   passTick(now)
    if(host.online){panel.hidden=true;host.height=-1;auto=false}
    if(auto){host.height=Math.min(end,host.height+Math.min(100,now-last)*.005);last=now;if(host.height>=end)auto=false}
    if(standalone!==host.standalone){standalone=host.standalone;if(standalone){$('help').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('help').hidden=true,3400)}}
