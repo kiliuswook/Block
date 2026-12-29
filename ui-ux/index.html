@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=6caccd1aa83dd0c3","experimentalVK":false,"fileSizes":{"index.pck":44111108,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=80df41d584db96c0","experimentalVK":false,"fileSizes":{"index.pck":44145196,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -309,6 +309,10 @@ const engine = new Engine(GODOT_CONFIG);
 #fl-bar button{min-height:33px;padding:3px 7px;font-size:12px;color:white;background:#ffffff15;border-color:#ffffff42}
 #fl-bar #fl-info{min-width:99px;border:0;background:transparent}
 #fl-help{position:absolute;bottom:8%;left:50%;transform:translateX(-50%);border-radius:16px;text-align:center;padding:7px 12px;background:#14274cce;color:white;width:max-content;max-width:95%;font-size:12px}
+@media (orientation:portrait) {
+ html.meadow-lobby #screen-toggle { top:20% }
+ html.meadow-lobby #floor-lab #fl-open { top:calc(20% + 53px) }
+}
 </style>
 <div id="floor-lab" hidden>
  <div id="fl-pad" hidden></div>
@@ -337,8 +341,9 @@ const engine = new Engine(GODOT_CONFIG);
  for(const e of ['pointerdown','pointerup','pointermove','touchstart','touchmove','touchend','touchcancel','mousedown','mouseup','keydown','keyup','click'])root.addEventListener(e,ev=>ev.stopPropagation())
  function sync(){
   const n=Math.max(0,Math.floor(host.height)),local=n%cycle,i=starts.findIndex(v=>v>local)-1
-  host.opened=!panel.hidden;const key=[host.lower,host.online,n,auto,host.standalone,panel.hidden,active()].join()
+  host.opened=!panel.hidden;const key=[host.meadow,host.lower,host.online,n,auto,host.standalone,panel.hidden,active()].join()
   if(key===prev)return
+  document.documentElement.classList.toggle('meadow-lobby',!!host.meadow&&!host.standalone)
   prev=key;root.hidden=!host.ready||host.online;root.style.zIndex=panel.hidden?9:12
   $('pad').hidden=!active()
   $('pad').style.inset=host.standalone?'0':'12% 0 20%'
