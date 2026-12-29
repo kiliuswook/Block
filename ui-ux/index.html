@@ -324,18 +324,28 @@ const engine = new Engine(GODOT_CONFIG);
 #fl-kit header button,#fl-kit footer button{padding:5px 12px}
 #fl-kit #fl-equip{flex:1;background:#214994;color:white}
 #floor-lab #fl-cat{top:max(5px,calc(42% - 106px));width:44px;white-space:pre-line}
+#floor-lab #fl-cats{padding:12px;max-height:calc(100% - 24px - env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:9px;overflow:hidden}
 #fl-cats header,#fl-cats footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#fl-cats p{color:#415374;font-size:13px;margin:9px 0}
 #fl-cats strong{font-size:18px}
+#fl-cats p{color:#465978;font-size:12px;margin:0}
+#fl-cats button{padding:4px 0;min-height:42px;font-size:12px;overflow-wrap:anywhere;line-height:1.25}
+#fl-cats header button,#fl-cats footer button{padding:6px 12px;font-size:14px}
 #fl-cats section{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-#fl-cats #fl-tiers{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:7px}
-#fl-cats button{padding:6px 3px;min-height:44px;font-size:13px;overflow-wrap:anywhere}
-#fl-cats header button,#fl-cats footer button{padding-inline:12px}
-#fl-cats small{display:block;font-size:10px;color:#526682;font-weight:650}
-#floor-lab #fl-cat.on,#fl-cats button[aria-pressed=true]{background:#ffda59;color:#172848;border-color:#d99830}
+#fl-cats #fl-roster{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;min-height:74px}
+#fl-roster button{position:relative;touch-action:pan-y}
+#fl-roster small{position:absolute;top:3px;left:4px;font-size:9px;color:#485d7c;font-weight:700}
+#fl-cats .cat-icon{display:block;width:min(100%,52px);aspect-ratio:1;margin:auto;background-image:url("cat-previews.webp?v=5e2a101b3fa0b0c8");background-size:1000% 1000%;background-repeat:no-repeat;pointer-events:none}
+#fl-cats #fl-preview{width:clamp(88px,29vw,128px);flex:none;margin:0}
+#fl-cats .cat-stage{display:flex;align-items:center;gap:8px;padding:7px;background:#dce8ff;border-radius:15px}
+#fl-cats .cat-stage>div{flex:1;min-width:0}
+#fl-cats #fl-picked{font-size:14px}
+#fl-cats #fl-tiers{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:5px;gap:4px}
+#fl-tiers button{font-size:11px}
+#fl-cats #fl-tiers .cat-icon{width:min(100%,46px)}
+#floor-lab #fl-cat.on,#fl-cats button[aria-pressed=true]{background:#ffda59;color:#172848;border-color:#d99830;box-shadow:inset 0 0 0 1px #d99830}
 #fl-cats #fl-apply-cat{flex:1;background:#214994;color:white}
-#fl-cats h3{font-size:14px;margin:14px 0 4px}
-@media(max-width:360px){#fl-cats section button{font-size:12px}}
+@media(max-width:360px){#floor-lab #fl-cats{padding:8px}#fl-cats button{font-size:11px}#fl-cats footer button{font-size:12px}#fl-cats #fl-preview{width:82px}}
+@media(max-height:460px){#floor-lab #fl-cats{overflow:auto}#fl-cats #fl-roster{min-height:145px}}
 </style>
 <style>
 #play-meter{position:fixed;right:env(safe-area-inset-right,0px);top:min(calc(42% + 106px),calc(100% - 92px));z-index:10;color:#fff;background:#142747e8;border:1px solid #ffffff63;border-right:0;border-radius:11px 0 0 11px;min-height:42px;width:clamp(34px,8.3vw,42px);padding:5px 0;pointer-events:auto;touch-action:manipulation;font:700 11px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:pre;text-align:center}
@@ -349,11 +359,14 @@ const engine = new Engine(GODOT_CONFIG);
  <button id="fl-cat" hidden>캐릭터</button>
  <div id="fl-cats" hidden role="dialog" aria-label="캐릭터 테스트">
   <header><strong>캐릭터 테스트</strong><button id="fl-cat-close">닫기</button></header>
-  <p>내 캐릭터의 외형만 바뀝니다. 장비와 능력치는 유지됩니다.</p>
+  <div class="cat-stage">
+   <span class="cat-icon" id="fl-preview" role="img"></span>
+   <div><b id="fl-picked" aria-live="polite"></b>
+    <section id="fl-tiers" aria-label="파츠 장착 단계"></section>
+   </div>
+  </div>
   <section id="fl-roster" aria-label="캐릭터 선택"></section>
-  <h3>파츠 장착 단계</h3>
-  <section id="fl-tiers" aria-label="파츠 장착 단계"></section>
-  <p>적용하면 이번 판은 결과 정산 없이 종료됩니다. 보유 캐릭터와 성장 단계는 바뀌지 않습니다.</p>
+  <p>외형만 변경되며 장비와 능력치는 유지됩니다. 적용한 판은 결과 정산에서 제외됩니다.</p>
   <footer><button id="fl-reset-cat">원래 캐릭터로</button><button id="fl-apply-cat">적용</button></footer>
  </div>
  <button id="fl-gear" hidden>장비</button>
@@ -441,14 +454,31 @@ const engine = new Engine(GODOT_CONFIG);
  $('restore').onclick=()=>{host.gearId='';closeKit()}
  $('equip').onclick=()=>{host.gearId=item;host.gearLv=level;closeKit()}
  let catChoice,catTier,roster
+ const catOrder=["char01", "char02", "char03", "char04", "char05", "char06", "char07", "char08", "char09", "char10", "char11", "char13", "char16", "char17", "char21", "char22", "char24", "char26", "char27", "char28", "char33", "char34", "char38", "char44", "char50"]
+ function portrait(icon,code,tier){
+  const frame=catOrder.indexOf(code)*4+tier
+  icon.style.backgroundPosition=(frame%10*100/9)+'% '+(Math.floor(frame/10)*100/9)+'%'
+ }
  function refreshCat(){
+  portrait($('preview'),catChoice,catTier)
+  const name=catChoice.slice(-2)+' '+roster[catChoice]+' · '+(catTier+1)+'단계'
+  $('picked').textContent=name
+  $('preview').setAttribute('aria-label',name+' 미리보기')
+  for(const btn of $('tiers').children)portrait(btn.firstChild,catChoice,+btn.value)
   for(const [group,val] of [['roster',catChoice],['tiers',catTier]])
    for(const btn of $(group).children)btn.setAttribute('aria-pressed',String(btn.value===String(val)))
   $('apply-cat').textContent=roster[catChoice]+' · '+(catTier+1)+'단계 적용'
  }
  function catButton(group,value,top,label,choose){
   const btn=document.createElement('button'),tag=document.createElement('small')
-  tag.textContent=top;btn.value=value;btn.append(tag,label)
+  const icon=document.createElement('span')
+  icon.className='cat-icon';icon.setAttribute('aria-hidden','true');btn.value=value
+  if(group==='roster'){
+   tag.textContent=top;btn.append(tag,icon,label);portrait(icon,value,3)
+   btn.setAttribute('aria-label',top+' '+label)
+  }else{
+   btn.append(icon,top);btn.setAttribute('aria-label',top+' '+label)
+  }
   btn.onclick=()=>{choose();refreshCat()}
   $(group).append(btn)
  }
@@ -464,6 +494,8 @@ const engine = new Engine(GODOT_CONFIG);
   catTier=host.catId?host.catTier:host.initialTier
   $('reset-cat').hidden=!host.catId
   host.catOpen=true;refreshCat();sync();$('cats').scrollTop=0
+  const grid=$('roster'),chosen=grid.querySelector('[aria-pressed=true]')
+  grid.scrollTop=chosen.offsetTop-grid.offsetTop-(grid.clientHeight-chosen.offsetHeight)/2
  }
  function closeCat(){
   host.catOpen=false;sync();document.getElementById('canvas').focus({preventScroll:true})
