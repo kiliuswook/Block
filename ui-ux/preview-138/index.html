@@ -1,0 +1,23 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>캣트리스 · 138 알림과 보상</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2fa;color:#172544;font:14px/1.55 system-ui,sans-serif;word-break:keep-all}main{max-width:510px;margin:auto;padding:10px}h1{font-size:20px;margin:4px 0 10px}small{color:#57679a;letter-spacing:1px}button,select,a{color:#20325c;background:white;border:0;border-radius:10px;font:inherit;font-weight:700;padding:9px 4px;cursor:pointer;text-align:center}button[aria-pressed=true]{background:#223459;color:white}nav,section{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px}section{grid-template-columns:1fr 1fr 1fr}video{width:100%;display:block;max-height:76vh;max-height:76svh;margin:auto;object-fit:contain}footer{padding:12px 6px}a{display:block;margin:10px 0;text-decoration:none}p{margin:7px 0}strong{color:#4158bb}#status{font-size:12px;text-align:center;color:#475b84}
+</style><main><small>CATTRIS　 /　 138</small><h1>인게임 알림과 보상</h1>
+<nav id="m"><button>싱글 무한모드</button><button>4인 서바이벌</button></nav>
+<nav id="h"><button>일반 화면</button><button>전체화면 비율</button></nav>
+<video id="v" playsinline muted loop autoplay controls preload="metadata" src="0-0.mp4" poster="0-0.jpg"></video>
+<div id="status">영상을 누르면 재생하거나 멈출 수 있어요.</div>
+<section><button data-t=".7">경고 중</button><button data-t="2.5">경고 종료</button><button data-t="5.22">보상</button></section>
+<section><button id="play">재생 / 정지</button><select aria-label="재생 속도" id="speed"><option value="1">1배속</option><option value=".5">0.5배속</option><option value=".25">0.25배속</option></select><button id="full">영상 확대</button></section>
+<footer><strong>추천 B · 배지형</strong><p>경고 중에는 작은 아이콘만 보여주고 이후에 내용을 펼칩니다. 보상은 배지 하나에 모았습니다.</p><p>A는 글자 중심으로 화면을 덜 가립니다. C는 알림을 즉시 보여주고 획득 층수를 크게 강조합니다.</p><a id="direct" href="0-0.mp4">영상 파일 직접 열기 ↗</a>게임 장면을 고정한 한국어 비교 시안입니다. 경고 뒤에는 막대 낙하를 생략했고, 탈락 알림은 테스트용으로 띄웠습니다. 게임에 적용하기 전의 모습입니다.</footer></main>
+<script>
+const $=id=>document.getElementById(id),v=$('v');let m=0,h=0,at=0,auto=true
+function tabs(){for(let id of ['m','h'])Array.from($(id).children).forEach((b,i)=>{b.setAttribute('aria-pressed',i===(id==='m'?m:h));b.onclick=()=>{if(id==='m')m=i;else h=i;change()}})}
+function change(){at=v.currentTime||0;auto=!v.paused;tabs();let path=m+'-'+h;v.autoplay=auto;v.poster=path+'.jpg';$('direct').href=v.src=path+'.mp4';v.load()}
+tabs()
+v.onloadedmetadata=()=>{v.currentTime=at;v.playbackRate=+$('speed').value;if(auto)v.play().catch(()=>{})}
+v.onerror=()=>$('status').textContent='아래에서 영상 파일을 직접 열어 주세요.'
+$('play').onclick=()=>v.paused?v.play():v.pause()
+$('full').onclick=()=>v.requestFullscreen?v.requestFullscreen():v.webkitEnterFullscreen?v.webkitEnterFullscreen():$('direct').click()
+$('speed').onchange=e=>v.playbackRate=+e.target.value
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{v.pause();at=+b.dataset.t;auto=false;v.currentTime=at})
+</script></html>
