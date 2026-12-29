@@ -19,7 +19,7 @@ button:active,a:active{transform:translateY(2px)}
 footer{margin-top:18px}input{width:100%;accent-color:#3166c7;margin:10px 0;height:26px}
 </style>
 <header><div><strong>CATTRIS / PLAY LAB</strong><h1>대기 모션 비교</h1></div><a href="./?idle=1">게임에서 비교 ↗</a></header>
-<p>C안의 귀 움직임은 0.5배속과 확대로 확인해 보세요.</p>
+<p>기지개를 켤 때 양쪽 귀가 차례로 움직여요.</p>
 <main></main>
 <nav><button id="go">재생</button><button id="slow" aria-pressed="false">0.5배속</button><button id="loop" aria-pressed="false">반복 재생</button></nav>
 <footer><label for="seek">구간 살펴보기</label><output id="phase"></output></footer>
@@ -36,7 +36,7 @@ const sheets=variants.map(([tag,name,color],i)=>{
  el.onclick=()=>play(0)
  document.querySelector('main').append(el)
  const g=el.lastChild.getContext('2d');g.scale(3,3);cards.push(g)
- const img=new Image();img.src='idle-'+i+'.webp?v=idle2';return img
+ const img=new Image();img.src=i===3?'ears-2.webp?v=1':'idle-'+i+'.webp?v=idle2';return img
 })
 function draw(){
  if(!ready)return
