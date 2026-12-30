@@ -118,7 +118,7 @@ body #status[hidden],#boot-prep[hidden],#boot-ci[hidden],#b2[hidden],#status [hi
 #boot-fill:after{position:absolute;content:"";width:28px;height:28px;border-radius:50%;background:white url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTIiIGhlaWdodD0iMzk2IiB2aWV3Qm94PSI2ODcgMzkxIDk4IDk5Ij48ZyBpZD0icGF3LWxlZnQiIGZpbGw9IiNGRTg1NkQiPgo8ZWxsaXBzZSBjeD0iNzAxLjUiIGN5PSI0NDUuMSIgcng9IjEwLjkiIHJ5PSIxMi4xIiB0cmFuc2Zvcm09InJvdGF0ZSgtMzEgNzAxLjUgNDQ1LjEpIi8+CjxlbGxpcHNlIGN4PSI3MTMuNyIgY3k9IjQyMC4zIiByeD0iMTIuNiIgcnk9IjE0LjQiIHRyYW5zZm9ybT0icm90YXRlKC00MiA3MTMuNyA0MjAuMykiLz4KPGVsbGlwc2UgY3g9Ijc0MS43IiBjeT0iNDA4IiByeD0iMTMuNiIgcnk9IjE0LjciIHRyYW5zZm9ybT0icm90YXRlKC0xNCA3NDEuNyA0MDgpIi8+CjxlbGxpcHNlIGN4PSI3NjguMyIgY3k9IjQyMy4yIiByeD0iMTIiIHJ5PSIxMi4zIi8+CjxwYXRoIGQ9Ik03MTMgNDY1LjJDNzE1LjggNDQ3LjMgNzMwLjQgNDI1LjIgNzQ5LjMgNDMyLjFDNzc3LjQgNDQxLjggNzgxLjMgNDYyLjQgNzY1LjEgNDc0LjFDNzU3LjYgNDc5LjcgNzUwLjkgNDc3LjQgNzQ1LjcgNDgxLjFDNzI4LjMgNDkzLjQgNzA5LjIgNDg0LjQgNzEzIDQ2NS4yWiIvPgo8L2c+PC9zdmc+) center/20px no-repeat;border:2px solid #081440;right:-14px;top:-9px}
 #boot-ci{background:transparent;pointer-events:none}
 .boot-key{height:55px;flex:1;border:2.3px solid #091445;border-radius:15px;font:400 19px BootJua,sans-serif;color:#091445;background:white;box-shadow:0 3px #091445,inset 0 -5px #bcd8fa;padding:0 0 3px;cursor:pointer}
-#boot-ci span{position:absolute;right:5%;bottom:max(7%,env(safe-area-inset-bottom));width:116px;height:43px;line-height:43px;font-size:17px;border-radius:25px}
+#boot-ci button{box-sizing:content-box;padding-inline:0;touch-action:manipulation;position:absolute;right:5%;bottom:max(7%,env(safe-area-inset-bottom));width:116px;height:43px;line-height:43px;font-size:17px;border-radius:25px}
 #boot-error{position:absolute;inset:0;background:#06184488;display:grid;place-items:center}
 #boot-error section{box-sizing:border-box;width:min(354px,92%);color:#091445;background:white;border:3px solid #091445;box-shadow:0 5px #091445,inset 0 -7px #bbe3ff;border-radius:28px;padding:24px 15px}
 #boot-error h2{font:400 26px BootJua,sans-serif;margin:0}#boot-error p{line-height:1.5;color:#40597b;white-space:pre-line}#boot-error div{display:flex;gap:10px}
@@ -173,7 +173,7 @@ body #status[hidden],#boot-prep[hidden],#boot-ci[hidden],#b2[hidden],#status [hi
  <progress id="status-progress"></progress><div id="status-notice"></div>
  <div id="boot-error" hidden role="alertdialog" aria-labelledby="boot-reason"><section><h2 id="boot-reason"></h2><p></p><div><button type="button" class="boot-key" id="boot-help"></button><button type="button" class="boot-key" id="boot-retry"></button></div></section></div>
 </div>
-<div id="boot-ci" hidden><span class="boot-key"></span></div>
+<div id="boot-ci" hidden><button type="button" class="boot-key"></button></div>
 <div id="boot-prep" hidden></div>
 <div id="b2" hidden aria-hidden="true"><div class="plane"></div></div>
 <script>
@@ -238,9 +238,11 @@ window.catBoot=(()=>{
   timeout=setTimeout(finish,235)}))
  }
  function finish(){clearTimeout(timeout);started=false;reveal();cover.classList.remove('active','game','idle','releasing');performance.mark('b2-end')}
- // Let the browser decode the original silent ident while Godot mounts the pack.
+ // Keep the main thread available for Skip until the ident closes.
  // The existing Godot player remains the fallback, including its skip handling.
  const film=document.createElement('video'),skip=ci.firstElementChild
+ const inputs=['pointerdown','touchstart','mousedown','keydown','click']
+ let resume,armTimer,armed=false
  let webFilm=false,playing=false,prepared=false,prewarming=false,readyFrame=false,unveiled=false,watchdog
  film.muted=true;film.defaultMuted=true;film.playsInline=true;film.preload='auto'
  film.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:white'
@@ -252,15 +254,19 @@ window.catBoot=(()=>{
  }
  function endFilm(){
   if(!playing)return
-  playing=false;ci.style.pointerEvents="none";clearTimeout(watchdog);ci.hidden=true;film.pause();film.remove()
+  armed=playing=false;clearTimeout(armTimer);ci.style.pointerEvents="none";clearTimeout(watchdog);ci.hidden=true;film.pause();film.remove()
   $('canvas').inert=false
-  for(const type of ['pointerdown','touchstart','mousedown','keydown'])window.removeEventListener(type,intercept,true)
+  for(const type of inputs)window.removeEventListener(type,intercept,true)
   performance.mark('brand-end');showTitle()
+  // Paint the preparation screen before the synchronous part of engine.start.
+  const next=resume
+  const safety=setTimeout(next,120)
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(safety);next()}))
  }
  function intercept(e){
   if(!playing)return
   e.preventDefault();e.stopImmediatePropagation()
-  if(film.currentTime>=.2&&!e.repeat)endFilm()
+  if(armed&&!e.repeat)endFilm()
  }
  function beginFilm(){
   if(film.readyState<2||film.error||document.hidden)return
@@ -269,9 +275,9 @@ window.catBoot=(()=>{
    if(failed)return
    webFilm=playing=true;ci.style.pointerEvents="auto";ci.hidden=false;prep.hidden=false
    $('canvas').inert=true
-   for(const type of ['pointerdown','touchstart','mousedown','keydown'])window.addEventListener(type,intercept,{capture:true,passive:false})
+   for(const type of inputs)window.addEventListener(type,intercept,{capture:true,passive:false})
    performance.mark('brand-start')
-   setTimeout(()=>{skip.style.visibility='visible'},200)
+   armTimer=setTimeout(()=>{armed=true;skip.style.visibility='visible'},200)
    watchdog=setTimeout(endFilm,8500)
   }
   film.addEventListener('playing',onPlay,{once:true})
@@ -283,8 +289,9 @@ window.catBoot=(()=>{
   film.play().catch(abandon)
   // Don't delay startup for a missing codec, a slow network or denied autoplay.
   return new Promise(resolve=>{
-   const timer=setTimeout(()=>{abandon();resolve()},480)
-   film.addEventListener('pause',()=>{clearTimeout(timer);resolve()},{once:true})
+   resume=resolve
+   const timer=setTimeout(()=>{if(!webFilm){abandon();resolve()}},480)
+   film.addEventListener('pause',()=>{if(!webFilm){clearTimeout(timer);abandon();resolve()}},{once:true})
   })
  }
  const cream=prep.querySelector('img[src$="/cat1.png"]')
@@ -294,7 +301,7 @@ window.catBoot=(()=>{
   warming(){return prewarming=!unveiled&&!prep.hidden},
   warmed(){prewarming=false;requestAnimationFrame(showTitle)},
   ready(){if(!failed)status.remove();timeout=setTimeout(reveal,20000);performance.mark('engine-ready')},
-  arm(){ci.hidden=false},
+  arm(){skip.tabIndex=-1;ci.hidden=false},
   prepare(){ci.hidden=true;prep.hidden=false;cover.querySelectorAll('img').forEach(p=>p.decode?.().catch(()=>{}))},
   title(){
    prepared=true
