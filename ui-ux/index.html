@@ -4,7 +4,7 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=dfc8a219d61ce342","experimentalVK":false,"fileSizes":{"index.pck":38176048,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=0416da4e3a8bad01","experimentalVK":false,"fileSizes":{"index.pck":38156184,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 for(const url of ['index.wasm', GODOT_CONFIG.mainPack]){
  const hint=document.createElement('link')
  hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.href=url
@@ -129,6 +129,12 @@ body #status[hidden],#boot-prep[hidden],#boot-ci[hidden],#b2[hidden],#status [hi
 #b2 .ball,#b2 img,#b2 .reach{position:absolute;width:210px;height:210px;inset:0;pointer-events:none}
 #b2 img{opacity:0}
 #b2.active{animation:b2veil 1.32s ease-in-out both}
+#b2.idle{pointer-events:none}
+#b2.game.active{animation:b2hold .17s ease-out both}
+#b2.game.releasing{animation:b2release .22s ease-in both}
+#b2.game:after{content:attr(data-wait);position:absolute;bottom:10%;left:0;right:0;color:white;animation:b2hold .25s 1.35s both}
+@keyframes b2hold{from{opacity:0}to{opacity:1}}
+@keyframes b2release{from{opacity:1}to{opacity:0}}
 @keyframes b2veil{0%,100%{opacity:0}13%,82.5%{opacity:1}}
 #b2.active .reach{animation:b2Reach 535ms var(--delay) ease-in-out both}
 #b2.active img{animation:var(--pose) 535ms var(--delay) ease-in-out both}
@@ -226,7 +232,12 @@ window.catBoot=(()=>{
   }
   plane.append(ball)
  }
- function finish(){clearTimeout(timeout);reveal();cover.classList.remove('active');performance.mark('b2-end')}
+ function releaseGame(){
+  if(!cover.classList.contains('game'))return
+  clearTimeout(timeout);requestAnimationFrame(()=>requestAnimationFrame(()=>{cover.classList.add('releasing')
+  timeout=setTimeout(finish,235)}))
+ }
+ function finish(){clearTimeout(timeout);started=false;reveal();cover.classList.remove('active','game','idle','releasing');performance.mark('b2-end')}
  // Let the browser decode the original silent ident while Godot mounts the pack.
  // The existing Godot player remains the fallback, including its skip handling.
  const film=document.createElement('video'),skip=ci.firstElementChild
@@ -290,11 +301,20 @@ window.catBoot=(()=>{
    requestAnimationFrame(()=>requestAnimationFrame(()=>{readyFrame=true;showTitle()}))
   },
 
-  press(){
-   if(started)return false
+  releaseGame,
+  press(kind='title'){
+   if(started){
+    if(!cover.classList.contains('idle')||kind==='idle')return false
+    finish()
+   }
+   cover.dataset.wait=preparing
+   cover.classList.toggle('game',kind==='game')
+   cover.classList.toggle('idle',kind==='idle')
+   cover.hidden=false;void cover.offsetWidth
+   performance.mark('glass-'+kind)
    started=true;clearTimeout(timeout);prep.hidden=ci.hidden=true
    cover.hidden=false;cover.classList.add('active');performance.mark('b2-start')
-   timeout=setTimeout(finish,2500);return true
+   timeout=setTimeout(finish,kind==="idle"?1325:kind==="game"?30000:2500);return true
   },finish}
 })()
 </script>
