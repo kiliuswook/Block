@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>캣트리스 · 충돌 · 줄 제거</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:auto;max-width:430px;padding:calc(8px + env(safe-area-inset-top)) 12px 24px;background:#eff6ff;color:#13294b;font:14px system-ui,sans-serif;user-select:none}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+strong{font-size:11px;letter-spacing:2px;color:#3869bc}
+h1{margin:3px 0;font-size:22px;letter-spacing:-1px}
+p{margin:6px 0;color:#475c7d;font-size:13px}
+main{display:grid;grid-template-columns:1fr;gap:7px}
+article{background:white;overflow:hidden;border-radius:17px;box-shadow:0 2px 5px #25365722}
+h2{margin:0;font-size:15px;padding:2px 8px;display:flex;align-items:center;gap:8px}
+b{display:inline-block;font-size:12px;min-width:37px;text-align:center;border-radius:7px;background:var(--c);color:white;padding:4px}
+canvas{display:block;width:100%;background:#263651;touch-action:manipulation;cursor:pointer}
+a,button{border:0;border-radius:13px;font:700 14px system-ui;color:inherit;background:white;padding:12px;box-shadow:0 3px #b5c8e4;cursor:pointer;touch-action:manipulation;text-decoration:none}
+a,#go{background:#ffd239;box-shadow:0 3px #c7825a}
+nav{margin-top:8px}button{flex:1;white-space:nowrap}button[aria-pressed=true]{background:#17365e;color:white}
+button:active,a:active{transform:translateY(2px)}
+footer{margin-top:5px}input{width:100%;accent-color:#3166c7;margin:2px 0;height:26px}
+</style>
+<header><div><strong>CATTRIS / PLAY LAB</strong><h1>충돌 · 줄 제거</h1></div><a href="./row.html?v=65">이전 비교 ↗</a></header>
+<p>왼쪽은 머리로 깨기, 오른쪽은 한 줄 제거입니다.</p>
+<main></main>
+<nav><button id="go">재생</button><button id="slow" aria-pressed="true">0.5배속</button><button id="loop" aria-pressed="false">반복 재생</button></nav>
+<footer><label for="seek">동시 재생</label><output id="phase"></output></footer>
+<input type="range" min="0" max="69" step="1" value="24" id="seek">
+<nav style="margin-top:0"><button id="prev">‹ 이전</button><button id="zoom" aria-pressed="false">확대</button><button id="next">다음 ›</button></nav>
+<p>기존과 A·B의 머리 충돌은 동일합니다. C는 양쪽 모두에 착지 B1의 둥근 빛을 더했습니다. 장면을 누르면 다시 재생합니다.</p>
+<script>
+const $=id=>document.getElementById(id), cards=[],seek=$('seek'),phase=$('phase'),go=$('go')
+const variants=[['기존','금빛 띠','#576e8e'],['A','동시에 깨짐','#255ed4'],['B','중앙부터 차례로 깨짐','#8344b8'],['C','둥근 테두리와 파편','#b74a25']]
+let initial=true,ready=false,playing=false,repeat=false,zoom=false,speed=.5,last=0,frame=24,progress=0
+const sheets=variants.map(([tag,name,color],i)=>{
+ const el=document.createElement('article')
+ el.innerHTML='<h2><b style="--c:'+color+'">'+tag+'</b>'+name+'</h2><canvas width="720" height="216"></canvas>'
+ el.onclick=()=>play(0)
+ document.querySelector('main').append(el)
+ const g=el.lastChild.getContext('2d');g.scale(2,2);g.translate(0,-6);cards.push(g)
+ const img=new Image();img.src='pair-'+i+'.webp?v=pair1';return img
+})
+function draw(){
+ if(!ready)return
+ seek.value=frame
+ phase.value=(frame<20?'접근':frame<29?'파괴':frame<62?'파편':'마무리')+' · '+(frame+1)+' / 70'
+ cards.forEach((g,i)=>{
+  const x=frame%5*600,y=Math.floor(frame/5)*200
+  g.fillStyle='#263651';g.fillRect(0,0,360,120)
+  g.drawImage(sheets[i],x+(zoom?32:0),y+(zoom?29:0),zoom?136:200,zoom?136:200,0,0,120,120)
+  g.drawImage(sheets[i],x+(zoom?260:200),y,zoom?280:400,zoom?140:200,120,0,240,120)
+  g.fillStyle='#eff6ff';g.fillRect(119,0,2,120)
+ })
+}
+function pause(){playing=false;go.textContent='재생'}
+function step(now){
+ if(!playing)return
+ progress+=(now-last)*.06*speed;last=now
+ if(progress>=70){if(repeat)progress%=70;else{progress=69;pause()}}
+ frame=Math.floor(progress);draw()
+ if(playing)requestAnimationFrame(step)
+}
+function play(start){
+ if(!ready)return
+ initial=false;progress=start;last=performance.now()
+ if(!playing)requestAnimationFrame(step)
+ playing=true;go.textContent='일시정지'
+}
+function inspect(n){initial=false;pause();frame=Math.max(0,Math.min(69,n));draw()}
+go.onclick=()=>playing?pause():play(frame===69||initial?0:frame)
+seek.oninput=()=>inspect(+seek.value)
+$('prev').onclick=()=>inspect(frame-1)
+$('next').onclick=()=>inspect(frame+1)
+$('zoom').onclick=()=>{zoom=!zoom;$('zoom').setAttribute('aria-pressed',zoom);$('zoom').textContent=zoom?'전체 보기':'확대';draw()}
+$('slow').onclick=()=>{speed=speed===1?.5:1;$('slow').setAttribute('aria-pressed',speed===.5)}
+$('loop').onclick=()=>{repeat=!repeat;$('loop').setAttribute('aria-pressed',repeat);if(repeat&&!playing)play(0)}
+phase.value='프레임 불러오는 중…'
+Promise.all(sheets.map(img=>img.decode())).then(()=>{ready=true;draw();if(!matchMedia("(prefers-reduced-motion: reduce)").matches){repeat=true; $("loop").setAttribute("aria-pressed","true");play(0)}}).catch(()=>phase.value='새로고침해 주세요')
+</script></html>
