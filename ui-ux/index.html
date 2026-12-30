@@ -235,7 +235,7 @@ window.catBoot=(()=>{
 
 <script onerror="catBoot.fail()" src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=7c9b1f8041ac6207","experimentalVK":false,"fileSizes":{"index.pck":48704940,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=7d8a0d8d897b3e35","experimentalVK":false,"fileSizes":{"index.pck":48706460,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 GODOT_CONFIG.fileSizes[GODOT_CONFIG.mainPack]=GODOT_CONFIG.fileSizes["index.pck"];
 const GODOT_THREADS_ENABLED = false;
 // Paint the preparation state before Godot synchronously mounts the pack.
@@ -581,11 +581,12 @@ html.rewards-on #play-meter{visibility:hidden}
 (()=>{
  if(!location.pathname.includes('/ui-ux/'))return;
  const dropParams=new URLSearchParams(location.search)
+ const gazeLab=dropParams.get('gaze')==='1'
  const recoverLab=dropParams.get('recover')==='1'
  const pressureLab=dropParams.get('pressure')==='1'
  const fitDrop=dropParams.get('fit')==='1' && dropParams.get('pressure')==='1'
  const deltaDrop=(key,r)=>Math.max(-r,Math.min(r,Number(dropParams.get(key))||0))
- const host=window.CattrisFloors={sweatFit:!pressureLab||fitDrop,sweatX:fitDrop?deltaDrop('dx',15):0,sweatY:fitDrop?deltaDrop('dy',18):0,cooldownTest:new URLSearchParams(location.search).get('cooldown')==='1',gearSerial:0,rewardReady:false,rewardSolo:true,rewardId:-1,rewardPaused:false,rewardSpeed:1,rewardSerial:0,buttonMode:2,landingMode:2,jumpMode:2,runMode:2,idleMode:4,fallMode:0,flickMode:2,chargeMode:4,heightMode:4,heightReplay:0,nextMode:1,nextReplay:0,lockMode:4,rowMode:4,crackMode:4,entryMode:2,descentMode:4,recontactMode:2,pivotMode:2,brakeMode:2,launchMode:2,ledgeMode:2,bumpMode:2,apexMode:2,bonkMode:2,tailMode:2,pressureMode:fitDrop?Math.trunc(Math.max(0,deltaDrop("style",3))):pressureLab?0:2,recoverMode:2,gazeMode:0,sweatPreview:!pressureLab||dropParams.get("sweat")==="1",tailPreview:new URLSearchParams(location.search).get('tail')==='1',catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
+ const host=window.CattrisFloors={sweatFit:!pressureLab||fitDrop,sweatX:fitDrop?deltaDrop('dx',15):0,sweatY:fitDrop?deltaDrop('dy',18):0,cooldownTest:new URLSearchParams(location.search).get('cooldown')==='1',gearSerial:0,rewardReady:false,rewardSolo:true,rewardId:-1,rewardPaused:false,rewardSpeed:1,rewardSerial:0,buttonMode:2,landingMode:2,jumpMode:2,runMode:2,idleMode:4,fallMode:0,flickMode:2,chargeMode:4,heightMode:4,heightReplay:0,nextMode:1,nextReplay:0,lockMode:4,rowMode:4,crackMode:4,entryMode:2,descentMode:4,recontactMode:2,pivotMode:2,brakeMode:2,launchMode:2,ledgeMode:2,bumpMode:2,apexMode:2,bonkMode:2,tailMode:2,pressureMode:fitDrop?Math.trunc(Math.max(0,deltaDrop("style",3))):pressureLab?0:2,recoverMode:2,gazeMode:2,alertMode:0,sweatPreview:!pressureLab||dropParams.get("sweat")==="1",tailPreview:new URLSearchParams(location.search).get('tail')==='1',catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
  const meter=document.getElementById('play-meter')
  let generation=0,enabled=new URLSearchParams(location.search).get('fps')==='1'
  function resetMeter(){
@@ -774,8 +775,8 @@ html.rewards-on #play-meter{visibility:hidden}
  const compareLock=params.get('lock')==='1'
  const compareNext=params.get('next')==='1'
  const compareHeight=params.get('height')==='1'
- const modeField=compareEars?'flickMode':compareButtons?'buttonMode':compareLanding?'landingMode':compareJump?'jumpMode':compareRun?'runMode':compareIdle?'idleMode':host.chargePreview?'chargeMode':compareFall?'fallMode':compareHeight?'heightMode':compareNext?'nextMode':compareLock?'lockMode':compareRow?'rowMode':compareCrack?'crackMode':compareEntry?'entryMode':compareDescent?'descentMode':compareRecontact?'recontactMode':comparePivot?'pivotMode':compareBrake?'brakeMode':compareLaunch?'launchMode':compareLedge?'ledgeMode':compareBump?'bumpMode':compareApex?'apexMode':compareBonk?'bonkMode':host.tailPreview?'tailMode':pressureLab?'pressureMode':recoverLab?'recoverMode':'gazeMode'
- let showModes=compareEars||compareButtons||compareLanding||compareJump||compareRun||compareIdle||compareFall||host.chargePreview||compareHeight||compareNext||compareLock||compareRow||compareCrack||compareEntry||compareDescent||compareRecontact||comparePivot||compareBrake||compareLaunch||compareLedge||compareBump||compareApex||compareBonk||host.tailPreview||pressureLab||recoverLab||params.get('gaze')==='1'
+ const modeField=compareEars?'flickMode':compareButtons?'buttonMode':compareLanding?'landingMode':compareJump?'jumpMode':compareRun?'runMode':compareIdle?'idleMode':host.chargePreview?'chargeMode':compareFall?'fallMode':compareHeight?'heightMode':compareNext?'nextMode':compareLock?'lockMode':compareRow?'rowMode':compareCrack?'crackMode':compareEntry?'entryMode':compareDescent?'descentMode':compareRecontact?'recontactMode':comparePivot?'pivotMode':compareBrake?'brakeMode':compareLaunch?'launchMode':compareLedge?'ledgeMode':compareBump?'bumpMode':compareApex?'apexMode':compareBonk?'bonkMode':host.tailPreview?'tailMode':pressureLab?'pressureMode':recoverLab?'recoverMode':gazeLab?'gazeMode':'alertMode'
+ let showModes=compareEars||compareButtons||compareLanding||compareJump||compareRun||compareIdle||compareFall||host.chargePreview||compareHeight||compareNext||compareLock||compareRow||compareCrack||compareEntry||compareDescent||compareRecontact||comparePivot||compareBrake||compareLaunch||compareLedge||compareBump||compareApex||compareBonk||host.tailPreview||pressureLab||recoverLab||gazeLab||params.get('alert')==='1'
  if(['heightMode','idleMode','chargeMode','lockMode','rowMode','crackMode','descentMode'].includes(modeField)){const mix=document.createElement('button');mix.textContent=modeField==='lockMode'?'B1':modeField==='crackMode'?'벡터 B':['rowMode','descentMode'].includes(modeField)?'확정':'혼합';$('modes').append(mix)}
  function drawModes(){
   $('motion').hidden=$('gear').hidden
@@ -783,7 +784,7 @@ html.rewards-on #play-meter{visibility:hidden}
   $('sweat').setAttribute('aria-pressed',String(host.sweatPreview))
   const label=host.sweatPreview?(host.sweatFit?'땀 · 조정':'땀 · 개선'):'땀 · 기존'
   if($('sweat').textContent!==label)$('sweat').textContent=label
-  $('motion').textContent=(compareEars?'귀':compareButtons?'버튼':compareLanding?'착지':compareJump?'도약':compareRun?'달리기':compareIdle?'대기':host.chargePreview?'충전':compareFall?'낙하':compareHeight?'층수':compareNext?'NEXT':compareLock?'고정':compareRow?'줄 제거':compareCrack?'금 가기':compareEntry?'등장':compareDescent?'잔상':compareRecontact?'재착지':comparePivot?'전환':compareBrake?'정지':compareLaunch?'출발':compareLedge?'단차':compareBump?'벽 접촉':compareApex?'최고점':compareBonk?'머리 충돌':host.tailPreview?'꼬리':pressureLab?'압박':recoverLab?'복원':'시선')+'\n'+$('modes').children[host[modeField]].textContent
+  $('motion').textContent=(compareEars?'귀':compareButtons?'버튼':compareLanding?'착지':compareJump?'도약':compareRun?'달리기':compareIdle?'대기':host.chargePreview?'충전':compareFall?'낙하':compareHeight?'층수':compareNext?'NEXT':compareLock?'고정':compareRow?'줄 제거':compareCrack?'금 가기':compareEntry?'등장':compareDescent?'잔상':compareRecontact?'재착지':comparePivot?'전환':compareBrake?'정지':compareLaunch?'출발':compareLedge?'단차':compareBump?'벽 접촉':compareApex?'최고점':compareBonk?'머리 충돌':host.tailPreview?'꼬리':pressureLab?'압박':recoverLab?'복원':gazeLab?'시선':'경고')+'\n'+$('modes').children[host[modeField]].textContent
   $('motion').setAttribute('aria-expanded',String(showModes))
   $('modes').hidden=!showModes||$('gear').hidden
   Array.from($('modes').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===host[modeField])))
