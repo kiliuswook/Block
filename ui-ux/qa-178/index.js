@@ -109,49 +109,46 @@ const Features = {
 };
 
 const Preloader = /** @constructor */ function () { // eslint-disable-line no-unused-vars
-	function getTrackedResponse(response, load_status) {
-		function onloadprogress(reader, controller) {
-			return reader.read().then(function (result) {
-				if (load_status.done) {
-					return Promise.resolve();
-				}
-				if (result.value) {
-					controller.enqueue(result.value);
-					load_status.loaded += result.value.length;
-				}
-				if (!result.done) {
-					return onloadprogress(reader, controller);
-				}
-				load_status.done = true;
-				return Promise.resolve();
-			});
+	// QA loader: a 200 response can still fail while reading its body.
+	// Finish one large transfer before starting the next. Do not expose a
+	// partial WASM stream to the engine or a partial pack to the filesystem.
+	let transfer = Promise.resolve();
+	async function download(file, stat, size, raw) {
+		const abort = new AbortController();
+		let timer;
+		function arm() {
+			clearTimeout(timer);
+			timer = setTimeout(() => abort.abort(), 30000);
 		}
-		const reader = response.body.getReader();
-		return new Response(new ReadableStream({
-			start: function (controller) {
-				onloadprogress(reader, controller).then(function () {
-					controller.close();
-				});
-			},
-		}), { headers: response.headers });
-	}
-
-	function loadFetch(file, tracker, fileSize, raw) {
-		tracker[file] = {
-			total: fileSize || 0,
-			loaded: 0,
-			done: false,
-		};
-		return fetch(file).then(function (response) {
-			if (!response.ok) {
-				return Promise.reject(new Error(`Failed loading file '${file}'`));
+		try {
+			arm();
+			const response = await fetch(file, {signal: abort.signal, cache: stat.retried ? 'reload' : 'default'});
+			if (response.status !== 200) throw new Error('HTTP ' + response.status + ' for ' + file);
+			const bytes = new Uint8Array(size);
+			const reader = response.body.getReader();
+			let offset = 0;
+			for (;;) {
+				arm();
+				const {done, value} = await reader.read();
+				if (done) break;
+				bytes.set(value, offset);
+				offset += value.length;
+				stat.loaded = Math.max(stat.loaded, offset);
 			}
-			const tr = getTrackedResponse(response, tracker[file]);
-			if (raw) {
-				return Promise.resolve(tr);
-			}
-			return tr.arrayBuffer();
-		});
+			if (offset !== size) throw new Error('Incomplete file: ' + file);
+			stat.done = true;
+			if (!raw) return bytes.buffer;
+			return new Response(new ReadableStream({
+				start(controller) { controller.enqueue(bytes); controller.close(); }
+			}), {headers: {'Content-Type': 'application/wasm'}});
+		} catch (err) {
+			abort.abort();
+			stat.retried = true;
+			console.warn('Transfer failed', file, err);
+			throw err;
+		} finally {
+			clearTimeout(timer);
+		}
 	}
 
 	function retry(func, attempts = 1) {
@@ -211,7 +208,11 @@ const Preloader = /** @constructor */ function () { // eslint-disable-line no-un
 	};
 
 	this.loadPromise = function (file, fileSize, raw = false) {
-		return retry(loadFetch.bind(null, file, loadingFiles, fileSize, raw), DOWNLOAD_ATTEMPTS_MAX);
+		const stat = loadingFiles[file] = {total: fileSize, loaded: 0, done: false};
+		const task = transfer.then(() => retry(() => download(file, stat, fileSize, raw), DOWNLOAD_ATTEMPTS_MAX));
+		transfer = task.then(() => undefined);
+		transfer.catch(() => { stat.done = true; });
+		return task;
 	};
 
 	this.preloadedFiles = [];
@@ -716,9 +717,9 @@ const Engine = (function () {
 					return new Promise(function (resolve, reject) {
 						promise.then(function (response) {
 							const cloned = new Response(response.clone().body, { 'headers': [['content-type', 'application/wasm']] });
-							Godot(me.config.getModuleConfig(loadPath, cloned)).then(function (module) {
+							return Godot(me.config.getModuleConfig(loadPath, cloned)).then(function (module) {
 								const paths = me.config.persistentPaths;
-								module['initFS'](paths).then(function (err) {
+								return module['initFS'](paths).then(function (err) {
 									me.rtenv = module;
 									if (me.config.unloadAfterInit) {
 										Engine.unload();
@@ -726,7 +727,7 @@ const Engine = (function () {
 									resolve();
 								});
 							});
-						});
+						}).catch(reject);
 					});
 				}
 				preloader.setProgressFunc(this.config.onProgress);
