@@ -31,6 +31,7 @@ var _touches: Dictionary = {}
 var look := ""
 var look_color := Color("f7861d")
 ## 누름 연출 (2026-12-06): 방향마다 누른 뒤 지난 시간 + 튀는 블록 조각.
+var _t_up := {-1: 9.0, 1: 9.0}
 var _t_kick := {-1: 9.0, 1: 9.0}
 var _fx := TouchFx.new()
 
@@ -73,7 +74,7 @@ func _mouse(event: InputEventMouse) -> void:
 
 
 func _hit(p: Vector2) -> bool:
-	return get_global_rect().grow(HIT_MARGIN).has_point(p)
+	return get_global_rect().grow(0.0 if play_painter.is_valid() else HIT_MARGIN).has_point(p)
 
 
 func _dir_at(p: Vector2) -> int:
@@ -91,6 +92,9 @@ func _set_dir(index: int, dir: int) -> void:
 	else:
 		_touches[index] = dir
 	if prev != 0 and not _held(prev):
+		if play_painter.is_valid():
+			_t_up[prev] = 0.0
+			set_process(true)
 		_send(ACTIONS[prev], false)
 	if dir != 0 and _count(dir) == 1:
 		_send(ACTIONS[dir], true)
@@ -102,6 +106,7 @@ func _set_dir(index: int, dir: int) -> void:
 ## 한쪽이 새로 눌렸다: 그쪽 화살표가 튀고 알약 끝에서 블록 조각이 그 방향으로 튄다.
 func _kick(dir: int) -> void:
 	_t_kick[dir] = 0.0
+	_t_up[dir] = 9.0
 	var h := size.y - BEVEL
 	var at := Vector2(size.x / 2.0 + dir * size.x * 0.3, 4.0)
 	var col := look_color if look == "block" else UiKit.ORANGE
@@ -112,9 +117,10 @@ func _kick(dir: int) -> void:
 
 func _process(delta: float) -> void:
 	for d: int in [-1, 1]:
+		_t_up[d] = float(_t_up[d]) + delta
 		_t_kick[d] = float(_t_kick[d]) + delta
 	var busy := _fx.step(delta)
-	if not busy and float(_t_kick[-1]) > TouchFx.SPRING_TIME 			and float(_t_kick[1]) > TouchFx.SPRING_TIME:
+	if not busy and minf(_t_up[-1], _t_up[1]) > TouchFx.SPRING_TIME and float(_t_kick[-1]) > TouchFx.SPRING_TIME 			and float(_t_kick[1]) > TouchFx.SPRING_TIME:
 		set_process(false)
 	queue_redraw()
 
@@ -151,7 +157,13 @@ func _notification(what: int) -> void:
 # --- 그리기 --------------------------------------------------------------------
 
 
+## Optional presenter; input and the existing user layout remain owned by this control.
+var play_painter: Callable
+
 func _draw() -> void:
+	if play_painter.is_valid():
+		play_painter.call(self)
+		return
 	var h := size.y - BEVEL
 	var r := h / 2.0
 	var w := size.x

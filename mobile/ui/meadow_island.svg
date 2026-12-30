@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="210" viewBox="216 490 420 210">
+ <defs><linearGradient id="grass" x2="0" y2="1"><stop stop-color="#c6ff3e"/><stop offset="1" stop-color="#75d813"/></linearGradient></defs>
+ <g stroke="#071043" stroke-width="8" stroke-linejoin="round">
+ <path fill="#d57938" d="M245 549 Q253 617 306 623 Q317 647 364 651 Q417 705 485 659 Q550 651 561 608 Q599 589 602 550Z"/>
+ <path stroke="none" fill="#f8a84a" d="M253 555 Q273 616 338 607 Q421 672 513 610 Q546 606 579 554Z"/>
+ <path fill="url(#grass)" d="M235 551 Q225 515 270 505 L570 505 Q619 506 619 541 Q613 589 558 569 Q539 607 490 579 Q461 619 411 587 Q367 613 337 578 Q297 599 278 568 Q247 582 235 551Z"/>
+ <path stroke="#fff" stroke-linecap="round" stroke-width="6" fill="none" d="M249 537 Q255 522 274 523"/>
+ </g><ellipse cx="426" cy="514" rx="108" ry="10" fill="#42a863"/>
+</svg>

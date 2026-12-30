@@ -51,7 +51,7 @@ func _draw_rows(ci: Control) -> void:
 					"max": CoopRules.MAX_REVIVES}), tr("COOP_RULE_REVIVE_DESC").format({"n": int(CoopRules.INVULN_TIME)})]
 					if CoopRules.MAX_REVIVES > 0 else
 					["art_bedrock.png", tr("COOP_RULE_JAM"), tr("COOP_RULE_JAM_DESC")],
-			["ghost_cat.png", tr("COOP_RULE_END"), tr("COOP_RULE_END_DESC")],
+			["ghost_e2", tr("COOP_RULE_END"), tr("COOP_RULE_END_DESC")],
 		]
 	var rh := ci.size.y / rows.size()
 	for i in rows.size():
@@ -60,7 +60,10 @@ func _draw_rows(ci: Control) -> void:
 			ci.draw_rect(Rect2(20.0, y - 1.5, ci.size.x - 40.0, 3.0), UiKit.PANEL_LINE)
 		var d := minf(110.0, rh - 20.0)
 		var c := Vector2(20.0 + d / 2.0, y + rh / 2.0)
-		UiKit.draw_tex(ci, str(rows[i][0]), Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)))
+		if rows[i][0] == "ghost_e2":
+			preload("res://core/scripts/ghost_e2.gd").paint(ci, c, d, 0.2, true, 0.0)
+		else:
+			UiKit.draw_tex(ci, str(rows[i][0]), Rect2(c - Vector2(d, d) / 2.0, Vector2(d, d)))
 		var x := d + 44.0
 		var w := ci.size.x - x - 10.0
 		# 설명이 긴 언어는 두 줄로 — 제목을 그만큼 올린다 (2026-12-18 언어별 글자 넘침)

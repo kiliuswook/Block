@@ -82,7 +82,12 @@ static func submit(floors: int, place: int, match := "") -> void:
 ## 서버가 꺼져 있으면(시험·스팀) 판 정산만 하고 올리기는 건너뛴다.
 static func flush() -> void:
 	_settle_abandoned()
-	if _busy or not CoopServer.available():
+	if _busy:
+		# A fast skip can return to the lobby while the previous scene is still submitting.
+		while _busy:
+			await (Engine.get_main_loop() as SceneTree).process_frame
+		return
+	if not CoopServer.available():
 		return
 	_busy = true
 	while true:

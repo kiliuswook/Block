@@ -850,6 +850,8 @@ func _ready() -> void:
 	_check(b8.fever_coins.size() > coins_before, "fever: coins keep pouring from the sky")
 	_check((b8.fever_coins[0][0] as Vector2).y > first_y, "fever: coins fall downward")
 	var coin_gold_before: int = b8.ore_gold
+	# 무작위로 겹친 코인이 함께 수집되지 않도록 한 개만 두고 단가를 확인한다.
+	b8.fever_coins.resize(1)
 	p8.position = (b8.fever_coins[0][0] as Vector2)
 	b8._fever_collect()
 	_check(b8.fever_coins[0][2], "fever: touching a coin takes it")

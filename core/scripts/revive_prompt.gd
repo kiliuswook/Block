@@ -58,13 +58,9 @@ func _ready() -> void:
 	title.clip_text = true
 	UiKit.label(title, 44, UiKit.BROWN, true)
 	v.add_child(title)
-	var face := Control.new()
+	var face := preload("res://core/scripts/ghost_e2.gd").new()
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.custom_minimum_size = Vector2(200.0, 200.0)
-	face.draw.connect(func() -> void:
-		if UiKit.tex("ghost_cat.png") != null:  # 결과창과 같은 유령 냥이
-			UiKit.draw_tex(face, "ghost_cat.png",
-					Rect2((face.size.x - 200.0) / 2.0, 0.0, 200.0, 200.0)))
 	v.add_child(face)
 	var sub := Label.new()
 	sub.text = tr("REVIVE_DESC")

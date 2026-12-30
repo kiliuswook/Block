@@ -137,6 +137,10 @@ func _enter_tree() -> void:
 	ScreenFit.use_zoom(self, ScreenFit.GAME_ZOOM)
 
 
+func _make_settings_panel() -> Control:
+	return SETTINGS_PANEL.new()
+
+
 func _ready() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	if vs.y > vs.x:  # 세로(모바일): 결과·일시정지·부활 팝업 버튼도 누름 몸짓 (2026-12-25 UI/UX 2차, ui_motion.md PRESS)
@@ -216,7 +220,7 @@ func _ready() -> void:
 	revive_prompt.accepted.connect(_on_revive_yes)
 	revive_prompt.declined.connect(_on_revive_no)
 	$PopupLayer.add_child(revive_prompt)
-	settings_panel = SETTINGS_PANEL.new()
+	settings_panel = _make_settings_panel()
 	settings_panel.closed.connect(_on_settings_closed)
 	settings_panel.quit_requested.connect(_to_title)
 	settings_panel.suspend_requested.connect(_suspend_to_title)
@@ -615,7 +619,7 @@ func _finish_run(wait := 0.9, title_text := "") -> void:
 		var season_up := GameState.record_season("classic", GameState.score) and Ranks.seasonal()
 		var weekly_up := GameState.record_weekly("classic", GameState.score)
 		was_record = GameState.record_classic(GameState.score)
-		stats = "SCORE %d      LEVEL %d      LINES %d" \
+		stats = "SCORE %d	  LEVEL %d	  LINES %d" \
 				% [GameState.score, board.level, board.total_lines]
 		stat_cols = [["SCORE", UiKit.commas(GameState.score)], ["LEVEL", str(board.level)],
 				["LINES", str(board.total_lines)]]
@@ -626,7 +630,7 @@ func _finish_run(wait := 0.9, title_text := "") -> void:
 		if (weekly_up or season_up) and not was_record:
 			Ranks.submit("classic", GameState.classic_best)
 	else:
-		stats = "STAGE %d      SCORE %d" % [board.level, GameState.score]
+		stats = "STAGE %d	  SCORE %d" % [board.level, GameState.score]
 	# 보상은 지금 바로 세이브에 들어가지만, HUD 표시는 결과창의 연출이 맡는다 —
 	# 골드가 날아가고 경험치 게이지가 찬 뒤에야 상단 카드가 새 값을 보여 준다.
 	var gold_before := GameState.gold

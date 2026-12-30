@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 400 400">
+<g stroke="#091445" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+<!-- energy, medal, mail, settings -->
+<path fill="#ffdb04" d="M39 7H64Q78 7 72 19L65 34H76Q91 34 81 47L41 88Q25 101 29 81L35 59H23Q8 59 15 44L28 15Q31 7 39 7Z"/>
+<path d="M37 18L27 40" stroke="white" stroke-width="4"/>
+<g transform="translate(100 0)">
+<path d="M29 48L12 80 29 81 38 94 50 70 63 94 72 81 89 80 71 48" fill="#ff5665"/>
+<path fill="#ffcf08" d="M41 9Q50 0 59 9Q74 5 79 21Q94 28 86 42Q90 55 74 61Q70 76 54 71Q44 80 33 69Q18 69 16 54Q3 47 13 32Q9 18 26 16Q28 6 41 9Z"/>
+<circle cx="50" cy="40" r="21" fill="#ffed62" stroke="#f8a500" stroke-width="5"/>
+<path d="M50 24L55 34 67 35 58 44 60 54 50 49 40 54 42 43 33 35 45 34Z" fill="white" stroke="none"/>
+</g>
+<g transform="translate(200 0)">
+<rect x="6" y="16" width="88" height="69" rx="14" fill="#c0d8ff"/>
+<rect x="10" y="19" width="80" height="54" rx="10" fill="white" stroke="none"/>
+<path d="M12 25L42 47Q50 53 58 47L88 25" fill="none"/>
+<circle cx="50" cy="48" r="10" fill="#ff5063" stroke-width="5"/>
+</g>
+<g transform="translate(300 0)">
+<path fill="white" d="M42 5H58L62 17 69 20 80 15 88 26 83 36 86 42 96 46 94 60 82 63 79 70 83 81 71 89 61 83 55 85 51 95 37 92 35 80 28 76 17 80 9 67 16 57 15 51 5 45 10 31 22 31 27 24 25 13 37 10Z"/>
+<circle cx="50" cy="49" r="14" fill="#ff7b87"/>
+</g>
+<!-- trophy, gift, rank, change -->
+<g transform="translate(0 100)" stroke-width="7">
+<path d="M26 18H8Q3 50 34 55M74 18H92Q97 50 66 55" fill="none"/>
+<path d="M42 57H58V75H67Q74 75 74 88H26Q26 75 33 75H42Z" fill="#ffba00"/>
+<path d="M23 10H77Q81 63 50 63Q19 63 23 10Z" fill="#ffde00"/><path d="M50 21L54 30 64 31 57 38 59 48 50 43 41 48 43 38 36 31 46 30Z" stroke="none" fill="#091445"/>
+<path d="M34 20V31" stroke="white" stroke-width="5"/>
+</g>
+<g transform="translate(100 100)">
+<path d="M50 32Q16 34 23 13Q39 -2 50 32Q64 -2 77 13Q85 34 50 32Z" fill="#ffe128"/>
+<rect x="14" y="37" width="72" height="53" rx="7" fill="#ff5062"/>
+<rect x="6" y="28" width="88" height="24" rx="6" fill="#ff7479"/>
+<path d="M40 30H60V89H40Z" fill="#ffe123" stroke-width="6"/>
+</g>
+<g transform="translate(200 100)">
+<path d="M8 55L19 46V20L38 31Q50 27 62 31L81 20V46L92 56Q88 78 50 86Q12 78 8 55Z" fill="white"/>
+<path d="M23 40L12 13 38 24 50 8 62 24 87 13 77 40Z" fill="#ffda0b"/>
+<path d="M38 56Q43 66 50 57Q57 66 62 56" fill="none" stroke-width="6"/>
+</g>
+<g transform="translate(300 100)" fill="none" stroke="#058cff" stroke-width="14">
+<path d="M9 41Q11 24 30 24H82L66 9M82 24L67 39M91 59Q89 76 70 76H18L34 91M18 76L33 61"/>
+</g>
+<!-- store, capsule, cat, equipment -->
+<g transform="translate(0 200)">
+<path d="M28 43V28C28 1 72 1 72 28V43" stroke="#ff4458" stroke-width="9" fill="none"/>
+<path d="M15 34Q16 28 24 28H76Q84 28 85 34L93 80Q94 93 82 93H18Q6 93 7 80Z" fill="#ff3859" stroke-width="6"/>
+<g fill="white" stroke="none"><ellipse cx="50" cy="73" rx="13" ry="10"/><circle cx="31" cy="61" r="5"/><circle cx="43" cy="52" r="5"/><circle cx="57" cy="52" r="5"/><circle cx="69" cy="61" r="5"/></g>
+</g>
+<g transform="translate(100 200)" stroke-width="7">
+<circle cx="50" cy="50" r="42" fill="#daefff"/>
+<path d="M8 50Q50 57 92 50C91 105 9 105 8 50Z" fill="#ff475d"/>
+<path d="M23 37Q26 26 37 21" fill="none" stroke="white"/>
+<path d="M27 78Q51 95 75 77" fill="none" stroke="#dd2443" stroke-width="5"/>
+</g>
+<g transform="translate(200 200)" stroke-width="6">
+<path fill="#fff" d="M10 76V45L17 23Q17 0 39 24H61Q83 0 83 23L90 45V76Q90 90 74 90H26Q10 90 10 76Z"/>
+<path d="M14 39Q19 2 37 26Q31 49 14 39M86 39Q81 2 63 26Q69 49 86 39" fill="#ffcd00" stroke="none"/>
+<circle cx="34" cy="53" r="3"/><circle cx="66" cy="53" r="3"/>
+<path d="M41 62Q45 69 50 63Q55 69 59 62" fill="none"/>
+<path d="M22 64H28M72 64H78" stroke="#ff9989"/>
+</g>
+<g transform="translate(300 200)" stroke-width="6">
+<path d="M16 24L68 19V58L45 61 34 90Q18 98 13 85L23 60Q5 62 5 42Q5 25 16 24Z" fill="#ff990d"/>
+<path d="M18 35L39 32" stroke="#ffe368"/>
+<circle cx="69" cy="36" r="27" fill="white"/>
+<g fill="#ff5268" stroke="none"><ellipse cx="69" cy="42" rx="10" ry="8"/><circle cx="56" cy="34" r="4"/><circle cx="64" cy="26" r="4"/><circle cx="75" cy="26" r="4"/><circle cx="82" cy="34" r="4"/></g>
+</g>
+<!-- Survival rules, in the same 100-unit grid as the lobby buttons. -->
+<g transform="translate(0 300)" stroke-width="6">
+<path fill="#ff7042" d="M46 7Q72 19 70 44Q78 40 81 32Q92 52 85 70Q77 92 51 93Q21 93 15 68Q10 51 27 32Q27 45 35 49Q49 36 46 7Z"/>
+<path fill="#ffdb1b" stroke="none" d="M50 90Q30 89 30 73Q30 62 47 48L49 61Q58 57 61 48Q83 85 50 90Z"/>
+<path stroke="white" stroke-width="5" d="M55 24Q61 29 61 36" fill="none"/>
+<path stroke-width="5" d="M42 72V75M59 72V75"/>
+</g>
+<g transform="translate(100 300)" stroke-width="6">
+<rect x="6" y="27" width="88" height="59" rx="12" fill="#6094e7"/>
+<rect x="9" y="30" width="82" height="39" rx="8" fill="#9bcaff" stroke="none"/>
+<path stroke-width="5" d="M17 36H29" stroke="white"/>
+<path d="M48 31L28 64Q25 70 33 70H67Q75 70 72 64L52 31Q50 28 48 31Z" fill="#ffdf26" stroke-width="5"/>
+<path d="M50 45V53M50 61V61.5" stroke-width="5"/>
+<path d="M50 5V15M30 10L35 18M70 10L65 18" stroke="#ff8452"/>
+<circle cx="18" cy="58" r="3" fill="#091445" stroke="none"/><circle cx="82" cy="58" r="3" fill="#091445" stroke="none"/>
+</g>
+<g transform="translate(200 300)" stroke-width="6">
+<path fill="#c5b6ff" d="M14 53L16 20Q17 9 26 15L40 24Q50 21 60 24L74 15Q83 9 84 20L86 50Q90 75 73 89Q68 94 63 88L52 81L42 88Q37 92 32 84L25 74L14 75Q7 76 11 65Z"/>
+<path fill="white" stroke="none" d="M18 49L19 20Q19 14 26 19L40 27Q49 24 61 27L77 17Q81 16 81 22L83 46Q85 69 62 72H35Q17 70 18 49Z"/>
+<path d="M30 44L38 52M38 44L30 52M62 44L70 52M70 44L62 52" stroke-width="5"/>
+<path d="M46 56Q50 61 54 56" fill="none" stroke-width="4"/>
+<path d="M24 58H29M71 58H76" stroke="#ff90a0" stroke-width="5"/>
+</g>
+</g></svg>

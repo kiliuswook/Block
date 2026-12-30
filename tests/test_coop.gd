@@ -7,6 +7,7 @@ extends Node
 ## --shots: 화면이 있을 때 판 도중·내가 쓰러진 때·결과창을 .tmp_shots/coop/ 에 찍는다.
 
 const CoopRules := preload("res://mobile/coop/coop_rules.gd")
+const Reward := preload("res://mobile/battle/battle_reward.gd")
 
 var _fails := 0
 var _shots := false
@@ -38,6 +39,7 @@ func _ready() -> void:
 	for r in runs:
 		seed(seed0 + r)
 		await _one_run(r)
+	await _forfeit_run()
 	await _see_result_run()
 	print("ALL TESTS PASSED" if _fails == 0 else "TESTS FAILED: %d" % _fails)
 	get_tree().quit()
@@ -217,6 +219,29 @@ func _hook_rope(b: Node) -> void:
 	other.alive = was_alive
 
 
+## 포기와 정상 탈락은 모두 4위가 될 수 있지만 포기에는 종료 보상이 없다.
+func _forfeit_run() -> void:
+	var inst: Node = (load("res://mobile/coop/coop_main.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	var b: Node = inst.get_node("Board")
+	for i in 600:
+		await get_tree().physics_frame
+		if b.playing and not b.is_paused:
+			break
+	_check(b.playing and not b.is_paused, "포기 전 경기 진행 중")
+	inst.peaks[b.cats.find(b.me)] = 7
+	var before := [GameState.gold, GameState.xp, Reward.week_cards(), Reward.week_games()]
+	inst._give_up()
+	await get_tree().create_timer(1.5).timeout
+	var pop: Control = inst.result
+	_check(pop.visible and pop.my_rank == 4, "포기 결과는 4위")
+	_check(pop.pay.get("floors") == 7 and pop.pay.get("gold") == 0 and pop.pay.get("xp") == 0 and pop.cards.get("n") == 0, "7층 포기 시 순위·층 골드, XP, 카드 0")
+	var after := [GameState.gold, GameState.xp, Reward.week_cards(), Reward.week_games()]
+	_check(before == after, "포기 전후 골드·XP·주간 카드·보상 판수 유지 %s → %s" % [before, after])
+	inst.queue_free()
+	await get_tree().process_frame
+
+
 ## 먼저 탈락 → 관전 중 [결과 보기] (2026-12-11 원더): 판 끝을 기다리지 않고 결과창, 내 순위 = 탈락 순위.
 func _see_result_run() -> void:
 	print("[coop] see result early")
@@ -237,11 +262,13 @@ func _see_result_run() -> void:
 	var mine := int(b.out_place.get(int(b.me.get("seat")), 0))
 	if _shots:
 		await _shot("coop_watch_result_btn")
+	var games := Reward.week_games()
 	btn.pressed.emit()
 	await get_tree().create_timer(0.8).timeout
 	var pop: Control = inst.get_node("PopupLayer/CoopResult")
 	_check(pop.visible and b.is_paused, "누르면 바로 결과창 · 판은 멈춤")
 	_check(mine == CoopRules.PLAYERS and int(pop.my_rank) == mine, "결과창 순위 = 탈락 순위 %d" % mine)
+	_check(pop.pay.get("place_gold") == 8 and pop.pay.get("xp", 0) >= 25 and Reward.week_games() == games + 1, "정상 4위 결과 보기 보상과 판수 +1 유지")
 	_check(not btn.visible, "결과창에서는 버튼이 숨는다")
 	pop.skip()
 	if _shots:

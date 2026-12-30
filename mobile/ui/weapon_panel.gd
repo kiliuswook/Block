@@ -85,6 +85,15 @@ var _got: Array = []
 var _got_t := 0.0
 
 
+const GearBook := preload("res://mobile/ui/meadow_gear.gd")
+var book: GearBook
+
+func use_meadow(bottom: float) -> void:
+	_card.hide()
+	book = GearBook.new()
+	add_child(book)
+	book.setup(self, size, _safe, bottom)
+
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var vp := ScreenFit.ui_size(self)
@@ -417,9 +426,14 @@ func _open_pop(id: String) -> void:
 
 
 func close_pop() -> void:
+	if book != null and book.zoom:
+		book.toggle_zoom()
+		return
 	if _pop == null or not _pop.visible:
 		return
 	_pop.visible = false
+	if book != null:
+		book.on_closed()
 	_clip.stop()
 	_clip.visible = false
 	_clip_id = ""
@@ -582,6 +596,9 @@ func result_open() -> bool:
 
 
 func refresh() -> void:
+	if book != null:
+		book.refresh()
+		return
 	var lv := GameState.weapon_level(_view)
 	var equipped := lv > 0 and GameState.equipped_weapon() == _view
 	_equip_btn.visible = lv > 0
@@ -623,7 +640,7 @@ func _process(delta: float) -> void:
 	if _result.visible:
 		_got_t += delta
 		_result.queue_redraw()
-	if pop_open():  # 사용 장면 — 펼쳐 보는 단계의 기록을 튼다 (2026-12-19 원더 "단계별 영상")
+	if book == null and pop_open():  # 사용 장면 — 펼쳐 보는 단계의 기록을 튼다 (2026-12-19 원더 "단계별 영상")
 		var key := "%s_%d" % [_view, _stage]
 		if _clip_id != key:
 			_clip_id = key
@@ -633,6 +650,8 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if book != null:
+		return
 	UiKit.paint_backdrop(self, size, 0, true)
 
 

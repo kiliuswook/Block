@@ -8,6 +8,7 @@ extends "res://core/scripts/title.gd"
 const BootScript := preload("res://core/scripts/boot.gd")
 const TextFit := preload("res://core/scripts/text_fit.gd")  # 세로 글자 자동 맞춤 (docs/art/ui_spacing.md 6절)
 ## 업적 화면은 모바일에만 있다 — 스팀은 오버레이가 그 일을 한다.
+const MEADOW_ACHV := preload("res://mobile/ui/meadow_achievements.gd")
 const ACHV_PANEL := preload("res://mobile/ui/achievements_panel.gd")
 const WEAPON_PANEL := preload("res://mobile/ui/weapon_panel.gd")  # 냥이 무기 (docs/systems/weapons.md)
 const UPGRADE_SHOW := preload("res://mobile/ui/upgrade_show.gd")
@@ -28,7 +29,6 @@ var _wpn_btn: Button
 var _wpn_face: Control
 var _rank_board: Control  # 세로 랭킹 팝업 본문 (rank_board.gd)
 var _profile: Control  # 프로필 팝업 (profile_popup.gd) — 위 바 프로필 카드 · 랭킹 줄 (docs/systems/profile.md)
-var _profile_back := false  # 프로필의 '이름 바꾸기'로 닉네임 창을 열었다 — 닫히면 프로필로 돌아온다
 var _shop: Control  # 상점 (로비 첫 탭 · 재화 [+])
 
 # --- 로비 -------------------------------------------------------------------------
@@ -51,6 +51,8 @@ const TAB_GACHA := 1
 const TAB_KINDS: Array[String] = ["shop", "gacha", "battle", "chars", "items"]
 ## 위 바 ↔ 탭 페이지 첫 줄(카드 테 · 뽑기 열 탭) — docs/art/ui_spacing.md 2절 (업적 알약 PILL_GAP 과 같다).
 const PAGE_AIR := 24.0
+const MeadowUI := preload("res://core/scripts/meadow_ui.gd")
+const MEADOW_LOBBY := preload("res://mobile/ui/meadow_lobby.gd")
 const MULTI_LOBBY := preload("res://mobile/ui/multi_lobby.gd")
 const BATTLE_INFO := preload("res://mobile/battle/battle_reward_info.gd")
 const BATTLE_RANK := preload("res://mobile/battle/battle_rank_view.gd")
@@ -79,7 +81,7 @@ const PLAY_CARDS := 2
 const PLAY_BOTTOM := 36.0  # 모드 버튼 ↔ 탭 바
 const TILE_RATIO := 1.3  # 캐릭터 카드 세로 / 가로
 const PILL_GAP := 24.0  # 위 바 ↔ 업적 알약
-const GEAR_SIZE := 100.0  # 2026-12-25 UI/UX 96 → 100 (화면 120 px — 누르는 칸 최소)
+const GEAR_SIZE := 96.0
 const TOP_BTN_GAP := 12.0  # 위 바 오른쪽 [우편][설정] 사이 (2026-12-14 원더 "우편, 설정이 우측상단에")
 const ENERGY_GAP := 14.0  # 프로필 얼굴 ↔ 행동력 알약 (2026-12-14 원더 "행동력은 프로필 바로 옆에")
 const GEAR_PAD := 12.0  # 블록 스킨 톱니 둘레 여백 (면 안쪽)
@@ -98,20 +100,29 @@ var _gear_btn: Button
 var _achv_btn: Button
 var _mail_btn: Button  # 플레이 탭 위 줄 우편 버튼 (2026-12-14, docs/systems/mail.md)
 var _mail_pop: Control
+var _preferences: Control
+
+func _show_preferences() -> void:
+	if not _battle is MEADOW_LOBBY:
+		_settings.open()
+		return
+	if _preferences == null:
+		_preferences = preload("res://mobile/ui/meadow_settings.gd").new()
+		$UI.add_child(_preferences)
+		_overlays.append(_preferences)
+	$UI.move_child(_preferences,-1)
+	_preferences.open(_mail_btn)
+
 var _attend_pop: Control  # 출석체크 팝업 (2026-12-14, docs/systems/attendance.md)
 var _mail_poll := 0.0
 var _mail_seen := -1
+var _mail_count := 0
+var _mail_bounce: Tween
 var _energy_btn: Button  # 위 줄 행동력 알약 (2026-12-14, docs/systems/energy.md) — Lv 카드와 톱니 사이
 const ENERGY_PILL := Vector2(236.0, 96.0)  # 두 줄(숫자 · 충전 시간)이 글자 단계 크기로 들어가게 [우편][설정]과 같은 96 (2026-12-22)
-const ACHV_TOP := Vector2(226.0, 96.0)  # 2026-12-25 UI/UX 2차 200 → 226 (6 / 32 가 화면 35 px 로 줄었다) · 위 바 업적 알약 — 행동력 알약 · [우편][설정]과 같은 높이 (2026-12-22)
+const ACHV_TOP := Vector2(200.0, 96.0)  # 위 바 업적 알약 — 행동력 알약 · [우편][설정]과 같은 높이 (2026-12-22)
 var _core_drop := false  # 모드 선택 페이지는 예전 헤더 자리를 그대로 쓴다
 var _tab_at := -1.0
-
-
-func _enter_tree() -> void:
-	super()
-	# 버튼 누름 몸짓 (2026-12-25 UI/UX, docs/art/ui_motion.md PRESS) — 로비에 생기는 버튼마다 붙인다
-	UiMotion.watch_presses(self)
 
 
 func _ready() -> void:
@@ -129,18 +140,12 @@ func _ready() -> void:
 	BootScript.dev_platform = "mobile"  # 타이틀 복귀 시에도 모바일 유지
 	# 뽑기 영상은 2026-12-07 원더 지시로 뺐다 — 일반 뽑기도 코드 연출(docs/systems/gacha.md 2.2)
 	get_viewport().size_changed.connect(func() -> void: _resize_wait = RESIZE_HOLD)
-	_achv = ACHV_PANEL.new()
+	_achv = MEADOW_ACHV.new() if _lobby and not _rail() else ACHV_PANEL.new()
+	if _achv is MEADOW_ACHV:
+		_achv.closed.connect(_achievement_notice)
+		_achv.display_requested.connect(func(id: String):
+			_profile.open_display(id))
 	$UI.add_child(_achv)
-	# 설정·업적 화면이 닫히면 밑의 탭 내용이 떠오른다 (2026-12-25 UI/UX 2차, ui_motion.md PAGE)
-	_achv.reward_hold.connect(func(c: int) -> void: _celebrate_hold(0, c))
-	_achv.reward_fly.connect(func(from: Vector2, c: int) -> void: _celebrate(from, 0, c, true))
-	_achv.closed.connect(func() -> void:
-		if _pager != null:
-			_pager.content_in())
-	if _settings != null:
-		_settings.closed.connect(func() -> void:
-			if _pager != null and _lobby:
-				_pager.content_in())
 	if not _lobby:  # 로비에서는 아이템 탭이 짓는다 (_build_lobby)
 		_wpn = WEAPON_PANEL.new()
 		_wire_wpn()
@@ -159,6 +164,12 @@ func _ready() -> void:
 		if dot > 0:
 			b.text = b.text.substr(dot + 1).strip_edges()
 	_restore()
+	# Prepare the play page's real glyphs and textures under the opaque web boot cover.
+	# Keep splash, input routing, account requests and all popup triggers unchanged.
+	if _splash and _lobby and _battle is MEADOW_LOBBY and OS.has_feature("web") and JavaScriptBridge.eval("window.catBoot?.warming?.() === true",true):
+		_warm_play = true
+		_pager.visible = true
+		RenderingServer.frame_post_draw.connect(_finish_play_warmup, CONNECT_ONE_SHOT)
 	Bm.changed.connect(func() -> void:
 		for f in _mode_faces:
 			if is_instance_valid(f):
@@ -203,6 +214,8 @@ static var return_tab := -1
 
 func _process(delta: float) -> void:
 	super(delta)
+	if is_instance_valid(_new_cat_panel) and _new_cat_panel.is_visible_in_tree():
+		_new_cat_panel.queue_redraw()
 	if _lobby:
 		_tick_lobby()
 		_tick_mail(delta)
@@ -310,7 +323,7 @@ func _restore() -> void:
 					_open_matching.call_deferred()
 				elif Engine.has_meta("coop_rematch"):  # 협동 [다시 도전] — 동료를 곧바로 다시 찾는다 (2026-12-10)
 					Engine.remove_meta("coop_rematch")
-					_open_matching.call_deferred(true)
+					_resume_survival_room.call_deferred()
 				if Bm.out_mode >= 0:  # 다시 하려는데 오늘 판이 없다 — 그 모드의 충전 창 (play_limit.md)
 					_open_plays_pop.call_deferred(Bm.out_mode)
 					Bm.out_mode = -1
@@ -327,7 +340,7 @@ func _restore() -> void:
 			_refresh_char_page()
 	match str(r.page):
 		"settings":
-			_settings.open()
+			_show_preferences()
 		"achv":
 			_open_achv()
 		"wpn":
@@ -364,6 +377,9 @@ func _on_plus(kind: String) -> void:
 		if _covering_page():
 			return
 		_lobby_goto(TAB_SHOP)
+	if _store != null:
+		_store.change(2 if kind=="gold" else 1)
+		return
 	_shop.open(tab)
 
 
@@ -376,8 +392,32 @@ func _open_wpn() -> void:
 	_wpn.open()
 
 
+var _pending_badge := 0
+var _animate_notice := false
+var _notice_tween: Tween
+
+func _achievement_notice() -> void:
+	var count := Achv.claimable_count()
+	if count > _pending_badge:
+		_animate_notice = true
+	_pending_badge = count
+	if count == 0:
+		_animate_notice = false
+	if not _animate_notice or not _achv_btn.is_visible_in_tree() or (_achv != null and _achv.visible):
+		return
+	_animate_notice = false
+	if _notice_tween:
+		_notice_tween.kill()
+	_achv_btn.pivot_offset = _achv_btn.size/2
+	_notice_tween = _achv_btn.create_tween()
+	_notice_tween.tween_property(_achv_btn,"scale",Vector2.ONE*1.09,0.14)
+	_notice_tween.tween_property(_achv_btn,"scale",Vector2.ONE,0.36).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
 func _open_achv() -> void:
 	$UI.move_child(_achv, -1)  # 메뉴 위로
+	if _achv is MEADOW_ACHV:
+		_achv.energy_target = _energy_btn
+		_achv.can_target = _achv_btn
 	_achv.open()
 
 
@@ -496,126 +536,8 @@ func _gacha_tab_name(mode: int) -> String:
 
 func _build_toast() -> void:
 	super()
-	# 2026-12-25 UI/UX 점검: 로비 알림 글은 진한 알약 위에(하늘·카드 위에서 흰 글자가 묻혔다), 아래 탭 위 18 px
-	_toast.size = Vector2(minf(1000.0, vw - 80.0), 76.0)
-	_toast.position = Vector2((vw - _toast.size.x) / 2.0, vh - _toast.size.y - 40.0 - sa.y)
-	_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_toast.add_theme_constant_override("outline_size", 0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(UiKit.INK, 0.9)
-	sb.set_corner_radius_all(38)
-	sb.content_margin_left = 28.0
-	sb.content_margin_right = 28.0
-	_toast.add_theme_stylebox_override("normal", sb)
-	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _lobby and not _rail():
-		_toast.position.y -= LOBBY_TABS.BAR_H - 22.0
-	_toast.set_meta("y0", _toast.position.y)
-
-
-## 알림 글 자리: 평소는 아래 탭 바로 위. 팝업 카드가 그 자리를 덮고 있으면 카드 위로 올린다 —
-## 뽑기 결과의 [확인] 처럼 카드 아래 버튼을 가리던 일 (2026-12-25 UI/UX 2차, 알림 글은 누를 수 없는 띠라 버튼을 막는다).
-## 알림 글 자리 규칙 (2026-12-25 UI/UX 3차, r2 문제 33·36): 버튼 · 팝업 카드 · 위 바를 가리지 않는 곳.
-## 기본 자리(아래 탭 위)에서 위로 훑어 올라가며 처음 비는 줄에 둔다. 팝업이 떠 있으면 그 카드만 피한다(뒤는 딤).
-## 뜬 동안 0.1초마다 다시 잰다 — 뽑기 결과처럼 알림 글이 먼저 뜨고 카드가 뒤에 커지는 경우도 따라 비킨다.
-var _toast_on_pop := false  # 마지막으로 잴 때 팝업 카드가 떠 있었나
-
-
-func _toast_blockers() -> Array[Rect2]:
-	var out: Array[Rect2] = []
-	_toast_on_pop = false
-	for i in range($UI.get_child_count() - 1, -1, -1):
-		var ov := $UI.get_child(i) as Control
-		if ov == null or ov == _toast or not ov.visible or not ov.has_meta("card") or UiMotion.closing(ov):
-			continue
-		var cd := ov.get_meta("card") as Control
-		if cd == null or not is_instance_valid(cd) or not cd.is_visible_in_tree():
-			continue
-		# 카드는 세로에서 통째로 키우고(scale) 블록 테가 rect 바깥으로 나간다 — 변환 + 테까지 넣어 잰다.
-		# 열림 연출 중이면 다 커진 크기로 (연출 배율을 뺀다)
-		var rim := UiKit.card_rim()
-		var loc := Rect2(-rim[0], -rim[1], cd.size.x + rim[0] + rim[2], cd.size.y + rim[1] + rim[3])
-		var xf := cd.get_global_transform()
-		var k: float = float(cd.get_meta("ui_motion_k", 1.0))
-		if k > 0.05 and absf(k - 1.0) > 0.001:
-			var c := xf * (cd.size / 2.0)
-			xf = Transform2D(0.0, xf.get_scale() / k, 0.0, Vector2.ZERO)
-			xf.origin = c - xf.basis_xform(cd.size / 2.0)
-		out.append(xf * loc)
-		_toast_on_pop = true
-		return out
-	for n: Node in find_children("*", "BaseButton", true, false):
-		var bt := n as Control
-		if bt == null or not bt.is_visible_in_tree() or bt.mouse_filter == Control.MOUSE_FILTER_IGNORE:
-			continue
-		out.append(bt.get_global_rect())
-	return out
-
-
-func _toast_y() -> float:
-	var y0: float = _toast.get_meta("y0", _toast.position.y)
-	var top := _lobby_top() + 12.0
-	var blocks := _toast_blockers()
-	var y := y0
-	while y >= top:
-		var band := Rect2(_toast.position.x, y, _toast.size.x, _toast.size.y).grow(10.0)
-		var hit := false
-		for r: Rect2 in blocks:
-			if r.intersects(band):
-				hit = true
-				break
-		if not hit:
-			return y
-		y -= 12.0
-	# 빈 줄이 없으면 팝업 카드 바로 위, 그것도 없으면 기본 자리
-	if _toast_on_pop and not blocks.is_empty():
-		return maxf(blocks[0].position.y - _toast.size.y - 20.0, ScreenFit.safe(self).y + 20.0)
-	return y0
-
-
-var _toast_off := 0.0  # 떠오름 · 가라앉음 몫 (자리는 _toast_y, 0.1초마다 다시 잰다)
-var _toast_at := 0.0
-var _toast_next := 0
-
-
-func _toast_follow() -> void:
-	if _toast == null or not _toast.visible:
-		return
-	var now := Time.get_ticks_msec()
-	if now >= _toast_next:
-		_toast_next = now + 100
-		_toast_at = _toast_y()
-	_toast.position.y = _toast_at + _toast_off
-
-
-## 알림 글: 맨 위로 올리고 아래에서 살짝 떠오르며 나타난다 (0.18 s, docs/art/ui_motion.md TOAST_IN).
-func _show_toast(text: String, col: Color) -> void:
-	_raise(_toast)
-	super(text, col)
-	_toast_next = 0
-	_toast_at = _toast_y()
-	_toast_off = 0.0
-	_toast.position.y = _toast_at
-	if UiMotion.instant or (DevRun.offline() and not ("--motion" in OS.get_cmdline_user_args())):
-		return
-	_toast_off = 24.0
-	_toast.position.y = _toast_at + _toast_off
-	_toast.modulate.a = 0.0
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(self, "_toast_off", 0.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_toast, "modulate:a", 1.0, 0.12)
-	# 퇴장: 1.6초 뒤 아래로 12 px 가라앉으며 0.25초에 사라진다 (title.gd 의 0.5초 흐려짐 대신, ui_motion.md TOAST_OUT)
-	if _toast_tween:
-		_toast_tween.kill()
-	_toast_tween = create_tween()
-	# (r2 문제 36) 예전엔 set_parallel(true) 가 머묾(interval)과 흐려짐을 같이 돌려 알림 글이 뜨자마자 사라졌다 — 차례로 잇는다
-	_toast_tween.tween_interval(1.6)
-	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	_toast_tween.parallel().tween_property(self, "_toast_off", 12.0, 0.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	_toast_tween.tween_callback(func() -> void:
-		_toast.visible = false
-		_toast_off = 0.0)
+		_toast.position.y -= LOBBY_TABS.BAR_H
 
 
 ## 모드 카드 얼굴 높이 — 화면이 낮으면 냥이 자리(최소 300)를 남기고 줄인다.
@@ -771,14 +693,10 @@ func _build_profile() -> void:
 	_overlays.append(_profile)
 	_user_hud.gear_pressed.disconnect(_open_nick_pop)
 	_user_hud.gear_pressed.connect(open_profile)
-	_profile.rename_pressed.connect(func() -> void:
-		_profile_back = true
-		_profile.visible = false
-		_open_nick_pop())
-	_nick_pop.visibility_changed.connect(func() -> void:
-		if not _nick_pop.visible and _profile_back:
-			_profile_back = false
-			open_profile())
+	_profile.nickname_updated.connect(func() -> void:
+		_refresh_currency()
+		if _ranks.visible:
+			_refresh_rank_list())
 
 
 func open_profile() -> void:
@@ -829,20 +747,22 @@ func _build_corner_buttons() -> void:
 	gear.set_anchors_preset(Control.PRESET_FULL_RECT)
 	gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gear.draw.connect(func() -> void:
-		UiKit.draw_tex(gear, "art_gear.png", _top_btn_icon(_gear_btn).grow(6.0)))  # 그림 여백이 커서 조금 키운다
+		if _meadow_hud:
+			MeadowUI.icon(gear,MeadowUI.GEAR,Rect2(23,17 + (4 if _gear_btn.button_pressed else 0),62,62))
+		else:
+			UiKit.draw_tex(gear, "art_gear.png", _top_btn_icon(_gear_btn).grow(6.0)))  # 그림 여백이 커서 조금 키운다
 	_gear_btn.add_child(gear)
 	_gear_btn.button_down.connect(gear.queue_redraw)
 	_gear_btn.button_up.connect(gear.queue_redraw)
 	_gear_btn.pressed.connect(func() -> void:
 		Sfx.play("click")
-		_settings.open())
+		_show_preferences())
 	$UI.add_child(_gear_btn)
 	_menu_nodes.append(_gear_btn)
 	if _user_hud != null and _rail():
 		_user_hud.reserve_right = _top_reserve()  # 재화 알약이 [우편][톱니] 왼쪽에서 끝나게
 	_achv_btn = Button.new()
 	_achv_btn.name = "AchvPill"
-	UiKit.grow_hit(_achv_btn, 120.0, 12.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	_achv_btn.size = Vector2(220.0, 72.0)
 	_achv_btn.position = Vector2(52.0, _lobby_top() + PILL_GAP)
 	_achv_btn.focus_mode = Control.FOCUS_NONE
@@ -855,14 +775,23 @@ func _build_corner_buttons() -> void:
 		var dy := 4.0 if _achv_btn.is_pressed() else 0.0
 		var ih := _achv_btn.size.y - 16.0  # 72 높이 = 56 (위 바에 설 때는 88 — 2026-12-22)
 		var cy := (_achv_btn.size.y - 6.0) / 2.0 + dy  # 아래 두께 6 을 뺀 면 가운데
-		UiKit.draw_tex(face, "art_medal.png" if not _rail() else "medal1.png", Rect2(12.0, cy - ih / 2.0, ih, ih))
-		UiKit.text(face, "%d / %d" % [Achv.done_count(), Achv.total()],
+		if _meadow_hud:
+			MeadowUI.icon(face,MeadowUI.MEDAL,Rect2(19,15+dy,67,67))
+			MeadowUI.label(face,"%d/%d" % [Achv.done_count(),Achv.total()],Rect2(89,dy-1,126,95),46)
+		else:
+			UiKit.draw_tex(face, "art_medal.png" if not _rail() else "medal1.png", Rect2(12.0, cy - ih / 2.0, ih, ih))
+			UiKit.text(face, "%d / %d" % [Achv.done_count(), Achv.total()],
 				Vector2(18.0 + ih, cy + UiKit.fs(28) * 0.36), 28, UiKit.TEXT, true, 0, _achv_btn.size.x - ih - 38.0)
 		if Achv.claimable_count() > 0:  # 받을 보상이 있다 — 알림 점
 			var dot := Vector2(_achv_btn.size.x - 8.0, 6.0 + dy)
 			face.draw_circle(dot, 15.0, UiKit.INK)
 			face.draw_circle(dot, 11.0, UiKit.RED))
 	Achv.changed.connect(face.queue_redraw)
+	_pending_badge = Achv.claimable_count()
+	Achv.changed.connect(_achievement_notice)
+	_achv_btn.visibility_changed.connect(_achievement_notice)
+	_animate_notice = _pending_badge > 0
+	_achievement_notice.call_deferred()
 	_achv_btn.add_child(face)
 	_achv_btn.button_down.connect(face.queue_redraw)
 	_achv_btn.button_up.connect(face.queue_redraw)
@@ -896,7 +825,6 @@ func _build_energy_pill() -> void:
 		return
 	_energy_btn = Button.new()
 	_energy_btn.name = "EnergyPill"
-	UiKit.grow_hit(_energy_btn, 120.0, 12.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 	_energy_btn.size = ENERGY_PILL
 	var card: Rect2 = _user_hud.rect()
 	_energy_btn.position = Vector2(card.end.x + ENERGY_GAP, card.get_center().y - ENERGY_PILL.y / 2.0 - 3.0)
@@ -910,6 +838,14 @@ func _build_energy_pill() -> void:
 		var f := Rect2(Vector2.ZERO, _energy_btn.size)
 		if UiKit.jelly_on() and UiKit.rimmed():
 			f = UiKit.skin_face(UiKit.skin_opt("pill_gold"), f)
+		if _meadow_hud:
+			var next := Bm.energy_next_sec()
+			MeadowUI.icon(face,MeadowUI.BOLT,Rect2(18,14+dy,67,67))
+			var qty := "%d/%d" % [Bm.energy(),Bm.ENERGY_MAX]
+			MeadowUI.label(face,qty,Rect2(86,dy-1,122,95 if next<=0 else 65),46 if next<=0 else 41,UiKit.RED if Bm.energy()<Bm.ENERGY_COST else MeadowUI.NAVY)
+			if next > 0:
+				MeadowUI.label(face,"+1 "+_clock(next),Rect2(81,53+dy,137,38),29)
+			return
 		var d := minf(f.size.y + 4.0, 72.0)
 		UiKit.draw_tex(face, "art_energy.png", Rect2(f.position.x + 4.0, f.get_center().y - d / 2.0 + dy, d, d))
 		var x := f.position.x + 10.0 + d
@@ -966,7 +902,8 @@ func _build_lobby() -> void:
 	# 1 멀티 — 대전·협동 한 화면 (2026-12-09 원더 "탭으로 나누지 말고 하나로 합쳐줘"): 트로피 카드 · 이번 주 대전
 	# 냥이 · 모드 카드 두 장(설명·보상 아이콘 → 팝업) · [순위] = 멀티 순위 하나. 위 줄 왼쪽 = 업적 알약.
 	var play_slot: Control = _pager.slots[TAB_BATTLE]
-	_battle = MULTI_LOBBY.new()
+	var meadow := vh > vw and not MULTI_LOBBY.BATTLE_ON and not CRAZY_GAMES.on()
+	_battle = MEADOW_LOBBY.new() if meadow else MULTI_LOBBY.new()
 	_battle.name = "MultiLobby"
 	_battle.view = Vector2(vw, vh)
 	_battle.top = _play_top()
@@ -975,40 +912,66 @@ func _build_lobby() -> void:
 	_battle.battle_pressed.connect(_open_matching)
 	_battle.coop_pressed.connect(_start_coop)
 	_battle.solo_pressed.connect(_start_solo)
+	_battle.character_pressed.connect(func() -> void: _lobby_goto(TAB_CHARS))
 	_battle.friend_pressed.connect(func() -> void: _open_friend(""))
 	if CRAZY_GAMES.on() and not CrazyGames.invite_requested.is_connected(_on_cg_invite):
 		CrazyGames.invite_requested.connect(_on_cg_invite)
 	# 설명 팝업(모드마다 내용) · 보상 팝업(대전·협동 같은 보상 — battle_reward_info 하나) — 다른 BM 팝업과 같은 층
-	var mode_info := MODE_INFO.new()
-	mode_info.name = "MultiModeInfo"
-	$UI.add_child(mode_info)
-	_overlays.append(mode_info)
-	_battle.info_pressed.connect(mode_info.open)
-	var info := BATTLE_INFO.new()
-	info.name = "BattleRewardInfo"
-	$UI.add_child(info)
-	_overlays.append(info)
-	_battle.reward_pressed.connect(func(_mode: String) -> void: info.open())
+	if meadow:
+		var guide := preload("res://mobile/ui/meadow_survival.gd").new()
+		guide.name = "SurvivalGuide"
+		$UI.add_child(guide)
+		_overlays.append(guide)
+		_battle.info_pressed.connect(func(_mode: String): guide.open(false))
+		_battle.reward_pressed.connect(func(_mode: String): guide.open(true))
+		guide.mail_pressed.connect(func():
+			if _mail_pop != null:
+				guide.hide()
+				_mail_pop.hidden.connect(guide.resume,CONNECT_ONE_SHOT)
+				_open_mail())
+	else:
+		var mode_info := MODE_INFO.new()
+		mode_info.name = "MultiModeInfo"
+		$UI.add_child(mode_info)
+		_overlays.append(mode_info)
+		_battle.info_pressed.connect(mode_info.open)
+		var info := BATTLE_INFO.new()
+		info.name = "BattleRewardInfo"
+		$UI.add_child(info)
+		_overlays.append(info)
+		_battle.reward_pressed.connect(func(_mode: String) -> void: info.open())
 	# 멀티 순위 팝업 — 대전·협동 트로피 하나, 상위권 + 내 위아래만. 줄을 누르면 프로필 팝업 위로.
-	var rank_view := BATTLE_RANK.new()
-	rank_view.name = "BattleRankView"
-	$UI.add_child(rank_view)
-	_overlays.append(rank_view)
-	_battle.rank_pressed.connect(rank_view.open)
-	rank_view.profile_pressed.connect(func(entry: Dictionary) -> void:
-		if _profile != null:
-			_profile.open_user(entry))
-	# 싱글 무한모드 최고 층수 순위 (solo_endless.md 2절)
-	var solo_rank := SOLO_RANK.new()
-	solo_rank.name = "SoloRankView"
-	$UI.add_child(solo_rank)
-	_overlays.append(solo_rank)
-	_battle.solo_rank_pressed.connect(solo_rank.open)
-	solo_rank.profile_pressed.connect(func(entry: Dictionary) -> void:
-		if _profile != null:
-			_profile.open_user(entry))
+	if meadow:
+		var board := preload("res://mobile/ui/meadow_rank.gd").new()
+		board.name = "MeadowRank"
+		$UI.add_child(board)
+		_overlays.append(board)
+		_battle.rank_pressed.connect(board.open.bind(true))
+		_battle.solo_rank_pressed.connect(board.open.bind(false))
+		board.profile_pressed.connect(func(entry: Dictionary) -> void:
+			if _profile != null:
+				_profile.open_user(entry))
+	else:
+		var rank_view := BATTLE_RANK.new()
+		rank_view.name = "BattleRankView"
+		$UI.add_child(rank_view)
+		_overlays.append(rank_view)
+		_battle.rank_pressed.connect(rank_view.open)
+		rank_view.profile_pressed.connect(func(entry: Dictionary) -> void:
+			if _profile != null:
+				_profile.open_user(entry))
+		# 싱글 무한모드 최고 층수 순위 (solo_endless.md 2절)
+		var solo_rank := SOLO_RANK.new()
+		solo_rank.name = "SoloRankView"
+		$UI.add_child(solo_rank)
+		_overlays.append(solo_rank)
+		_battle.solo_rank_pressed.connect(solo_rank.open)
+		solo_rank.profile_pressed.connect(func(entry: Dictionary) -> void:
+			if _profile != null:
+				_profile.open_user(entry))
 	SoloRecord.submit()  # 지난 판에 못 올린 기록
-	_flow_bgs.append(_battle)
+	if not meadow:
+		_flow_bgs.append(_battle)
 	_reparent(_achv_btn, play_slot)
 	_achv_btn.position = Vector2(52.0, _lobby_top() + PILL_GAP + 14.0)
 	_battle.achv = _achv_btn  # 시안 배치(세로 서바이벌 한 장)면 위 줄 [트로피][업적][순위] 가운데로 (2026-12-13)
@@ -1040,6 +1003,11 @@ func _build_lobby() -> void:
 	_char_view = _first_unlocked(GameState.selected_cat)
 	_refresh_char_page()
 	_chars.visible = true
+	if meadow and GameState.MYCAT_HIDDEN:
+		_chars.hide()
+		_book = CAT_BOOK.new()
+		chars_slot.add_child(_book)
+		_book.setup(self,Vector2(vw,vh),sa.x,_lobby_bottom())
 	if GameState.MYCAT_HIDDEN:  # 탭이 하나뿐이면 탭 줄을 보이지 않는다 (2026-12-03)
 		for t in _char_tabs:
 			t.visible = false
@@ -1057,6 +1025,18 @@ func _build_lobby() -> void:
 	_wpn.content_bottom = _page_bottom()
 	_wire_wpn()
 	items_slot.add_child(_wpn)
+	if meadow:
+		_wpn.use_meadow(_lobby_bottom())
+		_wpn.book.wallet_host = self
+		_gacha.hide()
+		_draw_book = preload("res://mobile/ui/meadow_draw.gd").new()
+		_pager.slots[TAB_GACHA].add_child(_draw_book)
+		_draw_book.setup(self,Vector2(vw,vh),sa,_lobby_bottom())
+		wallet_install()
+		_shop.hide()
+		_store = preload("res://mobile/ui/meadow_shop.gd").new()
+		_pager.slots[TAB_SHOP].add_child(_store)
+		_store.setup(self,Vector2(vw,vh),sa,_lobby_bottom())
 	# 위 고정 바 (HUD 카드 · 재화는 user_hud 층이 그 위에 그린다) + 톱니
 	_topbar = Control.new()
 	_topbar.name = "TopBar"
@@ -1084,6 +1064,8 @@ func _build_lobby() -> void:
 		_battle.refresh()
 	# 아래 탭 바
 	_tabs = LOBBY_RAIL.new() if _rail() else LOBBY_TABS.new()
+	if meadow:
+		_tabs.meadow_index = TAB_BATTLE
 	_tabs.name = "TabBar"
 	_tabs.kinds = TAB_KINDS
 	_tabs.labels.assign([tr("MENU_BTN_STORE"), tr("LOBBY_TAB_GACHA"), tr("LOBBY_TAB_MULTI"),
@@ -1240,14 +1222,20 @@ func _lobby_goto(i: int, animate := true) -> void:
 
 ## 탭에 들어설 때 그 페이지를 새로 그린다 (넘기기를 시작하는 순간 — 미끄러지는 동안 이미 맞다).
 func _on_lobby_page(i: int) -> void:
-	if _tabs != null and _tabs.has_method("bounce"):
-		_tabs.bounce(i)
+	wallet_page(i)
+	if _store!=null and i!=TAB_SHOP:
+		_store.from_energy = false
 	match i:
 		TAB_SHOP:
-			_shop.open()
+			if _store != null:
+				_store.change(0)
+			else:
+				_shop.open()
 		TAB_BATTLE:
 			_refresh_play_sub()
 		TAB_CHARS:
+			if _book != null:
+				_book.enter()
 			_char_view = _first_unlocked(GameState.selected_cat)
 			_refresh_char_page()
 		TAB_GACHA:
@@ -1273,31 +1261,26 @@ func _covering_page() -> bool:
 
 ## 매 프레임 — 위·아래 바는 전체 화면 페이지(설정·업적·모드 선택)가 덮으면 숨기고,
 ## 탭 강조는 페이지 띠 위치를 따라간다.
+var _warm_play := false
+func _finish_play_warmup() -> void:
+	_warm_play = false
+	if _splash and is_instance_valid(_pager):
+		_pager.visible = false
+	JavaScriptBridge.eval("window.catBoot?.warmed?.()",true)
+
 func _tick_lobby() -> void:
-	_toast_follow()
 	if _pager == null:
 		return
-	# 설정 화면이 떠오르거나 흐려지는 동안(0.15 · 0.12 초)은 로비를 남겨 둔다 — 한 프레임에 로비가 사라져
-	# 빈 하늘만 보였다 (12-25 UI/UX 4차 51). 다 뜨면 예전처럼 숨긴다.
-	var set_full := _settings_open() and _settings.modulate.a >= 0.999
-	var full := _splash or set_full or _achv.visible or _wpn_open() or _modes.visible
-	_pager.visible = not full or (_modes.visible and not _splash)
-	_topbar.visible = not full or ((_settings_open() or _achv.visible) and not _splash and not _wpn_open())
+	var full := _splash or _settings_open() or (_achv.visible and not _achv is MEADOW_ACHV) or _wpn_open() or _modes.visible
+	_pager.visible = _warm_play or not full or (_modes.visible and not _splash)
+	_topbar.visible = not full or (_settings_open() and not _splash and not _achv.visible and not _wpn_open())
 	if _topbar.visible and _settings_open() and _topbar.get_index() < _settings.get_index():
 		$UI.move_child(_topbar, _settings.get_index())  # 설정 화면 위에 같은 위 바
-	# 업적 화면도 같은 위 바 — 보이기만, 누를 수 없다 (2026-12-25 UI/UX 2차: 머리 규칙을 설정과 맞춤)
-	# 받기 연출(딤)이 도는 동안은 위 바를 업적 화면 밑으로 — 연출 딤이 위 바까지 덮는다
-	if _topbar.visible and _achv.visible:
-		var fx_on: bool = _achv.has_method("fx_playing") and _achv.fx_playing()
-		if not fx_on and _topbar.get_index() < _achv.get_index():
-			$UI.move_child(_topbar, _achv.get_index())
-		elif fx_on and _topbar.get_index() > _achv.get_index():
-			$UI.move_child(_topbar, _achv.get_index())
 	# 설정 화면의 확인 창·쿠폰 창이 떠 있으면 위 바 우편·설정은 딤 아래처럼 어둡게, 누를 수 없게 (재화는 밝게 — user_hud)
 	var pop_on: bool = _settings_open() and _settings.has_method("popup_open") and _settings.popup_open()
 	# 설정 화면 자체에서도 위 바(우편·설정·프로필·재화)는 보이기만 하고 누를 수 없다 — 2026-12-19 원더
 	# "설정 화면에서 뒷배경 버튼은 눌리지 않게 해줘". 설정은 아래 '뒤로가기'로만 닫는다.
-	var set_on: bool = (_settings_open() or _achv.visible) and not _splash
+	var set_on: bool = _settings_open() and not _splash
 	for b: Button in [_gear_btn, _mail_btn]:
 		if b == null:
 			continue
@@ -1328,6 +1311,8 @@ func _tick_flow() -> void:
 func _popup_hides_hud(o: Control) -> bool:
 	if vh <= vw or not _lobby:
 		return true
+	if o == _preferences and _preferences != null:
+		return _preferences.in_practice()
 	return o == _gacha_show or o == _upg_show or o == _first_nick
 
 
@@ -1339,13 +1324,14 @@ func _fit_pop_cards() -> bool:
 	for o: Control in _overlays:
 		if not is_instance_valid(o) or not o.visible or _popup_hides_hud(o):
 			continue
-		if not UiMotion.closing(o):  # 닫히는 중이면 프로필 딤은 지금 걷는다 (2026-12-25 UI/UX 3차, r2 문제 35)
-			any = true
+		any = true
 		var card: Control = o.get_meta("card") if o.has_meta("card") else o.get("_card") as Control
 		if card == null:
 			continue
 		if not card.has_meta("fit_s0"):
-			card.set_meta("fit_s0", UiMotion.base_of(card).x)  # 열림 연출 중이면 연출 전 배율
+			card.set_meta("fit_s0", card.scale.x)
+		if vh>vw and not card.has_meta("lobby_keys"):
+			_lobby_card(card,o)
 		var rim := UiKit.card_rim()
 		var top := _lobby_top() + POP_TOP_AIR
 		var bottom := vh - sa.y - POP_TOP_AIR
@@ -1353,15 +1339,68 @@ func _fit_pop_cards() -> bool:
 		var s := clampf(minf(float(card.get_meta("fit_s0")),
 				minf((vw - 40.0) / full.x, (bottom - top) / full.y)), 0.3, POPUP_SCALE_V)
 		card.pivot_offset = card.size / 2.0
-		UiMotion.set_base(card, Vector2.ONE * s)  # 열림 연출 중이면 연출 배율을 곱해 둔다 (docs/art/ui_motion.md)
-		if absf(float(card.get_meta("lift_s", 0.0)) - s) > 0.001:  # 배율이 바뀌면 36 px 아래로 깎인 글자를 다시 올린다
-			card.set_meta("lift_s", s)
-			UiKit.lift_small(card)
+		card.scale = Vector2.ONE * s
 		# 테 포함 그림이 [top, bottom] 가운데 오게 — pivot 이 가운데라 position 은 축소 전 왼쪽 위
 		var mid := top + ((bottom - top) - full.y * s) / 2.0 + (rim[1] + card.size.y / 2.0) * s
 		card.position = Vector2((vw - card.size.x) / 2.0, mid - card.size.y / 2.0).floor()
 	return any
 
+
+# Play-only panels. Restore the standard skin when swiping to another page.
+const CAT_BOOK := preload("res://mobile/ui/meadow_cats.gd")
+var _book: CAT_BOOK
+var _store
+var _draw_book
+var _meadow_hud := false
+var _top_rects := {}
+
+func _set_meadow_hud(active: bool) -> void:
+	if active == _meadow_hud:
+		return
+	_meadow_hud = active
+	_user_hud.meadow_profile = active
+	for b: Button in [_gear_btn, _mail_btn, _achv_btn, _energy_btn]:
+		if b == null:
+			continue
+		if not active:
+			if _top_rects.has(b):
+				var old: Rect2 = _top_rects[b]
+				b.position = old.position
+				b.size = old.size
+				_top_rects.erase(b)
+			UiKit.style_button(b, UiKit.WHITE if b == _energy_btn or not UiKit.jelly_on() else UiKit.YELLOW,
+					UiKit.BLUE_DEEP, UiKit.TEXT, 30, 36, true, 4, 6)
+		else:
+			_top_rects[b] = b.get_rect()
+			var x := 0.0
+			var width := 108.0
+			if b == _gear_btn:
+				x = vw-129
+			elif b == _mail_btn:
+				x = vw-251
+			elif b == _achv_btn:
+				x = vw-498
+				width = 237
+			else:
+				x = 170
+				width = 230
+			b.position = Vector2(x,sa.x+53)
+			b.size = Vector2(width,96)
+			for state in ["normal","hover","pressed","hover_pressed","disabled"]:
+				var box := StyleBoxFlat.new()
+				box.bg_color = Color.WHITE if b == _energy_btn else Color("ffdf23")
+				box.border_color = Color("071043")
+				box.set_border_width_all(7)
+				box.set_corner_radius_all(32)
+				box.shadow_color = Color("071043")
+				box.shadow_size = 1
+				box.shadow_offset.y = 1 if state.contains("pressed") else 6
+				if state.contains("pressed"):
+					box.bg_color = box.bg_color.darkened(0.09)
+				b.add_theme_stylebox_override(state,box)
+		for child in b.get_children():
+			if child is Control:
+				child.queue_redraw()
 
 func _sync_hud() -> void:
 	super()
@@ -1370,9 +1409,9 @@ func _sync_hud() -> void:
 	# 팝업(캐릭터·장비 정보, 우편, 출석, 랭킹 …)도 같다 — 2026-12-17 원더 "상세보기 팝업을 띄웠을 때 상단메뉴(프로필, 재화)
 	# UI가 사라지고 있어 … 상단 UI가 특정상황에 사라지는 현상 체크해서 수정해줘". 팝업 카드는 위 바 아래로 내린다(_fit_pop_cards).
 	if _user_hud != null:
-		_user_hud.locked = (_settings_open() or (_achv != null and _achv.visible)) and not _splash  # 설정 · 업적 화면은 위 바를 보이기만 (2026-12-19 원더, 업적은 12-25 UI/UX 2차)
+		_user_hud.locked = (_settings_open() and not _splash) or (_achv != null and _achv.visible)  # 설정 화면은 위 바를 보이기만 (2026-12-19 원더)
 		var pop := _fit_pop_cards()
-		_user_hud.dimmed = pop or (_matching != null and _matching.visible) \
+		_user_hud.dimmed = pop or (_achv is MEADOW_ACHV and _achv.visible) or (_matching != null and _matching.visible) \
 				or (_settings_open() and _settings.has_method("popup_open") and _settings.popup_open())
 	if not _lobby or _user_hud == null or not _user_hud.visible:
 		return
@@ -1380,63 +1419,21 @@ func _sync_hud() -> void:
 	if _settings_open() and _user_hud.header == "lv_only":
 		_user_hud.header = "menu"
 	if _user_hud.header != "lv_only":
-		_user_hud.header = "page" if _wpn_open() else "menu"  # 업적 화면도 설정처럼 로비와 같은 위 바 (2026-12-25 UI/UX 2차)
+		_user_hud.header = "page" if (_achv != null and _achv.visible and not _achv is MEADOW_ACHV) or _wpn_open() else "menu"
 	# 2026-12-14 원더 "행동력과 재화가 필요한 페이지에서만 노출되도록 해줘. 플레이 페이지에서는 재화는 사라지고, 그 외에는
 	# 행동력을 가리고": 플레이 탭(위 바 메뉴)은 [얼굴][행동력], 나머지 탭·페이지는 [얼굴][골드][캔]. 바뀔 때만 다시 놓는다.
 	if not _rail() and _pager != null:
-		var on_play: bool = _pager.page == TAB_BATTLE and _user_hud.header == "menu" and not _settings_open() \
-				and not (_achv != null and _achv.visible) \
-				and _wallet_peek == 0  # 보상 받는 동안만 재화를 보인다(아래 _celebrate)
-		if _bar_tw != null and _bar_tw.is_valid():
-			pass  # 위 바 교차 중 — 끝나면 맞춘다
-		elif _user_hud.show_wallet == on_play:
-			_swap_bar(on_play)
-		else:
-			if _energy_btn != null and _energy_btn.visible != on_play:
-				_energy_btn.visible = on_play
-			if _achv_btn != null and _achv_btn.get_parent() == _topbar and _achv_btn.visible != on_play:
-				_achv_btn.visible = on_play
-
-
-const BAR_SWAP := 0.1  # 탭을 옮길 때 위 바 [업적·행동력] ↔ [골드·캔] 교차 (12-25 UI/UX 4차 51 — 한 프레임에 바뀌었다)
-var _bar_tw: Tween
-
-
-## 위 바 내용을 바꾼다 — 나가는 쪽은 흐려지고 들어오는 쪽은 떠오른다(BAR_SWAP 초, 겹쳐 돈다).
-## 보상 연출의 재화 엿보기(_wallet_peek)는 제 페이드를 쓰므로 여기를 거치지 않는다.
-func _swap_bar(on_play: bool) -> void:
-	var play_nodes: Array[CanvasItem] = []
-	if _energy_btn != null:
-		play_nodes.append(_energy_btn)
-	if _achv_btn != null and _achv_btn.get_parent() == _topbar:
-		play_nodes.append(_achv_btn)
-	if UiMotion._skip() or not _user_hud.visible:
-		_user_hud.show_wallet = not on_play
-		for n in play_nodes:
-			n.visible = on_play
-			n.modulate.a = 1.0
-		return
-	_bar_tw = create_tween().set_parallel(true)
-	if on_play:  # 골드·캔 → 업적·행동력
-		_bar_tw.tween_property(_user_hud._wallet, "modulate:a", 0.0, BAR_SWAP)
-		for n in play_nodes:
-			n.visible = true
-			n.modulate.a = 0.0
-			_bar_tw.tween_property(n, "modulate:a", 1.0, BAR_SWAP)
-	else:
-		_user_hud.show_wallet = true
-		_user_hud._wallet.modulate.a = 0.0
-		_bar_tw.tween_property(_user_hud._wallet, "modulate:a", 1.0, BAR_SWAP)
-		for n in play_nodes:
-			_bar_tw.tween_property(n, "modulate:a", 0.0, BAR_SWAP)
-	_bar_tw.chain().tween_callback(func() -> void:
-		if not is_instance_valid(_user_hud):
-			return
-		_user_hud.show_wallet = not on_play
-		_user_hud._wallet.modulate.a = 1.0
-		for n in play_nodes:
-			n.visible = on_play
-			n.modulate.a = 1.0)
+		var on_play: bool = _pager.page == TAB_BATTLE and _user_hud.header == "menu" and not _settings_open()
+		var on_book: bool = (_pager.page == TAB_SHOP or _pager.page == TAB_GACHA or _pager.page == TAB_ITEMS or (_book != null and _pager.page == TAB_CHARS)) and _user_hud.header == "menu" and not _settings_open()
+		_set_meadow_hud((on_play or on_book) and _battle is MEADOW_LOBBY)
+		if _store != null and _store.layer.visible:
+			on_play = false
+		if _user_hud.show_wallet == on_play:
+			_user_hud.show_wallet = not on_play
+		if _energy_btn != null and _energy_btn.visible != on_play:
+			_energy_btn.visible = on_play
+		if _achv_btn != null and _achv_btn.get_parent() == _topbar and _achv_btn.visible != on_play:
+			_achv_btn.visible = on_play
 
 
 # --- 페이지 열기·닫기 (core 흐름을 탭 이동으로) --------------------------------------
@@ -1458,6 +1455,23 @@ func _close_chars() -> void:
 	_refresh_seats()
 
 
+func _on_gacha_show_done() -> void:
+	if _draw_book == null:
+		super()
+		return
+	_pull_anim = false
+	_unlock_queue.clear()
+	_pull_toast.clear()
+	_draw_book.show_results(_last_pull)
+
+
+func _close_gacha_result() -> void:
+	if _draw_book == null:
+		super()
+	else:
+		_draw_book.back()
+
+
 func _open_gacha() -> void:
 	if not _lobby:
 		super()
@@ -1469,7 +1483,7 @@ func _open_gacha() -> void:
 func _close_gacha() -> void:
 	super()
 	if _lobby:
-		_gacha.visible = true  # 탭은 남는다 — 팝업·연출만 닫힌다
+		_gacha.visible = _draw_book == null  # 탭은 남는다 — 팝업·연출만 닫힌다
 
 
 # --- 뒤로가기 (Esc · 안드로이드 뒤로) --------------------------------------------------
@@ -1573,6 +1587,8 @@ func _open_matching(coop := false) -> void:
 		_matching = MATCHING.new()
 		_matching.name = "Matching"
 		$UI.add_child(_matching)
+		if vh>vw:
+			_matching.style_lobby_keys(_lobby_style)
 	$UI.move_child(_matching, -1)
 	_matching.coop = coop
 	_matching.open()
@@ -1584,6 +1600,8 @@ func _open_friend(code: String) -> void:
 		_matching = MATCHING.new()
 		_matching.name = "Matching"
 		$UI.add_child(_matching)
+		if vh>vw:
+			_matching.style_lobby_keys(_lobby_style)
 	if _matching.visible:
 		_matching.close()
 	$UI.move_child(_matching, -1)
@@ -1621,6 +1639,9 @@ func _cg_room_entry() -> bool:
 
 
 func _lobby_back() -> void:
+	if wallet_pending() and not _covering_page():
+		wallet_back()
+		return
 	if _matching != null and _matching.visible:
 		_matching.close()
 	elif _pager.page != TAB_HOME:
@@ -1652,7 +1673,10 @@ func _build_quit_pop() -> void:
 	UiKit.btn_primary(yes, 36)  # 빨강은 계정 초기화에만 (2026-12-19 UI/UX 2차 2단계)
 	yes.pressed.connect(func() -> void: get_tree().quit())
 	body.add_child(yes)
-	UiKit.pair_row(no, yes, no.position, body.size.x, 100.0, 30.0, 36, false)
+	if vh>vw:
+		_lobby_pair(no,yes,body)
+	else:
+		UiKit.pair_row(no, yes, no.position, body.size.x, 100.0, 30.0, 36, false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1661,6 +1685,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var esc: bool = event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_ESCAPE
+	if _wallet_visible():
+		if esc:
+			wallet_dialog.close()
+			get_viewport().set_input_as_handled()
+		return
+	if _energy_view!=null and _energy_view.visible:
+		if esc:
+			_energy_view.close()
+			get_viewport().set_input_as_handled()
+		return
+	if _plays_pop!=null and _plays_pop.visible:
+		if esc:
+			_plays_pop.hide()
+			get_viewport().set_input_as_handled()
+		return
+	if _store != null and _store.layer.visible:
+		if esc:
+			_store.dismiss()
+		return
 	if _upg_show != null and _upg_show.visible:  # 업그레이드 연출이 맨 위
 		if esc or event.is_action_pressed("ui_accept"):
 			_upg_show.tap()
@@ -1720,7 +1763,9 @@ func tab_badge(kind: String) -> bool:
 			return Bm.free_gacha_ready(Bm.FREE_GACHA) or Bm.free_gacha_ready(Bm.FREE_GEAR)
 		"chars":  # 업그레이드할 수 있는 냥이가 있다 (2026-12-11)
 			return GameState.upgradable_cats() > 0
-		"shop":  # 오늘 출석 주사위가 남았다 (2026-12-14 — 예전 매일 무료 캔 자리)
+		"shop":
+			if _store != null:
+				return _store.notify_pack
 			return Bm.dice_left() if Bm.attend_on() else Bm.offered(Bm.DAILY_CAN)
 		"items":  # 업그레이드할 수 있는 장비가 있다 (2026-12-11)
 			return GameState.upgradable_weapons() > 0
@@ -1755,7 +1800,7 @@ func _draw_tab_icon(ci: CanvasItem, kind: String, r: Rect2) -> void:
 			ci.draw_circle(c, rad, UiKit.GREEN)
 
 
-## 뽑기 기계 (기계 + 통 속 캡슐 + 유리 반사광) — 기계 그림 540×862.
+## 뽑기 기계 (기계 + 통 속 캡슐 + 유리 반사광) — 기계 그림 600×792.
 func _draw_gacha_art(ci: CanvasItem, r: Rect2) -> void:
 	var t := UiKit.tex("machine_random.png")
 	if t == null:
@@ -1766,9 +1811,7 @@ func _draw_gacha_art(ci: CanvasItem, r: Rect2) -> void:
 	ci.draw_texture_rect(t, Rect2(at, ts * s), false)
 	var caps := UiKit.tex("machine_random_caps.png")
 	if caps != null:
-		var cs := caps.get_size() * (430.0 / caps.get_size().x) * s
-		var cc := at + Vector2(270.0, 372.0) * s
-		ci.draw_texture_rect(caps, Rect2(cc - cs / 2.0, cs), false)
+		ci.draw_texture_rect(caps, Rect2(at, ts * s), false)
 	var g := UiKit.tex("machine_random_glass.png")
 	if g != null:
 		ci.draw_texture_rect(g, Rect2(at, ts * s), false)
@@ -1939,9 +1982,8 @@ func _draw_tile(ci: Control, cat: Dictionary) -> void:
 	var need := 1 if maxed else GameState.copies_need(id)
 	var ring := 1 if maxed else GameState.copies_have(id)
 	var prog := "MAX" if maxed else "%d/%d" % [GameState.copies_have_raw(id), need]
-	var bh := WEAPON_PANEL.bar_h(ci, int(16.0 * k), 22.0 * k)  # 막대 키 = 숫자 키 (2026-12-25 2차)
-	var gy := card.end.y - 13.0 * k - bh
-	WEAPON_PANEL.draw_count_bar(ci, Rect2(15.0 * k, gy, ts.x - 30.0 * k, bh), float(ring) / need if unlocked else 0.0,
+	var gy := card.end.y - 13.0 * k - 22.0 * k
+	WEAPON_PANEL.draw_count_bar(ci, Rect2(15.0 * k, gy, ts.x - 30.0 * k, 22.0 * k), float(ring) / need if unlocked else 0.0,
 			prog, int(16.0 * k))
 
 
@@ -1968,18 +2010,12 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 		UiKit.check_badge(ci, corner, 15.0 * k, Color("272727"))
 		var tag := tr("CHAR_FEATURE_TAG")  # 대표 리본
 		var tfs := int(17.0 * k)
-		# 그리는 크기(글자 단계 포함)로 잰다 — text_width 로 재면 알약이 가운데에서 밀려 칸 밖으로 나갔다 (2026-12-25 2차, 유럽 언어)
-		var room := plate.size.x - 12.0 * k  # 칸 테 안 — 긴 번역(Chat principal 등)은 글자가 폭에 맞춰 준다
-		var tw := minf(room, UiKit.font_bold().get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1,
-				UiKit.fs_at(ci, tfs)).x + 18.0 * k)
-		var th := 30.0 * k
-		var ty := plate.end.y - th
-		UiKit.round_rect(ci, Rect2((ts.x - tw) / 2.0, ty, tw, th), UiKit.ORANGE_DEEP, int(th / 2.0))
-		var tpx := UiKit.fs_at(ci, tfs)
-		UiKit.text(ci, tag, Vector2(ts.x / 2.0, ty + th * 0.5 + tpx * 0.36), tfs, UiKit.WHITE, true, 1, tw - 14.0 * k)
+		var tw := UiKit.text_width(tag, tfs, true) + 20.0 * k
+		UiKit.pill(ci, tag, Vector2((ts.x - tw) / 2.0, plate.end.y - 30.0 * k), 30.0 * k, tfs, UiKit.WHITE,
+				UiKit.ORANGE_DEEP, true, 9.0 * k)
 	elif not unlocked:
 		UiKit.lock_icon(ci, corner + Vector2(0.0, -2.0 * k), 18.0 * k, Color("8b95a1"))
-	var ink := UiKit.TEXT if unlocked else Color("474d5e")  # 잠긴 이름 — 회색 칸 위 대비 4.5:1 (2026-12-25 2차, 예전 8c93a8 은 2:1)
+	var ink := UiKit.TEXT if unlocked else Color("8c93a8")
 	var name_y := plate.end.y + 30.0 * k
 	UiKit.text(ci, tr(str(cat.name)), Vector2(ts.x / 2.0, name_y), int(25.0 * k), ink, true, 1,
 			ts.x - 24.0)
@@ -1996,9 +2032,8 @@ func _draw_tile_jelly(ci: Control, cat: Dictionary, card: Rect2, k: float, unloc
 	var ring := 1 if maxed else GameState.copies_have(id)
 	var prog := "MAX" if maxed else "%d/%d" % [GameState.copies_have_raw(id), need]
 	# 막대가 칸 폭을 다 쓰고 수는 막대 한가운데 (2026-12-15 원더 — 옆 숫자 자리가 "50/50" 폭이라 99/100 이 잘렸다)
-	var bh := WEAPON_PANEL.bar_h(ci, int(15.0 * k), 28.0 * k)  # 막대 키 = 숫자 키 (2026-12-25 2차)
-	var gy := card.end.y - 20.0 * k - bh
-	var gauge := Rect2(16.0 * k, gy, ts.x - 32.0 * k, bh)
+	var gy := card.end.y - 20.0 * k - 28.0 * k
+	var gauge := Rect2(16.0 * k, gy, ts.x - 32.0 * k, 28.0 * k)
 	var ready := GameState.can_upgrade_cat(id)
 	var ratio := float(ring) / need if unlocked else 0.0
 	if ready:
@@ -2194,6 +2229,8 @@ func _sort_char_tiles() -> void:
 
 func _refresh_char_page() -> void:
 	super()
+	if _book != null:
+		_book.refresh()
 	if _chars == null or not _coll() or _char_upg == null:
 		return
 	_sort_char_tiles()
@@ -2201,20 +2238,15 @@ func _refresh_char_page() -> void:
 	var unlocked := GameState.is_unlocked(id)
 	var ready := GameState.can_upgrade_cat(id)
 	_char_upg.visible = unlocked
-	# 버튼 줄이 없는(못 만난) 냥이는 카드를 내용 끝까지만 — 아래가 반쯤 비던 것 (2026-12-25 UI/UX 23번)
-	if _char_pop != null and _char_pop.has_meta("card"):
-		var lay := _char_detail_layout()
-		var end_y: float = (lay.star as Rect2).end.y if unlocked else (lay.keys as Rect2).end.y
-		(_char_pop.get_meta("card") as Control).size.y = minf(POP_H, 110.0 + end_y + 44.0)
 	_char_upg.disabled = not GameState.cat_cards_ready(id)  # 골드만 모자라면 눌려서 `골드 부족` 알림
 	_char_upg.text = ""  # 글자·골드 값은 WEAPON_PANEL.draw_upgrade_btn 이 그린다 (만렙 `최대 단계` 도)
 	_char_upg.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if ready:
-		UiKit.btn_yellow(_char_upg, 32)  # 버튼 색 규칙 (12-25 UI/UX 4차 64): 골드를 쓰는 업그레이드 = 노랑
+		UiKit.btn_primary(_char_upg, 32)
 	else:
 		UiKit.btn_normal(_char_upg, 30)
-	# 대표 캐릭터 설정 = 초록 (4차 64) — 글자만 크게
-	UiKit.btn_primary(_char_star, 30)
+	# 대표 버튼은 core 가 노랑으로 칠한다 — 글자만 크게
+	UiKit.btn_yellow(_char_star, 30)
 	_char_upg.queue_redraw()
 	_char_rep.queue_redraw()
 	for h in _char_heads:
@@ -2299,7 +2331,7 @@ func _draw_char_rep(ci: Button) -> void:
 	var tw := right - x
 	# 세 줄: `대표 캐릭터` · 이름 + 단계 별 · 막대 (안쪽 면 위·아래 여백 안에서)
 	var y := f.position.y + 28.0
-	UiKit.text(ci, tr("CHAR_FEATURE_TAG"), Vector2(x, y), 24, Color("6b5208"), true, 0, tw)
+	UiKit.text(ci, tr("CHAR_FEATURE_TAG"), Vector2(x, y), 24, Color("8a6a12"), true, 0, tw)
 	y += 52.0
 	var sr := 13.0
 	var stars_w := GameState.GRADE_MAX * (sr * 2.0 + 8.0)
@@ -2336,7 +2368,7 @@ func _draw_sec_head(ci: Control, locked: bool) -> void:
 		owned += 1 if GameState.is_unlocked(str(cat.id)) else 0
 	var y := ci.size.y - 24.0
 	var title := tr("CHAR_SEC_LOCKED") if locked else tr("CHAR_SEC_OWNED")
-	var w := UiKit.text(ci, title, Vector2(4.0, y), 32, Color("4f5763") if locked else UiKit.BROWN, true)
+	var w := UiKit.text(ci, title, Vector2(4.0, y), 32, Color("6b7480") if locked else UiKit.BROWN, true)
 	var pill := str(cats.size() - owned) if locked else "%d / %d" % [owned, cats.size()]
 	UiKit.pill(ci, pill, Vector2(w + 18.0, y - 31.0), 40.0, 23, UiKit.WHITE,
 			Color("9aa3ad") if locked else BAR_BLUE, true, 16.0)
@@ -2403,34 +2435,19 @@ var _first_nick_msg: Label
 
 func _set_splash(on: bool) -> void:
 	super(on)
+	if not on and is_instance_valid(_sky_race) and _sky_race.glass_active:
+		# Let the lobby draw under the cover. Open native and HTML dialogs only after release.
+		await _sky_race.tree_exited
+		if not is_inside_tree() or _splash:
+			return
 	if not on:
 		Voice.greet_lobby()  # 대표 냥이 인사 — 앱을 켜고 로비에 처음 들어올 때 한 번 (voice.md 3절)
-	if not on:
-		# 자동으로 뜨는 창(업데이트·첫 닉네임·출석)은 꾹꾹이 전환이 다 걷히고 AUTO_POP_GAP 뒤에 연다
-		# (12-25 UI/UX 4차 47: 전환은 발바닥이 화면을 덮은 순간 여기를 부르고 0.5초 더 걷히는데,
-		# 그사이 연 출석 창 위로 발바닥이 그려졌다). 전환 연출 자체는 그대로(원더 확정).
-		await _after_title_wipe()
-		if _splash or not is_inside_tree():
-			return
 	if not on:
 		_check_update.call_deferred()
 	if not on and _need_first_nick():
 		_open_first_nick.call_deferred()
 	elif not on:
 		_maybe_attend.call_deferred()
-
-
-const AUTO_POP_GAP := 0.2
-
-
-## 타이틀 → 로비 꾹꾹이 전환(sky_race)이 끝날 때까지 기다린다. 연출을 건너뛰는 시험 실행은 바로 돌아온다.
-func _after_title_wipe() -> void:
-	if UiMotion._skip():
-		return
-	if is_instance_valid(_sky_race) and _sky_race.is_inside_tree():
-		await _sky_race.tree_exited
-	if is_inside_tree():
-		await get_tree().create_timer(AUTO_POP_GAP).timeout
 
 
 func _need_first_nick() -> bool:
@@ -2455,33 +2472,47 @@ func _build_first_nick() -> void:
 	var body: Control = _first_nick.get_meta("body")
 	var card: Control = _first_nick.get_meta("card")
 	if vh > vw:
+		_lobby_card(card,_first_nick)
+		var head: Label = _first_nick.get_meta("head")
+		head.add_theme_font_override("font", MeadowUI.FONT)
+		head.add_theme_color_override("font_color",MeadowUI.NAVY)
+		var strip := StyleBoxFlat.new()
+		strip.bg_color = Color("fff1ca")
+		strip.set_corner_radius_all(44)
+		strip.expand_margin_left = 30
+		strip.expand_margin_right = 30
+		strip.expand_margin_top = 14
+		strip.expand_margin_bottom = 4
+		head.add_theme_stylebox_override("normal",strip)
+	if vh > vw:
 		# 글 칸을 누르면 화상 키보드가 아래 절반을 덮는다 — 카드를 위쪽에 둔다.
 		var s := card.scale.y
 		card.position.y = sa.x + 200.0 - ph / 2.0 * (1.0 - s)
 	var rule := Label.new()
 	rule.text = tr("FIRST_NICK_RULE")
-	rule.position = Vector2(0.0, -10.0)
+	rule.position = Vector2(0.0, -6.0)
 	rule.size = Vector2(body.size.x, 34.0)
 	rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rule.clip_text = true  # 긴 번역(영어 등)이 카드 밖으로 나갔다 — 칸 안에 두면 TextFit 이 글자를 줄여 맞춘다 (2026-12-21)
-	UiKit.label(rule, 22, UiKit.TEXT)
+	UiKit.label(rule, 26, MeadowUI.NAVY)
+	rule.add_theme_font_override("font",MeadowUI.FONT)
 	body.add_child(rule)
 	_first_nick_edit = LineEdit.new()
 	_first_nick_edit.position = Vector2(0.0, 44.0)
 	_first_nick_edit.size = Vector2(body.size.x, 76.0)
 	for st: String in ["normal", "focus", "read_only"]:
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = UiKit.WHITE
+		sb.bg_color = Color("edf7ff")
 		sb.set_border_width_all(3)
-		sb.border_color = Color("d6d6d6") if st != "focus" else UiKit.GREEN_DEEP
+		sb.border_color = MeadowUI.NAVY if st != "focus" else Color("008aca")
 		sb.set_corner_radius_all(12)
 		sb.content_margin_left = 20.0
 		sb.content_margin_right = 20.0
 		_first_nick_edit.add_theme_stylebox_override(st, sb)
 	_first_nick_edit.add_theme_color_override("font_color", UiKit.BTN_TEXT)
-	_first_nick_edit.add_theme_color_override("font_placeholder_color", Color("b5b5b5"))
+	_first_nick_edit.add_theme_color_override("font_placeholder_color", Color("52698a"))
 	_first_nick_edit.add_theme_color_override("caret_color", UiKit.BTN_TEXT)
-	_first_nick_edit.add_theme_font_override("font", UiKit.font_bold())
+	_first_nick_edit.add_theme_font_override("font", MeadowUI.FONT)
 	_first_nick_edit.add_theme_font_size_override("font_size", UiKit.fs(30))
 	_first_nick_edit.max_length = FIRST_NICK_MAX
 	_first_nick_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2515,11 +2546,29 @@ func _build_first_nick() -> void:
 	UiKit.btn_primary(ok, 34)
 	ok.pressed.connect(_confirm_first_nick)
 	body.add_child(ok)
+	if vh>vw and not CRAZY_GAMES.on():
+		_lobby_pair(skip,ok,body)
 
 
 func _open_first_nick() -> void:
 	if not _need_first_nick():
 		return
+	if OS.has_feature("web") and _lobby and _first_nick==null:
+		var dialog := preload("res://mobile/ui/meadow_first_name.gd").new()
+		$UI.add_child(dialog)
+		if dialog.open(CRAZY_GAMES.on(),FIRST_NICK_MIN,FIRST_NICK_MAX):
+			_first_nick = dialog
+			_overlays.append(dialog)
+			_sync_hud()
+			dialog.finished.connect(func():
+				_overlays.erase(dialog)
+				_first_nick = null
+				dialog.queue_free()
+				_sync_hud()
+				_refresh_currency()
+				_maybe_attend.call_deferred(),CONNECT_ONE_SHOT)
+			return
+		dialog.queue_free()
 	if _first_nick == null:
 		_build_first_nick()
 	_first_nick_edit.text = ""
@@ -2587,17 +2636,20 @@ func _build_mail(slot: Control) -> void:
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.draw.connect(func() -> void:
 		var dy := 4.0 if _mail_btn.is_pressed() else 0.0
-		UiKit.draw_tex(face, "art_mail.png", _top_btn_icon(_mail_btn))
+		if _meadow_hud:
+			MeadowUI.icon(face,MeadowUI.MAIL,Rect2(20,14+dy,68,68))
+		else:
+			UiKit.draw_tex(face, "art_mail.png", _top_btn_icon(_mail_btn))
 		var n := MAIL_BOX.count()
 		if n > 0:  # 안 받은 우편 수 — 빨간 점 (버튼 테를 밟지 않게 얼굴 안 오른쪽 위)
 			var s := str(mini(n, 99))
-			# 2026-12-25 UI/UX 2차: 점 숫자도 화면 36 px — 점을 키운다(반지름 14 → 20, 두 자리 17 → 24)
-			var rr := 20.0 if n < 10 else 24.0
-			var c := Vector2(_mail_btn.size.x - rr - 4.0, rr + 2.0 + dy)
+			var rr := 14.0 if n < 10 else 17.0
+			var c := Vector2(_mail_btn.size.x - rr - 10.0, rr + 8.0 + dy)
 			face.draw_circle(c, rr + 3.0, UiKit.INK)
 			face.draw_circle(c, rr, UiKit.RED)
-			var px := UiKit.fs_at(face, 18)
-			UiKit.text(face, s, c + Vector2(0.0, UiKit.font_bold().get_ascent(px) * 0.38), 18, UiKit.WHITE, true, 1))
+			UiKit.tier_hold(true)  # 알림 점 숫자는 점 크기에 묶인다 (2026-12-19)
+			UiKit.text(face, s, c + Vector2(0.0, 6.0), 16, UiKit.WHITE, true, 1)
+			UiKit.tier_hold(false))
 	_mail_btn.add_child(face)
 	_mail_btn.button_down.connect(face.queue_redraw)
 	_mail_btn.button_up.connect(face.queue_redraw)
@@ -2623,6 +2675,15 @@ func _tick_mail(delta: float) -> void:
 		return
 	if _mail_seen != MAIL_BOX.stamp:
 		_mail_seen = MAIL_BOX.stamp
+		var pending := MAIL_BOX.count()
+		if pending > _mail_count:
+			if _mail_bounce:
+				_mail_bounce.kill()
+			_mail_btn.pivot_offset = _mail_btn.size / 2
+			_mail_bounce = _mail_btn.create_tween()
+			_mail_bounce.tween_property(_mail_btn,"scale",Vector2.ONE*1.16,0.13)
+			_mail_bounce.tween_property(_mail_btn,"scale",Vector2.ONE,0.36).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_mail_count = pending
 		for c in _mail_btn.get_children():
 			(c as CanvasItem).queue_redraw()
 		if _tabs != null:
@@ -2643,20 +2704,11 @@ func _on_mail_arrived() -> void:
 
 ## 우편을 받았다 — 지갑·화면을 맞추고 단계가 오른 냥이는 해금 팝업으로.
 func _on_mail_claimed(results: Array) -> void:
-	var dg := 0
-	var dc := 0
 	for r: Dictionary in results:
 		for it: Dictionary in r.get("items", []):
 			if str(it.get("kind", "")) == "cat" and bool(it.get("grade_up", false)):
 				_unlock_queue.append({"cat": str(it.id), "grade": int(it.get("grade", 1))})
-			match str(it.get("kind", "")):
-				"gold":
-					dg += int(it.get("n", 0))
-				"cans":
-					dc += int(it.get("n", 0))
 	_refresh_currency()
-	if _user_hud != null:  # 받은 골드·캔이 위 바로 날아가며 숫자가 오른다 (2026-12-25 UI/UX 2차, ui_motion.md REWARD)
-		_celebrate(_mail_pop.got_center(), dg, dc)
 	if is_instance_valid(_battle):
 		_battle.refresh()
 	if _wpn != null:
@@ -2670,55 +2722,6 @@ func _on_mail_claimed(results: Array) -> void:
 # --- 출석체크 (2026-12-14 원더, docs/systems/attendance.md) ------------------------------------
 
 
-## 보상 받기 연출 (2026-12-25 UI/UX 2차, ui_motion.md REWARD) — 플레이 탭은 위 바에 재화가 없어(12-14 원더) 받은 골드·캔이
-## 날아갈 곳이 없었다. 3차(r2 문제 34): 알약은 서서히 나타나 마지막 아이콘이 닿고 숫자가 다 오를 때까지 보이고,
-## 끝난 뒤 WALLET_PEEK_TAIL 초 있다가 서서히 사라진다(게임 시간 — 예전엔 실제 시각 1.8초라 느린 연출에서 먼저 꺼졌다).
-## 숫자는 받은 그 프레임에 이전 값으로 붙들고(pre_hold) 아이콘이 닿을 때 오른다 — 최종 값이 먼저 보이던 깜박임을 없앴다.
-const WALLET_PEEK_TAIL := 0.4
-const WALLET_FADE := 0.18
-var _wallet_peek := 0  # 지금 돌고 있는 보상 연출 수 — 0 이 아니면 플레이 탭에서도 재화 알약을 보인다
-
-
-## 보상을 받은 그 프레임에 부른다 — 알약을 이전 값으로 붙들고(플레이 탭이면) 서서히 띄운다. 날리기는 _celebrate.
-func _celebrate_hold(dg: int, dc: int) -> void:
-	if _user_hud == null or (dg <= 0 and dc <= 0):
-		return
-	_user_hud.pre_hold(dg, dc)
-	var was_hidden: bool = not _user_hud.show_wallet
-	_wallet_peek += 1
-	_sync_hud()
-	if was_hidden and _user_hud.show_wallet:
-		_user_hud.wallet_fade(1.0, WALLET_FADE, 0.0)
-
-
-func _celebrate(from: Vector2, dg: int, dc: int, held := false) -> void:
-	if _user_hud == null or (dg <= 0 and dc <= 0):
-		return
-	if not held:
-		_celebrate_hold(dg, dc)
-	await get_tree().process_frame  # 재화 알약 자리가 잡힌 뒤 날린다
-	if not is_instance_valid(_user_hud):
-		return
-	var dur: float = _user_hud.celebrate(from, dg, dc)
-	await get_tree().create_timer(dur + WALLET_PEEK_TAIL).timeout
-	if not is_instance_valid(_user_hud):
-		return
-	_wallet_peek = maxi(0, _wallet_peek - 1)
-	if _wallet_peek > 0:
-		return
-	var on_play: bool = _pager != null and _pager.page == TAB_BATTLE and _user_hud.header == "menu" \
-			and not _settings_open() and not (_achv != null and _achv.visible)
-	if on_play:
-		var tw: Tween = _user_hud.wallet_fade(0.0, WALLET_FADE)
-		if tw != null:
-			await tw.finished
-	if not is_instance_valid(_user_hud) or _wallet_peek > 0:
-		return
-	_sync_hud()
-	if not (_bar_tw != null and _bar_tw.is_valid()):  # 위 바 교차가 돌면 그 끝에서 되돌린다
-		_user_hud.wallet_fade(1.0, 0.0)  # 다음에 보일 때를 위해 불투명으로 되돌린다 (이미 숨겨진 뒤)
-
-
 func _build_attend() -> void:
 	if not Bm.attend_on():
 		return
@@ -2728,9 +2731,6 @@ func _build_attend() -> void:
 	_overlays.append(_attend_pop)
 	_attend_pop.rewarded.connect(func() -> void:
 		_refresh_currency()
-		if _user_hud != null and _attend_pop.got_cans > 0:  # 받은 캔이 위 바로 날아간다 (12-25 2차, ui_motion.md REWARD)
-			_celebrate(_attend_pop.got_from, 0, _attend_pop.got_cans)
-			_attend_pop.got_cans = 0
 		if _tabs != null:
 			_tabs.queue_redraw())
 	_attend_pop.vip_pressed.connect(func() -> void:  # VIP 띠의 [VIP 보기] → 상점 탭 맨 위(출석 · VIP 카드)
@@ -2739,9 +2739,12 @@ func _build_attend() -> void:
 		_shop.open())
 
 
-## 상점 `출석체크` 카드 · 시험.
+## 플레이 탭 출석 버튼과 자동 출석이 같은 팝업을 사용한다.
 func _open_attend() -> void:
 	if _attend_pop == null:
+		return
+	if _store != null:
+		_store.attend()
 		return
 	_attend_pop.open()
 
@@ -2751,7 +2754,7 @@ func _open_attend() -> void:
 func _maybe_attend() -> void:
 	if not _splash and not (_first_nick != null and _first_nick.visible) and not _update_open() and _cg_room_entry():
 		return
-	if _attend_pop == null or _splash or Bm.attend_done() or _attend_pop.visible:
+	if _attend_pop == null or (_store != null and _store.layer.visible) or _splash or Bm.attend_done() or _attend_pop.visible:
 		return
 	if _first_nick != null and _first_nick.visible:
 		return
@@ -2796,3 +2799,242 @@ func _on_update_closed() -> void:
 		_open_first_nick.call_deferred()
 	else:
 		_maybe_attend.call_deferred()
+
+# Old rank, reward, help and energy cards are authored at different scales.
+func _lobby_card(card: Control,overlay: Control) -> void:
+	card.set_meta("lobby_keys",true)
+	var k := card.size.x/354.0
+	if overlay is BATTLE_RANK or overlay is BATTLE_INFO or overlay is MODE_INFO:
+		var content: Control = overlay.get("_body")
+		var shift := maxf(0,61*k-content.position.y)
+		content.position.y += shift
+		content.scale.y = (content.size.y-shift)/content.size.y
+		var title_label: Label = overlay.get("_head")
+		title_label.position.y = 34*k-title_label.size.y/2
+		title_label.add_theme_color_override("font_color",MeadowUI.NAVY)
+	if card is Panel:
+		var panel_style := StyleBoxFlat.new()
+		panel_style.bg_color = Color.WHITE
+		panel_style.border_color = MeadowUI.NAVY
+		panel_style.set_border_width_all(roundi(3*k))
+		panel_style.set_corner_radius_all(roundi(27*k))
+		card.add_theme_stylebox_override("panel",panel_style)
+	for child in card.get_children():
+		if not child is Button or child.position.x<card.size.x*0.7 or child.position.y>70 or child.size.x>80:
+			continue
+		var x := child as Button
+		x.size = Vector2(48,49)*k
+		x.position = Vector2(295,10)*k
+		x.accessibility_name = "닫기" if TranslationServer.get_locale().begins_with("ko") else "Close"
+		for node in x.get_children():
+			if node is Control: node.hide()
+		for conn in x.draw.get_connections():
+			x.draw.disconnect(conn.callable)
+		for st in ["normal","pressed","hover","focus","disabled","hover_pressed"]:
+			x.add_theme_stylebox_override(st,StyleBoxEmpty.new())
+		x.draw.connect(func():
+			var down := x.button_pressed
+			var p := Vector2(24,22 if not down else 26)*k
+			x.draw_circle(Vector2(24,25)*k,19.5*k,MeadowUI.NAVY,true,-1,true)
+			x.draw_circle(Vector2(24,25)*k,17.5*k,Color("b3cfed"),true,-1,true)
+			x.draw_circle(p,16*k,Color.WHITE,true,-1,true)
+			for i in [-1,1]:
+				var d := Vector2(5,5*i)*k
+				x.draw_line(p-d,p+d,MeadowUI.NAVY,1.8*k,true))
+		x.move_to_front()
+
+func _lobby_pair(left: Button,right: Button,body: Control) -> void:
+	var k := (body.size.x+80)/354.0
+	for b in [left,right]:
+		b.size = Vector2(155,55)*k
+		b.position = Vector2((18 if b==left else 181)*k-40,body.size.y+40-80*k)
+		_lobby_style(b,b==right,k)
+
+func _lobby_style(b: Button,primary: bool,k: float) -> void:
+	for st in ["normal","hover","pressed","hover_pressed","disabled"]:
+		var sb := StyleBoxFlat.new()
+		var down: bool = st.contains("pressed")
+		sb.bg_color = Color("ffe229") if primary else Color.WHITE
+		if down: sb.bg_color = sb.bg_color.darkened(0.07)
+		if st=="disabled": sb.bg_color = Color("dfe9f3")
+		sb.border_color = Color("aabed5") if st=="disabled" else MeadowUI.NAVY
+		sb.set_border_width_all(roundi(2.5*k))
+		sb.set_corner_radius_all(roundi(14*k))
+		sb.border_width_bottom += 0 if down or st=="disabled" else roundi(3*k)
+		b.add_theme_stylebox_override(st,sb)
+	for prop in ["font_color","font_hover_color","font_pressed_color"]:
+		b.add_theme_color_override(prop,MeadowUI.NAVY)
+
+var _energy_view: Control
+var _energy_shop_origin := -1
+
+func open_energy_pop() -> void:
+	if not _show_energy(-1):
+		super()
+
+func _open_plays_pop(mode: int) -> void:
+	if Bm.energy_mode(mode) and _show_energy(mode): return
+	super(mode)
+
+func _show_energy(mode: int) -> bool:
+	if not _lobby or vh<=vw or not _battle is MEADOW_LOBBY or _energy_btn==null:
+		return false
+	if _energy_view==null:
+		_energy_view = preload("res://mobile/ui/meadow_energy.gd").new()
+		_energy_view.name = "EnergyRefill"
+		$UI.add_child(_energy_view)
+		_overlays.append(_energy_view)
+		_energy_view.shop_requested.connect(_energy_shop)
+		_energy_view.play_requested.connect(func(request: int):
+			if request==Bm.PLAY_SINGLE: _start_solo()
+			elif request==Bm.PLAY_MULTI: _start_coop())
+	_energy_view.open(mode,_energy_btn,_store!=null and Bm.iap_on())
+	return true
+
+func _energy_shop() -> void:
+	_energy_shop_origin = _energy_view.mode
+	_store.from_energy = true
+	_lobby_goto(TAB_SHOP,false)
+	_store.change(1)
+
+func _back_to_energy() -> void:
+	if not _store.from_energy or _store.layer.visible: return
+	_store.from_energy = false
+	_lobby_goto(TAB_BATTLE,false)
+	_show_energy(_energy_shop_origin)
+
+func _refresh_energy_pop() -> void:
+	super()
+	if vh<=vw: return
+	var body: Control = _plays_pop.get_meta("body")
+	var k := (body.size.x+80)/354.0
+	for b: Button in [_plays_ad,_plays_buy,_plays_vip]:
+		b.size = Vector2(318,44)*k
+		b.position = Vector2((body.size.x-b.size.x)*0.5,108 if b==_plays_ad else 219)
+		_lobby_style(b,b==_plays_ad,k)
+
+const FinishUI := preload("res://mobile/ui/meadow_finish.gd")
+var _new_cat_panel: Control
+
+func _resume_survival_room() -> void:
+	if (_unlock_pop!=null and _unlock_pop.visible) or not _unlock_queue.is_empty() or Engine.has_meta("battle_unlocks"):
+		return
+	_open_matching(true)
+
+func _open_unlock() -> void:
+	super()
+	if vh<=vw: return
+	var fresh := int(_unlock_queue[_unlock_at].grade)<=1
+	for child in _unlock_pop.get_children():
+		if child is Panel: child.visible = not fresh
+	if _new_cat_panel!=null: _new_cat_panel.visible = fresh
+	if not fresh: return
+	if _new_cat_panel==null:
+		_new_cat_panel = Control.new()
+		_unlock_pop.add_child(_new_cat_panel)
+		_new_cat_panel.draw.connect(func() -> void:
+			if _unlock_at>=_unlock_queue.size(): return
+			var p := FinishUI.new(_new_cat_panel,Vector2.ZERO,_new_cat_panel.size.x/354)
+			p.unlock(str(_unlock_queue[_unlock_at].cat),_unlock_t))
+		var ok := Button.new()
+		ok.pressed.connect(_next_unlock)
+		_new_cat_panel.add_child(ok)
+		var go := Button.new()
+		go.pressed.connect(func() -> void: _unlock_go.pressed.emit())
+		_new_cat_panel.add_child(go)
+	var u := minf(vw/390.0,(vh-sa.x-sa.y)/430.0)
+	_new_cat_panel.size = Vector2(354,397)*u
+	_new_cat_panel.position = (Vector2(vw,vh)-_new_cat_panel.size)/2
+	for i in 2:
+		var b := _new_cat_panel.get_child(i) as Button
+		FinishUI.key(b,i==1,u)
+		b.text = _unlock_btn.text if i==0 else ("캐릭터 선택" if FinishUI.ko() else tr("CHAR_UNLOCK_GO"))
+		b.size = Vector2(154,55)*u
+		b.position = Vector2(18+164*i,319)*u
+
+var wallet_dialog
+var wallet_origin := {}
+var wallet_chip: Button
+const WALLET_RETURN := &"meadow_wallet_return"
+
+func _wallet_visible() -> bool:
+	return wallet_dialog!=null and wallet_dialog.visible
+
+func wallet_help(kind: String,id: String,cans: bool,price: int) -> void:
+	if _wallet_visible(): return
+	if wallet_dialog==null:
+		wallet_dialog = preload("res://mobile/ui/meadow_wallet.gd").new()
+		$UI.add_child(wallet_dialog)
+		_overlays.append(wallet_dialog)
+		wallet_dialog.travel.connect(wallet_travel)
+	wallet_origin = {"kind":kind,"id":id,"tab":_pager.page,"gear":_gacha_tab}
+	wallet_dialog.open(cans,price)
+
+func wallet_travel(dest: int) -> void:
+	if wallet_origin.is_empty(): return
+	var ctx := wallet_origin
+	wallet_origin = {}
+	match ctx.kind:
+		"cat": _close_char_pop()
+		"gear": _wpn.close_pop()
+		"retry":
+			ctx.hits = _draw_book.hits.duplicate(true)
+			ctx.groups = _draw_book.groups.duplicate(true)
+			ctx.ordered = _draw_book.ordered
+			ctx.fresh = _draw_book.fresh
+			_draw_book.back()
+			_draw_book.back()
+	_draw_book.clear_notice()
+	ctx.target = TAB_SHOP if dest>=0 else TAB_BATTLE
+	GameState.set_meta(WALLET_RETURN,ctx)
+	_lobby_goto(ctx.target,false)
+	if dest>=0:
+		_store.change(dest)
+		if dest==0 and Bm.attend_on(): _store.attend.call_deferred()
+	_sync_hud()
+
+func wallet_pending() -> bool:
+	return GameState.has_meta(WALLET_RETURN)
+
+func wallet_back() -> void:
+	if wallet_pending() and not _covering_page():
+		_lobby_goto(GameState.get_meta(WALLET_RETURN).tab,false)
+
+func wallet_install() -> void:
+	var text: String = _draw_book.word("〈 돌아가기","〈 Back")
+	wallet_chip = _draw_book.button(_pager.slots[TAB_BATTLE],Rect2(),wallet_back,text)
+	wallet_chip.scale = _draw_book.scale
+	wallet_chip.position = Vector2(10,82+_draw_book.inset)*wallet_chip.scale
+	wallet_chip.size = Vector2(109,44)
+	wallet_chip.draw.connect(func(): _draw_book.face(wallet_chip,Rect2(0,0,109,44),text,Color.WHITE,16))
+	wallet_chip.visible = wallet_pending()
+
+func wallet_page(i: int) -> void:
+	if wallet_chip==null: return
+	wallet_chip.hide()
+	_draw_book.clear_notice()
+	if not wallet_pending(): return
+	var ctx: Dictionary = GameState.get_meta(WALLET_RETURN)
+	if i==ctx.target:
+		wallet_chip.visible = i==TAB_BATTLE
+		return
+	GameState.remove_meta(WALLET_RETURN)
+	if i==ctx.tab: wallet_restore.call_deferred(ctx)
+
+func wallet_restore(ctx: Dictionary) -> void:
+	if _pager.page!=ctx.tab: return
+	_sync_hud()
+	match ctx.kind:
+		"cat": _book.open_cat(ctx.id)
+		"gear": _wpn.book.open_item(ctx.id)
+		"draw","retry":
+			_set_gacha_tab(ctx.gear)
+			_draw_book.refresh()
+			if ctx.kind=="retry":
+				_draw_book.hits = ctx.hits
+				_draw_book.groups = ctx.groups
+				_draw_book.fresh = ctx.fresh
+				_draw_book.ordered = ctx.ordered
+				_draw_book.age = 2.0
+				_draw_book.layout(_draw_book.RESULT)
+

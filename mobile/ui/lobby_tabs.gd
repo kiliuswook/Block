@@ -170,6 +170,8 @@ func _draw() -> void:
 ## 2026-12-13 UI 개선 시안 모양 (원더 "시안이랑 맞게"): 파란 그라데이션 바 하나, 탭마다 깔던 블록 타일은
 ## 없다. 지금 탭만 흰 테 두른 노란 타일로 솟고(아래 진노랑 그림자) 그림·이름이 커진다. 다른 탭 이름은 흰
 ## 글자 + 진파랑 그림자. 탭 폭은 모두 같다(WIDE 무시 — 시안 5칸 균등).
+const MeadowUI := preload("res://core/scripts/meadow_ui.gd")
+var meadow_index := -1
 const FLAT_TOP := Color("2a8cff")
 const FLAT_BOT := Color("1066e0")
 const FLAT_LINE := Color("0b4fb8")
@@ -191,7 +193,39 @@ func _flat_rect(i: int) -> Rect2:
 	return Rect2(w * i, 0.0, w, BAR_H)
 
 
+func _draw_meadow_tabs() -> void:
+	var ink := MeadowUI.NAVY
+	draw_rect(Rect2(0,38,size.x,size.y-38),Color("101f57"))
+	_box(Rect2(0,4,size.x,BAR_H-4),Color("101f57"),39)
+	var ids := [MeadowUI.SHOP,MeadowUI.CAPSULE,MeadowUI.CUP,MeadowUI.CAT,MeadowUI.GUN]
+	for i in kinds.size():
+		var r := _flat_rect(i)
+		var x := r.get_center().x
+		var selected := i == roundi(at)
+		var shift := 6 if _down==i else 0
+		var y := (54.0 if selected else 69.0)+shift
+		var d := (101.0 if selected else 91.0) * (0.93 if _down == i else 1.0)
+		if selected:
+			var plate := Rect2(x-r.size.x/2-3,-7,r.size.x+6,174)
+			_box(plate.grow(7),ink,46)
+			_box(plate,Color("ffa916"),40)
+			plate.position.y += shift
+			plate.size.y -= 12
+			_box(plate,Color("ffe229"),40)
+			draw_arc(plate.position+Vector2(32,32),19,PI,1.5*PI,12,Color("ffffffbb"),4,true)
+		MeadowUI.icon(self,ids[i],Rect2(x-d/2,y-d/2,d,d))
+		if badge.call(kinds[i]):
+			var dot := Vector2(r.end.x-24,25)
+			draw_circle(dot,14,Color.WHITE,true,-1,true)
+			draw_circle(dot,10,UiKit.RED,true,-1,true)
+		MeadowUI.label(self,labels[i],Rect2(r.position.x+5,(98 if selected else 111)+shift,r.size.x-10,50),41,ink if selected else Color.WHITE)
+
+
 func _draw_flat() -> void:
+	var meadow := meadow_index >= 0 and roundi(at) in [meadow_index-2,meadow_index-1,meadow_index,meadow_index+1,meadow_index+2]
+	if meadow:
+		_draw_meadow_tabs()
+		return
 	var steps := 16
 	for k in steps:  # 세로 그라데이션
 		var y0 := size.y * k / steps

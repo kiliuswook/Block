@@ -544,7 +544,8 @@ func _stream() -> void:
 	for e: Dictionary in b.loose:
 		var p: Vector2i = e.p
 		lo.append([str(e.t), int(e.r), p.x, p.y, int(e.s), int(e.get("o", -1)), int(float(e.get("lt", 0.0)) * 1000.0),
-				1 if e.get("k", false) else 0, int(e.get("x", 0))])  # 9번째 = 장비에 부서진 칸 (2026-12-15)
+				1 if e.get("k", false) else 0, int(e.get("x", 0)),
+				roundi(float(e.get("ft",0.0))*1000.0) if p.y > int(e.get("f0",p.y)) else -1]) # Optional visual trail age, ms
 	var g: Array = []
 	for e: Dictionary in b.rec_events:
 		g.append({"a": e.get("a", PackedInt32Array()), "d": e.get("d", PackedInt32Array())})
@@ -583,7 +584,10 @@ func _haz_pack(h: Node) -> Dictionary:
 	for c: Vector2i in h.spike_life:
 		life.append_array([c.x, c.y, int(float(h.spike_life[c]) * 1000.0)])
 	# 가시 블록은 블록 순서 안에 있다 — 매달린 블록·NEXT 가 가시인지 실어 보낸다 (2026-12-11, PROTO 6)
-	return {"sd": h.spike_drops.duplicate(true), "sl": life, "bo": h.bolts.duplicate(true),
+	var pops := []
+	for cell: Vector2i in h.spike_pops:
+		pops.append_array([cell.x, cell.y, int(h.spike_pops[cell] * 1000)])
+	return {"sp": pops, "sd": h.spike_drops.duplicate(true), "sl": life, "bo": h.bolts.duplicate(true),
 			"fi": h.fires.duplicate(true), "ps": 1 if board.piece_spike else 0, "ns": 1 if board.next_spike else 0}
 
 
@@ -740,6 +744,8 @@ func _apply_st(e: Dictionary) -> void:
 				"s": int(l[4]) as EscapeBoard.PieceState, "ft": 0.0, "lt": float(l[6]) / 1000.0,
 				"o": int(l[5]), "f0": int(l[3]), "k": l.size() > 7 and int(l[7]) != 0,
 				"x": int(l[8]) if l.size() > 8 else 0})
+		if l.size() > 9 and int(l[9]) >= 0:
+			b.loose.back()["trail_age"] = float(l[9])/1000.0
 	for fx: Array in e.get("fx", []):
 		_fire(fx)
 	var rv: Array = e.get("rv", [])
@@ -783,6 +789,10 @@ func _haz_apply(hz: Dictionary) -> void:
 	if ns != board.next_spike:
 		board.next_spike = ns
 		EventBus.next_piece_changed.emit(board.next_type)  # NEXT 판을 가시 모습으로 다시 그린다
+	var pops: Array = hz.get("sp", [])
+	for i in range(0, pops.size() - 2, 3):
+		var cell := Vector2i(int(pops[i]), int(pops[i+1]))
+		h.spike_pops[cell] = maxf(float(h.spike_pops.get(cell, 0)), float(pops[i+2]) / 1000.0)
 	h.spike_life.clear()
 	var sl: Array = hz.get("sl", [])
 	for j in range(0, sl.size() - 2, 3):
@@ -822,6 +832,7 @@ func _fire(e: Array) -> void:
 		"fp":
 			b.floor_pop_n = int(e[1])
 			b.floor_pop_age = float(e[2])
+			b.emit_signal("clear_reward", b.floor_pop_n, b.combo)
 		"bm":
 			b.bomb_load(e[1], e[2])
 
@@ -832,6 +843,9 @@ func _follow_flow(dt: float) -> void:
 	if not b.puppet:
 		return
 	b._age_fx(dt)
+	for piece: Dictionary in b.loose:
+		if piece.has("trail_age"):
+			piece.trail_age += dt
 	b._update_shake(dt)
 	b.lava_phase += dt
 	if not is_nan(_lava_to):

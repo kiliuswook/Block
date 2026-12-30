@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/shop_gold_1.png-ffacc11233d12a79510a8aded7a61
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.9
 compress/uastc_level=0

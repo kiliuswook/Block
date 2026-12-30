@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/art_dice.png-fe99fa7d0bfa6b165acbcfc65c06ff46
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.9
 compress/uastc_level=0

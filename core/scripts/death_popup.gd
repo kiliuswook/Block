@@ -34,6 +34,7 @@ const XP_FILL := 1.1
 
 var hud: CanvasLayer  # 상단 유저 HUD (main이 물려 준다 — 없으면 게이지만 돈다)
 
+var solo_view: Control  # 싱글 전용 표시가 연결되어도 기존 정산과 레벨업은 유지한다.
 var _up := false  # 세로 화면
 var _panel: PanelContainer
 var _title: Label
@@ -80,6 +81,7 @@ func _ready() -> void:
 
 	var dim := ColorRect.new()
 	dim.color = UiKit.DIM
+	dim.name = "ResultDim"
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
@@ -125,18 +127,10 @@ func _ready() -> void:
 		_title.clip_text = true
 	v.add_child(_title)
 
-	# 쓰러진 큐브 냥이 유령 (피그마 그림).
-	var ghost := Control.new()
+	# 공통 방울꼬리 유령.
+	var ghost := preload("res://core/scripts/ghost_e2.gd").new()
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ghost.custom_minimum_size = Vector2(240.0, 240.0)
-	ghost.draw.connect(func() -> void:
-		var t := UiKit.tex("ghost_cat.png")
-		if t != null:
-			UiKit.draw_tex(ghost, "ghost_cat.png", Rect2(Vector2.ZERO, ghost.size))
-		else:
-			ghost.draw_set_transform(ghost.size / 2.0, 0.42, Vector2.ONE)
-			Player.paint_cat(ghost, Vector2.ZERO, 90.0, 0.0, false)
-			ghost.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE))
 	v.add_child(ghost)
 
 	_record_label = Label.new()
@@ -237,6 +231,7 @@ func open(stats: String, new_record: bool, earned := "", title_text := "",
 	_setup_reward(earned, xp_line, reward)
 	_refresh_bm()
 	visible = true
+	_panel.visible = solo_view == null
 	_panel.modulate.a = 0.0
 	await get_tree().process_frame
 	_lift_buttons(_panel)
@@ -401,6 +396,11 @@ func _on_gui_input(event: InputEvent) -> void:
 
 
 func skip() -> void:
+	if solo_view != null and _phase in ["gold","xp"]:
+		_kill_seq()
+		_set_xp_val(float(_xp_to))
+		_finish()
+		return
 	if _phase == "gold":
 		_kill_seq()
 		if hud:
@@ -505,6 +505,8 @@ func _kill_seq() -> void:
 
 
 func _coin_origin() -> Vector2:
+	if solo_view != null:
+		return solo_view.coin_origin()
 	if is_instance_valid(_coin_row) and _coin_row.visible:
 		return _coin_row.get_global_rect().get_center()
 	return _panel.get_global_rect().get_center()

@@ -19,6 +19,7 @@ const RankView := preload("res://mobile/battle/battle_rank_view.gd")
 
 signal battle_pressed()  # [대전 시작] → 매칭 대기 화면
 signal coop_pressed()  # [같이 오르기 시작] → 협동 판
+signal character_pressed()
 signal solo_pressed()  # 싱글 무한모드 카드 [시작] → 매칭 없이 혼자 하는 판 (2026-12-12 원더, docs/systems/solo_endless.md)
 signal solo_rank_pressed()  # 싱글 무한모드 카드 [순위] → 최고 층수 순위 팝업 (solo_rank_view.gd)
 signal rank_pressed()  # [순위] → 멀티 순위 팝업 (battle_rank_view.gd)
@@ -110,6 +111,7 @@ var bottom := 0.0  # 아래 탭 바 윗변
 var rank_btn: Button
 var start_btns: Array = []  # [대전 시작, 같이 오르기 시작]
 var info_btns: Array = []
+var character_btn: Button
 var solo_btn: Button
 var friend_btn: Button  # CrazyGames 판만 — 서버에 비공개 방 함수가 있을 때만 보인다
 const P_FRIEND_W := 300.0  # 주 버튼 띠 오른쪽 [친구와] (화면 좌표)
@@ -206,6 +208,16 @@ func _ready() -> void:
 		Sfx.play("click")
 		solo_pressed.emit())
 	add_child(solo_btn)
+	character_btn = Button.new()
+	character_btn.name = "ChangeCharacter"
+	character_btn.focus_mode = Control.FOCUS_NONE
+	character_btn.flat = true
+	character_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	character_btn.pressed.connect(func() -> void:
+		Sfx.play("click")
+		character_pressed.emit())
+	character_btn.draw.connect(_draw_change_badge)
+	add_child(character_btn)
 	solo_rank_btn = Button.new()
 	solo_rank_btn.name = "SoloRank"
 	UiKit.grow_hit(solo_rank_btn)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
@@ -449,6 +461,9 @@ func _place() -> void:
 		# 그림 자리는 빈칸이 아니라 왼쪽 여백으로 비운다 — 긴 번역은 TextFit 이 줄인다 (2026-12-17 언어 전수 점검)
 		UiKit.pad_label(rank_btn, 20.0 + rank_btn.size.y * 0.56 + 4.0)
 	var s := solo_rect()
+	character_btn.visible = hero
+	if hero:
+		_put(character_btn, Rect2(s.position, Vector2.ONE * s.size.y), 0)
 	if hero:  # [트로피 그림] [시작]
 		var sb := P_SOLO_BTN
 		var hy := s.position.y + (s.size.y - sb.y) / 2.0
@@ -609,8 +624,8 @@ func _draw_mode_hero(m: Rect2) -> void:
 	var w := m.size.x - 60.0
 	# 위 한 줄 설명 리본은 뺐다 — 규칙은 ⓘ (2026-12-19 원더 "캐주얼 게임 치고는 정보량이 너무 많다")
 	var ty := m.position.y + 84.0
-	UiKit.text(self, tr("COOP_TITLE"), Vector2(cx, ty + 5.0), 60, UiKit.WHITE, true, 1, w - ICON * 2.0)
-	UiKit.text(self, tr("COOP_TITLE"), Vector2(cx, ty), 60, P_TITLE, true, 1, w - ICON * 2.0)
+	UiKit.text(self, tr("LOBBY_SURVIVAL_4"), Vector2(cx, ty + 5.0), 60, UiKit.WHITE, true, 1, w - ICON * 2.0)
+	UiKit.text(self, tr("LOBBY_SURVIVAL_4"), Vector2(cx, ty), 60, P_TITLE, true, 1, w - ICON * 2.0)
 	# 그림은 제목 아래 ~ 아래 줄 위 칸에 가운데로, 카드가 커지면 같이 커진다 (2026-12-22, P_HERO ~ P_HERO_MAX)
 	var a0 := ty + 18.0
 	var a1 := m.end.y - P_FOOT_PAD - (P_REWARD_H + 12.0)
@@ -692,6 +707,19 @@ func _draw_mode_low(m: Rect2) -> void:
 
 
 ## 싱글 무한모드 카드: 내 냥이 · 이름 · 최고 기록 · 오늘 받은 골드 · [순위][시작].
+## 대표 냥이 그림 전체가 캐릭터 탭으로 연결된다.
+func _draw_change_badge() -> void:
+	var k := character_btn.size.x / P_SOLO_H
+	character_btn.draw_set_transform(Vector2(126, 114) * k, 0.0, Vector2.ONE * k)
+	character_btn.draw_circle(Vector2.ZERO, 26, UiKit.WHITE, true, -1, true)
+	character_btn.draw_circle(Vector2.ZERO, 22, P_TITLE, true, -1, true)
+	for side in [-1.0, 1.0]:
+		var end := Vector2(12, -6) * float(side)
+		character_btn.draw_line(Vector2(-end.x, end.y), end, UiKit.WHITE, 5, true)
+		character_btn.draw_line(end, end - Vector2(8, 8) * float(side), UiKit.WHITE, 5, true)
+	character_btn.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _draw_solo() -> void:
 	var r := solo_rect()
 	if _hero_on():  # 시안: 노란 카드 (2026-12-13 2차)

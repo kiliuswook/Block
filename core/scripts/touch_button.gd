@@ -82,6 +82,8 @@ func _mouse(event: InputEventMouse) -> void:
 
 func _hit(p: Vector2) -> bool:
 	var r := get_global_rect()
+	if play_painter.is_valid() and icon != "pause":
+		return r.has_point(p)
 	if round:
 		var rad := minf(r.size.x, r.size.y) / 2.0 + HIT_MARGIN
 		return p.distance_to(r.get_center()) <= rad
@@ -154,7 +156,13 @@ func _notification(what: int) -> void:
 # --- 그리기 --------------------------------------------------------------------
 
 
+## Optional presenter; input and the existing user layout remain owned by this control.
+var play_painter: Callable
+
 func _draw() -> void:
+	if play_painter.is_valid():
+		play_painter.call(self)
+		return
 	var down := touch_index != -1
 	var body := Rect2(Vector2.ZERO, Vector2(size.x, size.y - BEVEL))
 	var face := accent.darkened(0.08) if down else accent

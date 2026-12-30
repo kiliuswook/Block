@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/shop_can_3.png-f1e0f0c152ef1333fe3f3249e2226b
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.9
 compress/uastc_level=0

@@ -105,7 +105,27 @@ func _sfx(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 
 
 func respawn(pos: Vector2) -> void:
+	_landing_age = 1.0
+	_jump_age = 1.0
+	_ground_sample = false
+	_run_age = 1.0
+	_run_dir = 0.0
+	_pivot_age = 1.0
+	_brake_age = 1.0
+	_launch_age = 1.0
+	_launch_rest = 0.0
+	_ledge_age = 1.0
+	_gaze = 0.0
+	_bonk_age = 1.0
+	_apex_armed = false
+	_apex_peak = 0.0
+	_bump_age = 1.0
+	_approach = 0.0
+	_last_stride = 0.0
+	_run_x = position.x
 	super(pos)
+	if _squeeze != null:
+		_squeeze.reset()
 	life += 1
 
 
@@ -140,11 +160,1393 @@ func _blink() -> void:
 		modulate.a = 1.0
 
 
+# Local player accents. Keep the mark on the surface when the player moves.
+const LandingArt := preload("res://mobile/coop/play_art.gd")
+var _landing_age := 1.0
+var _recontact := 0
+var _landing_at := Vector2.ZERO
+var _landing_power := 0.0
+var _landing_style := 0
+
+var _ground_sample := false
+var _ground_at := Vector2.ZERO
+var _jump_at := Vector2.ZERO
+var _jump_age := 1.0
+var _jump_style := 0
+var _vault_dir := 0.0
+
+func _track_jump(delta: float) -> void:
+	if not mine or not alive or LandingArt.jump_mode == 0:
+		_ground_sample = false
+		_jump_age = 1.0
+		return
+	if board.is_paused:
+		return
+	_jump_age += delta
+	if on_floor:
+		_ground_at = position + Vector2.DOWN * SIZE * 0.5
+		_jump_age = 1.0
+	elif _ground_sample and velocity.y < -300.0 and not floating:
+		_vault_dir = _run_dir if _landing_age >= 0.32 and velocity.x*_run_dir > 40 else 0.0
+		_chain_start = _sky.elastic_height
+		_chain_active = board.chain_style if _landing_age < 0.32 else 0
+		_jump_at = _ground_at
+		_jump_style = LandingArt.jump_mode
+		_jump_age = 0.0
+	_ground_sample = on_floor
+
+
+# Same soft white as landing. A low puff, paired lift, or trailing wisps.
+const CLOUD_INK := Color("f3fcff")
+const LIFT_PROFILES := [
+	Vector4(0.20, 0.095, 0.25, 0.07),
+	Vector4(0.26, 0.126, 0.13, 0.32),
+	Vector4(0.28, 0.115, 0.24, 0.48)
+]
+
+func _draw_jump() -> void:
+	if _jump_style == 0 or _jump_style != LandingArt.jump_mode:
+		return
+	var profile: Vector4 = LIFT_PROFILES[_jump_style - 1]
+	var t := _jump_age / profile.x
+	if t >= 1.0:
+		return
+	var e := t * (2.0 - t)
+	var u := float(EscapeBoard.CELL)
+	var at := _jump_at - position
+	var white := CLOUD_INK
+	white.a = 0.95 * (1.0 - t * t)
+	var r := u * profile.y * (0.65 + 0.35 * sin(PI * minf(t * 2.0, 0.5))) * (1.0 - t * t)
+	for side: int in [-1, 1]:
+		var x := side * (0.20 + e * profile.z)
+		var y := -0.065 - e * profile.w
+		for j: int in [-1, 0, 1]:
+			var offset := Vector2(side * j * (1.0 + e * 0.4), -0.52 if j == 0 else 0.0)
+			var center := at + Vector2(x, y) * u + offset * profile.y * u
+			draw_circle(center, r * (1.1 if j == 0 else 0.77), white, true, -1, true)
+		if _jump_style == 3:
+			for j in 2:
+				var tail := Vector2(side * (0.19 + e * (0.14 - j * 0.1)), -0.04 - e * (0.24 - j * 0.17))
+				draw_circle(at + tail * u, r * (0.68 - j * 0.23), white, true, -1, true)
+
+
+# Local comparison. Use actual travel so holding into a wall cannot emit steps.
+var _run_x := 0.0
+var _run_dir := 0.0
+var _run_at := Vector2.ZERO
+var _run_side := 0.0
+var _run_age := 1.0
+var _run_style := 0
+var _pivot_age := 1.0
+var _pivot_dir := 0.0
+var _last_stride := 0.0
+var _stride_gap := 1.0
+var _pivot_base := Transform2D.IDENTITY
+var _pivot_applied := false
+
+
+func _track_pivot(dx: float, delta: float) -> void:
+	if board.is_paused:
+		return
+	_pivot_age += delta
+	_stride_gap += delta
+	if not board.pivot_style or not mine or not alive or not on_floor or dash_timer > 0 or knockback_timer > 0 or board.fever_on() or (_squeeze and _squeeze.weight > 0):
+		_pivot_age = 1.0
+		_last_stride = 0.0
+		return
+	if absf(velocity.x) < 40.0 or dx*velocity.x <= 0.0 or absf(dx) > EscapeBoard.CELL*0.6:
+		return
+	var dir := signf(dx)
+	if dir*_last_stride < 0.0 and _stride_gap < 0.12 and _landing_age > 0.18:
+		_pivot_age = 0.0
+		_pivot_dir = dir
+	_last_stride = dir
+	_stride_gap = 0.0
+
+
+func _pose_pivot() -> void:
+	if _rim_art == null or _pivot_age >= 0.21 or board.pivot_style < 2 or absf(velocity.x) < 40:
+		return
+	var f := _pivot_age/0.21
+	var kick := sin(TAU*f)*(1.0-f)
+	var dip := sin(PI*minf(1.0,f*1.8))
+	var feet := Vector2(0,SIZE*0.5+CONTACT_INSET)
+	var pose := Transform2D(Vector2(1.0+0.045*dip,0),Vector2(_pivot_dir*0.17*kick,1.0-0.085*dip),Vector2.ZERO)
+	pose.origin = feet-pose.basis_xform(feet)
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base*pose
+	_pivot_applied = true
+
+
+func _draw_pivot() -> void:
+	var t := _pivot_age/0.17
+	var ink := Color(CLOUD_INK,0.94*(1.0-t*t))
+	var x := -_pivot_dir
+	var at := Vector2(x*(28+16*t),SIZE*0.5-2)
+	if board.pivot_style == 1:
+		for j in 2:
+			var a := at+Vector2(0,-14-j*6)
+			draw_line(a,a+Vector2(x*(22-7*j)*(1-t),0),ink,3.5,true)
+	elif board.pivot_style == 3:
+		for j in 3:
+			var a := at+Vector2(x*5,-17)
+			var v := Vector2(x,-0.64).rotated(x*(j-1)*0.50)
+			draw_line(a+v*6,a+v*(6+14*(1-t)),ink,4,true)
+
+
+var _brake_age := 1.0
+var _brake_dir := 0.0
+
+
+func _track_brake(delta: float) -> void:
+	if board.is_paused:
+		return
+	if not board.brake_style or not mine or not alive or not on_floor or absf(velocity.x) > 1.0 or dash_timer > 0 or knockback_timer > 0 or board.fever_on() or (_squeeze and _squeeze.weight > 0):
+		_brake_age = 1.0
+		return
+	if _run_dir != 0.0 and _landing_age >= 0.18:
+		_brake_dir = _run_dir
+		_brake_age = 0.0
+	else:
+		_brake_age += delta
+
+
+func _pose_brake() -> void:
+	if _rim_art == null or _brake_age >= 0.25 or _brake_age < 0.04 or board.brake_style == 0:
+		return
+	var t := (_brake_age-0.04)/0.21
+	var dip := sin(PI*minf(t*1.65,1.0))
+	var lean := 0.0
+	if board.brake_style >= 2:
+		lean = -_brake_dir * sin(TAU*t) * (1.0-t) * 0.19
+	var feet := Vector2(0,SIZE*0.5+CONTACT_INSET)
+	var pose := Transform2D(Vector2(1+0.04*dip,0),Vector2(lean,1-0.08*dip),Vector2.ZERO)
+	pose.origin = feet-pose.basis_xform(feet)
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base*pose
+	_pivot_applied = true
+
+
+func _draw_brake() -> void:
+	var t := (_brake_age-0.04)/0.16
+	var ink := Color(CLOUD_INK,0.94*(1.0-t*t))
+	for j in 2:
+		var at := Vector2(_brake_dir*(28+15*t+j*7),SIZE*0.5-3-12*j*t)
+		draw_circle(at,(6-j*2)*(1-t*t),ink,true,-1,true)
+
+
+var _launch_age := 1.0
+var _launch_rest := 0.0
+var _launch_dir := 0.0
+
+
+func _track_launch(dx: float, delta: float) -> void:
+	if board.is_paused:
+		return
+	if not board.launch_style or not mine or not alive or not on_floor or dash_timer > 0 or knockback_timer > 0 or board.fever_on() or (_squeeze and _squeeze.weight > 0):
+		_launch_age = 1.0
+		_launch_rest = 0.0
+		return
+	if absf(velocity.x) < 1.0:
+		_launch_rest += delta
+		_launch_age = 1.0
+		return
+	if dx * velocity.x <= 0 or absf(dx) >= EscapeBoard.CELL * 0.6:
+		_launch_age = 1.0
+	elif _launch_rest >= 0.15 and _landing_age >= 0.18:
+		_launch_age = 0.0
+		_launch_dir = signf(dx)
+	elif dx * _launch_dir <= 0:
+		_launch_age = 1.0
+	else:
+		_launch_age += delta
+	_launch_rest = 0.0
+
+
+func _pose_launch() -> void:
+	if _rim_art == null or _launch_age >= 0.20 or not board.launch_style or _pivot_applied:
+		return
+	var t := _launch_age / 0.20
+	var dip := sin(PI * minf(t * 1.65, 1.0))
+	var lean := -_launch_dir * 0.14 * sin(PI*t) if board.launch_style >= 2 else 0.0
+	var feet := Vector2(0,SIZE*0.5+CONTACT_INSET)
+	var pose := Transform2D(Vector2(1.0+0.04*dip,0),Vector2(lean,1.0-0.075*dip),Vector2.ZERO)
+	pose.origin = feet-pose.basis_xform(feet)
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base*pose
+	_pivot_applied = true
+
+
+var _ledge_age := 1.0
+var _ledge_dir := 0.0
+
+
+# Read the previous floor sample before Player updates it.
+func _track_ledge(delta: float) -> void:
+	if board.is_paused:
+		return
+	if not board.ledge_style or not mine or not alive or on_floor or floating or cling_side != 0 or velocity.y < 0 or dash_timer > 0 or knockback_timer > 0 or board.fever_on() or (_squeeze and _squeeze.weight > 0):
+		_ledge_age = 1.0
+	elif _m_floor and absf(velocity.x) > 40.0 and velocity.x * _m_vx > 0 and velocity.y < 180:
+		_ledge_age = 0.0
+		_ledge_dir = signf(velocity.x)
+	elif velocity.x * _ledge_dir < 0:
+		_ledge_age = 1.0
+	else:
+		_ledge_age += delta
+
+
+func _pose_ledge() -> void:
+	if _rim_art == null or _ledge_age >= 0.20 or not board.ledge_style or _pivot_applied:
+		return
+	var t := _ledge_age / 0.20
+	var reach := sin(PI * t)
+	var lean := -_ledge_dir * 0.15 * reach if board.ledge_style >= 2 else 0.0
+	var pose := Transform2D(Vector2(1.0-0.05*reach,0),Vector2(lean,1.0+0.09*reach),Vector2.ZERO)
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base * pose
+	_pivot_applied = true
+
+
+var _bump_age := 1.0
+var _bump_dir := 0.0
+var _approach := 0.0
+
+
+func _track_bump(dx: float, delta: float) -> void:
+	if board.is_paused:
+		return
+	if not board.bump_style or not mine or not alive or not on_floor or dash_timer > 0 or knockback_timer > 0 or board.fever_on() or (_squeeze and _squeeze.weight > 0):
+		_bump_age = 1.0
+		_approach = 0.0
+		return
+	# Held input keeps horizontal velocity even after a wall blocks travel.
+	if absf(dx) > 0.01 and dx * velocity.x > 0 and absf(dx) < EscapeBoard.CELL * 0.6:
+		_approach = dx if dx * _approach <= 0 else _approach + dx
+		_bump_age = 1.0
+		return
+	if _approach * wall_dir >= 12.0 and wall_dir * velocity.x > 40.0 and _landing_age > 0.18:
+		_bump_age = 0.0
+		_bump_dir = wall_dir
+	elif velocity.x * _bump_dir <= 0 or wall_dir != _bump_dir:
+		_bump_age = 1.0
+	else:
+		_bump_age += delta
+	_approach = 0.0
+
+
+func _pose_bump() -> void:
+	if _rim_art == null or _bump_age >= 0.20 or not board.bump_style or _pivot_applied:
+		return
+	var t := _bump_age / 0.20
+	var press := sin(PI * minf(t * 1.55, 1.0))
+	var recoil := _bump_dir * 0.14 * sin(PI*t) if board.bump_style >= 2 else 0.0
+	var feet := Vector2(0,SIZE*0.5+CONTACT_INSET)
+	var pose := Transform2D(Vector2(1.0-0.09*press,0),Vector2(recoil,1.0+0.035*press),Vector2.ZERO)
+	pose.origin = feet-pose.basis_xform(feet)
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base*pose
+	_pivot_applied = true
+
+
+var _apex_armed := false
+var _apex_peak := 0.0
+
+
+# Use vertical speed as a visual clock. No change to flight time.
+func _track_apex() -> void:
+	if board.is_paused:
+		return
+	_apex_peak = 0.0
+	if not board.apex_style or not mine or not alive or on_floor or floating or cling_side != 0 or dash_timer > 0 or knockback_timer > 0 or board.fever_on() or (_squeeze and _squeeze.weight > 0):
+		_apex_armed = false
+	elif velocity.y < -320.0:
+		_apex_armed = true
+	elif velocity.y >= 440.0 or (is_zero_approx(velocity.y) and _m_vy < -100.0):
+		_apex_armed = false
+	elif _apex_armed:
+		_apex_peak = 1.0 - smoothstep(0.0,240.0,absf(velocity.y))
+
+
+func _pose_apex() -> void:
+	if _rim_art == null or not board.apex_style or not _apex_armed or _pivot_applied:
+		return
+	var spread := 0.075 * _apex_peak
+	if board.apex_style >= 2:
+		spread += 0.045 * _apex_peak - 0.08 * (1.0 - smoothstep(0.0,195.0,absf(velocity.y-245.0)))
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base * Transform2D(0.0, Vector2(1.0+spread,1.0-spread),0.0,Vector2.ZERO)
+	_pivot_applied = true
+
+
+var _bonk_age := 1.0
+
+
+func _track_bonk(delta: float) -> void:
+	if board.is_paused:
+		return
+	if not mine or not alive or on_floor or floating or cling_side != 0 or dash_timer > 0 or knockback_timer > 0 or board.fever_on() or (_squeeze and _squeeze.weight > 0):
+		_bonk_age = 1.0
+	elif _m_vy < -300.0 and absf(velocity.y) < 1.0:
+		_bonk_age = 0.0
+	elif velocity.y < 0:
+		_bonk_age = 1.0
+	else:
+		_bonk_age += delta
+
+
+func _pose_bonk() -> void:
+	if _rim_art == null or not board.bonk_style or _bonk_age >= 0.20 or _pivot_applied:
+		return
+	var press := sin(PI * minf(1.0, _bonk_age / 0.10))
+	var spread := 0.08 * press
+	if board.bonk_style >= 2:
+		spread += 0.045 * press - 0.065 * sin(PI * maxf(0.0, (_bonk_age-0.10)/0.10))
+	var pose := Transform2D(0.0,Vector2(1.0+spread*0.75,1.0-spread),0.0,Vector2(0,press*2.0))
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base * pose
+	_pivot_applied = true
+
+
+func _track_steps(delta: float, contact: bool) -> void:
+	var dx := position.x - _run_x
+	_run_x = position.x
+	_track_pivot(dx,delta)
+	_track_brake(delta)
+	_track_launch(dx,delta)
+	_track_bump(dx,delta)
+	if not mine or not alive or not on_floor or LandingArt.run_mode == 0:
+		_run_dir = 0.0
+		_run_age = 1.0
+		return
+	if board.is_paused:
+		return
+	_run_age += delta
+	if absf(velocity.x) < 40.0:
+		_run_dir = 0.0
+		return
+	if dx * velocity.x <= 0.0 or absf(dx) > EscapeBoard.CELL * 0.6:
+		return
+	var dir := signf(dx)
+	var start := dir != _run_dir
+	_run_dir = dir
+	if _landing_age < 0.18 or not (start or (contact and LandingArt.run_mode != 3 and _run_age > 0.13)):
+		return
+	_run_style = LandingArt.run_mode
+	_run_age = 0.0
+	_run_side = -dir
+	_run_at = position + Vector2(_run_side * EscapeBoard.CELL * 0.32, SIZE * 0.5)
+
+
+func _draw_step() -> void:
+	if _run_style == 0 or _run_style != LandingArt.run_mode:
+		return
+	var t := _run_age / (0.16 if _run_style == 1 else (0.20 if _run_style == 2 else 0.26))
+	if t >= 1.0:
+		return
+	var e := t * (2.0 - t)
+	var white := CLOUD_INK
+	white.a = 0.92 * (1.0 - t * t)
+	var u := float(EscapeBoard.CELL)
+	var scale_px := u * (0.067 if _run_style == 1 else (0.094 if _run_style == 2 else 0.13))
+	var r := scale_px * (1.0 - t * t)
+	var at := _run_at - position + Vector2(_run_side * 0.18 * e * u, -scale_px * (0.55 + e))
+	for j in (2 if _run_style == 1 else 3):
+		var offset := Vector2(_run_side * j * (1.05 + e * 0.3), -0.7 if j == 1 and _run_style > 1 else 0.0)
+		draw_circle(at + offset * scale_px, r * (1.1 if j == 1 and _run_style > 1 else 0.78), white, true, -1, true)
+
+
+# Anchor the entire equipped silhouette at the paw contact line.
+var _idle_base := Transform2D.IDENTITY
+var _idle_style := 0
+var _idle_time := 0.0
+var _flick_next_right := false
+var _flick_right := false
+var _flick_started := false
+
+# One quick outward flick, then a smaller spring back. Values are radians.
+static func _flick(t: float) -> float:
+	if t <= 0.0 or t >= 0.29:
+		return 0.0
+	var out := smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.08, 0.18, t))
+	var back := sin(PI * clampf((t - 0.18) / 0.11, 0, 1))
+	return deg_to_rad(8.0) * (out - 0.19 * back * back)
+
+
+static func _flick_pair(style: int, sec: float) -> Vector2:
+	var pair := Vector2.ZERO
+	match style:
+		1:
+			pair = Vector2.ONE * _flick(sec - 1.34)
+		2:
+			pair = Vector2(_flick(sec - 1.34), _flick(sec - 1.44))
+		3:
+			pair = Vector2(_flick(sec - 1.29) + 0.68 * _flick(sec - 1.78), 0.85 * _flick(sec - 1.48))
+	return pair
+
+
+var _relief_armed := false
+var _relief_age := 1.0
+
+
+func _update_relief(delta: float) -> void:
+	if board.is_paused:
+		return
+	_sky.relief_blink = 0.0
+	if not board.relief_style or not mine or not alive or not on_floor or puff > 0 or board.fever_on() or dash_timer > 0 or knockback_timer > 0 or (_squeeze and (_squeeze.weight > 0 or _squeeze.rebound > 0)):
+		_relief_armed = false
+		_relief_age = 1.0
+		return
+	if scare > 0:
+		_relief_armed = _relief_armed or scare >= 0.47
+		_relief_age = 1.0
+		return
+	if _relief_armed:
+		_relief_armed = false
+		_relief_age = 0.0
+	if absf(velocity.x) > 1.0 or _landing_age < 0.34:
+		_relief_age = 1.0
+	if _relief_age < 0.4:
+		_relief_age += delta
+		_sky.relief_blink = smoothstep(0.015, 0.085, _relief_age) * (1.0 - smoothstep(0.15, 0.24, _relief_age))
+
+
+func _paint_alerts(ci: CanvasItem, half: float) -> void:
+	super(ci, half)
+	if board.relief_style != 3 or _relief_age >= 0.4 or not alive:
+		return
+	var t := smoothstep(0.04, 0.4, _relief_age)
+	var cloud := Vector2(float(facing) * (1.48 + 0.65 * t), -0.28 - 0.46 * t) * half
+	var r := half * 0.25 * sin(PI * t)
+	if r > 0.1:
+		for offset: Vector2 in [Vector2.ZERO, Vector2(0.94,-0.25), Vector2(0.35,-0.77)]:
+			ci.draw_circle(cloud + offset * r, r, Color(0.9,0.97,1.0,1.0-t*t),true,-1.0,true)
+
+
+func _animate_idle(delta: float) -> void:
+	if _rim_art == null or board.is_paused:
+		return
+	var mode := LandingArt.idle_mode
+	_sky.ear_stretch = 0.0
+	_sky.ear_flick = Vector2.ZERO
+	if _squeeze != null:
+		_squeeze.ear_stretch = 0.0
+		_squeeze.ear_flick = Vector2.ZERO
+	if not mine or not alive or not on_floor or absf(velocity.x) > 1.0 or puff > 0 or scare > 0.0 or board.fever_on() or _landing_age < 0.34 or (_squeeze != null and (_squeeze.weight > 0.0 or _squeeze.rebound > 0.0)):
+		mode = 0
+	if mode != _idle_style:
+		if _idle_style != 0:
+			_rim_art.transform = _idle_base
+		_idle_base = _rim_art.transform
+		_idle_style = mode
+		_idle_time = 0.0
+		_flick_started = false
+	if mode == 0:
+		return
+	_idle_time += delta
+	var phase := fmod(_idle_time, 2.6) / 2.6
+	if phase < 0.45:
+		_flick_started = false
+	var rise := 0.0
+	var lean := 0.0
+	# Three breaths, then one stretch. Crossfade at the neutral ends.
+	var mix := 0.0
+	if mode == LandingArt.DEFAULT_IDLE:
+		mode = 1
+		if fmod(_idle_time, 10.4) >= 7.8:
+			mix = smoothstep(0.0, 0.21, phase) * (1.0 - smoothstep(0.71, 1.0, phase))
+	match mode:
+		1:
+			rise = 0.047 * sin(TAU * phase)
+		2:
+			lean = 0.102 * sin(TAU * phase) * smoothstep(0.0, 0.12, phase)
+			rise = -0.026 * absf(sin(TAU * phase))
+		3:
+			mix = 1.0
+	if mix > 0:
+		var dip := sin(PI * clampf((phase - 0.21) / 0.22, 0, 1))
+		var lift := sin(PI * clampf((phase - 0.43) / 0.28, 0, 1))
+		rise = lerpf(rise, -0.085 * dip * dip + 0.074 * lift * lift, mix)
+		var perk := sin(PI * clampf((phase - 0.39) / 0.26, 0, 1))
+		var settle := sin(PI * clampf((phase - 0.65) / 0.12, 0, 1))
+		_sky.ear_stretch = (perk * perk - 0.78 * dip * dip - 0.18 * settle * settle) * mix
+		if LandingArt.flick_mode > 0:
+			var flick := _flick_pair(LandingArt.flick_mode, phase * 2.6)
+			if not _flick_started and not flick.is_zero_approx():
+				_flick_started = true
+				_flick_right = _flick_next_right
+				_flick_next_right = not _flick_next_right
+			_sky.ear_flick = Vector2(flick.y, flick.x) if _flick_right else flick
+		if _squeeze != null:
+			_squeeze.ear_stretch = _sky.ear_stretch
+			_squeeze.ear_flick = _sky.ear_flick
+	if board.relief_style >= 2 and _relief_age < 0.4:
+		var sigh := sin(PI * _relief_age / 0.4)
+		rise -= 0.085 * sigh * sigh
+		_sky.ear_stretch = -0.72 * sigh
+		if _squeeze:
+			_squeeze.ear_stretch = _sky.ear_stretch
+	var feet := Vector2(0, SIZE * 0.5 + CONTACT_INSET)
+	var pose := Transform2D(Vector2(1 - rise * 0.45, 0), Vector2(lean, 1 + rise), Vector2.ZERO)
+	pose.origin = feet - pose.basis_xform(feet)
+	_rim_art.transform = _idle_base * pose
+
+
+func _landing_tail() -> float:
+	if not board.tail_style or not on_floor or _landing_age >= 0.44 or (_squeeze and _squeeze.weight > 0):
+		return 0.0
+	var t := clampf((_landing_age-0.025)/0.41,0.0,1.0)
+	var lift := sin(PI*minf(t*2.1,1.0))
+	var strength := clampf(_landing_power*1.7,0.6,1.0)
+	if board.tail_style == 1:
+		return -0.20*lift*strength
+	var settle := sin(PI*maxf(0,(t-1.0/2.1)/(1.0-1.0/2.1)))
+	var angle := -0.36*lift+0.105*settle
+	if board.tail_style == 3:
+		angle = -0.50*lift + 0.18*settle
+	return angle*strength
+
+
+var _gaze := 0.0
+
+
+func _look_up(delta: float) -> void:
+	if board.is_paused:
+		return
+	if not board.gaze_style or not mine or not alive or not on_floor or puff > 0 or dash_timer > 0 or knockback_timer > 0 or board.fever_on() or (_squeeze and (_squeeze.weight > 0 or _squeeze.rebound > 0)):
+		_gaze = 0.0
+	else:
+		var target := smoothstep(0.29,0.72,scare)
+		_gaze = move_toward(_gaze,target,delta*6.0)
+	_sky.look_lift = _gaze * [0.0,9.0,16.0,20.0][board.gaze_style]
+	if _squeeze:
+		_squeeze.look_lift = _sky.look_lift
+	if _gaze > 0 and board.gaze_style >= 2:
+		var perk := _gaze * (0.85 if board.gaze_style == 2 else 1.35)
+		_sky.ear_stretch = perk
+		if _squeeze:
+			_squeeze.ear_stretch = perk
+
+
+var _handoff_tilt := 0.0
+var _handoff_paws: Array[Vector3] = []
+var _last_lean := 0.0
+var _previous_ring := 0.0
+
+func _motion_step(delta: float) -> void:
+	gear_pose.polish = board.motion_polish
+	if board.motion_polish and not board.is_paused:
+		_last_lean = _rim_art.rotation - _pivot_base.get_rotation() if _pivot_applied and _rim_art else 0.0
+		if dj_ring > _previous_ring:
+			_handoff_tilt = _last_lean
+		_previous_ring = dj_ring
+	var prev_step := floori(_m_hop / PI)
+	_track_jump(delta)
+	_track_ledge(delta)
+	_track_apex()
+	_track_bonk(delta)
+	var wince := 0.0
+	if _bonk_age < 0.15:
+		wince = 0.5 + 0.5 * smoothstep(0.0,0.025,_bonk_age) * (1.0-smoothstep(0.10,0.15,_bonk_age))
+	_sky.wince = wince
+	if _squeeze != null:
+		_squeeze.wince = wince
+	if not mine or not alive or LandingArt.landing_mode == 0:
+		_landing_age = 1.0
+	elif not board.is_paused:
+		_landing_age += delta
+		if on_floor and not _m_floor and _m_vy > 300.0:
+			_landing_at = position + Vector2.DOWN * SIZE * 0.5
+			_landing_age = 0.0
+			_recontact = board.recontact_style if board.recontact_style and board.landing_on_loose(rect()) else 0
+			_landing_style = LandingArt.landing_mode
+			_landing_power = clampf(_m_vy / 1300.0, 0.35, 1.0)
+	_sky.tail_lag = _landing_tail()
+	if _squeeze != null:
+		_squeeze.tail_lag = _sky.tail_lag
+	super(delta)
+	_track_steps(delta, floori(_m_hop / PI) != prev_step)
+	if _pivot_applied:
+		if _rim_art != null:
+			_rim_art.transform = _pivot_base
+		_pivot_applied = false
+	_update_relief(delta)
+	_animate_idle(delta)
+	if not board.is_paused:
+		_alert_age = minf(1.0, _alert_age + delta) if scare >= 0.47 and alive else 0.0
+	_look_up(delta)
+	_pose_pivot()
+	_pose_brake()
+	_pose_launch()
+	_pose_ledge()
+	_pose_bump()
+	if board.motion_polish and dj_ring > 0 and velocity.y < 0:
+		_pose_double_jump()
+	else:
+		_pose_vault()
+	_pose_apex()
+	_pose_bonk()
+	_pose_balance(delta)
+	_wall_grip()
+	_pose_wall_jump(delta)
+	if not board.motion_polish:
+		_pose_double_jump()
+	_pose_plunge()
+	_pose_brace()
+	_pose_elastic(delta)
+	_pose_airturn(delta)
+
+
+var _air_heading := 0.0
+var _air_gap := 1.0
+var _airturn_age := 1.0
+var _resume_age := 1.0
+var _resume_gap := 1.0
+var _drift_ready := false
+var _drift_age := 1.0
+
+func _pose_airturn(delta: float) -> void:
+	if board.is_paused:
+		return
+	if board.motion_polish and _air_heading != 0 and _air_gap+delta >= 0.12 and absf(velocity.x)>40:
+		_handoff_paws.assign(_sky.paw_pose)
+	_sky.paw_pose.clear()
+	if _squeeze:
+		_squeeze.paw_pose = _sky.paw_pose
+	var mode := board.airturn_style
+	if not mode or not mine or not alive or on_floor or floating or cling_side or wall_dir or dash_timer > 0 or knockback_timer > 0 or dj_ring > 0 or puff > 0 or board.fever_on() or _bonk_age < 0.15 or (_squeeze and (_squeeze.weight > 0 or _squeeze.rebound > 0)):
+		_drift_ready = false
+		_drift_age = 1.0
+		_air_heading = 0.0
+		_airturn_age = 1.0
+		_resume_age = 1.0
+		return
+	_resume_age += delta
+	_drift_age += delta
+	if _jump_age == 0.0:
+		_drift_ready = _chain_active == 0 and _vault_dir == 0 and absf(velocity.x) <= 40
+	_airturn_age += delta
+	_air_gap += delta
+	if absf(velocity.x) > 40:
+		var dir := signf(velocity.x)
+		if _drift_ready and board.drift_style and _jump_age >= 0.04:
+			_drift_age = 0.0
+		_drift_ready = false
+		if dir*_air_heading < 0 and _air_gap < 0.12:
+			_airturn_age = 0.0
+			_resume_age = 1.0
+		elif board.resume_style and _air_heading != 0 and _air_gap >= 0.12 and (_airturn_age >= 0.26 or board.motion_polish):
+			_resume_gap = _air_gap if dir == _air_heading else 1.0
+			if board.motion_polish:
+				_handoff_tilt = _last_lean
+				if _airturn_age < 0.26:
+					_airturn_age = 1.0
+					_resume_gap = 1.0
+			_resume_age = 0.0
+		_air_heading = dir
+		_air_gap = 0.0
+	else:
+		_drift_age = 1.0
+	if not _rim_art:
+		return
+	if mode == 2 and _airturn_age < 0.26:
+		for side in [-1,1]:
+			_sky.paw_pose.append(_turn_paw(side,_air_heading,_airturn_age))
+	elif board.coast_style and _air_heading != 0 and _air_gap > 0.03 and _air_gap < 0.27 and _airturn_age >= 0.26:
+		_pose_coast(board.coast_style,_air_gap-0.03)
+	elif board.resume_style and _air_gap == 0 and _resume_age < 0.24:
+		_pose_resume(board.resume_style,_resume_age)
+	elif board.drift_style and _drift_age < 0.24 and _airturn_age >= 0.26:
+		_pose_resume(board.drift_style,_drift_age,true)
+	if _airturn_age >= 0.24:
+		return
+	# Keep the apex squash, then ease out before the landing brace.
+	var fade := 1.0-smoothstep(440,740,velocity.y)
+	var w := smoothstep(0,0.085,_airturn_age)*(1.0-smoothstep(0.09,0.24,_airturn_age))*fade
+	var lean := [0.0,0.075,0.165,0.26][mode] as float
+	var tuck := [0.0,0.0,0.04,0.085][mode] as float
+	var pose := Transform2D(_air_heading*lean*w,Vector2(1.0+tuck*w,1.0-tuck*w),0.0,Vector2.ZERO)
+	if not _pivot_applied:
+		_pivot_base = _rim_art.transform
+	_rim_art.transform = _rim_art.transform*pose
+	_pivot_applied = true
+	if mode >= 2:
+		var follow := smoothstep(0.025,0.12,_airturn_age)*(1.0-smoothstep(0.12,0.24,_airturn_age))*fade
+		_sky.tail_lag -= _air_heading*lean*2.8*follow
+		_sky.ear_flick = Vector2(-1,1)*_air_heading*lean*3.0*w
+		if _squeeze:
+			_squeeze.tail_lag = _sky.tail_lag
+			_squeeze.ear_flick = _sky.ear_flick
+
+
+func _turn_paw(side: int, heading: float, t: float) -> Vector3:
+	var swing := smoothstep(0.0,0.085,t)*(1.0-smoothstep(0.10,0.24,t))
+	var lag := smoothstep(0.04,0.135,t)*(1.0-smoothstep(0.145,0.255,t))
+	var counter := -heading*0.165*swing
+	if side*heading > 0:
+		return Vector3(side*(26*swing-5*lag),-19*swing+16*lag,counter+side*0.28*swing)
+	return Vector3(side*(13*swing-16*lag),18*swing-29*lag,counter+side*0.26*lag)
+
+
+# Visual follow-through only. Horizontal speed already follows input.
+func _pose_coast(mode: int, t: float) -> void:
+	var fade := 1.0-smoothstep(390,700,velocity.y)
+	var w := smoothstep(0,0.066,t)*(1.0-smoothstep(0.075,0.21,t))*fade
+	var lag := smoothstep(0.025,0.125,t)*(1.0-smoothstep(0.125,0.24,t))*fade
+	var power := [0.0,0.52,1.0,1.5][mode] as float
+	var tilt := _air_heading*power*(0.15*w-0.075*lag)
+	if not _pivot_applied:
+		_pivot_base = _rim_art.transform
+	_rim_art.transform = _rim_art.transform*Transform2D(tilt,Vector2.ZERO)
+	_pivot_applied = true
+	for side in [-1,1]:
+		var lead: bool = side*_air_heading > 0
+		var shift := Vector2(_air_heading*(21*w-9*lag),(-14*w+20*lag) if lead else (13*w-12*lag))
+		_sky.paw_pose.append(Vector3(shift.x,shift.y,side*0.22*lag)*power)
+	if mode >= 2:
+		_sky.tail_lag += _air_heading*0.32*power*lag
+		_sky.ear_flick = Vector2(1,-1)*tilt*3.0
+		if _squeeze:
+			_squeeze.tail_lag = _sky.tail_lag
+			_squeeze.ear_flick = _sky.ear_flick
+
+
+func _pose_resume(mode: int, t: float, from_vertical := false) -> void:
+	# Finish any remaining release motion while the leading paw reaches forward.
+	if not from_vertical and board.coast_style and _resume_gap+t < 0.27:
+		_pose_coast(board.coast_style,_resume_gap+t-0.03)
+	var fade := 1.0-smoothstep(390,700,velocity.y)
+	var w := smoothstep(0,0.078,t)*(1.0-smoothstep(0.085,0.21,t))*fade
+	var lag := smoothstep(0.035,0.125,t)*(1.0-smoothstep(0.125,0.24,t))*fade
+	var power := [0.0,0.5,1.0,1.48][mode] as float
+	var tilt := _air_heading*power*0.155*w
+	var carry := 0.0
+	if board.motion_polish and not from_vertical and _resume_gap >= 1.0:
+		carry = 1.0-smoothstep(0.0,0.065,t)
+		tilt += _handoff_tilt*carry
+	if from_vertical:
+		# Let the leading paw open before the torso follows.
+		tilt = _air_heading*power*0.17*smoothstep(0.018,0.1,t)*(1.0-smoothstep(0.105,0.23,t))*fade
+	if not _pivot_applied:
+		_pivot_base = _rim_art.transform
+	_rim_art.transform = _rim_art.transform*Transform2D(tilt,Vector2.ZERO)
+	_pivot_applied = true
+	if _sky.paw_pose.is_empty():
+		_sky.paw_pose.assign([Vector3.ZERO,Vector3.ZERO])
+	for side in [-1,1]:
+		var lead: bool = side*_air_heading > 0
+		var reach := Vector3(24*w-7*lag,-20*w+13*lag,0.21*w) if lead else Vector3(-14*w+17*lag,12*w-24*lag,-0.24*lag)
+		if from_vertical:
+			var extension := smoothstep(0,0.055,t)*(1.0-smoothstep(0.07,0.19,t))*fade
+			reach = Vector3(27*extension-5*lag,-17*extension+14*lag,0.27*extension) if lead else Vector3(-12*w+16*lag,15*w-25*lag,-0.24*lag)
+		var index := int(side > 0)
+		_sky.paw_pose[index] += reach*Vector3(_air_heading,1,_air_heading)*power
+		if carry > 0 and _handoff_paws.size()==2:
+			_sky.paw_pose[index] += _handoff_paws[index]*carry
+	if mode >= 2:
+		_sky.tail_lag -= _air_heading*0.38*power*lag
+		_sky.ear_flick = Vector2(-1,1)*tilt*3.0
+		if _squeeze:
+			_squeeze.tail_lag = _sky.tail_lag
+			_squeeze.ear_flick = _sky.ear_flick
+
+
+func _pose_vault() -> void:
+	if not board.vault_style or _vault_dir == 0 or _jump_age >= 0.26 or board.is_paused:
+		return
+	if on_floor or not alive or floating or cling_side or dj_ring > 0 or wall_dir or dash_timer > 0 or knockback_timer > 0 or velocity.y >= 0 or velocity.x*_vault_dir < 0 or board.fever_on() or (_squeeze and (_squeeze.weight > 0 or _squeeze.rebound > 0)):
+		_vault_dir = 0.0
+		return
+	if not _rim_art or _pivot_applied:
+		return
+	var mode := board.vault_style
+	var rise := smoothstep(0.0,0.075,_jump_age)
+	var w := rise*(1.0-smoothstep(0.085,0.26,_jump_age))
+	var tilt := [0.0,0.065,0.145,0.235][mode] as float
+	var stretch := [0.0,0.0,0.042,0.085][mode] as float
+	var pose := Transform2D(_vault_dir*tilt*w,Vector2(1.0-stretch*w*0.5,1.0+stretch*w),0.0,Vector2.ZERO)
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base*pose
+	_pivot_applied = true
+	if mode >= 2:
+		var follow := smoothstep(0.02,0.115,_jump_age)*(1.0-smoothstep(0.115,0.26,_jump_age))
+		_sky.ear_stretch = 3.8*tilt*w
+		_sky.tail_lag = -2.8*tilt*follow
+		if _squeeze:
+			_squeeze.ear_stretch = _sky.ear_stretch
+			_squeeze.tail_lag = _sky.tail_lag
+
+
+var _edge_side := 0.0
+var _edge_age := 1.0
+
+
+func _pose_balance(delta: float) -> void:
+	if board.is_paused:
+		return
+	var style := board.balance_style
+	if not style or not mine or not alive or not on_floor or _rim_art == null or absf(velocity.x) > 1.0 or scare > 0 or _relief_age < 0.4 or puff > 0 or dash_timer > 0 or knockback_timer > 0 or board.fever_on() or (_squeeze and (_squeeze.weight > 0 or _squeeze.rebound > 0)):
+		_edge_side = 0.0
+		_edge_age = 1.0
+		return
+	if _pivot_applied or _brake_age < 0.25 or _landing_age < 0.18:
+		return
+	# Only react once per stop, with one paw beyond the support.
+	var foot := position + Vector2.DOWN * (SIZE * 0.5 + 1.0)
+	var left := board.rect_blocked_for_player(Rect2(foot + Vector2(-18,0), Vector2(3,3)))
+	var right := board.rect_blocked_for_player(Rect2(foot + Vector2(15,0), Vector2(3,3)))
+	var side := float(int(left) - int(right))
+	if side != _edge_side:
+		_edge_side = side
+		_edge_age = 0.0
+	if side == 0 or _edge_age >= 0.62:
+		return
+	_edge_age += delta
+	var peek := smoothstep(0,0.16,_edge_age) * (1.0 - smoothstep(0.16,0.38,_edge_age))
+	var recoil := sin(PI * clampf((_edge_age - 0.20) / 0.42,0,1))
+	var tilt := 0.085 * peek
+	if style >= 2:
+		tilt = 0.145 * peek - 0.082 * recoil * recoil
+		_sky.tail_lag -= side * (0.36 * peek - 0.18 * recoil)
+	if style == 3:
+		tilt = 0.20 * peek - 0.15 * recoil * sin(TAU * (_edge_age - 0.20) / 0.42)
+		_sky.ear_flick = Vector2(-0.6,0.6) * recoil
+	_sky.look_lift -= peek * 9.0
+	if _squeeze:
+		_squeeze.look_lift = _sky.look_lift
+		_squeeze.tail_lag = _sky.tail_lag
+		_squeeze.ear_flick = _sky.ear_flick
+	var feet := Vector2(0, SIZE * 0.5 + CONTACT_INSET)
+	var pose := Transform2D(Vector2.RIGHT, Vector2(-side * tilt,1.0 - 0.04 * peek),Vector2.ZERO)
+	pose.origin = feet - pose.basis_xform(feet)
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base * pose
+	_pivot_applied = true
+
+
+var _kick_age := 1.0
+var _kick_side := 0
+var _kick_at := Vector2.ZERO
+
+
+func _air_move_jump() -> void:
+	var previous := last_wall_side
+	super()
+	if mine and board.kick_style and previous != last_wall_side and last_wall_side != 0:
+		_kick_age = 0.0
+		_kick_side = last_wall_side
+		_kick_at = position + Vector2(_kick_side * SIZE * 0.5, 10.0)
+
+
+func _pose_wall_jump(delta: float) -> void:
+	if board.is_paused or _kick_age >= 0.24:
+		return
+	if not board.kick_style or not alive or on_floor or cling_side or dash_timer > 0 or velocity.y >= 0 or board.fever_on() or (_squeeze and _squeeze.weight > 0):
+		_kick_age = 1.0
+		return
+	_kick_age += delta
+	if _rim_art == null or _pivot_applied:
+		return
+	var reach := smoothstep(0.0,0.06,_kick_age) * (1.0-smoothstep(0.06,0.23,_kick_age))
+	var tuck := sin(PI*minf(1.0,_kick_age/0.085))
+	var power := [0.0,0.55,1.0,1.35][board.kick_style] as float
+	var lean := _kick_side * 0.22 * power * reach
+	var pose := Transform2D(-lean,Vector2(1.0-0.028*reach,1.0+power*(0.052*reach-0.082*tuck)),0.0,Vector2.ZERO)
+	var pivot := Vector2(0,-10)
+	pose.origin = pivot-pose.basis_xform(pivot)
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base*pose
+	_pivot_applied = true
+	if board.kick_style >= 2:
+		_sky.tail_lag = _kick_side * 0.38 * reach
+		_sky.ear_stretch = -0.7 * reach
+		if _squeeze:
+			_squeeze.tail_lag = _sky.tail_lag
+			_squeeze.ear_stretch = _sky.ear_stretch
+
+
+var _plunge_time := 0.0
+var _plunge_weight := 0.0
+
+
+func _pose_plunge() -> void:
+	if board.is_paused:
+		return
+	var mode := board.plunge_style
+	_plunge_weight = 0.0
+	if not mode or not mine or not alive or on_floor or floating or cling_side or puff > 0 or velocity.y <= 240 or dash_timer > 0 or knockback_timer > 0 or board.fever_on() or (_squeeze and (_squeeze.weight > 0 or _squeeze.rebound > 0)):
+		_plunge_time = _sky.time
+		return
+	var w := smoothstep(240.0,780.0,velocity.y)
+	_plunge_weight = w
+	var wave := sin((_sky.time - _plunge_time) * TAU / 18.0)
+	_sky.ear_stretch = w * (0.64 + 0.22 * wave)
+	_sky.look_lift = -w * 8.0
+	if mode >= 2:
+		_sky.tail_lag = -w * (0.42 + 0.22 * wave)
+		_sky.ear_flick = Vector2(wave,-wave) * 0.36 * w
+	if _squeeze:
+		_squeeze.ear_stretch = _sky.ear_stretch
+		_squeeze.look_lift = _sky.look_lift
+		_squeeze.tail_lag = _sky.tail_lag
+		_squeeze.ear_flick = _sky.ear_flick
+	if mode < 2 or _pivot_applied or _rim_art == null:
+		return
+	var angle := wave * w * (0.087 if mode == 2 else 0.14)
+	var anchor := Vector2(0,-10)
+	var pose := Transform2D(angle,Vector2.ONE,0.0,Vector2.ZERO)
+	pose.origin = anchor - pose.basis_xform(anchor)
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base*pose
+	_pivot_applied = true
+
+
+var _chain_start := 0.0
+var _chain_active := 0
+
+
+static func _landing_height(f: float) -> float:
+	if f < 4.0:
+		return lerpf(-0.047,-0.169,smoothstep(0,4,f))
+	if f < 10.0:
+		return lerpf(-0.169,0.063,smoothstep(4,10,f))
+	if f < 16.0:
+		return lerpf(0.063,-0.063*0.29,smoothstep(10,16,f))
+	return lerpf(-0.063*0.29,0.0,smoothstep(16,23,f))
+
+
+var _stride_age := 1.0
+var _stride_dir := 0.0
+
+func _pose_stride(delta: float, eligible: bool) -> float:
+	if not on_floor or not board.stride_style:
+		_stride_dir = 0.0
+		_stride_age = 1.0
+		return 0.0
+	if not eligible or not mine or _run_dir == 0 or wall_dir or dash_timer > 0 or knockback_timer > 0:
+		_stride_age = 1.0
+		return 0.0
+	if _stride_dir == 0 and _landing_age < 0.18:
+		_stride_dir = _run_dir
+		_stride_age = 0.0
+	if _stride_dir != _run_dir:
+		_stride_age = 1.0
+	_stride_age += delta
+	if _stride_age >= 0.28 or _pivot_applied or not _rim_art:
+		return 0.0
+	var mode := board.stride_style
+	var w := smoothstep(0,0.092,_stride_age)*(1.0-smoothstep(0.105,0.28,_stride_age))
+	var lean := [0.0,0.06,0.13,0.21][mode] as float
+	var feet := Vector2(0,SIZE*0.5+CONTACT_INSET)
+	var pose := Transform2D(Vector2.RIGHT,Vector2(-_stride_dir*lean*w,1.0),Vector2.ZERO)
+	pose.origin = feet-pose.basis_xform(feet)
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base*pose
+	_pivot_applied = true
+	if mode >= 2:
+		_sky.ear_stretch = w*lean*4.0
+		_sky.tail_lag = -w*lean*2.5
+		if _squeeze:
+			_squeeze.ear_stretch = _sky.ear_stretch
+			_squeeze.tail_lag = _sky.tail_lag
+	return w*(0.8 if mode == 3 else 0.55 if mode == 2 else 0.0)
+
+
+func _pose_elastic(delta: float) -> void:
+	if board.is_paused:
+		return
+	var height := 0.0
+	var blend := 0.0
+	var takeoff := 0.0
+	var eligible := board.elastic_landing and alive and not floating and not cling_side and puff <= 0 and not board.fever_on() and not (_squeeze and (_squeeze.weight > 0 or _squeeze.rebound > 0))
+	var push := _pose_stride(delta,eligible)
+	if on_floor or not eligible or velocity.y >= 0 or dj_ring > 0 or knockback_timer > 0:
+		_chain_active = 0
+	if eligible and on_floor and _sky.land < 28:
+		height = _landing_height(_sky.land)*_sky.power
+		if height > 0:
+			height *= 1.0-push
+		blend = 1.0
+	elif _chain_active and _jump_age < 0.20:
+		var t := _jump_age / 0.20
+		var follow := 1.0-smoothstep(0.0,0.52,t)
+		var lift := sin(PI*clampf((t-0.1)/0.90,0,1))
+		var power := [0.0,0.028,0.078,0.135][_chain_active] as float
+		blend = 1.0-smoothstep(0.52,1.0,t)
+		takeoff = 0.105*follow
+		height = _chain_start*follow+power*lift*lift
+		if _chain_active >= 2:
+			_sky.ear_stretch = 0.78*lift
+			_sky.tail_lag = -0.34*lift
+			if _squeeze:
+				_squeeze.ear_stretch = _sky.ear_stretch
+				_squeeze.tail_lag = _sky.tail_lag
+		if _chain_active == 3 and _rim_art and not _pivot_applied:
+			_pivot_base = _rim_art.transform
+			_rim_art.transform = _pivot_base*Transform2D(0.105*facing*lift,Vector2.ZERO)
+			_pivot_applied = true
+	# SkyCat already lengthens the body on takeoff. Cancel it during the handoff.
+	_sky.elastic_height = height - takeoff
+	_sky.landing_blend = blend
+	if _squeeze:
+		_squeeze.elastic_height = height
+		_squeeze.landing_blend = blend
+
+
+# Read the first supporting row without moving the player or changing collisions.
+func _pose_brace() -> void:
+	if board.is_paused:
+		return
+	_sky.brace = Vector2.ZERO
+	if _squeeze:
+		_squeeze.brace = Vector2.ZERO
+	var mode := board.brace_style
+	if not mode or _plunge_weight <= 0 or velocity.y < 460 or _pivot_applied:
+		return
+	var feet := position.y + SIZE * 0.5
+	var cell := float(EscapeBoard.CELL)
+	var row := ceilf(feet / cell) * cell
+	while row - feet < velocity.y * 0.18:
+		var eta := (row-feet) / velocity.y
+		var x := position.x + velocity.x * eta
+		if x >= SIZE/2 and x <= board.COLS*cell-SIZE/2 and board.rect_blocked_for_player(Rect2(x-SIZE*0.4,row+0.1,SIZE*0.8,1.0)):
+			var w := _plunge_weight * (1.0-smoothstep(0.025,0.18,eta))
+			var reach := [Vector2.ZERO,Vector2(0,12),Vector2(6,19),Vector2(14,23)][mode] as Vector2
+			_sky.brace = reach * w
+			if _squeeze:
+				_squeeze.brace = _sky.brace
+			if mode >= 2 and _rim_art:
+				var tuck := w * (0.065 if mode == 2 else 0.115)
+				_pivot_base = _rim_art.transform
+				_rim_art.transform = _pivot_base * Transform2D(0,Vector2(1+tuck*0.45,1-tuck),0,Vector2(0,-tuck*26))
+				_pivot_applied = true
+			return
+		row += cell
+
+
+func _pose_double_jump() -> void:
+	if not board.double_style or not mine or not alive or dj_ring <= 0 or on_floor or cling_side or velocity.y >= 0 or dash_timer > 0 or _pivot_applied or _rim_art == null or board.fever_on():
+		return
+	var t := 1.0 - dj_ring / DJ_RING_TIME
+	var tuck := sin(PI * minf(t / 0.31, 1.0))
+	var lift := sin(PI * clampf((t-0.19)/0.81, 0.0, 1.0))
+	var power := [0.0,0.55,1.0,1.25][board.double_style] as float
+	var rise := power * (0.125 * lift - 0.11 * tuck)
+	var tilt := 0.0
+	if board.motion_polish:
+		rise *= 0.64 if rise > 0 else 0.84
+		tilt = _handoff_tilt*(1.0-smoothstep(0,0.065,DJ_RING_TIME-dj_ring))
+	var pose := Transform2D(tilt,Vector2(1.0-0.54*rise,1.0+rise),0.0,Vector2(0,8*rise))
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base*pose
+	_pivot_applied = true
+	if board.double_style >= 2:
+		_sky.ear_stretch = 0.88 * (lift - tuck)
+		_sky.tail_lag = -0.42 * lift
+		if _squeeze:
+			_squeeze.ear_stretch = _sky.ear_stretch
+			_squeeze.tail_lag = _sky.tail_lag
+
+
+func _draw_dj_ring() -> void:
+	var style := board.double_style
+	if style == 0 or not mine:
+		super()
+		return
+	var t := 1.0 - dj_ring / DJ_RING_TIME
+	var at := dj_ring_pos - position
+	var r := SIZE * (0.28 + 0.60 * (1.0 - pow(1.0-t, 3)))
+	var ink := Color(INK_COLOR,0.85*(1.0-t*t))
+	var cream := Color(1.0,0.97,0.87,1.0-t*t)
+	draw_set_transform(at,0.0,Vector2(1,0.34))
+	draw_arc(Vector2.ZERO,r,0,TAU,48,ink,9.0*(1.0-t),true)
+	draw_arc(Vector2.ZERO,r,0,TAU,48,cream,5.5*(1.0-t),true)
+	if style == 3:
+		draw_arc(Vector2(0,24*t),r*0.76,0,TAU,48,cream,3.5*(1.0-t),true)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	if style >= 2:
+		for side in [-1,1]:
+			var end := at + Vector2(side*(r+3+7*t),-10*t)
+			draw_circle(end,4.0*sin(PI*sqrt(t)),cream,true,-1.0,true)
+			if style == 3:
+				for i in [-1,1]:
+					var ray := Vector2(side*0.85,i*0.55)
+					draw_line(end+ray*5,end+ray*(5+12*sin(PI*t)),cream,2.6,true)
+
+
+func _draw_wall_jump() -> void:
+	if _kick_age >= 0.18 or board.kick_style < 2:
+		return
+	var t := _kick_age / 0.18
+	var origin := _kick_at - position
+	var ink := Color(CLOUD_INK,1.0-t*t)
+	for i in [-1,0,1]:
+		var dir := Vector2(-_kick_side * (1.0-0.55*absf(i)),i*0.82)
+		var at := origin + dir*(4.0+18.0*t)
+		var radius := (5.4 if i == 0 else 3.8)*sin(PI*sqrt(t))
+		draw_circle(at,radius,ink,true,-1.0,true)
+		if board.kick_style == 3:
+			draw_line(at+dir*8,at+dir*(8+radius*3.4),ink,2.8,true)
+
+
+func _wall_grip() -> void:
+	_wall_step = 0.0
+	if _squeeze:
+		_squeeze.wall_paws.fill(Vector2.ZERO)
+	if not mine or not alive or not cling_side or on_floor or board.slide_style < 2 or puff > 0 or board.fever_on() or _squeeze == null:
+		return
+	var slide := maxf(0.0, cling_t - CLING_HOLD)
+	var grip := smoothstep(0.0, 0.10, cling_t)
+	var power := 1.0 if board.slide_style == 2 else 1.45
+	var wave := sin(TAU * slide / 0.46)
+	_wall_step = -cling_side * grip * power * (1.55 + 0.85 * wave)
+	if board.two_paws:
+		# Cancel the single-foot lift before applying the alternating grip.
+		for h in [-1,1]:
+			var phase := 0.0 if h == cling_side else PI
+			var angle := TAU * (minf(cling_t,CLING_HOLD)/0.42 + slide/0.29) + phase
+			var lift := 13.0 + 16.0*sin(angle) + 2.0*cos(2*angle)
+			_squeeze.wall_paws[int(h > 0)] = Vector2(5.0*cos(angle)*grip,8.0*maxf(0,-h*_wall_step)-lift*grip)
+	_squeeze.tail_lag = -grip * power * (0.23 + 0.16 * wave)
+	_squeeze.ear_stretch = grip * power * (0.35 - 0.48 * wave)
+	_squeeze.look_lift = -grip * 7.0 * smoothstep(0,0.13,slide)
+	if board.catch_style and cling_t < 0.30 and board.two_paws and not board.is_paused:
+		_pose_wall_catch(board.catch_style)
+
+
+# Offset the existing alternating grip, then hand back to the slide before CLING_HOLD.
+func _pose_wall_catch(mode: int) -> void:
+	var reach := smoothstep(0,0.060,cling_t)*(1.0-smoothstep(0.085,0.21,cling_t))
+	var follow := smoothstep(0.055,0.15,cling_t)*(1.0-smoothstep(0.16,0.30,cling_t))
+	var power := [0.0,0.62,1.0,1.42][mode] as float
+	var near_wall := int(cling_side > 0)
+	_squeeze.wall_paws[near_wall] += Vector2(cling_side*10*reach,-20*reach+10*follow)*power
+	_squeeze.wall_paws[1-near_wall] += Vector2(cling_side*(19*follow-9*reach),14*reach-22*follow)*power
+	if mode == 1 or not _rim_art or _pivot_applied:
+		return
+	var recoil := power*(reach-0.64*follow)
+	var anchor := Vector2(cling_side*SIZE*0.5,0)
+	var pose := Transform2D(-cling_side*0.105*recoil,Vector2.ZERO)
+	pose.origin = anchor-pose.basis_xform(anchor)+Vector2(0,4.0*recoil)
+	_pivot_base = _rim_art.transform
+	_rim_art.transform = _pivot_base*pose
+	_pivot_applied = true
+	_squeeze.tail_lag -= power*0.39*follow
+	_squeeze.ear_flick = Vector2(-1,1)*cling_side*0.52*recoil
+
+
+func _wall_dust() -> void:
+	if not mine or not cling_side or on_floor or board.slide_style < 2 or velocity.y <= 0 or puff > 0 or board.fever_on():
+		return
+	var slide := cling_t - CLING_HOLD
+	if board.friction_style > 0:
+		_contact_dust(slide, board.friction_style)
+		return
+	var strong := board.slide_style == 3
+	for i in (4 if strong else 2):
+		var age := slide - i * 0.115
+		if age <= 0:
+			continue
+		var t := fmod(age, 0.46) / 0.31
+		if t >= 1:
+			continue
+		var at := Vector2(cling_side * (SIZE * 0.5 + 5 + 6 * sin(PI*t)), 12 - t * (42 if strong else 32))
+		var r := (4.8 if strong else 3.5) * sin(PI * t) * (1.0 if i % 2 == 0 else 0.66)
+		var ink := Color(CLOUD_INK, 0.92 * (1.0-t*t))
+		draw_circle(at, r, ink, true, -1.0, true)
+		if strong:
+			draw_line(at + Vector2(cling_side * 6, 0), at + Vector2(cling_side * 6,-r*2.6), ink, 2.3,true)
+
+
+# Anchor each puff to the wall at birth. The cat moves past it.
+func _contact_dust(slide: float, style: int) -> void:
+	if slide <= 0:
+		return
+	for i in 3:
+		var age := slide - i * 0.145
+		if age <= 0:
+			continue
+		age = fmod(age, 0.435)
+		var life := 0.29 if style == 1 else 0.36
+		var t := age / life
+		if t >= 1.0:
+			continue
+		var high := style == 3 and i == 1
+		var y := -37.0 if high else (10.0 if style == 2 and i == 1 else 16.0)
+		var rise := [0.0, 1.0, 10.0, 14.0][style] as float
+		var x := SIZE * 0.5 + 6.5 + 2.0 * sin(PI*t) - (5.0 if high else 1.0) * t
+		var at := Vector2(cling_side*x, y - CLING_SLIDE*age - rise*t)
+		var r := (4.3 if i == 0 else 3.5) * sin(PI*pow(t,0.75))
+		var ink := Color(CLOUD_INK, 0.96*(1.0-t*t))
+		draw_circle(at,r,ink,true,-1.0,true)
+		if style >= 2:
+			draw_circle(at+Vector2(cling_side*2.4*t,-r*1.16),r*0.66,ink,true,-1.0,true)
+
+
+func _draw_recontact() -> void:
+	var t := _landing_age / 0.18
+	if t >= 1.0:
+		return
+	var at := _landing_at-position
+	var u := EscapeBoard.CELL
+	var ease := 1.0-(1.0-t)*(1.0-t)
+	var ink := Color(CLOUD_INK,0.93*(1.0-t*t))
+	for side in [-1.0,1.0]:
+		var dx: float = u*side
+		var p := at+Vector2(dx*(0.36+0.26*ease),-2)
+		match _recontact:
+			1:
+				draw_circle(p,5.5*(1.0-t),ink,true,-1,true)
+				draw_circle(p+Vector2(dx*0.12,-5*ease),3.5*(1.0-t),ink,true,-1,true)
+			2:
+				var start := p+Vector2(0,-1)
+				var end := start+Vector2(dx*0.22*(1.0-t),-1)
+				draw_line(start,end,ink,3,true)
+				draw_circle(end,1.5,ink,true,-1,true)
+				draw_circle(start,1.5,ink,true,-1,true)
+			3:
+				var center := p+Vector2(dx*0.09,-13*ease)
+				var r := 8.0*(1.0-t)
+				draw_line(center-Vector2.UP*r,center+Vector2.UP*r,ink,3,true)
+				draw_line(center-Vector2.RIGHT*r,center+Vector2.RIGHT*r,ink,3,true)
+
+
+func _draw_landing() -> void:
+	if _landing_style != LandingArt.landing_mode or _landing_age >= 0.34:
+		return
+	if _recontact > 0:
+		_draw_recontact()
+		return
+	var t := _landing_age / 0.34
+	var ease: float = 1.0 - pow(1.0 - t, 3)
+	var u := EscapeBoard.CELL * (0.72 + 0.28 * _landing_power)
+	var at := _landing_at - position
+	var white := CLOUD_INK
+	white.a = (1.0 - t * t) * 0.95
+	if board.motion_polish and _jump_age < _landing_age and _landing_age-_jump_age < 0.18:
+		white.a *= 1.0-smoothstep(0,0.05,_jump_age+0.016)
+		if white.a <= 0.001:
+			return
+	for side: int in [-1, 1]:
+		var x := side * u
+		match _landing_style:
+			1:
+				var pts := PackedVector2Array()
+				for j in 17:
+					var a := lerpf(-0.95, 1.25, j / 16.0)
+					pts.append(at + Vector2(x * (0.38 + 0.58 * ease) * cos(a), u * 0.115 * sin(a)))
+				draw_polyline(pts, white, u * 0.055 * (1 - t), true)
+			2:
+				for j in 3:
+					var pos := at + Vector2(x * (0.32 + ease * (0.27 + j * 0.17)), -u * (0.04 + sin(PI * t) * (0.12 + 0.15 * (j % 2))))
+					draw_circle(pos, u * (0.115 + j * 0.018) * (1 - t * t), white, true, -1, true)
+			3:
+				for j in 2:
+					var pos := at + Vector2(x * (0.35 + ease * (0.28 + j * 0.28)), -u * (0.04 + (0.45 - 0.27 * j) * ease - 0.14 * t * t))
+					var r := u * (0.16 - j * 0.055) * sin(PI * sqrt(t))
+					if r < 0.2:
+						continue
+					var gold := Color(1, 0.84, 0.26, white.a) if j == 0 else white
+					for k in 4:
+						var axis := Vector2.from_angle(k * PI * 0.5 + side * t * 0.65)
+						draw_colored_polygon(PackedVector2Array([pos + axis * r, pos + axis.orthogonal() * r * 0.29, pos - axis.orthogonal() * r * 0.29]), gold)
+
+
+func _process(delta: float) -> void:
+	_set_local_rim(mine and alive and board.get("rules_zoom") > 0.0)
+	super(delta)
+	if not alive or board.get("rules_zoom") <= 0.0:
+		if _squeeze != null:
+			_squeeze.reset()
+		return
+	if not board.is_paused and delta > 0:
+		if _squeeze == null:
+			_squeeze = SqueezeMotion.new()
+		_squeeze.press_style = board.pressure_style if mine and on_floor and not board.fever_on() else 0
+		_squeeze.recover_style = board.recover_style if mine else 0
+		_squeeze.sample(board, position + Vector2(0, SIZE / 2), minf(delta, 0.05))
+
+
+# Draw in local space; these offline previews do not alter the trajectory.
+func _draw_fall(style := LandingArt.fall_mode) -> void:
+	if not mine or on_floor or floating or cling_side != 0 or dash_timer > 0 or velocity.y <= 130 or board.fever_on():
+		return
+	var strength := smoothstep(130.0, 690.0, velocity.y)
+	var ink := CLOUD_INK
+	ink.a = 0.88 * strength
+	var u := float(EscapeBoard.CELL)
+	for side: int in [-1, 1]:
+		for j in 2:
+			var t := fposmod(_sky.time / 17.0 + j * 0.5 + side * 0.09, 1.0)
+			var at := Vector2(side * (0.57 + j * 0.105), -0.14 - t * 0.77) * u
+			var r := u * sin(PI * t) * strength
+			match style:
+				1:
+					draw_line(at, at + Vector2.DOWN * r * 0.38, ink, 2.6, true)
+				2:
+					for k: int in [-1,0,1]:
+						draw_circle(at + Vector2(k * 0.061, absf(k) * 0.048) * r, r * (0.09 - 0.027 * absf(k)), ink, true, -1, true)
+				3:
+					if r > 1.0:
+						var gold := Color(1,0.85,0.36,ink.a) if j == 0 else ink
+						for k in 4:
+							var axis := Vector2.from_angle(k * PI * 0.5 + side * t * 0.5)
+							draw_colored_polygon(PackedVector2Array([at + axis * r * 0.15, at + axis.orthogonal() * r * 0.04, at - axis.orthogonal() * r * 0.04]), gold)
+
+
 func _draw() -> void:
 	if not alive:
+		_set_local_rim(false)
 		return  # 쓰러진 냥이는 숨고 유령만 오른다(player.gd _ghost_step) — 부활 카운트는 화면 위 팀 줄이 보여 준다
+	# Art units are body widths. The original 194 x 247 sprite stands on its feet.
+	if board.plunge_style == 3 and _plunge_weight > 0:
+		_draw_fall(1)
+	elif LandingArt.fall_mode != 0:
+		_draw_fall()
+	if _run_age < 0.26:
+		_draw_step()
+	if board.bonk_style == 3 and _bonk_age < 0.15:
+		var flash := sin(PI * _bonk_age / 0.15)
+		for side in [-1,1]:
+			for j in 2:
+				var at := Vector2(side*36,-23+j*9)
+				draw_line(at,at+Vector2(side*(13-j*4),-6+j*8)*flash,Color(CLOUD_INK,flash),3,true)
+	if board.apex_style == 3 and _apex_peak > 0.01:
+		for side in [-1,1]:
+			var center := Vector2(side*(48-6*_apex_peak),-16 if side == 1 else -4)
+			var star := PackedVector2Array()
+			for j in 8:
+				star.append(center + Vector2.UP.rotated(j*PI/4.0) * (8 if j%2 == 0 else 3) * _apex_peak)
+			draw_colored_polygon(star,Color("ffdf77"))
+	if board.bump_style == 3 and _bump_age < 0.16:
+		var flash := sin(PI * _bump_age / 0.16)
+		var origin := Vector2(_bump_dir * 24,-33)
+		for j in 3:
+			var ray := Vector2.UP.rotated(_bump_dir * (j-1) * 0.68)
+			draw_line(origin+ray*5,origin+ray*(5+11*flash),Color(CLOUD_INK,flash),3,true)
+	if board.ledge_style == 3 and _ledge_age < 0.18:
+		var trail := sin(PI * _ledge_age / 0.18)
+		for j in 2:
+			var at := Vector2(-_ledge_dir*(34+j*8),-14+j*9)
+			draw_line(at,at+Vector2(-_ledge_dir*9,-12)*trail,Color(CLOUD_INK,trail),3,true)
+	if board.launch_style == 3 and _launch_age < 0.16:
+		var streak := 1.0 - _launch_age / 0.16
+		for j in 2:
+			var start := Vector2(-_launch_dir*34,-5-j*9)
+			draw_line(start,start+Vector2(-_launch_dir*(18-6*j)*streak,0),Color(CLOUD_INK,streak),3,true)
+	if _pivot_age < 0.17:
+		_draw_pivot()
+	if board.brake_style == 3 and _brake_age >= 0.04 and _brake_age < 0.20:
+		_draw_brake()
+	if _jump_age < 0.28:
+		_draw_jump()
+	if _landing_age < 0.34:
+		_draw_landing()
+	visual_width = EscapeBoard.CELL * SqueezeMotion.WIDTH_CELLS if board.get("rules_zoom") > 0.0 else 0.0
 	super()
-	if not mine and nick != "":
+	_wall_dust()
+	_draw_wall_jump()
+	if not mine and nick != "" and board.cats.size() != 4:
 		_draw_tag()
 
 
@@ -152,9 +1554,26 @@ func _draw() -> void:
 func _draw_tag() -> void:
 	var font: Font = UiKit.font_bold()
 	var fs := 22
-	var text := nick
+	var text := str(seat + 1) if visual_width > 0.0 else nick
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 20.0
-	var r := Rect2(Vector2(-w / 2.0, -SIZE / 2.0 - 40.0), Vector2(w, 30.0))
+	var y := -SIZE / 2.0 - 40.0
+	if visual_width > 0.0:
+		y = SIZE * 0.5 - visual_width * 1.28 - 33.0 - (34.0 if scare > 0.35 else 0.0)
+		# Names are compact seat numbers. Near players use separate rows.
+		var occupied: Array[Rect2] = []
+		for other: Player in board.cats:
+			if other.get("mine") or not other.alive:
+				continue
+			var badge := Rect2(other.position + Vector2(-20, y), Vector2(40, 32))
+			for attempt in occupied.size():
+				for rect: Rect2 in occupied:
+					if badge.intersects(rect):
+						badge.position.y = rect.position.y - badge.size.y
+			if other == self:
+				y = badge.position.y - position.y
+				break
+			occupied.append(badge)
+	var r := Rect2(Vector2(-w / 2.0, y), Vector2(w, 30.0))
 	draw_style_box(_tag_box(), r)
 	draw_string(font, Vector2(r.position.x + 10.0, r.position.y + 23.0), text,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.TEXT)

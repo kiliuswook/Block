@@ -40,6 +40,7 @@ var fire_t := FIRST_DELAY
 var gap_t := 0.0
 var spike_drops: Array = []  # 2026-12-11 부터 늘 비어 있다 (가시는 블록 순서로) — 협동 판 흐름 "sd" 자리만
 var spike_pending := false  # 차례가 됐다 — 판이 다음에 뽑는 블록을 가시 블록으로 (take_spike)
+var spike_pops := {}  # Expired cells only, purely visual.
 var spike_life := {}  # Vector2i -> 남은 초
 var bolts: Array = []  # [열, 남은 예고 초, 친 뒤 흐른 초(-1 = 아직), 멈춘 y(px)]
 var fires: Array = []  # [줄, 방향(+1 = 왼쪽에서), 남은 예고 초, 가운데 x(px)]
@@ -54,6 +55,7 @@ func reset() -> void:
 	spike_drops.clear()
 	spike_pending = false
 	spike_life.clear()
+	spike_pops.clear()
 	bolts.clear()
 	fires.clear()
 	counts = {"spike": 0, "bolt": 0, "fire": 0}
@@ -246,7 +248,8 @@ func _step_spikes(delta: float) -> void:
 			return
 	if not crumble.is_empty():
 		for c: Vector2i in crumble:
-			_break(c)
+			if _break(c) and board.has_method("paint_spike_face"):
+				spike_pops[c] = 0.0
 		Sfx.play("break", 0.8)
 		_settle()
 
@@ -369,6 +372,16 @@ func _step_fires(delta: float) -> void:
 # --- 그림 --------------------------------------------------------------------------
 
 
+const SPIKE_SIDES := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+
+func _spike_mask(c: Vector2i, moving: Array) -> int:
+	var mask := 0
+	for i in 4:
+		var near: Vector2i = c + SPIKE_SIDES[i]
+		if (moving.has(near) if not moving.is_empty() else board.grid.get(near) == SPIKE):
+			mask |= 1 << i
+	return mask
+
 func _draw() -> void:
 	if board == null:
 		return
@@ -380,18 +393,25 @@ func _draw() -> void:
 	if is_inf(vb):
 		vb = board.rows * cell
 	# 앉은 가시 블록 (격자 칸은 판이 회색으로 그려 두었다 — 위에 가시 그림을 덮는다)
-	var spike_tex := UiKit.tex("art_spike.png")
+	var faces := board.has_method("paint_spike_face")
+	var spike_tex := UiKit.tex("art_spike.png") if not faces else null
 	for c: Vector2i in board.grid:
 		if str(board.grid[c]) != SPIKE:
 			continue
 		var rr := board._cell_rect(c)
 		var left := float(spike_life.get(c, SPIKE_LIFE))
 		var a := 1.0 if left > 2.0 else 0.55 + 0.45 * blink  # 곧 부서진다 — 깜빡인다
-		_paint(spike_tex, _spike_rect(rr), a, Color(0.42, 0.24, 0.55), true)
+		if faces:
+			board.call("paint_spike_face", self, rr, 1.0, false, left, _spike_mask(c, []))
+		else:
+			_paint(spike_tex, _spike_rect(rr), a, Color(0.42, 0.24, 0.55), true)
 	# 떨어지는 가시 블록 — 판이 블록 색으로 그린 칸 위에 가시 그림을 덮는다
 	for cells: Array in _spike_pieces():
 		for c: Vector2i in cells:
-			_paint(spike_tex, _spike_rect(board._cell_rect(c)), 1.0, Color(0.42, 0.24, 0.55), true)
+			if faces:
+				board.call("paint_spike_face", self, board._cell_rect(c), 1.0, false, SPIKE_LIFE, _spike_mask(c, cells))
+			else:
+				_paint(spike_tex, _spike_rect(board._cell_rect(c)), 1.0, Color(0.42, 0.24, 0.55), true)
 	# 번개
 	var cloud := UiKit.tex("art_bolt.png")
 	for e: Array in bolts:
@@ -402,11 +422,18 @@ func _draw() -> void:
 			var bottom := minf(vb, float(_top_row(int(e[0]))) * cell)
 			draw_rect(Rect2(Vector2(x, vt), Vector2(cell, maxf(bottom - vt, cell))), Color(1.0, 0.92, 0.3, 0.10 + 0.16 * blink))
 			draw_rect(Rect2(Vector2(x, vt), Vector2(cell, maxf(bottom - vt, cell))), Color(1.0, 0.9, 0.3, 0.4 + 0.45 * blink), false, 3.0)
-			_paint(cloud, cloud_r, 1.0, Color(0.35, 0.4, 0.5))
+			if board.jelly_hazards != null:
+				board.jelly_hazards.cloud(self, cloud_r.get_center(), float(e[1]), BOLT_WARN)
+			else:
+				_paint(cloud, cloud_r, 1.0, Color(0.35, 0.4, 0.5))
 			_mark("!", cloud_r.get_center() + Vector2(0.0, cell * 1.3))
 		else:
 			var k := 1.0 - float(e[2]) / BOLT_SHOW
 			var stop_y := float(e[3])
+			if board.jelly_hazards != null:
+				draw_rect(Rect2(Vector2(x-cell*.3,vt),Vector2(cell*1.6,stop_y-vt)),Color(1,1,.8,.25*k))
+				board.jelly_hazards.bolt(self, Vector2(cx,vt+cell*1.2), stop_y, float(e[2]), k)
+				continue
 			var pts := PackedVector2Array()
 			var y := vt + cell * 1.2
 			var side := 1.0
@@ -474,6 +501,9 @@ func _paint(tex: Texture2D, r: Rect2, a: float, fallback: Color, block := false)
 
 ## 불덩이 그림은 오른쪽을 보고 있다 — 왼쪽으로 가면 뒤집는다.
 func _paint_fire(tex: Texture2D, at: Vector2, dir: int, a: float) -> void:
+	if board.jelly_hazards != null:
+		board.jelly_hazards.fire(self, at, dir, a, Time.get_ticks_msec()/1000.0)
+		return
 	var s := float(board.CELL) * 1.5
 	draw_set_transform(at, 0.0, Vector2(float(dir), 1.0))
 	if tex != null:

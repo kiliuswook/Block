@@ -1,0 +1,103 @@
+{
+  "revision": "2026-12-24 / A10",
+  "name": "시안 A",
+  "scope": "Sky Race title, menu transition and loading",
+  "source": "faee3caa755e2c17d9a48fbb8f2c9302e4274662",
+  "base": "B",
+  "sky": [
+    "#1F49C8",
+    "#2286E3",
+    "#61C4EC",
+    "#D2EEF7"
+  ],
+  "clouds": [
+    "#B6E2F4",
+    "#E6F3F7"
+  ],
+  "skyStopsY": [
+    0,
+    220,
+    440,
+    660
+  ],
+  "pawOpacityFactor": 0.78,
+  "letters": {
+    "CAT": "#FFD239",
+    "T": "#F74556",
+    "R": "#28CA74",
+    "I": "#4077EE",
+    "S": "#34D4FC"
+  },
+  "korean": [
+    "#FF385C",
+    "#FF7210",
+    "#2662FF",
+    "#982AFA"
+  ],
+  "ears": "#FF6981",
+  "logoPaws": "#FF5268",
+  "kneadPad": "#FE856D",
+  "kneadBase": "#FFFFFF",
+  "rim": "#111C50",
+  "rimWidth": 6.9,
+  "logoTiles": [
+    {
+      "id": "S",
+      "x": 722,
+      "y": 340,
+      "angle": -13,
+      "cell": 27,
+      "scale": 1.13,
+      "outlineAdd": 3
+    },
+    {
+      "id": "O",
+      "x": 1126.3,
+      "y": 281.3,
+      "angle": -13,
+      "cell": 34,
+      "scale": 1,
+      "outlineAdd": 3
+    },
+    {
+      "id": "T",
+      "x": 1140.7,
+      "y": 362.3,
+      "angle": 15,
+      "cell": 26.5,
+      "scale": 1,
+      "outlineAdd": 3
+    }
+  ],
+  "palette": {
+    "I": "#34D4FC",
+    "O": "#FFD239",
+    "T": "#9453F8",
+    "S": "#28CA74",
+    "Z": "#F74556",
+    "J": "#4077EE",
+    "L": "#FF9130"
+  },
+  "material": "jelly",
+  "cover": true,
+  "foot": 4,
+  "mode": 0,
+  "fall": {
+    "enabled": true,
+    "accelerationExponent": 2.4,
+    "stretch": 0.02,
+    "shadowAlpha": 0.21,
+    "compress": 0.04,
+    "compressSec": 0.082,
+    "hop": 0.03,
+    "hopDelaySec": 0.04,
+    "hopSec": 0.14,
+    "crystals": [
+      2,
+      4
+    ],
+    "crystalSec": 0.29,
+    "glintAlpha": 0.36,
+    "glintSec": 0.23
+  }
+}

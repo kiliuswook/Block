@@ -256,6 +256,17 @@ static func _wave_phase(t: float) -> float:
 	return lerpf(from, to, e)
 
 
+## 플레이와 꾸미기에서 같은 파츠 순서를 사용한다.
+static func mixed_layers(mix: Dictionary) -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	for n: String in mix:
+		var layer := find_layer(str(mix[n]), n)
+		if not layer.is_empty():
+			items.append(layer)
+	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.layer) < int(b.layer))
+	return items
+
+
 ## 캐릭터 배치표에서 레이어 하나를 찾는다 (없으면 빈 사전).
 static func find_layer(char_id: String, name: String) -> Dictionary:
 	for l: Dictionary in layers_of(char_id):
@@ -271,18 +282,9 @@ static func find_layer(char_id: String, name: String) -> Dictionary:
 static func paint_mix(ci: CanvasItem, center: Vector2, s: float, mix: Dictionary,
 		tints: Dictionary = {}, alive := true, wave := -1.0) -> bool:
 	var tf := _place(center, s)
-	var items: Array[Dictionary] = []
-	for name: String in mix:
-		var l := find_layer(str(mix[name]), name)
-		if not l.is_empty():
-			items.append({"l": l, "c": str(mix[name])})
-	# 시트의 레이어 번호로 정렬 — 6종이 같은 번호 체계를 쓴다.
-	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return int((a.l as Dictionary).layer) < int((b.l as Dictionary).layer))
 	var drawn := false
-	for it in items:
-		var l: Dictionary = it.l
-		var tex := _load(DIR + "parts/%s/%s.png" % [it.c, l.n])
+	for l: Dictionary in mixed_layers(mix):
+		var tex := _load(DIR + "parts/%s/%s.png" % [mix[l.n], l.n])
 		if tex == null:
 			continue
 		var col: Color = l.tint

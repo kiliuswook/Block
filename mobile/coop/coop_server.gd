@@ -7,6 +7,10 @@ extends RefCounted
 
 const Store := preload("res://mobile/battle/trophy_store.gd")
 
+# Only the active result reads this acknowledgement. Never infer the award from a cached board.
+static var last_match := ""
+static var receipt := {}
+
 
 static func available() -> bool:
 	return Cloud.enabled()
@@ -44,6 +48,9 @@ static func submit(floors: int, place: int, match := "") -> int:
 	var d: Variant = res.get("data")
 	if _ok(res) and d is Dictionary and (d as Dictionary).has("trophy"):
 		Store.sync_server(int(d.trophy))
+		last_match = match
+		receipt = d.duplicate()
+		preload("res://mobile/battle/battle_server.gd").invalidate_multi()
 	return int(res.get("code", 0))
 
 

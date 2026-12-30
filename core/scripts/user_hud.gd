@@ -91,6 +91,7 @@ var compact_card := false:
 	set(v):
 		compact_card = v
 		_layout()
+const MeadowUI := preload("res://core/scripts/meadow_ui.gd")
 const RING_W := 12.0  # 경험치 원 게이지 굵기
 var _compact := false
 const PILL_S_H := 54.0  # 쌓은 알약 하나 높이 (둘 + 틈 = 116 ≈ Lv 카드 118)
@@ -223,6 +224,7 @@ func _ready() -> void:
 		gear_pressed.emit())
 	_card.add_child(_card_hit)
 	_wallet = Control.new()
+	_wallet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wallet.draw.connect(func() -> void: _in_tiers(_draw_wallet))
 	add_child(_wallet)
@@ -325,6 +327,9 @@ func _layout() -> void:
 		w = CARD.y
 		_card.size = Vector2(w, CARD.y)
 		_card.position.x = MARGIN.x if _placed == Vector2.INF else _placed.x
+		if meadow_profile:
+			_card.position = Vector2(19.0,top-19.0)
+			_card.size = Vector2(143.0,163.0)
 		_card_hit.size = _card.size
 	_gear.visible = not _compact
 	_stacked = port and stack_wallet and header == "menu" and _placed == Vector2.INF and not align_right
@@ -395,6 +400,11 @@ func _layout() -> void:
 			# 인게임 결과 화면: 옮긴 Lv 카드 바로 아래 가운데 — 양옆 계기판 카드를 덮지 않는다.
 			_wallet.position = Vector2(_card.position.x + (w - pw) / 2.0,
 					_card.position.y + CARD.y + 10.0)
+	if meadow_profile:
+		_wallet.position = Vector2(165,top+11)
+		_wallet.size = Vector2(434,90)
+		_row2 = false
+		_stacked = false
 	var gw := _pill_w(_gold_text())
 	var ps := _plus_rect(Rect2(0.0, 0.0, gw, PILL_H))
 	_plus_gold.size = ps.size
@@ -736,6 +746,50 @@ func _draw_card() -> void:
 
 
 ## 큰 동그란 얼굴 + 둘레 경험치 원 게이지(12시부터 시계 방향) + 아래 `Lv.N` 노란 배지.
+var meadow_profile := false:
+	set(value):
+		if meadow_profile != value:
+			meadow_profile = value
+			_layout()
+			if is_instance_valid(_card):
+				_card.queue_redraw()
+
+## A 236° arc leaves the level tag completely outside the progress track.
+func _draw_meadow_profile(ci: Control, xp: int, vip: bool) -> void:
+	var c := Vector2(71.5,71.5)
+	var ink := MeadowUI.NAVY
+	ci.draw_circle(c,70,ink,true,-1,true)
+	ci.draw_circle(c,64,Color.WHITE,true,-1,true)
+	var start := deg_to_rad(152.0)
+	var span := deg_to_rad(236.0)
+	var full := Account.xp_to_next_at(xp) <= 0
+	var ratio := 1.0 if full else clampf(Account.progress_at(xp),0.0,1.0)
+	_profile_arc(ci,c,start,span,Color("c0cfe6"))
+	if ratio > 0:
+		_profile_arc(ci,c,start,span*ratio,Color("ffbd14") if full else Color("04af81"))
+	ci.draw_circle(c,51,ink,true,-1,true)
+	ci.draw_circle(c,47,Color.WHITE,true,-1,true)
+	Player.paint_cat(ci,c+Vector2(0,10),71.0,0.0,true,false,GameState.cat_skin(GameState.featured_cat()))
+	var badge := Rect2(12,111,119,50)
+	var box := StyleBoxFlat.new()
+	box.set_corner_radius_all(24)
+	box.bg_color = Color.WHITE
+	box.border_color = ink
+	box.set_border_width_all(6)
+	ci.draw_style_box(box,badge)
+	var level := tr("MENU_LEVEL").format({"level":Account.level_at(xp)})
+	MeadowUI.label(ci,level,badge.grow(-6),36)
+	if vip:
+		UiKit.draw_tex(ci,"art_crown.png",Rect2(47,19,49,42))
+
+
+func _profile_arc(ci: Control, c: Vector2, start: float, span: float, col: Color) -> void:
+	var end := start + span
+	ci.draw_arc(c,58, start,end,96,col,12,true)
+	for angle in [start,end]:
+		ci.draw_circle(c+Vector2.from_angle(angle)*58,6,col,true,-1,true)
+
+
 func _draw_card_compact() -> void:
 	var ci := _card
 	var xp_total := GameState.xp if _xp_shown < 0 else _xp_shown
@@ -743,6 +797,9 @@ func _draw_card_compact() -> void:
 	var r := ci.size.x / 2.0
 	var vip: bool = Bm.vip_active()
 	# VIP 금테는 얼굴 원 바깥에 따로 두르고(2026-12-20 원더 "VIP 프로필 테두리 어색해 개선"), 경험치 원은 보통과 같게
+	if meadow_profile:
+		_draw_meadow_profile(ci,xp_total,vip)
+		return
 	if vip:
 		_draw_vip_ring(ci, c, r)
 	# 잉크 테 → 흰 홈 → 채움 (만렙이면 꽉 찬 금색)
@@ -821,7 +878,28 @@ func _draw_avatar_face(ci: CanvasItem, badge: Rect2, c: Vector2) -> void:
 # --- 재화 알약 ------------------------------------------------------------------
 
 
+func _meadow_wallet() -> void:
+	for i in 2:
+		var r := Rect2(226*i,0,215,90)
+		var sb := StyleBoxFlat.new()
+		sb.set_corner_radius_all(33)
+		sb.set_border_width_all(7)
+		sb.border_color = MeadowUI.NAVY
+		sb.bg_color = Color.WHITE if i == 0 else Color("ffdf23")
+		sb.shadow_color = MeadowUI.NAVY
+		sb.shadow_size = 1
+		sb.shadow_offset.y = 6
+		_wallet.draw_style_box(sb,r)
+		var icon := Rect2(r.position.x+20,16,58,58)
+		if i == 0:
+			_gold_rect = icon
+		UiKit.draw_tex(_wallet,"coin.png" if i==0 else "can.png",icon)
+		MeadowUI.label(_wallet,_gold_text() if i==0 else UiKit.commas(GameState.cans),Rect2(r.position.x+80,2,116,84),49)
+
 func _draw_wallet() -> void:
+	if meadow_profile:
+		_meadow_wallet()
+		return
 	var ci := _wallet
 	if _stacked:
 		_draw_wallet_stacked()

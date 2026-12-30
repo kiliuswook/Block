@@ -150,7 +150,8 @@ Godot 4.6 (2D) 게임 프로젝트. 구덩이에 빠진 큐브 고양이가 테�
 - 라이브 URL: PC https://kiliuswook.github.io/Block/ (`gh-pages` 루트) / 모바일 세로판 https://kiliuswook.github.io/Block/m/ (`gh-pages`의 `m/`)
 - 절차 (순서대로 — ⓜ = 모바일 전용 단계, 함께 수행한다):
   1. **익스포트**: `& "<godot>" --headless --path E:\WonderWheel\Games\CatTris\dev --export-release "Web" build/web/index.html` / ⓜ `--export-release "WebMobile" build/web_m/index.html`
-  2. **캐시 버스터**: `index.html`에서 `index.js` src와 GODOT_CONFIG의 `mainPack`에 버전 쿼리(`?v=<타임스탬프>`)를 붙일 것 — Pages가 10분 캐시(`max-age=600`)라 이걸 안 하면 배포 직후 브라우저에 이전 빌드가 보임 (ⓜ 모바일 `index.html`도 동일)
+  2. ⓜ WebMobile은 새 익스포트 직후 프로젝트 루트에서 `python tools/mobile_web/stage.py build/web_m` 실행 필수. 시작 연출·전체화면·다운로드 재시도와 버전 쿼리가 적용된다. `boot-v1/`까지 함께 복사한다. 아래 수동 캐시 처리는 PC에만 사용.
+     **캐시 버스터**: `index.html`에서 `index.js` src와 GODOT_CONFIG의 `mainPack`에 버전 쿼리(`?v=<타임스탬프>`)를 붙일 것 — Pages가 10분 캐시(`max-age=600`)라 이걸 안 하면 배포 직후 브라우저에 이전 빌드가 보임 (ⓜ 모바일 `index.html`도 동일)
   3. **gh-pages 복사**: git worktree로 `gh-pages` 체크아웃 → `build/web/*` → 루트에 복사. ⓜ `build/web_m/*` → `m/` (기존 `m/`을 비우고 복사)
   4. **커밋·푸시** 후 worktree 정리, PC URL 안내 (ⓜ 두 URL 모두)
 - PC판 `index.html`에는 터치 기기 → `m/` 리다이렉트가 들어감 (Web 프리셋의 `html/head_include` — 익스포트 시 자동 포함)

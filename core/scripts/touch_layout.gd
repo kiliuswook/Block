@@ -104,4 +104,6 @@ static func sanitize(raw: Variant) -> Dictionary:
 		if str(k) in NODES and v is Array and (v as Array).size() >= 3:
 			out[str(k)] = [clampf(float(v[0]), 0.0, 1.0), clampf(float(v[1]), 0.0, DECK_H),
 					clampf(float(v[2]), SCALE_MIN, SCALE_MAX)]
+	if raw.get("portrait_v2",false) == true and out.size() == 3:
+		out["portrait_v2"] = true
 	return out

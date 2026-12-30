@@ -113,7 +113,7 @@ func _ready() -> void:
 	_lobby.pressed.connect(func() -> void:
 		Sfx.play("click")
 		_auto = 0.0
-		lobby_pressed.emit())
+		_exit_result(false))
 	add_child(_lobby)
 	_again = Button.new()
 	_again.text = tr("BATTLE_AGAIN")
@@ -121,8 +121,15 @@ func _ready() -> void:
 	_again.pressed.connect(func() -> void:
 		Sfx.play("click")
 		_auto = 0.0
-		again_pressed.emit())
+		_exit_result(not _unlock))
 	add_child(_again)
+	_hold = Button.new()
+	_hold.name = "PauseReturn"
+	_hold.hide()
+	_hold.pressed.connect(func() -> void:
+		Sfx.play("click")
+		_paused_auto = not _paused_auto)
+	add_child(_hold)
 
 
 ## opts (협동): {"coop": true, "floors": 팀 기록 층, "record": 신기록인가, "again": [다시] 버튼 번역 키}.
@@ -135,6 +142,15 @@ func open(standings: Array, rank: int, trophy_before: int, trophy_delta: int,
 	before = trophy_before
 	delta = trophy_delta
 	coop = bool(opts.get("coop", false))
+	_early = opts.get("early",false)
+	_mid = str(opts.get("match",""))
+	_room = _mid!="" and Settlement.available()
+	_receipt = {}
+	_paused_auto = false
+	_leaving = false
+	_unlock = coop and cards.get("grade_up",false)
+	_skins.clear()
+	_sync_result()
 	team_floors = int(opts.get("floors", 0))
 	new_record = bool(opts.get("record", false))
 	solo = bool(opts.get("solo", false))
@@ -144,6 +160,8 @@ func open(standings: Array, rank: int, trophy_before: int, trophy_delta: int,
 	_again_word = tr(str(opts.get("again", "BATTLE_AGAIN")))
 	_again.text = _again_word
 	_auto = float(opts.get("auto_again", 0.0))
+	if _unlock: _auto = 0
+	_hold.hide()
 	_t = 0.0
 	_fired.clear()
 	_btn_t = -1.0
@@ -192,6 +210,10 @@ func _scale() -> float:
 
 
 func _layout() -> void:
+	if _portrait():
+		_place_finish()
+		return
+	_hold.hide()
 	var c := card()
 	var s := _scale()
 	var bw := (CARD_W - 120.0) / 2.0 * s
@@ -215,15 +237,17 @@ func _layout() -> void:
 
 func _process(delta_t: float) -> void:
 	if visible:
+		_sync_result()
 		_t += delta_t * speed * PACE
 		_cues()
-		if _auto > 0.0 and _t >= FX_BTNS and speed > 0.0:
+		if _auto > 0.0 and not _paused_auto and _t >= FX_BTNS and speed > 0.0:
 			_auto -= delta_t
-			_again.text = "%s (%d)" % [_again_word, maxi(int(ceil(_auto)), 0)]
-			_fit_btn(_again)
+			if not _portrait():
+				_again.text = "%s (%d)" % [_again_word, maxi(int(ceil(_auto)), 0)]
+				_fit_btn(_again)
 			if _auto <= 0.0:
 				_auto = 0.0
-				again_pressed.emit()
+				_exit_result(true)
 		queue_redraw()
 
 
@@ -308,6 +332,9 @@ func _draw() -> void:
 		return
 	if size != Vector2.ZERO:
 		_layout()
+	if _portrait():
+		_draw_finish()
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), UiKit.DIM)
 	var c := card()
 	var s := _scale()
@@ -778,3 +805,188 @@ func _fit_btn(b: Button) -> void:
 		return
 	var n := UiKit.fit_size(UiKit.font_bold(), b.text, b.size.x - 40.0, 40, 20)
 	b.add_theme_font_size_override("font_size", UiKit.fs(n))
+
+func _exit_result(again: bool) -> void:
+	if _leaving: return
+	_leaving = true
+	_auto = 0
+	if again: call_deferred("emit_signal","again_pressed")
+	else: call_deferred("emit_signal","lobby_pressed")
+
+func _sync_result() -> void:
+	if _room and _receipt.is_empty() and Settlement.last_match==_mid:
+		_receipt = Settlement.receipt
+		delta = int(_receipt.get("delta",int(_receipt.get("trophy",before))-before))
+		before = int(_receipt.get("trophy",before+delta))-delta
+
+const Finish := preload("res://mobile/ui/meadow_finish.gd")
+const Settlement := preload("res://mobile/coop/coop_server.gd")
+var _hold: Button
+var _paused_auto := false
+var _early := false
+var _room := false
+var _unlock := false
+var _mid := ""
+var _receipt := {}
+var _leaving := false
+
+func _portrait() -> bool:
+	return coop and size.y>size.x and size.x>0
+
+func _has_bonus() -> bool:
+	return int(cards.get("want",0))>0 or int(cards.get("n",0))>0
+
+func _bounds() -> Rect2:
+	var h := 670 if _has_bonus() else 624
+	var u := minf(size.x/390.0,size.y/(h+36.0))
+	var wh := Vector2(354,h)*u
+	return Rect2((size-wh)/2,wh)
+
+func _place_finish() -> void:
+	var r := _bounds()
+	var u := r.size.x/354
+	var y := r.end.y-78*u
+	var korean := Finish.ko()
+	_lobby.text = "로비로" if korean else tr("BATTLE_TO_LOBBY")
+	_again.text = ("해금 확인" if cards.get("fresh",false) else "성장 확인") if _unlock and korean else _again_word
+	if _unlock and not korean: _again.text = tr("UI_CONFIRM")
+	for b: Button in [_lobby,_again]:
+		Finish.key(b,b==_again,u)
+		b.size = Vector2(154,55)*u
+		b.position = Vector2(r.position.x+(18 if b==_lobby else 182)*u,y)
+		b.pivot_offset = b.size/2
+		b.scale = Vector2.ONE*maxf(0.01,_back(_k(FX_BTNS,0.3)))
+		b.visible = _t>=FX_BTNS
+		if not korean:
+			b.add_theme_font_size_override("font_size",UiKit.fit_size(Finish.font(),b.text,b.size.x-14*u,roundi(19*u),roundi(10*u)))
+	_hold.visible = _auto>0 and _t>=FX_BTNS
+	if _hold.visible:
+		Finish.key(_hold,false,u,true)
+		_hold.text = ("재개" if _paused_auto else "멈춤") if korean else ("Resume" if _paused_auto else "Pause")
+		_hold.size = Vector2(64,38)*u
+		_hold.position = Vector2(r.position.x+226*u,r.end.y-122*u)
+
+func _draw_finish() -> void:
+	var r := _bounds()
+	var u := r.size.x/354
+	var h := 670 if _has_bonus() else 624
+	var k := 0.9+0.1*_back(_k(0,FX_CARD))
+	draw_rect(Rect2(Vector2.ZERO,size),Color("06133ab8"))
+	var p := Finish.new(self,r.get_center()-r.size*k/2,u*k)
+	p.panel(354,h)
+	p.banner(112)
+	var ko := Finish.ko()
+	var land := _k(FX_RANK,0.4)
+	var hop := sin(PI*land)*14
+	draw_texture_rect(Finish.Island,Rect2(31,84,90,45),false)
+	p.cat(Vector2(76,69-hop),56,GameState.cat_skin(GameState.selected_cat))
+	if my_rank==1:
+		p.icon("art_crown.png",76,34-hop,32)
+	p.icon("art_sparkle.png",305,44,22)
+	p.icon("art_sparkle.png",133,68,14)
+	if land>0:
+		var word := "%d위"%my_rank if ko else tr("BATTLE_RANK").format({"n":my_rank})
+		p.text(word,143,54,154,maxi(1,roundi(48*_back(land))),Finish.Sun,0,4)
+	var stat := "판 최고 %d층"%team_floors if ko else tr("COOP_STAT_TEAM")+" "+tr("HUD_FLOOR").format({"n":team_floors})
+	var badge := _early or new_record
+	p.box(139 if badge else 161,91,158 if badge else 114,29,11,Color.WHITE)
+	p.text(stat,145 if badge else 164,105,90 if badge else 108,16)
+	if badge:
+		p.box(239,95,53,21,9,Finish.Ice if _early else Finish.Sun)
+		p.text(("진행 중" if _early else "신기록") if ko else ("Live" if _early else "Best"),240,105,51,13)
+	p.text("이번 판 보상" if ko else "Rewards",18,149,160,19,Finish.Ink,-1)
+	p.text(("내 최고 %d층" if ko else "Personal best: %d")%int(pay.get("floors",0)),180,149,156,14,Finish.Muted,1)
+	_loot(p)
+	var dy := 46 if _has_bonus() else 0
+	if dy>0:
+		p.box(18,260,318,39,11,Color("fff6c9"))
+		var id := str(cards.get("cat",""))
+		if id!="":
+			p.cat(Vector2(47,281),23,GameState.cat_skin(id))
+			var card_name := tr(str(GameState.get_cat(id).name))
+			if ko and not card_name.ends_with("냥이"): card_name += " 냥이"
+			p.text(card_name+(" 카드" if ko else " card"),70,279,128,16,Finish.Ink,-1)
+		var n := int(cards.get("n",0))
+		p.text("+%d"%n if _t>=FX_CARDS else "···",196,279,36,17)
+		var note := "이번 주 %d장"%int(cards.get("week_cards",0)) if ko else "Weekly"
+		if cards.get("fresh",false): note = "새 냥이 해금" if ko else "Unlocked"
+		elif _unlock: note = "단계 상승" if ko else "Upgrade"
+		elif cards.get("maxed",false): note = "최고 단계" if ko else "Max"
+		elif cards.get("capped",false): note = "주간 한도" if ko else "Weekly cap"
+		p.box(236,267,90,25,10,Finish.Sun)
+		p.text(note,239,279,84,14)
+	p.text(("현재 순위" if _early else "최종 순위") if ko else "Standings",18,272+dy,118,19,Finish.Ink,-1)
+	p.text(("생존자 순위는 잠정 기록" if _early else "개인 최고 층") if ko else ("Survivors provisional" if _early else "Best floor"),139,272+dy,197,14,Finish.Muted,1)
+	var base := p.xf
+	for i in rows.size():
+		var f := _k(FX_ROWS+(rows.size()-1-i)*FX_ROW_STEP,0.26)
+		if f<=0: continue
+		var sc := 0.78+0.22*_back(f)
+		p.xf = base.translated_local(Vector2(177,313.5+dy+i*50)).scaled_local(Vector2.ONE*sc)
+		p.reset()
+		_standing(p,rows[i])
+	p.xf = base
+	p.reset()
+	if _t<FX_BTNS:
+		p.text("화면을 누르면 한 번에 표시" if ko else "Tap to skip",18,h-55,318,16,Finish.Muted)
+	elif _unlock:
+		p.text("보상 확인 후 다음 경기를 선택해요" if ko else "Check rewards before playing again",18,h-103,318,15,Finish.Muted)
+	elif _auto>0:
+		var msg := ("자동 이동 멈춤" if ko else "Paused") if _paused_auto else ("대기룸으로 자동 이동" if ko else "Back to room")
+		p.text(str(ceili(_auto))+("초" if ko else "s"),40,h-103,44,16,Finish.Blue)
+		p.text(msg,85,h-103,136,15,Finish.Muted)
+	if my_rank==1 and _t<FX_END: _draw_confetti()
+	p.finish()
+
+func _standing(p: Finish,f: RefCounted) -> void:
+	var ko := Finish.ko()
+	if f.is_me: p.box(-159,-19,318,45,13,Color("ffcf32"))
+	p.box(-159,-22,318,45,13,Color("fff5bc") if f.is_me else Finish.Ice,2 if f.is_me else 1,Finish.Ink if f.is_me else Color("cce3fa"))
+	if f.rank<=3 and f.rank>=1 and not _early:
+		p.icon("medal%d.png"%f.rank,-137,0,29)
+	else:
+		p.text(str(f.rank)+("위" if ko else ""),-154,0,34,16)
+	p.cat(Vector2(-96,2),24,_skin(f))
+	p.text(str(f.nick),-70,0,107,16,Finish.Ink,-1)
+	var g := Weapons.parse_gear(f.gear)
+	if g[0]!="":
+		var tex := Weapons.icon_tex(g[0],g[1])
+		if tex: draw_texture_rect(tex,Rect2(40,-12,24,24),false)
+	if f.is_ai or f.is_me:
+		p.box(68,-10,28,21,10,Finish.Sun if f.is_me else Color("7852de"))
+		p.text(tr("BATTLE_ME") if f.is_me else "AI",69,0,26,13,Finish.Ink if f.is_me else Color.WHITE)
+	p.text(tr("HUD_FLOOR").format({"n":f.floors}),98,0,51,17,Finish.Ink,1)
+
+func _loot(p: Finish) -> void:
+	var ko := Finish.ko()
+	var wait := _room and _receipt.is_empty()
+	var vip := bool(pay.get("vip",false))
+	var total := maxi(before+delta,0)
+	var gold := int(pay.get("gold",0))+int(pay.get("level_gold",0))
+	var xp := int(pay.get("xp",0))
+	var sub := ("순위 + 층 보상" if int(pay.get("floor_gold",0))>0 else "순위 보상") if ko else "Reward"
+	if int(pay.get("level_gold",0))>0: sub = "레벨 보상 포함" if ko else "Incl. level up"
+	var rating := tr(Rules.tier_key(total))+" "+UiKit.commas(total)
+	if wait: rating = "서버 확인 중" if ko else "Syncing"
+	var captions := [rating,sub,"Lv. "+str(Account.level_at(int(pay.get("xp_from",GameState.xp-xp))+xp))]
+	for j in 3:
+		var x := 69+j*108
+		p.box(x-51,171,102,85,14,Color("dceaff"))
+		p.box(x-51,168,102,85,14,Finish.Ice,1,Color("a8c9ec"))
+		var phase := _k(FX_TROPHY+0.25 if j==0 else FX_PAY+0.1,FX_COUNT if j==0 else FX_PAY_COUNT)
+		var n := roundi(int([delta,gold,xp][j])*_smooth(phase))
+		var word := str(n) if n<0 else "+%d"%n
+		if j==0 and wait: word = "···"
+		elif j==0 and delta==0 and phase>=1: word = "±0"
+		var sz := 21+sin(PI*phase)*6
+		if j==2:
+			draw_circle(Vector2(x-22,187),sz/2,Finish.Blue)
+			p.text("XP",x-33,187,22,12,Color.WHITE)
+		else:
+			p.icon(Rules.tier_image(Rules.tier_index(total)) if j==0 else "coin.png",x-22,187,sz)
+		var title: String = ["평점","골드","경험치"][j] if ko else ["Rating","Gold","XP"][j]
+		if vip and j>0: title += " ×2"
+		p.text(title,x-8,187,55,15,Finish.Ink,-1)
+		p.text(word,x-48,213,96,24,Color("d43a50") if n<0 else Finish.Blue)
+		p.text(captions[j],x-48,238,96,13,Finish.Muted)
+

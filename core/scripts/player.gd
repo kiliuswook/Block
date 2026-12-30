@@ -91,6 +91,7 @@ var wall_jumps_left := 1
 var air_jumps_left := AIR_JUMPS  # 공중 동작 판: 남은 이단 점프
 var last_wall_side := 0  # 공중 동작 판: 마지막으로 차고 나온 벽 (-1/1, 0 = 착지 뒤 아직 없음)
 var cling_side := 0  # 지금 붙어 있는 벽 (-1/1, 0 = 안 붙음) — 그림·리플레이용
+var _wall_step := 0.0
 var cling_t := 0.0
 var wall_grace := 0.0
 var wall_grace_side := 0
@@ -120,6 +121,7 @@ var hold_flap := 0.0  # 간편 규칙: 점프를 누르고 있는 동안 다음 
 const HOLD_FLAP_TIME := 0.22
 var last_tap := {-1: -1e9, 1: -1e9}
 var skin_override := ""
+var _alert_age := 0.0
 var scare := 0.0  # 머리 위 블록이 얼마나 가까운가 (0~1) — 움츠림·놀란 표정을 몬다
 var jolt := 0.0  # 근처에 블록이 박힌 충격 (0~1) — 몸이 한 번 튄다
 # Per-cat stat multipliers, refreshed from GameState on respawn.
@@ -163,7 +165,12 @@ var _m_vx := 0.0
 var _m_dash := 0.0
 
 
+var gear_pose := preload("res://core/scripts/gear_pose.gd").new()
+
+
 func _process(delta: float) -> void:
+	if board != null and not board.is_paused:
+		gear_pose.step(delta)
 	if delta <= 0.0:
 		return
 	_ghost_step()
@@ -842,6 +849,65 @@ func _move_axis(motion: Vector2) -> bool:
 	return false
 
 
+# Optional presentation width; SIZE remains the physics size.
+var visual_width := 0.0
+const SqueezeMotion := preload("res://core/scripts/cat_squeeze.gd")
+var _squeeze: SqueezeMotion
+var _gear_drop := 0.0
+
+# Portrait contact B. World units, relative to a 64-unit tile. The colored
+# surface starts about four units below its collision edge.
+const CONTACT_INSET := 4.0
+static var _paw_shadow: GradientTexture2D
+
+
+static func _contact_texture() -> GradientTexture2D:
+	if _paw_shadow == null:
+		var gradient := Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+		gradient.colors = PackedColorArray([Color.WHITE, Color(1,1,1,0.78), Color(1,1,1,0)])
+		_paw_shadow = GradientTexture2D.new()
+		_paw_shadow.width = 64
+		_paw_shadow.height = 24
+		_paw_shadow.gradient = gradient
+		_paw_shadow.fill = GradientTexture2D.FILL_RADIAL
+		_paw_shadow.fill_from = Vector2(0.5, 0.5)
+		_paw_shadow.fill_to = Vector2(1.0, 0.5)
+	return _paw_shadow
+
+
+func _draw_contact(half: float, sky_pose: bool) -> float:
+	if visual_width <= 0.0 or not alive or cling_side != 0 or floating or puff > 0.0 or board.fever_on():
+		return 0.0
+	var feet_y := position.y + half
+	var gap := snappedf(feet_y, EscapeBoard.CELL) - feet_y
+	# Only project onto a nearby support. Never move the collider or snap in air.
+	if not on_floor and (gap < 0.0 or gap >= 20.0):
+		return 0.0
+	if on_floor and absf(gap) > 2.0:
+		gap = 0.0
+	var fade := 1.0 - smoothstep(0.0, 20.0, gap)
+	var landing := clampf(squash_timer / SQUASH_TIME, 0.0, 1.0)
+	var stride := sin(_m_hop) * clampf(absf(velocity.x) / RUN_SPEED, 0.0, 1.0)
+	if sky_pose:
+		stride = -sin(_sky.step) * absf(_sky.lean)
+	for side in [-1.0, 1.0]:
+		var x := float(side) * visual_width * 0.35
+		var probe := position + Vector2(x, half + gap + 1.0)
+		if probe.x < 0.0 or probe.x >= board.COLS * board.CELL:
+			continue
+		if not board.rect_blocked_for_player(Rect2(probe, Vector2.ONE)):
+			continue
+		var lift := maxf(0.0, -float(side) * stride)
+		var opacity := fade * (0.32 + 0.14 * landing) * (1.0 - 0.85 * lift)
+		var center := Vector2(x, half + gap + CONTACT_INSET + 1.0)
+		draw_texture_rect(_contact_texture(), Rect2(center - Vector2(14, 3), Vector2(28, 6)), false, Color(0.067, 0.031, 0.192, opacity))
+	return CONTACT_INSET + gap if on_floor else 0.0
+
+func play_appearance() -> Dictionary:
+	return GameState.cat_skin(skin_override if skin_override != "" else GameState.selected_cat)
+
+
 func _draw() -> void:
 	if not alive and board._portrait():
 		return  # 쓰러진 몸은 숨고 유령(death_ghost.gd)만 보인다
@@ -852,10 +918,10 @@ func _draw() -> void:
 		look = -cling_side * 4.0  # 붙어 있을 땐 차고 나갈 쪽을 본다
 	if dj_ring > 0.0:
 		_draw_dj_ring()
-	var skin_id := skin_override
-	if skin_id == "":
-		skin_id = GameState.selected_cat
-	var skin: Dictionary = GameState.cat_skin(skin_id)
+	var skin := play_appearance()
+	var sprite_id := str(skin.get("sprite", "")).trim_prefix("char").to_int()
+	var sky_pose: bool = alive and sprite_id >= 1 and sprite_id <= 6 and not board.puppet and not board.fever_on() and cling_side == 0 and puff <= 0 and not skin.get("gray", false)
+	var contact := _draw_contact(half, sky_pose and (_squeeze == null or _squeeze.weight == 0))
 	var trail: Color = skin.get("body", BODY_COLOR)
 	# 피버 상승 잔상: 지나온 자리에 몸이 길게 늘어져 남는다 — 속도를 몸으로 말한다.
 	if board.fever_on():
@@ -871,6 +937,71 @@ func _draw() -> void:
 			var ghost := body
 			ghost.position.x -= dash_dir * i * 16.0
 			draw_rect(ghost, Color(trail, 0.2 - i * 0.05))
+	if _rim_picture != null and _rim_picture.visible:
+		_rim_pose = _paint_actor.bind(_rim_art, half, look, skin, sprite_id, sky_pose, contact)
+		_rim_art.queue_redraw()
+		_rim_front.queue_redraw()
+	else:
+		_paint_actor(self, half, look, skin, sprite_id, sky_pose, contact)
+		_paint_alerts(self, half)
+
+
+# Compose just the local cat, outfit and weapon before drawing the outside edge.
+# The contact shadow stays on this node. Alerts stay in front of the sprite.
+var _rim_picture: Sprite2D
+var _rim_art: Node2D
+var _rim_front: Node2D
+var _rim_pose: Callable
+
+
+func _set_local_rim(enabled: bool) -> void:
+	if _rim_picture != null:
+		_rim_picture.visible = enabled
+		_rim_front.visible = enabled
+		return
+	if not enabled:
+		return
+	var vp := SubViewport.new()
+	vp.size = Vector2i(480, 384)
+	vp.disable_3d = true
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	add_child(vp)
+	_rim_art = Node2D.new()
+	_rim_art.position = Vector2(240, 224)
+	_rim_art.scale = Vector2.ONE * 2.0
+	vp.add_child(_rim_art)
+	_rim_art.draw.connect(_draw_rim_art)
+	_rim_picture = Sprite2D.new()
+	_rim_picture.texture = vp.get_texture()
+	_rim_picture.position.y = -16
+	_rim_picture.scale = Vector2.ONE * 0.5
+	_rim_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://core/scripts/play_rim.gdshader")
+	# Title ratio 1.7 / 60 at twice the board resolution.
+	mat.set_shader_parameter("radius", 2.0 * EscapeBoard.CELL * SqueezeMotion.WIDTH_CELLS * 1.7 / 60.0)
+	_rim_picture.material = mat
+	add_child(_rim_picture)
+	_rim_front = Node2D.new()
+	add_child(_rim_front)
+	_rim_front.draw.connect(_paint_alerts.bind(_rim_front, SIZE / 2.0))
+	queue_redraw()
+
+
+func _draw_rim_art() -> void:
+	if _rim_pose.is_valid() and alive:
+		_rim_pose.call()
+
+
+func _paint_alerts(ci: CanvasItem, half: float) -> void:
+	if alive and gauge_show > 0.0 and not board.fever_on():
+		_draw_float_gauge(ci, half)
+	if alive and scare > 0.2:
+		_draw_scare(ci, half)
+
+
+func _paint_actor(ci: CanvasItem, half: float, look: float, skin: Dictionary, sprite_id: int, sky_pose: bool, contact: float) -> void:
 	# 몸짓 (용수철 눌림·늘어남, 달리기 통통·기울기, 숨쉬기) — _motion_step() 이 몬다.
 	var pose := _motion_pose()
 	var scale_xy: Vector2 = pose[0]
@@ -882,6 +1013,16 @@ func _draw() -> void:
 	if cling_side != 0 and alive:
 		scale_xy = Vector2(0.86, 1.08)
 		cling_shift = cling_side * half * 0.14
+		if board.slide_style > 0 and cling_t > 0 and not on_floor and puff <= 0 and not board.fever_on():
+			var press := sin(PI * minf(1.0, cling_t / 0.17))
+			var release := sin(PI * clampf((cling_t - 0.17) / 0.20, 0, 1))
+			var slide := maxf(0.0, cling_t - CLING_HOLD)
+			var weight := smoothstep(0, 0.12, slide)
+			var beat := sin(TAU * slide / 0.46)
+			var power := [0.0,0.4,1.0,1.55][board.slide_style] as float
+			var stretch := 0.09 * press - 0.035 * release + weight * power * (0.025 + 0.045 * beat)
+			scale_xy += Vector2(-stretch, stretch * 0.7)
+			cling_shift = cling_side * half * (1.0 - scale_xy.x)
 	var inflate := _puff_ease(puff)
 	if puff > 0.0:
 		var pulse := flap_timer / FLAP_TIME
@@ -900,28 +1041,44 @@ func _draw() -> void:
 	var pivot := Vector2(0.0, half)
 	var xf := Transform2D(lean, scale_xy, 0.0, Vector2.ZERO)
 	xf.origin = pivot - xf.basis_xform(pivot) + jitter + Vector2(cling_shift, -lift)
-	draw_set_transform_matrix(xf)
+	ci.draw_set_transform_matrix(xf)
 	var mouth_open := (not on_floor and not floating and velocity.y < -100.0) or scare > 0.45
 	if puff > 0.0:
-		_draw_balloon_back(half, inflate, skin)
-	var sprite_id := str(skin.get("sprite", "")).trim_prefix("char").to_int()
-	if alive and sprite_id >= 1 and sprite_id <= 6 and not board.puppet and not board.fever_on() and cling_side == 0 and puff <= 0 and not skin.get("gray", false):
+		_draw_balloon_back(ci, half, inflate, skin)
+	_gear_drop = 0.0
+	var fitted := false
+	var sky_parts: Array = []
+	if sky_pose and _squeeze != null and _squeeze.weight == 0 and _squeeze.rebound == 0 and _squeeze.reviewed_skin(skin):
+		sky_parts = _squeeze.sky_layers(skin.sprite, int(skin.get("tier",0)))
+	var normal_pose: bool = not board.fever_on() and puff <= 0 and cling_side == 0
+	if sky_parts.is_empty() and _squeeze != null and visual_width > 0 and alive and not skin.get("gray", false) and (normal_pose or _squeeze.reviewed_skin(skin)):
+		# Keep the same reviewed art during wall, balloon and fever transforms.
+		if not normal_pose:
+			_squeeze.reset()
+		var stride := sin(_m_hop) * clampf(absf(velocity.x) / RUN_SPEED, 0, 1)
+		if cling_side != 0 and board.slide_style >= 2:
+			stride = _wall_step
+		fitted = _squeeze.paint(ci, skin, visual_width, pivot + Vector2(0, contact), xf, stride, facing)
+		if fitted:
+			_gear_drop = _squeeze.compression()
+	# SkyCat and CatSprite use y=280, while the compressed pose uses y=285.
+	if not fitted and sky_parts.is_empty() and contact > 0.0:
+		contact -= 5.0 * visual_width / 194.0
+		xf.origin.y += contact
+		ci.draw_set_transform_matrix(xf)
+	if not fitted and sky_pose:
 		var stress := Vector2(1.0 + 0.14 * scare, 1.0 - 0.16 * scare)
-		var anchor := Transform2D(0, stress, 0, pivot + jitter)
-		_sky.paint(self, anchor, SIZE, sprite_id, int(skin.get("tier", 0)), skin.get("tints", {}))
-		draw_set_transform_matrix(xf)
-	else:
-		paint_cat(self, Vector2.ZERO, SIZE, look, alive, mouth_open, skin)
+		var anchor := Transform2D(0, stress, 0, pivot + jitter + Vector2(0, contact))
+		_sky.paint(ci, anchor, visual_width if visual_width > 0.0 else SIZE, sprite_id, int(skin.get("tier", 0)), skin.get("tints", {}), sky_parts)
+		ci.draw_set_transform_matrix(xf)
+	elif not fitted:
+		var width := visual_width if visual_width > 0.0 else SIZE
+		paint_cat(ci, Vector2(0.0, (SIZE - width) * 0.5), width, look, alive, mouth_open, skin)
 	if puff > 0.0:
-		_draw_balloon_shine(half, inflate)
+		_draw_balloon_shine(ci, half, inflate)
 	if alive:
-		_draw_held_weapon(half)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if alive and gauge_show > 0.0 and not board.fever_on():
-		_draw_float_gauge(half)
-	if alive and scare > 0.2:
-		_draw_scare(half)
-
+		_draw_held_weapon(half + contact, ci)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## 이단 점프 발밑 고리: 차고 오른 자리에 납작한 고리가 퍼지며 사라진다 (크림 + 잉크 테).
@@ -943,29 +1100,29 @@ func _puff_ease(t: float) -> float:
 
 
 ## 풍선 몸: 네모난 몸 뒤로 둥근 배가 사방으로 불룩 나온다 (몸 색 + 잉크 외곽선).
-func _draw_balloon_back(half: float, inflate: float, skin: Dictionary) -> void:
+func _draw_balloon_back(ci: CanvasItem, half: float, inflate: float, skin: Dictionary) -> void:
 	var a := clampf(inflate, 0.0, 1.0)
 	var r := half * (0.8 + 0.46 * a)
-	draw_circle(Vector2.ZERO, r + 3.0, Color(skin.get("ink", INK_COLOR), a))
-	draw_circle(Vector2.ZERO, r, Color(skin.get("body", BODY_COLOR), a))
+	ci.draw_circle(Vector2.ZERO, r + 3.0, Color(skin.get("ink", INK_COLOR), a))
+	ci.draw_circle(Vector2.ZERO, r, Color(skin.get("body", BODY_COLOR), a))
 
 
 ## 풍선 광택: 빛은 늘 위에서 — 왼쪽 위에 흰 호 하나와 점 하나.
-func _draw_balloon_shine(half: float, inflate: float) -> void:
+func _draw_balloon_shine(ci: CanvasItem, half: float, inflate: float) -> void:
 	var a := clampf(inflate, 0.0, 1.0) * 0.8
-	draw_arc(Vector2.ZERO, half * 1.1, PI * 1.12, PI * 1.36, 10, Color(1, 1, 1, a), 4.0)
-	draw_circle(Vector2.from_angle(PI * 1.44) * half * 1.1, 2.6, Color(1, 1, 1, a))
+	ci.draw_arc(Vector2.ZERO, half * 1.1, PI * 1.12, PI * 1.36, 10, Color(1, 1, 1, a), 4.0)
+	ci.draw_circle(Vector2.from_angle(PI * 1.44) * half * 1.1, 2.6, Color(1, 1, 1, a))
 
 
 ## 풍선 게이지: 머리 위 작은 막대. 다 차 있으면 숨고, 쓰기 시작하면 뜬다.
 ## 떠 있는 동안은 하늘색(날갯짓 두 번이 안 남으면 빨강), 충전 중에는 회색,
 ## 못 쓰는데 눌러서 거절당하면 번쩍인다.
-func _draw_float_gauge(half: float) -> void:
+func _draw_float_gauge(ci: CanvasItem, half: float) -> void:
 	var a := clampf(gauge_show / 0.3, 0.0, 1.0)
 	var head_y := half - SIZE * lerpf(1.0, float_puff_scale, clampf(puff, 0.0, 1.0))
 	var bar := Rect2(Vector2(-GAUGE_SIZE.x / 2.0, head_y - 24.0 - GAUGE_SIZE.y), GAUGE_SIZE)
-	draw_rect(bar.grow(3.0), Color(0.17, 0.11, 0.09, a))
-	draw_rect(bar, Color(1.0, 1.0, 1.0, 0.92 * a))
+	ci.draw_rect(bar.grow(3.0), Color(0.17, 0.11, 0.09, a))
+	ci.draw_rect(bar, Color(1.0, 1.0, 1.0, 0.92 * a))
 	var col := Color("3ec1f3")
 	if not floating:
 		col = Color("a9b4c2")  # 충전 중 — 가득 찰 때까지는 못 쓴다
@@ -973,30 +1130,89 @@ func _draw_float_gauge(half: float) -> void:
 		col = Color("ff5a4d")
 	if gauge_flash > 0.0:
 		col = col.lerp(Color.WHITE, gauge_flash / GAUGE_FLASH)
-		draw_rect(bar.grow(3.0), Color(1.0, 0.35, 0.3, a * gauge_flash / GAUGE_FLASH), false, 3.0)
+		ci.draw_rect(bar.grow(3.0), Color(1.0, 0.35, 0.3, a * gauge_flash / GAUGE_FLASH), false, 3.0)
 	var fill := bar
 	fill.size.x = bar.size.x * clampf(float_gauge, 0.0, 1.0)
-	draw_rect(fill, Color(col, a))
+	ci.draw_rect(fill, Color(col, a))
+
+
+# One cached vector droplet shared by the portrait actors.
+func _draw_bead(ci: CanvasItem, drop: Vector2, size: Vector2, opacity: float) -> void:
+	ci.draw_texture_rect(_sweat_art(),Rect2(drop-size*0.5,size),false,Color(1,1,1,opacity))
+
+
+static var _sweat_texture: ImageTexture
+
+static func _sweat_art() -> Texture2D:
+	if _sweat_texture == null:
+		var image := Image.new()
+		var svg := """<svg xmlns="http://www.w3.org/2000/svg" width="80" height="100" viewBox="0 0 80 100">
+<path d="M40 10 C35 10 11 45 11 60 C11 100 69 100 69 60 C69 45 45 10 40 10Z" fill="#75e2ff" stroke="white" stroke-width="17"/>
+<path d="M13 56 Q40 88 67 50 C80 100 7 102 13 56Z" fill="#389cf4"/>
+<path d="M40 10 C35 10 11 45 11 60 C11 100 69 100 69 60 C69 45 45 10 40 10Z" fill="none" stroke="#161932" stroke-width="8"/>
+<path d="M26 56 Q27 49 34 40" fill="none" stroke="white" stroke-width="9" stroke-linecap="round"/>
+</svg>"""
+		image.load_svg_from_string(svg)
+		_sweat_texture = ImageTexture.create_from_image(image)
+	return _sweat_texture
 
 
 ## 머리 위 블록이 코앞이라는 신호: 볼 옆 땀방울과, 가까우면 머리 위 느낌표.
 ## 냥이 그림 위에 코드로 얹는다 — 스프라이트든 코드 렌더든 똑같이 붙고, 어두운
 ## 우물에서도 읽히도록 크림색 + 잉크 외곽선으로 그린다.
-func _draw_scare(half: float) -> void:
+func _draw_alert(ci: CanvasItem, at: Vector2, a: float, unit: float) -> void:
+	var t := clampf(_alert_age / 0.26, 0.0, 1.0)
+	var pop := sin(PI * minf(t * 1.8, 1.0))
+	var kick := sin(TAU * t) * (1.0 - t)
+	var size := unit * (1.0 + (0.12 * pop if board.alert_style == 1 else 0.32 * kick))
+	if board.alert_style >= 2:
+		at.y -= 7.0 * pop * unit
+	var lower := at + Vector2.UP * 13.0 * size
+	var upper := at + Vector2.UP * 23.0 * size
+	var ink := Color(0.08, 0.09, 0.21, a)
+	var gold := Color(1.0, 0.84, 0.23, a)
+	for outer in [true, false]:
+		var radius := (6.6 if outer else 4.2) * size
+		var color := ink if outer else gold
+		ci.draw_line(lower, upper, color, radius * 2.0, true)
+		for point: Vector2 in [at, lower, upper]:
+			ci.draw_circle(point, radius, color, true, -1.0, true)
+	ci.draw_circle(upper - Vector2.ONE * size, 1.6 * size, Color(1, 1, 1, a), true, -1.0, true)
+	if board.alert_style == 3 and pop > 0.01:
+		for side in [-1.0, 1.0]:
+			for slope in [-0.55, 0.25]:
+				var ray := Vector2(side, slope) * size
+				var start := lower + Vector2.UP * 4.0 * size + ray * 10.0
+				ci.draw_line(start, start + ray * 8.0 * pop, gold, 3.0 * size, true)
+
+
+func _draw_scare(ci: CanvasItem, half: float) -> void:
 	var t := clampf((scare - 0.2) / 0.8, 0.0, 1.0)
 	# 땀방울 — 놀란 쪽(바라보는 반대편) 볼 옆에서 흘러내린다.
 	var sx := -float(facing)
-	var rr := half * 0.24
-	var drop := Vector2(sx * half * 0.95, -half * 0.45 + half * 0.6 * t)
-	var tear := PackedVector2Array([
-		drop + Vector2(0.0, -rr * 1.9), drop + Vector2(rr, rr * 0.45),
-		drop + Vector2(0.0, rr * 1.2), drop + Vector2(-rr, rr * 0.45),
-	])
-	draw_polyline(tear + PackedVector2Array([tear[0]]),
-			Color(0.17, 0.16, 0.20, 0.9 * t), rr * 0.5)
-	draw_colored_polygon(tear, Color(0.62, 0.87, 1.0, 0.95 * t))
-	draw_circle(drop + Vector2(-rr * 0.32, -rr * 0.25), rr * 0.33,
-			Color(1.0, 1.0, 1.0, 0.9 * t))
+	if board.sweat_preview:
+		var press := _squeeze._pressure if _squeeze != null else 0.0
+		var amount := smoothstep(0.0,1.0,t)
+		var drop := Vector2(sx*(half*1.43+press*2.5),half*(-0.96+0.61*amount)+press*6.0)
+		if board.sweat_fit:
+			# Mirror the horizontal adjustment with the face. Keep the upper
+			# cheek clear as the head settles, including during a side escape.
+			drop = Vector2(sx*(half*1.16 + press*2.0 - board.sweat_adjust.x),
+					half*(-1.02 + 0.46*amount) + press*7.5 + board.sweat_adjust.y)
+		var size := Vector2(16,20) * (0.78+0.22*amount)
+		_draw_bead(ci,drop,size,smoothstep(0,0.6,t))
+	else:
+		var rr := half * 0.24
+		var drop := Vector2(sx * half * 0.95, -half * 0.45 + half * 0.6 * t)
+		var tear := PackedVector2Array([
+			drop + Vector2(0.0, -rr * 1.9), drop + Vector2(rr, rr * 0.45),
+			drop + Vector2(0.0, rr * 1.2), drop + Vector2(-rr, rr * 0.45),
+		])
+		ci.draw_polyline(tear + PackedVector2Array([tear[0]]),
+				Color(0.17, 0.16, 0.20, 0.9 * t), rr * 0.5)
+		ci.draw_colored_polygon(tear, Color(0.62, 0.87, 1.0, 0.95 * t))
+		ci.draw_circle(drop + Vector2(-rr * 0.32, -rr * 0.25), rr * 0.33,
+				Color(1.0, 1.0, 1.0, 0.9 * t))
 	if scare < 0.35:
 		return
 	# 더 가까워지면 머리 위에 느낌표가 튀어 오른다. 어두운 우물에서 묻히지 않게
@@ -1006,11 +1222,17 @@ func _draw_scare(half: float) -> void:
 	var w := half * 0.3
 	var bx := half * 0.55 * float(facing) - w / 2.0
 	var by := -half * (1.55 + 0.25 * e)
+	if visual_width > 0.0:
+		# Keep the existing warning above the 120% silhouette.
+		by -= visual_width * 247.0 / 194.0 - half * 1.3
+	if board.alert_style > 0:
+		_draw_alert(ci, Vector2(bx + w * 0.5, by + half * 0.8 + w * 0.5), a, half / 32.0)
+		return
 	var bar := Rect2(bx, by, w, half * 0.66)
 	var dot := Rect2(bx, by + half * 0.8, w, w)
 	for r: Rect2 in [bar, dot]:
-		draw_rect(r.grow(w * 0.4), Color(0.17, 0.16, 0.20, a))
-		draw_rect(r, Color(1.0, 0.86, 0.32, a))
+		ci.draw_rect(r.grow(w * 0.4), Color(0.17, 0.16, 0.20, a))
+		ci.draw_rect(r, Color(1.0, 0.86, 0.32, a))
 
 
 ## 큐브 고양이 렌더는 파츠 레이어 방식으로 cat_art.gd가 담당한다.
@@ -1038,12 +1260,17 @@ static func paint_cat(ci: CanvasItem, center: Vector2, s: float, look := 0.0,
 ## 무기 그림을 겹쳐 든다. 스킬을 쓴 직후 잠깐 위로 치켜든다(근접은 앞으로 휘두른다).
 const HELD_SIZE := 1.5  # 몸 크기 대비 — 2026-12-10 원더 "장착했을 때 조금 더 크게, 약간 과장돼도 좋아" (예전 0.82)
 const HELD_KICK := 0.28  # 쏜 뒤 치켜드는 시간 (초)
-func _draw_held_weapon(half: float) -> void:
+func _draw_held_weapon(half: float, ci: CanvasItem = self) -> void:
 	var id := _held_id()
 	if id == "":
 		return
-	paint_held(self, Vector2.ZERO, half, id, _held_lv(), float(facing) if facing != 0 else 1.0, _held_kick())
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var direction := float(facing) if facing != 0 else 1.0
+	if visual_width > 0.0:
+		var height := visual_width * 247.0 / 194.0
+		gear_pose.paint(ci, id, _held_lv(), direction, height, half, _gear_drop, _held_kick())
+	else:
+		paint_held(ci, Vector2.ZERO, half, id, _held_lv(), direction, _held_kick())
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## 든 무기 그림 · 단계 · 쏜 뒤 치켜드는 정도 — 내 냥이는 판의 무기. 다른 유저 냥이는 coop_cat.gd 가 바꾼다

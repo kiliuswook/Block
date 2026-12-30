@@ -5,12 +5,24 @@ const Sprite := preload("res://core/scripts/cat_sprite.gd")
 const Eyes := preload("res://core/scripts/sky_eyes.gd")
 const CFG := D.MOTION
 const PIVOT := Vector2(125, 280)
+const ImpactEyes := preload("res://core/scripts/impact_eyes.gd")
+var look_lift := 0.0
+var tail_lag := 0.0
+var brace := Vector2.ZERO
+# Optional left/right paw offsets in art coordinates and radians.
+var paw_pose: Array[Vector3] = []
+var elastic_height := 0.0
+var landing_blend := 0.0
+var relief_blink := 0.0
+var wince := 0.0
 var eyes := Eyes.new(CFG)
 var face: Dictionary = {}
 var time := 0.0
 var land := 99.0
 var power := 0.0
 var step := 0.0
+var ear_stretch := 0.0
+var ear_flick := Vector2.ZERO
 var turn := 99.0
 var impact := 99.0
 var direction := 1
@@ -134,54 +146,68 @@ static func around(p: Vector2, shift: Vector2, angle: float, scale := Vector2.ON
 	tr.origin = p+shift-tr.basis_xform(p)
 	return tr
 
-func paint(ci: CanvasItem, root: Transform2D, size: float, idx: int, tier: int, tints: Dictionary) -> void:
+func paint(ci: CanvasItem, root: Transform2D, size: float, idx: int, tier: int, tints: Dictionary, reviewed: Array = []) -> void:
 	var q := float(CFG.a[action][0])/100
 	var walk := absf(lean) if grounded and dash<=0 else 0.0
 	var up := clampf(-speed_y/820,0,1)
 	var fall := clampf(speed_y/950,0,1)
 	var idle := 1-walk if grounded and dash<=0 else 0.0
 	var hit := clampf(1-impact/11,0,1)
-	var spring := power*exp(-land/6)*cos((land-2)*0.56)
+	var spring := power*(1.0-landing_blend)*exp(-land/6)*cos((land-2)*0.56)
 	var rise := 0.135*up+0.048*fall-0.22*spring+0.03*sin(time*PI/78)*idle-0.12*hit+0.038*walk*absf(sin(step))
 	var tilt := -0.105*lean+0.16*hit*direction-0.11*direction*clampf(1-turn/6,0,1)
 	if dash>0:
 		rise -= 0.12
 		tilt -= 0.14*direction
 	var k := size/194
-	var body := root*Transform2D(Vector2(1-0.68*rise*q,0)*k,Vector2(tilt*q,1+rise*q)*k,Vector2.ZERO)
-	body.origin -= body.basis_xform(PIVOT)
-	var look := Vector2(offsets.x,offsets.y+hit*6)*q
+	var basis := Transform2D(Vector2(1-0.68*rise*q,0)*k,Vector2(tilt*q,1+rise*q)*k,Vector2.ZERO)
+	var body := root*basis
+	body.origin -= body.basis_xform(PIVOT if reviewed.is_empty() else Vector2(125,285))
+	var look := Vector2(offsets.x,offsets.y+hit*6)*q - Vector2(0,look_lift)
 	var blink := clampf(1-absf(fmod(time,156)-61)/4,0,1) if land>=8 else 0.0
 	var lid := 1-0.91*clampf(q*maxf(idle*blink,hit),0,1)
 	var close := float(face.get("closed_y",0))
 	var grow := float(face.get("eye_scale",1))
 	if eyes.contact>0:
 		lid = face.open_y
+	if relief_blink > 0:
+		lid = minf(lid, 1.0 - 0.91 * relief_blink)
 	var id := "char%02d" % idx
 	var gap := Vector2(D.EYES[idx-1][0],D.EYES[idx-1][1])
 	var feet: Array[Transform2D] = []
 	for side: int in [-1,1]:
 		var swing := walk*side*sin(step)
 		var move := Vector2(offsets.z+side*(13*fall-6*up+spring*9)+walk*side*cos(step)*14,offsets.w-maxf(0,swing)*32)
+		move += Vector2(side * brace.x, brace.y)
 		var angle := swing*0.26+side*(0.32*fall-0.16*up)-(direction*0.33 if dash>0 else 0.0)
-		feet.append(body*around(Vector2(125+side*70,246),move*q,angle*q))
+		var offset := Vector3.ZERO if paw_pose.is_empty() else paw_pose[int(side > 0)]
+		feet.append(body*around(Vector2(125+side*70,246),move*q+Vector2(offset.x,offset.y),angle*q+offset.z))
 	var closed_drawn := false
 	# 파츠 자리·층·단계·색은 게임 원본 배치표(CatSprite.layers_of)를 그대로 쓴다 — 인계 201 의 parts 는 참고만.
-	for layer: Dictionary in Sprite.layers_of(id):
+	for layer: Dictionary in (Sprite.layers_of(id) if reviewed.is_empty() else reviewed):
 		if not tier in (layer.tiers as Array):
 			continue
+		if elastic_height != 0.0:
+			body = root*preload("res://core/scripts/cat_squeeze.gd").landing_layer(str(layer.n),elastic_height,size)*basis
+			body.origin -= body.basis_xform(PIVOT if reviewed.is_empty() else Vector2(125,285))
 		var z := int(layer.layer)
 		var group := int(z/10.0) if z<85 else 9
 		if group==4 and not str(layer.n).begins_with("Cat_Feet"):
 			group = 3  # 앞발 위에 얹은 소품(char02 배지 층 45)은 몸을 따라간다
 		elif group==6 and not str(layer.n).begins_with("Cat_Eyes"):
 			group = 5
+		if wince > 0 and str(layer.n).begins_with("Cat_Eyes"):
+			if not closed_drawn:
+				ci.draw_set_transform_matrix(body)
+				ImpactEyes.paint(ci,idx,look,wince)
+				closed_drawn = true
+			continue
 		if group==6 and close>0:
 			if not closed_drawn:
 				draw_closed(ci,body,look,gap,close,CFG.rims[idx-1])
 				closed_drawn = true
 			continue
-		var tex := Sprite._load(Sprite.DIR+"parts/"+id+"/"+layer.n+".png")
+		var tex: Texture2D = layer.texture if layer.has("texture") else Sprite._load(Sprite.DIR+"parts/"+id+"/"+layer.n+".png")
 		if not tex:
 			continue
 		var color: Color = layer.tint
@@ -205,11 +231,16 @@ func paint(ci: CanvasItem, root: Transform2D, size: float, idx: int, tier: int, 
 			continue
 		var local := Transform2D.IDENTITY
 		match group:
-			1: local = around(Vector2(195,235),Vector2.ZERO,q*(0.21*sin(time*0.1)+0.27*up-0.24*fall))
+			1: local = around(Vector2(195,235),Vector2.ZERO,q*(0.21*sin(time*0.1)+0.27*up-0.24*fall)+tail_lag)
 			5,7,8: local.origin = look
 			9: local = around(Vector2(125,80),Vector2(0,-q*(up*6+spring*12+walk*absf(sin(step))*6)),q*(lean*0.065+spring*0.15+idle*0.025*sin(time*0.085)))
 		ci.draw_set_transform_matrix(body*local)
-		ci.draw_texture(tex,at,color)
+		if (absf(ear_stretch) > 0.001 or not ear_flick.is_zero_approx()) and tex is AtlasTexture and str(layer.n).begins_with("Cat_Body"):
+			preload("res://core/scripts/cat_squeeze.gd").draw_ears(ci,tex.atlas,tex.region,at,ear_stretch,ear_flick)
+		else:
+			ci.draw_texture(tex,at,color)
+			if wince > 0 and idx == 2 and layer.n == "Prop_Face":
+				ImpactEyes.paint(ci,idx,Vector2(0,-7),wince,true)
 	ci.draw_set_transform_matrix(root)
 
 func draw_closed(ci: CanvasItem, body: Transform2D, look: Vector2, gap: Vector2, amount: float, rim: float) -> void:

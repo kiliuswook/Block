@@ -22,6 +22,16 @@ func _ready() -> void:
 		_done = true
 		get_tree().change_scene_to_file.call_deferred(NEXT_SCENE)
 		return
+	# The web shell can play the same ident concurrently with engine initialization.
+	if OS.has_feature("web") and JavaScriptBridge.eval("window.catBoot?.browserIntro?.() === true",true):
+		_done = true
+		# Yield to the browser between mounting the pack and building the title.
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		get_tree().change_scene_to_file.call_deferred(NEXT_SCENE)
+		return
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
@@ -29,9 +39,17 @@ func _ready() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
-	get_tree().create_timer(0.2).timeout.connect(func() -> void: _armed = true)
+	get_tree().create_timer(0.2).timeout.connect(_arm_skip)
 	get_tree().create_timer(3.0).timeout.connect(_to_logo)
 	_open.call_deferred()
+
+
+func _arm_skip() -> void:
+	if _done:
+		return
+	_armed = true
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.catBoot?.arm()",true)
 
 
 func _open() -> void:
@@ -96,6 +114,12 @@ func _finish() -> void:
 	if _done:
 		return
 	_done = true
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.catBoot?.prepare()",true)
 	if _player:
 		_player.stop()
+	if OS.has_feature("web"):
+		await get_tree().process_frame
+		await get_tree().process_frame
 	get_tree().change_scene_to_file.call_deferred(NEXT_SCENE)
+

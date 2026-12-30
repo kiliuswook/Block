@@ -22,6 +22,7 @@ const RESULT := preload("res://mobile/battle/battle_result.gd")  # 결과창은 
 
 var coop: Control  # coop_hud.gd
 var solo := false  # 싱글 무한모드 — 혼자·쉽게 시작해 점점 어려움·최고 층수 순위·소량 보상 (2026-12-12 원더, docs/systems/solo_endless.md)
+var _solo_record := false
 var solo_floor := -1  # 순위·보상에 쓸 층 = 판이 끝날 때까지 오른 층 (부활 뒤 오른 층 포함, -1 = 아직)
 var solo_ups := 0  # 이 판에서 부활한 횟수 (SoloRules.revives 까지)
 var solo_down: Control  # solo_down.gd — 싱글 무한모드에서만
@@ -48,6 +49,14 @@ var _ping_t := 0.0
 var mic_btn: Control  # voice_button.gd — 사람과 이어진 판에서만, ⏸ 아래
 var _mic_tip := false  # 이번 판에 '이어폰' 안내를 띄웠다
 const MIC_AIR := 24.0  # ⏸ ↔ 마이크 버튼
+
+
+func _make_settings_panel() -> Control:
+	if _land() or CRAZY.desktop():
+		return super()
+	var view := preload("res://mobile/coop/play_pause.gd").new()
+	view.game = self
+	return view
 
 
 func _ready() -> void:
@@ -86,6 +95,7 @@ func _ready() -> void:
 			if coop != null:
 				coop.toast(tr("COOP_NET_ALONE")))
 	super()
+	$UI/NextPreview.set("block_tiles", PlayArt.TILES)
 	if solo:
 		GameState.games_played = played  # 업적 '플레이 횟수'에 넣지 않는다
 		settings_panel.give_up_body = "SOLO_GIVE_UP_BODY"
@@ -94,6 +104,7 @@ func _ready() -> void:
 	add_child(layer)
 	coop = COOP_HUD.new()
 	coop.board = board
+	board.connect("clear_reward", coop.show_clear)
 	if solo:
 		coop.count_text = "SOLO_START_LINE"
 	layer.add_child(coop)
@@ -111,6 +122,10 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_place_coop_hud)
 	board.cat_down.connect(_on_cat_down)
 	if solo:
+		death_popup.solo_view = preload("res://mobile/coop/solo_result.gd").new()
+		death_popup.add_child(death_popup.solo_view)
+		death_popup.move_child(death_popup.solo_view,death_popup._lvup.get_index())
+		death_popup.get_node("ResultDim").color = Color("06133ab8")
 		solo_down = SOLO_DOWN.new()
 		solo_down.name = "SoloDown"
 		solo_down.revive_pressed.connect(_on_solo_revive)
@@ -188,6 +203,8 @@ func _begin_countdown() -> void:
 		_count = ROOM_GO
 	board.is_paused = true
 	if coop:
+		_milestone_pending = false
+		coop.reset_rewards()
 		coop.count = _count
 		coop.count_word = "COOP_ROOM_GO" if room_id != "" else ""
 
@@ -222,53 +239,126 @@ func _can_suspend() -> bool:
 func _place_coop_hud() -> void:
 	if coop == null:
 		return
+	board.set("use_reward_hud", not _land())
 	if _land():
+		coop.top_unit = 0.0
 		_place_land()
 		return
 	var vp := get_viewport_rect().size
-	var deck_top := vp.y - _deck_h
-	# 왼쪽 띠: ⏸ → NEXT 판(+ NEXT 글자) → 아래 칸(싱글 = 지금 층 판, 서바이벌 = 마이크 → 팀 카드 넷)
-	var nx := _next_rect()
-	var below := nx.end.y + NEXT_LABEL_H + COL_AIR
-	coop.column = true
-	if solo:
-		coop.strip = Rect2()
-	else:
-		var n := CoopRules.PLAYERS
-		var team_y := below + (96.0 + COL_AIR if mic_btn != null else 0.0)
-		coop.strip = Rect2(EDGE, team_y, COL_W, COOP_HUD.CARD_H * n + COOP_HUD.CARD_GAP * (n - 1))
-	if solo:  # 지금 층 판 (순위가 층수라 혼자 판에서는 보여 준다)
-		coop.floor_rect = Rect2(EDGE, below, nx.size.x, 132.0)
-	var well := _well_rect()
-	coop.center = Vector2(well.get_center().x, (board.portrait_top + deck_top) * 0.5)
-	if mic_btn != null:  # NEXT 아래, 같은 띠 가운데
-		var menu := $TouchControls.get_node_or_null("MenuButton") as Control
-		if menu != null:
-			mic_btn.size = menu.size
-			mic_btn.position = Vector2(menu.position.x, below)
+	var unit := _unit()
+	coop.has_mic = mic_btn != null
+	coop.top_unit = unit
+	coop.top_origin = Vector2((vp.x - 390.0 * unit) / 2.0, _safe.x)
+	coop.column = false
+	coop.floor_rect = Rect2()
+	coop.strip = Rect2() if solo else Rect2(coop.top_origin + Vector2(131, 3) * unit, Vector2(168, 58) * unit)
+	coop.center = Vector2(vp.x / 2.0, (board.portrait_top + vp.y - _deck_h) / 2.0)
+	if mic_btn != null:
+		mic_btn.size = Vector2.ONE * 38.0 * unit
+		mic_btn.position = coop.top_origin + Vector2(89, 13) * unit
 	coop.toast_y = board.portrait_top + 60.0
 	if see_btn != null:
 		# 탈락 상자(가운데 위 160·아래 140, coop_hud._draw) 바로 아래 — 틈 28
-		see_btn.size = Vector2(320.0, 100.0)
-		see_btn.position = Vector2(coop.center.x - 160.0, coop.center.y + 140.0 + 28.0)
+		FinishUI.key(see_btn,true,unit)
+		see_btn.size = Vector2(125,50)*unit
+		see_btn.position = Vector2(vp.x/2+45*unit,vp.y-_safe.y-80*unit)
+		coop.watch_bottom = vp.y-_safe.y
 
 
-# --- 세로 배치: 플레이 영역 넓히기 (2026-12-11 원더 "게임 플레이 화면 공간을 조금 더 확보") ---------
-# 위: 계기판 줄이 없다(2026-12-11 원더 2차 "최고층·현재층 표시는 하지 말고 다음 블록만"). 우물이
-#     화면 맨 위(안전 여백 아래)에서 시작한다. 지금 층·최고 층 카드, 층 +n 알림, 우물 속 최고 층 점선은 그리지 않는다.
-#     SCORE · LINES 도 없다(판 순위는 층수·탈락 순서로 정한다 — 결과창이 보여 준다).
-# 옆: ⏸ · NEXT 판 · (마이크 / 싱글은 지금 층 판)은 모두 왼쪽 띠 한 줄기에 서고, 우물은 그 오른쪽부터 화면 오른쪽 끝
-#     가까이까지 가로를 꽉 채운다(2026-12-15 원더 3차 "Next 블록 UI 를 왼쪽으로 이동하여 영역 확보, 가로를 늘려서
-#     플레이 화면 꽉 차게" — 1080 폭에서 칸 77 → 89px). 우물이 화면 가운데에서 오른쪽으로 비켜 서므로
-#     카메라를 escape_board.portrait_shift_x 만큼 민다.
-# 아래: 덱은 버튼 한 줄 높이(touch_layout.gd DECK_H_NO_SPIN)뿐. 팀 넷은 왼쪽 띠에 세로 아이콘 카드로 선다
-#     (2026-12-15 원더 4차 "하단 캐릭터 정보 4인을 아이콘화해서 왼쪽에 상태 표시 — 세로 길이 확보", coop_hud.column).
-# 값은 docs/systems/mobile_layout.md 2.1절, 간격은 docs/art/ui_spacing.md.
+# Legacy camera dimensions still define spawn/top-out and landscape parity.
+const PlayArt := preload("res://mobile/coop/play_art.gd")
+var _top_bg: ColorRect
+
+
+func _build_backdrop() -> void:
+	super()
+	if not _land() and _backdrop != null:
+		var sky := ColorRect.new()
+		sky.color = Color("c7dff3")
+		sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_backdrop.add_child(sky)
+		sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _launch_handoff(type: String) -> void:
+	# A spawn point can now be behind the HUD. Never fly through labels.
+	if not _land() and board.portrait_top > 0.0:
+		return
+	super(type)
+
+func _unit() -> float:
+	var vp := get_viewport_rect().size
+	return minf(vp.x / 390.0, (vp.y - _safe.x - _safe.y) / 690.0)
+
+
+const PlayLayout := preload("res://mobile/ui/play_layout.gd")
+
+func _modern_layout() -> bool:
+	return GameState.touch_layout.is_empty() or GameState.touch_layout.has(PlayLayout.MARK)
+
+func _play_buttons() -> bool:
+	var vp := get_viewport_rect().size
+	return vp.y > vp.x and not _land() and not replaying and not CRAZY.desktop() and GameState.touch_scheme == GameState.TOUCH_BUTTONS
+
+
+func _layout_touch(dy: float) -> void:
+	super(dy)
+	var active := _play_buttons()
+	var vp := get_viewport_rect().size
+	var u := _unit()
+	var layout := PlayLayout.read(GameState.touch_layout)
+	for key: String in ["MovePad", "JumpButton", "Deck", "MenuButton"]:
+		var node = $TouchControls.get_node(key)
+		node.play_painter = PlayArt.paint if active or (key=="MenuButton" and not _land()) else Callable()
+		node.queue_redraw()
+		if active and _modern_layout() and key in PlayLayout.KEYS:
+			var r := PlayLayout.rect(layout,PlayLayout.KEYS.find(key),Vector2(vp.x/2,vp.y-_safe.y),u)
+			node.position = r.position
+			node.size = r.size
+
+
+# Fix the denominator at the start of each cooldown. In particular, the
+# initial 16s bomb countdown must not restart its ring at the 14s reuse time.
+var skill_span := 0.0
+
+func _update_skill_button() -> void:
+	if _skill_btn == null or not _skill_btn.visible:
+		return
+	var left := board.weapon_cd
+	if left <= 0.0:
+		skill_span = 0.0
+	elif skill_span <= 0.0 or (_skill_cool_seen >= 0.0 and left > _skill_cool_seen):
+		skill_span = Weapons.cooldown(board.weapon_id, board.weapon_lv)
+		if left > skill_span:
+			skill_span = Weapons.start_cooldown(board.weapon_id, board.weapon_lv)
+	# A sub-frame remainder must never leave a 1 on a ready button.
+	if left == 0.0 and _skill_cool_seen > 0.0 and is_equal_approx(left,_skill_cool_seen):
+		_skill_cool_seen = 0.001
+	super()
+	if skill_span > 0.0:
+		_skill_btn.set("cool",clampf(left / skill_span,0.0,1.0))
+
+
+func _layout_skill() -> void:
+	super()
+	if _skill_btn == null:
+		return
+	var active := _play_buttons()
+	_skill_btn.set("play_painter", PlayArt.paint if active else Callable())
+	if active and _modern_layout():
+		var vp := get_viewport_rect().size
+		var r := PlayLayout.rect(PlayLayout.read(GameState.touch_layout),1,Vector2(vp.x/2,vp.y-_safe.y),_unit())
+		_skill_btn.position = r.position
+		_skill_btn.size = r.size
+
+
 const EDGE := 14.0  # 화면 끝 ↔ 왼쪽 띠 칸(⏸·NEXT), 우물 테 ↔ 화면 오른쪽 끝
 const COL_W := 112.0  # 왼쪽 띠 칸 폭 (NEXT 판 폭, ⏸ 96 은 이 안 가운데)
 const WELL_AIR := 10.0  # 왼쪽 띠 칸 ↔ 우물 테
 const COL_AIR := 20.0  # 왼쪽 띠 안 칸 사이 (⏸ ↔ NEXT ↔ 아래 칸)
 const NEXT_LABEL_H := 34.0  # NEXT 판 아래 글자 줄 (틈 4 + 글자 30)
+const PLAY_ROWS := 16.0
+const BELOW_FEET_ROWS := 2.0
 const WELL_TOP := 16.0  # 화면 위(안전 여백 아래) ↔ 우물 위 끝
 const NEXT_H := 1.2  # NEXT 판 높이 = 폭 × 이 값
 const COOP_MAX_ZOOM := 1.5  # 우물 배율 상한 (넓은 태블릿용) — 1080 폭 휴대폰은 폭에 맞춘 1.4(칸 89px)가 먼저 걸린다
@@ -279,11 +369,17 @@ func _layout_portrait() -> void:
 	super()
 	var vp := get_viewport_rect().size
 	if _land():
+		board.rules_zoom = 0.0
+		if _top_bg != null:
+			_top_bg.size = Vector2.ZERO
+		$UI/NextPreview.set("caption_h", 0.0)
 		_layout_land()
 		return
 	if vp.y <= vp.x:
 		return
-	# 덱 = 버튼 한 줄뿐 — 팀 줄은 왼쪽 띠의 세로 카드로 옮겼다 (2026-12-15)
+	var u := _unit()
+	if _play_buttons() and _modern_layout():
+		_deck_h = PlayLayout.height(PlayLayout.read(GameState.touch_layout)) * u + _safe.y
 	board.portrait_deck = _deck_h
 	var deck := $TouchControls.get_node_or_null("Deck") as Control
 	if deck != null:
@@ -292,15 +388,22 @@ func _layout_portrait() -> void:
 		deck.queue_redraw()
 	_place_skip_button()
 	milestone_label.offset_bottom = -_deck_h - 120.0
-	# 우물: 화면 위 ~ 덱 위, 왼쪽 띠 오른쪽 ~ 화면 오른쪽 끝에 맞춘 배율 (상한 COOP_MAX_ZOOM)
+	# Preserve the original rules camera. Only the visible camera fits 16 rows
+	# above the platform and reserve two rows below the feet when height-limited.
 	var frame := EscapeBoard.FRAME_OUT
 	var fit := (vp.x - _left_w() - EDGE - frame * 2.0) / (EscapeBoard.COLS * EscapeBoard.CELL)
+	board.rules_zoom = minf(fit, COOP_MAX_ZOOM)
+	board.rules_top = _safe.x + WELL_TOP
+	board.rules_deck = TouchLayout.deck_h() + _safe.y
+	board.rules_at = COOP_CAT_AT
 	_p_strip = false
-	_p_scale = minf(fit, COOP_MAX_ZOOM)
-	board.portrait_top = _safe.x + WELL_TOP
+	board.portrait_top = _safe.x + 64.0 * u
+	var bottom := vp.y - _deck_h
+	var cell := minf((bottom - board.portrait_top) / (PLAY_ROWS + BELOW_FEET_ROWS), (vp.x - 2 * frame) / EscapeBoard.COLS)
+	_p_scale = cell / EscapeBoard.CELL
 	board.portrait_zoom = _p_scale
-	board.portrait_cat_at = COOP_CAT_AT
-	board.set("portrait_shift_x", _well_rect().get_center().x - vp.x / 2.0)
+	board.portrait_cat_at = (bottom - BELOW_FEET_ROWS * cell - Player.SIZE * 0.5 * _p_scale) / (bottom + 30.0)
+	board.portrait_shift_x = 0.0
 	board.refit()
 	_layout_coop_bar()
 	_place_coop_hud()
@@ -318,37 +421,30 @@ func _well_rect() -> Rect2:
 	var w := EscapeBoard.COLS * EscapeBoard.CELL * _p_scale + EscapeBoard.FRAME_OUT * 2.0
 	if _land():
 		return Rect2((vp.x - w) / 2.0, LAND_TOP, w, vp.y - LAND_TOP - LAND_BOTTOM)
-	var room := vp.x - _left_w() - EDGE
-	var x := _left_w() + maxf((room - w) / 2.0, 0.0)
-	return Rect2(x, board.portrait_top, w, vp.y - _deck_h - board.portrait_top)
-
-
-## NEXT 판 자리 — 왼쪽 띠, ⏸ 바로 아래.
-func _next_rect() -> Rect2:
-	var menu := $TouchControls.get_node_or_null("MenuButton") as Control
-	var top := _safe.x + WELL_TOP
-	var y := (top + menu.size.y if menu != null else top + 96.0) + COL_AIR
-	return Rect2(EDGE, y, COL_W, roundf(COL_W * NEXT_H))
+	return Rect2((vp.x - w) / 2.0, board.portrait_top, w, vp.y - _deck_h - board.portrait_top)
 
 
 func _layout_coop_bar() -> void:
-	var menu := $TouchControls.get_node_or_null("MenuButton") as Control
-	var top := _safe.x + WELL_TOP
-	if menu != null:  # ⏸ — 왼쪽 띠 맨 위, 칸 가운데
-		menu.position = Vector2(EDGE + (COL_W - menu.size.x) / 2.0, top)
-	# NEXT 판 하나만 — 카드 없이 남색 판(= 다음 블록)이 ⏸ 아래에 서고, 판 바로 아래 작은 NEXT 글자.
-	var next_prev: Control = $UI/NextPreview
-	var nx := _next_rect()
-	var next_title: Label = $UI/NextTitle
-	next_title.visible = true
-	next_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	next_title.add_theme_font_size_override("font_size", 24)
-	next_title.position = Vector2(nx.position.x, nx.end.y + 4.0)
-	next_title.size = Vector2(nx.size.x, 30.0)
-	next_prev.position = nx.position
-	next_prev.size = nx.size
-	next_prev.set("pad", 14.0)  # 좁은 띠라 판 안 여백을 줄여 블록을 키운다 (next_preview.gd)
-	next_prev.queue_redraw()
+	var u := _unit()
+	var vp := get_viewport_rect().size
+	var base := Vector2((vp.x - 390.0 * u) / 2.0, _safe.x)
+	if _top_bg == null:
+		_top_bg = ColorRect.new()
+		_top_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_top_bg.color = Color("f2f7ff")
+		$UI.add_child(_top_bg)
+		$UI.move_child(_top_bg, 0)
+	_top_bg.size = Vector2(vp.x, board.portrait_top)
+	var menu := $TouchControls/MenuButton as Control
+	menu.position = base + Vector2(3, 10) * u
+	menu.size = Vector2.ONE * 44 * u
+	var preview := $UI/NextPreview as Control
+	preview.position = base + Vector2(306, 6) * u
+	preview.size = Vector2(74, 52) * u
+	preview.set("pad", 6.0 * u)
+	preview.set("caption_h", 14.0 * u)
+	preview.queue_redraw()
+	$UI/NextTitle.visible = false
 	# 층수 표시는 없다 (원더 2026-12-11)
 	for c: Control in [height_title, height_label, best_title, best_label, record_label,
 			score_title, score_label, level_title, level_label, lines_title, lines_label]:
@@ -364,14 +460,30 @@ func _rebuild_hud_groups() -> void:
 	if vp.y <= vp.x and not _land():
 		super()
 		return
-	hud_groups = []  # 계기판 카드 없음 — ⏸·NEXT 만 왼쪽 띠에 선다
+	hud_groups = []  # 게임별 HUD에서 표시
 
+
+# Keep the original audio and flash. Only sequence the center label.
+var _milestone_pending := false
+
+func _pop_milestone() -> void:
+	if coop != null and coop.top_unit > 0 and (coop.center_busy() or board.floor_pop_age == 0.0):
+		_milestone_pending = true
+		return
+	_milestone_pending = false
+	super()
 
 func _process(delta: float) -> void:
 	super(delta)
+	if coop != null and coop.center_busy():
+		milestone_label.visible = false
+	elif _milestone_pending and board.playing and not board.is_paused and not _coop_done:
+		_pop_milestone()
 	_track_peaks()
 	if see_btn != null:
 		see_btn.visible = can_see_result()
+		if see_btn.visible and coop.top_unit>0:
+			$TouchControls.visible = false
 	if mic_btn != null:
 		mic_btn.visible = not _coop_done and online != null and not online.out
 	if online != null and coop != null:
@@ -407,8 +519,7 @@ func _on_cat_down(seat: int) -> void:
 	if coop != null and not _net_out and board.out_place.has(seat) and seat < board.cats.size():
 		var c: Player = board.cats[seat]
 		if c != board.me and board.standing_count() > 1:
-			coop.toast(tr("COOP_OUT_TOAST").format({"name": str(c.get("nick")),
-					"rank": int(board.out_place[seat])}))
+			coop.out_notice(seat, str(c.get("nick")), int(board.out_place[seat]))
 
 
 ## 냥이마다 오른 최고 층 — 발 높이(줄로 얻은 층 몫 포함, 팀 층수와 같은 잣대).
@@ -490,8 +601,10 @@ func _on_game_over() -> void:
 	if _coop_done:
 		return
 	_coop_done = true
+	settings_panel.hide()
 	if solo:
 		# 부활은 한 판에 한 번, 광고(VIP 는 무료)가 지금 될 때만 — 안 되면 창 없이 결과로 (스테이지 부활 창과 같다)
+		coop.show_down_hint = not _gave_up
 		if _gave_up or solo_ups >= SoloRules.revives or not Bm.revive_ready():
 			_finish_solo()
 		else:
@@ -506,7 +619,10 @@ func _open_solo_down() -> void:
 	var why := str(board.down_why.get(int(board.me.get("seat")), ""))
 	var tw := create_tween()
 	tw.tween_interval(SoloRules.DOWN_WAIT)
-	tw.tween_callback(func() -> void: solo_down.open(why))
+	tw.tween_callback(func() -> void:
+		coop.show_down_hint = false
+		coop.queue_redraw()
+		solo_down.open(why, board.best_height))
 
 
 ## [부활하기] — 광고를 끝까지 보면(VIP 는 바로) 가장 높은 블록 위에서 이어 한다 (2026-12-20 원더).
@@ -526,31 +642,28 @@ func _on_solo_revive() -> void:
 	_finish_solo(0.15)
 
 
-## 싱글 판 끝 — 최고 층수만 남기고 서버 순위에 올린다. 골드·캔·경험치·트로피·카드·업적은 없다.
+## 싱글 판 끝 — 최고 층수를 올리고 한도 내에서 골드와 경험치를 한 번만 지급한다.
 func _finish_solo(wait := 0.9) -> void:
 	var sec := int(board.run_time)
 	solo_floor = board.best_height
 	var record := SoloRecord.note(solo_floor)
+	_solo_record = record
 	SoloRecord.submit()  # 못 올리면 로비·순위 창에서 다시
 	var pay := SoloReward.pay(solo_floor)  # 소량 골드·경험치, 하루 상한 (solo_endless.md 3절)
 	Cloud.log_play("single", sec, solo_floor, 0, 1, GameState.selected_cat, _my_gear())  # 운영툴 지표
+	if user_hud:
+		user_hud.hold(int(pay.gold_from), int(pay.xp_from))  # 연출이 끝날 때까지 판 전 값
+	var cols := [[tr("SOLO_STAT_FLOOR"), tr("HUD_FLOOR").format({"n": solo_floor})],
+			[tr("SOLO_STAT_BEST"), tr("HUD_FLOOR").format({"n": SoloRecord.best()})],
+			[tr("SOLO_STAT_TIME"), "%d:%02d" % [sec / 60, sec % 60]]]
 	var tw := create_tween()
 	tw.tween_interval(wait)
 	tw.tween_callback(func() -> void:
 		coop.visible = false
-		# 결과창 = 서바이벌과 같은 battle_result 틀에 싱글 갈래 (2026-12-25 UI/UX 2차 — 예전 death_popup 은 모양이 달랐다)
-		var me := RESULT.Row.new()
-		me.id = "me"
-		me.nick = GameState.nickname
-		me.is_me = true
-		me.cat = GameState.selected_cat
-		me.gear = _my_gear()
-		me.rank = 1
-		me.floors = solo_floor
-		result.size = get_viewport_rect().size
-		result.open([me], 1, 0, 0, {}, pay,
-				{"solo": true, "floors": solo_floor, "best": SoloRecord.best(), "record": record,
-				"time": sec, "note": tr("SOLO_REWARD_CAPPED") if pay.capped else "", "again": "POP_RETRY"}))
+		if user_hud:
+			_reveal_user_hud()
+		death_popup.solo_view.show_stats(solo_floor,SoloRecord.best(),sec,record,pay)
+		death_popup.open("", record, tr("SOLO_REWARD_CAPPED") if pay.capped else "", tr("SOLO_RESULT_TITLE"), "", pay, cols))
 
 
 ## 연결 문제로 판에서 빠졌다 (앱이 오래 뒤에 있었다 · 다른 기기가 내 자리를 AI 로 바꿨다).
@@ -600,7 +713,8 @@ func _finish_coop(wait := 0.9) -> void:
 		CoopLedger.submit(floors, place, match_id)  # 못 올리면 남겨 두고 로비에서 다시 (서버가 꺼져 있으면 아무것도 하지 않는다)
 	# 보상은 대전과 같다 (2026-12-09 원더 "대전, 협동 모두 같은 보상을 받도록 — 캐릭터"): 판 순위별 이번 주 대전
 	# 냥이 카드(1위 2장 · 2위 1장, 주 30장까지 — 대전과 함께 센다). 판 수도 이번 주 멀티 판 수에 들어간다.
-	var cards := BattleReward.award_match(place, false)
+	# 포기는 순위만 4위로 표시하고 주간 보상 판수와 종료 보상에서 제외한다.
+	var cards := BattleReward.award_match(place, _gave_up)
 	if bool(cards.get("grade_up", false)):
 		var q: Array = Engine.get_meta("battle_unlocks", []) if Engine.has_meta("battle_unlocks") else []
 		q.append({"cat": str(cards.cat), "grade": int(cards.grade)})
@@ -609,7 +723,7 @@ func _finish_coop(wait := 0.9) -> void:
 	# 2026-12-16 원더: 순위 골드는 반으로 + 내가 오른 최고 층만큼 골드 (팀 기록이 아니라 내 냥이의 최고 층).
 	var seat: int = board.cats.find(board.me)
 	var my_floors: int = int(peaks[seat]) if seat >= 0 and seat < peaks.size() else floors
-	var pay := BattleReward.pay_match(place, false, my_floors)
+	var pay := BattleReward.pay_match(place, _gave_up, my_floors)
 	GameState.save_game()
 	Cloud.log_play("multi", int(board.run_time),
 			int(peaks[seat]) if seat >= 0 and seat < peaks.size() else floors, place,
@@ -625,7 +739,7 @@ func _finish_coop(wait := 0.9) -> void:
 			coop.visible = false  # 팀 줄이 결과창 위로 올라오지 않게
 			result.size = get_viewport_rect().size
 			result.open(rows, place, trophy_before, trophy, cards, pay,
-					{"coop": true, "floors": floors, "record": record,
+					{"coop": true, "floors": floors, "record": record, "early": _left_early, "match": match_id,
 					"again": "COOP_ROOM_BACK" if room_id != "" else "POP_RETRY",
 					"auto_again": ROOM_BACK_AUTO if room_id != "" else 0.0}))
 
@@ -687,6 +801,9 @@ func _mates() -> Array:
 
 
 func _restart() -> void:
+	if not solo and Engine.has_meta("battle_unlocks"):
+		_to_title()
+		return
 	# 하루 플레이 횟수 (2026-12-13 원더, play_limit.md): 오늘 판이 없으면 로비로 — 로비가 그 모드의 충전 창을 연다.
 	# 대기룸 판이면 방에서도 나간다(빈자리는 서버가 AI 로 채운다).
 	var mode: int = Bm.PLAY_SINGLE if solo else Bm.PLAY_MULTI
@@ -699,7 +816,7 @@ func _restart() -> void:
 	if solo:  # 혼자라 매칭 없이 곧바로 새 판
 		Bm.use_play(Bm.PLAY_SINGLE)
 		Engine.set_meta("coop_setup", SoloRules.setup())
-		preload("res://core/scripts/scene_fade.gd").go(get_tree(), SCENE)  # 짧은 페이드 (12-25 UI/UX 3차)
+		get_tree().change_scene_to_file(SCENE)
 		return
 	# [다시 도전] = 동료를 새로 찾는다 (2026-12-10 — 협동도 매칭). 로비 멀티 탭에서 곧바로 매칭을 연다.
 	# 대기룸 판이면 [대기룸으로] — 같은 길로 로비가 대기 화면을 열고, 서버가 같은 방으로 돌려 보낸다 (2026-12-13).
@@ -708,10 +825,14 @@ func _restart() -> void:
 		online.leave()
 	Engine.set_meta("coop_rematch", true)
 	(load(TITLE_MOBILE) as GDScript).call("set_return_kind", "coop")
-	preload("res://core/scripts/scene_fade.gd").go(get_tree(), "res://core/scenes/boot.tscn")
+	get_tree().change_scene_to_file("res://core/scenes/boot.tscn")
 
 
 func _to_title() -> void:
+	if solo and _solo_record and death_popup.visible:
+		Engine.set_meta("solo_record_return",solo_floor)
+	if not solo and result!=null and result.visible and not Engine.has_meta("battle_unlocks"):
+		Engine.set_meta("survival_return",true)
 	if online != null:
 		online.leave()
 	if room_id != "":
@@ -741,7 +862,7 @@ func _give_up() -> void:
 func _show_new_record() -> void:
 	if solo:
 		if SoloRecord.best() > 0 and coop != null:  # 첫 판은 모든 층이 기록이라 알리지 않는다
-			coop.toast(tr("POP_NEW_RECORD"))
+			coop.record_notice(board.best_height)
 		return
 	super()
 	var vp := get_viewport_rect().size
@@ -832,6 +953,10 @@ func _layout_land() -> void:
 func _place_land() -> void:
 	var vp := get_viewport_rect().size
 	if not _land_vp.is_equal_approx(vp):
+		board.rules_zoom = 0.0
+		if _top_bg != null:
+			_top_bg.size = Vector2.ZERO
+		$UI/NextPreview.set("caption_h", 0.0)
 		_layout_land()  # 창 크기가 바뀌었다 — 배율부터 다시 (끝에 다시 여기로 온다)
 		return
 	var well := _well_rect()
@@ -898,3 +1023,12 @@ func _place_land() -> void:
 		see_btn.position = Vector2(coop.center.x - 160.0, coop.center.y + 140.0 + 28.0)
 	if user_hud != null and not death_popup.visible and not (result != null and result.visible):
 		user_hud.visible = false
+
+const FinishUI := preload("res://mobile/ui/meadow_finish.gd")
+func _show_milestone(floors: int) -> void:
+	if not solo and coop!=null and coop.top_unit>0 and can_see_result():
+		Sfx.play("milestone")
+		coop.toast(tr("HUD_MILESTONE").format({"n":floors}))
+		_screen_flash(0.22 if floors%50==0 else 0.14)
+		return
+	super(floors)

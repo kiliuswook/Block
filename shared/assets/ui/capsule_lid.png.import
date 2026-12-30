@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/capsule_lid.png-5540e2f5ab0698c7b595aa08ef9f9
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.9
 compress/uastc_level=0

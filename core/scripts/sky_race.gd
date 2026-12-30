@@ -5,8 +5,14 @@ const Motion := preload("res://core/scripts/sky_cat.gd")
 const Kit := preload("res://core/scripts/ui_kit.gd")
 const LogoArt := preload("res://core/scripts/sky_logo.gd")
 const Paw := preload("res://shared/sky_race/paw.svg")
-## 꾹꾹이 발바닥(시안 A knead_pad, 코랄 #FE856D) — 둥근 바탕(#FFFFFF) 위에 얹는다.
-const Pad := preload("res://shared/sky_race/knead_pad.svg")
+const GLASS := [
+	preload("res://shared/sky_race/glass_far.webp"),
+	preload("res://shared/sky_race/glass_near.webp"),
+	preload("res://shared/sky_race/glass_press.webp"),
+	preload("res://shared/sky_race/glass_print.webp")
+]
+var _glass_bg: GradientTexture2D
+var _idle_web := false
 ## 시안 A 젤리 블록 그림 — 한 칸에 한 장(128 기준 테 26·옆면·윗면·반짝 두 줄이 그려져 있다).
 const TILES := {
 	"I": preload("res://shared/sky_race/block_I.png"),
@@ -24,15 +30,14 @@ const BEAT := 0.82
 const IDS := [2,1,3,6]
 var t := 0.0
 var phase := 0.0
+var glass_active := false
+var _glass_started := 0
 var transition := -1.0
 var loading_path := ""
 var load_time := 0.0
-## Loading loop (web scene 'load'): seconds held after the cover closed, and the knead
-## phase (advance29). min_hold keeps the loop up for tests and captures only.
 var hold_time := 0.0
-var paw_phase := 1.04
 var min_hold := 0.0
-## -1 = sky_data.TITLE.cover 그대로, 0 = 끔, 1 = 켬 (확인 캡처에서 ON/OFF 비교용).
+## Retained for older capture scripts. All covers now use glass.
 var cover := -1
 var _leaving := false
 var paused := false
@@ -81,6 +86,7 @@ func _ready() -> void:
 		_wipe = Node2D.new()
 		_print_layer.add_child(_wipe)
 		_wipe.draw.connect(draw_transition)
+		glass_active = OS.has_feature("web") and JavaScriptBridge.eval("window.catBoot?.press?.('game') === true",true)
 		ResourceLoader.load_threaded_request(loading_path)
 		return
 	_sky = gradient([Color(T.sky[0]),Color(T.sky[1]),Color(T.sky[2]),Color(T.sky[3])])
@@ -114,10 +120,14 @@ func _ready() -> void:
 	_print_layer.add_child(_wipe)
 	_wipe.draw.connect(draw_transition)
 	set_time(0)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.catBoot?.title()",true)
 
 ## Leaving mid-load (app quit, title freed): finish the threaded load first so the loader is
 ## not torn down halfway through parsing the scene (that printed "Parse Error" at exit).
 func _exit_tree() -> void:
+	if glass_active and not loading_path.is_empty():
+		JavaScriptBridge.eval("window.catBoot?.releaseGame?.()",true)
 	if not loading_path.is_empty() and not _leaving \
 			and ResourceLoader.load_threaded_get_status(loading_path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		ResourceLoader.load_threaded_get(loading_path)
@@ -125,6 +135,12 @@ func _exit_tree() -> void:
 func dismiss(callback: Callable) -> void:
 	if transition>=0:
 		return
+	_idle_web = false
+	if OS.has_feature("web") and JavaScriptBridge.eval("window.catBoot?.press() === true",true):
+		glass_active = true
+		_glass_started = Time.get_ticks_msec()
+		for actor in _actors:
+			actor.get_parent().render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_callback = callback
 	transition = 0
 
@@ -142,9 +158,13 @@ func _process(delta: float) -> void:
 		base = Transform2D(0,Vector2.ONE*k,0,(screen-Vector2(400,800)*k)/2)
 		load_time += delta
 		if _leaving:
-			# Web menuIn after a load: the cover lifts off the new scene, feet leave upward.
+			# Release only after the new scene has rendered under the cover.
+			if glass_active and transition >= 0.76:
+				JavaScriptBridge.eval("window.catBoot?.releaseGame?.()",true)
+				glass_active = false
+				queue_free()
+				return
 			transition += delta
-			paw_phase = advance(paw_phase,delta)
 			if transition>=1.0:
 				queue_free()
 				return
@@ -154,10 +174,8 @@ func _process(delta: float) -> void:
 			if transition>0.49999999:
 				transition = 0.5
 				hold_time += delta-entry
-				paw_phase = advance(paw_phase,delta-entry)
 		else:
 			hold_time += delta
-			paw_phase = advance(paw_phase,delta)
 		if transition>=0.5 and not _leaving and hold_time>=min_hold:
 			var status := ResourceLoader.load_threaded_get_status(loading_path)
 			if status == ResourceLoader.THREAD_LOAD_LOADED:
@@ -171,6 +189,16 @@ func _process(delta: float) -> void:
 				push_error("Unable to load " + loading_path)
 				queue_free()
 		_wipe.queue_redraw()
+		return
+	if glass_active:
+		transition = (Time.get_ticks_msec() - _glass_started) * 0.001
+		if transition >= 0.30 and _callback.is_valid():
+			visible = false
+			_callback.call()
+			_callback = Callable()
+		if transition >= 1.34:
+			JavaScriptBridge.eval("window.catBoot?.finish()",true)
+			queue_free()
 		return
 	if transition>=0:
 		transition += delta
@@ -186,17 +214,6 @@ func _process(delta: float) -> void:
 		phase += delta*T.speed
 		set_time(fmod(t+delta,31))
 
-## Web advance29: arrive (1.08 s at pawIn) → release (0.78 s at pawOut) → gap (pawGap).
-static func advance(pos: float, dt: float) -> float:
-	var pin := float(T.pawIn)
-	var pout := float(T.pawOut)
-	var gap := float(T.pawGap)
-	var start_out := 1.08/pin
-	var start_gap := start_out+0.78/pout
-	var old := pos/pin if pos<1.08 else (start_out+(pos-1.08)/pout if pos<1.86 else start_gap+minf(pos-1.86,gap))
-	var now := fposmod(old+dt,start_gap+gap)
-	return now*pin if now<start_out else (1.08+(now-start_out)*pout if now<start_gap else 1.86+(now-start_gap))
-
 static func smooth(x: float) -> float:
 	x = clampf(x,0,1)
 	return x*x*(3-2*x)
@@ -207,6 +224,10 @@ static func column(x: float) -> float:
 	return clampf((center+clampf(x-center,-gap,gap))*CELL,32.3,367.7)
 
 func set_time(seconds: float) -> void:
+	if seconds >= 30.0 and t < 30.0 and OS.has_feature("web"):
+		_idle_web = JavaScriptBridge.eval("window.catBoot?.press?.('idle') === true",true)
+	if seconds < 30.0:
+		_idle_web = false
 	t = seconds
 	var screen := get_viewport_rect().size
 	var k := minf(screen.x/400,screen.y/800)
@@ -418,7 +439,18 @@ func shine(cell: Rect2, g: float, alpha: float) -> void:
 			var t := (p-start).dot(axis)/axis.length_squared()
 			var w := lerpf(stops[i][1],stops[i+1][1],clampf((t-lo)/(hi-lo),0,1))
 			ink.append(Color(1,1,1,alpha*w))
-		draw_polygon(part,ink)
+		# 두 반평면으로 자른 둥근 사각형은 볼록하다. 모서리를 스치는 가는 조각은
+		# 화면 좌표로 자동 삼각분할하면 면적 계산에서 정밀도를 잃으므로
+		# 첫 꼭짓점 기준의 상대 좌표로 삼각형을 직접 연결한다.
+		var indices := PackedInt32Array()
+		for j in range(1,part.size()-1):
+			if (part[j]-part[0]).cross(part[j+1]-part[0]) <= 0.0:
+				continue
+			indices.append(0)
+			indices.append(j)
+			indices.append(j+1)
+		if not indices.is_empty():
+			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),indices,part,ink)
 
 ## 볼록 다각형을 gradient 축의 한 값 t 로 자른다 (keep_above: t 이상만 남김).
 static func cut(poly: PackedVector2Array, start: Vector2, axis: Vector2, t: float, keep_above: bool) -> PackedVector2Array:
@@ -451,12 +483,6 @@ func foreground() -> void:
 		for side in [-1,1]:
 			for i in 3:
 				g.draw_circle(foot+Vector2(side*(10+f*(9+i*4)),3-f*(5+4*i)+0.21*f*f),(4-i)*(1-f*0.47),Color(1,1,1,0.85*(1-f/1.4)))
-	# Web order (stage.html draw()): 하늘·블록 → (cover ON + 교차 꾹꾹이 중이면) 로고 → 아래 어둠 띠 ·
-	# '터치하여 시작' → 꾹꾹이 → (아니면 여기서) 로고. 그래서 꾹꾹이가 로고·그림자·문구를 모두 덮는다.
-	var wiping := t>=30 and t<31
-	var front := covers() and wiping
-	if front:
-		logo(g)
 	g.draw_set_transform_matrix(base)
 	g.draw_texture_rect(_shade,Rect2(200-width/2,628,width,167),false)
 	g.draw_rect(Rect2(200-width/2,795,width,300),Color("031542"))
@@ -468,18 +494,11 @@ func foreground() -> void:
 		font_size -= 1
 	g.draw_set_transform_matrix(base*Transform2D(0,Vector2.ONE/3,0,Vector2(10,T.tapY+font_size*0.36)))
 	g.draw_string(font,Vector2.ZERO,label,HORIZONTAL_ALIGNMENT_CENTER,1140,font_size*3,Color(1,1,1,brightness))
-	if wiping:
-		wipe(g,t-30)
-	if not front:
-		logo(g)
+	logo(g)
+	if t >= 30.0 and transition < 0.0 and not _idle_web:
+		wipe(g, t-30.0)
 	g.draw_set_transform_matrix(base)
 
-## title.cover (201_Cattris_ON.json) only applies to 교차 꾹꾹이 (mode 0).
-func covers() -> bool:
-	var on := bool(T.cover) if cover<0 else cover==1
-	return on and int(T.mode)==0
-
-## 시안 A logo_A + its shadow, with the 동반 상승 lift (motion 1).
 func logo(g: Node2D) -> void:
 	var y := -5*(smooth((t-2.94)/0.5)-smooth((t-3.44)/0.48))
 	g.draw_set_transform_matrix(base)
@@ -491,158 +510,42 @@ func logo(g: Node2D) -> void:
 	g.draw_texture_rect(_logo,at,false)
 
 func draw_transition() -> void:
-	if transition>=0:
-		wipe(_wipe,transition)
+	if transition >= 0 and not glass_active:
+		wipe(_wipe, transition)
 
-## Web title_view wipe(v): 0→0.5 covers the screen from below, 0.5→1 lifts away.
-## While a scene loads (holding), the six round feet knead in a loop (knead28) over
-## rising bubbles (bubbles28) and the loading label stays on screen.
+# Godot fallback uses the same three glass impressions as the web compositor.
 func wipe(g: Node2D, v: float) -> void:
-	var top := 840-940*smooth(v/0.49)
-	var bottom := 915-1140*smooth((v-0.51)/0.49)
-	fill_wave(g,top,bottom)
-	var holding := not loading_path.is_empty() and hold_time>0 and v>=0.5
-	if holding:
-		var exit := clampf((v-0.5)*2,0,1)
-		var sec := hold_time+0.5*exit
-		var blend := smooth(sec/0.22)*(1-smooth(exit/0.78))
-		if sec<0.22:
-			foam(g,0.5,false,1-smooth(sec/0.22))
-		bubbles(g,sec,false,blend)
-		knead(g,paw_phase,exit)
-		if sec<0.22:
-			foam(g,0.5,true,1-smooth(sec/0.22))
-		bubbles(g,sec,true,blend)
-	else:
-		foam(g,v,false)
-		for j in 6:
-			var a := clampf((v-0.056*j)/0.168,0,1)
-			var exit := smooth((v-0.51-0.045*(5-j))/0.25)
-			if a<=0 or exit>=1:
-				continue
-			var side := 1 if j%2 else -1
-			var p := Vector2(200+side*(83+15*sin(j)),720-122*j+190*(1-smooth(a))-1050*exit)
-			round_foot(g,p,94*smooth(a/0.83),side*0.08,sin(PI*clampf((a-0.47)/0.53,0,1)),1.0)
-		foam(g,v,true)
+	if _glass_bg == null:
+		_glass_bg = gradient([Color("31c5fa"),Color("127cef"),Color("1445c1")])
+		_glass_bg.width = 256
+		_glass_bg.height = 256
+		_glass_bg.fill = GradientTexture2D.FILL_RADIAL
+		_glass_bg.fill_from = Vector2(0.45,0.58)
+		_glass_bg.fill_to = Vector2(1,1)
+	var screen := get_viewport_rect().size
+	var k := minf(screen.x/390, screen.y/844)
+	var alpha := smoothstep(0.0,0.17,v)*(1.0-smoothstep(0.78,1.0,v))
+	g.draw_set_transform_matrix(Transform2D.IDENTITY)
+	g.draw_texture_rect(_glass_bg,Rect2(Vector2.ZERO,screen),false,Color(1,1,1,alpha))
+	var at := [Vector2(124,548),Vector2(264,390),Vector2(131,225)]
+	var sec := load_time if not loading_path.is_empty() else v*1.32
+	for i in 3:
+		var side := 1.0 if i==1 else -1.0
+		var u := (sec-0.01-0.225*i)/0.535
+		if u < 0: continue
+		var p: Vector2 = screen*0.5+(at[i]-Vector2(195,422))*k
+		var angle := deg_to_rad(13.0 if i==1 else (-14.0 if i==0 else -11.0))
+		var rect := Rect2(-105,-105,210,210)
+		g.draw_set_transform(p,angle,Vector2.ONE*k)
+		g.draw_texture_rect(GLASS[3],rect,false,Color(1,1,1,alpha*0.8*smoothstep(0.645,0.925,u)))
+		if u>=1: continue
+		var reach := smoothstep(0.0,0.31,u)*(1.0-smoothstep(0.64,1.0,u))
+		g.draw_set_transform(p+Vector2(43*side,61).rotated(angle)*k*(1-reach),angle,Vector2.ONE*k*lerpf(0.6,1,reach))
+		var near := smoothstep(0.20,0.32,u)*(1.0-smoothstep(0.78,0.85,u))
+		var press := smoothstep(0.31,0.45,u)*(1.0-smoothstep(0.64,0.79,u))
+		for j in 3:
+			var weight: float = [0.7*(1-near),near*(1-press),press][j]
+			if weight>0: g.draw_texture_rect(GLASS[j],rect,false,Color(1,1,1,alpha*reach*weight))
+	g.draw_set_transform_matrix(Transform2D.IDENTITY)
 	if not loading_path.is_empty():
-		loading_label(g,v)
-	g.draw_set_transform_matrix(base)
-
-## The cover body: two arcs (quadratic, control 65 above) filled with the web's
-## three-stop gradient #00bdff → #1362f6 → #143abe between the two edges.
-func fill_wave(g: Node2D, top: float, bottom: float) -> void:
-	g.draw_set_transform_matrix(base)
-	var rows := 10
-	var cols := 32
-	for c in cols:
-		for r in rows:
-			var pts := PackedVector2Array()
-			var ink := PackedColorArray()
-			for corner in [Vector2i(0,0),Vector2i(1,0),Vector2i(1,1),Vector2i(0,1)]:
-				var u := float(c+corner.x)/cols
-				var w := float(r+corner.y)/rows
-				var arc := 130*u*(1-u)
-				var y := lerpf(top-arc,bottom-arc,w)
-				pts.append(Vector2(200+width*(u-0.5),y))
-				ink.append(wave_color(y,top,bottom))
-			g.draw_polygon(pts,ink)
-
-static func wave_color(y: float, top: float, bottom: float) -> Color:
-	var k := clampf((y-top)/(bottom-top),0,1) if absf(bottom-top)>0.001 else 0.0
-	if k<0.5:
-		return Color("00bdff").lerp(Color("1362f6"),k*2)
-	return Color("1362f6").lerp(Color("143abe"),k*2-1)
-
-## Web roundFoot (foot 4 · 원형 젤리): white disc (#FFFFFF) with a dark rim and the coral pad (knead_pad),
-## mirrored on the right side of the screen.
-func round_foot(g: Node2D, p: Vector2, radius: float, rot: float, press: float, alpha: float) -> void:
-	if radius<0.05 or alpha<=0:
-		return
-	var squash := Vector2(1+0.105*press,1-0.105*press)*radius/94
-	g.draw_set_transform_matrix(base*Transform2D(rot,squash,0,p))
-	# Web roundFoot: fill to .95r-line/2, then a stroke centred there (each op at the same alpha,
-	# so a fading foot stays see-through instead of a black disc showing grey through the white).
-	var line := 13.0*332/627  # web rim
-	g.draw_circle(Vector2.ZERO,89.3-line/2,Color(Color(T.kneadBase),alpha),true,-1,true)
-	g.draw_arc(Vector2.ZERO,89.3-line/2,0,TAU,96,Color(Color("080808"),alpha),line,true)
-	if p.x>200:
-		g.draw_set_transform_matrix(base*Transform2D(rot,squash,0,p)*Transform2D(0,Vector2(-1,1),0,Vector2.ZERO))
-	g.draw_texture_rect(Pad,Rect2(-55.46,-57.34,110.92,112.05),false,Color(1,1,1,alpha))
-
-## Web knead28: feet arrive from the bottom up, press, fade and leave upward on exit.
-func knead(g: Node2D, cycle: float, exit: float) -> void:
-	for j in 6:
-		var age := cycle-0.15*j
-		var release := cycle-1.08-0.11*j
-		if age<=0 or release>=0.23:
-			continue
-		var arrive := smooth(age/0.17)
-		var press := smooth((age-0.07)/0.07)*(1-smooth((age-0.14)/0.13))
-		var fade := smooth(release/0.23)
-		var leave := smooth(exit/0.96)
-		var side := 1 if j%2 else -1
-		var p := Vector2(200+side*(83+15*sin(j)-6*press),720-122*j+78*(1-arrive)+13*press-76*fade-1110*leave)
-		var radius := 94*arrive*(1+0.07*press)*(1-0.63*fade)
-		if radius<0.05 or p.y< -130:
-			continue
-		round_foot(g,p,radius,side*(0.08-0.05*press),press,arrive*(1-fade))
-
-## Web bubbles28: paw-print bubbles rising while the scene loads.
-func bubbles(g: Node2D, sec: float, front: bool, opacity: float) -> void:
-	if opacity<=0:
-		return
-	var count := 22 if front else 104
-	for i in count:
-		var n := i+(157 if front else 0)
-		var u := fposmod(sec/(1.22+0.013*posmod(n*31,79))+n*0.61803399,1)
-		var y := 850-905*(0.76*u+0.24*u*u)
-		var x := 200+(8+fposmod(n*83.13,384)-200)*width/400+12*sin(10*u+n)
-		var size := 8.0+posmod(n*19,23)
-		var ink := Color(1,1,1,opacity*float(T.pawAlpha)*(0.43 if front else 0.72)*smooth(u*9)*smooth((1-u)*9))
-		g.draw_set_transform_matrix(base*Transform2D(0.44*sin(u*6+n),Vector2(x,y)))
-		if n%4:
-			g.draw_texture_rect(Paw,Rect2(-Vector2.ONE*size/2,Vector2.ONE*size),false,ink)
-		else:
-			g.draw_arc(Vector2.ZERO,size*0.24,0,TAU,25,ink,1.3,true)
-		g.draw_circle(Vector2(4,size*0.74),1.8,ink)
-
-## Web overlay20 load label: dark pill, "로딩 중" and three bouncing dots, the whole time.
-func loading_label(g: Node2D, v: float) -> void:
-	var font := Kit.font_extra()
-	var label := tr("SKY_LOADING")
-	var w := font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,51).x/3
-	var box_w := maxf(128,w+69)
-	var left := 200-box_w/2
-	g.draw_set_transform_matrix(base)
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color("0c2358f5")
-	box.set_corner_radius_all(23)
-	g.draw_style_box(box,Rect2(left,377,box_w,46))
-	g.draw_set_transform_matrix(base*Transform2D(0,Vector2.ONE/3,0,Vector2(left+20,406)))
-	g.draw_string(font,Vector2.ZERO,label,HORIZONTAL_ALIGNMENT_LEFT,-1,51,Color.WHITE)
-	g.draw_set_transform_matrix(base)
-	var clock := minf(v,0.5)
-	for j in 3:
-		var beat := 0.5+0.5*cos((hold_time+clock)*TAU/0.96-j*1.35)
-		g.draw_circle(Vector2(left+w+29+9*j,403-3*beat),2.25,Color(1,1,1,0.45+0.55*beat),true,-1,true)
-
-func foam(g: Node2D, v: float, front: bool, opacity := 1.0) -> void:
-	var count := 44 if front else 160
-	for i in count:
-		var j := i+(256 if front else 0)
-		var u := (v-0.002-posmod(j*29,89)/410.0)/(0.45+posmod(j*31,71)/285.0)
-		if u<=0 or u>=1:
-			continue
-		var x := 200+(fposmod(j*81.37,396)-198)*width/400+14*sin(9*u+j*6.5)
-		var y := 850-(980+60*sin(j))*(u*0.68+0.32*u*u)
-		# Web: with cover OFF the front foam keeps clear of the logo.
-		if front and not covers() and absf(x-200)<135 and y<335:
-			continue
-		var size := 8.0+posmod(j*23,28)
-		var ink := Color(1,1,1,opacity*float(T.pawAlpha)*smooth(u*6)*smooth((1-u)*6)*(0.52 if front else 0.83))
-		g.draw_set_transform_matrix(base*Transform2D(0.45*sin(j+u*7),Vector2(x,y)))
-		if i%3==1:
-			g.draw_arc(Vector2.ZERO,size*0.19,0,TAU,25,ink,1.5,true)
-		else:
-			g.draw_texture_rect(Paw,Rect2(-Vector2.ONE*size/2,Vector2.ONE*size),false,ink)
-		g.draw_circle(Vector2(5,size*0.78),1.9,ink)
+		g.draw_string(Kit.font_extra(),Vector2(0,screen.y*0.9),tr("SKY_LOADING"),HORIZONTAL_ALIGNMENT_CENTER,screen.x,maxi(12,int(17*k)),Color(1,1,1,alpha))

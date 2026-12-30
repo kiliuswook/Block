@@ -10,6 +10,9 @@ extends Control
 
 signal finished
 
+# Optional portrait presentation. The purchase and the pull belong to Title.
+var classic: Control
+
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const Machine := preload("res://core/scripts/gacha_machine.gd")
 const VideoCover := preload("res://core/scripts/video_cover.gd")
@@ -98,6 +101,7 @@ var _vid: Control
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_meta("ui_dim", true)  # 화면을 다 덮는 연출 판 — 간격 감사·측정이 뒤 로비를 보지 않게 (2026-12-25)
@@ -126,6 +130,13 @@ func _layer(painter: Callable) -> Control:
 
 ## 연출 시작. from = 상점에 서 있던 기계 그림의 자리 (이 컨트롤 좌표).
 func play(hits: Array, m: int, from: Rect2) -> void:
+	if is_instance_valid(classic):
+		pull = hits
+		mode = m
+		get_viewport().gui_release_focus()
+		show()
+		classic.begin_draw(hits)
+		return
 	pull = hits
 	mode = m
 	machine = Machine.new(m)
@@ -168,6 +179,9 @@ func pickup() -> bool:
 
 ## 끝까지 건너뛰기 — 한 장은 열린 모습으로, 여러 장은 바로 결과 트레이로.
 func skip() -> void:
+	if is_instance_valid(classic):
+		classic.skip_show()
+		return
 	if not visible:
 		return
 	if phase == VIDEO:
@@ -181,6 +195,9 @@ func skip() -> void:
 
 ## 화면을 누름 — 다음 장면으로.
 func tap() -> void:
+	if is_instance_valid(classic):
+		classic.touch_draw()
+		return
 	if not visible:
 		return
 	if phase == VIDEO:
@@ -245,6 +262,10 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(classic):
+		if visible:
+			classic.tick_draw(delta)
+		return
 	if not visible:
 		return
 	var d := minf(delta, 0.05)
@@ -483,7 +504,7 @@ func _shake_off() -> Vector2:
 ## 무대 가운데 선 기계 자리.
 func _stage_rect() -> Rect2:
 	var ts: Vector2 = machine.tex_size()
-	var w := minf(size.x * 0.62, size.y * 0.70 * ts.x / ts.y)
+	var w := minf(size.x * (0.65 if _intro else 0.77), size.y * 0.70 * ts.x / ts.y)
 	var sz := Vector2(w, w * ts.y / ts.x)
 	return Rect2(Vector2((size.x - sz.x) / 2.0, size.y * 0.47 - sz.y / 2.0), sz)
 
@@ -590,7 +611,7 @@ func _land_pos(i: int) -> Vector2:
 
 
 func _land_d() -> float:
-	return _stage_rect().size.x * 0.26
+	return minf(_stage_rect().size.x * 0.26, size.x / 5.8)
 
 
 func cap_color(i: int) -> String:
@@ -603,6 +624,8 @@ func cap_color(i: int) -> String:
 
 
 func _draw() -> void:
+	if is_instance_valid(classic):
+		return
 	if machine == null:
 		return
 	if phase == VIDEO:
@@ -754,7 +777,7 @@ func _tall() -> bool:
 
 
 func _buddy_s() -> float:
-	return _stage_rect().size.x * 0.36
+	return _stage_rect().size.x * (0.26 if _tall() else 0.36)
 
 
 func _hop_h() -> float:
@@ -773,7 +796,7 @@ func _buddy_spot() -> Vector2:
 func _buddy_aside() -> Vector2:
 	var r := _stage_rect()
 	if _tall():  # 세로는 옆 폭이 좁다 — 기계 왼쪽 아래 모서리 앞
-		return Vector2(r.position.x + r.size.x * 0.06, r.end.y + _buddy_s() * 0.10)
+		return Vector2(r.position.x + r.size.x * 0.14, r.end.y + _buddy_s() * 0.10)
 	return Vector2(r.position.x - _buddy_s() * 0.72, r.end.y)
 
 
@@ -917,6 +940,8 @@ func _draw_drops(r: Rect2) -> void:
 
 ## 열린 뒤 흐른 시간에 따른 냥이 — 하얀 빛 덩어리로 튀어 올라 제 색을 찾는다.
 func _draw_cat(ci: Control) -> void:
+	if is_instance_valid(classic):
+		return
 	if phase != OPEN or pull.is_empty():
 		return
 	var d := _hero_d()
@@ -946,6 +971,8 @@ func _draw_cat(ci: Control) -> void:
 
 
 func _draw_front(ci: Control) -> void:
+	if is_instance_valid(classic):
+		return
 	if pull.is_empty():
 		return
 	if phase == WAIT or phase == SHAKE:
@@ -1012,7 +1039,7 @@ func _draw_hero_open(ci: Control) -> void:
 				Color(1, 1, 1, 1.0 - lu * lu))
 	if bot != null:
 		ci.draw_set_transform(Vector2(c.x, _bowl_y()), 0.0, Vector2.ONE)
-		ci.draw_texture_rect(bot, Rect2(-100.0 * k, 5.7 * k, 200.0 * k, 95.7 * k), false)
+		ci.draw_texture_rect(bot, Rect2(-100.0 * k, 0, 200.0 * k, 100.0 * k), false)
 	ci.draw_set_transform(Vector2.ZERO)
 	ring(ci, c, t / 0.55, d * 1.1)
 	burst(ci, c, t / 1.3, 9, d * 1.2, 41)

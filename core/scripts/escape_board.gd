@@ -150,6 +150,7 @@ var bomb_gap_scale := 1.0  # 시뮬레이션(tests/endless_sim --bomb-gap=)이 �
 var bomb_t := BOMB_FIRST_DELAY  # 다음 폭탄까지 남은 시간
 var bomb_drops: Array = []  # [열, 윗변 y(px), 남은 예고 초] — 예고 중·떨어지는 중
 var bomb_fuse := {}  # Vector2i(격자의 BOMB 칸) -> 남은 심지 초
+var jelly_hazards = null  # Optional mobile renderer. Legacy effects keep their two-field format.
 var booms: Array = []  # [중심, 경과] — 폭발 그림 (REC_FX_ARRAYS 로 리플레이에도 남는다)
 var bomb_count := 0  # 이 판에 터진 폭탄 수 (시험·기록용)
 ## 판 방해 요소 셋(가시 블록·번개·불덩이, 2026-12-09) — core/scripts/hazards.gd, docs/systems/hazards.md.
@@ -167,6 +168,7 @@ var weapon_cd := 0.0  # 남은 쿨타임 (초). 판 시작 = 쿨타임 가득에
 var plants: Array = []  # 째깍 폭탄 [칸(Vector2i), 남은 초, 단계] — 놓은 자리에 붙어 있다가 터진다 (2026-12-20)
 var weapon_hits: Array = []  # 발사체가 닿을 차례를 기다리는 타격 [남은 초, 칸(Vector2i) 또는 떨어지는 블록 한 칸({"lp": 블록, "i": 모양 칸 번호})]
 var weapon_shots: Array = []  # 빔 연사: 아직 안 나간 발 [남은 초, 사거리(px), 쏜 냥이] (2026-12-15)
+var _gear_fx_levels: Array = []  # Art only. Preserve the four-field replay format.
 var wfx: Array = []  # [무기 번호, 시작점, 끝점, 경과] — 발사체·타격 그림 (REC_FX_ARRAYS 로 리플레이에도 남는다)
 var weapon_breaks := 0  # 이 판에 무기로 부순 칸 수 (시험·기록용)
 var weapon_uses := 0  # 이 판에 쓴 횟수
@@ -386,6 +388,83 @@ var shutter_bonus_done := false  # curtain reached the stack: no more empty rows
 var shutter_pop := 0.0  # flare left on the tally after its latest tick
 var playing := false
 var is_paused := false
+const DEFAULT_ROW := 4
+var row_style := DEFAULT_ROW
+const DEFAULT_CRACK := 4
+const CRACK_B := preload("res://shared/sky_race/crack_b.svg")
+var crack_style := DEFAULT_CRACK
+const ENTRY_TIME := 0.22
+const DEFAULT_ENTRY := 2
+var entry_style := DEFAULT_ENTRY
+const DEFAULT_DESCENT := 4 # B with occupied surfaces excluded
+var descent_style := DEFAULT_DESCENT
+const DEFAULT_RECONTACT := 2
+var recontact_style := DEFAULT_RECONTACT
+const DEFAULT_PIVOT := 2
+var pivot_style := DEFAULT_PIVOT
+const DEFAULT_BRAKE := 2
+var brake_style := DEFAULT_BRAKE
+const DEFAULT_LAUNCH := 2
+var launch_style := DEFAULT_LAUNCH
+const DEFAULT_LEDGE := 2
+var ledge_style := DEFAULT_LEDGE
+const DEFAULT_BUMP := 2
+var bump_style := DEFAULT_BUMP
+const DEFAULT_APEX := 2
+var apex_style := DEFAULT_APEX
+const DEFAULT_BONK := 2
+var bonk_style := DEFAULT_BONK
+const DEFAULT_TAIL := 2
+var tail_style := DEFAULT_TAIL
+const DEFAULT_PRESSURE := 2
+var pressure_style := DEFAULT_PRESSURE
+const DEFAULT_RECOVER := 2
+var recover_style := DEFAULT_RECOVER
+const DEFAULT_GAZE := 2
+var gaze_style := DEFAULT_GAZE
+const DEFAULT_ALERT := 2
+var alert_style := DEFAULT_ALERT
+const DEFAULT_RELIEF := 2
+var relief_style := DEFAULT_RELIEF
+const DEFAULT_BALANCE := 2
+var balance_style := DEFAULT_BALANCE
+const DEFAULT_SLIDE := 2
+var slide_style := DEFAULT_SLIDE
+var two_paws := true
+const DEFAULT_FRICTION := 2
+var friction_style := DEFAULT_FRICTION
+const DEFAULT_KICK := 2
+var kick_style := DEFAULT_KICK
+const DEFAULT_DOUBLE := 2
+var double_style := DEFAULT_DOUBLE
+const DEFAULT_PLUNGE := 1
+var plunge_style := DEFAULT_PLUNGE
+const DEFAULT_BRACE := 2
+var brace_style := DEFAULT_BRACE
+var elastic_landing := true
+const DEFAULT_CHAIN := 2
+var chain_style := DEFAULT_CHAIN
+const DEFAULT_STRIDE := 2
+var stride_style := DEFAULT_STRIDE
+const DEFAULT_VAULT := 2
+var vault_style := DEFAULT_VAULT
+const DEFAULT_AIRTURN := 2
+var airturn_style := DEFAULT_AIRTURN
+const DEFAULT_COAST := 2
+var coast_style := DEFAULT_COAST
+const DEFAULT_RESUME := 2
+var resume_style := DEFAULT_RESUME
+const DEFAULT_DRIFT := 2
+var drift_style := DEFAULT_DRIFT
+const DEFAULT_CATCH := 2
+var catch_style := DEFAULT_CATCH
+var motion_polish := true
+var sweat_preview := true
+var sweat_adjust := Vector2.ZERO
+var sweat_fit := true
+var _rider_cells := {}
+var entry_age := ENTRY_TIME
+var crack_age := {}
 var break_fx: Array = []  # [cell: Vector2i, age: float]
 var mode := Mode.CLASSIC
 var rows := PIT_ROWS  # pit height in cells
@@ -503,6 +582,8 @@ var sparks: Array = []  # [pos, age, size, color] — 부서진 자리의 타격
 const SPARK_TIME := 0.42  # 5칸 ≈ 12fps
 var rings: Array = []  # [pos, age, radius, color] — 착지 충격 링
 var row_flash: Array = []  # [row_y, age] — 지워지는 줄의 섬광
+const DEFAULT_LOCK := 4  # B1
+var lock_style := DEFAULT_LOCK
 var lock_flash: Array = []  # [cells, age, color] — 격자에 박히는 순간
 var lands: Array = []  # [모서리(바닥선), age, Vector2(방향 ±1, 크기 배율), color] — 착지 먼지 (LAND_FX_*)
 var banner_key := ""  # 멀티 라인 배너 번역 키
@@ -626,6 +707,7 @@ func start_game() -> void:
 	weapon_hits.clear()
 	weapon_shots.clear()
 	wfx.clear()
+	_gear_fx_levels.clear()
 	weapon_breaks = 0
 	weapon_uses = 0
 	weapon_chain = 0
@@ -675,11 +757,14 @@ func start_replay(rep: Dictionary) -> void:
 	anchor.clear()
 	ore_fx.clear()
 	break_fx.clear()
+	crack_age.clear()
+	_rider_cells.clear()
 	loose.clear()
 	bomb_drops.clear()
 	bomb_fuse.clear()
 	booms.clear()
 	wfx.clear()
+	_gear_fx_levels.clear()
 	plants.clear()
 	piece_type = ""
 	next_type = ""
@@ -852,8 +937,13 @@ func _fx_reset() -> void:
 
 ## 연출 타이머 한 곳. 임팩트 프레임·셔터 연출 중에도 계속 돌아간다.
 func _age_fx(delta: float) -> void:
+	entry_age = minf(ENTRY_TIME,entry_age + delta)
 	_aging = true
 	_plant_fx_sync()
+	for pos in crack_age.keys():
+		crack_age[pos] += delta
+		if crack_age[pos] > 0.24 or not cracked.has(pos):
+			crack_age.erase(pos)
 	for fx in break_fx:
 		fx[1] += delta
 	break_fx = break_fx.filter(func(fx: Array) -> bool: return fx[1] < BREAK_FX_TIME)
@@ -902,6 +992,8 @@ func _age_fx(delta: float) -> void:
 	for e in wfx:
 		e[3] += delta
 	wfx = wfx.filter(func(e: Array) -> bool: return e[3] < wfx_life(e))
+	if not _gear_fx_levels.is_empty():
+		_gear_fx_levels = _gear_fx_levels.filter(func(entry: Array) -> bool: return float(entry[0][3]) < wfx_life(entry[0]))
 	_aging = false
 
 
@@ -1637,6 +1729,8 @@ func _detach_piece() -> void:
 	loose.append({"t": piece_type, "r": piece_rot, "p": piece_pos,
 			"s": PieceState.FALLING, "ft": 0.0, "lt": 0.0, "o": piece_ore,
 			"f0": piece_pos.y, "k": piece_spike})
+	if entry_style > 0 and no_spin and not piece_spike:
+		loose.back()["entry_age"] = entry_age
 	piece_spike = false
 	if _resolve_loose_overlap(loose.size() - 1) or not playing:
 		return
@@ -1723,6 +1817,10 @@ func _step_loose(delta: float) -> void:
 	while i < loose.size():
 		var e: Dictionary = loose[i]
 		if e.s == PieceState.FALLING:
+			if e.has("entry_age"):
+				e.entry_age += delta
+				if e.entry_age >= ENTRY_TIME:
+					e.erase("entry_age")
 			e.ft += delta
 			while e.ft >= interval and playing:
 				e.ft -= interval
@@ -2610,8 +2708,11 @@ func _bomb_explode(c: Vector2i) -> void:
 	for e: Array in plants:  # 휘말린 째깍 폭탄도 따라 터진다 (2026-12-28)
 		if absi(e[0].x - c.x) <= 1 and absi(e[0].y - c.y) <= 1:
 			plant_ignite(e, Weapons.PLANT_CHAIN)
-	booms.append([center, 0.0])
-	rings.append([center, 0.0, CELL * 2.2, Color(1.0, 0.55, 0.15)])
+	if jelly_hazards != null:
+		booms.append([center, 0.0, 0])
+	else:
+		booms.append([center, 0.0])
+		rings.append([center, 0.0, CELL * 2.2, Color(1.0, 0.55, 0.15)])
 	_spawn_dust(center, 10, 1.2)
 	shake(SHAKE_MAX * 0.7)
 	_freeze(0.08)
@@ -2773,6 +2874,9 @@ func _draw_booms() -> void:
 	for e: Array in booms:
 		var k := clampf(float(e[1]) / BOOM_TIME, 0.0, 1.0)
 		# 2026-12-19: 그림 한 장 부풀리기 → 8칸 폭발 시트(번쩍 → 별 → 불 구름 → 연기)
+		if jelly_hazards != null and e.size() >= 3 and typeof(e[2]) != TYPE_BOOL:
+			jelly_hazards.burst(self, e[0], int(e[2]), k, COLS * CELL)
+			continue
 		var bd := CELL * 3.8
 		if Fx.draw(self, "fx_boom", k, Rect2((e[0] as Vector2) - Vector2(bd, bd) * 0.5, Vector2(bd, bd))):
 			continue
@@ -3153,7 +3257,8 @@ func _rec_scan_fx() -> void:
 	for key: String in REC_FX_ARRAYS:
 		var n: int = REC_FX_ARRAYS[key]
 		for e: Array in get(key):
-			if e.size() == n:
+			var shaped := key in ["booms", "break_fx"] and e.size() == 3 and typeof(e[2]) == TYPE_INT
+			if e.size() == n or shaped:
 				_rec_fx(["ar", key, e.duplicate(true)])
 				e.append(true)
 	if banner_age < _rec_banner:
@@ -3212,7 +3317,7 @@ func _clear_lines() -> int:
 	var new_fuse := {}
 	for c in grid:
 		if c.y in full_rows:
-			break_fx.append([c, 0.0])
+			break_fx.append([c, 0.0, 2])
 			_spawn_shards(_cell_rect(c).get_center(), _cell_color(grid[c]), 3)
 			_bank_ore(c, ORE_VALUE)  # 줄로 지운 금도 제값 — 지우면 손해가 되면 안 된다
 			continue
@@ -3426,7 +3531,7 @@ func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
 		_break_fx_at(best, _cell_color(grid[best]))
 		cracked.erase(best)
 		grid.erase(best)
-		break_fx.append([best, 0.0])
+		break_fx.append([best, 0.0, 1])
 		_bank_ore(best, ORE_VALUE)
 		_fever_gain(FEVER_ORE_GAIN)
 		_add_score(BREAK_SCORE)
@@ -3440,7 +3545,7 @@ func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
 		cracked.erase(best)
 		grid.erase(best)
 		anchor.erase(best)
-		break_fx.append([best, 0.0])
+		break_fx.append([best, 0.0, 1])
 		_add_score(BREAK_SCORE)
 		_fever_gain(FEVER_BREAK_GAIN)  # 부수는 것도 무한의 동사다
 		Sfx.play("break")
@@ -3448,6 +3553,8 @@ func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
 			_settle_grid()
 	else:
 		cracked[best] = true
+		if crack_style != 0:
+			crack_age[best] = 0.0
 		shake(3.0)
 		_spawn_dust(_cell_rect(best).get_center(), 3, 0.5)
 		Sfx.play("crack")
@@ -3460,6 +3567,7 @@ func _spawn_piece() -> void:
 		next_type = _draw_from_bag()
 		next_rot = _roll_rot(next_type)
 	piece_type = next_type
+	entry_age = 0.0
 	# 회전·내리기 없는 판: NEXT 에 보이던 방향 그대로 나온다 (그 밖의 판은 늘 0).
 	piece_rot = next_rot if no_spin and piece_type != "O" else 0
 	piece_spike = next_spike
@@ -3908,16 +4016,24 @@ func _draw() -> void:
 				continue
 			if str(grid[c]) == BOMB:
 				continue  # 폭탄은 _draw_bombs() 가 위험 범위와 같이 그린다
-			_draw_cell(c, _cell_color(grid[c]))
+			var reacting := crack_style > 0 and crack_age.has(c) and cracked.has(c)
+			if reacting:
+				_crack_pose(c)
+			_draw_cell(c, _cell_color(grid[c]), grid[c])
 			if ore.has(c):
 				_draw_ore(_cell_rect(c).get_center())
 			if cracked.has(c):
 				_draw_crack(c)
+			if reacting:
+				draw_set_transform(Vector2.ZERO)
 	_draw_lock_flash()
 	for fx in break_fx:
 		var t: float = 1.0 - fx[1] / BREAK_FX_TIME
-		var r := _cell_rect(fx[0]).grow(-CELL * 0.5 * (1.0 - t))
-		draw_rect(r, Color(1.0, 1.0, 0.8, 0.7 * t))
+		var source := int(fx[2]) if fx.size() >= 3 and typeof(fx[2]) == TYPE_INT else 0
+		if source == 1 or (source == 2 and row_style == DEFAULT_ROW):
+			_paint_break(_cell_rect(fx[0]), t)
+		else:
+			draw_rect(_cell_rect(fx[0]).grow(-CELL * 0.5 * (1.0 - t)), Color(1.0, 1.0, 0.8, 0.7 * t))
 	_draw_row_flash(w)
 	_draw_trails()
 	_draw_loose()
@@ -4403,6 +4519,28 @@ func _spin_pivot(t: String, pos: Vector2i) -> Vector2:
 	return (Vector2(pos) + Vector2.ONE * half) * CELL
 
 
+static func entry_transform(style: int, age: float, cells: Array) -> Transform2D:
+	var f := clampf(age/ENTRY_TIME,0,1)
+	if style == 1:
+		return Transform2D(0.0,Vector2.UP*CELL*0.44*pow(1.0-f,3))
+	if style == 2:
+		var center := Vector2.ZERO
+		for c: Vector2i in cells:
+			center += (Vector2(c)+Vector2(0.5,0.5))*CELL
+		center /= maxi(cells.size(),1)
+		var factor := 1.0-0.16*(1.0-f)*(1.0-f)*cos(f*TAU)
+		return Transform2D(0.0,Vector2.ONE*factor,0.0,center*(1.0-factor))
+	return Transform2D.IDENTITY
+
+
+# Visual offset only. The logical cells, rider surfaces and timers stay unchanged.
+func _press_offset(source: int) -> float:
+	if not pressure_style or not is_instance_valid(player) or not player.alive or player._squeeze == null:
+		return 0.0
+	var rig := player._squeeze
+	return rig.press_offset if rig.press_source == source else 0.0
+
+
 func _draw_piece() -> void:
 	var color: Color = Board.COLORS[piece_type]
 	var pulse := 0.0
@@ -4447,12 +4585,19 @@ func _draw_piece() -> void:
 		cen /= float(maxi(cells.size(), 1))
 		var sc := Vector2(1.0 + 0.22 * sq, 1.0 - 0.26 * sq)
 		m *= Transform2D(0.0, sc, 0.0, Vector2.ZERO).translated_local(-cen).translated(cen)
+	var entering: bool = entry_style > 0 and entry_age < ENTRY_TIME and piece_state == PieceState.TRACKING and not piece_spike
+	if entering:
+		m *= entry_transform(entry_style,entry_age,cells)
+	if piece_state == PieceState.FALLING:
+		m.origin.y += _press_offset(-1)
 	draw_set_transform_matrix(m)
 	for i in range(cells.size()):
 		var c: Vector2i = cells[i]
 		if mode == Mode.ENDLESS or c.y >= 0:
 			var p := Vector2(c) * CELL
-			_draw_block(p, color)
+			_draw_block(p, color, piece_type)
+			if entering and entry_style == 3:
+				paint_lock(self,_cell_rect(c),1.0-entry_age/ENTRY_TIME,DEFAULT_LOCK,false)
 			if i == piece_ore:
 				_draw_ore(p + Vector2(CELL, CELL) * 0.5, color.a)
 			if piece_state == PieceState.LANDED:
@@ -4479,18 +4624,121 @@ func _draw_piece() -> void:
 				str(remain), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1, 1, 1, 0.9))
 
 
+# Cache only visual contact, separately from the simulated pieces and replay data.
+# Keep following the same top face across a grid step until the paws catch up.
+func _update_rider_cells() -> void:
+	var next := {}
+	for cat: Player in _board_cats():
+		if not is_instance_valid(cat) or not cat.alive or cat.velocity.y < 0:
+			continue
+		var feet := cat.rect()
+		var previous: Dictionary = _rider_cells.get(cat,{})
+		var occupied := {}
+		for e: Dictionary in loose:
+			if e.s != PieceState.FALLING or e.get("k",false):
+				continue
+			var cells := _loose_cells(e)
+			for c: Vector2i in cells:
+				if cells.has(c+Vector2i.UP):
+					continue
+				var r := _cell_rect(c)
+				if feet.end.x <= r.position.x or feet.position.x >= r.end.x:
+					continue
+				var gap := r.position.y - feet.end.y
+				var followed: bool = previous.get(c,"") == e.t or previous.get(c+Vector2i.UP,"") == e.t
+				if absf(gap) <= 2.0 or (followed and not cat.on_floor and gap > 0 and gap < CELL*1.9):
+					occupied[c] = e.t
+		if not occupied.is_empty():
+			next[cat] = occupied
+	_rider_cells = next
+
+
+func _ridden(c: Vector2i) -> bool:
+	for surface: Dictionary in _rider_cells.values():
+		if surface.has(c):
+			return true
+	return false
+
+
+func landing_on_loose(feet: Rect2) -> bool:
+	var probe := Rect2(feet.position.x,feet.end.y,feet.size.x,2.0)
+	for e: Dictionary in loose:
+		if e.s == PieceState.FALLING:
+			for c: Vector2i in _loose_cells(e):
+				if probe.intersects(_cell_rect(c)):
+					return true
+	return false
+
+
+# Only the exposed upper edges leave a trace after a grid step.
+func _draw_descent(e: Dictionary, color: Color) -> void:
+	var t := 1.0 - clampf(float(e.get("trail_age", e.get("ft",0.0)))/0.15,0.0,1.0)
+	if t <= 0.0 or (not e.has("trail_age") and e.p.y <= int(e.get("f0",e.p.y))):
+		return
+	var cells := _loose_cells(e)
+	for c: Vector2i in cells:
+		if cells.has(c+Vector2i.UP) or grid.has(c+Vector2i.UP):
+			continue
+		if descent_style == DEFAULT_DESCENT and _ridden(c):
+			continue
+		var p := Vector2(c)*CELL
+		var flip := (c.x+c.y)%2 == 0
+		var tint := color.lerp(Color.WHITE,0.42)
+		match descent_style:
+			1:
+				for j in 2:
+					var x := 0.18 if j == 0 else 0.82
+					var h := 0.57 if (j == 0) == flip else 0.29
+					var at := p+Vector2(x,-0.09)*CELL
+					var tip := at-Vector2.DOWN*h*CELL*t
+					var ink := Color(0.89,0.95,1.0,t*0.72)
+					draw_line(at,tip,ink,3.2,true)
+					draw_circle(tip,1.6,ink,true,-1,true)
+					draw_circle(at,1.6,ink,true,-1,true)
+			2, DEFAULT_DESCENT:
+				var h := CELL*0.74*t
+				var size := Vector2(CELL*0.78,h+CELL*0.14)
+				var start := p+Vector2(CELL*0.11,-h)
+				var clear := Color(tint,0)
+				var lit := Color(tint,0.49*t)
+				draw_polygon(PackedVector2Array([start,start+Vector2(size.x,0),start+size,start+Vector2(0,size.y)]),PackedColorArray([clear,clear,lit,lit]))
+			3:
+				var at := p+Vector2(0.3 if flip else 0.7,-0.22-0.46*(1.0-t))*CELL
+				var star := PackedVector2Array()
+				for j in 8:
+					star.append(at+Vector2.from_angle(j*PI/4.0)*(8.0 if j%2==0 else 2.8)*sqrt(t))
+				draw_colored_polygon(star,Color(tint,t))
+				draw_circle(p+Vector2(0.73 if flip else 0.27,-0.14-0.2*(1.0-t))*CELL,3.2*t,Color(1,1,1,0.8*t),true,-1,true)
+
+
 ## Detached endless pieces: full-color while falling, lock-pulse while landed.
 func _draw_loose() -> void:
-	for e: Dictionary in loose:
+	if descent_style == DEFAULT_DESCENT and (not loose.is_empty() or not _rider_cells.is_empty()):
+		_update_rider_cells()
+	for index in loose.size():
+		var e: Dictionary = loose[index]
 		var color: Color = Board.COLORS[e.t]
 		var pulse := 0.0
-		if e.s == PieceState.LANDED:
+		var rim: bool = e.s == PieceState.LANDED and jelly_hazards != null and not e.get("k", false)
+		var progress := clampf(float(e.lt) / LOCK_GRACE, 0.0, 1.0) if rim else 0.0
+		if rim:
+			color = color.lightened(0.115 * (1.0 - progress))
+		elif e.s == PieceState.LANDED:
 			pulse = 0.5 + 0.5 * sin(e.lt * 16.0)
 			color = color.lightened(0.18 + 0.18 * pulse)
 		var cells := _cells(e.t, e.r, e.p)
 		var oi := int(e.get("o", -1))
 		var gone := int(e.get("x", 0))
 		var bounced: bool = e.s == PieceState.LANDED and float(e.lt) < LAND_BOUNCE_TIME and Fx.tex("fx_land") != null
+		if descent_style > 0 and e.s == PieceState.FALLING and not e.get("k", false):
+			_draw_descent(e,color)
+		var age := float(e.get("entry_age", ENTRY_TIME))
+		var entering: bool = entry_style > 0 and age < ENTRY_TIME and e.s == PieceState.FALLING
+		var offset := _press_offset(index) if e.s == PieceState.FALLING else 0.0
+		if offset > 0:
+			draw_set_transform(Vector2(0,offset))
+		elif entering:
+			draw_set_transform_matrix(entry_transform(entry_style,age,cells))
 		if bounced:
 			# 닿은 블록이 바닥 쪽으로 납작 눌렸다가 펴진다 (아랫변 고정 — 바닥을 파고들지 않게)
 			var q := 1.0 - float(e.lt) / LAND_BOUNCE_TIME
@@ -4510,13 +4758,17 @@ func _draw_loose() -> void:
 			if gone & (1 << i) != 0:
 				continue  # 장비에 맞아 부서진 칸
 			var c: Vector2i = cells[i]
-			_draw_cell(c, color)
+			_draw_cell(c, color, e.t)
+			if entering and entry_style == 3:
+				paint_lock(self,_cell_rect(c),1.0-age/ENTRY_TIME,DEFAULT_LOCK,false)
 			if i == oi:
 				_draw_ore(_cell_rect(c).get_center(), color.a)
-			if e.s == PieceState.LANDED:
+			if e.s == PieceState.LANDED and not rim:
 				draw_rect(_cell_rect(c).grow(-2.0),
 						Color(1.0, 0.96, 0.8, 0.3 + 0.45 * pulse), false, 3.0)
-		if bounced:
+		if rim:
+			jelly_hazards.landing_rim(self, _loose_cells(e) if gone != 0 else cells, progress, CELL)
+		if bounced or entering or offset > 0:
 			draw_set_transform(Vector2.ZERO)
 
 
@@ -4588,11 +4840,50 @@ func _draw_lock_flash() -> void:
 		var t: float = 1.0 - float(e[1]) / LOCK_FLASH_TIME
 		for c: Vector2i in e[0]:
 			if mode == Mode.ENDLESS or c.y >= 0:
-				draw_rect(_cell_rect(c).grow(-1.0), Color(1.0, 1.0, 0.95, 0.55 * t))
+				paint_lock(self, _cell_rect(c), t, lock_style, lock_style == 1 and not e[0].has(c + Vector2i.DOWN))
+
+
+static func paint_lock(canvas: CanvasItem, cell: Rect2, t: float, style: int, bottom: bool) -> void:
+	var rect := cell.grow(-1.0)
+	var light := Color(1.0, 1.0, 0.95, 0.55 * t)
+	if style == 0:
+		canvas.draw_rect(rect, light)
+		return
+	var u := cell.size.x
+	light.a = 0.16 * t
+	canvas.draw_rect(rect, light)
+	light.a = 0.92 * t
+	match style:
+		1: # Thin light at the base
+			if bottom:
+				var a := rect.position + Vector2(0.09, 0.87) * u
+				canvas.draw_line(a, a + Vector2.RIGHT * u * 0.79, light, u * 0.065, true)
+		2: # Inward rim
+			canvas.draw_rect(rect.grow(-u * (0.06 + 0.09 * (1.0 - t))), light, false, u * 0.05, true)
+		DEFAULT_LOCK:
+			var inset := u * (0.085 + 0.075 * (1.0 - t * t))
+			var radius := 0.13 * u
+			var half := u * 0.5 - inset - radius
+			var line := PackedVector2Array()
+			for corner in 4:
+				var angle := corner * PI * 0.5
+				var center := cell.get_center() + Vector2(half,half).rotated(angle)
+				for step in 6:
+					line.append(center + Vector2.from_angle(angle + step * PI / 10.0) * radius)
+			line.append(line[0])
+			canvas.draw_polyline(line, light, u * (0.045 + 0.025 * t), true)
+		3: # Four-point glint
+			var pos := rect.position + Vector2(0.72, 0.23 + 0.15 * t) * u
+			var points := PackedVector2Array()
+			for i in 8:
+				points.append(pos + Vector2.RIGHT.rotated(i * PI / 4.0) * u * (0.21 if i % 2 == 0 else 0.065) * sqrt(t))
+			canvas.draw_colored_polygon(points, light)
 
 
 ## 지워지는 줄: 흰 띠가 번쩍이며 얇아지고, 가운데 선이 좌우로 삐져나간다.
 func _draw_row_flash(w: float) -> void:
+	if row_style == DEFAULT_ROW:
+		return
 	for e in row_flash:
 		var t: float = clampf(float(e[1]) / ROW_FLASH_TIME, 0.0, 1.0)
 		var y: float = float(e[0]) * CELL
@@ -4924,7 +5215,76 @@ func _break_fx_at(c: Vector2i, col: Color) -> void:
 	GameState.haptic(0.35, 0.05)
 
 
+func _paint_break(r: Rect2, t: float) -> void:
+	paint_lock(self, r, t, DEFAULT_LOCK, false)
+	draw_rect(r.grow(-CELL * 0.5 * (1.0 - t*t)), Color(1,1,0.83,0.4*t))
+
+
+func _crack_pose(c: Vector2i) -> void:
+	var f := clampf(float(crack_age[c])/0.22,0,1)
+	var kick := sin(f*TAU) * (1.0-f) * (1.0-f)
+	var center := _cell_rect(c).get_center()
+	var scale_xy := Vector2.ONE
+	var angle := 0.0
+	if crack_style == 2 or crack_style == DEFAULT_CRACK:
+		scale_xy += Vector2(0.07,-0.14)*kick
+	elif crack_style == 3:
+		angle = kick * 0.14
+	var offset := Vector2.UP * kick * (3.0 if crack_style == 1 else 6.0)
+	draw_set_transform(center + offset - (center*scale_xy).rotated(angle),angle,scale_xy)
+
+
+func _crack_stroke(path: PackedVector2Array, progress: float, width: float) -> void:
+	var line := PackedVector2Array([path[0]])
+	for i in range(1,path.size()):
+		var k := clampf(progress*(path.size()-1)-(i-1),0,1)
+		if k <= 0:
+			break
+		line.append(path[i-1].lerp(path[i],k))
+	if line.size() < 2:
+		return
+	for layer in 2:
+		var tint := Color("fff4d2") if layer == 1 else Color("161839")
+		var stroke := width*0.42 if layer == 1 else width
+		draw_polyline(line,tint,stroke,true)
+		for pt in line:
+			draw_circle(pt,stroke/2,tint,true,-1,true)
+
+
 func _draw_crack(c: Vector2i) -> void:
+	if crack_style != 0:
+		var origin := Vector2(c)*CELL
+		var age := float(crack_age.get(c,1.0))
+		var f := clampf((age+0.016)/0.10,0,1)
+		var burst := clampf(1.0-age/0.20,0,1)
+		if crack_style == DEFAULT_CRACK:
+			var cut := (1.0-f)*0.88+0.055
+			var rect := _cell_rect(c)
+			rect.position.y += CELL*cut
+			rect.size.y = CELL*(1.0-cut)
+			var tex_size := CRACK_B.get_size()
+			draw_texture_rect_region(CRACK_B, rect, Rect2(0,tex_size.y*cut,tex_size.x,tex_size.y*(1.0-cut)))
+		else:
+			var path := PackedVector2Array([Vector2(31,56),Vector2(38,38),Vector2(25,30),Vector2(36,10)])
+			if crack_style == 2:
+				path = PackedVector2Array([Vector2(29,56),Vector2(36,39),Vector2(23,34),Vector2(38,10)])
+			elif crack_style == 3:
+				path = PackedVector2Array([Vector2(31,56),Vector2(26,43),Vector2(34,32),Vector2(21,12)])
+			var shift := Transform2D(0.0,origin)
+			_crack_stroke(shift*path,f,5.5 if crack_style == 1 else 7.0)
+			if crack_style >= 2:
+				_crack_stroke(shift*PackedVector2Array([path[2],Vector2(44,29),Vector2(52,19)]),f*2-1,5.0)
+			if crack_style == 3:
+				_crack_stroke(shift*PackedVector2Array([path[1],Vector2(12,38)]),f*2-1,5.0)
+		if burst > 0:
+			paint_lock(self,_cell_rect(c),burst*0.68,DEFAULT_LOCK,false)
+			if crack_style >= 2:
+				for side in [-1,1]:
+					var at := origin + Vector2(32+side*(46-12*burst),45)
+					for j in (3 if crack_style == 3 else 2):
+						var ray := Vector2(side,0).rotated(side*(j-0.6)*0.8)
+						draw_line(at+ray*3,at+ray*(3+10*burst),Color(1,0.92,0.58,burst),4,true)
+		return
 	var p := Vector2(c) * CELL
 	var col := Color(1.0, 0.96, 0.84, 0.65)
 	draw_polyline(PackedVector2Array([
@@ -4951,8 +5311,8 @@ func _cell_color(t: String) -> Color:
 	return Board.COLORS.get(t, GARBAGE_COLOR)
 
 
-func _draw_cell(c: Vector2i, color: Color) -> void:
-	_draw_block(Vector2(c) * CELL, color)
+func _draw_cell(c: Vector2i, color: Color, kind: String) -> void:
+	_draw_block(Vector2(c) * CELL, color, kind)
 
 
 ## 피버 암반: 지워지지도 부서지지도 않는 바닥. 회청색 돌 + 금 리벳으로 "다른
@@ -4976,7 +5336,7 @@ func _draw_bedrock(c: Vector2i) -> void:
 
 
 ## 블록 한 칸 (피그마 block 컴포넌트): 둥근 모서리 + 진한 외곽선 + 윗면 하이라이트.
-func _draw_block(p: Vector2, color: Color) -> void:
+func _draw_block(p: Vector2, color: Color, _kind: String = "") -> void:
 	paint_block(self, p, CELL, color)
 
 
@@ -5122,6 +5482,9 @@ func weapon_fire(side := 0) -> bool:
 			_weapon_plant(o, lv)
 			Sfx.play("fuse", 0.9)
 			shake(2.0)
+	if weapon_id in ["spring", "paw", "drill", "nade", "gust"] and not wfx.is_empty():
+		_gear_fx_levels.append([wfx.back(), lv])
+	player.gear_pose.start(weapon_id, lv, side, f, wfx.back() if not wfx.is_empty() else [])
 	weapon_uses += 1
 	if voice_mine():
 		Voice.say(GameState.selected_cat, "skill", 0, true)  # 내 냥이 장비 기합 — 두 줄을 번갈아 (voice.md 3절)
@@ -5366,7 +5729,13 @@ func _hook_trace(o: Vector2, dir: Vector2, reach: float) -> Array:
 ## 발판은 그림뿐(밟을 수 있는 칸이 아니다). 튀어 오른 뒤 이단 점프·벽 점프가 다시 찬다.
 func _weapon_spring(o: Vector2, lv: int) -> void:
 	var h := float(Weapons.stat("spring", "height", lv)) * CELL
-	player.spring_launch(-sqrt(2.0 * Player.GRAVITY * h))
+	# 중력을 먼저 적용한 뒤 이동하므로 n틱의 상승 거리는
+	# n*dt*speed - g*dt²*n*(n+1)/2. 발판 경계에서 한 픽셀의 여유를 둔다.
+	var dt := get_physics_process_delta_time()
+	var rise := h + 1.0
+	var ticks := maxi(1, roundi(sqrt(2.0 * rise / Player.GRAVITY) / dt))
+	var speed := rise / (ticks * dt) + Player.GRAVITY * dt * (ticks + 1) * 0.5
+	player.spring_launch(-speed)
 	var feet := Vector2(o.x, o.y + Player.SIZE * 0.5)
 	wfx.append([6, feet, feet + Vector2(0.0, -h), 0.0])
 	land_dust(feet, 0.5)
@@ -5438,11 +5807,14 @@ func _nade_boom(c: Vector2i, lv: int) -> void:
 		if area.has(e[0]):
 			plant_ignite(e)
 	var center := _cell_rect(c).get_center()
-	booms.append([center, 0.0])
-	if n >= 5 and rnd != 2:
-		for o2: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-			booms.append([center + o2 * CELL * 1.1, 0.0])
-	rings.append([center, 0.0, CELL * (1.2 + 0.5 * n), Color(0.55, 1.0, 0.45)])
+	if jelly_hazards != null:
+		booms.append([center, 0.0, 4 + lv])
+	else:
+		booms.append([center, 0.0])
+		if n >= 5 and rnd != 2:
+			for o2: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+				booms.append([center + o2 * CELL * 1.1, 0.0])
+		rings.append([center, 0.0, CELL * (1.2 + 0.5 * n), Color(0.55, 1.0, 0.45)])
 	_spawn_dust(center, 8 + n * 2, 1.2)
 	shake(SHAKE_MAX * (0.45 + 0.06 * n))
 	_freeze(0.06)
@@ -5515,12 +5887,15 @@ func _plant_boom(c: Vector2i, lv: int) -> void:
 				p2[1] = minf(float(p2[1]), Weapons.PLANT_CHAIN)
 	var area := _area_break(c, offs)
 	var n := Weapons.stat("bomb", "size", lv)
-	booms.append([center, 0.0])
-	for d: Vector2i in offs:
-		if d != Vector2i.ZERO and (d.x == 0 or d.y == 0) and not offs.has(d + Vector2i(signi(d.x), signi(d.y))):
-			booms.append([_cell_rect(c + d).get_center(), 0.0])  # 범위 끝(팔 끝)마다 — 어디까지 터졌는지 보이게
-			n = maxi(n, 2 * (absi(d.x) + absi(d.y)) + 1)
-	rings.append([center, 0.0, CELL * (1.0 + 0.55 * n), Color(1.0, 0.45, 0.25)])
+	if jelly_hazards != null:
+		booms.append([center, 0.0, lv])
+	else:
+		booms.append([center, 0.0])
+		for d: Vector2i in offs:
+			if d != Vector2i.ZERO and (d.x == 0 or d.y == 0) and not offs.has(d + Vector2i(signi(d.x), signi(d.y))):
+				booms.append([_cell_rect(c + d).get_center(), 0.0])  # 범위 끝(팔 끝)마다 — 어디까지 터졌는지 보이게
+				n = maxi(n, 2 * (absi(d.x) + absi(d.y)) + 1)
+		rings.append([center, 0.0, CELL * (1.0 + 0.55 * n), Color(1.0, 0.45, 0.25)])
 	_spawn_dust(center, 10 + n * 2, 1.3)
 	shake(SHAKE_MAX * (0.5 + 0.06 * n))
 	_freeze(0.08)
@@ -5610,15 +5985,15 @@ func _weapon_land(target: Variant) -> void:
 
 
 ## 스프링 발판 그림: 발판이 확 펴졌다가(0.12초) 눌린 채 남고, 끝에 옅어진다. 위로 짧은 속도선 셋.
-func _draw_spring_fx(feet: Vector2, age: float) -> void:
+func _draw_spring_fx(feet: Vector2, age: float, gear_level: int = 1) -> void:
 	var life := Weapons.SPRING_PAD_TIME
 	var k := clampf(age / life, 0.0, 1.0)
 	var fade := 1.0 if k < 0.7 else 1.0 - (k - 0.7) / 0.3
 	var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - age / 0.12)
-	var tex := Weapons.icon_tex("spring", weapon_lv if held_weapon == "spring" else 1)
+	var tex := Weapons.icon_tex("spring", gear_level)
 	var s := CELL * 1.25 * pop
 	if tex != null:
-		draw_texture_rect(tex, Rect2(feet + Vector2(-s * 0.5, -s * 0.35), Vector2(s, s)), false, Color(1, 1, 1, fade))
+		draw_texture_rect(tex, Rect2(feet + Vector2(-s * 0.5, -s * 0.91), Vector2(s, s)), false, Color(1, 1, 1, fade))
 	for i in 3:
 		var x := feet.x + (float(i) - 1.0) * CELL * 0.35
 		var y0 := feet.y - CELL * (0.6 + k * 1.6)
@@ -5646,6 +6021,13 @@ func wfx_life(e: Array) -> float:
 	return (e[1] as Vector2).distance_to(e[2]) / Weapons.SHOT_SPEED + WFX_HOLD
 
 
+func _gear_effect_level(effect: Array, code: int) -> int:
+	for entry: Array in _gear_fx_levels:
+		if is_same(effect, entry[0]):
+			return entry[1]
+	return maxi(1, weapon_lv) if Weapons.CODE.get(held_weapon, -1) == code else 1
+
+
 func _draw_weapon_fx() -> void:
 	for e: Array in wfx:
 		var code := int(e[0])
@@ -5653,22 +6035,22 @@ func _draw_weapon_fx() -> void:
 		var b: Vector2 = e[2]
 		var age := float(e[3])
 		if code == 2:
-			_draw_paw_fx(a, b, age)
+			_draw_paw_fx(a, b, age, _gear_effect_level(e, code))
 			continue
 		if code == 3:
 			_draw_hook_fx(a, b, age)
 			continue
 		if code == 4:
-			_draw_drill_fx(a, b, age)
+			_draw_drill_fx(a, b, age, _gear_effect_level(e, code))
 			continue
 		if code == 5:
-			_draw_nade_fx(a, b, age, nade_time(e))
+			_draw_nade_fx(a, b, age, nade_time(e), _gear_effect_level(e, code))
 			continue
 		if code == 6:
-			_draw_spring_fx(a, age)
+			_draw_spring_fx(a, age, _gear_effect_level(e, code))
 			continue
 		if code == 7:
-			_draw_gust_fx(a, b, age)
+			_draw_gust_fx(a, b, age, _gear_effect_level(e, code))
 			continue
 		if code == 8:
 			_draw_plant_fx(a, b, age)
@@ -5685,7 +6067,7 @@ func _draw_weapon_fx() -> void:
 			draw_line(tail, head, Color(0.55, 0.95, 1.0, 0.55 * fade), CELL * 0.42)
 			draw_line(tail, head, Color(1.0, 1.0, 1.0, 0.8 * fade), CELL * 0.14)
 			var tex0 := UiKit.tex("wpn_shot_claw.png")
-			var s0 := CELL * 1.15
+			var s0 := CELL * 0.93
 			if tex0 != null:
 				draw_set_transform(head, dir.angle(), Vector2.ONE)
 				draw_texture_rect(tex0, Rect2(-Vector2(s0, s0) * 0.5, Vector2(s0, s0)), false, Color(1, 1, 1, fade))
@@ -5736,23 +6118,33 @@ func _draw_plant_fx(at: Vector2, spec: Vector2, age: float) -> void:
 	var blink := 0.5 + 0.5 * sin(age * (18.0 if hot else 7.0))
 	var fill := Color(1.0, 0.25, 0.2, (0.26 if hot else 0.13) + (0.16 if hot else 0.08) * blink)
 	var edge := Color(1.0, 0.35, 0.25, 0.55 + 0.35 * blink)
-	for d: Vector2i in Weapons.area("bomb", lv):
-		var r := _cell_rect(c + d).grow(-3.0)
-		if c.x + d.x < 0 or c.x + d.x >= COLS:
-			continue
-		draw_rect(r, fill)
-		draw_rect(r, edge, false, 3.0)
+	if jelly_hazards != null:
+		jelly_hazards.warning(self, _cell_rect(c).get_center(), Weapons.area("bomb", lv), COLS*CELL, blink)
+	else:
+		for d: Vector2i in Weapons.area("bomb", lv):
+			var r := _cell_rect(c + d).grow(-3.0)
+			if c.x + d.x < 0 or c.x + d.x >= COLS:
+				continue
+			draw_rect(r, fill)
+			draw_rect(r, edge, false, 3.0)
 	var tick := fposmod(left, 1.0)  # 째깍 — 초가 바뀔 때 한 번 부푼다
 	var pop := 1.0 + 0.22 * maxf(0.0, (tick - 0.8) / 0.2)
 	var tex := Weapons.icon_tex("bomb", lv)
 	var sz := CELL * 0.98 * pop
 	if tex != null:
-		draw_set_transform(at, sin(age * 9.0) * (0.14 if hot else 0.06), Vector2.ONE)
+		# Visible bottoms of the four 192px icons. Pulse around the planted foot.
+		var bottom := (171.0 + clampi(lv, 1, 4)) / 192.0
+		var foot := _cell_rect(c).end.y + 2.0  # Include the jelly tile’s recessed top edge.
+		var resting_y := foot - (bottom - 0.5) * sz
+		draw_set_transform(Vector2(at.x, resting_y), 0.0, Vector2.ONE)
 		draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		draw_circle(at, sz * 0.38, Color(0.25, 0.22, 0.3))
 	var font := UiKit.font_extra()
+	if jelly_hazards != null:
+		jelly_hazards.plant_timer(self, at, left, font)
+		return
 	var text := str(ceili(left))
 	var fs := 46 if hot else 38
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -5888,7 +6280,7 @@ func _board_cats() -> Array:
 
 
 ## 장풍 그림: 블록이 있던 자리에서 간 자리까지 바람 줄기 셋이 휙 지나가고, 간 자리에 소용돌이 고리가 퍼진다.
-func _draw_gust_fx(a: Vector2, b: Vector2, age: float) -> void:
+func _draw_gust_fx(a: Vector2, b: Vector2, age: float, gear_level: int = 1) -> void:
 	var k := clampf(age / Weapons.GUST_FX_TIME, 0.0, 1.0)
 	var fade := 1.0 - k
 	var dir := (b - a).normalized() if a != b else Vector2.UP
@@ -5914,10 +6306,10 @@ func _draw_gust_fx(a: Vector2, b: Vector2, age: float) -> void:
 		draw_line(p0, p1, Color(1.0, 1.0, 1.0, 0.9 * fade), CELL * 0.06)
 	if wtex == null:
 		draw_arc(b, CELL * (0.6 + 1.2 * k), 0.0, TAU, 28, Color(0.75, 0.95, 1.0, 0.6 * fade), CELL * 0.1)
-	var tex := Weapons.icon_tex("gust", weapon_lv if held_weapon == "gust" else 1)
+	var tex := Weapons.icon_tex("gust", gear_level)
 	if tex != null and k < 0.6:
 		var s := CELL * 1.1 * (1.0 + 0.4 * k)
-		draw_set_transform(b - dir * CELL * 0.9, dir.angle() + PI * 0.5, Vector2.ONE)
+		draw_set_transform(b - dir * CELL * 0.9, dir.angle(), Vector2.ONE)
 		draw_texture_rect(tex, Rect2(-Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(1, 1, 1, 1.0 - k / 0.6))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -5930,7 +6322,7 @@ func _hook_owner(_hp: Vector2) -> Player:
 
 
 ## 드릴: 드릴 그림이 칸을 파고들며 떨고, 뒤로 부스러기가 튄다.
-func _draw_drill_fx(a: Vector2, b: Vector2, age: float) -> void:
+func _draw_drill_fx(a: Vector2, b: Vector2, age: float, gear_level: int = 1) -> void:
 	var travel := maxf(a.distance_to(b) / (CELL / Weapons.DRILL_GAP), 0.001)
 	var k := clampf(age / travel, 0.0, 1.0)
 	var fade := 1.0 if age <= travel else 1.0 - (age - travel) / WFX_HOLD
@@ -5939,7 +6331,7 @@ func _draw_drill_fx(a: Vector2, b: Vector2, age: float) -> void:
 	var crumbs := Fx.tex("fx_debris") != null  # 2026-12-19: 갈색 선·점 → 잉크 테 부스러기 시트(fx_debris, 흙 색)
 	if not crumbs:
 		draw_line(a, head, Color(0.35, 0.25, 0.2, 0.35 * fade), CELL * 0.55)
-	var tex := Weapons.icon_tex("drill", weapon_lv if held_weapon == "drill" else 1)
+	var tex := Weapons.icon_tex("drill", gear_level)
 	var sz := CELL * 1.0
 	if tex != null:
 		draw_set_transform(head, dir.angle(), Vector2(1.0, 1.0 if dir.x >= 0.0 else -1.0))
@@ -5958,12 +6350,12 @@ func _draw_drill_fx(a: Vector2, b: Vector2, age: float) -> void:
 
 
 ## 수류탄: 포물선을 따라 빙글 돌며 날아간다 (터지는 그림은 booms 가 맡는다).
-func _draw_nade_fx(a: Vector2, b: Vector2, age: float, t_hit: float) -> void:
+func _draw_nade_fx(a: Vector2, b: Vector2, age: float, t_hit: float, gear_level: int = 1) -> void:
 	if age > t_hit:
 		return
 	var f := signf(b.x - a.x) if b.x != a.x else 1.0
 	var at := nade_pos(a, f, age)
-	var tex := Weapons.icon_tex("nade", weapon_lv if held_weapon == "nade" else 1)
+	var tex := Weapons.icon_tex("nade", gear_level)
 	var sz := CELL * 0.8
 	if tex != null:
 		draw_set_transform(at, age * 12.0 * f, Vector2.ONE)
@@ -5974,7 +6366,7 @@ func _draw_nade_fx(a: Vector2, b: Vector2, age: float, t_hit: float) -> void:
 
 
 ## 근접 부채꼴: 휙 펼쳐지며 노랗게 빛나고, 끝 쪽에 발바닥 도장.
-func _draw_paw_fx(o: Vector2, spec: Vector2, age: float) -> void:
+func _draw_paw_fx(o: Vector2, spec: Vector2, age: float, gear_level: int = 1) -> void:
 	var k := clampf(age / PAW_FX_TIME, 0.0, 1.0)
 	var f := signf(spec.x) if spec.x != 0.0 else 1.0
 	var r := absf(spec.x)
@@ -5995,7 +6387,7 @@ func _draw_paw_fx(o: Vector2, spec: Vector2, age: float) -> void:
 	for i in range(1, pts.size()):
 		rim.append(pts[i])
 	draw_polyline(rim, Color(1.0, 1.0, 0.85, 0.9 * alpha), 6.0)
-	var tex := UiKit.tex("wpn_fx_paw.png")
+	var tex := Weapons.icon_tex("paw", gear_level)
 	var sz := CELL * (1.0 + 0.3 * sweep)
 	var at := o + Vector2(cos(lerpf(a0, a1, 0.5)), sin(lerpf(a0, a1, 0.5))) * r * 0.62
 	if tex != null:

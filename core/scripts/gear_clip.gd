@@ -64,6 +64,8 @@ func play(id: String, lv: int) -> bool:
 	_board.held_weapon = str(rules.get("weapon", id))
 	_board.weapon_lv = int(rules.get("weapon_lv", lv))
 	_board.start_replay(data)
+	# Use the same portrait pose and feet anchor as the mobile match.
+	_board.player.visual_width = EscapeBoard.CELL * Player.SqueezeMotion.WIDTH_CELLS
 	_driver = REPLAY_DRIVER.new()
 	_driver.quiet = true
 	_driver.end_hold = LOOP_HOLD

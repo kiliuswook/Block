@@ -1,4 +1,51 @@
 extends EscapeBoard
+
+signal clear_reward(lines: int, chain: int)
+var use_reward_hud := false
+
+func _clear_floor_gain(cleared: int) -> void:
+	super(cleared)
+	clear_reward.emit(cleared, combo)
+
+# Portrait owns the line/chain text. Keep other banners and landscape intact.
+func _draw_banner(w: float, top: float) -> void:
+	if use_reward_hud and (banner_key.is_empty() or banner_key.begins_with("FX_LINE_")):
+		return
+	super(w, top)
+
+func _draw_floor_pop(w: float, top: float) -> void:
+	if not use_reward_hud:
+		super(w, top)
+
+const AscentView := preload("res://mobile/coop/worlds/ascent.gd")
+var ascent_view: AscentView
+
+## The ascent shader paints the rim, so suppress the legacy stroke.
+const ASCENT_WELL := {"grid": Color(1, 1, 1, 0.055), "rim": Color.TRANSPARENT}
+
+func _well_skin() -> Dictionary:
+	if ascent_view != null and ascent_view.visible:
+		return ASCENT_WELL
+	return super()
+
+var _jelly_tide := preload("res://mobile/coop/worlds/jelly_tide.gd").new()
+
+func _draw_lava(w: float) -> void:
+	if ascent_view == null or not ascent_view.visible:
+		super(w)
+		return
+	var bottom := _view_bottom_y()
+	if lava_y > bottom + 1.2 * CELL:
+		return
+	var top := _view_top_y()
+	var uv := clampf((lava_y - top) / maxf(bottom - top, 1.0), 0.0, 1.0)
+	var row := AscentView.Route.row_at(ascent_view.rise, uv)
+	_jelly_tide.paint(self, w, lava_y, row, lava_phase)
+
+func _draw_pit_background(w: float, h: float, top: float) -> void:
+	if ascent_view == null or not ascent_view.visible:
+		super(w, h, top)
+
 ## 협동 판 — 한 무한의 계단 우물에 냥이 여럿 (docs/systems/coop.md).
 ## 판(블록·용암·폭탄)은 혼자 하는 무한과 같다. 다른 점:
 ##  - 냥이가 여럿이다(cats, 자리 순서). 내 냥이는 원래의 $Player 다(스크립트만 coop_cat.gd).
@@ -53,7 +100,10 @@ var solo := false
 const SPIKE_CELL := HAZARDS.SPIKE
 var solo_n := 0  # 지금까지 낸 방해 요소 수
 var solo_t := 0.0  # 다음 방해 요소까지 (초)
+const JellyHazards := preload("res://mobile/coop/jelly_hazards.gd")
+
 func set_solo() -> void:
+	jelly_hazards = JellyHazards.new()
 	solo = true
 	haz_manual = true
 	jam_on = false
@@ -71,6 +121,7 @@ func _solo_pace() -> void:
 
 ## 판을 열기 전에 자리를 깐다. players[i] = {nick, cat, ai, me}.
 func setup_team(players: Array) -> void:
+	jelly_hazards = JellyHazards.new() if players.size() == 4 or solo else null
 	for c in cats:
 		if c != player and is_instance_valid(c):
 			c.queue_free()
@@ -139,6 +190,8 @@ func _ai_save(c: Player) -> bool:
 
 
 func start_game() -> void:
+	if ascent_view != null:
+		ascent_view.reset_height()
 	downs = 0
 	down_why = {}
 	ai_saved = 0
@@ -374,11 +427,27 @@ func _shove_player_out_of_grid() -> bool:
 
 
 ## 선두를 따라가는 카메라가 있다면 그 자리(y) — _follow_cam 과 같은 식, 스무딩 없이.
+var rules_zoom := 0.0
+var rules_top := 0.0
+var rules_deck := 0.0
+var rules_at := 0.0
+
+
+# The gameplay camera remains independent of the portrait presentation.
+func _rules_top_y() -> float:
+	return _anchor_cam_y() + (rules_top - get_viewport_rect().size.y * 0.5) / rules_zoom
+
+
 func _anchor_cam_y() -> float:
 	var lead := leader()
 	if lead == null or cam == null:
 		return cam.position.y if cam else 0.0
 	var vp := get_viewport_rect().size
+	if rules_zoom > 0.0:
+		var bottom := vp.y - rules_deck
+		var offset := ((bottom + 30.0) * rules_at - vp.y / 2.0) / rules_zoom
+		var cap := rows * CELL + LAVA_START_OFFSET + CELL * 0.6 - (bottom - vp.y / 2.0) / rules_zoom
+		return minf(lead.position.y - offset, cap)
 	var usable := vp.y - portrait_deck + 30.0 if fitted() else vp.y
 	var cam_offset := (usable * (portrait_cat_at if fitted() else 1.0 / 1.5) - vp.y / 2.0) / view_zoom
 	var cam_floor := rows * CELL + LAVA_START_OFFSET + CELL * 0.6 \
@@ -388,6 +457,8 @@ func _anchor_cam_y() -> float:
 
 ## 블록이 나오는 줄은 선두 화면의 맨 윗줄 — 블록 아웃(topout_rules)의 기준선도 같다.
 func _endless_top_row() -> int:
+	if rules_zoom > 0.0 and cam != null:
+		return ceili(_rules_top_y() / CELL)
 	if cam == null:
 		return super()
 	var keep := cam.position
@@ -398,6 +469,8 @@ func _endless_top_row() -> int:
 
 
 func _screen_top_y() -> float:
+	if rules_zoom > 0.0 and cam != null:
+		return _anchor_cam_y() - get_viewport_rect().size.y * 0.5 / rules_zoom
 	if cam == null:
 		return super()
 	var keep := cam.position
@@ -422,7 +495,7 @@ func _bomb_spawn() -> void:
 	player = alive[randi() % alive.size()]
 	var vp := get_viewport_rect().size
 	var sy := portrait_top if (portrait_top > 0.0 and fitted()) else 16.0
-	_top_force = _anchor_cam_y() + (sy - vp.y * 0.5) / maxf(view_zoom, 0.05)
+	_top_force = _rules_top_y() if rules_zoom > 0 else _anchor_cam_y() + (sy - vp.y * 0.5) / maxf(view_zoom, 0.05)
 	super()
 	_top_force = NAN
 	player = keep
@@ -635,8 +708,31 @@ func _jam_reset() -> void:
 	_gap_rng.randomize()
 
 
+var _faces := preload("res://mobile/coop/hazard_faces.gd").new()
+var _ore_clock := 0.0
+
 func _process(delta: float) -> void:
 	super(delta)
+	if playing and not is_paused:
+		_faces.tick(delta)
+		if haz != null and not haz.spike_pops.is_empty():
+			for c: Vector2i in haz.spike_pops.keys():
+				haz.spike_pops[c] += delta
+				if haz.spike_pops[c] >= _faces.POP_TIME:
+					haz.spike_pops.erase(c)
+			queue_redraw()
+	if not solo and playing and not is_paused:
+		_ore_clock = fmod(_ore_clock + delta, 2.8)
+	if rules_zoom > 0.0 and ascent_view == null:
+		ascent_view = AscentView.new()
+		add_child(ascent_view)
+		queue_redraw()
+	if ascent_view != null:
+		var was_visible := ascent_view.visible
+		ascent_view.follow(self, delta)
+		ascent_view.visible = ascent_view.visible and rules_zoom > 0.0
+		if was_visible != ascent_view.visible:
+			queue_redraw()
 	if solo and not playing and not is_paused:
 		_update_shake(delta)  # 쓰러진 뒤 창이 뜰 때까지 파편·먼지·흔들림은 마저 흐른다
 		_age_fx(delta)
@@ -776,7 +872,7 @@ func _jam_begin() -> void:
 func _jam_top_row() -> float:
 	var vp := get_viewport_rect().size
 	var sy := portrait_top if (portrait_top > 0.0 and fitted()) else 16.0
-	var top_y := _anchor_cam_y() + (sy - vp.y * 0.5) / maxf(view_zoom, 0.05)
+	var top_y := _rules_top_y() if rules_zoom > 0 else _anchor_cam_y() + (sy - vp.y * 0.5) / maxf(view_zoom, 0.05)
 	var top := int(floor(top_y / CELL)) - 1
 	for c: Vector2i in grid:
 		top = mini(top, c.y - 1)
@@ -1106,29 +1202,55 @@ func _weapon_land(target: Variant) -> void:
 	super(target)
 
 
+
 func _draw() -> void:
 	super()
+	if haz != null:
+		for cell: Vector2i in haz.spike_pops:
+			_faces.burst(self, _cell_rect(cell), haz.spike_pops[cell])
 	for r: Dictionary in ride:
-		paint_block(self, Vector2(float(r.x) * CELL, float(r.y) * CELL), CELL, JAM_COLOR)
-	if bar.is_empty():
+		_paint_jam(Vector2(float(r.x), float(r.y)) * CELL)
+	var shown: Dictionary = bar
+	if shown.is_empty():
 		return
-	var y := float(bar.y) * CELL
-	if int(bar.s) == JAM_WARN_S:
-		# 경고: 칸이 떨어질 열마다 빨간 띠(빈 칸 열은 비워 둔다 — 숨을 곳) + 화면 맨 위의 막대가 깜빡인다
-		var blink := 0.5 + 0.5 * sin(float(bar.t) * TAU * 3.0)
-		var top := _view_top_y()
+	var y := float(shown.y) * CELL
+	# Study 135. Only the preview is pinned to the visible well. shown.y stays authoritative.
+	var top := _view_top_y()
+	var shown_y := maxf(y, top)
+	if int(shown.s) == JAM_WARN_S:
+		var age := float(shown.t)
+		var left := BR.BAR_WARN - age
+		var unit := jam_ui_scale() / maxf(get_global_transform_with_canvas().x.length(), 0.001)
+		var row := lerpf(top + 64.0 * unit, shown_y, smoothstep(0.0, 0.12, 0.12 - left))
 		var bottom := _view_bottom_y()
+		var blink := 0.5 + 0.5 * sin(age * TAU * 3.0)
+		var pulse := fposmod(age * 1.9, 1.0)
+		var alpha := (0.42 + 0.58 * sin(PI * pulse)) * clampf(left * 10.0, 0.0, 1.0)
 		for x in COLS:
-			if not (bar.holes as Dictionary).has(x):
-				draw_rect(Rect2(x * CELL, top, CELL, bottom - top), Color(1.0, 0.25, 0.2, 0.08 + 0.08 * blink))
-		for x in COLS:
-			if not (bar.holes as Dictionary).has(x):
-				paint_block(self, Vector2(x * CELL, maxf(y, top - CELL * 0.35)), CELL,
-						JAM_COLOR.lerp(Color("ff5a4e"), blink * 0.6))
+			if shown.holes.has(x):
+				continue
+			draw_rect(Rect2(x * CELL, top, CELL, bottom - top), Color(1.0,0.25,0.2,0.08 + 0.08 * blink))
+			_paint_jam(Vector2(x * CELL, row))
+			var center := Vector2((x + 0.5) * CELL, row + CELL + (10.0 + 25.0 * pulse) * unit)
+			var half := CELL * 0.18
+			var points := PackedVector2Array([center + Vector2(-half,-0.35*half),
+					center + Vector2(0,0.38*half), center + Vector2(half,-0.35*half)])
+			for pass_id in 2:
+				var width := (9.0 if pass_id == 0 else 4.6) * unit
+				var col := Color("111840") if pass_id == 0 else Color("ff9878")
+				col.a = alpha
+				draw_polyline(points,col,width,true)
+				draw_circle(points[0],width*0.5,col,true,-1,true)
+				draw_circle(points[2],width*0.5,col,true,-1,true)
 		return
 	for x in COLS:
-		if not (bar.holes as Dictionary).has(x):
-			paint_block(self, Vector2(x * CELL, y), CELL, JAM_COLOR)
+		if not shown.holes.has(x):
+			_paint_jam(Vector2(x * CELL, shown_y))
+
+
+func jam_ui_scale() -> float:
+	var vp := get_viewport_rect().size
+	return minf(minf(vp.x,vp.y) / 591.0, get_global_transform_with_canvas().x.length() * CELL / 40.0)
 
 
 ## 온라인 방장 → 따라가는 기기 (coop_online "st" 의 "jb").
@@ -1161,3 +1283,165 @@ func jam_apply(jb: Dictionary) -> void:
 	for j in range(0, rd.size() - 1, 2):
 		ride.append({"x": int(rd[j]), "y": float(rd[j + 1]), "v": 0.0})
 	queue_redraw()
+
+
+const PlayArt := preload("res://mobile/coop/play_art.gd")
+
+func _draw_block(p: Vector2, color: Color, kind: String = "") -> void:
+	if kind == GARBAGE:
+		_paint_jam(p, Color(1,1,1,color.a))
+		return
+	if kind == SPIKE_CELL and haz != null:
+		return  # hazards draws the face and its rising heat.
+	var tile: Texture2D = PlayArt.TILES.get(kind)
+	if tile == null:
+		super(p, color, kind)
+		return
+	# Only carry the relative warning/landing flash and opacity onto the pre-coloured tile.
+	var base: Color = Board.COLORS[kind]
+	var tint := Color(color.r / base.r, color.g / base.g, color.b / base.b, color.a)
+	draw_texture_rect(tile, Rect2(p, Vector2.ONE * CELL), false, tint)
+
+
+# 멀티플레이 광석 B안. 광석 추첨·보상 및 네트워크 상태와 무관한 표시 전용 효과.
+func _draw_ore(center: Vector2, alpha := 1.0) -> void:
+	if solo:
+		return
+	var ink := Color("101643")
+	var edge := PackedVector2Array([Vector2(-25,-6), Vector2(-13,-18), Vector2(13,-18),
+			Vector2(25,-6), Vector2(0,21), Vector2(-25,-6)])
+	draw_set_transform(center)
+	draw_colored_polygon(edge.slice(0,5), Color("ff9722", alpha))
+	draw_colored_polygon(PackedVector2Array([edge[0],edge[1],edge[2],edge[3]]), Color("fff38e", alpha))
+	draw_colored_polygon(PackedVector2Array([Vector2(-12,-6),Vector2(0,-17),Vector2(12,-6),Vector2(0,18)]), Color("ffcf21", alpha))
+	draw_colored_polygon(PackedVector2Array([Vector2(-16,-6),Vector2(-5,-17),Vector2(2,-17),Vector2(-9,-6)]), Color(1,1,1,alpha))
+	ink.a = alpha
+	draw_polyline(edge, ink, 4.0, true)
+	var phase := fposmod(_ore_clock + floorf(center.x / CELL) * 0.31, 2.8)
+	if phase < 0.44:
+		var shine := sin(PI * phase / 0.44)
+		draw_set_transform(center + Vector2(15,-16), 0.0, Vector2.ONE * shine)
+		draw_colored_polygon(PackedVector2Array([Vector2(0,-13),Vector2(3,-3),Vector2(11,0),Vector2(3,3),
+				Vector2(0,13),Vector2(-3,3),Vector2(-11,0),Vector2(-3,-3)]), Color(1,1,1,alpha * shine))
+	draw_set_transform(Vector2.ZERO)
+
+
+# 시작 발판 ②. 같은 그리기 경로를 쓰는 피버 암반은 기존 그림을 유지한다.
+var _floor_layers: Array[StyleBoxFlat] = []
+
+func _draw_bedrock(c: Vector2i) -> void:
+	if c.y != rows:
+		super(c)
+		return
+	if _floor_layers.is_empty():
+		for i in 3:
+			var layer := StyleBoxFlat.new()
+			layer.bg_color = [Color("465983"), Color("7189b4"), Color("c2e8ff")][i]
+			layer.set_corner_radius_all(3 if i == 2 else 5)
+			_floor_layers.append(layer)
+	var cell := _cell_rect(c)
+	draw_rect(cell, Color("10153e"))
+	draw_style_box(_floor_layers[0], Rect2(cell.position + Vector2(2,4), Vector2(CELL - 4, CELL - 8)))
+	draw_style_box(_floor_layers[1], Rect2(cell.position + Vector2(2,4), Vector2(CELL - 4, 44)))
+	draw_style_box(_floor_layers[2], Rect2(cell.position + Vector2(1,3), Vector2(CELL - 2, 9)))
+
+
+func _paint_jam(p: Vector2, tint := Color.WHITE) -> void:
+	_faces.paint(self, Rect2(p, Vector2.ONE * CELL), true, Vector2.ZERO, tint)
+
+func paint_spike_face(node: CanvasItem, rect: Rect2, _alpha: float, preview := false, left := 8.0, mask := 0) -> void:
+	var nearest := INF
+	var gaze := Vector2.ZERO
+	if not preview:
+		for cat: Player in cats:
+			if not is_instance_valid(cat) or not cat.alive:
+				continue
+			var offset := cat.position - rect.get_center()
+			if offset.length_squared() < nearest:
+				nearest = offset.length_squared()
+				gaze = offset.normalized()
+	_faces.spike(node, rect, gaze, preview, left, mask)
+
+
+var _dynamite := preload("res://mobile/coop/dynamite_art.gd").new()
+
+func _draw_bombs() -> void:
+	for c: Vector2i in bomb_fuse:
+		_dynamite.draw(self, _cell_rect(c).get_center(), CELL, maxf(0.0, bomb_fuse[c]))
+
+func _paint_bomb(_tex: Texture2D, r: Rect2, a: float, _tint := Color.WHITE) -> void:
+	_dynamite.draw(self, r.get_center(), CELL, -1.0, a)
+
+# The dynamite already displays the warning in its timer window.
+func _bomb_digit(s: String, at: Vector2, size := 46) -> void:
+	if s != "!":
+		super(s, at, size)
+
+
+# Study 130. Both modes use the original gameplay events and their clocks.
+const SUPPORT_SHEET := preload("res://mobile/coop/support_fx.png")
+
+func _support_frame(origin: Vector2, size: Vector2, columns: int, frame: int, at: Vector2, scale_px: float, opacity := 1.0) -> void:
+	var src := Rect2(origin + Vector2(frame % columns, floori(float(frame) / columns)) * size, size)
+	var extent := size * (CELL / scale_px)
+	draw_texture_rect_region(SUPPORT_SHEET, Rect2(at - extent * 0.5, extent), src, Color(1,1,1,opacity))
+
+const RowLight := preload("res://mobile/coop/row_light.gd")
+
+func _draw_row_flash(w: float) -> void:
+	if row_style == DEFAULT_ROW:
+		return
+	if jelly_hazards == null:
+		super(w)
+		return
+	for e in row_flash:
+		RowLight.paint(self, Vector2(w/2, (float(e[0])+0.5)*CELL), CELL, float(e[1]) / ROW_FLASH_TIME, row_style)
+
+func _draw_shards() -> void:
+	if jelly_hazards == null:
+		super()
+		return
+	for sh in shards:
+		var t := clampf(float(sh[2])/SHARD_TIME, 0.0, 1.0)
+		var tint: Color = sh[3]
+		tint.a = clampf((1.0-t)/0.3, 0.0, 1.0)
+		var size := Vector2.ONE * float(sh[4]) * 2.6 * (1.0-0.35*t)
+		var rect := Rect2(-size*0.5, size)
+		draw_set_transform(sh[0], sh[5])
+		draw_texture_rect_region(SUPPORT_SHEET, rect, Rect2(0,1536,96,96), tint)
+		draw_texture_rect_region(SUPPORT_SHEET, rect, Rect2(96,1536,96,96), Color(1,1,1,tint.a))
+	draw_set_transform(Vector2.ZERO)
+
+func _draw_gust_fx(a: Vector2, b: Vector2, age: float, gear_level: int = 1) -> void:
+	if jelly_hazards == null:
+		super(a,b,age,gear_level)
+		return
+	var k := clampf(age/Weapons.GUST_FX_TIME,0.0,1.0)
+	var frame := mini(17,int(k*18))
+	var dir := (b-a).normalized() if a != b else Vector2.UP
+	# Stretch the trail to the distance actually travelled. Keep the tip circular.
+	var length_ratio := (a.distance_to(b)/CELL + 1.2)/6.2
+	draw_set_transform(b, dir.angle(), Vector2(length_ratio,1))
+	_support_frame(Vector2(0,768),Vector2(320,100),3,frame,Vector2(-3.1*CELL,0),48.0)
+	draw_set_transform(b, dir.angle())
+	_support_frame(Vector2(960,768),Vector2(144,144),4,frame,Vector2.ZERO,43.0)
+	var tex := Weapons.icon_tex("gust",gear_level)
+	if tex != null and k < 0.6:
+		var size := Vector2.ONE * CELL * 1.1 * (1.0+0.4*k)
+		draw_texture_rect(tex,Rect2(Vector2(-0.9*CELL,0)-size*0.5,size),false,Color(1,1,1,1.0-k/0.6))
+	draw_set_transform(Vector2.ZERO)
+
+func _draw_drill_fx(a: Vector2, b: Vector2, age: float, gear_level: int = 1) -> void:
+	if jelly_hazards == null:
+		super(a,b,age,gear_level)
+		return
+	var travel := maxf(a.distance_to(b)*Weapons.DRILL_GAP/CELL,0.001)
+	var fade := clampf(1.0-(age-travel)/WFX_HOLD,0.0,1.0)
+	var dir := (b-a).normalized() if a != b else Vector2.DOWN
+	var head := a.lerp(b,clampf(age/travel,0.0,1.0)) + Vector2(sin(age*90.0),cos(age*77.0))*2.5
+	draw_set_transform(head,dir.angle(),Vector2(1,1 if dir.x>=0.0 else -1))
+	var tex := Weapons.icon_tex("drill",gear_level)
+	if tex != null:
+		draw_texture_rect(tex,Rect2(-Vector2.ONE*CELL*0.5,Vector2.ONE*CELL),false,Color(1,1,1,fade))
+	_support_frame(Vector2(0,1368),Vector2(120,80),8,int(age*3.9*16)%16,Vector2(-1.2*CELL,0),40.0,fade)
+	draw_set_transform(Vector2.ZERO)

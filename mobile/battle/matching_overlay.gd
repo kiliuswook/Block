@@ -39,6 +39,14 @@ var _copied := 0.0  # "복사했다" 안내가 남은 초
 var _pop := 1.0  # 열림 연출 0 → 1 (12-25 UI/UX 4차 48 — 다른 팝업과 같은 POP: 0.90배 → 1, 0.20 s)
 
 
+var lobby_keys := false
+
+func style_lobby_keys(style: Callable) -> void:
+	lobby_keys = true
+	var unit := card().size.x / 354.0
+	for b: Button in [_cancel,_invite,_start]:
+		style.call(b,b!=_cancel,unit)
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -95,6 +103,7 @@ func open_friend(code := "") -> void:
 
 
 func open_failed(why: String) -> void:
+	_public_room = false
 	slots = [{}, {}, {}, {}]
 	_t = 0.0
 	_done = -1.0
@@ -129,6 +138,10 @@ func open(fake_time := Rules.MATCH_FAKE_TIME) -> void:
 	_copied = 0.0
 	_pop = 1.0 if UiMotion._skip() else 0.0
 	modulate.a = 1.0 if _pop >= 1.0 else 0.0
+	_public_room = lobby_keys and coop and not room.make_private and room.join_code == "" and size.y>size.x
+	_skins.clear()
+	_people.fill("")
+	_second = ""
 	mm.coop = coop
 	room_mode = coop and (room_ok == 1 or (room_ok < 0 and ROOM.can_use()))
 	_cancel.text = tr("COOP_ROOM_LEAVE") if room_mode else tr("BATTLE_CANCEL")
@@ -152,6 +165,7 @@ func _on_room_failed() -> void:
 
 
 func close() -> void:
+	if _done>=0 and go_scene: return
 	if _fail != "":
 		_fail = ""
 		room_mode = false
@@ -167,6 +181,9 @@ func close() -> void:
 
 
 func _on_matched(setup: Dictionary) -> void:
+	if not visible or _done>=0: return
+	if _public_room and room_mode and slots.has({}) and setup.get("players",[]).size()==4:
+		slots = setup.players.duplicate(true)
 	_done = 0.0
 	_cancel.visible = false
 	if coop:
@@ -178,6 +195,7 @@ func _on_matched(setup: Dictionary) -> void:
 	tw.tween_interval(0.7)
 	tw.tween_callback(func() -> void:
 		if coop:
+			if _public_room: _hold_roster()
 			Engine.set_meta("coop_setup", setup)
 			preload("res://core/scripts/scene_fade.gd").go(get_tree(), COOP_SCENE)  # 짧은 페이드 (12-25 UI/UX 3차)
 		else:
@@ -213,6 +231,10 @@ func _process(delta: float) -> void:
 	_start.visible = friend and room.is_host() and str(room.state) == "open"
 	_cancel.size = Vector2(360.0, 120.0) * s
 	_cancel.position = Vector2(c.get_center().x - _cancel.size.x / 2.0, c.end.y - 150.0 * s)
+	if lobby_keys and not friend:
+		var unit := c.size.x/354.0
+		_cancel.size = Vector2(318,55)*unit
+		_cancel.position = c.position+Vector2(18*unit,c.size.y-80*unit)
 	if friend:  # [나가기][초대 링크]([시작]) 한 줄 — 카드 안 여백 40, 버튼 사이 24
 		var n := 3 if _start.visible else 2
 		var bw := (CARD_W - 80.0 - 24.0 * (n - 1)) / n
@@ -230,6 +252,10 @@ func _process(delta: float) -> void:
 			if n != _tick and n > 0:
 				Sfx.play("click", 1.0 + 0.08 * (5 - n))
 			_tick = n
+	if _public_room:
+		if room_mode and room.state=="" and _done<0:
+			slots[0] = {"id":"preview","nick":GameState.nickname,"cat":GameState.selected_cat,"me":true,"preview":true}
+		_update_room()
 	queue_redraw()
 
 
@@ -274,23 +300,33 @@ func _room_lines() -> Array:
 
 
 func _draw() -> void:
+	if _public_room:
+		_draw_room()
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), UiKit.DIM)
 	var c := card()
 	var s := c.size.x / CARD_W
 	draw_set_transform(c.position, 0.0, Vector2(s, s))
-	UiKit.round_rect(self, Rect2(0.0, 0.0, CARD_W, CARD_H), UiKit.WHITE, 44)
+	if lobby_keys:
+		var panel := StyleBoxFlat.new()
+		panel.bg_color = Color.WHITE
+		panel.border_color = Color("071043")
+		panel.set_border_width_all(7)
+		panel.set_corner_radius_all(65)
+		draw_style_box(panel,Rect2(0,0,CARD_W,CARD_H))
+	else:
+		UiKit.round_rect(self, Rect2(0.0, 0.0, CARD_W, CARD_H), UiKit.WHITE, 44)
 	var title := tr("BATTLE_MATCHED") if _done >= 0.0 else tr("BATTLE_SEARCHING")
 	if coop:
 		title = tr("COOP_MATCHED") if _done >= 0.0 else tr("COOP_SEARCHING")
-	var title_col := UiKit.BROWN
+	var title_col := Color("091445") if lobby_keys else UiKit.BROWN
 	var sub := tr("BATTLE_SEARCH_SUB").format({"t": Rules.clock(_t)})
 	if (room_mode or _fail != "") and _done < 0.0:
 		var ln := _room_lines()
 		title = ln[0]
 		sub = ln[1]
 		title_col = ln[2]
-	# 팝업 제목 한 크기 56 px (2026-12-25 UI/UX — 86 px 였다)
-	UiKit.center_text(self, title, 110.0, CARD_W - 80.0, UiKit.tier(UiKit.POPUP_TITLE_PX), title_col, 40.0, true)
+	UiKit.center_text(self, title, 110.0, CARD_W - 80.0, 50 if lobby_keys else 60, title_col, 40.0, true)
 	var sub_col := UiKit.MUTED
 	if mm.fell_back:
 		# 서버에 못 붙어 AI 와 시작한다 (2026-12-11, coop.md 6.5절) — 같은 줄·같은 크기
@@ -304,22 +340,22 @@ func _draw() -> void:
 		var r := Rect2(40.0 + (i % 2) * (sw + 40.0), 220.0 + (i / 2) * (sh + 30.0), sw, sh)
 		var p: Dictionary = slots[i]
 		var mine := bool(p.get("me", false))
-		UiKit.round_rect(self, r, UiKit.TRAY if mine else UiKit.PANEL, 30)
+		UiKit.round_rect(self, r, (Color("fff3ad") if mine else Color("fff2e0")) if lobby_keys else (UiKit.TRAY if mine else UiKit.PANEL), 30)
 		var fc := Vector2(r.get_center().x, r.position.y + 106.0)
 		draw_circle(fc, 88.0, UiKit.INK)
-		draw_circle(fc, 82.0, Color("959595") if not p.is_empty() else Color("d8d8d8"))
+		draw_circle(fc, 82.0, Color("959595") if not p.is_empty() else (Color("ffca9e") if lobby_keys else Color("d8d8d8")))
 		if p.is_empty():
 			# 찾는 중: 점 세 개가 돈다
 			for k in 3:
 				var a := _t * 4.0 + k * TAU / 3.0
-				draw_circle(fc + Vector2(cos(a), sin(a)) * 34.0, 10.0, UiKit.WHITE)
+				draw_circle(fc + Vector2(cos(a), sin(a)) * 34.0, 10.0, Color("091445") if lobby_keys else UiKit.WHITE)
 			UiKit.center_text(self, tr("BATTLE_SLOT_WAIT"), r.position.y + 238.0, sw - 20.0, 30, UiKit.MUTED,
 					r.position.x + 10.0, true)
 			continue
 		Player.paint_cat(self, fc + Vector2(0.0, 10.0), 100.0, 0.0, true, false, _skin(p))
 		_paint_gear(p, i, fc + Vector2(0.0, 10.0), Transform2D(0.0, Vector2(s, s), 0.0, c.position))
 		var nick := str(p.get("nick", ""))
-		UiKit.center_text(self, nick, r.position.y + 230.0, sw - 30.0, 32, UiKit.TEXT, r.position.x + 15.0, true)
+		UiKit.center_text(self, nick, r.position.y + 230.0, sw - 30.0, 32, Color("091445") if lobby_keys else UiKit.TEXT, r.position.x + 15.0, true)
 		var tr_n := int(p.get("trophy", 0))
 		var tl := tr("BATTLE_TROPHY_N").format({"n": UiKit.commas(tr_n)})
 		# 등급 그림(A안 트로피 컵, 2026-12-05) 40 px 을 점수 글자 왼쪽에 붙여 한 줄로 가운데 둔다
@@ -347,14 +383,17 @@ func _draw() -> void:
 ## 판 위 냥이와 같은 자세(Player.paint_held), 단계 그림 그대로. 대기룸 = 서버 members[].gear · AI = 판 씨앗으로 정한 값.
 ## 값이 없으면 나는 지금 장비, AI 는 이름으로 정한 값(coop_board 와 같은 key), 다른 사람은 맨손.
 const HELD_UI := 1.1  # 몸 크기 대비 — 판(1.5)보다 줄여 자리 카드 안에 들게
-func _paint_gear(p: Dictionary, seat: int, at: Vector2, base: Transform2D) -> void:
+func _seat_gear(p: Dictionary, seat: int) -> Array:
 	var gear: Variant = p.get("gear")
 	if gear == null:
 		if bool(p.get("me", false)):
 			gear = Weapons.my_gear()
 		elif bool(p.get("ai", false)) and coop:
 			gear = CoopRules.bot_gear("%s/%d" % [str(p.get("nick", "")), seat], int(p.get("trophy", 1000)))
-	var g: Array = Weapons.parse_gear(gear)
+	return Weapons.parse_gear(gear)
+
+func _paint_gear(p: Dictionary, seat: int, at: Vector2, base: Transform2D) -> void:
+	var g := _seat_gear(p,seat)
 	if g[0] == "":
 		return
 	Player.paint_held(self, at, 50.0, g[0], g[1], 1.0, 0.0, base, HELD_UI)
@@ -362,8 +401,243 @@ func _paint_gear(p: Dictionary, seat: int, at: Vector2, base: Transform2D) -> vo
 
 
 func _skin(p: Dictionary) -> Dictionary:
-	var id := str(p.get("id", ""))
+	var id := str(p.get("id", ""))+":"+str(p.get("cat",""))+":"+str(p.get("me",false))
 	if not _skins.has(id):
 		var cat := str(p.get("cat", "cream"))
 		_skins[id] = GameState.cat_skin(cat) if bool(p.get("me", false)) else GameState.cat_skin(cat, 0)
 	return _skins[id]
+
+const Meadow := preload("res://core/scripts/meadow_ui.gd")
+const ISLAND := preload("res://mobile/ui/meadow_island.svg")
+const INK := Color("091445")
+const SUN := Color("ffe125")
+const BLUE := Color("395c91")
+var _public_room := false
+var _people := ["","","",""]
+var _arrival := [0.0,0.0,0.0,0.0]
+var _second := ""
+var _beat := 0.0
+var _copy_font: FontVariation = Meadow.FONT.duplicate()
+var _button_unit := 0.0
+
+func _ko() -> bool:
+	return TranslationServer.get_locale().begins_with("ko")
+
+func _unit_room() -> float:
+	return minf(size.x/390.0,size.y/530.0)
+
+func _update_room() -> void:
+	var u := _unit_room()
+	if _button_unit != u:
+		_button_unit = u
+		_copy_font.variation_embolden = 0.24
+		_cancel.add_theme_font_override("font", _copy_font)
+		_cancel.add_theme_font_size_override("font_size",roundi(19*u))
+		_cancel.add_theme_constant_override("outline_size",0)
+		for state in ["normal","hover","pressed","hover_pressed"]:
+			var sb := StyleBoxFlat.new()
+			var down: bool = state.contains("pressed")
+			sb.bg_color = Color("e9f5ff") if down else Color.WHITE
+			sb.border_color = INK
+			sb.set_border_width_all(roundi(2*u))
+			sb.set_corner_radius_all(roundi(15*u))
+			sb.shadow_color = INK
+			sb.shadow_size = 0
+			sb.shadow_offset = Vector2(0,0 if down else 2)*u
+			if not down:
+				sb.border_width_bottom += roundi(3*u)
+				sb.border_color = INK
+				sb.border_blend = false
+			_cancel.add_theme_stylebox_override(state,sb)
+	_cancel.text = "매칭 취소" if _ko() else tr("BATTLE_CANCEL")
+	_cancel.size = Vector2(318,55)*u
+	_cancel.position = size*0.5 + Vector2(-159,173)*u
+	var delay := 0.0
+	for i in 4:
+		var p: Dictionary = slots[i]
+		var key := "" if p.is_empty() else ("self" if p.get("me",false) else str(p.get("id",""))+"#"+str(p.get("nick","")))
+		if key != _people[i]:
+			_people[i] = key
+			if key != "":
+				_arrival[i] = _t+delay
+				delay += 0.075
+	var tick := str(room.state)+str(ceili(_remaining())) if room_mode else ""
+	if tick != _second:
+		_second = tick
+		_beat = _t
+
+func _remaining() -> float:
+	if room_mode:
+		if room.state == "open": return room.fill_left
+		if room.state == "count": return room.start_left
+	return -1.0
+
+func _box(r: Rect2,col: Color,radius: int,border := 0,line := INK) -> void:
+	var b := StyleBoxFlat.new()
+	b.bg_color = col
+	b.set_corner_radius_all(radius)
+	b.border_color = line
+	b.set_border_width_all(border)
+	draw_style_box(b,r)
+
+func _label(t: String,x: float,y: float,w: float,px: float,col := INK) -> void:
+	var xf := _xf
+	draw_set_transform_matrix(xf.scaled_local(Vector2.ONE/3.0))
+	Meadow.label(self,t,Rect2((x-w/2)*3,y*3-45,w*3,90),px*3,col,true,_copy_font)
+	draw_set_transform_matrix(xf)
+
+var _xf := Transform2D.IDENTITY
+func _draw_room() -> void:
+	var u := _unit_room()
+	draw_rect(Rect2(Vector2.ZERO,size),Color("05133bad"))
+	_xf = Transform2D(0,Vector2.ONE*u,0,size/2-Vector2(177,251)*u)
+	draw_set_transform_matrix(_xf)
+	_box(Rect2(0,5,354,502),INK,28)
+	_box(Rect2(0,0,354,502),Color("bbe3ff"),28,3)
+	_box(Rect2(3,3,348,489),Color.WHITE,25)
+	_box(Rect2(18,20,318,88),Color("057aff"),17)
+	for j in 88:
+		var dy := maxf(0,absf(j-43.5)-27)
+		var dx := 17-sqrt(289-dy*dy)
+		draw_line(Vector2(18+dx,20.5+j),Vector2(336-dx,20.5+j),Color("005aff").lerp(Color("21cfff"),j/88.0),1.1)
+	for x in [18,336]:
+		for j in 33:
+			var d := maxf(0,j-16)
+			var a := 17-sqrt(289-d*d)
+			var width := sqrt(43*43-(43-j)*(43-j))
+			var side := 1 if x==18 else -1
+			draw_line(Vector2(x+side*a,75.5+j),Vector2(x+side*width,75.5+j),Color("e7f8ff"),1.1)
+	_box(Rect2(96,31,229,65),Color.WHITE,15)
+	var filled := 0
+	var bots := 0
+	for p in slots:
+		if not p.is_empty(): filled += 1
+		if p.get("ai",false): bots += 1
+	var done := _done>=0
+	var sec := _remaining()
+	var count: bool = room_mode and room.state=="count"
+	var msg := "대기실 입장 중"
+	var detail := "내 냥이를 확인하고 있어요"
+	if done:
+		msg = "모두 모였다냥!"
+		detail = "잠시 후 게임이 시작돼요"
+	elif not room_mode:
+		msg = "AI 냥이 합류 중" if mm.fell_back or mm.force_offline else "매칭 중"
+		detail = "AI 냥이와 함께해요" if mm.fell_back or mm.force_offline else "함께할 냥이를 찾고 있어요"
+	elif count:
+		msg = "게임 시작까지"
+		detail = "AI 냥이 %d마리와 함께해요"%bots if bots>0 else "네 마리 모두 준비됐어요"
+	elif room.state=="open":
+		msg = "AI 합류까지"
+		detail = "빈자리는 AI 냥이가 채워요"
+	elif room.state=="play":
+		msg = "이전 경기 진행 중"
+		detail = tr("COOP_ROOM_WAIT_GAME")
+	if not _ko():
+		var lines := _room_lines() if room_mode else [tr("COOP_SEARCHING"),tr("MATCH_OFFLINE_NOTE")]
+		msg = tr("COOP_MATCHED") if done else lines[0]
+		detail = "" if done else lines[1]
+	_label(msg,210,53,218,22)
+	_label(detail,210,79,218,15,BLUE)
+	var at := Vector2(58,63)
+	var pulse := 1.0+0.055*sin(PI*clampf((_t-_beat)/0.22,0,1))
+	draw_circle(at+Vector2(0,3),29.5*pulse,INK)
+	draw_circle(at,29.5*pulse,INK)
+	draw_circle(at,27*pulse,Color("cce9ff"))
+	var frac := 1.0 if done or sec<0 else clampf(sec/(5 if count else 10),0,1)
+	if frac>0: draw_arc(at,24*pulse,-PI/2,TAU*frac-PI/2,64,SUN,6*pulse,true)
+	draw_circle(at,22*pulse,INK)
+	draw_circle(at,20.5*pulse,Color.WHITE)
+	if done:
+		draw_polyline([at+Vector2(-10,0),at+Vector2(-3,7),at+Vector2(11,-8)],INK,4,true)
+	else:
+		_label("···" if sec<0 else str(maxi(0,ceili(sec)))+("초" if _ko() else "s"),58,63,39,19*pulse)
+	_label("참가 인원" if _ko() else "Players",52,133,68,17)
+	_label("%d / 4"%filled,121,133,62,18,Color("005aff"))
+	for i in 4:
+		_box(Rect2(223+i*29,127,25,11), (SUN if i==0 else Color("39dfff")) if i<filled else Color("e7f3ff"),6,1,INK if i<filled else Color("aac7e2"))
+	var base := _xf
+	for i in 4:
+		var origin := Vector2(18+164*(i%2),154+130*floori(i/2.0))
+		var f := clampf((_t-float(_arrival[i]))/0.27,0,1)
+		var z := 1.0 if slots[i].is_empty() else 1.0-0.17*pow(1-f,2)*cos(PI*1.6*f)
+		_xf = base.translated_local(origin+Vector2(77,60)*(1-z)).scaled_local(Vector2.ONE*z)
+		draw_set_transform_matrix(_xf)
+		_draw_seat(i,slots[i] if f>0 else {})
+	_xf = base
+	draw_set_transform_matrix(base)
+	if not done and not _cancel.button_pressed:
+		_box(Rect2(18,428,318,54),INK,15)
+	if done:
+		_box(Rect2(18,424,318,55),Color("e3f5ff"),15)
+		_label("게임으로 이동 중" if _ko() else tr("COOP_MATCHED"),177,452,300,20,BLUE)
+	draw_set_transform(Vector2.ZERO)
+
+func _draw_seat(i: int,p: Dictionary) -> void:
+	var r := Rect2(0,0,154,119)
+	if p.is_empty():
+		_box(r,Color("f2f8ff"),16)
+		var prev := Vector2.ZERO
+		for j in 4:
+			var c: Vector2 = [Vector2(138,16),Vector2(138,103),Vector2(16,103),Vector2(16,16)][j]
+			for k in 9:
+				var pt := c+Vector2.from_angle((j-1+k/8.0)*PI/2)*15
+				if k>0 and k%4 in [1,2]: draw_line(prev,pt,Color("9cbbdb"),1.8,true)
+				prev = pt
+		for x in [1,153]: draw_dashed_line(Vector2(x,16),Vector2(x,103),Color("9cbbdb"),1.8,5)
+		for y in [1,118]: draw_dashed_line(Vector2(16,y),Vector2(138,y),Color("9cbbdb"),1.8,5)
+		var wave := sin(_t*4+i*1.4)
+		var paw := Color("a3c8f1")
+		paw.a = 0.6+0.2*wave
+		var foot := Vector2(77,43+3*wave)
+		_box(Rect2(foot-Vector2(11,8),Vector2(22,16)),paw,8)
+		for v in [Vector2(-15,-9),Vector2(-6,-17),Vector2(6,-17),Vector2(15,-9)]:
+			_box(Rect2(foot+v-Vector2(4,5),Vector2(8,10)),paw,4)
+		_label("찾는 중" if _ko() else tr("BATTLE_SEARCHING"),77,79,135,16,BLUE)
+		return
+	var mine := bool(p.get("me",false))
+	var ai := bool(p.get("ai",false))
+	_box(Rect2(0,3,154,119),Color("ffd65b" if mine else "bad8ff"),16)
+	_box(r,Color("fff5bb" if mine else "edf7ff"),16,2)
+	if mine or ai:
+		_box(Rect2(9,9,27,20),SUN if mine else Color("8051df"),10)
+		_label(tr("BATTLE_ME") if mine else "AI",22,19,25,14,INK if mine else Color.WHITE)
+	elif p.get("in_game",false):
+		_label(tr("COOP_ROOM_INGAME"),28,19,50,12,BLUE)
+	draw_texture_rect(ISLAND,Rect2(50,46,54,27),false)
+	var jump := 5*sin(PI*clampf(_done/0.38,0,1))
+	Player.paint_cat(self,Vector2(77,31-jump),34,0,true,false,_skin(p))
+	draw_set_transform_matrix(_xf)
+	var g := _seat_gear(p,i)
+	if g[0]!="":
+		var tex := Weapons.icon_tex(g[0],g[1])
+		if tex:
+			_box(Rect2(110,31,35,35),Color.WHITE,11,1,Color("99c6ff"))
+			draw_texture_rect(tex,Rect2(114,35,27,27),false)
+	_label(str(p.get("nick","")),77,84,140,17)
+	if p.get("preview",false):
+		_label("선택한 냥이" if _ko() else tr("BATTLE_ME"),77,103,136,14,BLUE)
+	else:
+		var score := int(p.get("trophy",0))
+		var title := "평점 "+UiKit.commas(score) if _ko() else tr("BATTLE_TROPHY_N").format({"n":UiKit.commas(score)})
+		var w := minf(109,Meadow.FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,42).x/3.0+2)
+		var tier := UiKit.tex(Rules.tier_image(Rules.tier_index(score)))
+		if tier: draw_texture_rect(tier,Rect2(67-w/2,95,16,16),false)
+		_label(title,87,103,w,14,BLUE)
+
+func _hold_roster() -> void:
+	var tree := get_tree()
+	var still := get_viewport().get_texture().get_image()
+	if still == null or still.is_empty(): return
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	tree.root.add_child(layer)
+	var picture := TextureRect.new()
+	picture.texture = ImageTexture.create_from_image(still)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	layer.add_child(picture)
+	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tree.scene_changed.connect(layer.queue_free,CONNECT_ONE_SHOT)
+	tree.create_timer(3).timeout.connect(layer.queue_free,CONNECT_ONE_SHOT)
+
+

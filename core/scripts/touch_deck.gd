@@ -14,7 +14,13 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+## Optional presenter; input and the existing user layout remain owned by this control.
+var play_painter: Callable
+
 func _draw() -> void:
+	if play_painter.is_valid():
+		play_painter.call(self)
+		return
 	if UiKit.jelly_on():  # 젤리 스킨: 로비와 같은 무지개 하늘 + 라벤더 유리 쟁반
 		# 화면 전체 배경과 이어지게 화면 좌표로 깔되, 데크 밖으로는 그리지 않는다(우물을 덮지 않게).
 		UiKit.jelly_backdrop(self, get_viewport_rect().size, Rect2(global_position, size), "bg_game")

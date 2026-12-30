@@ -9,6 +9,12 @@ extends RefCounted
 const Store := preload("res://mobile/battle/trophy_store.gd")
 const RankCache := preload("res://mobile/battle/rank_cache.gd")
 
+static var _generation := 0
+
+static func invalidate_multi() -> void:
+	_generation += 1
+	RankCache.clear()
+
 
 static func available() -> bool:
 	return Cloud.enabled()
@@ -40,11 +46,14 @@ static func my_trophy() -> Dictionary:
 ## {"week","total","min_games","me":{rank,trophy,games},"rows":[{rank,id,name,cat,trophy,games}, ...]} · 실패면 {}.
 ## 1분 안에 다시 열고 내 트로피가 그대로면 받아 둔 결과를 쓴다 (rank_cache.gd).
 static func rank_board(top: int, near: int) -> Dictionary:
-	var key := [Ranks.my_id(), Store.trophy(), top, near]
+	var generation := _generation
+	var key := [Ranks.my_id(), Store.trophy(), top, near, generation]
 	var kept := RankCache.take("multi", key)
 	if not kept.is_empty():
 		return kept
 	var res := await _call("battle_rank_board", {"p_top": top, "p_near": near})
+	if generation != _generation:
+		return await rank_board(top, near)
 	var d: Variant = res.get("data")
 	if not (_ok(res) and d is Dictionary):
 		return {}
@@ -144,7 +153,8 @@ static func submit_and_settle(match_id: String, rank: int, floors: int, votes: D
 static func pull_trophy() -> void:
 	if not available():
 		return
+	var generation := _generation
 	var t := await my_trophy()
-	if not t.is_empty():
+	if generation == _generation and not t.is_empty():
 		Store.sync_server(int(t.get("trophy", Store.trophy())), int(t.get("best", -1)),
 				int(t.get("games", -1)), int(t.get("wins", -1)))

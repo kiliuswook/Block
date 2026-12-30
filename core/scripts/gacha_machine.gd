@@ -1,22 +1,18 @@
 extends RefCounted
-## 뽑기 기계 한 대 — 피그마 기계 그림(machine_*.png) 위에 살아 있는 부분만 코드로 얹는다.
-## 유리통 속 캡슐(간단한 공 물리) · 유리 반사광(machine_*_glass.png) · 돌아가는 손잡이 · 출구 캡슐.
-## 상점 열(title.gd)과 뽑기 진행 연출(gacha_show.gd)이 같이 쓴다. class_name 없음 — preload.
-## 좌표는 전부 기계 그림 픽셀(폭 540)이고, draw()가 rect 폭에 맞춰 통째로 줄인다.
-
+## 냥이 상점 기계. 앞유리와 차양 아래에서 캡슐을 굴린다.
 const UiKit := preload("res://core/scripts/ui_kit.gd")
-
 const KEYS := ["random", "pick", "can"]
-## [유리통 중심, 안쪽 반지름, 천장 y, 바닥 y, 손잡이 중심, 손잡이 반지름, 출구 중심]
-const GEOM := [
-	[Vector2(271, 354), 244.0, 172.0, 528.0, Vector2(271, 638), 51.0, Vector2(272, 778)],
-	[Vector2(269, 368), 248.0, 176.0, 542.0, Vector2(269, 651), 51.0, Vector2(269, 794)],
-	[Vector2(270, 366), 246.0, 176.0, 541.0, Vector2(270, 646), 49.0, Vector2(269, 788)],
-]
+# 600 × 792 원화 기준. 본체 색상만 다르고 내부 구조는 같다.
+const CENTER := Vector2(300, 326)
+const TOP := 166.0
+const FLOOR := 483.0
+const SLOT := Vector2(417, 603)
+const DIAL_RADIUS := 53.0
+const EXIT := Vector2(228, 639)
 const CAP_COLORS := ["red", "orange", "blue", "navy", "purple", "green", "yellow", "mint",
 		"pink", "cream"]
 const BALLS := 9
-const BALL_R := 55.0
+const BALL_R := 54.0
 const GRAVITY := 1500.0
 const SWIRL_SPIN := TAU / 0.55  # 통 속 회오리 각속도 (한 바퀴 0.55초)
 
@@ -35,7 +31,7 @@ func _init(m: int) -> void:
 	mode = clampi(m, 0, 2)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7 + mode * 31  # 판마다 같은 더미 (캡처·비교가 흔들리지 않게)
-	var c: Vector2 = GEOM[mode][0]
+	var c := CENTER
 	for i in BALLS:
 		balls.append({"p": c + Vector2(-150.0 + (i % 4) * 100.0 + rng.randf_range(-12, 12),
 				-130.0 + (i / 4) * 92.0), "v": Vector2.ZERO,
@@ -50,15 +46,15 @@ func _init(m: int) -> void:
 
 func tex_size() -> Vector2:
 	var t := UiKit.tex("machine_%s.png" % KEYS[mode])
-	return t.get_size() if t != null else Vector2(540, 862)
+	return t.get_size() if t != null else Vector2(600, 792)
 
 
 func slot_pos() -> Vector2:
-	return GEOM[mode][4]
+	return SLOT
 
 
 func exit_pos() -> Vector2:
-	return GEOM[mode][6]
+	return EXIT
 
 
 ## 캡슐을 휘젓는다 — power 1 = 손잡이 한 번.
@@ -88,11 +84,11 @@ func pick_ball(color: String) -> int:
 
 ## 통 안쪽 바닥 가운데에 앉은 캡슐 자리 (그림 좌표).
 func floor_pos() -> Vector2:
-	return Vector2((GEOM[mode][0] as Vector2).x, float(GEOM[mode][3]) - BALL_R)
+	return Vector2(EXIT.x, FLOOR - BALL_R)
 
 
 func dial_r() -> float:
-	return GEOM[mode][5]
+	return DIAL_RADIUS
 
 
 ## 깨어 있으면 한 걸음 — 다시 그려야 하면 true.
@@ -108,10 +104,10 @@ func step(delta: float) -> bool:
 
 
 func _sub(d: float) -> void:
-	var c: Vector2 = GEOM[mode][0]
-	var rr: float = float(GEOM[mode][1]) - BALL_R
-	var top: float = float(GEOM[mode][2]) + BALL_R
-	var bot: float = float(GEOM[mode][3]) - BALL_R
+	var c := CENTER
+	var edge := 194.0 - BALL_R
+	var top: float = TOP + BALL_R
+	var bot: float = FLOOR - BALL_R
 	for b: Dictionary in balls:
 		if swirl > 0.0:
 			var arm: Vector2 = b.p - c
@@ -155,13 +151,9 @@ func _sub(d: float) -> void:
 			elif b.p.y < top:
 				b.p.y = top
 				b.v.y = absf(b.v.y) * 0.4
-			var off: Vector2 = b.p - c
-			if off.length() > rr:
-				var n := off.normalized()
-				b.p = c + n * rr
-				var vn: float = b.v.dot(n)
-				if vn > 0.0:
-					b.v -= n * vn * 1.4
+			if absf(b.p.x - c.x) > edge:
+				b.p.x = clampf(b.p.x, c.x - edge, c.x + edge)
+				b.v.x *= -0.4
 
 
 ## rect 폭에 맞춰 그린다. base = 이미 걸린 변환(밀림·기울임)을 그대로 겹친다.
@@ -191,8 +183,8 @@ func draw(ci: CanvasItem, rect: Rect2, base := Transform2D.IDENTITY) -> void:
 
 ## 손잡이 원판만 오려 돌려 그린다.
 func _draw_dial(ci: CanvasItem, t: Texture2D, m: Transform2D) -> void:
-	var c: Vector2 = GEOM[mode][4]
-	var r: float = GEOM[mode][5]
+	var c := SLOT
+	var r := DIAL_RADIUS
 	var pts := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	for i in 36:
@@ -204,7 +196,7 @@ func _draw_dial(ci: CanvasItem, t: Texture2D, m: Transform2D) -> void:
 	ci.draw_set_transform_matrix(m)
 
 
-## 닫힌 캡슐 한 알 (가운데 원점, 지름 d) — 피그마 뚜껑 + 색 아래통.
+## 닫힌 캡슐 한 알 (가운데 원점, 지름 d) — 뚜껑 + 색 아래통.
 static func draw_capsule(ci: CanvasItem, m: Transform2D, d: float, color: String,
 		tint := Color.WHITE) -> void:
 	ci.draw_set_transform_matrix(m)
@@ -214,4 +206,4 @@ static func draw_capsule(ci: CanvasItem, m: Transform2D, d: float, color: String
 	if lid == null or bot == null:
 		return
 	ci.draw_texture_rect(lid, Rect2(-100.0 * k, -101.5 * k, 200.0 * k, 132.2 * k), false, tint)
-	ci.draw_texture_rect(bot, Rect2(-100.0 * k, 5.7 * k, 200.0 * k, 95.7 * k), false, tint)
+	ci.draw_texture_rect(bot, Rect2(-100.0 * k, 0, 200.0 * k, 100.0 * k), false, tint)
