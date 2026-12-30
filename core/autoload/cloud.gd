@@ -986,6 +986,12 @@ func _api(method: HTTPClient.Method, path: String, body := "",
 	return await _http(method, _url + path, body, headers)
 
 
+# 종료 시 진행 중인 요청의 await 체인도 일반 연결 실패 경로로 마무리한다.
+func _finish_pending_request(req: HTTPRequest) -> void:
+	req.cancel_request()
+	req.request_completed.emit(HTTPRequest.RESULT_CONNECTION_ERROR, 0, PackedStringArray(), PackedByteArray())
+
+
 func _http(method: HTTPClient.Method, url: String, body: String,
 		headers: PackedStringArray) -> Dictionary:
 	var req := HTTPRequest.new()
@@ -998,7 +1004,11 @@ func _http(method: HTTPClient.Method, url: String, body: String,
 	if err != OK:
 		req.queue_free()
 		return {"code": 0, "data": null}
+	var cancel := _finish_pending_request.bind(req)
+	req.tree_exiting.connect(cancel, CONNECT_ONE_SHOT)
 	var result: Array = await req.request_completed
+	if req.tree_exiting.is_connected(cancel):
+		req.tree_exiting.disconnect(cancel)
 	req.queue_free()
 	if int(result[0]) != HTTPRequest.RESULT_SUCCESS:
 		return {"code": 0, "data": null}

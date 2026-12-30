@@ -53,7 +53,10 @@ def wanted(src: Path) -> dict[str, str]:
         return {"mipmaps/generate": "true", "compress/mode": "0"}
     big = src.stat().st_size >= BIG_BYTES
     out = {"mipmaps/generate": "false"}
-    if big:
+    # 얇은 외곽선과 파츠 경계가 확대·변형 시 번지지 않게 유지한다.
+    if src.parent == ROOT / "core/scripts/reviewed":
+        out["compress/mode"] = "0"
+    elif big:
         out["compress/mode"] = "1"
         out["compress/lossy_quality"] = str(QUALITY)
     return out

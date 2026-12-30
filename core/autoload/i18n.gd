@@ -66,6 +66,8 @@ func _install_ko_keep() -> void:
 		wrap.inner.append(t)
 	if not wrap.inner.is_empty():
 		TranslationServer.add_translation(wrap)
+		# GDScript 종료 전에 전역 번역 서버에서 스크립트 번역을 해제한다.
+		tree_exiting.connect(TranslationServer.remove_translation.bind(wrap), CONNECT_ONE_SHOT)
 
 
 ## 서버·저장으로 보내는 글에서 줄바꿈용 보이지 않는 글자를 지운다 (KoKeep).

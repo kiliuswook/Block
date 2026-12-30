@@ -1453,9 +1453,9 @@ func _draw_landing() -> void:
 
 
 func _process(delta: float) -> void:
-	_set_local_rim(mine and alive and board.get("rules_zoom") > 0.0)
+	_set_local_rim(mine and alive)
 	super(delta)
-	if not alive or board.get("rules_zoom") <= 0.0:
+	if not alive:
 		if _squeeze != null:
 			_squeeze.reset()
 		return
@@ -1542,7 +1542,7 @@ func _draw() -> void:
 		_draw_jump()
 	if _landing_age < 0.34:
 		_draw_landing()
-	visual_width = EscapeBoard.CELL * SqueezeMotion.WIDTH_CELLS if board.get("rules_zoom") > 0.0 else 0.0
+	visual_width = EscapeBoard.CELL * SqueezeMotion.WIDTH_CELLS
 	super()
 	_wall_dust()
 	_draw_wall_jump()
@@ -1554,10 +1554,11 @@ func _draw() -> void:
 func _draw_tag() -> void:
 	var font: Font = UiKit.font_bold()
 	var fs := 22
-	var text := str(seat + 1) if visual_width > 0.0 else nick
+	var compact: bool = board.get("rules_zoom") > 0.0
+	var text := str(seat + 1) if compact else nick
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 20.0
 	var y := -SIZE / 2.0 - 40.0
-	if visual_width > 0.0:
+	if compact:
 		y = SIZE * 0.5 - visual_width * 1.28 - 33.0 - (34.0 if scare > 0.35 else 0.0)
 		# Names are compact seat numbers. Near players use separate rows.
 		var occupied: Array[Rect2] = []
