@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang=ko><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>캣트리스 · 13가지 배경 모션 비교</title>
+<style>
+@font-face{font-family:digits;src:url(assets/digits.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#f2f5fd;color:#192949;font:14px system-ui,sans-serif;word-break:keep-all}
+main{max-width:1020px;margin:auto;padding:18px 16px 60px}header,.bar,.group,.zone,.track,.controls,h2{display:flex;align-items:center;gap:7px}header,.bar,.track{justify-content:space-between}small{color:#6454bd;letter-spacing:1.7px;font-size:11px;font-weight:850}h1{margin:3px 0 10px;letter-spacing:-1px;font-size:25px}
+button,select{border:0;font:inherit;font-weight:750;background:white;color:#263f66;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer;touch-action:manipulation;white-space:nowrap}button:focus-visible,select:focus-visible{outline:3px solid #8b6ccd}.group{padding:4px;border-radius:14px;background:#dfe6f6;gap:2px}.group button{background:transparent;flex:1}.group [aria-pressed=true],#run{background:#213760;color:white}#pick [aria-pressed=true],#auto[aria-pressed=true]{background:#6251c9;color:white}
+.bar,.controls{margin:6px 0;flex-wrap:wrap}.zone select{min-width:160px;flex:1}.zone button{font-size:20px}.controls{justify-content:space-between}#run{min-width:88px}.track{padding:7px 0 5px}.track input{flex:1;min-width:60px;height:26px;accent-color:#6551ca}.track b{color:#413291;font-size:16px;font-variant-numeric:tabular-nums}.track span{font-size:13px;color:#475e80}
+#pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:860px;margin:auto}#pair.one{grid-template-columns:minmax(0,510px);justify-content:center}
+article{min-width:0}h2{font-size:15px;margin:5px 0 8px}i{font-size:12px;font-style:normal;border-radius:7px;color:white;background:#627895;padding:4px 9px}article+article i{background:#057c72}
+.screen{position:relative;aspect-ratio:591/1048;border-radius:13px;overflow:hidden;background:#142238;box-shadow:0 3px 9px #223d7017;touch-action:pan-y;cursor:crosshair;-webkit-touch-callout:none;user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.info{margin:14px auto 0;max-width:860px;line-height:1.58;color:#435878}.info b{color:#182e59}p{margin:5px 0}#effect{font-size:14px;color:#155965;background:#d6f3ee;padding:10px 14px;border-radius:12px}#status{font-weight:bold;color:#6433bc}.badge{color:#564198;background:#e6e1fc;border-radius:20px;padding:7px 12px;font-size:13px}
+@media(max-width:800px){main{padding:12px 10px 48px}button,select{font-size:13px;padding:0 8px}.bar,.controls{justify-content:center}.track span{font-size:12px}.zone select{min-width:130px}}
+@media(max-width:620px){header small{font-size:10px}h1{font-size:20px;margin-bottom:4px}.badge{font-size:10px;padding:6px 8px}.bar,.controls{display:grid;grid-template-columns:1.18fr 1fr;gap:5px}.group{padding:3px}button,select{font-size:12px;padding:0 6px;min-height:35px}.group button{padding:0 2px}#pick,.zone{grid-column:1/-1}.zone{gap:4px}.zone button{min-width:38px}.controls{grid-template-columns:1fr 1fr 1fr .95fr}.controls .zone{display:flex}#run{min-width:0}.zone select{min-width:0}#pair{gap:7px}.screen{border-radius:8px}.track{padding:0}.track b{font-size:13px}.track span{font-size:11px}h2{font-size:12px;gap:4px;margin:4px 0 6px}i{font-size:10px;padding:3px 6px}.info,#effect{font-size:12px}.info{margin-top:9px}#effect{padding:8px}.bar,.controls{margin:4px 0}}
+@media(max-width:350px){button,select{font-size:11px;padding:0 3px}h1{font-size:18px}.track{flex-wrap:wrap}.track span{max-width:110px}}
+</style>
+<main>
+<header><div><small>CATTRIS　/　PLAY STUDY　153</small><h1>배경 모션 비교</h1></div><b class=badge>13개 테마 · 410층 순환</b></header>
+<div class=bar><div class=group id=mode><button>싱글 무한</button><button>4인 서바이벌</button></div><div class=group id=size><button>일반</button><button>전체화면</button></div><div class=group id=pick><button>나란히 비교</button><button>기존만</button><button>신규만</button></div></div>
+<div class=controls><div class=zone><button id=prev aria-label="이전 테마">‹</button><select id=theme aria-label="테마"></select><button id=next aria-label="다음 테마">›</button></div><button id=run>일시정지</button><button id=mix>전환 보기</button><button id=auto>자동 접촉</button><select id=speed aria-label="재생 속도"><option value=".5">0.5배속</option><option value="1" selected>1배속</option><option value="2">2배속</option><option value="4">4배속</option></select></div>
+<div class=track><b id=level></b><input id=seek type=range min=0 max=410 step=".1" aria-label="미리 볼 층"><span id=band></span></div>
+<div id=status>게임 장면을 준비하고 있습니다…</div>
+<div id=pair><article><h2><i>기존</i>현재 게임</h2><div class=screen><canvas></canvas><canvas></canvas></div></article><article><h2><i>신규</i>소프트 토이 + 동화책</h2><div class=screen><canvas></canvas><canvas></canvas></div></article></div>
+<div class=info><div id=effect></div>
+<p><b>벽 접촉</b>　화면 왼쪽이나 오른쪽을 누르면 고양이가 그 높이로 뛰어갑니다. 두 화면이 동시에 반응합니다. 일시정지 중에도 직접 눌러 볼 수 있습니다.</p>
+<p><b>전환 보기</b>　선택한 테마의 끝부분부터 다음 배경까지 재생합니다. 층 막대를 움직이면 원하는 위치에서 멈춥니다.</p>
+<p>Godot에서 추출한 게임 화면과 원화를 사용한 모션 시안입니다. 배경을 비교할 수 있도록 블록, 보조 캐릭터, 기록 및 쿨타임은 고정하고 층 이동과 벽 접촉을 재현했습니다. 실제 플레이와 충돌 판정은 포함하지 않습니다.</p></div>
+</main>
+<script id=shader type=x-shader/x-fragment>
+precision highp float;
+uniform sampler2D beforeTex,mainTex,afterTex;
+uniform vec3 offsetY;
+uniform vec4 route;
+uniform float clock,margin,renew;
+uniform vec3 contact;
+varying vec2 uv;
+float sat(float f){return clamp(f,0.,1.);}
+vec3 colorAt(float rel,vec2 p,float edge,float wave){
+ float z=mod(route.x+rel+13.,13.);
+ float ofs=rel<-.5?offsetY.x:(rel>.5?offsetY.z:offsetY.y);
+ float scale=z<7.?.72:(z<9.?.80:.977);
+ float signX=p.x<.5?1.:-1.;
+ float narrow=1.-smoothstep(.02,.13,margin);
+ float x=p.x;
+ if(renew>.5){
+  scale=.735;
+  x+=signX*edge*(.23+.39*narrow)*(1.-smoothstep(.0,.42,edge));
+ }
+ vec2 v=vec2(x,.5+(p.y-.5)*scale-ofs);
+ if(z>=6.&&z<=9.) v.x+=.010*sin(clock*.56+z)*sin(v.x*3.14159);
+ float rim=(1.-smoothstep(.11,.30,edge))*smoothstep(0.,.05,edge);
+ if(z==4.||z==5.)v.x+=.004*sin(clock*1.9+v.y*27.+p.x*9.)*rim;
+ v=clamp(v,vec2(.001),vec2(.999));
+ vec3 c;
+ if(rel<-.5)c=texture2D(beforeTex,v).rgb;
+ else if(rel>.5)c=texture2D(afterTex,v).rgb;
+ else c=texture2D(mainTex,v).rgb;
+ if(z==0.){
+  float heat=smoothstep(.55,.85,c.r)*smoothstep(.28,.64,c.r-c.b);
+  float flow=.5+.5*sin(v.y*57.-clock*4.4+v.x*14.);
+  c+=heat*vec3(.09,.21,.07)*flow*flow;
+ }else if(z==1.||z==3.){
+  c+=vec3(.07,.14,.17)*smoothstep(.20,.46,c.g-c.r)*(.5+.5*sin(clock*2.+v.y*17.));
+ }else if(z==2.){
+  float glint=max(0.,1.-abs(fract(clock*.24+v.y*.85+v.x*.26)-.5)*35.);
+  c+=vec3(.28,.22,.34)*glint*smoothstep(.55,.84,c.r);
+ }else if(z==4.){
+  c+=vec3(.14,.09,.02)*smoothstep(.21,.55,c.r-c.b)*(.5+.5*sin(clock*2.3+v.y*30.));
+ }else if(z==6.){
+  float falls=smoothstep(.06,.2,c.g-c.r)*smoothstep(.64,.92,c.b)*rim;
+  c+=vec3(.17)*falls*(.5+.5*sin(v.y*93.-clock*8.));
+ }else if(z>=9.)c+=vec3(.1,.08,.11)*smoothstep(.50,.85,c.r)*(.5+.5*sin(clock*1.7+v.y*37.+v.x*9.));
+ float air=smoothstep(-.065,.099,edge-margin);
+ float a=z>=10.?.68:(z==9.?.54:(z>=5.?.29:.55));
+ vec3 col=mix(c*.96,mix(vec3(.036,.071,.17),c,a),air);
+ if(renew>.5){
+  float shade=smoothstep(margin-.032,margin+.133+.043*narrow,edge);
+  float weight=(z>=5.&&z<9.)?.36:(z>=10.?.57:.59);
+  vec3 back=mix(vec3(.052,.086,.19),c,weight);
+  col=mix(c*.94,back,shade);
+  col=mix(col,vec3(.04,.064,.18),smoothstep(.71,.98,p.y)*.24*smoothstep(margin-.01,margin+.08,edge));
+  col-=max(col-.68,vec3(0.))*.25;
+ }
+ return col;
+}
+void main(){
+ float edge=min(uv.x,1.-uv.x);
+ float row=route.y+(.5-uv.y)*18.+.7*sin(uv.x*7.);
+ vec2 delta=(uv-contact.xy)*vec2(1.,1.5);
+ float t=contact.z;
+ float dist=length(delta);
+ float wave=exp(-dist*dist*55.)*max(0.,1.-t*1.7)*sin(t*19.);
+ vec3 col=colorAt(0.,uv,edge,wave);
+ if(row<5.)col=mix(colorAt(-1.,uv,edge,wave),col,smoothstep(-5.,5.,row));
+ if(row>route.z-5.)col=mix(col,colorAt(1.,uv,edge,wave),smoothstep(route.z-5.,route.z+5.,row));
+ float seam=route.x==0.?row:route.x==12.?row-route.z:50.;
+ float bloom=1.-smoothstep(0.,5.,abs(seam));
+ col+=bloom*smoothstep(.27,.49,abs(uv.x-.5))*mix(vec3(.13,.09,.27),vec3(.36,.09,.025),smoothstep(-5.,5.,seam));
+ col*=1.-.18*smoothstep(.72,1.,uv.y);
+ col+=vec3(.18,.16,.12)*max(0.,wave);
+ gl_FragColor=vec4(col,1.);
+}
+</script>
+<script src="preview.js"></script></html>
