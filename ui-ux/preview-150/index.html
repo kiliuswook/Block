@@ -1,0 +1,72 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>캣트리스 · 배경 벽면 디테일</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3fb;color:#16284c;font:14px system-ui,sans-serif;word-break:keep-all}main{max-width:1216px;margin:auto;padding:24px 18px 64px}header,nav,.group,.row,h2,.languages,dialog footer{display:flex;align-items:center;gap:8px}header,nav,.row{justify-content:space-between}small{color:#6256c0;letter-spacing:1.8px;font-size:11px;font-weight:850}h1{margin:4px 0 14px;letter-spacing:-1px;font-size:26px}header b{background:#e1ddff;color:#4c419e;padding:7px 12px;border-radius:14px}
+button,select{font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation;color:inherit;background:white;min-height:40px;border:0;border-radius:10px;padding:0 13px}button:focus-visible,select:focus-visible{outline:3px solid #9966ff}nav{flex-wrap:wrap}.group{background:#dde5f4;border-radius:14px;padding:4px;gap:2px}.group button{background:transparent;flex:1;white-space:nowrap}.group [aria-pressed=true]{background:#203762;color:white}#pick [aria-pressed=true]{background:#614dcc}
+.row{margin:10px 0 14px;flex-wrap:wrap}.languages{gap:5px}.languages button{font-size:20px}select{background:white;max-width:100%;border:1px solid #d8e2f2}.note{color:#50617d;font-size:13px;margin:8px 0 13px;line-height:1.5}
+section{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}section.pair{grid-template-columns:repeat(2,minmax(0,1fr));max-width:800px;margin:auto}h2{font-size:16px;margin:0 0 8px}h2 b{color:white;font-size:13px;background:#6c7f9e;border-radius:9px;padding:4px 9px}article:nth-child(2) b{background:#157971}article:nth-child(3) b{background:#634dcd}article:nth-child(4) b{background:#275f9a}em{font-style:normal;color:#634dcd;font-weight:800;font-size:12px}
+.shot{width:100%;background:#fff;padding:0;display:block;position:relative;border-radius:12px;overflow:hidden;cursor:zoom-in;box-shadow:0 2px 6px #23375714}img{display:block;width:100%}.overlay{position:absolute;inset:0 0 auto}.base{height:auto}.strip{margin:0 0 10px}#overview{margin:22px 0 12px;font-size:17px;letter-spacing:-.4px}.strips{grid-template-columns:repeat(2,minmax(0,1fr))}.strips h2{font-size:14px}#notes{margin-top:20px;border-top:1px solid #cdd8eb;padding-top:12px;line-height:1.65;color:#415476}p{margin:5px 0}#notes strong{color:#203762}dialog{padding:8px;max-width:98vw;border:0;border-radius:17px;background:#f2f6ff;color:#1b2b53;max-height:99dvh}dialog::backdrop{background:#121c39e8}dialog footer{justify-content:center;margin-top:8px}.big{position:relative;margin:auto;width:min(591px,92vw,calc(80dvh * var(--a)));border-radius:10px;overflow:hidden}#display{font-weight:bold}
+@media(max-width:980px){section{grid-template-columns:repeat(2,minmax(0,1fr))}nav{justify-content:center}.row{justify-content:center}button,select{padding:0 8px}}
+@media(max-width:650px){main{padding:12px 9px 38px}h1{font-size:20px;margin-bottom:8px}small{font-size:10px}header b{font-size:11px;padding:5px 9px}button,select{font-size:12px;min-height:37px;padding:0 6px}nav{display:grid;grid-template-columns:1.15fr 1fr;gap:5px}#pick{grid-column:1/-1}.group{padding:3px}.group button{padding:0 2px}.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;margin:6px 0 9px}.languages{grid-column:1/-1}.languages select{flex:1;min-width:0}.languages button{width:42px}.note{font-size:12px;margin:4px 0 10px}h2{font-size:13px;gap:5px}h2 b{font-size:11px;padding:3px 6px}section{gap:10px 7px}.strips{grid-template-columns:1fr;gap:2px}.strips h2{margin-bottom:4px;font-size:12px}#overview{margin:16px 0 10px;font-size:15px}.shot{border-radius:8px}#notes{font-size:13px}em{font-size:10px}#display{font-size:12px}}
+@media(max-width:365px){button,select{font-size:11px}h2{font-size:12px}}
+#focus{display:flex;gap:5px}.crop{aspect-ratio:150/315;position:relative;overflow:hidden;background:#142441;display:block}.crop img{position:absolute;width:394%;max-width:none;top:var(--y)}.cut{display:grid;grid-template-columns:1fr 1fr;gap:3px}.right img{right:0}.languages select{min-width:182px}.big{touch-action:pan-y}#notes{font-size:13px}#tip{font-weight:600}.row{gap:6px}#view{min-width:135px}dialog footer button{padding:0 9px}.row .group{padding:3px}#hold{background:#23385c;color:white;touch-action:none;user-select:none;-webkit-user-select:none}#hold:active{background:#614dcc}
+@media(max-width:650px){.row{grid-template-columns:1fr 1fr}.languages select{min-width:0}#view{min-width:0}#display{font-size:12px}dialog footer{gap:4px}dialog footer button{padding:0 6px}#grid{gap:9px 6px}.note{font-size:11.5px}.group button{font-size:12px}h2{font-size:12px}.row button{min-height:36px}}
+</style>
+<main>
+<header><div><small>CATTRIS　/　PLAY STUDY　150</small><h1>배경 벽면 디테일</h1></div><b>13개 테마</b></header>
+<nav><div class=group id=mode><button>싱글 무한</button><button>4인 서바이벌</button></div><div class=group id=size><button>일반</button><button>전체화면</button></div><div class=group id=pick><button>모두 보기</button><button>기존 + A</button><button>기존 + B</button><button>기존 + C</button></div></nav>
+<div class=row><div class=languages><button id=prev aria-label="이전 테마">‹</button><select id=zone aria-label="배경 테마"></select><button id=next aria-label="다음 테마">›</button></div>
+<div class=group id=stage><button>대표 장면</button><button>전환 구간</button></div>
+<select id=view aria-label="비교 영역"><option>플레이 화면</option><option>양쪽 벽 확대 · 위</option><option>양쪽 벽 확대 · 중앙</option><option>양쪽 벽 확대 · 아래</option></select></div>
+<div class=note id=tip></div><section id=grid></section>
+<div id=notes><p><strong>A · 원화 강조</strong>　원래 위치의 바위와 잎에 빛을 더합니다. 형태가 익숙하지만 밝은 구름이 블록 가까이에서 눈에 띕니다.</p>
+<p><strong>B · 안쪽 실루엣　추천</strong>　벽면의 큰 형태를 가장자리에 모으고 보드 안쪽은 그늘로 연결합니다. 블록이 잘 보이는 대신 일부 잎과 구름의 가로 폭이 줄어듭니다.</p>
+<p><strong>C · 반사광</strong>　용암은 주황빛, 숲은 연둣빛, 구름은 하늘빛으로 윤곽을 비춥니다. 분위기는 선명하지만 밝은 지형에 시선이 갈 수 있습니다.</p>
+<p>Godot에서 같은 플레이 조건으로 렌더링한 정지 화면입니다. 일반 591×1048, 전체화면 591×1280 기준이며, 보드 경계와 조작부는 고정했습니다. 전환 구간은 두 배경이 섞이는 경계 층입니다.</p></div></main>
+<dialog id=pop><div class=big><img class=base alt="선택 화면"></div><footer><button id=back>‹</button><span id=display></span><button id=hold>길게 눌러 기존</button><button id=forward>›</button><button id=close>닫기</button></footer></dialog>
+<script>
+const $=id=>document.getElementById(id),themes='용암 지대/깊은 동굴/크리스털 동굴/지하 유적/지하 숲/지상 입구/구름 협곡/열린 하늘/살구빛 노을/달빛 하늘/지구 궤도/나선 은하/차원의 공허'.split('/'),start=[0,15,30,45,70,95,120,155,190,225,260,310,360,410]
+const names=['기존','A','B','C'],title=['현재 게임','원화 강조','안쪽 실루엣','반사광']
+let mode=0,size=1,pick=innerWidth<=980?2:0,stage=0,zo=0
+const num=i=>String(i+1).padStart(2,'0')
+themes.forEach((v,i)=>$('zone').add(new Option(num(i)+'　'+v,i)))
+$('zone').selectedIndex=4
+function url(i){return 'shots/'+[mode,size?1280:1048,$('zone').selectedIndex+13*stage,i].join('_')+'.webp'}
+const big=document.querySelector('.big img')
+function zoom(i){
+ zo=i
+ let p=$('pop');p.style.setProperty('--a',591/(size?1280:1048))
+ big.src=url(i);$('display').textContent=names[i]+' · '+title[i]
+ if(!p.open)p.showModal()
+}
+function render(){
+ const view=$('view').selectedIndex,z=$('zone').selectedIndex,h=size?1280:1048,ids=pick?[0,pick]:[0,1,2,3]
+ for(const [id,n] of [['mode',mode],['size',size],['pick',pick],['stage',stage]])Array.from($(id).children).forEach((b,i)=>{b.setAttribute('aria-pressed',i===n);b.onclick=()=>{if(id==='mode')mode=i;else if(id==='size')size=i;else if(id==='stage')stage=i;else pick=i;render()}})
+ $('grid').replaceChildren();$('grid').className=pick?'pair':''
+ const level=stage?start[z+1]:Math.floor((start[z]+start[z+1])/2)
+ $('tip').textContent=level+'층 · '+themes[z]+(stage?' → '+themes[(z+1)%13]:'')+'　/　화면을 누르면 크게 볼 수 있어요.'
+ for(let i of ids){
+  const a=document.createElement('article'),b=document.createElement('button')
+  a.innerHTML='<h2><b>'+names[i]+'</b>'+title[i]+(i===2?'<em>추천</em>':'')+'</h2>'
+  b.className='shot';b.setAttribute('aria-label',title[i]+' 확대')
+  if(view){
+   b.classList.add('cut')
+   b.style.setProperty('--y',-100*([0,97,(h-157+97-315)/2,h-157-315][view])/315+'%')
+   for(let side of ['left','right']){
+    let d=document.createElement('span');d.className='crop '+side
+    const img=new Image;img.alt=side;img.src=url(i);d.append(img);b.append(d)
+   }
+  }else{
+   const img=new Image;img.style.aspectRatio='591/'+h;img.alt=title[i];img.src=url(i);b.append(img)
+  }
+  b.onclick=()=>zoom(i);a.append(b);$('grid').append(a)
+ }
+}
+$('view').onchange=$('zone').onchange=render
+for(let [id,step] of [['prev',-1],['next',1]])$(id).onclick=()=>{$('zone').selectedIndex=($('zone').selectedIndex+step+13)%13;render()}
+$('close').onclick=()=>$('pop').close()
+$('back').onclick=()=>zoom((zo+3)%4);$('forward').onclick=()=>zoom((zo+1)%4)
+$('hold').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);big.src=url(0);$('display').textContent='기존 · 현재 게임'}
+$('hold').onlostpointercapture=()=>{if($('pop').open)zoom(zo)}
+render()
+</script></html>
