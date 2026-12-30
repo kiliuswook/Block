@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=e813c94036ab0012","experimentalVK":false,"fileSizes":{"index.pck":48699020,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=9e3c2f431105a525","experimentalVK":false,"fileSizes":{"index.pck":48699964,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -353,6 +353,8 @@ const engine = new Engine(GODOT_CONFIG);
 @media(max-width:360px){#floor-lab #fl-cats{padding:8px}#fl-cats button{font-size:11px}#fl-cats footer button{font-size:12px}}
 @media(max-height:520px){#floor-lab #fl-cats{overflow:auto}#fl-cats #fl-roster{min-height:145px}}
 #floor-lab #fl-motion{top:max(3px,calc(42% - 159px));width:44px;white-space:pre-line}
+#floor-lab #fl-sweat{position:absolute;right:calc(48px + env(safe-area-inset-right,0px));top:max(51px,calc(42% - 110px));pointer-events:auto;background:#152848ef;color:white}
+#floor-lab #fl-sweat[aria-pressed=true]{background:#ffda59;color:#152848}
 #fl-modes{position:absolute;top:max(3px,calc(42% - 159px));right:calc(48px + env(safe-area-inset-right,0px));display:flex;gap:3px;background:#152848ef;padding:3px;pointer-events:auto;border-radius:14px}
 #fl-modes button{background:none;color:white;border:0;min-width:44px}
 #fl-modes button[aria-pressed=true]{background:#ffda59;color:#152848}
@@ -413,6 +415,7 @@ html.rewards-on #play-meter{visibility:hidden}
   <footer><button id="fl-reset-cat">원래 캐릭터로</button><button id="fl-apply-cat">적용</button></footer>
  </div>
  <button id="fl-motion" hidden aria-controls="fl-modes">버튼</button>
+ <button id="fl-sweat" hidden>땀</button>
  <div id="fl-modes" hidden><button>기존</button><button>A</button><button>B</button><button>C</button></div>
  <button id="fl-gear" hidden>장비</button>
  <div id="fl-kit" hidden role="dialog" aria-label="장비 테스트">
@@ -447,7 +450,7 @@ html.rewards-on #play-meter{visibility:hidden}
 <script>
 (()=>{
  if(!location.pathname.includes('/ui-ux/'))return;
- const host=window.CattrisFloors={cooldownTest:new URLSearchParams(location.search).get('cooldown')==='1',gearSerial:0,rewardReady:false,rewardSolo:true,rewardId:-1,rewardPaused:false,rewardSpeed:1,rewardSerial:0,buttonMode:2,landingMode:2,jumpMode:2,runMode:2,idleMode:4,fallMode:0,flickMode:2,chargeMode:4,heightMode:4,heightReplay:0,nextMode:1,nextReplay:0,lockMode:4,rowMode:4,crackMode:4,entryMode:2,descentMode:4,recontactMode:2,pivotMode:2,brakeMode:2,launchMode:2,ledgeMode:2,bumpMode:2,apexMode:2,bonkMode:2,tailMode:2,pressureMode:0,tailPreview:new URLSearchParams(location.search).get('tail')==='1',catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
+ const host=window.CattrisFloors={cooldownTest:new URLSearchParams(location.search).get('cooldown')==='1',gearSerial:0,rewardReady:false,rewardSolo:true,rewardId:-1,rewardPaused:false,rewardSpeed:1,rewardSerial:0,buttonMode:2,landingMode:2,jumpMode:2,runMode:2,idleMode:4,fallMode:0,flickMode:2,chargeMode:4,heightMode:4,heightReplay:0,nextMode:1,nextReplay:0,lockMode:4,rowMode:4,crackMode:4,entryMode:2,descentMode:4,recontactMode:2,pivotMode:2,brakeMode:2,launchMode:2,ledgeMode:2,bumpMode:2,apexMode:2,bonkMode:2,tailMode:2,pressureMode:0,sweatPreview:new URLSearchParams(location.search).get('sweat')==='1' && new URLSearchParams(location.search).get('pressure')==='1',tailPreview:new URLSearchParams(location.search).get('tail')==='1',catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
  const meter=document.getElementById('play-meter')
  let generation=0,enabled=new URLSearchParams(location.search).get('fps')==='1'
  function resetMeter(){
@@ -641,11 +644,16 @@ html.rewards-on #play-meter{visibility:hidden}
  if(['heightMode','idleMode','chargeMode','lockMode','rowMode','crackMode','descentMode'].includes(modeField)){const mix=document.createElement('button');mix.textContent=modeField==='lockMode'?'B1':modeField==='crackMode'?'벡터 B':['rowMode','descentMode'].includes(modeField)?'확정':'혼합';$('modes').append(mix)}
  function drawModes(){
   $('motion').hidden=$('gear').hidden
+  $('sweat').hidden=!showModes||$('gear').hidden||modeField!=='pressureMode'||params.get('pressure')!=='1'
+  $('sweat').setAttribute('aria-pressed',String(host.sweatPreview))
+  const label=host.sweatPreview?'땀 · 개선':'땀 · 기존'
+  if($('sweat').textContent!==label)$('sweat').textContent=label
   $('motion').textContent=(compareEars?'귀':compareButtons?'버튼':compareLanding?'착지':compareJump?'도약':compareRun?'달리기':compareIdle?'대기':host.chargePreview?'충전':compareFall?'낙하':compareHeight?'층수':compareNext?'NEXT':compareLock?'고정':compareRow?'줄 제거':compareCrack?'금 가기':compareEntry?'등장':compareDescent?'잔상':compareRecontact?'재착지':comparePivot?'전환':compareBrake?'정지':compareLaunch?'출발':compareLedge?'단차':compareBump?'벽 접촉':compareApex?'최고점':compareBonk?'머리 충돌':host.tailPreview?'꼬리':'압박')+'\n'+$('modes').children[host[modeField]].textContent
   $('motion').setAttribute('aria-expanded',String(showModes))
   $('modes').hidden=!showModes||$('gear').hidden
   Array.from($('modes').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===host[modeField])))
  }
+ $('sweat').onclick=()=>{host.sweatPreview=!host.sweatPreview;drawModes()}
  $('motion').onclick=()=>{showModes=!showModes;drawModes()}
  Array.from($('modes').children).forEach((b,i)=>b.onclick=()=>{host[modeField]=i;if(modeField==='chargeMode')host.chargeReplay++;if(modeField==='heightMode')host.heightReplay++;if(modeField==='nextMode')host.nextReplay++;drawModes();document.getElementById('canvas').focus({preventScroll:true})})
  let rewardAuto=new URLSearchParams(location.search).get('rewards')==='1'
