@@ -4,7 +4,7 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=8d13bdcf26a9b01a","experimentalVK":false,"fileSizes":{"index.pck":49845160,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=62b8c57ac1fa932d","experimentalVK":false,"fileSizes":{"index.pck":49859048,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 for(const url of ['index.wasm', GODOT_CONFIG.mainPack]){
  const hint=document.createElement('link')
  hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.href=url
@@ -119,6 +119,13 @@ body #status[hidden],#boot-prep[hidden],#boot-ci[hidden],#b2[hidden],#status [hi
 #boot-ci{background:transparent;pointer-events:none}
 .boot-key{height:55px;flex:1;border:2.3px solid #091445;border-radius:15px;font:400 19px BootJua,sans-serif;color:#091445;background:white;box-shadow:0 3px #091445,inset 0 -5px #bcd8fa;padding:0 0 3px;cursor:pointer}
 #boot-ci button{box-sizing:content-box;padding-inline:0;touch-action:manipulation;position:absolute;right:5%;bottom:max(7%,env(safe-area-inset-bottom));width:116px;height:43px;line-height:43px;font-size:17px;border-radius:25px}
+#boot-ci.skipping{animation:brandExit 105ms 75ms ease-out both}
+#boot-ci.skipping button{background:#ffe139;box-shadow:0 1px #091445,inset 0 -3px #ffad27;animation:skipPress 160ms ease-out both}
+#boot-ci.skipping button::after{content:"";position:absolute;inset:-5px;border:3px solid #ffba24;border-radius:inherit;animation:skipRing 160ms ease-out both}
+@keyframes skipPress{35%{transform:translateY(3px) scale(.94)}75%{transform:scale(1.025)}}
+@keyframes skipRing{to{transform:scale(1.19,1.38);opacity:0}}
+@keyframes brandExit{to{opacity:0}}
+@media(prefers-reduced-motion:reduce){#boot-ci.skipping,#boot-ci.skipping button{animation:none}#boot-ci.skipping button::after{display:none}}
 #boot-error{position:absolute;inset:0;background:#06184488;display:grid;place-items:center}
 #boot-error section{box-sizing:border-box;width:min(354px,92%);color:#091445;background:white;border:3px solid #091445;box-shadow:0 5px #091445,inset 0 -7px #bbe3ff;border-radius:28px;padding:24px 15px}
 #boot-error h2{font:400 26px BootJua,sans-serif;margin:0}#boot-error p{line-height:1.5;color:#40597b;white-space:pre-line}#boot-error div{display:flex;gap:10px}
@@ -266,7 +273,21 @@ window.catBoot=(()=>{
  function intercept(e){
   if(!playing)return
   e.preventDefault();e.stopImmediatePropagation()
-  if(armed&&!e.repeat)endFilm()
+  if(!armed||e.repeat)return
+  armed=false
+  film.pause()
+  // Keep swallowing duplicate pointer/touch events until the overlay closes.
+  setTimeout(endFilm,skipFeedback())
+ }
+ function skipFeedback(){
+  performance.mark('brand-skip')
+  ci.classList.add('skipping')
+  return matchMedia('(prefers-reduced-motion: reduce)').matches?65:180
+ }
+ // When Godot owns the intro, let its canvas receive the original input.
+ function fallbackPress(e){
+  if(e.repeat||ci.hidden||ci.classList.contains('skipping'))return
+  setTimeout(()=>{ci.hidden=true},skipFeedback())
  }
  function beginFilm(){
   if(film.readyState<2||film.error||document.hidden)return
@@ -301,8 +322,15 @@ window.catBoot=(()=>{
   warming(){return prewarming=!unveiled&&!prep.hidden},
   warmed(){prewarming=false;requestAnimationFrame(showTitle)},
   ready(){if(!failed)status.remove();timeout=setTimeout(reveal,20000);performance.mark('engine-ready')},
-  arm(){skip.tabIndex=-1;ci.hidden=false},
-  prepare(){ci.hidden=true;prep.hidden=false;cover.querySelectorAll('img').forEach(p=>p.decode?.().catch(()=>{}))},
+  arm(){
+   skip.tabIndex=-1;ci.style.zIndex=52;ci.hidden=false
+   for(const type of inputs)window.addEventListener(type,fallbackPress,true)
+  },
+  prepare(){
+   for(const type of inputs)window.removeEventListener(type,fallbackPress,true)
+   ci.hidden=!ci.classList.contains('skipping');prep.hidden=false
+   cover.querySelectorAll('img').forEach(p=>p.decode?.().catch(()=>{}))
+  },
   title(){
    prepared=true
    requestAnimationFrame(()=>requestAnimationFrame(()=>{readyFrame=true;showTitle()}))
