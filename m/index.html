@@ -101,8 +101,8 @@ body {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 <style>html,body{margin:0;background:#000;overflow:hidden}#canvas{position:absolute;top:0}</style><script>(function(){function fit(){var c=document.getElementById("canvas");if(!c)return;var W=window.innerWidth,H=window.innerHeight,w=W;var pc=!!(window.matchMedia&&window.matchMedia("(pointer:fine)").matches);if(pc&&W/H>0.5625){w=Math.round(H*0.5625)}c.style.width=w+"px";c.style.height=H+"px";c.style.left=Math.round((W-w)/2)+"px";var r=window.devicePixelRatio||1;c.width=Math.round(w*r);c.height=Math.round(H*r)}window.addEventListener("resize",fit);document.addEventListener("DOMContentLoaded",fit)})();</script>
-	<style id="play-paused">html.play-paused :is(#screen-toggle){visibility:hidden!important;pointer-events:none!important}</style><link rel="preload" as="image" href="boot-v1/sky.webp"><style>@font-face{font-family:BootJua;src:url(boot-v1/small.woff) format('woff');font-display:swap}
-html.booting :is(#screen-toggle,#screen-tip){visibility:hidden!important;pointer-events:none!important}
+<link rel="preload" as="image" href="boot-v1/sky.webp"><style>@font-face{font-family:BootJua;src:url(boot-v1/small.woff) format('woff');font-display:swap}
+
 body #status,#boot-prep,#b2,#boot-ci{position:fixed;inset:0;margin:auto;overflow:hidden;width:100%;height:100%;z-index:50;display:block;visibility:visible;background:#1675dc;font:400 17px BootJua,sans-serif;text-align:center;touch-action:none}
 @media(pointer:fine) and (min-aspect-ratio:9/16){body #status,#boot-prep,#b2,#boot-ci{width:56.25vh}}
 body #status[hidden],#boot-prep[hidden],#boot-ci[hidden],#b2[hidden],#status [hidden],#status #status-progress,#status #status-notice{display:none!important}
@@ -466,72 +466,4 @@ const engine = new Engine(GODOT_CONFIG);
 	}
 }());
 		</script>
-	<style>
-#screen-toggle {
- position:fixed;z-index:10;right:env(safe-area-inset-right,0px);top:42%;
- display:grid;place-items:center;width:clamp(30px,8.3vw,42px);height:48px;
- padding:0;border:1px solid #ffffff96;border-right:none;border-radius:13px 0 0 13px;
- background:#142747e6;color:white;box-shadow:0 2px 5px #11254230;
- cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
-}
-#screen-toggle[aria-pressed=true]{background:#142747a8;width:28px}
-#screen-toggle:focus-visible{outline:3px solid #ffd239;outline-offset:-3px}
-#screen-toggle svg{width:19px;pointer-events:none}
-#screen-tip{position:fixed;z-index:11;right:8px;bottom:59%;max-width:min(270px,76vw);
- font:600 14px/1.45 system-ui,sans-serif;color:white;background:#142747;
- padding:10px 14px;border-radius:12px;pointer-events:none;word-break:keep-all}
-</style>
-<button type="button" id="screen-toggle" aria-pressed="false" aria-label="Full screen">
- <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path/></svg>
-</button>
-<div id="screen-tip" role="status" hidden></div>
-<script>
-(() => {
- const doc=document, root=doc.documentElement, btn=doc.getElementById('screen-toggle');
- const tip=doc.getElementById('screen-tip'), canvas=doc.getElementById('canvas');
- const ko=navigator.language.startsWith('ko'), txt=(k,e)=>ko?k:e;
- const active=()=>!!(doc.fullscreenElement||doc.webkitFullscreenElement);
- let timer;
- function notice(message,ms=4500){
-  clearTimeout(timer);tip.textContent=message;tip.hidden=false;
-  timer=setTimeout(()=>{tip.hidden=true},ms);
- }
- function sync(){
-  const full=active();
-  const name=full?txt('전체화면 종료','Exit full screen'):txt('전체화면','Full screen');
-  btn.title=name;btn.setAttribute('aria-label',name);btn.setAttribute('aria-pressed',String(full));
-  btn.querySelector('path').setAttribute('d',full?
-   'M3 9h6V3 M15 3v6h6 M21 15h-6v6 M9 21v-6H3':
-   'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6');
-  tip.hidden=true;
- }
- function changed(){
-  sync();
-  requestAnimationFrame(()=>{
-   window.dispatchEvent(new Event('resize'));
-   canvas.focus({preventScroll:true});
-  });
- }
- for(const event of ['fullscreenchange','webkitfullscreenchange'])doc.addEventListener(event,changed);
- for(const event of ['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup','keydown','keyup'])
-  btn.addEventListener(event,e=>e.stopPropagation());
- btn.addEventListener('click',async e=>{
-  e.stopPropagation();
-  try{
-   if(active()){
-    await (doc.exitFullscreen||doc.webkitExitFullscreen).call(doc);
-   }else if(root.requestFullscreen){
-    await root.requestFullscreen({navigationUI:'hide'});
-   }else if(root.webkitRequestFullscreen){
-    root.webkitRequestFullscreen();
-   }else throw Error();
-  }catch{
-   notice(txt('전체화면을 열 수 없어요. 기본 브라우저에서 다시 시도해 주세요.','Full screen unavailable. Try opening this page in your device’s browser.'));
-   canvas.focus({preventScroll:true});
-  }
- });
- sync();
-
-})();
-</script>
 </body></html>
