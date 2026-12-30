@@ -1,0 +1,42 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>캣트리스 · 플레이 보드 비교</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2fa;color:#192e51;font:14px/1.5 system-ui,sans-serif;word-break:keep-all}
+main{max-width:1420px;padding:20px 24px;margin:auto}header,nav,.line,.bar,.group,.controls,label,h3,.pick,footer{display:flex;align-items:center;gap:8px}header,footer,.bar,h3{justify-content:space-between}
+small{color:#6551c4;font:bold 11px monospace;letter-spacing:1.4px}h1{font-size:24px;margin:0}h3{font-size:14px;margin:8px 0}button,select{font:600 14px system-ui;color:inherit;border:none;border-radius:10px;min-height:38px;white-space:nowrap;background:white;padding:8px 13px;cursor:pointer}button:hover{box-shadow:inset 0 0 0 1px #a8b7d6}
+nav{margin-top:14px;flex-wrap:wrap}nav .group:last-child{margin-left:auto}
+.group{border-radius:13px;background:#dfe7f6;padding:3px;gap:3px}.group button{background:transparent;flex:1}button[aria-pressed=true]{background:#233962;color:white}#compare button[aria-pressed=true],#choose button[aria-pressed=true]{background:#6654ca;color:white}#prev,#next{font-size:19px;line-height:1}#theme{flex:1}
+.panel{background:white;padding:11px 14px;margin:10px 0;border-radius:16px;box-shadow:0 2px 9px #22355a08}.controls{gap:20px;flex-wrap:wrap}.controls label{flex:1;min-width:216px;white-space:nowrap;font-weight:650}.controls .group{background:#efedff}.controls button{min-height:33px}input{accent-color:#6851d4;flex:1;min-width:0;width:100%;margin:0;cursor:pointer;height:30px}output{color:#6045bf;text-align:right;font:700 15px system-ui;min-width:46px}#reset{background:#f0f4fa}#desc{color:#445879;margin-top:6px;font-size:13px}
+.bar{flex-wrap:wrap}#note{font-size:13px}.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.board.pair{grid-template-columns:repeat(2,minmax(0,1fr));max-width:820px;margin:auto}.board.detail{grid-template-columns:repeat(2,minmax(0,1fr));max-width:1040px}
+article{min-width:0}h3 b{display:flex;gap:7px;align-items:center}h3 span{font:600 12px system-ui;color:#496082}i{padding:2px 8px;border-radius:7px;background:#657997;color:white;font-style:normal}article:nth-child(2) i{background:#4374af}article:nth-child(3) i{background:#058578}article:nth-child(4) i{background:#6d51b8}
+.window{border-radius:11px;overflow:hidden;box-shadow:0 3px 9px #20345713;background:#233353}canvas{width:100%;display:block}article.selected .window{outline:2px solid #7863cf;outline-offset:2px}
+footer{margin:16px 0;color:#586984;font-size:13px;align-items:start}#msg{color:#5840b4;font-size:13px}#error{color:#ae2929}#share{background:#213b63;color:white}#wait{display:none}body.loading #wait{display:inline}body.loading .board{opacity:.55}details{margin-top:12px;background:white;border-radius:12px;padding:12px}summary{font-weight:bold;cursor:pointer}p{margin:7px 0}textarea{width:100%}
+@media(max-width:1150px){nav .group:last-child{margin-left:0;flex:1}nav .pick{flex:1}main{padding:12px}.controls{gap:9px}button,select{font-size:13px;padding:7px 9px}}
+@media(max-width:900px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.bar .group{flex:1}#note{width:100%}.controls label{min-width:180px}.controls{display:grid;grid-template-columns:1fr 1fr}.controls .line{justify-content:space-between}.controls label{min-width:0}.panel{padding:10px}}
+@media(max-width:640px){main{padding:10px}header{gap:3px}small{font-size:9px}h1{font-size:19px}button,select{font-size:12px;padding:6px;min-height:35px}nav{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}#scene,.pick{grid-column:1/-1}.group{gap:1px;padding:2px}.pick{gap:5px}.pick button{padding:5px 13px}#compare,#focus{width:100%;flex:auto}.bar{gap:4px}#note{font-size:11px}.panel{margin:6px 0;padding:7px 9px}.controls{gap:4px 7px}.controls .line{grid-column:1/-1}.controls label{grid-column:1/-1;font-size:12px;height:28px}.controls label span{min-width:61px}#choose{flex:1}#choose button{min-height:29px}.controls button{min-height:30px}#desc{font-size:11px;margin:4px 0 0}.board{gap:8px}h3{font-size:12px;line-height:1.2;margin:6px 0;display:block}h3 span{font-size:11px;display:block;margin-top:3px}i{padding:2px 5px}#reset{font-size:11px}footer{display:block;font-size:12px}.window{border-radius:7px}#msg{font-size:11px}#focus button{min-height:30px}}
+</style>
+<main>
+<header><div><small>CATTRIS　/　PLAY STUDY 163</small><h1>플레이 보드 비교</h1></div><button id=share>설정 링크 복사</button></header>
+<nav>
+<div class=pick><button id=prev aria-label="이전 테마">‹</button><select id=theme aria-label="배경 테마"></select><button id=next aria-label="다음 테마">›</button></div>
+<div class=group id=mode><button>싱글 무한</button><button>4인 서바이벌</button></div>
+<div class=group id=size><button>일반</button><button>전체화면</button></div>
+<div class=group id=scene><button>낙하 장면</button><button>빈칸 확인</button><button>7색 비교</button></div>
+</nav>
+<div class=bar><div class=group id=compare><button>모두</button><button>기존 + A</button><button>기존 + B</button><button>기존 + C</button></div>
+<div class=group id=focus><button>보드 전체</button><button>왼쪽 확대</button><button>오른쪽 확대</button></div></div>
+<div class=panel><div class=controls><div class=line><b>조절</b><div id=choose class=group><button>A</button><button>B</button><button>C</button></div><button id=reset>선택안 초기화</button></div>
+<label><span>그리드 강도</span><input id=grid type=range min=0 max=20 step=.5><output id=gval></output></label>
+<label><span>배경 명도</span><input id=light type=range min=40 max=140 step=1><output id=lval></output></label>
+</div><div id=desc></div></div>
+<div class=bar><span id=note></span><span id=wait>로딩 중…</span><span id=msg role=status></span></div><div id=error role=alert></div><textarea hidden readonly id=url aria-label="설정 공유 주소"></textarea>
+<div id=cards class=board></div>
+<details><summary>시안별 기본값과 조절 방법</summary>
+<p><b>A · 기본 보완</b>　그리드 5%, 명도 96%. 기존 벽의 폭을 살리고 짙은 갈색을 차분한 자주색으로 바꿉니다.</p>
+<p><b>B · 공간감</b>　그리드 5.5%, 명도 100%. 양쪽 밝은 지형을 1.5칸 범위에서 부드럽게 어둡게 하고 어두운 벽에는 얇은 안쪽 빛을 더합니다.</p>
+<p><b>C · 선명한 경계</b>　그리드 8%, 명도 82%. 보드 전체를 어둡게 하고 양쪽에 뚜렷한 이중선을 둡니다.</p>
+<p>그리드는 흰 선의 불투명도입니다. 0%에서 숨겨집니다. 배경 명도는 시안별 음영 처리 후 보드 안 배경에 적용하는 RGB 배율입니다. 100%는 원래 배율입니다. 모든 시안에서 직선 경계와 10열, 표시 영역 18행은 동일합니다.</p>
+<p>설정은 시안별로 저장되고 모든 테마와 모드에 공통 적용됩니다. 조정한 상태에서 설정 링크를 복사하면 같은 화면과 세 안의 수치를 다른 기기에서 열 수 있습니다.</p>
+</details>
+<footer>Godot에서 재현한 정지 화면을 사용했습니다. 전체화면은 591×1280 비율이며 일반은 591×1048입니다. 두 확대 화면은 같은 높이를 보여 줍니다. <button id=allreset>세 안 기본값 복원</button></footer></main>
+<script src="preview.js"></script></html>
