@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>캣트리스 · 착지 후 달리기 비교</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:auto;max-width:530px;padding:calc(10px + env(safe-area-inset-top)) 12px 24px;background:#eff6ff;color:#13294b;font:14px system-ui,sans-serif;user-select:none}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+strong{font-size:11px;letter-spacing:2px;color:#3869bc}
+h1{margin:3px 0;font-size:25px;letter-spacing:-1px}
+p{margin:7px 0;color:#475c7d;font-size:13px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+article{background:white;overflow:hidden;border-radius:17px;box-shadow:0 2px 5px #21365722}
+h2{margin:0;font-size:14px;padding:6px 7px;display:flex;align-items:center;gap:8px}
+b{display:inline-block;font-size:12px;min-width:37px;text-align:center;border-radius:7px;background:var(--c);color:white;padding:4px}
+canvas{display:block;width:100%;background:#263651;touch-action:manipulation;cursor:pointer}
+a,button{border:0;border-radius:13px;font:700 14px system-ui;color:inherit;background:white;padding:12px;box-shadow:0 3px #b5c8e4;cursor:pointer;touch-action:manipulation;text-decoration:none}
+a,#go{background:#ffd239;box-shadow:0 3px #c7821a}
+nav{margin-top:9px}button{flex:1;white-space:nowrap}button[aria-pressed=true]{background:#17365e;color:white}
+button:active,a:active{transform:translateY(2px)}
+footer{margin-top:8px}input{width:100%;accent-color:#3166c7;margin:4px 0;height:26px}
+main{margin-top:10px}button{padding:9px 5px}p{font-size:12px}h1{font-size:22px}h2{font-size:13px}nav{margin-top:8px}
+</style>
+<header><div><strong>CATTRIS / PLAY LAB</strong><h1>착지 후 달리기 비교</h1></div><a href="./?stride=1">게임에서 비교 ↗</a></header>
+<p>방향키를 누른 채 착지하거나, 착지 0.12초 뒤에 출발해 보세요.</p>
+<nav id="tier"><button id="base" aria-pressed="true">바로 →</button><button id="full" aria-pressed="false">한 박자 뒤 ←</button><button id="short" aria-pressed="true">핵심 구간</button></nav><main></main>
+<nav><button id="go">재생</button><button id="slow" aria-pressed="true">0.5배속</button><button id="loop" aria-pressed="false">반복 재생</button></nav>
+<footer><label for="seek">구간 살펴보기</label><output id="phase"></output></footer>
+<input type="range" min="0" max="179" step="1" value="57" id="seek">
+<nav style="margin-top:0"><button id="prev">‹ 이전</button><button id="zoom" aria-pressed="false">확대</button><button id="next">다음 ›</button></nav>
+<nav id="marks"><button>착지</button><button>첫걸음</button><button>달리기</button></nav>
+<p>게임에서 ‘첫걸음’을 눌러 전환하세요. 이동 속도와 발걸음은 네 안 모두 같습니다.</p>
+<script>
+const $=id=>document.getElementById(id), cards=[],seek=$('seek'),phase=$('phase'),go=$('go')
+const variants=[['기존','착지 탄성 B','#576e8e'],['A','살짝 기울기','#255ed4'],['B','반동을 첫걸음으로','#8344b8'],['C','힘차게 내딛기','#b74a21']]
+let short=true,initial=true,ready=false,playing=false,repeat=false,zoom=false,speed=.5,last=0,frame=57,progress=0
+const sheets=variants.map(([tag,name,color],i)=>{
+ const el=document.createElement('article')
+ el.innerHTML='<h2><b style="--c:'+color+'">'+tag+'</b>'+name+'</h2><canvas width="540" height="510"></canvas>'
+ el.onclick=()=>play(startAt())
+ document.querySelector('main').append(el)
+ const g=el.lastChild.getContext('2d');g.scale(3,3);cards.push(g)
+ const img=new Image();img.src='stride-'+i+'.webp?v=stride1';return img
+})
+function draw(){
+ if(!ready)return
+ seek.min=startAt();seek.max=endAt()-1;seek.value=frame
+ $('base').setAttribute('aria-pressed',frame<90);$('full').setAttribute('aria-pressed',frame>=90)
+ const shown=frame,n=shown%90
+ phase.value=((frame<90?'기본':'전체 장착')+(n<16?' · 이단 점프':n<25?' · 최고점':n<43?' · 낙하':n<51?' · 착지 직전':n<(frame<90?52:58)?' · 착지':n<(frame<90?66:73)?' · 첫걸음':' · 달리기'))+'  '+(n+1)+' / 90'
+ const size=zoom?234:316
+ cards.forEach((g,i)=>{
+  g.drawImage(sheets[i],shown%10*320+160-size/2,Math.floor(shown/10)*300+(zoom?143:150)-size*17/36,size,size*17/18,0,0,180,170)
+ })
+}
+function startAt(){return short?(frame<90?42:132):0}
+function endAt(){return short?(frame<90?84:174):180}
+function switchTier(full){
+ const n=frame%90;frame=Math.min(short?83:89,Math.max(0,n+(n>=57?((full?7:0)-(frame>=90?7:0)):0)))+(full?90:0);progress=frame;draw()
+}
+$('base').onclick=()=>switchTier(false)
+$('full').onclick=()=>switchTier(true)
+$('short').onclick=()=>{short=!short;$('short').setAttribute('aria-pressed',short);play(startAt())}
+function pause(){playing=false;go.textContent='재생'}
+function step(now){
+ if(!playing)return
+ progress+=(now-last)*.06*speed;last=now
+ if(progress>=endAt()){if(repeat)progress=startAt();else{progress=endAt()-1;pause()}}
+ frame=Math.floor(progress);draw()
+ if(playing)requestAnimationFrame(step)
+}
+function play(start){
+ if(!ready)return
+ initial=false;progress=start;last=performance.now()
+ if(!playing)requestAnimationFrame(step)
+ playing=true;go.textContent='일시정지'
+}
+function inspect(n){initial=false;pause();frame=Math.max(startAt(),Math.min(endAt()-1,n));draw()}
+Array.from($('marks').children).forEach((b,i)=>b.onclick=()=>inspect((frame<90?[51,57,66]:[51,64,73])[i]+(frame<90?0:90)))
+go.onclick=()=>playing?pause():play(frame===endAt()-1||initial?startAt():frame)
+seek.oninput=()=>inspect(+seek.value)
+$('prev').onclick=()=>inspect(frame-1)
+$('next').onclick=()=>inspect(frame+1)
+$('zoom').onclick=()=>{zoom=!zoom;$('zoom').setAttribute('aria-pressed',zoom);$('zoom').textContent=zoom?'전체 보기':'확대';draw()}
+$('slow').onclick=()=>{speed=speed===1?.5:1;$('slow').setAttribute('aria-pressed',speed===.5)}
+$('loop').onclick=()=>{repeat=!repeat;$('loop').setAttribute('aria-pressed',repeat);if(repeat&&!playing)play(startAt())}
+phase.value='프레임 불러오는 중…'
+Promise.all(sheets.map(img=>img.decode())).then(()=>{ready=true;draw();if(!matchMedia("(prefers-reduced-motion: reduce)").matches){repeat=true;$("loop").setAttribute("aria-pressed","true");play(startAt())}}).catch(()=>phase.value='새로고침해 주세요')
+</script></html>
