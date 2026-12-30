@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=93deb82dcf9783b4","experimentalVK":false,"fileSizes":{"index.pck":48554176,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=682c11763a9a0705","experimentalVK":false,"fileSizes":{"index.pck":48555872,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -447,7 +447,7 @@ html.rewards-on #play-meter{visibility:hidden}
 <script>
 (()=>{
  if(!location.pathname.includes('/ui-ux/'))return;
- const host=window.CattrisFloors={cooldownTest:new URLSearchParams(location.search).get('cooldown')==='1',gearSerial:0,rewardReady:false,rewardSolo:true,rewardId:-1,rewardPaused:false,rewardSpeed:1,rewardSerial:0,buttonMode:2,landingMode:2,jumpMode:2,runMode:2,idleMode:4,fallMode:0,flickMode:2,chargeMode:4,heightMode:4,heightReplay:0,nextMode:1,nextReplay:0,lockMode:4,rowMode:4,crackMode:4,entryMode:2,descentMode:4,recontactMode:2,pivotMode:0,catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
+ const host=window.CattrisFloors={cooldownTest:new URLSearchParams(location.search).get('cooldown')==='1',gearSerial:0,rewardReady:false,rewardSolo:true,rewardId:-1,rewardPaused:false,rewardSpeed:1,rewardSerial:0,buttonMode:2,landingMode:2,jumpMode:2,runMode:2,idleMode:4,fallMode:0,flickMode:2,chargeMode:4,heightMode:4,heightReplay:0,nextMode:1,nextReplay:0,lockMode:4,rowMode:4,crackMode:4,entryMode:2,descentMode:4,recontactMode:2,pivotMode:2,brakeMode:0,catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
  const meter=document.getElementById('play-meter')
  let generation=0,enabled=new URLSearchParams(location.search).get('fps')==='1'
  function resetMeter(){
@@ -621,6 +621,7 @@ html.rewards-on #play-meter{visibility:hidden}
  const compareButtons=params.get('buttons')==='1',compareLanding=params.get('landing')==='1',compareJump=params.get('jump')==='1',compareRun=params.get('run')==='1',compareIdle=params.get('idle')==='1',compareEars=params.get('ears')==='1',compareFall=params.get('fall')==='1'
  host.chargePreview=params.get('charge')==='1';host.chargeReplay=0
  if(compareEars)host.idleMode=3
+ const comparePivot=params.get('pivot')==='1'
  const compareRecontact=params.get('recontact')==='1'
  const compareDescent=params.get('descent')==='1'
  const compareEntry=params.get('entry')==='1'
@@ -629,12 +630,12 @@ html.rewards-on #play-meter{visibility:hidden}
  const compareLock=params.get('lock')==='1'
  const compareNext=params.get('next')==='1'
  const compareHeight=params.get('height')==='1'
- const modeField=compareEars?'flickMode':compareButtons?'buttonMode':compareLanding?'landingMode':compareJump?'jumpMode':compareRun?'runMode':compareIdle?'idleMode':host.chargePreview?'chargeMode':compareFall?'fallMode':compareHeight?'heightMode':compareNext?'nextMode':compareLock?'lockMode':compareRow?'rowMode':compareCrack?'crackMode':compareEntry?'entryMode':compareDescent?'descentMode':compareRecontact?'recontactMode':'pivotMode'
- let showModes=compareEars||compareButtons||compareLanding||compareJump||compareRun||compareIdle||compareFall||host.chargePreview||compareHeight||compareNext||compareLock||compareRow||compareCrack||compareEntry||compareDescent||compareRecontact||params.get('pivot')==='1'
+ const modeField=compareEars?'flickMode':compareButtons?'buttonMode':compareLanding?'landingMode':compareJump?'jumpMode':compareRun?'runMode':compareIdle?'idleMode':host.chargePreview?'chargeMode':compareFall?'fallMode':compareHeight?'heightMode':compareNext?'nextMode':compareLock?'lockMode':compareRow?'rowMode':compareCrack?'crackMode':compareEntry?'entryMode':compareDescent?'descentMode':compareRecontact?'recontactMode':comparePivot?'pivotMode':'brakeMode'
+ let showModes=compareEars||compareButtons||compareLanding||compareJump||compareRun||compareIdle||compareFall||host.chargePreview||compareHeight||compareNext||compareLock||compareRow||compareCrack||compareEntry||compareDescent||compareRecontact||comparePivot||params.get('brake')==='1'
  if(['heightMode','idleMode','chargeMode','lockMode','rowMode','crackMode','descentMode'].includes(modeField)){const mix=document.createElement('button');mix.textContent=modeField==='lockMode'?'B1':modeField==='crackMode'?'벡터 B':['rowMode','descentMode'].includes(modeField)?'확정':'혼합';$('modes').append(mix)}
  function drawModes(){
   $('motion').hidden=$('gear').hidden
-  $('motion').textContent=(compareEars?'귀':compareButtons?'버튼':compareLanding?'착지':compareJump?'도약':compareRun?'달리기':compareIdle?'대기':host.chargePreview?'충전':compareFall?'낙하':compareHeight?'층수':compareNext?'NEXT':compareLock?'고정':compareRow?'줄 제거':compareCrack?'금 가기':compareEntry?'등장':compareDescent?'잔상':compareRecontact?'재착지':'전환')+'\n'+$('modes').children[host[modeField]].textContent
+  $('motion').textContent=(compareEars?'귀':compareButtons?'버튼':compareLanding?'착지':compareJump?'도약':compareRun?'달리기':compareIdle?'대기':host.chargePreview?'충전':compareFall?'낙하':compareHeight?'층수':compareNext?'NEXT':compareLock?'고정':compareRow?'줄 제거':compareCrack?'금 가기':compareEntry?'등장':compareDescent?'잔상':compareRecontact?'재착지':comparePivot?'전환':'정지')+'\n'+$('modes').children[host[modeField]].textContent
   $('motion').setAttribute('aria-expanded',String(showModes))
   $('modes').hidden=!showModes||$('gear').hidden
   Array.from($('modes').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===host[modeField])))
