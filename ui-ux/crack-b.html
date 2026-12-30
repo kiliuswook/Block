@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>캣트리스 · 금 모양 비교</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:auto;max-width:530px;padding:calc(10px + env(safe-area-inset-top)) 12px 24px;background:#eff6ff;color:#13294b;font:14px system-ui,sans-serif;user-select:none}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+strong{font-size:11px;letter-spacing:2px;color:#3869bc}
+h1{margin:3px 0;font-size:25px;letter-spacing:-1px}
+p{margin:7px 0;color:#475c7d;font-size:13px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+article{background:white;overflow:hidden;border-radius:17px;box-shadow:0 2px 5px #25365722}
+h2{margin:0;font-size:14px;padding:6px 7px;display:flex;align-items:center;gap:8px}
+b{display:inline-block;font-size:12px;min-width:37px;text-align:center;border-radius:7px;background:var(--c);color:white;padding:4px}
+canvas{display:block;width:100%;background:#263651;touch-action:manipulation;cursor:pointer}
+a,button{border:0;border-radius:13px;font:700 14px system-ui;color:inherit;background:white;padding:12px;box-shadow:0 3px #b5c8e4;cursor:pointer;touch-action:manipulation;text-decoration:none}
+a,#go{background:#ffd239;box-shadow:0 3px #c7825a}
+nav{margin-top:9px}button{flex:1;white-space:nowrap}button[aria-pressed=true]{background:#17365e;color:white}
+button:active,a:active{transform:translateY(2px)}
+footer{margin-top:8px}input{width:100%;accent-color:#3166c7;margin:4px 0;height:26px}
+#colors{justify-content:center;margin:9px 0;gap:10px}
+#colors button{border:3px solid #080f41;flex:0 0 32px;height:32px;padding:0;border-radius:10px;box-shadow:inset 0 -4px 0 #0003}
+#colors [aria-pressed=true]{outline:2px solid #4065ab;outline-offset:2px}
+#colors [aria-pressed=true]::after{content:'✓';color:white;text-shadow:0 1px 3px #080f41;font-size:18px}
+#detail{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#detail svg{width:100%;display:block;padding:11%;background:#263651}
+h1{font-size:22px}h2{padding:5px 8px}
+#detail article:last-child b{background:#6635bc}
+#detail article:first-child b{background:#516587}
+@media(max-width:365px){a,button{padding:10px 6px}#colors{gap:6px}}
+</style>
+<header><div><strong>CATTRIS / PLAY LAB</strong><h1>두 갈래 균열 · B</h1></div><a href="crack-b.svg" download>SVG 저장 ↓</a></header>
+<section id="detail"></section>
+<nav id="colors" aria-label="확대 블록 색상"></nav>
+<p>위는 7색 확대 비교, 아래는 보라색 블록의 충돌 장면입니다.</p>
+<main></main>
+<nav><button id="go">재생</button><button id="slow" aria-pressed="true">0.5배속</button><button id="loop" aria-pressed="false">반복 재생</button></nav>
+<footer><label for="seek">두 번 치기</label><output id="phase"></output></footer>
+<input type="range" min="0" max="107" step="1" value="25" id="seek">
+<nav style="margin-top:0"><button id="prev">‹ 이전</button><button id="zoom" aria-pressed="true">전체 보기</button><button id="next">다음 ›</button></nav>
+<nav id="marks"><button>첫 충돌</button><button>남은 금</button><button>파괴</button></nav>
+<p><a style="display:inline-block;background:white;box-shadow:none" href="./fissure.html?v=68">이전 A·B·C 비교 ↗</a></p>
+<svg width="0" height="0" style="position:absolute"><defs><g id="shape">
+  <path fill="#ffffff" fill-opacity=".73" d="M32.3 53.5 L34 45 Q38 40 37.4 35 L44 24 L49.3 21.2 L52.6 16.9 Q53 20.5 50.8 23.1 C49.2 25 47.7 25.3 46.6 27.7 L43.2 34.5 Q42.2 36.5 42.35 38.5 C42.7 42.8 38.5 45.3 37.8 49.1 L37.1 53.5 Z"/>
+  <path fill="#080f41" d="M28.4 60.5 L29.1 50.4 C29.3 45 34 41.7 32.8 38.2 C31.6 34.6 24.1 34.6 21.5 29.8 C20.1 27.2 21 23.4 18.9 20.8 L13.4 14.1 Q12 11.7 14.6 12.9 L22.2 18.1 C26.3 20.9 24.3 25.3 29 27.4 L33.8 29.5 C37.6 31.2 38.2 25.4 42.4 23 L46 21.1 C48.3 20 49.6 17.7 52.3 14 Q54.1 12.1 53.3 15.6 L51.6 20.5 C50.5 23.6 46.7 24 45.1 27.4 L41 35.3 C40.2 36.9 40.9 38.6 40.1 40.6 C38.9 43.6 35.9 46 35.5 50.2 L34 60.5 Z"/>
+</g></defs></svg>
+<script>
+const $=id=>document.getElementById(id), cards=[],seek=$('seek'),phase=$('phase'),go=$('go')
+const palette=[
+['보라','9453f8','6136a3'],['파랑','4077ee','2a4e9d'],['하늘','34d4fc','228ba6'],['주황','ff9130','a85f1f'],['노랑','ffd239','a88a25'],['초록','28ca74','1a854c'],['빨강','f74556','a32d38']]
+const variants=[['이전','B안','#516587'],['개선','벡터 B안','#6635bc']]
+const newShape=document.querySelector("#shape").innerHTML
+function colorize(n){
+ const [,face,edge]=palette[n]
+ Array.from($('colors').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===n))
+ $('detail').innerHTML=variants.map(([tag,name],i)=>`<article><h2><b>${tag}</b>${name}</h2><svg viewBox="0 0 64 64" role="img" aria-label="${tag} ${name}">
+ <rect width="64" height="64" rx="13.5" fill="#080f41"/>
+ <rect x="3.5" y="3.5" width="57" height="57" rx="10" fill="#${edge}"/>
+ <rect x="3.5" y="3.5" width="57" height="50" rx="10" fill="#${face}"/>
+ <rect x="9.5" y="7.5" width="39.5" height="5" rx="2.5" fill="white" opacity=".55"/>
+ <rect x="52" y="8" width="4" height="4.5" rx="2" fill="white" opacity=".5"/>
+ ${i?newShape:'<path fill="#221a4a" d="M29 60 L30 48 Q30 46 31 44 L34 39 Q35 37 33 36 L24 31 Q22 30 22 28 L21 21 L13 11 L24 19 L26.5 26 Q27 28 29 28.8 L35 31 Q37 32 38 30 L43 23 L48 21 L54 13 L50 23 L45 26 L40 35 Q39 36 40 39 L35 47 L33 60 Z"/><path fill="#fff5ff" fill-opacity=".68" d="M33 58 L34.85 47 L39.85 39 Q38.85 36 39.85 35 L44.85 26 L50 23 L46 28 L42 36 L42 40 L37 48 Z"/>'}
+ </svg></article>`).join('')
+}
+palette.forEach(([label,col],i)=>{
+ const b=document.createElement('button');b.setAttribute('aria-label',label);b.style.background='#'+col;b.onclick=()=>colorize(i);$('colors').append(b)
+})
+colorize(0)
+let initial=true,ready=false,playing=false,repeat=false,zoom=true,speed=.5,last=0,frame=25,progress=0
+const sheets=variants.map(([tag,name,color],i)=>{
+ const el=document.createElement('article')
+ el.innerHTML='<h2><b style="--c:'+color+'">'+tag+'</b>'+name+'</h2><canvas width="540" height="510"></canvas>'
+ el.onclick=()=>play(0)
+ document.querySelector('main').append(el)
+ const g=el.lastChild.getContext('2d');g.scale(3,3);cards.push(g)
+ const img=new Image();img.src=i?'crack-b.webp?v=69':'fissure-2.webp?v=fissure1';return img
+})
+const detail=new Image()
+detail.src='crack-b.svg'
+
+function draw(){
+ if(!ready)return
+ seek.value=frame
+ phase.value=(frame<20?'접근':frame<35?'첫 충돌':frame<62?'금 유지':'파괴')+' · '+(frame+1)+' / 108'
+ const size=zoom?315:180
+ cards.forEach((g,i)=>{
+  g.fillStyle='#263651';g.fillRect(0,0,180,170)
+  g.drawImage(sheets[i],frame%12*240,Math.floor(frame/12)*240,240,240,90-size/2,zoom?-48:-5,size,size)
+ })
+}
+function pause(){playing=false;go.textContent='재생'}
+function step(now){
+ if(!playing)return
+ progress+=(now-last)*.06*speed;last=now
+ if(progress>=108){if(repeat)progress%=108;else{progress=107;pause()}}
+ frame=Math.floor(progress);draw()
+ if(playing)requestAnimationFrame(step)
+}
+function play(start){
+ if(!ready)return
+ initial=false;progress=start;last=performance.now()
+ if(!playing)requestAnimationFrame(step)
+ playing=true;go.textContent='일시정지'
+}
+function inspect(n){initial=false;pause();frame=Math.max(0,Math.min(107,n));draw()}
+Array.from($('marks').children).forEach((b,i)=>b.onclick=()=>inspect([24,43,66][i]))
+go.onclick=()=>playing?pause():play(frame===107||initial?0:frame)
+seek.oninput=()=>inspect(+seek.value)
+$('prev').onclick=()=>inspect(frame-1)
+$('next').onclick=()=>inspect(frame+1)
+$('zoom').onclick=()=>{zoom=!zoom;$('zoom').setAttribute('aria-pressed',zoom);$('zoom').textContent=zoom?'전체 보기':'확대';draw()}
+$('slow').onclick=()=>{speed=speed===1?.5:1;$('slow').setAttribute('aria-pressed',speed===.5)}
+$('loop').onclick=()=>{repeat=!repeat;$('loop').setAttribute('aria-pressed',repeat);if(repeat&&!playing)play(0)}
+phase.value='프레임 불러오는 중…'
+Promise.all([...sheets,detail].map(img=>img.decode())).then(()=>{ready=true;draw();if(!matchMedia("(prefers-reduced-motion: reduce)").matches){repeat=true; $("loop").setAttribute("aria-pressed","true");play(0)}}).catch(()=>phase.value='새로고침해 주세요')
+</script></html>
