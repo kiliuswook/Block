@@ -1,7 +1,7 @@
 """그림 용량 규칙을 .import 파일에 맞춘다 (docs/systems/build_size.md 4절).
 
 규칙
-  1. 모든 그림: 밉맵 끔 (mipmaps/generate=false). 2D 선형 필터는 밉맵을 읽지 않는다.
+  1. 축소 표시하는 공통 UI는 무손실과 밉맵을 유지한다. 나머지는 밉맵을 끈다.
   2. 큰 그림 (원본 파일이 BIG_BYTES 이상): 손실 압축 WebP (compress/mode=1, lossy_quality=QUALITY).
      작은 그림은 무손실 그대로 둔다 — 줄어드는 양이 적고 테두리가 깨질 위험만 있다.
   대상은 SCAN 폴더의 png/jpg/webp. 앱 아이콘(mobile/icons)과 밉맵을 실제로 쓰는 스플래시는 뺀다.
@@ -23,7 +23,34 @@ QUALITY = 0.9
 BOM = bytes([0xEF, 0xBB, 0xBF])
 
 
+# 로비에서 선형 밉맵 필터로 축소하는 그림만 지정한다.
+UI_MIPMAPS = {
+    "mobile/ui/store_art": {
+        "bonus-cube.png", "die-small.png", "vip-crown.png",
+        "vip-small.png",
+    },
+    "shared/assets/ui": {
+        "art_attend.png", "art_crown.png", "art_dice.png",
+        "art_empty_chest.png", "art_mail.png", "art_sfx.png",
+        "art_ticket.png", "can.png", "capsule_bot_blue.png",
+        "capsule_bot_cream.png", "capsule_bot_green.png", "capsule_bot_mint.png",
+        "capsule_bot_navy.png", "capsule_bot_orange.png", "capsule_bot_pink.png",
+        "capsule_bot_purple.png", "capsule_bot_red.png", "capsule_bot_yellow.png",
+        "capsule_lid.png", "coin.png", "gift.png",
+        "machine_can.png", "machine_can_caps.png", "machine_can_glass.png",
+        "machine_pick.png", "machine_pick_caps.png", "machine_pick_glass.png",
+        "machine_random.png", "machine_random_caps.png", "machine_random_glass.png",
+        "shop_can_1.png", "shop_can_2.png", "shop_can_3.png",
+        "shop_can_4.png", "shop_can_5.png", "shop_gold_1.png",
+        "shop_gold_2.png", "shop_vip.png", "sky_coupon.png",
+        "sky_letter.png", "sky_prize.png",
+    },
+}
+
+
 def wanted(src: Path) -> dict[str, str]:
+    if src.name in UI_MIPMAPS.get(src.parent.relative_to(ROOT).as_posix(), ()):
+        return {"mipmaps/generate": "true", "compress/mode": "0"}
     big = src.stat().st_size >= BIG_BYTES
     out = {"mipmaps/generate": "false"}
     if big:
