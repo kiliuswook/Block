@@ -3,7 +3,15 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>Cat-Tris · UI/UX Test</title>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=9b4a16efc5eadc85","experimentalVK":false,"fileSizes":{"index.pck":48712604,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+for(const url of ['index.wasm', GODOT_CONFIG.mainPack]){
+ const hint=document.createElement('link')
+ hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.href=url
+ document.head.append(hint)
+}
+</script>
+<title>Cat-Tris · UI/UX Test</title>
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -192,7 +200,7 @@ window.catBoot=(()=>{
   }else if(current>0) label.textContent=current>=total&&total>0?preparing:t('게임 파일을 받고 있어요','Downloading')
  }
  function fail(reason){
-  failed=true;status.querySelector(".boot-read").hidden=true;err.hidden=false;status.hidden=false
+  endFilm();failed=true;prep.hidden=true;status.querySelector(".boot-read").hidden=true;err.hidden=false;status.hidden=false
   const msg=err.querySelector('p'),help=$('boot-help'),retry=$('boot-retry')
   const text=reason||t('게임 파일을 받지 못했어요.\n인터넷 연결을 확인해 주세요.','Check your connection and try again.')
   $('boot-reason').textContent=reason?t('시작할 수 없어요','Unable to start'):t('연결이 끊겼어요','Connection interrupted')
@@ -219,11 +227,69 @@ window.catBoot=(()=>{
   plane.append(ball)
  }
  function finish(){clearTimeout(timeout);reveal();cover.classList.remove('active');performance.mark('b2-end')}
- return {font,progress,fail,
-  ready(){if(!failed)status.remove();timeout=setTimeout(reveal,20000)},
+ // Let the browser decode the original silent ident while Godot mounts the pack.
+ // The existing Godot player remains the fallback, including its skip handling.
+ const film=document.createElement('video'),skip=ci.firstElementChild
+ let webFilm=false,playing=false,prepared=false,prewarming=false,readyFrame=false,unveiled=false,watchdog
+ film.muted=true;film.defaultMuted=true;film.playsInline=true;film.preload='auto'
+ film.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:white'
+ if(film.canPlayType('video/mp4'))film.src='boot-v1/brand.mp4'
+ function showTitle(){
+  if(!prepared||!readyFrame||prewarming||playing||unveiled||failed)return
+  unveiled=true;clearTimeout(timeout);prep.hidden=ci.hidden=true
+  performance.mark('cat-title')
+ }
+ function endFilm(){
+  if(!playing)return
+  playing=false;ci.style.pointerEvents="none";clearTimeout(watchdog);ci.hidden=true;film.pause();film.remove()
+  $('canvas').inert=false
+  for(const type of ['pointerdown','touchstart','mousedown','keydown'])window.removeEventListener(type,intercept,true)
+  performance.mark('brand-end');showTitle()
+ }
+ function intercept(e){
+  if(!playing)return
+  e.preventDefault();e.stopImmediatePropagation()
+  if(film.currentTime>=.2&&!e.repeat)endFilm()
+ }
+ function beginFilm(){
+  if(film.readyState<2||film.error||document.hidden)return
+  ci.style.zIndex=52;ci.prepend(film);skip.style.visibility='hidden'
+  const onPlay=()=>{
+   if(failed)return
+   webFilm=playing=true;ci.style.pointerEvents="auto";ci.hidden=false;prep.hidden=false
+   $('canvas').inert=true
+   for(const type of ['pointerdown','touchstart','mousedown','keydown'])window.addEventListener(type,intercept,{capture:true,passive:false})
+   performance.mark('brand-start')
+   setTimeout(()=>{skip.style.visibility='visible'},200)
+   watchdog=setTimeout(endFilm,8500)
+  }
+  film.addEventListener('playing',onPlay,{once:true})
+  film.onended=film.onerror=endFilm
+  const abandon=()=>{
+   film.removeEventListener('playing',onPlay)
+   if(!webFilm){film.pause();film.remove();skip.style.visibility='visible'}
+  }
+  film.play().catch(abandon)
+  // Don't delay startup for a missing codec, a slow network or denied autoplay.
+  return new Promise(resolve=>{
+   const timer=setTimeout(()=>{abandon();resolve()},480)
+   film.addEventListener('pause',()=>{clearTimeout(timer);resolve()},{once:true})
+  })
+ }
+ const cream=prep.querySelector('img[src$="/cat1.png"]')
+ return {font,progress,fail,beginFilm,
+  get portrait(){return cream?.naturalWidth ? cream.src : null},
+  browserIntro(){return webFilm},
+  warming(){return prewarming=!unveiled&&!prep.hidden},
+  warmed(){prewarming=false;requestAnimationFrame(showTitle)},
+  ready(){if(!failed)status.remove();timeout=setTimeout(reveal,20000);performance.mark('engine-ready')},
   arm(){ci.hidden=false},
   prepare(){ci.hidden=true;prep.hidden=false;cover.querySelectorAll('img').forEach(p=>p.decode?.().catch(()=>{}))},
-  title(){clearTimeout(timeout);ci.hidden=true;requestAnimationFrame(()=>requestAnimationFrame(()=>{prep.hidden=true;performance.mark('cat-title')}))},
+  title(){
+   prepared=true
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{readyFrame=true;showTitle()}))
+  },
+
   press(){
    if(started)return false
    started=true;clearTimeout(timeout);prep.hidden=ci.hidden=true
@@ -235,7 +301,7 @@ window.catBoot=(()=>{
 
 <script onerror="catBoot.fail()" src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=07e95afd3f2e864f","experimentalVK":false,"fileSizes":{"index.pck":48711884,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+
 GODOT_CONFIG.fileSizes[GODOT_CONFIG.mainPack]=GODOT_CONFIG.fileSizes["index.pck"];
 const GODOT_THREADS_ENABLED = false;
 // Paint the preparation state before Godot synchronously mounts the pack.
@@ -339,7 +405,7 @@ const engine = new Engine(GODOT_CONFIG);
                 const safety=setTimeout(resolve,120);
                 requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(safety);resolve()}));
             });
-        }).then(()=>engine.start({args:['--main-pack', pack, ...GODOT_CONFIG.args]})).then(()=>{
+        }).then(catBoot.beginFilm).then(()=>engine.start({args:['--main-pack', pack, ...GODOT_CONFIG.args]})).then(()=>{
             setStatusMode('hidden');
 		}, displayFailureNotice);
 	}
