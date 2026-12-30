@@ -111,7 +111,7 @@ body {
 
 		<script src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=9e3c2f431105a525","experimentalVK":false,"fileSizes":{"index.pck":48699964,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=85e08524adb27eb3","experimentalVK":false,"fileSizes":{"index.pck":48700652,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -450,7 +450,10 @@ html.rewards-on #play-meter{visibility:hidden}
 <script>
 (()=>{
  if(!location.pathname.includes('/ui-ux/'))return;
- const host=window.CattrisFloors={cooldownTest:new URLSearchParams(location.search).get('cooldown')==='1',gearSerial:0,rewardReady:false,rewardSolo:true,rewardId:-1,rewardPaused:false,rewardSpeed:1,rewardSerial:0,buttonMode:2,landingMode:2,jumpMode:2,runMode:2,idleMode:4,fallMode:0,flickMode:2,chargeMode:4,heightMode:4,heightReplay:0,nextMode:1,nextReplay:0,lockMode:4,rowMode:4,crackMode:4,entryMode:2,descentMode:4,recontactMode:2,pivotMode:2,brakeMode:2,launchMode:2,ledgeMode:2,bumpMode:2,apexMode:2,bonkMode:2,tailMode:2,pressureMode:0,sweatPreview:new URLSearchParams(location.search).get('sweat')==='1' && new URLSearchParams(location.search).get('pressure')==='1',tailPreview:new URLSearchParams(location.search).get('tail')==='1',catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
+ const dropParams=new URLSearchParams(location.search)
+ const fitDrop=dropParams.get('fit')==='1' && dropParams.get('pressure')==='1'
+ const deltaDrop=(key,r)=>Math.max(-r,Math.min(r,Number(dropParams.get(key))||0))
+ const host=window.CattrisFloors={sweatFit:fitDrop,sweatX:deltaDrop('dx',15),sweatY:deltaDrop('dy',18),cooldownTest:new URLSearchParams(location.search).get('cooldown')==='1',gearSerial:0,rewardReady:false,rewardSolo:true,rewardId:-1,rewardPaused:false,rewardSpeed:1,rewardSerial:0,buttonMode:2,landingMode:2,jumpMode:2,runMode:2,idleMode:4,fallMode:0,flickMode:2,chargeMode:4,heightMode:4,heightReplay:0,nextMode:1,nextReplay:0,lockMode:4,rowMode:4,crackMode:4,entryMode:2,descentMode:4,recontactMode:2,pivotMode:2,brakeMode:2,launchMode:2,ledgeMode:2,bumpMode:2,apexMode:2,bonkMode:2,tailMode:2,pressureMode:fitDrop?Math.trunc(Math.max(0,deltaDrop("style",3))):0,sweatPreview:new URLSearchParams(location.search).get('sweat')==='1' && new URLSearchParams(location.search).get('pressure')==='1',tailPreview:new URLSearchParams(location.search).get('tail')==='1',catId:'',catTier:0,catOpen:false,cats:'{}',initialCat:'',initialTier:0,gearId:'',gearLv:1,gearOpen:false,gearAvailable:false,height:-1,fx:0,canFx:false,side:0,y:-1,serial:0,standalone:false,ready:false,online:false,opened:false,lower:false,drag:0,x:.5,py:.72}
  const meter=document.getElementById('play-meter')
  let generation=0,enabled=new URLSearchParams(location.search).get('fps')==='1'
  function resetMeter(){
@@ -646,7 +649,7 @@ html.rewards-on #play-meter{visibility:hidden}
   $('motion').hidden=$('gear').hidden
   $('sweat').hidden=!showModes||$('gear').hidden||modeField!=='pressureMode'||params.get('pressure')!=='1'
   $('sweat').setAttribute('aria-pressed',String(host.sweatPreview))
-  const label=host.sweatPreview?'땀 · 개선':'땀 · 기존'
+  const label=host.sweatPreview?(host.sweatFit?'땀 · 조정':'땀 · 개선'):'땀 · 기존'
   if($('sweat').textContent!==label)$('sweat').textContent=label
   $('motion').textContent=(compareEars?'귀':compareButtons?'버튼':compareLanding?'착지':compareJump?'도약':compareRun?'달리기':compareIdle?'대기':host.chargePreview?'충전':compareFall?'낙하':compareHeight?'층수':compareNext?'NEXT':compareLock?'고정':compareRow?'줄 제거':compareCrack?'금 가기':compareEntry?'등장':compareDescent?'잔상':compareRecontact?'재착지':comparePivot?'전환':compareBrake?'정지':compareLaunch?'출발':compareLedge?'단차':compareBump?'벽 접촉':compareApex?'최고점':compareBonk?'머리 충돌':host.tailPreview?'꼬리':'압박')+'\n'+$('modes').children[host[modeField]].textContent
   $('motion').setAttribute('aria-expanded',String(showModes))
