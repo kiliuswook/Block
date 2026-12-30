@@ -93,7 +93,56 @@ body {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 <style>html,body{margin:0;background:#000;overflow:hidden}#canvas{position:absolute;top:0}</style><script>(function(){function fit(){var c=document.getElementById("canvas");if(!c)return;var W=window.innerWidth,H=window.innerHeight,w=W;var pc=!!(window.matchMedia&&window.matchMedia("(pointer:fine)").matches);if(pc&&W/H>0.5625){w=Math.round(H*0.5625)}c.style.width=w+"px";c.style.height=H+"px";c.style.left=Math.round((W-w)/2)+"px";var r=window.devicePixelRatio||1;c.width=Math.round(w*r);c.height=Math.round(H*r)}window.addEventListener("resize",fit);document.addEventListener("DOMContentLoaded",fit)})();</script>
-	<style id="play-paused">html.play-paused :is(#screen-toggle,#floor-lab,#play-meter){visibility:hidden!important;pointer-events:none!important}</style></head>
+	<style id="play-paused">html.play-paused :is(#screen-toggle,#floor-lab,#play-meter){visibility:hidden!important;pointer-events:none!important}</style><link rel="preload" as="image" href="boot-v1/sky.webp"><style>@font-face{font-family:BootJua;src:url(boot-v1/small.woff) format('woff');font-display:swap}
+html.booting :is(#screen-toggle,#screen-tip,#floor-lab,#play-meter){visibility:hidden!important;pointer-events:none!important}
+body #status,#boot-prep,#b2,#boot-ci{position:fixed;inset:0;margin:auto;overflow:hidden;width:100%;height:100%;z-index:50;display:block;visibility:visible;background:#1675dc;font:400 17px BootJua,sans-serif;text-align:center;touch-action:none}
+@media(pointer:fine) and (min-aspect-ratio:9/16){body #status,#boot-prep,#b2,#boot-ci{width:56.25vh}}
+body #status[hidden],#boot-prep[hidden],#boot-ci[hidden],#b2[hidden],#status [hidden],#status #status-progress,#status #status-notice{display:none!important}
+.boot-sky{position:absolute;inset:0;background:linear-gradient(#1f49c8,#61c4ec 55%,#03113b);overflow:hidden}
+.boot-stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--bootScale,1));width:390px;height:844px;background:url(boot-v1/sky.webp) center/100% 100%}
+.boot-read{position:absolute;top:693px;width:100%;color:white;font:400 23px BootJua,sans-serif;text-shadow:0 2px #061342}
+.boot-pad{display:flex;justify-content:center;gap:14px;margin-top:14px}
+.boot-pad i{width:22px;height:22px;background:white;mask:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTIiIGhlaWdodD0iMzk2IiB2aWV3Qm94PSI2ODcgMzkxIDk4IDk5Ij48ZyBpZD0icGF3LWxlZnQiIGZpbGw9IiNGRTg1NkQiPgo8ZWxsaXBzZSBjeD0iNzAxLjUiIGN5PSI0NDUuMSIgcng9IjEwLjkiIHJ5PSIxMi4xIiB0cmFuc2Zvcm09InJvdGF0ZSgtMzEgNzAxLjUgNDQ1LjEpIi8+CjxlbGxpcHNlIGN4PSI3MTMuNyIgY3k9IjQyMC4zIiByeD0iMTIuNiIgcnk9IjE0LjQiIHRyYW5zZm9ybT0icm90YXRlKC00MiA3MTMuNyA0MjAuMykiLz4KPGVsbGlwc2UgY3g9Ijc0MS43IiBjeT0iNDA4IiByeD0iMTMuNiIgcnk9IjE0LjciIHRyYW5zZm9ybT0icm90YXRlKC0xNCA3NDEuNyA0MDgpIi8+CjxlbGxpcHNlIGN4PSI3NjguMyIgY3k9IjQyMy4yIiByeD0iMTIiIHJ5PSIxMi4zIi8+CjxwYXRoIGQ9Ik03MTMgNDY1LjJDNzE1LjggNDQ3LjMgNzMwLjQgNDI1LjIgNzQ5LjMgNDMyLjFDNzc3LjQgNDQxLjggNzgxLjMgNDYyLjQgNzY1LjEgNDc0LjFDNzU3LjYgNDc5LjcgNzUwLjkgNDc3LjQgNzQ1LjcgNDgxLjFDNzI4LjMgNDkzLjQgNzA5LjIgNDg0LjQgNzEzIDQ2NS4yWiIvPgo8L2c+PC9zdmc+) center/contain no-repeat;-webkit-mask:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTIiIGhlaWdodD0iMzk2IiB2aWV3Qm94PSI2ODcgMzkxIDk4IDk5Ij48ZyBpZD0icGF3LWxlZnQiIGZpbGw9IiNGRTg1NkQiPgo8ZWxsaXBzZSBjeD0iNzAxLjUiIGN5PSI0NDUuMSIgcng9IjEwLjkiIHJ5PSIxMi4xIiB0cmFuc2Zvcm09InJvdGF0ZSgtMzEgNzAxLjUgNDQ1LjEpIi8+CjxlbGxpcHNlIGN4PSI3MTMuNyIgY3k9IjQyMC4zIiByeD0iMTIuNiIgcnk9IjE0LjQiIHRyYW5zZm9ybT0icm90YXRlKC00MiA3MTMuNyA0MjAuMykiLz4KPGVsbGlwc2UgY3g9Ijc0MS43IiBjeT0iNDA4IiByeD0iMTMuNiIgcnk9IjE0LjciIHRyYW5zZm9ybT0icm90YXRlKC0xNCA3NDEuNyA0MDgpIi8+CjxlbGxpcHNlIGN4PSI3NjguMyIgY3k9IjQyMy4yIiByeD0iMTIiIHJ5PSIxMi4zIi8+CjxwYXRoIGQ9Ik03MTMgNDY1LjJDNzE1LjggNDQ3LjMgNzMwLjQgNDI1LjIgNzQ5LjMgNDMyLjFDNzc3LjQgNDQxLjggNzgxLjMgNDYyLjQgNzY1LjEgNDc0LjFDNzU3LjYgNDc5LjcgNzUwLjkgNDc3LjQgNzQ1LjcgNDgxLjFDNzI4LjMgNDkzLjQgNzA5LjIgNDg0LjQgNzEzIDQ2NS4yWiIvPgo8L2c+PC9zdmc+) center/contain no-repeat;animation:tapPad 1.65s ease-in-out infinite}
+.boot-pad i:nth-child(2){animation-delay:.21s}.boot-pad i:last-child{animation-delay:.42s}
+@keyframes tapPad{0%,54%,100%{opacity:.46;transform:none}26%{opacity:1;background:#ffe22b;transform:translateY(-3px)}}
+#boot-track{box-sizing:border-box;margin:13px auto;width:304px;border-radius:20px;background:#e3efff;border:3px solid #061342;box-shadow:0 3px #021035,inset 0 3px #afc9eb,inset 0 0 0 3px white;height:27px;padding:3px}
+#boot-fill{border-radius:20px;height:100%;background:linear-gradient(#fff590 10%,#ffe228 26% 70%,#ffad15 74%);position:relative;min-width:1px}
+#boot-fill:after{position:absolute;content:"";width:28px;height:28px;border-radius:50%;background:white url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTIiIGhlaWdodD0iMzk2IiB2aWV3Qm94PSI2ODcgMzkxIDk4IDk5Ij48ZyBpZD0icGF3LWxlZnQiIGZpbGw9IiNGRTg1NkQiPgo8ZWxsaXBzZSBjeD0iNzAxLjUiIGN5PSI0NDUuMSIgcng9IjEwLjkiIHJ5PSIxMi4xIiB0cmFuc2Zvcm09InJvdGF0ZSgtMzEgNzAxLjUgNDQ1LjEpIi8+CjxlbGxpcHNlIGN4PSI3MTMuNyIgY3k9IjQyMC4zIiByeD0iMTIuNiIgcnk9IjE0LjQiIHRyYW5zZm9ybT0icm90YXRlKC00MiA3MTMuNyA0MjAuMykiLz4KPGVsbGlwc2UgY3g9Ijc0MS43IiBjeT0iNDA4IiByeD0iMTMuNiIgcnk9IjE0LjciIHRyYW5zZm9ybT0icm90YXRlKC0xNCA3NDEuNyA0MDgpIi8+CjxlbGxpcHNlIGN4PSI3NjguMyIgY3k9IjQyMy4yIiByeD0iMTIiIHJ5PSIxMi4zIi8+CjxwYXRoIGQ9Ik03MTMgNDY1LjJDNzE1LjggNDQ3LjMgNzMwLjQgNDI1LjIgNzQ5LjMgNDMyLjFDNzc3LjQgNDQxLjggNzgxLjMgNDYyLjQgNzY1LjEgNDc0LjFDNzU3LjYgNDc5LjcgNzUwLjkgNDc3LjQgNzQ1LjcgNDgxLjFDNzI4LjMgNDkzLjQgNzA5LjIgNDg0LjQgNzEzIDQ2NS4yWiIvPgo8L2c+PC9zdmc+) center/20px no-repeat;border:2px solid #081440;right:-14px;top:-9px}
+#boot-ci{background:transparent;pointer-events:none}
+.boot-key{height:55px;flex:1;border:2.3px solid #091445;border-radius:15px;font:400 19px BootJua,sans-serif;color:#091445;background:white;box-shadow:0 3px #091445,inset 0 -5px #bcd8fa;padding:0 0 3px;cursor:pointer}
+#boot-ci span{position:absolute;right:5%;bottom:max(7%,env(safe-area-inset-bottom));width:116px;height:43px;line-height:43px;font-size:17px;border-radius:25px}
+#boot-error{position:absolute;inset:0;background:#06184488;display:grid;place-items:center}
+#boot-error section{box-sizing:border-box;width:min(354px,92%);color:#091445;background:white;border:3px solid #091445;box-shadow:0 5px #091445,inset 0 -7px #bbe3ff;border-radius:28px;padding:24px 15px}
+#boot-error h2{font:400 26px BootJua,sans-serif;margin:0}#boot-error p{line-height:1.5;color:#40597b;white-space:pre-line}#boot-error div{display:flex;gap:10px}
+#boot-error button:last-child{background:#ffe125;box-shadow:0 3px #091445,inset 0 -5px #ffaf19}
+#boot-error button:active{transform:translateY(3px);box-shadow:none}
+#b2{background:radial-gradient(ellipse at 45% 58%,#31c5fa,#127cef 58%,#1445c1 100%);opacity:0}
+#b2 .plane{position:absolute;width:390px;height:844px;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--bootScale,1))}
+#b2 .ball,#b2 img,#b2 .reach{position:absolute;width:210px;height:210px;inset:0;pointer-events:none}
+#b2 img{opacity:0}
+#b2.active{animation:b2veil 1.32s ease-in-out both}
+@keyframes b2veil{0%,100%{opacity:0}13%,82.5%{opacity:1}}
+#b2.active .reach{animation:b2Reach 535ms var(--delay) ease-in-out both}
+#b2.active img{animation:var(--pose) 535ms var(--delay) ease-in-out both}
+#b2.active img.trace{animation:b2Ink 150ms calc(var(--delay) + 345ms) ease-in-out both}
+@keyframes b2Reach{0%{opacity:0;transform:translate(var(--dx),61px) scale(.61)}31%{opacity:1;transform:none}45%,64%{opacity:1;transform:none}100%{opacity:0;transform:translate(var(--dx),61px) scale(.56)}}
+@keyframes b2Far{0%,21%,83%,100%{opacity:.7}32%,64%{opacity:0}}
+@keyframes b2Near{0%,20%,45%,64%,85%,100%{opacity:0}32%,78%{opacity:1}}
+@keyframes b2Press{0%,31%,79%,100%{opacity:0;transform:scale(.90,.96)}45%,64%{opacity:1;transform:none}}
+@keyframes b2Ink{from{opacity:0}to{opacity:.8}}
+@media(prefers-reduced-motion:reduce){.boot-pad i,#b2.active .reach,#b2.active img{animation:none}#b2.active img.trace{opacity:.65;animation:none}}
+.boot-stage .kit{position:absolute;width:78px;height:78px;object-fit:contain;transform-origin:bottom;animation:boot-breathe 2.6s ease-in-out infinite;filter:drop-shadow(1.4px 0 #05112e) drop-shadow(-1.4px 0 #05112e) drop-shadow(0 -1.4px #05112e) drop-shadow(0 1px #05112e)}
+@keyframes boot-breathe{50%{transform:scale(1.015,.96)}}
+@media(prefers-reduced-motion:reduce){.boot-stage .kit{animation:none}}
+.boot-sky{background:linear-gradient(#1f49c8,#2186e3 29%,#61c4ec 54%,#d2eef7 68%,#03113b 90%)}
+#boot-prep .boot-pad i{animation-delay:0s}
+#boot-prep .boot-pad i:nth-child(2){animation-delay:.21s}
+#boot-prep .boot-pad i:last-child{animation-delay:.42s}
+.boot-stage{transform:translate(-50%,-50%) scale(var(--artScale,1))}
+@media(min-aspect-ratio:1/2) and (pointer:coarse), (min-aspect-ratio:9/16) and (pointer:fine){.boot-sky:before{content:'';position:absolute;inset:-24px;background:url(boot-v1/sky.webp) center/100% 100%;filter:blur(18px)}}
+.boot-stage{border-image:none}
+@media(max-aspect-ratio:39/85){.boot-sky{background:linear-gradient(#1f49c8 30%,#03113b 70%)}}
+</style></head>
 	<body>
 		<canvas id="canvas">
 			Your browser does not support the canvas tag.
@@ -104,16 +153,100 @@ body {
 		</noscript>
 
 		<div id="status">
-			<img id="status-splash" class="show-image--false fullsize--true use-filter--true" src="index.png" alt="">
-			<progress id="status-progress"></progress>
-			<div id="status-notice"></div>
-		</div>
+ <div class="boot-sky"><div class="boot-stage"><img alt="" class="kit" src="boot-v1/cat2.png" style="left:-6px;top:478px;animation-delay:-0.0s"><img alt="" class="kit" src="boot-v1/cat1.png" style="left:59px;top:478px;animation-delay:-0.32s"><img alt="" class="kit" src="boot-v1/cat3.png" style="left:156px;top:478px;animation-delay:-0.64s"><img alt="" class="kit" src="boot-v1/cat6.png" style="left:237px;top:511px;animation-delay:-0.96s"><div class="boot-read">
+ <div id="boot-label" role="status"></div><div class="boot-pad"><i></i><i></i><i></i></div>
+ <div id="boot-track" hidden><div id="boot-fill"></div></div></div></div></div>
+ <progress id="status-progress"></progress><div id="status-notice"></div>
+ <div id="boot-error" hidden role="alertdialog" aria-labelledby="boot-reason"><section><h2 id="boot-reason"></h2><p></p><div><button type="button" class="boot-key" id="boot-help"></button><button type="button" class="boot-key" id="boot-retry"></button></div></section></div>
+</div>
+<div id="boot-ci" hidden><span class="boot-key"></span></div>
+<div id="boot-prep" hidden></div>
+<div id="b2" hidden aria-hidden="true"><div class="plane"></div></div>
+<script>
+window.catBoot=(()=>{
+ const $=id=>document.getElementById(id),ko=navigator.language.toLowerCase().startsWith('ko'),t=(a,b)=>ko?a:b
+ const root=document.documentElement,ci=$('boot-ci'),prep=$('boot-prep'),cover=$('b2'),status=$('status'),label=$('boot-label'),dots=status.querySelector('.boot-pad'),track=$('boot-track'),err=$('boot-error')
+ root.classList.add('booting')
+ function fit(){
+  const h=innerHeight,w=matchMedia('(pointer:fine)').matches?Math.min(innerWidth,h*9/16):innerWidth
+  root.style.setProperty('--bootScale',Math.min(w/390,h/844))
+  root.style.setProperty('--artScale',Math.min(w/390,h/780))
+ }
+ fit();addEventListener('resize',fit)
+ const preparing=t('게임을 준비하고 있어요','Getting the game ready')
+ label.textContent=t('고양이들을 불러오고 있어요','Gathering the cats')
+ prep.append(status.firstElementChild.cloneNode(true))
+ prep.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'))
+ prep.querySelector('[role=status]').textContent=preparing
+ ci.firstElementChild.textContent=t('건너뛰기 〉','Skip 〉')
+ let timeout,failed=false,started=false
+ function reveal(){root.classList.remove('booting');ci.hidden=prep.hidden=cover.hidden=true}
+ function progress(current,total){
+  if(failed)return
+  const valid=current>0&&total>0&&current<total
+  track.hidden=!valid;dots.hidden=valid
+  if(valid){
+   let pct=Math.floor(100*current/total)
+   label.textContent=t('게임 파일을 받고 있어요　','Downloading　')+pct+'%'
+   $('boot-fill').style.width=pct+'%'
+  }else if(current>0) label.textContent=current>=total&&total>0?preparing:t('게임 파일을 받고 있어요','Downloading')
+ }
+ function fail(reason){
+  failed=true;status.querySelector(".boot-read").hidden=true;err.hidden=false;status.hidden=false
+  const msg=err.querySelector('p'),help=$('boot-help'),retry=$('boot-retry')
+  const text=reason||t('게임 파일을 받지 못했어요.\n인터넷 연결을 확인해 주세요.','Check your connection and try again.')
+  $('boot-reason').textContent=reason?t('시작할 수 없어요','Unable to start'):t('연결이 끊겼어요','Connection interrupted')
+  msg.textContent=text;help.textContent=t('도움말','Help');retry.textContent=t('다시 시도','Retry')
+  let more=false
+  help.onclick=()=>{more=!more;msg.textContent=more?t('Wi-Fi 또는 모바일 데이터를 켜고\n최신 웹 브라우저에서 열어 주세요.','Try Wi-Fi or mobile data in an up-to-date browser.'):text;help.textContent=more?t('돌아가기','Back'):t('도움말','Help')}
+  retry.onclick=()=>location.reload()
+ }
+ let font
+ if(window.FontFace){
+  font=new FontFace('FirstNameJua','url(boot-v1/jua.woff)')
+  document.fonts.add(font);font.load().catch(()=>{window.catBoot.font=null})
+ }
+ const plane=cover.firstElementChild
+ for(const [x,y,r,delay,dx] of [[124,548,-14,10,-43],[264,390,13,235,43],[131,225,-11,460,-43]]){
+  let ball=document.createElement('div'),reach=document.createElement('div')
+  ball.className='ball';reach.className='reach';ball.append(reach)
+  ball.style.cssText='left:'+(x-105)+'px;top:'+(y-105)+'px;transform:rotate('+r+'deg);--delay:'+delay+'ms;--dx:'+dx+'px'
+  for(let k of ['Far','Near','Press','Print']){
+   let pic=new Image();pic.src='boot-v1/'+k.toLowerCase()+'.webp';pic.alt=''
+   if(k==='Print'){pic.className='trace';ball.append(pic)}
+   else{pic.style.setProperty('--pose','b2'+k);reach.append(pic)}
+  }
+  plane.append(ball)
+ }
+ function finish(){clearTimeout(timeout);reveal();cover.classList.remove('active');performance.mark('b2-end')}
+ return {font,progress,fail,
+  ready(){if(!failed)status.remove();timeout=setTimeout(reveal,20000)},
+  arm(){ci.hidden=false},
+  prepare(){ci.hidden=true;prep.hidden=false;cover.querySelectorAll('img').forEach(p=>p.decode?.().catch(()=>{}))},
+  title(){clearTimeout(timeout);ci.hidden=true;requestAnimationFrame(()=>requestAnimationFrame(()=>{prep.hidden=true;performance.mark('cat-title')}))},
+  press(){
+   if(started)return false
+   started=true;clearTimeout(timeout);prep.hidden=ci.hidden=true
+   cover.hidden=false;cover.classList.add('active');performance.mark('b2-start')
+   timeout=setTimeout(finish,2500);return true
+  },finish}
+})()
+</script>
 
-		<script src="index.js?v=20261228120631"></script>
+<script onerror="catBoot.fail()" src="index.js?v=20261228120631"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=3c74e251eb251ccd","experimentalVK":false,"fileSizes":{"index.pck":48704876,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","mainPack":"index.pck?v=7c9b1f8041ac6207","experimentalVK":false,"fileSizes":{"index.pck":48704940,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+GODOT_CONFIG.fileSizes[GODOT_CONFIG.mainPack]=GODOT_CONFIG.fileSizes["index.pck"];
 const GODOT_THREADS_ENABLED = false;
+// Paint the preparation state before Godot synchronously mounts the pack.
+GODOT_CONFIG.onProgress=(current,total)=>{
+ catBoot.progress(current,total)
+ const bar=document.getElementById('status-progress')
+ if(!bar)return
+ if(total>0){bar.max=total;bar.value=current}else bar.removeAttribute('value')
+}
 const engine = new Engine(GODOT_CONFIG);
+
 
 (function () {
 	const statusOverlay = document.getElementById('status');
@@ -128,7 +261,7 @@ const engine = new Engine(GODOT_CONFIG);
 			return;
 		}
 		if (mode === 'hidden') {
-			statusOverlay.remove();
+			catBoot.ready();
 			initializing = false;
 			return;
 		}
@@ -158,7 +291,7 @@ const engine = new Engine(GODOT_CONFIG);
 		} else {
 			setStatusNotice('An unknown error occurred.');
 		}
-		setStatusMode('notice');
+		setStatusMode('notice');catBoot.fail(typeof err==='string' && err.includes('features required')?err:'');
 		initializing = false;
 	}
 
@@ -199,18 +332,15 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
-			setStatusMode('hidden');
+		const pack=GODOT_CONFIG.mainPack;
+        Promise.all([engine.init(GODOT_CONFIG.executable),engine.preloadFile(pack,pack)]).then(()=>{
+            catBoot.progress(1,1);
+            return new Promise(resolve=>{
+                const safety=setTimeout(resolve,120);
+                requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(safety);resolve()}));
+            });
+        }).then(()=>engine.start({args:['--main-pack', pack, ...GODOT_CONFIG.args]})).then(()=>{
+            setStatusMode('hidden');
 		}, displayFailureNotice);
 	}
 }());
@@ -280,7 +410,7 @@ const engine = new Engine(GODOT_CONFIG);
   }
  });
  sync();
- if(!active())notice(txt('전체화면 →','Full screen →'),3500);
+
 })();
 </script>
 <!-- floor-lab:start -->
