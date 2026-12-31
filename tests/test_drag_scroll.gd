@@ -79,7 +79,8 @@ func _ready() -> void:
 		await _frames(4)
 		_check("drag over button does not press it (%d)" % hits[0], hits[0] == 0)
 	print("ALL TESTS PASSED" if _fails == 0 else "%d FAIL" % _fails)
-	get_tree().quit(1 if _fails else 0)
+	inst.queue_free()
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), _fails)
 
 
 func _press(pos: Vector2, down: bool) -> void:
