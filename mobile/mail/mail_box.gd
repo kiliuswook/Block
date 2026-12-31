@@ -217,8 +217,7 @@ static func apply(a: Dictionary) -> Array:
 			if give > 0:
 				GameState._pin_weapon(wid)
 				GameState.weapon_copies[wid] = int(GameState.weapon_copies.get(wid, 0)) + give
-				if GameState.weapon_equipped == "" or GameState.weapon_level(GameState.weapon_equipped) <= 0:
-					GameState.weapon_equipped = wid
+				GameState.auto_equip_weapon(wid)
 			out.append({"kind": "gear", "id": wid, "n": give, "want": n})
 	return out
 

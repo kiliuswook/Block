@@ -179,6 +179,13 @@ var _gold_shown := -1
 var _cans_shown := -1  # 보상 받기 연출 중 캔 표시값 (-1 = 실제 값)
 var _can_rect := Rect2()  # 캔 숫자 자리 (알약 로컬) — 캔이 날아올 과녁
 const CELEB_COINS := 6  # 보상 받기에 날리는 코인·캔 수 상한
+const REWARD_STEP := 0.046
+const REWARD_TRAVEL := 0.88
+const REWARD_PULSE := 0.31
+var _reward_layer: Control
+var _reward_tween: Tween
+var _reward_time := 0.0
+var _reward_pulse := Vector2.ZERO
 const CELEB_STEP := 0.07
 const CELEB_FLY := 0.45
 var _xp_shown := -1
@@ -469,6 +476,8 @@ func _cans_text() -> String:
 ## 보상을 받은 그 프레임에 부른다 — 재화 알약이 최종 값을 먼저 보였다가 이전 값으로 되돌아가는 깜박임을 막는다
 ## (2026-12-25 UI/UX 3차, r2 문제 34). 숫자는 이전 값에 붙들리고 celebrate() 의 아이콘이 닿을 때 오른다.
 func pre_hold(d_gold: int, d_cans: int) -> void:
+	if is_instance_valid(_reward_layer):
+		finish_reward()
 	if d_gold > 0:
 		_gold_shown = GameState.gold - d_gold
 	if d_cans > 0:
@@ -479,6 +488,8 @@ func pre_hold(d_gold: int, d_cans: int) -> void:
 ## 보상 아이콘을 from(화면 좌표)에서 재화 알약으로 날린다. 마지막 아이콘이 닿고 숫자가 다 오르는 데 걸리는 초를 돌려준다
 ## (부르는 쪽이 그때까지 알약을 보인다 — title_mobile._celebrate). 모든 보상 받기(우편·출석·업적·쿠폰)가 이 함수 하나를 쓴다.
 func celebrate(from: Vector2, d_gold: int, d_cans: int) -> float:
+	if is_instance_valid(_reward_layer):
+		finish_reward()
 	if (d_gold <= 0 and d_cans <= 0) or not is_instance_valid(_wallet) or not _wallet.visible \
 			or UiMotion._skip():
 		_gold_shown = -1
@@ -490,6 +501,8 @@ func celebrate(from: Vector2, d_gold: int, d_cans: int) -> float:
 	_gold_shown = g0 if d_gold > 0 else -1
 	_cans_shown = c0 if d_cans > 0 else -1
 	refresh()
+	if meadow_profile:
+		return _meadow_reward(from, Vector2i(d_gold, d_cans))
 	var dur := 0.0
 	var kinds: Array = []
 	if d_gold > 0:
@@ -520,6 +533,111 @@ func celebrate(from: Vector2, d_gold: int, d_cans: int) -> float:
 			dur = maxf(dur, k * 0.05 + i * CELEB_STEP + CELEB_FLY + 0.15)  # + 알약 통통 0.15
 		k += 1
 	return dur
+
+
+# Keep the credited balance independent of the short display hold.
+func finish_reward() -> void:
+	if is_instance_valid(_reward_layer):
+		_reward_tween.kill()
+		_reward_layer.hide()
+		_reward_layer.queue_free()
+		_reward_layer = null
+		_reward_pulse = Vector2.ZERO
+	_gold_shown = -1
+	_cans_shown = -1
+	refresh()
+
+
+func _meadow_reward(origin: Vector2, amounts: Vector2i) -> float:
+	_reward_layer = Control.new()
+	_reward_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_reward_layer.set_meta("fly", true)
+	_reward_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_reward_layer)
+	_reward_layer.draw.connect(_draw_reward.bind(origin, amounts))
+	var count := mini(CELEB_COINS, maxi(amounts.x, amounts.y))
+	var duration := 0.02 + REWARD_TRAVEL + (count-1)*REWARD_STEP + REWARD_PULSE
+	_reward_time = 0.0
+	_reward_tween = create_tween()
+	_reward_tween.tween_method(_advance_reward.bind(amounts),0.0,duration,duration)
+	_reward_tween.tween_callback(finish_reward)
+	return duration
+
+
+func _advance_reward(t: float, amounts: Vector2i) -> void:
+	var previous := _reward_time
+	_reward_time = t
+	_reward_layer.queue_redraw()
+	for i in 2:
+		var count := mini(amounts[i], CELEB_COINS)
+		if count <= 0:
+			continue
+		var elapsed := t-0.02-REWARD_TRAVEL
+		var landed := clampi(1+floori(elapsed/REWARD_STEP),0,count)
+		if landed == 0:
+			continue
+		var left := amounts[i]-roundi(float(amounts[i])*landed/count)
+		var value := (GameState.gold if i==0 else GameState.cans)-left
+		if i==0:
+			_gold_shown = value if landed<count else -1
+		else:
+			_cans_shown = value if landed<count else -1
+		if landed==count:
+			if previous < 0.02+REWARD_TRAVEL+(count-1)*REWARD_STEP:
+				Sfx.play("coin")
+			_reward_pulse[i] = sin(PI*clampf((elapsed-(count-1)*REWARD_STEP)/REWARD_PULSE,0,1))
+		_wallet.queue_redraw()
+
+
+func _glint(c: Control, at: Vector2, radius: float, tint: Color) -> void:
+	if radius<0.1:
+		return
+	var points := PackedVector2Array()
+	for j in 8:
+		points.append(at+Vector2.RIGHT.rotated(j*PI/4)*radius*(1 if j%2==0 else 0.34))
+	c.draw_colored_polygon(points,tint)
+
+
+func _draw_reward(origin: Vector2, amounts: Vector2i) -> void:
+	var c := _reward_layer
+	if not _wallet.visible:
+		return
+	var width := ScreenFit.ui_size(self).x
+	var unit := minf(width/390.0,3.0)
+	for i in 2:
+		var count := mini(amounts[i], CELEB_COINS)
+		if count <= 0:
+			continue
+		var target := _wallet.position + (_gold_rect if i==0 else _can_rect).get_center()
+		var edge := 22.0*unit if i==0 else width-22.0*unit
+		for j in count:
+			var u := (_reward_time-0.02-j*REWARD_STEP)/REWARD_TRAVEL
+			if u <= 0 or u >= 1:
+				continue
+			var angle := TAU*j/count + 0.32
+			var start := origin + Vector2(46*cos(angle),32*sin(angle)-34)*unit*smoothstep(0,0.22,u)
+			var k := clampf((u-0.18)/0.82,0,1)
+			var z := k*k*(2-k)
+			var p := start.bezier_interpolate(Vector2(edge,lerpf(start.y,target.y,0.25)),
+				Vector2(5*unit if i==0 else width-5*unit,target.y+3*unit),target,z)
+			var d := (35-12*z+4*sin(k*PI))*smoothstep(0,0.085,u)*unit
+			_glint(c,p+Vector2(sin(k*15)*9,23)*unit,5*unit*sin(k*PI),Color("ffcd14"))
+			_glint(c,p+Vector2(-8,34)*unit,3*unit*sin(k*PI),Color("ffde53"))
+			c.draw_set_transform(p,0.28*sin(angle)*(1-z))
+			UiKit.draw_tex(c,"coin.png" if i==0 else "can.png",Rect2(-Vector2.ONE*d/2,Vector2.ONE*d))
+			c.draw_set_transform(Vector2.ZERO)
+		var pulse := _reward_pulse[i]
+		for j in 5:
+			_glint(c,target+Vector2.RIGHT.rotated(j*TAU/5)*(18+6*pulse)*unit,7*unit*pulse,Color.WHITE)
+		var progress := (_reward_time-0.02-REWARD_TRAVEL-(count-1)*REWARD_STEP+0.19)/0.5
+		if progress>0 and progress<1:
+			var alpha := sin(PI*progress)
+			var r := Rect2(target+Vector2(-25,26-14*progress)*unit,Vector2(56,26)*unit)
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(MeadowUI.NAVY,alpha)
+			sb.set_corner_radius_all(roundi(12*unit))
+			c.draw_style_box(sb,r)
+			MeadowUI.label(c,"+"+UiKit.commas(amounts[i]),r.grow(-3*unit),18*unit,Color(Color.WHITE,alpha))
 
 
 func _fly(from: Vector2, delay: float, dur: float, on_land: Callable, can: bool) -> void:
@@ -905,8 +1023,10 @@ func _meadow_wallet() -> void:
 		var icon := Rect2(r.position.x+20,16,58,58)
 		if i == 0:
 			_gold_rect = icon
+		else:
+			_can_rect = icon
 		UiKit.draw_tex(_wallet,"coin.png" if i==0 else "can.png",icon)
-		MeadowUI.label(_wallet,_gold_text() if i==0 else UiKit.commas(GameState.cans),Rect2(r.position.x+80,2,116,84),49)
+		MeadowUI.label(_wallet,_gold_text() if i==0 else _cans_text(),Rect2(r.position.x+80,2,116,84),49+9*_reward_pulse[i])
 
 func _draw_wallet() -> void:
 	if meadow_profile:

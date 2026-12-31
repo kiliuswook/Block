@@ -296,7 +296,7 @@ func _build_pop() -> void:
 	_equip_btn.size = Vector2(hw, POP_BTN_H)
 	_equip_btn.pressed.connect(func() -> void:
 		Sfx.play("click")
-		GameState.equip_weapon(_view)
+		GameState.equip_weapon("" if GameState.equipped_weapon() == _view else _view)
 		refresh())
 	_detail.add_child(_equip_btn)
 	_upg_btn = Button.new()
@@ -602,8 +602,7 @@ func refresh() -> void:
 	var lv := GameState.weapon_level(_view)
 	var equipped := lv > 0 and GameState.equipped_weapon() == _view
 	_equip_btn.visible = lv > 0
-	_equip_btn.disabled = equipped
-	_equip_btn.text = tr("WPN_EQUIPPED") if equipped else tr("WPN_EQUIP")
+	_equip_btn.text = tr("WPN_UNEQUIP") if equipped else tr("WPN_EQUIP")
 	UiKit.btn_primary(_equip_btn, 30)  # 버튼 색 규칙 (12-25 UI/UX 4차 64): 장착 = 초록
 	var ready := GameState.can_upgrade_weapon(_view)
 	_upg_btn.visible = lv > 0

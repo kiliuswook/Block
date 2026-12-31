@@ -1,4 +1,5 @@
 extends "res://mobile/ui/meadow_collection.gd"
+const Motion := preload("res://core/scripts/ui_motion.gd")
 const P := preload("res://core/scripts/packages.gd")
 const W := preload("res://core/scripts/weapons.gd")
 const ICE := Color("e4f6ff")
@@ -14,7 +15,6 @@ var catalog_scroll := ScrollContainer.new()
 var catalog_space := Control.new()
 var layer := Control.new()
 var pop := Control.new()
-var fx := Control.new()
 var safe_bottom := 0.0
 var content_h := 0.0
 var offer_top := 0.0
@@ -36,8 +36,6 @@ var message := ""
 var item := ""
 var reward := ""
 var gain := Vector2i.ZERO
-var flight := -1.0
-var source := Vector2.ZERO
 var last_flip := -1
 var opened := 0.0
 
@@ -78,10 +76,6 @@ func setup(owner_title,view: Vector2,safe: Vector2,bottom: float) -> void:
 	layer.draw.connect(func(): layer.draw_rect(Rect2(Vector2.ZERO,view),Color("041239aa")))
 	layer.add_child(pop)
 	pop.draw.connect(paint_pop)
-	fx.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	fx.mouse_filter = MOUSE_FILTER_IGNORE
-	host._user_hud.add_child(fx)
-	fx.draw.connect(paint_flight)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	pop.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	history.load(HISTORY)
@@ -136,16 +130,11 @@ func _process(delta: float) -> void:
 		if daily_timer<=0:
 			daily_timer = 1.0
 			sync_attendance()
-	if not layer.visible and not is_visible_in_tree() and flight<0:
+	if not layer.visible and not is_visible_in_tree():
 		return
 	clock += delta
 	if fmod(clock,0.5)<delta:
 		sync_home()
-	if flight>=0:
-		flight += delta
-		if flight>1.24:
-			flight = -1
-		fx.queue_redraw()
 	if layer.visible:
 		if roll>0:
 			roll -= delta
@@ -424,16 +413,22 @@ func home() -> void:
 	var center := mid + Vector2(0,1.5*sin(clock*2)+5*maxf(0,1-(clock-slide_at)*5))
 	for n in 16:
 		var a := n*TAU/16+clock*0.07
-		var ray := minf(154,span*0.8)
-		c.draw_polygon(PackedVector2Array([mid,mid+Vector2.RIGHT.rotated(a)*ray,mid+Vector2.RIGHT.rotated(a+0.2)*ray]),PackedColorArray([Color("fff9be3a"),Color.TRANSPARENT,Color.TRANSPARENT]))
+		var ray := minf(238,span*1.12)
+		var points := PackedVector2Array([mid])
+		for sector in 7:
+			var dir := Vector2.RIGHT.rotated(a+0.20*sector/6)
+			var limit := minf(ray,(mid.y-171)/maxf(0.01,-dir.y))
+			points.append(mid+dir*limit)
+		var clear := Color("fff7a000")
+		c.draw_polygon(points,PackedColorArray([Color("fff7a07f"),clear,clear,clear,clear,clear,clear,clear]))
 	for n in 8:
-		txt(c,title,45+2*cos(n*PI/4),hero_top-42+2*sin(n*PI/4),300,42,27)
-	txt(c,title,45,hero_top-42,300,42,27,WHITE)
+		txt(c,title,45+2*cos(n*PI/4),maxf(172,hero_top-42)+2*sin(n*PI/4),300,42,27)
+	txt(c,title,45,maxf(172,hero_top-42),300,42,27,WHITE)
 	for j in 2:
 		var arrow := Rect2(arrow_x(j)-21,mid.y-21,42,42)
 		browse_arrow(c,arrow,j==1,held(c,arrow))
 	for j in 3:
-		spark(c,mid+[Vector2(-119,-25),Vector2(109,-43),Vector2(117,42)][j],9+2*sin(clock*3+j))
+		spark(c,mid+[Vector2(-125,-40),Vector2(121,-55),Vector2(118,56)][j],9+2*sin(clock*3+j))
 	var base := hero_floor+3
 	platter(c,base,108,20,INK)
 	platter(c,base,105,17,Color("ffb337"))
@@ -449,7 +444,7 @@ func home() -> void:
 			focus = center
 		art(c,i,id,Rect2(focus-Vector2.ONE*side/2,Vector2.ONE*side),clampi((4 if GameState.package_tier(KINDS[i])>3 else GameState.package_next_grade(KINDS[i]))-1,1,3))
 	elif slide==2:
-		picture(c,CROWN,focus,cat_size*0.79)
+		picture(c,CROWN,focus+Vector2(0,4),cat_size*0.79*1.25)
 	else:
 		var side := cat_size*0.75
 		icon(c,"sky_prize",Rect2(focus-Vector2.ONE*side/2,Vector2.ONE*side))
@@ -663,8 +658,8 @@ func dismiss() -> void:
 	if busy or roll>0:
 		return
 	state = ""
-	flight = -1
-	fx.queue_redraw()
+	if layer.visible:
+		host._user_hud.finish_reward()
 	layer.hide()
 	sync_home()
 	host._sync_hud()
@@ -754,10 +749,8 @@ func activate() -> void:
 		if n<=0:
 			message = Bm.fail_text(true)
 		else:
-			got = n
 			record_benefit("dice",n)
-			roll = 1.12
-			message = ""
+			show_roll(n)
 		refresh_game()
 		return
 	if state=="gold" and GameState.cans<int(Bm.EXCHANGES[index][0]):
@@ -811,35 +804,9 @@ func activate() -> void:
 	fly(Vector2(177,165),gain)
 
 func fly(p: Vector2,delta: Vector2i) -> void:
-	gain = delta
-	source = p
-	fx.modulate = WHITE
-	flight = 0
-	fx.queue_redraw()
-
-func paint_flight() -> void:
-	if flight<0 or not layer.visible:
-		return
-	var wallet: Control = host._user_hud._wallet
-	var inv := fx.get_global_transform_with_canvas().affine_inverse()
-	var start := inv*pop.get_global_transform_with_canvas()*source
-	var unit := scale.x
-	for i in 2:
-		var n := mini(gain[i],6)
-		if n<=0:
-			continue
-		var end := inv*wallet.get_global_transform_with_canvas()*Vector2(275 if i==0 else 49,45)
-		for j in n:
-			var t := (flight-0.10-0.053*j)/0.72
-			if t<0 or t>1:
-				continue
-			var pos := start.lerp(end,t*t*(3-2*t))+Vector2((36+j*6)*(1 if i==0 else -1),-44)*unit*sin(PI*t)
-			var d := (34-t*12)*unit
-			icon(fx,"can" if i==0 else "coin",Rect2(pos-Vector2.ONE*d/2,Vector2.ONE*d))
-		var pulse := sin(PI*clampf((flight-0.81)/0.42,0,1))
-		if pulse>0.01:
-			spark(fx,end+Vector2(12,-11)*unit,7*unit*pulse+0.8)
-			fx.draw_arc(end,(12+6*pulse)*unit,0,TAU,32,Color(1,0.9,0.2,pulse),3*unit,true)
+	var hud: CanvasLayer = host._user_hud
+	var origin := hud.get_final_transform().affine_inverse()*pop.get_global_transform_with_canvas()*p
+	host._user_hud.celebrate(origin,delta.y,delta.x)
 
 func header(s: String,sub: String) -> void:
 	txt(pop,s,49,16,256,38,23)
@@ -1051,27 +1018,76 @@ func paint_starter() -> void:
 		txt(pop,word("현재 꾸미기 메뉴가 닫혀 있어","Customization is unavailable."),23,395,308,22,15,MUTED)
 		txt(pop,word("지금은 파츠를 착용할 수 없어요.","Parts cannot be equipped yet."),23,416,308,22,15,MUTED)
 
+# The reward is already credited by Bm.claim_dice. Only defer its display.
+func show_roll(n: int) -> void:
+	got = n
+	last_flip = -1
+	message = ""
+	roll = 0.0 if Motion._skip() else 1.12
+	if roll>0:
+		host._user_hud.pre_hold(0,n)
+	else:
+		layout()
+	pop.queue_redraw()
+
 func dice() -> void:
 	rays(Rect2(19,423,316,149))
-	if got>0 and roll<=0:
-		box(pop,Rect2(128,448,98,98),WHITE,23,3)
-		txt(pop,str(got),128,448,98,98,49,PURPLE)
+	if got<=0:
+		var drift := -2*sin(clock*2.6)
+		pop.draw_set_transform(Vector2(177,552),0,Vector2(51+drift,8))
+		pop.draw_circle(Vector2.ZERO,1,Color("bb661d38"))
+		pop.draw_set_transform(Vector2.ZERO)
+		picture(pop,DIE,Vector2(177,493+drift),129)
 		return
-	var pose := Vector4(-2*sin(clock*2.6),0,1,1)
-	if roll>0:
-		var t := clampf((1.12-roll)/0.82,0,1)
-		var times := [0.0,0.12,0.42,0.7,0.86,1.0]
-		var poses := [Vector4(0,0,1,1),Vector4(8,0,1.1,0.86),Vector4(-19,220,0.94,0.94),Vector4(6,362,1.08,0.88),Vector4(-8,355,1,1),Vector4(0,360,1,1)]
-		for j in 5:
-			if t<=times[j+1]:
-				pose = poses[j].lerp(poses[j+1],smoothstep(times[j],times[j+1],t))
-				break
-	pop.draw_set_transform(Vector2(177,552),0,Vector2(51+pose.x,8))
+	var t := 1.12-maxf(roll,0)
+	var k := clampf((t-0.12)/0.68,0,1)
+	var lift := sin(PI*k)
+	var prep := sin(PI*clampf(t/0.14,0,1))
+	var bounce := sin(PI*clampf((t-0.8)/0.21,0,1))
+	var hit := sin(PI*clampf((t-0.76)/0.14,0,1))
+	var remaining := pow(1-k,2.15)
+	var spin := Basis(Vector3.BACK,-0.09*remaining+0.12*lift+0.055*bounce) * \
+		Basis(Vector3.RIGHT,(0.32-TAU)*remaining) * \
+		Basis(Vector3.UP,(TAU-0.44)*remaining+0.12*lift)
+	var center := Vector2(177,499-26*lift-7*bounce+5*prep+3*hit)
+	var radius := 45-10*lift
+	var squash := Vector2(1+0.06*prep+0.05*hit,1-0.11*prep-0.085*hit)
+	pop.draw_set_transform(Vector2(177,552),0,Vector2(49-21*lift,8))
 	pop.draw_circle(Vector2.ZERO,1,Color("bb661d38"))
-	pop.draw_set_transform(Vector2(177,493+pose.x),deg_to_rad(pose.y),Vector2(pose.z,pose.w))
-	picture(pop,DIE,Vector2.ZERO,129)
+	# Local right and down axes on each face of the orthographic cube.
+	var normals := [Vector3.BACK,Vector3.RIGHT,Vector3.UP,Vector3.FORWARD,Vector3.LEFT,Vector3.DOWN]
+	var rights := [Vector3.RIGHT,Vector3.FORWARD,Vector3.RIGHT,Vector3.LEFT,Vector3.BACK,Vector3.RIGHT]
+	var order := [0,1,2,3,4,5]
+	order.sort_custom(func(a,b): return (spin*normals[a]).z < (spin*normals[b]).z)
+	for i in order:
+		var normal: Vector3 = spin*normals[i]
+		if normal.z<0.015:
+			continue
+		var right: Vector3 = spin*rights[i]
+		var down := normal.cross(right)
+		pop.draw_set_transform_matrix(Transform2D(Vector2(right.x,right.y)*squash*radius/50,
+			Vector2(down.x,down.y)*squash*radius/50,center+Vector2(normal.x,normal.y)*squash*radius))
+		die_face(i,t>=0.69)
 	pop.draw_set_transform(Vector2.ZERO)
+	if hit>0.05:
+		for side in [-1,1]:
+			spark(pop,center+Vector2(side*(53+11*hit),27),8*hit)
 
+func die_face(i: int,reveal: bool) -> void:
+	var color := Color(["fffdf0","ff4957","ffe043","30d3ef","ffbf2f","fff7da"][i])
+	box(pop,Rect2(-51,-51,102,102),color,11,5)
+	box(pop,Rect2(-43,-44,86,6),Color("ffffff8c"),3)
+	if i==0:
+		UI.label(pop,str(got) if reveal else "?",Rect2(-44,-44,88,88),75,Color("6740bd") if reveal else INK)
+	elif i in [2,4]:
+		var brown := Color("a04c20")
+		pop.draw_circle(Vector2(0,12),18,brown,true,-1,true)
+		for side in [-1,1]:
+			pop.draw_circle(Vector2(side*24,-5),7.5,brown,true,-1,true)
+			pop.draw_circle(Vector2(side*9,-22),8.5,brown,true,-1,true)
+	else:
+		for j in range(-1,2):
+			pop.draw_circle(Vector2(22*j,-22*j),9.75,Color("d68c33") if i==5 else Color("fff9cc"),true,-1,true)
 
 
 func day_rect(i: int) -> Rect2:

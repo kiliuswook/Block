@@ -15,14 +15,11 @@ var clip: SubViewportContainer
 var zoom := false
 var fitting := false
 var fitting_pose := preload("res://core/scripts/gear_pose.gd").new()
-var wearing := false
 var action: Button
 var equip: Button
 var try_on: Button
 var enlarge: Button
 var stage_buttons: Array[Button] = []
-var effect := 1.0
-var sparkle: Tween
 var hero_btn: Button
 
 const Replay := preload("res://core/scripts/gear_clip.gd")
@@ -340,8 +337,7 @@ func layout_pop() -> void:
 		tool(Rect2(182,380,158,38),switch.bind("compare"),word("두 단계 비교","Compare"))
 		tool(Rect2(17,522,322,62),switch.bind("route"),word("획득 방법","Get cards"))
 		if has:
-			equip = tool(Rect2(182,592,155,53),apply_gear,tr("WPN_EQUIP"))
-			equip.disabled = equipped==id
+			equip = tool(Rect2(182,592,155,53),apply_gear,equip_label(id))
 			action = tool(Rect2(17,652,322,53),primary_action,tr("CHAR_UPGRADE"))
 			action.disabled = not GameState.weapon_cards_ready(id)
 		else:
@@ -533,7 +529,7 @@ func draw_popup() -> void:
 	if not lv:
 		face(c,Rect2(182,592,155,53),trial,YELLOW,18)
 		return
-	face(c,equip.get_rect(),tr("WPN_EQUIPPED") if equipped==id else tr("WPN_EQUIP"),Color("cedbea") if equipped==id else BLUE,18)
+	face(c,equip.get_rect(),equip_label(id),Color("eff6ff") if equipped==id else BLUE,18)
 	var cost := GameState.weapon_upgrade_gold(id)
 	var r := action.get_rect()
 	if lv>=W.LV_MAX:
@@ -629,18 +625,18 @@ func primary_action() -> void:
 			return
 		panel._do_upgrade()
 
+func equip_label(id: String) -> String:
+	return tr("WPN_UNEQUIP") if equipped==id else tr("WPN_EQUIP")
+
 func apply_gear() -> void:
-	if not GameState.equip_weapon(panel._view):
+	var id: String = panel._view
+	if not GameState.equip_weapon("" if equipped==id else id):
 		return
 	Sfx.play("click")
-	wearing = true
-	panel.close_pop()
-	if sparkle:
-		sparkle.kill()
-	sparkle = create_tween()
-	sparkle.tween_method(func(t: float):
-		effect = t
-		queue_redraw(),0.0,1.0,0.75)
+	equipped = GameState.equipped_weapon()
+	equip.accessibility_name = equip_label(id)
+	refresh_tiles()
+	pop.queue_redraw()
 
 func stat_text(id: String,n: int) -> String:
 	match id:

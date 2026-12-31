@@ -753,7 +753,18 @@ func _build_corner_buttons() -> void:
 		else:
 			UiKit.draw_tex(gear, "art_gear.png", _top_btn_icon(_gear_btn).grow(6.0)))  # 그림 여백이 커서 조금 키운다
 	_gear_btn.add_child(gear)
-	_gear_btn.button_down.connect(gear.queue_redraw)
+	gear.pivot_offset = Vector2(54,48)
+	_gear_btn.button_down.connect(func() -> void:
+		gear.queue_redraw()
+		if not _meadow_hud or TabMotion._skip():
+			return
+		var prev: Tween = gear.get_meta("turn") if gear.has_meta("turn") else null
+		if prev and prev.is_valid():
+			prev.kill()
+		var turn := gear.create_tween().set_trans(Tween.TRANS_SINE)
+		gear.set_meta("turn",turn)
+		turn.tween_property(gear,"rotation",0.34,0.22).set_ease(Tween.EASE_OUT)
+		turn.tween_property(gear,"rotation",0.0,0.22).set_ease(Tween.EASE_IN))
 	_gear_btn.button_up.connect(gear.queue_redraw)
 	_gear_btn.pressed.connect(func() -> void:
 		Sfx.play("click")

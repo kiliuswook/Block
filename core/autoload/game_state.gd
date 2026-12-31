@@ -344,6 +344,7 @@ var cloud_rev: int = 0
 ## 냥이 무기 (2026-12-09 원더, docs/systems/weapons.md) — 뽑아서 모은 개수 {무기 id: n}와 장착한 무기 ("" = 맨손).
 var weapon_copies: Dictionary = {}
 var weapon_equipped: String = ""
+var weapon_unequipped := false  # Explicit choice, distinct from a new save.
 ## 유저가 직접 올린 장비 단계 {id: 1~4} (2026-12-11 원더 "장비도 캐릭터 화면처럼" — cat_levels 와 같은 규칙).
 var weapon_levels: Dictionary = {}
 ## 상점 주간 패키지를 산 횟수 {냥이 id 또는 장비 id: n} (최대 Packages.BUY_MAX, docs/systems/package.md).
@@ -608,6 +609,7 @@ func reset_all() -> void:
 	cat_levels = {}
 	weapon_copies = {}
 	weapon_equipped = ""
+	weapon_unequipped = false
 	weapon_levels = {}
 	gacha_pick = []
 	gacha_can_pick = ""
@@ -1006,8 +1008,12 @@ func grant_starter_gear() -> void:
 	if int(weapon_copies.get(STARTER_GEAR, 0)) <= 0:
 		weapon_copies[STARTER_GEAR] = 1
 		weapon_levels[STARTER_GEAR] = 1
-	if equipped_weapon() == "":
-		weapon_equipped = STARTER_GEAR
+	auto_equip_weapon(STARTER_GEAR)
+
+
+func auto_equip_weapon(id: String) -> void:
+	if not weapon_unequipped and equipped_weapon() == "" and weapon_level(id) > 0:
+		weapon_equipped = id
 
 
 func equipped_weapon() -> String:
@@ -1019,6 +1025,7 @@ func equip_weapon(id: String) -> bool:
 	if id != "" and weapon_level(id) <= 0:
 		return false
 	weapon_equipped = id
+	weapon_unequipped = id.is_empty()
 	save_game()
 	return true
 
@@ -1204,8 +1211,8 @@ func grant_package(kind: String) -> Dictionary:
 		weapon_copies[id] = int(weapon_copies.get(id, 0)) + give
 	if refund > 0:
 		add_cans(refund * PKG_REFUND_CANS, false)
-	if kind == _PKG.KIND_GEAR and fresh and equipped_weapon() == "":
-		weapon_equipped = id
+	if kind == _PKG.KIND_GEAR and fresh:
+		auto_equip_weapon(id)
 	save_game()
 	if kind == _PKG.KIND_CAT:
 		EventBus.cat_collected.emit(id, cat_copies(id))
@@ -1258,8 +1265,8 @@ func draw_weapons(n: int, free := false) -> Array:
 		weapon_copies[id] = int(weapon_copies.get(id, 0)) + 1
 		var after := weapon_level(id)
 		out.append({"id": id, "fresh": before == 0, "lv_up": after > before and before > 0, "lv": after})
-		if before == 0 and equipped_weapon() == "":
-			weapon_equipped = id
+		if before == 0:
+			auto_equip_weapon(id)
 	if out.size() < n and not free:
 		cans += paid - (_WPN.price(out.size()) if out.size() > 0 else 0)
 	save_game()
@@ -2110,6 +2117,7 @@ func save_dict() -> Dictionary:
 		"weapon_copies": weapon_copies,
 		"weapon_copies_v": 2,  # 2 = 장비 단계표 1·10·40·100 (2026-12-10)
 		"weapon_equipped": weapon_equipped,
+		"weapon_unequipped": weapon_unequipped,
 		"weapon_levels": weapon_levels,
 		"pkg_buys": pkg_buys,
 		"gacha_pick": gacha_pick,
@@ -2249,6 +2257,7 @@ func load_game(path := save_path()) -> void:
 		weapon_equipped = str(data.get("weapon_equipped", ""))
 		if not weapon_equipped in _WPN.IDS:
 			weapon_equipped = ""
+		weapon_unequipped = weapon_equipped.is_empty() and bool(data.get("weapon_unequipped", false))
 		var picked: Variant = data.get("gacha_pick", [])
 		if picked is Array:
 			gacha_pick = []
