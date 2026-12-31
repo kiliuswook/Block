@@ -59,4 +59,4 @@ func _ready() -> void:
 	title.queue_free()
 	await frames(3)
 	print("Lobby motion ", "FAIL" if failed else "PASS")
-	get_tree().quit(1 if failed else 0)
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), 1 if failed else 0)

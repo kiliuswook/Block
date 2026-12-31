@@ -95,5 +95,6 @@ func _ready() -> void:
 	GameState.load_game(path)
 	GameState.grant_starter_gear()
 	check(GameState.equipped_weapon()==GameState.STARTER_GEAR,"Legacy auto-equip")
+	t.queue_free()
 	print("LOBBY_SHOP ", "FAIL" if failed else "PASS")
-	get_tree().quit(1 if failed else 0)
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), 1 if failed else 0)
