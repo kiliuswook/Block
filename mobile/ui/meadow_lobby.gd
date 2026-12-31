@@ -78,7 +78,7 @@ func _place() -> void:
 	_position_button(character_btn, 261, panel_y-143*unit, 330, 94*unit)
 	_position_button(solo_rank_btn, 633, panel_y+6*unit, 190, 96*unit)
 	_position_button(solo_btn, 28, panel_y+111*unit, 795, button_h)
-	_position_button(info_btns[0], 515, panel_y+355*unit, 95, 112*unit)
+	_position_button(info_btns[0], 515, panel_y+348*unit, 95, 96*unit)
 	_position_button(reward_btn, 438, panel_y+450*unit, 190, 96*unit)
 	_position_button(rank_btn, 633, panel_y+450*unit, 190, 96*unit)
 	_position_button(start_btn, 28, panel_y+553*unit, 795, button_h)
@@ -127,7 +127,7 @@ func _face(b: Button, key: String) -> void:
 		return
 	if key == "?":
 		var side := 71*unit
-		r = Rect2((b.size-Vector2.ONE*side)*0.5,Vector2.ONE*side)
+		r = Rect2((b.size-Vector2.ONE*side)*0.5+Vector2(0,10*unit),Vector2.ONE*side)
 	else:
 		r = r.grow(-7*unit)
 	var rad := 34 if key=="?" else 38

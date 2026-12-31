@@ -521,7 +521,7 @@ func show_results(pull: Array) -> void:
 	age = 2.0 if skipped else 0.0
 	var seen := {}
 	for hit in pull:
-		var id := str(hit.get("gear",hit.cat))
+		var id := str(hit.get("gear",hit.get("cat","")))
 		var row := {"id":id,"new":hit.fresh,"count":1}
 		hits.append(row)
 		if hit.fresh:
@@ -616,7 +616,11 @@ func layout(next: int) -> void:
 	if next==ODDS:
 		button(pop,Rect2(18,h-80,318,55),back,tr("UI_CONFIRM"))
 	else:
-		button(pop,Rect2(18,h-80,155,55),back if next==CONFIRM else apply_prize,word("취소","Cancel") if next==CONFIRM else action_name())
+		if next==CONFIRM:
+			button(pop,Rect2(18,h-80,155,55),back,word("취소","Cancel"))
+		else:
+			result_action = button(pop,Rect2(18,h-80,155,55),apply_prize,action_name())
+			sync_result_action()
 		button(pop,Rect2(181,h-80,155,55),accept if next==CONFIRM else back,tr("UI_CONFIRM"))
 		if next==RESULT:
 			if not host._gacha_sold_out(mode):
@@ -743,7 +747,7 @@ func paint_popup() -> void:
 			face(c,Rect2(53,h-134,248,46),"",WHITE)
 			label(c,word("다시 %d회","Again ×%d")%data[0],Rect2(68,h-137,110,46),18)
 			price(c,179,h-129,data[1])
-		face(c,Rect2(18,h-80,155,55),action_name(),BLUE)
+		face(c,Rect2(18,h-80,155,55),action_name(),Color("d6e4ef") if result_action.disabled else BLUE)
 		face(c,Rect2(181,h-80,155,55),tr("UI_CONFIRM"),YELLOW)
 	label(c,title,Rect2(54,15,246,43),25)
 
@@ -840,6 +844,7 @@ func paint_short_retry(c: Control,h: int) -> void:
 	face(c,Rect2(181,h-80,155,55),kind+word(" 획득 방법"," guide"),YELLOW,18)
 
 
+var result_action: Button
 var selected_row := 0
 var result_lock := 0.0
 
@@ -849,11 +854,30 @@ func active_row() -> Dictionary:
 func pick_row(i: int) -> void:
 	if result_lock>0: return
 	selected_row = i
+	sync_result_action()
 	Sfx.play("click")
 	pop.queue_redraw()
 
 func inspect_prize() -> void:
 	if result_lock<=0: go_book(active_row().id)
+
+func sync_result_action() -> void:
+	var id: String = active_row().id
+	result_action.disabled = gear and (GameState.equipped_weapon()==id or GameState.weapon_level(id)<=0)
+	result_action.accessibility_name = action_name()
+	result_action.mouse_default_cursor_shape = Control.CURSOR_ARROW if result_action.disabled else Control.CURSOR_POINTING_HAND
+
+func gear_hint(id: String, is_new: bool) -> String:
+	if GameState.weapon_level(id)>=W.LV_MAX:
+		return word("최대 단계에 도달했어요!","Maximum stage reached!")
+	if GameState.weapon_cards_ready(id):
+		if GameState.can_upgrade_weapon(id):
+			return word("장비 탭에서 강화할 수 있어요!","Upgrade in the Gear tab!")
+		var missing := GameState.weapon_upgrade_gold(id)-GameState.gold
+		return word("강화에 골드 %s개가 더 필요해요","Need %s more gold to upgrade")%Kit.commas(missing)
+	if GameState.equipped_weapon()==id:
+		return word("새 장비를 장착했어요!","New gear equipped!") if is_new else word("현재 장착 중인 장비예요","Currently equipped")
+	return word("새 장비를 바로 장착해 보세요!","Equip your new gear!") if is_new else word("장비 카드를 1장 더 모았어요","Collected 1 more gear card")
 
 func action_name() -> String:
 	var id: String = active_row().id
@@ -874,6 +898,7 @@ func apply_prize() -> void:
 		host._refresh_currency()
 	Sfx.play("record")
 	host._sync_hud()
+	sync_result_action()
 	pop.queue_redraw()
 
 func paint_result(kind: String) -> String:
@@ -907,14 +932,21 @@ func paint_result(kind: String) -> String:
 	label(c,item_name(id)+("  ×%d"%amount if not single else ""),Rect2(102,y,150,38),22,WHITE)
 	var stage := GameState.weapon_level(id) if gear else GameState.cat_grade(id)
 	var txt := gauge(id,Rect2(119,315,132,14))
-	label(c,word("%d단계까지","Stage %d")%(stage+1) if txt!="MAX" else "MAX",Rect2(24,306,89,31),17,MUTED)
+	var goal := word("%d단계까지","Stage %d")%(stage+1) if txt!="MAX" else "MAX"
+	if gear and txt=="MAX":
+		goal = word("최대 단계","Max stage")
+	label(c,goal,Rect2(24,306,89,31),17,MUTED)
 	label(c,txt,Rect2(258,306,72,31),17,MUTED)
 	if single:
 		box(c,Rect2(29,353,296,51),ICE,16)
-		var info := word("대표 고양이로 설정해 보세요!","Set as your main cat!")
-		if gear: info = host._wpn.book.description(id,maxi(1,stage))
-		elif GameState.selected_cat==id: info = word("현재 대표 고양이예요!","Your current main cat!")
-		label(c,info,Rect2(34,355,286,47),18,MUTED)
+		if gear:
+			var summary: String = word("%d단계","Stage %d")%stage+" · "+host._wpn.book.metric(id,stage)
+			label(c,summary,Rect2(34,354,286,24),16,INK)
+			label(c,gear_hint(id,hit.new),Rect2(34,377,286,24),15,MUTED)
+		else:
+			var info := word("대표 고양이로 설정해 보세요!","Set as your main cat!")
+			if GameState.selected_cat==id: info = word("현재 대표 고양이예요!","Your current main cat!")
+			label(c,info,Rect2(34,355,286,47),18,MUTED)
 	else:
 		label(c,word("총 %d장    ·    신규 %d종    ·    중복 %d장","Total %d    ·    New %d    ·    Duplicates %d")%[hits.size(),fresh,hits.size()-fresh],Rect2(13,337,328,32),18)
 		var rows := hits if ordered else groups
