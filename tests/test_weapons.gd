@@ -27,7 +27,8 @@ func _ready() -> void:
 		print("ALL TESTS PASSED")
 	else:
 		print("FAILED: %d" % failures)
-	get_tree().quit(failures)
+	board.queue_free()
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), failures)
 
 
 ## 떨어지는 블록 순서가 뒤바뀌어도(장풍으로 먼저 나온 블록이 나중 블록 위로 간 경우) 아래 블록을 따라 내려온다 —

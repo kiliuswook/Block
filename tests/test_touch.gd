@@ -72,7 +72,7 @@ func _ready() -> void:
 		print("ALL TESTS PASSED")
 	else:
 		print("FAILED: %d" % _fails)
-	get_tree().quit()
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), _fails)
 
 
 # --- 한 손가락 제스처 ------------------------------------------------------------

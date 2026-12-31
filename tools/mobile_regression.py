@@ -7,7 +7,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-LIMITS = dict(mobile_layout=150, drag_scroll=60, mycat=60, weapons=90, coop=420, solo=900)
+LIMITS = dict(mobile_layout=150, drag_scroll=60, mycat=60, touch=90, weapons=90, coop=420, solo=900)
 
 
 def run(name, godot, output, full):
@@ -31,10 +31,8 @@ def run(name, godot, output, full):
             return False
     text = log.read_text(encoding="utf-8", errors="replace")
     ok = result.returncode == 0 and "ALL TESTS PASSED" in text and "SCRIPT ERROR:" not in text
-    before, _, after = text.partition("ALL TESTS PASSED")
-    ok = ok and "ERROR:" not in before
-    note = " (inspect shutdown diagnostics)" if "ERROR:" in after or "leaked at exit" in text else ""
-    print(f"{name} {'PASS' if ok else 'FAIL'} {time.monotonic()-start:.1f}s {log}{note}", flush=True)
+    ok = ok and "ERROR:" not in text and "leaked at exit" not in text
+    print(f"{name} {'PASS' if ok else 'FAIL'} {time.monotonic()-start:.1f}s {log}", flush=True)
     return ok
 
 

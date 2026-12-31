@@ -478,15 +478,14 @@ func _spawn_floor_popup(delta_floors: int) -> void:
 				pop.position = Vector2(maxf(right - pw, t_rect.end.x + 6.0),
 						t_rect.get_center().y - 16.0)
 	height_label.get_parent().add_child(pop)
-	var tw := create_tween()
+	# Replacing a floor label also cancels its pending completion.
+	var tw := pop.create_tween()
 	tw.set_parallel(true)
 	# 조금만 떠오른다 — 90px씩 올라가면 위쪽 NEXT 판·제목을 덮는다.
 	tw.tween_property(pop, "position:y", pop.position.y - 20.0, 0.7) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(pop, "modulate:a", 0.0, 0.7).set_delay(0.15)
-	tw.chain().tween_callback(func() -> void:
-		if is_instance_valid(pop):
-			pop.queue_free())
+	tw.chain().tween_callback(pop.queue_free)
 
 
 ## Full-screen banner every 10 floors: slams in, holds, fades.

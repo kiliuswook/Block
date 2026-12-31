@@ -88,7 +88,7 @@ func _ready() -> void:
 			print("  skill %.1f floors %s median %d" % [sk, floors, floors[runs / 2]])
 	await _flow()
 	print("ALL TESTS PASSED" if _fails == 0 else "TESTS FAILED: %d" % _fails)
-	get_tree().quit(1 if _fails else 0)
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), _fails)
 
 
 func _state() -> Array:
@@ -504,23 +504,33 @@ func _flow() -> void:
 	print("[solo] flow")
 	var tree := get_tree()
 	tree.current_scene = null
-	var title: Node = (load("res://mobile/ui/title_mobile.tscn") as PackedScene).instantiate()
+	# Keep shared lobby/game scripts loaded across scene changes until the test exits.
+	var title: Node = preload("res://mobile/ui/title_mobile.tscn").instantiate()
 	tree.root.add_child(title)
 	tree.current_scene = title
 	await _wait(0.5)
 	title._dismiss_splash()
 	title._battle.solo_btn.pressed.emit()
-	await _wait(0.5)
+	for frame in 300:
+		await tree.process_frame
+		if tree.current_scene != null and tree.current_scene != title:
+			break
 	var s: Node = tree.current_scene
 	_check(s != null and s.get("solo") == true, "[싱글 무한모드] → 매칭 없이 바로 싱글 판")
+	if s == null or s.get("solo") != true:
+		return
 	s.death_popup.restart_pressed.emit()
 	await _wait(0.5)
 	var s2: Node = tree.current_scene
 	_check(s2 != null and s2 != s and s2.get("solo") == true, "[다시 도전] → 새 싱글 판")
+	if s2 == null or s2.get("solo") != true:
+		return
 	s2.death_popup.title_pressed.emit()
 	await _wait(1.0)
 	var s3: Node = tree.current_scene
 	_check(s3 != null and s3.get("solo") == null, "[타이틀로] → 판에서 나간다")
+	if s3 != null:
+		s3.queue_free()
 
 
 func _shot(name: String) -> void:
