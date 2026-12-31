@@ -41,6 +41,7 @@ func _check_game(inst: Node, tag: String) -> void:
 	var vp: Vector2 = inst.get_viewport_rect().size
 	var safe := ScreenFit.safe(inst)
 	var tc: Node = inst.get_node("TouchControls")
+	_check(tag + " pause overlay fills viewport", inst.settings_panel.get_rect().is_equal_approx(Rect2(Vector2.ZERO, vp)))
 	var deck: Control = tc.get_node("Deck")
 	_check(tag + " deck bottom", is_equal_approx(deck.position.y + deck.size.y, vp.y)
 			and is_equal_approx(deck.size.x, vp.x))
@@ -214,6 +215,10 @@ func _test_title_menu() -> void:
 			var tag := "lobby %s safe%d" % [sz, int(safe.x)]
 			var t := await _title()
 			var vp: Vector2 = t.get_viewport_rect().size
+			var screen := Rect2(Vector2.ZERO, vp)
+			_check(tag + ": settings covers viewport", t._settings.get_rect().is_equal_approx(screen))
+			_check(tag + ": gear covers slot", t._wpn.get_rect().is_equal_approx(screen))
+			_check(tag + ": gear result covers panel", t._wpn._result.get_rect().is_equal_approx(screen))
 			var area := Rect2(Vector2(0.0, safe.x), vp - Vector2(0.0, safe.x + safe.y))
 			var top_r: Rect2 = t._topbar.get_global_rect()
 			var tab_r: Rect2 = t._tabs.get_global_rect()

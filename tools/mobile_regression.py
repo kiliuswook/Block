@@ -32,6 +32,7 @@ def run(name, godot, output, full):
     text = log.read_text(encoding="utf-8", errors="replace")
     ok = result.returncode == 0 and "ALL TESTS PASSED" in text and "SCRIPT ERROR:" not in text
     ok = ok and "ERROR:" not in text and "leaked at exit" not in text
+    ok = ok and "Nodes with non-equal opposite anchors" not in text
     print(f"{name} {'PASS' if ok else 'FAIL'} {time.monotonic()-start:.1f}s {log}", flush=True)
     return ok
 

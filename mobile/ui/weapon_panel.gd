@@ -95,13 +95,15 @@ func use_meadow(bottom: float) -> void:
 	book.setup(self, size, _safe, bottom)
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# 로비 페이지는 이미 레일을 뺀 폭이다. CanvasLayer 직속일 때만 보정한다.
+	if get_parent() is CanvasLayer:
+		offset_right = -ScreenFit.ui_left
 	var vp := ScreenFit.ui_size(self)
 	_safe = ScreenFit.safe(self)
 	var drop := HEAD_DROP + _safe.x
 	_vw = vp.x
 	_vh = vp.y
-	size = vp
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var lobby := content_top >= 0.0
@@ -151,7 +153,6 @@ func _ready() -> void:
 	# 결과 층 (누르면 닫힌다)
 	_result = Control.new()
 	_result.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_result.size = vp
 	_result.visible = false
 	_result.mouse_filter = Control.MOUSE_FILTER_STOP
 	_result.draw.connect(_draw_result)
@@ -333,7 +334,6 @@ func _pop_btn_y() -> float:
 func _own_overlay(sz: Vector2) -> Control:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.size = Vector2(_vw, _vh)
 	root.visible = false
 	add_child(root)
 	var dim := Button.new()

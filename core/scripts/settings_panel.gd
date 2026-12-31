@@ -132,10 +132,9 @@ func _ready() -> void:
 	vw = vp.x
 	vh = vp.y
 	_safe = ScreenFit.safe(self)
-	# 오프셋까지 맞춰 화면 전체를 덮는다 — 앵커만 걸면 CanvasLayer 아래에서 크기가 0으로
-	# 남아, 빈 곳을 누른 입력이 뒤의 타이틀 메뉴 버튼으로 샜다.
+	# CanvasLayer는 이미 왼쪽 레일만큼 이동한다. 오른쪽 끝만 뷰포트에 맞춘다.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	size = vp
+	offset_right = -ScreenFit.ui_left
 	_build_header()
 	for p: Control in [_build_main_page(), _build_pad_page(), _build_keys_page()]:
 		_pages.append(p)
