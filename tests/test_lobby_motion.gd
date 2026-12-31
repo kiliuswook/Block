@@ -25,6 +25,20 @@ func _ready() -> void:
 	title._lobby_goto(title.TAB_BATTLE,false)
 	await frames(50)
 	var play = title._battle
+	var key: Button = play.solo_btn
+	var bounds := key.get_rect()
+	key.button_down.emit()
+	await frames(4)
+	check(is_equal_approx(play.MeadowUI.press_depth(key),1.0),"Button must settle while held")
+	key.button_up.emit()
+	await frames(4)
+	check(play.MeadowUI.press_depth(key)<0,"Button B rebound")
+	key.button_down.emit()
+	await frames(2)
+	key.mouse_exited.emit()
+	key.button_up.emit()
+	await frames(8)
+	check(play.MeadowUI.press_depth(key)==0 and key.get_rect()==bounds,"Cancel restores the face without moving input")
 	var book = title._book
 	var draw = title._draw_book
 	check(play._take == 1 and play._age >= play.Pet.DURATION,"Play entry must finish once")

@@ -428,7 +428,7 @@ func paint_head() -> void:
 	for j in 3:
 		var r := Rect2(18+j*118,y+row_gap+94,118,39)
 		if j==filter:
-			r = cap(c,r,YELLOW,19,filters[j].button_pressed)
+			r = cap(c,r,YELLOW,19,UI.press_depth(filters[j]))
 		var s := "%s %d"%[names[j],nums[j]]
 		filters[j].accessibility_name = s
 		label(c,s,r.grow(-3),16,INK if j==filter else MUTED)

@@ -223,7 +223,7 @@ func _rule(c: Button,i: int,lines: Array) -> void:
 	_txt(c,lines[0],72,18,218,18)
 	_txt(c,lines[1],72,41,246,15,MUTED)
 	_txt(c,lines[2],72,61,246,15,MUTED)
-	var y := 20 if c.button_pressed else 17
+	var y := 17+2.7*M.press_depth(c)
 	c.draw_circle(Vector2(305,20),10,BLUE)
 	c.draw_circle(Vector2(305,y),10,CYAN)
 	c.draw_circle(Vector2(305,y),10,INK,false,1.5,true)
@@ -322,7 +322,7 @@ func _rewards() -> void:
 		_key(Rect2(226,580,110,40),_ko("우편함 ›","Inbox ›"),_mail,CYAN,16,13)
 
 func _tab_label(c: Button,label: String) -> void:
-	_txt(c,label,0,22 if c.button_pressed else 20,102,18,INK,true)
+	_txt(c,label,0,20+2*M.press_depth(c),102,18,INK,true)
 
 func _mail() -> void:
 	if _has_mail():

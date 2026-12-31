@@ -118,9 +118,10 @@ func _list() -> void:
 	for i in 3:
 		var chip := _hit(Rect2(18+i*76,154,70,44),_change.bind(i))
 		chip.draw.connect(func():
-			_box(chip,Rect2(0,5,70,37),Color("ffa916") if tab==i else Color("bdd7ef"),16,2)
-			_box(chip,Rect2(2,7,66,31 if chip.button_pressed else 28),SUN if tab==i else ICE,14)
-			_txt(chip,"%s %d"%[labels[i],counts[i]],5,22,60,15,INK if tab==i else MUTED,true))
+			var dy := 2.7*M.press_depth(chip)
+			_box(chip,Rect2(0,5+dy,70,37-dy),Color("ffa916") if tab==i else Color("bdd7ef"),16,2)
+			_box(chip,Rect2(2,7+dy,66,28),SUN if tab==i else ICE,14)
+			_txt(chip,"%s %d"%[labels[i],counts[i]],5,22+dy,60,15,INK if tab==i else MUTED,true))
 	var list := _area(202,394,maxi(0,rows.size()*80-6))
 	_scroll.get_v_scroll_bar().value_changed.connect(func(v): offset_y = int(v))
 	_scroll.set_deferred("scroll_vertical",offset_y)

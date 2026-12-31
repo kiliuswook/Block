@@ -226,7 +226,7 @@ func _draw() -> void:
 	for i in 3:
 		var r := Rect2(18+118*i,shelf+46,118,38)
 		if i==filter:
-			r = cap(self,r,YELLOW,19,filters[i].button_pressed)
+			r = cap(self,r,YELLOW,19,UI.press_depth(filters[i]))
 		var txt := "%s %d"%[[word("전체","All"),word("보유","Owned"),word("미보유","Locked")][i],[W.IDS.size(),owned,W.IDS.size()-owned][i]]
 		filters[i].accessibility_name = txt
 		label(self,txt,r.grow(-2),18)
@@ -487,7 +487,7 @@ func draw_popup() -> void:
 		if practice.board:
 			label(c,trial_tip(),Rect2(14,629,362,42),16,WHITE)
 		for j in 4:
-			var r := cap(c,pad(j),[WHITE,WHITE,BLUE,YELLOW][j],17,down.values().has(j))
+			var r := cap(c,pad(j),[WHITE,WHITE,BLUE,YELLOW][j],17,1.0 if down.values().has(j) else 0.0)
 			if j<3: label(c,["◀","▶","▲"][j],r,27)
 			else: icon(c,id,n,r.grow(-6))
 		face(c,Rect2(16,767,173,56),word("단계 비교","Compare"),WHITE)
@@ -537,10 +537,10 @@ func draw_popup() -> void:
 	elif GameState.weapon_cards_ready(id) and cost>GameState.gold:
 		face(c,r,gold_guide(),YELLOW)
 	else:
-		face(c,r,"",Color("cedbea") if action.disabled else YELLOW)
-		label(c,step(lv+1)+word("로 성장"," · Upgrade"),Rect2(30,655,172,41),19)
-		Kit.draw_tex(c,"coin.png",Rect2(210,664,23,23))
-		label(c,Kit.commas(cost),Rect2(238,655,82,41),19,INK,false)
+		var dy := face(c,r,"",Color("cedbea") if action.disabled else YELLOW)
+		label(c,step(lv+1)+word("로 성장"," · Upgrade"),Rect2(30,655+dy,172,41),19)
+		Kit.draw_tex(c,"coin.png",Rect2(210,664+dy,23,23))
+		label(c,Kit.commas(cost),Rect2(238,655+dy,82,41),19,INK,false)
 
 
 
@@ -988,7 +988,7 @@ func paint_gallery(lv: int) -> void:
 		label(self,word("수집  %d / %d","%d / %d")%[owned,W.IDS.size()],Rect2(275,92,98,29),16)
 		for j in 2:
 			var arrow := arrow_rect(j)
-			browse_arrow(self,arrow,j==1,arrows[j].button_pressed)
+			browse_arrow(self,arrow,j==1,UI.press_depth(arrows[j]))
 		draw_circle(mid,rad,Color("ffffff48"),true,-1,true)
 		draw_circle(mid,rad*0.88,Color("ffffffc8"),true,-1,true)
 		for pos: Vector2 in [mid+Vector2(-rad-14,-24),mid+Vector2(rad+13,28)]:
@@ -1007,7 +1007,7 @@ func paint_gallery(lv: int) -> void:
 	box(self,Rect2(15,y+gap+91,360,45),Color("cde7ff"),22)
 	for i in 3:
 		var r := Rect2(18+118*i,y+gap+94,118,39)
-		if i==filter: r=cap(self,r,YELLOW,19,filters[i].button_pressed)
+		if i==filter: r=cap(self,r,YELLOW,19,UI.press_depth(filters[i]))
 		var txt := "%s %d"%[[word("전체","All"),word("보유","Owned"),word("미보유","Locked")][i],[W.IDS.size(),owned,W.IDS.size()-owned][i]]
 		label(self,txt,r.grow(-2),16,INK if i==filter else MUTED)
 	if filter==1 and owned==0:

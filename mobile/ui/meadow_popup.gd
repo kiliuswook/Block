@@ -85,6 +85,7 @@ func _plate(r: Rect2,fn: Callable) -> Control:
 
 func _hit(r: Rect2,fn: Callable) -> Button:
 	var b := Button.new()
+	M.bind_press(b,b)
 	b.focus_mode = FOCUS_NONE
 	b.position = r.position
 	b.size = r.size
@@ -100,11 +101,12 @@ func _button(r: Rect2,s: String,fn: Callable,col := SUN) -> Button:
 	b.draw.connect(func():
 		var fill := Color("dce8f7") if b.disabled else col
 		var shadow := Color("afc5de") if b.disabled else (Color("00accd") if col == CYAN else Color("ffa400"))
-		var area := Rect2(Vector2.ZERO,r.size)
+		var dy := M.press_depth(b)*4
+		var area := Rect2(Vector2(0,dy),r.size-Vector2(0,dy))
 		_box(b,area,shadow,16,3)
-		_box(b,Rect2(3,3,r.size.x-6,r.size.y-(7 if b.button_pressed else 11)),fill,13)
-		b.draw_arc(Vector2(19,19),10,PI,PI*1.5,14,Color.WHITE,3,true)
-		_txt(b,s,9,r.size.y/2-2,r.size.x-18,21,MUTED if b.disabled else INK,true))
+		_box(b,Rect2(3,3+dy,r.size.x-6,r.size.y-11),fill,13)
+		b.draw_arc(Vector2(19,19+dy),10,PI,PI*1.5,14,Color.WHITE,3,true)
+		_txt(b,s,9,r.size.y/2-2+dy,r.size.x-18,21,MUTED if b.disabled else INK,true))
 	return b
 
 func _meter(c: Control,r: Rect2,p: float,border := 1) -> void:

@@ -527,24 +527,24 @@ func paint_shelf() -> void:
 	label(c,sub if n else tr("SHOP_GACHA_SOLD_OUT"),Rect2(16,27,249,25),16,MUTED,false)
 	face(c,Rect2(213,4,161,45),word("목록 및 확률 보기 >","List & odds >"),WHITE,17)
 	if free_btn.visible:
-		face(c,Rect2(16,68,358,50),"",Color("cedbea") if free_btn.disabled else WHITE)
+		var free_y := face(c,Rect2(16,68,358,50),"",Color("cedbea") if free_btn.disabled else WHITE)
 		var txt := tr("BM_FREE_GACHA").format({"n":Bm.free_gacha_n(place())})
 		if Bm.free_gacha_left(place())<=0:
 			txt = tr("BM_FREE_DONE")
 		elif not Bm.vip_on():
 			txt = word("광고 보고  ","Watch ad · ")+txt
 			if not free_btn.disabled and ko:
-				box(c,Rect2(98,80,27,20),INK,7)
-				c.draw_colored_polygon(PackedVector2Array([Vector2(109,84),Vector2(118,90),Vector2(109,96)]),WHITE)
-		label(c,txt,Rect2(128 if ko and not free_btn.disabled and not Bm.vip_on() else 72,70,242 if not ko or free_btn.disabled or Bm.vip_on() else 174,40),19,MUTED if free_btn.disabled else INK)
+				box(c,Rect2(98,80+free_y,27,20),INK,7)
+				c.draw_colored_polygon(PackedVector2Array([Vector2(109,84+free_y),Vector2(118,90+free_y),Vector2(109,96+free_y)]),WHITE)
+		label(c,txt,Rect2(128 if ko and not free_btn.disabled and not Bm.vip_on() else 72,70+free_y,242 if not ko or free_btn.disabled or Bm.vip_on() else 174,40),19,MUTED if free_btn.disabled else INK)
 	for i in 2:
 		var count: int = 1 if i==0 else host._gacha_bulk_n(mode)
 		var cost: int = host._gacha_price(count,mode)
 		var x := 16+184*i
-		face(c,Rect2(x,141,174,87),"",BLUE if i==0 else YELLOW)
-		label(c,word("%d회 뽑기","Draw ×%d")%count if n else word("완료","Complete"),Rect2(x,146,174,39),24)
+		var cost_y := face(c,Rect2(x,141,174,87),"",BLUE if i==0 else YELLOW)
+		label(c,word("%d회 뽑기","Draw ×%d")%count if n else word("완료","Complete"),Rect2(x,146+cost_y,174,39),24)
 		if n:
-			price(c,x+35,186,cost)
+			price(c,x+35,186+cost_y,cost)
 		var full: int = count*host._gacha_price(1,mode)
 		if n and cost<full:
 			badge(c,Rect2(x+88,124,73,26),word("%d%% 할인","-%d%%")%roundi(100.0*(full-cost)/full))
@@ -788,9 +788,9 @@ func paint_popup() -> void:
 		title = paint_result(kind)
 		if not host._gacha_sold_out(mode):
 			var data := retry_data()
-			face(c,Rect2(53,h-134,248,46),"",WHITE)
-			label(c,word("다시 %d회","Again ×%d")%data[0],Rect2(68,h-137,110,46),18)
-			price(c,179,h-129,data[1])
+			var retry_y := face(c,Rect2(53,h-134,248,46),"",WHITE)
+			label(c,word("다시 %d회","Again ×%d")%data[0],Rect2(68,h-137+retry_y,110,46),18)
+			price(c,179,h-129+retry_y,data[1])
 		face(c,Rect2(18,h-80,155,55),action_name(),Color("d6e4ef") if result_action.disabled else BLUE)
 		face(c,Rect2(181,h-80,155,55),tr("UI_CONFIRM"),YELLOW)
 	label(c,title,Rect2(54,15,246,43),25)

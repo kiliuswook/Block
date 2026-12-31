@@ -25,6 +25,7 @@ func button(parent: Control,r: Rect2,action: Callable,title: String) -> Button:
 	for key in ["normal","pressed","hover","disabled","focus","hover_pressed"]:
 		b.add_theme_stylebox_override(key,StyleBoxEmpty.new())
 	b.pressed.connect(action)
+	UI.bind_press(b,parent)
 	parent.add_child(b)
 	b.button_down.connect(parent.queue_redraw)
 	b.button_up.connect(parent.queue_redraw)
@@ -58,18 +59,19 @@ func box(c: Control,r: Rect2,color: Color,radius: int,line := 0,shade := Color.T
 	c.draw_style_box(sb,r)
 
 # Some cards have a larger touch rect than the action painted on them.
-func held(c: Control,r: Rect2) -> bool:
+func held(c: Control,r: Rect2) -> float:
 	var pt := r.get_center()
 	if c==self:
 		pt.y += inset
 	if c is Button:
-		return c.button_pressed
+		return UI.press_depth(c)
 	for child in c.get_children():
-		if child is Button and child.visible and child.button_pressed and child.get_rect().has_point(pt):
-			return true
-	return false
+		if child is Button and child.visible and child.get_rect().has_point(pt):
+			var depth := UI.press_depth(child)
+			if depth!=0: return depth
+	return 0.0
 
-func cap(c: Control,r: Rect2,color: Color,rad: int,down: bool) -> Rect2:
+func cap(c: Control,r: Rect2,color: Color,rad: int,depth: float) -> Rect2:
 	var weight := UI.action_line(r.size.y)
 	var line := weight * UI.stroke_scale(c)
 	var idle := color in [Color("cedbea"),Color("bad1e6"),Color("d6e4ef")]
@@ -77,20 +79,20 @@ func cap(c: Control,r: Rect2,color: Color,rad: int,down: bool) -> Rect2:
 	if color==YELLOW: rim = Color("ffa916")
 	if color==BLUE: rim = Color("08b6dc")
 	if color==Color("68efac"): rim = Color("27c889")
-	if down and not idle:
-		r = r.grow_individual(0,-3,0,0)
+	var dy := 0.0 if idle else (5.0 if weight==3 else 2.7)*depth
+	r = r.grow_individual(0,-dy,0,0)
 	box(c,r,Color("aabed5") if idle else INK,rad)
 	var inner := r.grow(-line)
-	if not down and not idle:
+	if not idle:
 		box(c,inner,rim,roundi(rad-line))
-		inner.size.y -= 6 if weight==3 else 5
-	box(c,inner,color.darkened(0.06) if down and not idle else color,roundi(rad-line))
-	if not down and not idle:
+		inner.size.y -= (6 if weight==3 else 5)-dy
+	box(c,inner,color,roundi(rad-line))
+	if not idle:
 		c.draw_arc(r.position+Vector2(15,15),9,PI,PI*1.5,12,Color("ffffffbb"),2,true)
 	return inner
 
-func browse_arrow(c: Control,r: Rect2,right: bool,down: bool) -> void:
-	var inner := cap(c,r,WHITE,roundi(r.size.x/2),down)
+func browse_arrow(c: Control,r: Rect2,right: bool,depth: float) -> void:
+	var inner := cap(c,r,WHITE,roundi(r.size.x/2),depth)
 	var k := UI.stroke_scale(c)
 	var x := (1.0 if right else -1.0)*k
 	var mid := inner.get_center()
@@ -99,15 +101,16 @@ func browse_arrow(c: Control,r: Rect2,right: bool,down: bool) -> void:
 	for p in points:
 		c.draw_circle(p,1.4*k,INK,true,-1,true)
 
-func face(c: Control,r: Rect2,s: String,color: Color,fs := 20) -> void:
+func face(c: Control,r: Rect2,s: String,color: Color,fs := 20) -> float:
 	var inner := cap(c,r,color,16,held(c,r))
 	if not s.is_empty():
 		label(c,s,inner.grow_individual(-6,0,-6,0),fs,MUTED if color in [Color("cedbea"),Color("bad1e6"),Color("d6e4ef")] else INK)
+	return inner.position.y-r.position.y-UI.action_line(r.size.y)*UI.stroke_scale(c)
 
 func close_key(c: Control,fn: Callable) -> void:
 	var b := button(c,Rect2(c.size.x-59,10,48,49),fn,word("닫기","Close"))
 	b.draw.connect(func():
-		var inner := cap(b,Rect2(5,5,38,39),WHITE,19,b.button_pressed)
+		var inner := cap(b,Rect2(5,5,38,39),WHITE,19,UI.press_depth(b))
 		for i in [-1,1]:
 			var v := Vector2(5,5*i)
 			b.draw_line(inner.get_center()-v,inner.get_center()+v,INK,2.0*UI.stroke_scale(b),true))

@@ -51,6 +51,7 @@ func _action(id: String, key: String, action: Callable) -> Button:
 	b.pressed.connect(func():
 		Sfx.play("click")
 		action.call())
+	MeadowUI.bind_press(b,b)
 	b.draw.connect(_face.bind(b, key))
 	add_child(b)
 	return b
@@ -101,11 +102,11 @@ func _box(ci: CanvasItem, r: Rect2, color: Color, rad: float, line := 0.0) -> vo
 
 func _face(b: Button, key: String) -> void:
 	var large := b == start_btn or b == solo_btn
-	var down := b.button_pressed
+	var depth := MeadowUI.press_depth(b)
 	var r := Rect2(Vector2.ZERO, b.size)
 	var text := tr(key).replace("🐾","").strip_edges()
 	if large:
-		var dy := (9 if down else 0) * unit
+		var dy := 5.0 * depth * unit * 852.0 / 390.0
 		r.position.y += dy
 		r.size.y -= dy
 		_box(b, r, Color("00b1e5") if b == solo_btn else Color("ffa900"), 58, 8)
@@ -134,13 +135,12 @@ func _face(b: Button, key: String) -> void:
 	else:
 		r = r.grow(-7*unit)
 	var rad := 34 if key=="?" else 38
-	if down:
-		r = r.grow_individual(0,-6*unit,0,0)
+	var dy := 2.7 * depth * unit * 852.0 / 390.0
+	r = r.grow_individual(0,-dy,0,0)
 	_box(b,r,Color("b3cfed"),rad,5)
 	r = r.grow(-5*unit)
-	if not down:
-		r.size.y -= 10*unit
-	_box(b,r,Color("e2f4ff") if down else Color.WHITE,rad-5)
+	r.size.y -= 10*unit-dy
+	_box(b,r,Color.WHITE,rad-5)
 	if key == "?":
 		_label(b, text, r, 47)
 		return

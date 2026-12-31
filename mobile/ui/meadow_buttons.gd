@@ -11,9 +11,8 @@ const DANGER := Color("ab3829")
 func _key(r: Rect2,label: String,fn: Callable,col := WHITE,px := 17,rad := 13,art := Callable()) -> Button:
 	var b := _hit(r,fn)
 	b.draw.connect(func():
-		var down := b.button_pressed and not b.disabled
-		var depth := 0 if down or b.disabled else (6 if r.size.y>=FOOT else 5)
-		var y := 3 if down else 0
+		var y := M.press_depth(b)*(5.0 if r.size.y>=FOOT else 2.7)
+		var depth := 0.0 if b.disabled else (6 if r.size.y>=FOOT else 5)-y
 		var rim := Color("b3cfed")
 		if col==SUN: rim = Color("ffa916")
 		if col==CYAN: rim = Color("08b6dc")
@@ -27,10 +26,10 @@ func _key(r: Rect2,label: String,fn: Callable,col := WHITE,px := 17,rad := 13,ar
 		var inner := Rect2(line,y+line,w-2*line,h-2*line)
 		_box(b,inner,rim,roundi(rad-line))
 		inner.size.y -= depth
-		_box(b,inner,Color("dfe9f3") if b.disabled else (col.darkened(0.06) if down else col),roundi(rad-line))
-		if not b.disabled and not down:
+		_box(b,inner,Color("dfe9f3") if b.disabled else col,roundi(rad-line))
+		if not b.disabled:
 			var sr := minf(rad-5,10)
-			b.draw_arc(Vector2(6+sr,6+sr),sr,PI,1.5*PI,12,Color("ffffffbb"),2,true)
+			b.draw_arc(Vector2(6+sr,6+sr+y),sr,PI,1.5*PI,12,Color("ffffffbb"),2,true)
 		var cy := inner.get_center().y
 		if label!="":
 			_txt(b,label,4,cy,w-8,px,Color("697f9b") if b.disabled else edge,true)
@@ -53,8 +52,8 @@ func _sheet(title: String,h: int) -> void:
 	x.toggle_mode = true
 	# Expand the touch target without enlarging the painted disc.
 	var hit := _hit(Rect2(295,10,48,49),close)
-	hit.button_down.connect(func(): x.set_pressed_no_signal(true);x.queue_redraw())
-	hit.button_up.connect(func(): x.set_pressed_no_signal(false);x.queue_redraw())
+	hit.button_down.connect(func(): x.button_down.emit())
+	hit.button_up.connect(func(): x.button_up.emit())
 
 func _footer(label: String,fn: Callable,col := SUN) -> Button:
 	return _key(Rect2(18,panel.size.y-80,FULL,FOOT),label,fn,col,21,16)

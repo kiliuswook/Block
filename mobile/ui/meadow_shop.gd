@@ -112,8 +112,9 @@ func sync_attendance() -> void:
 
 func draw_attendance() -> void:
 	var c := attend_button
-	var dy := 3 if c.button_pressed else 0
-	box(c,Rect2(0,dy,56,64-dy),WHITE,16,2,Color.TRANSPARENT if dy else Color("bcdcff"))
+	var dy := 4.0*UI.press_depth(c)
+	box(c,Rect2(0,dy,56,64-dy),Color("bcdcff"),16,2)
+	box(c,Rect2(2,dy+2,52,55),WHITE,14)
 	icon(c,"art_attend",Rect2(11,4+dy,34,34))
 	label(c,word("출석","Daily"),Rect2(0,35+dy,56,23),16)
 	if daily_dot:
@@ -465,13 +466,13 @@ func home() -> void:
 		txt(c,word("매일 출석 시 최대 %d캔","Up to %d cans")%Bm.vip_total_cans() if vip else bonus(key,0),33,(line+action_y-30)*0.5+16,324,30,18)
 		face(c,Rect2(34,action_y,322,54),("" if vip and Bm.vip_active() else Bm.price_text(key))+word("  구성 보기 ›","  Details ›"),YELLOW)
 	var offset := 0 if starter_visible else 91
-	face(c,Rect2(16,shortcuts_y,175 if starter_visible else 358,54),"",WHITE)
-	picture(c,CROWN_MINI,Vector2(59+offset,shortcuts_y+25),35)
-	txt(c,word("VIP 30일권","VIP 30 days"),78+offset,shortcuts_y+2,106,44,17)
+	var vip_y := face(c,Rect2(16,shortcuts_y,175 if starter_visible else 358,54),"",WHITE)
+	picture(c,CROWN_MINI,Vector2(59+offset,shortcuts_y+25+vip_y),35)
+	txt(c,word("VIP 30일권","VIP 30 days"),78+offset,shortcuts_y+2+vip_y,106,44,17)
 	if starter_visible:
-		face(c,Rect2(199,shortcuts_y,175,54),"",WHITE)
-		icon(c,"sky_prize",Rect2(230,shortcuts_y+6,40,40))
-		txt(c,tr("BM_STARTER"),274,shortcuts_y+2,90,44,17)
+		var pack_y := face(c,Rect2(199,shortcuts_y,175,54),"",WHITE)
+		icon(c,"sky_prize",Rect2(230,shortcuts_y+6+pack_y,40,40))
+		txt(c,tr("BM_STARTER"),274,shortcuts_y+2+pack_y,90,44,17)
 
 func pack_card(i: int) -> void:
 	var y := 224+238*i
@@ -539,9 +540,9 @@ func gold() -> void:
 		txt(c,Kit.commas(Bm.EXCHANGES[j][1])+word("골드"," gold"),x+12,311,150,38,21,INK,true)
 		icon(c,"shop_gold_%d"%(j+1),Rect2(x+39,354,96,86))
 		txt(c,word("캔 %d개 부족","Need %d more")%(-left) if left<0 else word("교환 후 캔 %d개","%d cans left")%left,x+6,443,162,27,16,RED if left<0 else Color("08714c"))
-		face(c,Rect2(x+11,475,152,54),"",YELLOW)
-		icon(c,"can",Rect2(x+51,487,25,24))
-		txt(c,str(n)+word("개",""),x+76,481,49,36,19)
+		var cost_y := face(c,Rect2(x+11,475,152,54),"",YELLOW)
+		icon(c,"can",Rect2(x+51,487+cost_y,25,24))
+		txt(c,str(n)+word("개",""),x+76,481+cost_y,49,36,19)
 	txt(c,word("교환 후에는 취소할 수 없어요.","Exchanges are final."),20,553,350,32,15,MUTED)
 	face(c,Rect2(16,593,358,54),word("캔 충전하러 가기    ›","Get cans   ›"),BLUE,19)
 	txt(c,word("구매 및 환불 안내  ›","Purchase and refund policy ›"),50,655,290,46,16,MUTED)

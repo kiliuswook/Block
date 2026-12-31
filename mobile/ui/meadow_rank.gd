@@ -190,7 +190,7 @@ func _board() -> void:
 			var btn := _hit(r,_select.bind(i))
 			btn.disabled = off
 			btn.accessibility_name = label
-			btn.draw.connect(func(): _txt(btn,label,3,21 if btn.button_pressed else 19,149,18,MUTED if off else INK,true))
+			btn.draw.connect(func(): _txt(btn,label,3,19+2*M.press_depth(btn),149,18,MUTED if off else INK,true))
 	_plate(Rect2(18,281,318,32),_columns)
 	_list()
 	if multi:
