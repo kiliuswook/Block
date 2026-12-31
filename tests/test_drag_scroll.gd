@@ -15,9 +15,11 @@ func _ready() -> void:
 	inst._dismiss_splash()
 	inst._lobby_goto(inst.TAB_SHOP, false)
 	await _frames(20)
-	var sc: ScrollContainer = inst._shop._scroll
+	inst._store.change(1)
+	await _frames(4)
+	var sc: ScrollContainer = inst._store.catalog_scroll
 	var bar := sc.get_v_scroll_bar()
-	_check("shop list scrolls", bar.max_value - bar.page > 200.0)
+	_check("shop list scrolls", bar.max_value - bar.page > 0.0)
 	var r := sc.get_global_rect()
 	var p := r.get_center() + Vector2(0.0, r.size.y * 0.2)
 	sc.scroll_vertical = 0
@@ -28,20 +30,26 @@ func _ready() -> void:
 	for k in 12:
 		_move(p + Vector2(0.0, -10.0 * (k + 1)))
 		await _frames(1)
+	var expected := 120.0 / sc.get_global_transform().get_scale().y
 	var dragged := sc.scroll_vertical
-	_check("drag follows finger (%d)" % dragged, dragged >= 80)
-	await _wait(0.2)  # 멈춘 채 놓으면 관성 없음
+	_check("drag follows finger (%d)" % dragged, absf(dragged - expected) <= 5.0 and dragged > 0)
+	# DragScroll measures the hold with a real monotonic clock, even under --fixed-fps.
+	var held_until := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < held_until:
+		await _frames(1)
 	_press(p + Vector2(0.0, -120.0), false)
 	await _wait(0.3)
 	_check("slow release keeps place (%d → %d)" % [dragged, sc.scroll_vertical], absi(sc.scroll_vertical - dragged) <= 4)
 	# 빠르게 튕기기: 놓은 뒤에도 더 가다가 멈춘다
+	sc.scroll_vertical = 0
+	await _frames(2)
 	var start := sc.scroll_vertical
 	_press(p, true)
 	for k in 6:
-		_move(p + Vector2(0.0, -40.0 * (k + 1)))
+		_move(p + Vector2(0.0, -10.0 * (k + 1)))
 		await _frames(1)
 	var at_release := sc.scroll_vertical
-	_press(p + Vector2(0.0, -240.0), false)
+	_press(p + Vector2(0.0, -60.0), false)
 	await _wait(0.25)
 	var after := sc.scroll_vertical
 	_check("fling keeps going (%d → %d → %d)" % [start, at_release, after], after > at_release + 20)
@@ -55,7 +63,7 @@ func _ready() -> void:
 	var btn: BaseButton = null
 	for c in sc.find_children("*", "BaseButton", true, false):
 		var b := c as BaseButton
-		if b.is_visible_in_tree() and r.encloses(b.get_global_rect()) and b.get_global_rect().size.y >= 60.0:
+		if b.is_visible_in_tree() and r.encloses(b.get_global_rect()) and b.get_global_rect().size.y >= 40.0:
 			btn = b
 			break
 	_check("found a button in the list", btn != null)
@@ -71,7 +79,7 @@ func _ready() -> void:
 		await _frames(4)
 		_check("drag over button does not press it (%d)" % hits[0], hits[0] == 0)
 	print("ALL TESTS PASSED" if _fails == 0 else "%d FAIL" % _fails)
-	get_tree().quit()
+	get_tree().quit(1 if _fails else 0)
 
 
 func _press(pos: Vector2, down: bool) -> void:

@@ -40,7 +40,7 @@ func setup(owner_title,view: Vector2,safe: Vector2,bottom: float) -> void:
 	# Preserve button, text and currency proportions. Fit only the machine.
 	shelf.size = Vector2(390,240)
 	shelf.position.y = inset+h-shelf.size.y
-	zoom = clampf((shelf.position.y-inset-145)/374,0.01,1.08)
+	zoom = clampf((shelf.position.y-inset-145)/374,0.01,1.0)
 	machine.size = Vector2(390,374)*zoom
 	machine.position = Vector2(195-machine.size.x/2,inset+145+(shelf.position.y-inset-145-machine.size.y)/2)
 	setup_balls()

@@ -328,7 +328,7 @@ func _layout() -> void:
 		_card.size = Vector2(w, CARD.y)
 		_card.position.x = MARGIN.x if _placed == Vector2.INF else _placed.x
 		if meadow_profile:
-			_card.position = Vector2(19.0,top-19.0)
+			_card.position = Vector2(19.0,top-27.0)
 			_card.size = Vector2(143.0,163.0)
 		_card_hit.size = _card.size
 	_gear.visible = not _compact
@@ -672,6 +672,18 @@ func place(pos: Vector2) -> void:
 
 
 ## 이 카드가 차지하는 자리 — 다른 UI가 겹치지 않게 피할 때 쓴다.
+# 로비 모달에서는 프로필을 실제 딤 밑으로 내린다. 지갑과 보상 비행은 독립 레이어 유지.
+func place_profile_under_modal(bar: Control, active: bool) -> void:
+	if not is_instance_valid(_card):
+		return
+	var target: Node = bar if active else self
+	if _card.get_parent() == target:
+		return
+	_card.reparent(target, false)
+	_block_input(_card, active or locked)
+	_card.modulate = Color.WHITE
+
+
 func rect() -> Rect2:
 	return Rect2() if not is_instance_valid(_card) \
 			else Rect2(_card.position, _card.size)

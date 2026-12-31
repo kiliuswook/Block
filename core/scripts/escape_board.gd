@@ -5732,6 +5732,9 @@ func _weapon_spring(o: Vector2, lv: int) -> void:
 	# 중력을 먼저 적용한 뒤 이동하므로 n틱의 상승 거리는
 	# n*dt*speed - g*dt²*n*(n+1)/2. 발판 경계에서 한 픽셀의 여유를 둔다.
 	var dt := get_physics_process_delta_time()
+	# 첫 물리 틱 전에는 델타가 0일 수 있다. 무한 속도로 이동 루프에 진입하지 않게 한다.
+	if dt <= 0.0:
+		dt = 1.0 / Engine.physics_ticks_per_second
 	var rise := h + 1.0
 	var ticks := maxi(1, roundi(sqrt(2.0 * rise / Player.GRAVITY) / dt))
 	var speed := rise / (ticks * dt) + Player.GRAVITY * dt * (ticks + 1) * 0.5

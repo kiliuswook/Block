@@ -134,7 +134,7 @@ func _test_drag() -> void:
 	var cans: int = GameState.cans
 	inst._user_hud.plus_pressed.emit("cans")
 	await get_tree().create_timer(0.4).timeout
-	var shop: ScrollContainer = inst._shop._scroll
+	var shop: ScrollContainer = inst._store.catalog_scroll
 	var sr := shop.get_global_rect()
 	await _mouse_drag(sr.position + Vector2(sr.size.x * 0.2, sr.size.y * 0.66), Vector2(0.0, -200.0))
 	await get_tree().create_timer(0.6).timeout
@@ -272,8 +272,10 @@ func _test_title_menu() -> void:
 			t._lobby_goto(t.TAB_SHOP, false)
 			await _frames(3)
 			_check(tag + ": shop card between the bars",
-					body.grow(1.0).encloses(t._shop._card.get_global_rect()))
-			_check_cards(t._shop, tag + ": shop")
+					body.grow(1.0).encloses(t._store.catalog_scroll.get_global_rect()))
+			t._store.change(2)  # 골드 교환은 결제 지원 여부와 무관하게 두 상품을 표시한다.
+			await _frames(3)
+			_check_cards(t._store.body, tag + ": shop")
 			t._lobby_goto(t.TAB_CHARS, false)
 			await _frames(3)
 			var ch: Rect2 = t._char_body.get_global_rect()
@@ -286,22 +288,18 @@ func _test_title_menu() -> void:
 					and bt.size.x <= vp.x)
 			t._open_gacha()
 			await get_tree().create_timer(0.35).timeout
-			_check(tag + ": gacha tab", t._pager.page == t.TAB_GACHA and t._gacha.is_visible_in_tree()
-					and not t._chars.is_visible_in_tree() and t._gacha_tabs.size() == 2)
-			for k in 2:  # 캐릭터 · 장비 — 한 번에 한 장 (선택 뽑기는 2026-12-13 뺐다)
-				t._set_gacha_tab(k)
-				var shown := 0
-				for c: Dictionary in t._gacha_cols:
-					var col: Control = c.col
-					if col.is_visible_in_tree():
-						shown += 1
-						var gr := col.get_global_rect()
-						for b: Button in t._gacha_tabs:
-							gr = gr.merge(b.get_global_rect())
-						_check("%s: gacha %d between the bars (%s)" % [tag, k, gr], body.grow(1.0).encloses(gr)
-								and int(c.mode) == t._gacha_modes()[k])
-				_check("%s: gacha %d shows one card" % [tag, k], shown == 1)
-			t._set_gacha_tab(0)
+			var draw: Control = t._draw_book
+			var selectors := draw.find_children("*", "Button", false, false)
+			_check(tag + ": gacha tab", t._pager.page == t.TAB_GACHA and draw.is_visible_in_tree()
+					and not t._chars.is_visible_in_tree() and selectors.size() == 2)
+			for k in 2:
+				await _tap(selectors[k].get_global_rect().get_center())
+				var gr: Rect2 = draw.shelf.get_global_rect().merge(draw.machine.get_global_rect())
+				_check("%s: gacha %d between bars %s" % [tag,k,gr], body.grow(1.0).encloses(gr))
+				_check("%s: gacha %d shows one machine" % [tag,k], draw.gear == (k == 1)
+						and draw.mode == t._gacha_modes()[k] and draw.machine.is_visible_in_tree()
+						and draw.shelf.is_visible_in_tree() and not t._gacha.is_visible_in_tree())
+			draw.select(0)
 			# 탭을 누르면 그 페이지로.
 			for i in t.TAB_KINDS.size():
 				var at: Vector2 = t._tabs.tab_rect(i).get_center() + tab_r.position
@@ -316,7 +314,7 @@ func _test_title_menu() -> void:
 			# 가로로 끌면 이웃으로 (캐릭터 → 멀티 → 캐릭터).
 			t._lobby_goto(t.TAB_CHARS, false)
 			await _frames(3)
-			var mid := body.get_center()
+			var mid := body.position + body.size * Vector2(0.08, 0.62)
 			await _mouse_drag(mid, Vector2(vp.x * 0.45, 0.0))
 			await get_tree().create_timer(0.35).timeout
 			_check(tag + ": swipe right goes to multi", t._pager.page == t.TAB_BATTLE)
@@ -328,7 +326,9 @@ func _test_title_menu() -> void:
 			# 세로로 끌면 목록만 — 페이지는 그대로.
 			t._lobby_goto(t.TAB_SHOP, false)
 			await _frames(3)
-			var sr: Rect2 = t._shop._scroll.get_global_rect()
+			t._store.change(1)
+			await _frames(3)
+			var sr: Rect2 = t._store.catalog_scroll.get_global_rect()
 			await _mouse_drag(sr.position + Vector2(sr.size.x * 0.5, sr.size.y * 0.6),
 					Vector2(30.0, -200.0))
 			await get_tree().create_timer(0.35).timeout
@@ -347,12 +347,24 @@ func _test_title_menu() -> void:
 			t._quit_pop.visible = false
 			# 톱니 = 설정 (바는 숨는다) · 알약 = 업적.
 			await _tap(t._gear_btn.get_global_rect().get_center())
-			_check(tag + ": gear opens settings", t._settings.visible and not t._tabs.visible)
-			t._settings.close()
-			await _frames(2)
+			_check(tag + ": gear opens settings", t._preferences != null and t._preferences.visible)
+			if t._preferences != null:
+				t._preferences.close()
+			await _frames(20)
 			_check(tag + ": bars back after settings", t._tabs.visible and t._topbar.visible)
 			await _tap(t._achv_btn.get_global_rect().get_center())
 			_check(tag + ": pill opens achievements", t._achv.visible)
+			t._achv.close()
+			await _frames(20)
+			t._lobby_goto(t.TAB_ITEMS, false)
+			await _frames(3)
+			t._wpn.book.open_item("yarn")
+			await _frames(20)
+			_check(tag + ": modal above profile", t._wpn._pop.visible and t._user_hud._card.get_parent() == t._topbar
+					and t._wpn._pop.is_greater_than(t._topbar))
+			t._wpn.close_pop()
+			await _frames(20)
+			_check(tag + ": profile restored", t._user_hud._card.get_parent() == t._user_hud)
 			print("title menu checked: ", tag)
 			t.queue_free()
 			await _frames(2)
@@ -425,7 +437,7 @@ func _check_cards(root: Node, tag: String) -> void:
 		var n: Node = stack.pop_back()
 		for c in n.get_children():
 			stack.append(c)
-			if c is Control and c.has_meta(UiKit.CARD_META) and (c as Control).visible:
+			if c is Control and (c.has_meta(UiKit.CARD_META) or (n == root and c is Button)) and (c as Control).is_visible_in_tree():
 				var lst: Array = by_parent.get(n, [])
 				lst.append(c)
 				by_parent[n] = lst
@@ -435,7 +447,9 @@ func _check_cards(root: Node, tag: String) -> void:
 		var pw: float = (par as Control).size.x if par is Control else INF
 		var outer: Array[Rect2] = []
 		for c: Control in cards:
-			var r := Rect2(c.position, c.size).grow_individual(rim[0], rim[1], rim[2], rim[3])
+			var r := Rect2(c.position, c.size)
+			if c.has_meta(UiKit.CARD_META):
+				r = r.grow_individual(rim[0], rim[1], rim[2], rim[3])
 			outer.append(r)
 			count += 1
 			_check("%s card inside parent width (%s / %.0f)" % [tag, r, pw],
@@ -444,7 +458,7 @@ func _check_cards(root: Node, tag: String) -> void:
 			for j in range(i + 1, outer.size()):
 				_check("%s cards apart (%s %s)" % [tag, outer[i], outer[j]],
 						not outer[i].grow(-0.5).intersects(outer[j].grow(-0.5)))
-	_check(tag + " has marked cards", count > 0)
+	_check(tag + " has product cards", count >= 2)
 
 
 func _fit(sz: Vector2i) -> void:

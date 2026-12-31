@@ -1411,6 +1411,8 @@ func _sync_hud() -> void:
 	if _user_hud != null:
 		_user_hud.locked = (_settings_open() and not _splash) or (_achv != null and _achv.visible)  # 설정 화면은 위 바를 보이기만 (2026-12-19 원더)
 		var pop := _fit_pop_cards()
+		if _lobby and is_instance_valid(_topbar):
+			_user_hud.place_profile_under_modal(_topbar, pop and _user_hud.visible and _topbar.visible and _meadow_hud)
 		_user_hud.dimmed = pop or (_achv is MEADOW_ACHV and _achv.visible) or (_matching != null and _matching.visible) \
 				or (_settings_open() and _settings.has_method("popup_open") and _settings.popup_open())
 	if not _lobby or _user_hud == null or not _user_hud.visible:

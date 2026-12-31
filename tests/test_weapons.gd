@@ -387,6 +387,9 @@ func _test_new(mode: int, tag: String, r: int) -> void:
 	var n0: int = board.grid.size()
 	_check(board.weapon_fire(), tag + ": spring fires on the floor")
 	_check(board.weapon_cd > 9.0, tag + ": spring Lv1 = one use then cooldown")
+	_check(player.velocity.is_finite(), tag + ": finite launch speed before first physics tick")
+	if not player.velocity.is_finite():
+		return
 	var top: float = ys
 	for i in int(0.6 / DT):
 		board._weapon_step(DT)

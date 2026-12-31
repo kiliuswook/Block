@@ -19,8 +19,18 @@ func _ready() -> void:
 	_check(not GameState.is_custom_cat("cream"), "design cats are not custom slots")
 	_check(GameState.is_unlocked("mycat"), "mycat is available from the start")
 	# 미출시 냥이(CustomCat.LATER_CHARS)도 캡슐 풀에서 빠진다.
-	_check(GameState.design_cats().size() == GameState.CATS.size() - 1 - CustomCat.LATER_CHARS.size(),
-			"mycat is out of the capsule pool")
+	var expected := []
+	for cat in GameState.CATS:
+		if not GameState.is_custom_cat(cat.id) and not GameState.is_later_cat(cat.id):
+			expected.append(cat.id)
+	var actual := GameState.design_cats().map(func(cat): return cat.id)
+	_check(not actual.is_empty() and actual == expected and not actual.has("mycat"),
+			"only released design cats including this week's schedule (%d)" % actual.size())
+	var pool := GameState.gacha_pool()
+	var eligible := GameState.gacha_cats().map(func(cat): return cat.id)
+	var weekly := GameState.gacha_week_cats()
+	_check(not pool.is_empty() and pool.all(func(id): return id in actual and id in eligible and (not GameState.weekly_gacha_on() or id in weekly) and GameState.copies_left(id) > 0),
+			"capsule pool includes only eligible cats (%d)" % pool.size())
 	_check(GameState.cat_id_for_char("char01") == "cream", "char01 maps to cream")
 	_check(GameState.cat_id_for_char("custom") == "", "the blank body has no owner")
 
