@@ -1,0 +1,62 @@
+extends Node
+## godot --path . --fixed-fps 30 res://tests/test_lobby_motion.tscn -- --mobile --motion
+const Title := preload("res://mobile/ui/title_mobile.tscn")
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
+var failed := false
+
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		failed = true
+		push_error(label)
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+func _ready() -> void:
+	GameState.save_enabled = false
+	get_window().content_scale_size = ScreenFit.BASE
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	get_window().size = Vector2i(390,844)
+	await frames(2)
+	var title = Title.instantiate()
+	add_child(title)
+	title._dismiss_splash()
+	title._lobby_goto(title.TAB_BATTLE,false)
+	await frames(50)
+	var play = title._battle
+	var book = title._book
+	var draw = title._draw_book
+	check(play._take == 1 and play._age >= play.Pet.DURATION,"Play entry must finish once")
+	check(play._actor_picture.material != null,"Missing play outline")
+	title._lobby_goto(title.TAB_CHARS,true)
+	await frames(60)
+	check(book.reaction_count == 1 and book.clock-book.touched >= book.Pet.DURATION,"Book entry must finish once")
+	title._lobby_goto(title.TAB_CHARS,false)
+	await frames(5)
+	check(book.reaction_count == 1,"Reselecting the current tab must not replay")
+	for id in book.PET_IDS:
+		for tier in [0,3]:
+			check(book.motion.reviewed_skin(GameState.cat_skin(id,tier)),str(id))
+	var wallet := Vector2i(GameState.gold,GameState.cans)
+	for tab in [0,1]:
+		var before: PackedVector2Array = draw.centers.duplicate()
+		if tab == 0:
+			title._lobby_goto(title.TAB_GACHA,false)
+		else:
+			draw.select(tab)
+		await frames(8)
+		check(draw.centers != before and draw.settle_left > 0,"Capsules must move")
+		await frames(36)
+		var settled: PackedVector2Array = draw.centers.duplicate()
+		await frames(6)
+		check(draw.settle_left == 0 and draw.centers == settled,"Capsules must settle")
+		check(draw.crank < 0 and not title._gacha_show.visible,"Tab entry must not run a draw")
+	check(wallet == Vector2i(GameState.gold,GameState.cans),"Entry must not spend currency")
+	title._lobby_goto(title.TAB_BATTLE,true)
+	await frames(60)
+	check(play._take == 2 and book.reaction_count == 1,"Re-entry must play exactly once")
+	title.queue_free()
+	await frames(3)
+	print("Lobby motion ", "FAIL" if failed else "PASS")
+	get_tree().quit(1 if failed else 0)

@@ -82,8 +82,11 @@ func select(i: int) -> void:
 		return
 	Sfx.play("click")
 	clear_notice()
+	var changed: bool = host._gacha_tab != i
 	host._set_gacha_tab(i)
 	refresh()
+	if changed:
+		jostle()
 
 func refresh() -> void:
 	gear = host._gacha_tab==1
@@ -96,6 +99,18 @@ func refresh() -> void:
 	machine.queue_redraw()
 	queue_redraw()
 
+var settle_left := 0.0
+const DrawMotion := preload("res://core/scripts/ui_motion.gd")
+
+func jostle() -> void:
+	if busy or state != CLOSED or host._gacha_show.visible or DrawMotion._skip():
+		return
+	settle_left = 1.1
+	for i in speeds.size():
+		# A small impulse under the pile. Let the existing wall and ball contacts settle it.
+		speeds[i] = Vector2(115*sin(2.37*i+int(gear)), -85-(i*41)%112)
+	machine.queue_redraw()
+
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
@@ -104,15 +119,24 @@ func _process(delta: float) -> void:
 	age += delta
 	result_lock = maxf(0,result_lock-delta)
 	if host._gacha_show.visible:
-
 		return
 	if state!=CLOSED:
 		if state==RESULT and age-delta<1.6:
 			pop.queue_redraw()
 		return
+	if host._pager.page != host.TAB_GACHA:
+		settle_left = 0
+		return
 	if gear!=(host._gacha_tab==1) or fmod(elapsed,1.0)<delta:
 		refresh()
-	if fmod(elapsed,0.05)<delta:
+	if settle_left > 0 and not busy:
+		var dt := minf(settle_left,minf(delta,0.05))
+		settle_left -= dt
+		var steps := maxi(1,ceili(dt*120))
+		for j in steps:
+			ball_step(dt/steps)
+		machine.queue_redraw()
+	if fmod(elapsed,0.033)<delta:
 		machine.queue_redraw()
 		queue_redraw()
 
@@ -226,6 +250,20 @@ func paint_machine() -> void:
 		machine.draw_texture_rect(BALLS[i*3%8],Rect2(-23,-23,46,46),false)
 	machine.draw_set_transform(Vector2.ZERO)
 	machine.draw_texture_rect(BODY[int(gear)],Rect2(Vector2.ZERO,machine.size),false)
+	# White reflections are baked into both glass textures. Pulse the tips in place.
+	if not DrawMotion._skip():
+		for i in 3:
+			var phase_at := fposmod(elapsed*0.51-0.29*i,1.0)
+			if phase_at >= 0.32: continue
+			var amount := pow(sin(PI*phase_at/0.32),2.0)
+			if amount < 0.01: continue
+			var origin: Vector2 = [Vector2(90,179),Vector2(131,162),Vector2(268,93)][i]
+			var length := (9.0 if i==1 else 15.0)*zoom*amount
+			var center := origin*zoom
+			for ray in 4:
+				var dir := Vector2.RIGHT.rotated(ray*PI*0.5)
+				var side := dir.orthogonal()*2.6*zoom
+				machine.draw_colored_polygon(PackedVector2Array([center-side,center+dir*length*1.5,center+side]), Color(1,1,1,amount))
 	var spin := TAU*smoothstep(0,0.64,crank) if crank>=0 else sin(elapsed*2)*0.085
 	machine.draw_set_transform(Vector2(244,280)*zoom,spin,Vector2.ONE*zoom)
 	machine.draw_texture_rect(WHEEL,Rect2(-40,-40,80,80),false)
@@ -233,6 +271,7 @@ func paint_machine() -> void:
 
 # All awards are already committed. The presentation cursor never calls purchase.
 func begin_draw(data: Array) -> void:
+	settle_left = 0
 	prizes = data
 	current = 0
 	phase = SPIN
@@ -450,7 +489,12 @@ func _draw() -> void:
 		draw_colored_polygon(edge,Color(1,1,1,0.05))
 	for i in 4:
 		var p: Vector2 = [Vector2(-142,48),Vector2(156,80),Vector2(140,293),Vector2(-160,248)][i]
-		star(self,Vector2(195,machine.position.y-inset)+p*zoom,(9+2*sin(elapsed*3+i))*zoom,YELLOW if i%2==0 else WHITE)
+		var t := 0.28 if DrawMotion._skip() else fposmod(elapsed/(1.65+0.13*i)+0.37*i,1.0)
+		var shimmer := smoothstep(0.0,0.28,t)*(1.0-smoothstep(0.28,0.78,t))
+		var at := Vector2(195,machine.position.y-inset)+(p+Vector2(0,4-8*shimmer))*zoom
+		draw_set_transform(at,0.45*(shimmer-0.5))
+		star(self,Vector2.ZERO,(3.4+9*shimmer)*zoom,YELLOW if i%2==0 else WHITE)
+		draw_set_transform(Vector2.ZERO)
 
 func art(c: Control,id: String,r: Rect2) -> void:
 	if gear:
@@ -969,4 +1013,3 @@ func paint_result(kind: String) -> String:
 		c.draw_line(Vector2(109,510),Vector2(245,510),MUTED)
 	if single and hit.new: return word("새 %s 획득!","New %s!")%kind
 	return kind+word(" 뽑기 결과"," results")
-

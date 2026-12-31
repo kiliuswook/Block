@@ -25,6 +25,7 @@ func _ready() -> void:
 		_returning = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_setup_actor()
 	add_child(breeze)
 	character_btn = _action("ChangeCharacter", "MENU_SEAT_CHANGE", func(): character_pressed.emit())
 	solo_btn = _action("SoloStart", "MEADOW_SOLO", func(): solo_pressed.emit())
@@ -73,6 +74,8 @@ func _place() -> void:
 	var mid := view.x / 2.0
 	island_scale = minf(view.x / 852.0, (panel_y - top - 154*unit) / 475.0)
 	island_at = Vector2(mid, top + (panel_y - 135*unit - top) * 0.5 + 57*island_scale - 5*unit)
+	_actor_picture.position = island_at + (Vector2(0,ACTOR_WIDTH*0.01) - FOOT)*island_scale
+	_actor_picture.scale = Vector2.ONE*island_scale
 	breeze.position = island_at
 	breeze.scale = Vector2.ONE * island_scale
 	_position_button(character_btn, 261, panel_y-143*unit, 330, 94*unit)
@@ -153,8 +156,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,view),Color("e7f8ff"))
 	draw_texture_rect(SKY,Rect2(0,0,w,character_btn.position.y),false)
 	draw_texture_rect(ISLAND,Rect2(island_at-Vector2(210,15)*island_scale,Vector2(420,210)*island_scale),false)
-	var cat_size := 193*island_scale
-	Player.paint_cat(self,island_at-Vector2(0,cat_size*0.49),cat_size,0.0,true,false,GameState.cat_skin(GameState.selected_cat))
+
 	var x := w*0.05
 	_label(self,tr("SOLO_TITLE"),Rect2(x,panel_y+4*u,w*0.65,91*u),67,NAVY,false)
 	draw_line(Vector2(x,panel_y+321*u),Vector2(w-x,panel_y+321*u),Color("83d4ff"),5*u)
@@ -215,3 +217,60 @@ func _record_toast() -> void:
 	tw.tween_interval(1.55)
 	tw.tween_property(toast,"modulate:a",0.0,0.3)
 	tw.tween_callback(toast.queue_free)
+
+
+const Pet := preload("res://mobile/ui/meadow_pet.gd")
+const FOOT := Vector2(216,390)
+const ACTOR_WIDTH := 193.0
+var _pet := Pet.new()
+var _actor_view := SubViewport.new()
+var _actor := Control.new()
+var _actor_picture := Sprite2D.new()
+var _age := Pet.DURATION
+var _take := 0
+var _cached_id := ""
+var _skin := {}
+var _redraw_age := 0.0
+
+func _setup_actor() -> void:
+	_actor_view.size = Vector2i(432,432)
+	_actor_view.transparent_bg = true
+	_actor_view.disable_3d = true
+	_actor_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_actor_view)
+	_actor_view.add_child(_actor)
+	_actor.draw.connect(_paint_actor)
+	_actor_picture.texture = _actor_view.get_texture()
+	_actor_picture.centered = false
+	_actor_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://core/scripts/play_rim.gdshader")
+	mat.set_shader_parameter("radius",ACTOR_WIDTH*1.7/60.0)
+	_actor_picture.material = mat
+	add_child(_actor_picture)
+	_refresh_actor()
+
+func _refresh_actor() -> void:
+	_cached_id = GameState.selected_cat
+	_skin = GameState.cat_skin(_cached_id)
+	_actor.queue_redraw()
+	_actor_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func tick_actor(delta: float, entered: bool, reduced: bool) -> void:
+	if entered or GameState.selected_cat != _cached_id:
+		_age = Pet.DURATION if reduced else 0.0
+		_take += 1
+		_refresh_actor()
+	elif not reduced:
+		_age += delta
+		_redraw_age += delta
+		if _redraw_age >= 1.0/30:
+			_redraw_age = fmod(_redraw_age,1.0/30)
+			_actor.queue_redraw()
+			_actor_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func _paint_actor() -> void:
+	if _cached_id in Pet.PET_IDS and _pet.motion.reviewed_skin(_skin):
+		_pet.paint(_actor,_cached_id,_skin,_age,ACTOR_WIDTH,FOOT,_age,_take)
+	else:
+		Player.paint_cat(_actor,FOOT-Vector2(0,ACTOR_WIDTH/2),ACTOR_WIDTH,0.0,true,false,_skin)

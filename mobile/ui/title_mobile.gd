@@ -218,6 +218,7 @@ func _process(delta: float) -> void:
 		_new_cat_panel.queue_redraw()
 	if _lobby:
 		_tick_lobby()
+		_tick_tab_actor(delta)
 		_tick_mail(delta)
 	if _resize_wait <= 0.0:
 		return
@@ -1222,6 +1223,7 @@ func _lobby_goto(i: int, animate := true) -> void:
 
 ## 탭에 들어설 때 그 페이지를 새로 그린다 (넘기기를 시작하는 순간 — 미끄러지는 동안 이미 맞다).
 func _on_lobby_page(i: int) -> void:
+	_settled_tab = -1
 	wallet_page(i)
 	if _store!=null and i!=TAB_SHOP:
 		_store.from_energy = false
@@ -1267,6 +1269,25 @@ func _finish_play_warmup() -> void:
 	if _splash and is_instance_valid(_pager):
 		_pager.visible = false
 	JavaScriptBridge.eval("window.catBoot?.warmed?.()",true)
+
+var _settled_tab := -1
+const TabMotion := preload("res://core/scripts/ui_motion.gd")
+
+func _tick_tab_actor(delta: float) -> void:
+	if _pager == null or not _battle is MEADOW_LOBBY or _splash or _pager.moving():
+		return
+	var page: int = _pager.page
+	if absf(_pager.position_pages()-page)>0.01 or _covering_page():
+		return
+	var entered := _settled_tab != page
+	_settled_tab = page
+	if page == TAB_BATTLE:
+		_battle.tick_actor(delta,entered,TabMotion._skip())
+	elif entered and not TabMotion._skip():
+		if page == TAB_CHARS and _book != null:
+			_book.pet()
+		elif page == TAB_GACHA and _draw_book != null:
+			_draw_book.jostle()
 
 func _tick_lobby() -> void:
 	if _pager == null:
