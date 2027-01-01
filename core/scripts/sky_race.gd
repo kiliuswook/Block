@@ -93,8 +93,6 @@ func _ready() -> void:
 		return
 	_sky = gradient([Color(T.sky[0]),Color(T.sky[1]),Color(T.sky[2]),Color(T.sky[3])])
 	_shade = gradient([Color("02183900"),Color("031a51cc"),Color("031542")])
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shared/sky_race/outline.gdshader")
 	for id: int in IDS:
 		var vp := SubViewport.new()
 		vp.size = Vector2i(370,370)
@@ -108,7 +106,6 @@ func _ready() -> void:
 		_actors.append(actor)
 		var picture := Sprite2D.new()
 		picture.texture = vp.get_texture()
-		picture.material = mat
 		picture.offset = Vector2(0,-130)
 		add_child(picture)
 		_sprites.append(picture)

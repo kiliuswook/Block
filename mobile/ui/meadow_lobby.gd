@@ -1,6 +1,7 @@
 extends "res://mobile/ui/multi_lobby.gd"
 ## Portrait play tab. Keep the existing lobby signals, rank service and account data.
 const MeadowUI := preload("res://core/scripts/meadow_ui.gd")
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 const SKY := preload("res://mobile/ui/meadow_sky.svg")
 const ISLAND := preload("res://mobile/ui/meadow_island.svg")
 const Breeze := preload("res://mobile/ui/meadow_breeze.gd")
@@ -60,38 +61,44 @@ func _energy_changed() -> void:
 	solo_btn.queue_redraw()
 	start_btn.queue_redraw()
 
-func _position_button(b: Button, x: float, y: float, w: float, h: float) -> void:
-	b.position = Vector2(view.x * x / 852.0, y)
-	b.size = Vector2(view.x * w / 852.0, h)
-	b.queue_redraw()
-
+# Keep the play stage on the same 390-wide canvas as meadow_cats.gd.
 func _place() -> void:
 	if not is_instance_valid(start_btn):
 		return
-	var room := bottom - top
-	unit = minf(view.x / 852.0, room / 1280.0)
-	panel_y = bottom - 791.0 * unit
-	var button_h := 187.0 * unit
-	var mid := view.x / 2.0
-	island_scale = minf(view.x / 852.0, (panel_y - top - 154*unit) / 475.0)
-	island_at = Vector2(mid, top + (panel_y - 135*unit - top) * 0.5 + 57*island_scale - 5*unit)
-	# Keep the feet on the island. The mode controls and their labels share panel_y.
-	var cat_scale := island_scale*1.25
-	island_scale *= 1.08
-	island_at.y += 25*unit
-	panel_y += 27*unit
-	_actor_picture.position = island_at + (Vector2(0,ACTOR_WIDTH*0.01) - FOOT)*cat_scale
+	var u := view.x / 390.0
+	var inset := ScreenFit.safe(self).x
+	var head := maxf(inset + 76*u, top - 10*u)
+	var room := maxf(1, bottom - head)
+	# Reserve space for the island before compressing the mode controls on short screens.
+	var row := clampf((room - 165*u) / 312.0, minf(.62*u, room/477.0), u)
+	panel_y = bottom - 312*row
+	unit = row * .44
+	var stage := .65 * minf(u, (panel_y - head) / 156.0)
+	# Leave room below the island for the returning player's result.
+	var foot_y := minf((head + panel_y)/2 + 5*stage, panel_y - 92*stage - 46*row)
+	var foot := Vector2(view.x/2, foot_y)
+	island_scale = 222*stage/420
+	island_at = foot - Vector2(0,19*stage - 15*island_scale)
+	var cat_scale := 106*stage/ACTOR_WIDTH
+	_actor_picture.position = foot - FOOT*cat_scale
 	_actor_picture.scale = Vector2.ONE*cat_scale
-	breeze.position = island_at
-	breeze.scale = Vector2.ONE * island_scale
-	_position_button(character_btn, 261, panel_y-127*unit, 330, 94*unit)
-	_position_button(solo_rank_btn, 633, panel_y+6*unit, 190, 96*unit)
-	_position_button(solo_btn, 28, panel_y+111*unit, 795, button_h)
-	_position_button(info_btns[0], 515, panel_y+348*unit, 95, 96*unit)
-	_position_button(reward_btn, 438, panel_y+450*unit, 190, 96*unit)
-	_position_button(rank_btn, 633, panel_y+450*unit, 190, 96*unit)
-	_position_button(start_btn, 28, panel_y+553*unit, 795, button_h)
+	breeze.position = foot - Vector2(0,11*stage)
+	breeze.scale = Vector2.ONE*.52*stage
+	character_btn.position = Vector2(313*u, inset+96*u)
+	character_btn.size = Vector2(62,70)*u
+	character_btn.queue_redraw()
+	_mode_button(solo_rank_btn, 289, 0, 88, 41, row)
+	_mode_button(solo_btn, 13, 45, 364, 75, row)
+	_mode_button(info_btns[0], 289, 138, 43, 43, row)
+	_mode_button(reward_btn, 334, 138, 43, 43, row)
+	_mode_button(rank_btn, 289, 181, 88, 41, row)
+	_mode_button(start_btn, 13, 224, 364, 75, row)
 	queue_redraw()
+
+func _mode_button(b: Button, x: int, y: int, w: int, h: int, row: float) -> void:
+	b.position = Vector2(view.x*x/390.0, panel_y+y*row)
+	b.size = Vector2(view.x*w/390.0, h*row)
+	b.queue_redraw()
 
 func _label(ci: CanvasItem, text: String, r: Rect2, px: float, color := NAVY, centered := true) -> void:
 	MeadowUI.label(ci, text, r, px * unit, color, centered)
@@ -134,39 +141,55 @@ func _face(b: Button, key: String) -> void:
 			label.size.x = cost.position.x - label.position.x - 10*unit
 		_label(b, text, label, 91 if b == solo_btn else 82)
 		return
-	if key == "?":
-		var side := 71*unit
-		r = Rect2((b.size-Vector2.ONE*side)*0.5+Vector2(0,10*unit),Vector2.ONE*side)
+	if b == character_btn:
+		var k := b.size.x/62.0
+		var down := depth*2.7
+		b.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*k)
+		var outer := Rect2(3,3+down,56,64-down)
+		_box(b,outer,NAVY,13/unit)
+		_box(b,Rect2(5,5+down,52,60-down),Color("bcdcff"),11/unit)
+		_box(b,Rect2(5,5+down,52,55),Color.WHITE,11/unit)
+		MeadowUI.icon(b,MeadowUI.SWAP,Rect2(18,9+down,26,26))
+		b.draw_set_transform(Vector2.ZERO)
+		var caption := Rect2(Vector2(7,36+down)*k,Vector2(48,21)*k)
+		MeadowUI.label(b,"변경" if FinishSolo.ko() else "Change",caption,16*k,NAVY)
+		return
+	var circle := b == reward_btn or key == "?"
+	if circle:
+		var side := minf(84*unit,b.size.x)
+		r = Rect2((b.size-Vector2.ONE*side)*.5,Vector2.ONE*side)
 	else:
 		r = r.grow(-7*unit)
-	var rad := 34 if key=="?" else 38
+	var rad := 42 if circle else 38
 	var dy := 2.7 * depth * unit * 852.0 / 390.0
 	r = r.grow_individual(0,-dy,0,0)
 	_box(b,r,Color("b3cfed"),rad,5)
 	r = r.grow(-5*unit)
-	r.size.y -= 10*unit-dy
+	r.size.y -= (8 if circle else 10)*unit-dy
 	_box(b,r,Color.WHITE,rad-5)
-	if key == "?":
-		_label(b, text, r, 47)
+	if b == reward_btn:
+		MeadowUI.icon(b,MeadowUI.GIFT,Rect2(r.get_center()-Vector2.ONE*25*unit,Vector2.ONE*50*unit))
 		return
-	var d := r.size.y * 0.72
+	if key == "?":
+		_label(b,text,r,54)
+		return
+	var d := r.size.y * .72
 	var icon := Rect2(r.position.x+15*unit, r.get_center().y-d/2, d, d)
-	var id := MeadowUI.SWAP if b == character_btn else (MeadowUI.GIFT if b == reward_btn else MeadowUI.CUP)
-	MeadowUI.icon(b, id, icon)
+	MeadowUI.icon(b,MeadowUI.CUP,icon)
 	_label(b,text,Rect2(icon.end.x+3*unit,r.position.y-3*unit,r.end.x-icon.end.x-17*unit,r.size.y),42)
 
 func _draw() -> void:
 	var w := view.x
 	var u := unit
 	draw_rect(Rect2(Vector2.ZERO,view),Color("e7f8ff"))
-	draw_texture_rect(SKY,Rect2(0,0,w,character_btn.position.y),false)
+	draw_texture_rect(SKY,Rect2(0,0,w,panel_y-10*u),false)
 	draw_texture_rect(ISLAND,Rect2(island_at-Vector2(210,15)*island_scale,Vector2(420,210)*island_scale),false)
 
 	var x := w*0.05
 	_label(self,tr("SOLO_TITLE"),Rect2(x,panel_y+4*u,w*0.65,91*u),67,NAVY,false)
-	draw_line(Vector2(x,panel_y+321*u),Vector2(w-x,panel_y+321*u),Color("83d4ff"),5*u)
-	_label(self,tr("LOBBY_SURVIVAL_4"),Rect2(x,panel_y+361*u,w*0.54,92*u),65,NAVY,false)
-	var mid := panel_y+499*u
+	draw_line(Vector2(x,panel_y+294*u),Vector2(w-x,panel_y+294*u),Color("83d4ff"),5*u)
+	_label(self,tr("LOBBY_SURVIVAL_4"),Rect2(x,panel_y+316*u,w*0.60,92*u),56,NAVY,false)
+	var mid := panel_y+455*u
 	if Rules.tier_index(Store.trophy()) == 0:
 		MeadowUI.icon(self,MeadowUI.TIER,Rect2(x-3*u,mid-35*u,70*u,70*u))
 	else:
@@ -176,7 +199,7 @@ func _draw() -> void:
 	if my_rank_state == "ok":
 		var tail := tr("RANK_POSITION").format({"rank":UiKit.commas(rank)}) if rank>0 else tr("MULTI_RANK_NEED_SHORT").format({"n":int(my_rank_me.get("games",0)),"min":my_rank_min})
 		line += " · "+tail
-	_label(self,line,Rect2(x+76*u,mid-42*u,reward_btn.position.x-x-86*u,80*u),44,NAVY,false)
+	_label(self,line,Rect2(x+76*u,mid-42*u,rank_btn.position.x-x-86*u,80*u),44,NAVY,false)
 
 	if _glow>0.0:
 		var frame := StyleBoxFlat.new()
@@ -184,8 +207,8 @@ func _draw() -> void:
 		frame.set_corner_radius_all(roundi(42*u))
 		frame.set_border_width_all(maxi(1,roundi(7*u)))
 		frame.border_color = Color(Color("086aff"),_glow)
-		draw_style_box(frame,Rect2(x-14*u,mid-49*u,reward_btn.position.x-x+9*u,98*u))
-		var c := Vector2(view.x/2,character_btn.position.y-49*u)
+		draw_style_box(frame,Rect2(x-14*u,mid-49*u,rank_btn.position.x-x+9*u,98*u))
+		var c := Vector2(view.x/2,panel_y-49*u)
 		_box(self,Rect2(c-Vector2(281,38)*u,Vector2(562,76)*u),Color(Color.WHITE,_glow),44,0)
 		_label(self,line,Rect2(c-Vector2(270,38)*u,Vector2(540,76)*u),36,Color(NAVY,_glow),true)
 
@@ -208,8 +231,8 @@ func _record_toast() -> void:
 	toast.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast.draw.connect(func() -> void:
-		var u := view.x/390.0
-		var p := FinishSolo.new(toast,Vector2(view.x/2-102*u,top-6*u),u)
+		var u := unit/.44
+		var p := FinishSolo.new(toast,Vector2(view.x/2-102*u,panel_y-43*u),u)
 		p.panel(204,37,17)
 		p.icon("art_crown.png",24,16,21)
 		var line := ("싱글 최고 %d층 · 신기록!" if FinishSolo.ko() else "New best · %d F")%_solo_best
@@ -248,10 +271,6 @@ func _setup_actor() -> void:
 	_actor_picture.texture = _actor_view.get_texture()
 	_actor_picture.centered = false
 	_actor_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://core/scripts/play_rim.gdshader")
-	mat.set_shader_parameter("radius",ACTOR_WIDTH*1.7/60.0)
-	_actor_picture.material = mat
 	add_child(_actor_picture)
 	_refresh_actor()
 

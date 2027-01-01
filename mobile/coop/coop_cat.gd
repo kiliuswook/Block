@@ -106,6 +106,7 @@ func _sfx(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 
 
 func respawn(pos: Vector2) -> void:
+	_tool_clearance = 0.0
 	_landing_age = 1.0
 	_jump_age = 1.0
 	_ground_sample = false
@@ -796,6 +797,36 @@ func _motion_step(delta: float) -> void:
 	_pose_brace()
 	_pose_elastic(delta)
 	_pose_airturn(delta)
+	_pose_action_paws(delta)
+
+
+# Both rigs use the same 194-unit art width. Leave the planted paw anchored.
+const RUN_LIFT := 24.0
+var _tool_clearance := 0.0
+
+func _pose_action_paws(delta: float) -> void:
+	if board.is_paused:
+		return
+	var visible_action := (board.motion_polish and mine and alive and not floating
+			and puff <= 0 and not board.fever_on() and dash_timer <= 0 and knockback_timer <= 0)
+	var running := visible_action and on_floor and not cling_side and absf(velocity.x) > 40
+	_sky.run_lift = RUN_LIFT if running else 0.0
+	if _squeeze:
+		_squeeze.run_lift = _sky.run_lift
+	var jumping := (visible_action and board.double_style >= 2 and dj_ring > 0
+			and not on_floor and not cling_side and velocity.y < 0 and _bonk_age >= 0.15)
+	var moving := running or jumping or (visible_action and cling_side and board.two_paws)
+	var free := not _squeeze or (_squeeze.weight == 0 and _squeeze.rebound == 0)
+	_tool_clearance = move_toward(_tool_clearance, 1.0 if moving and free else 0.0, delta * 12.0)
+	if not jumping or not free or not _sky.paw_pose.is_empty():
+		return
+	# _pose_airturn clears and shares this array with the reviewed rig.
+	var t := clampf(1.0 - dj_ring / DJ_RING_TIME, 0.0, 1.0)
+	var tuck := sin(PI * minf(t / 0.31, 1.0))
+	var spread := sin(PI * clampf((t - 0.24) / 0.76, 0.0, 1.0))
+	for side: int in [-1, 1]:
+		_sky.paw_pose.append(Vector3(side * (12.0*spread - 7.0*tuck),
+				-12.0*tuck - 4.0*spread, side * (0.16*spread - 0.10*tuck)))
 
 
 var _air_heading := 0.0
@@ -1306,8 +1337,9 @@ func _wall_grip() -> void:
 		for h in [-1,1]:
 			var phase := 0.0 if h == cling_side else PI
 			var angle := TAU * (minf(cling_t,CLING_HOLD)/0.42 + slide/0.29) + phase
-			var lift := 13.0 + 16.0*sin(angle) + 2.0*cos(2*angle)
-			_squeeze.wall_paws[int(h > 0)] = Vector2(5.0*cos(angle)*grip,8.0*maxf(0,-h*_wall_step)-lift*grip)
+			var reach := 5.0 if board.motion_polish else 0.0
+			var lift := 13.0 + reach + (16.0 + reach)*sin(angle) + 2.0*cos(2*angle)
+			_squeeze.wall_paws[int(h > 0)] = Vector2((5.0 + 0.3*reach)*cos(angle)*grip,8.0*maxf(0,-h*_wall_step)-lift*grip)
 	_squeeze.tail_lag = -grip * power * (0.23 + 0.16 * wave)
 	_squeeze.ear_stretch = grip * power * (0.35 - 0.48 * wave)
 	_squeeze.look_lift = -grip * 7.0 * smoothstep(0,0.13,slide)
@@ -1379,6 +1411,9 @@ func _contact_dust(slide: float, style: int) -> void:
 		var at := Vector2(cling_side*x, y - CLING_SLIDE*age - rise*t)
 		var r := (4.3 if i == 0 else 3.5) * sin(PI*pow(t,0.75))
 		var ink := Color(CLOUD_INK, 0.96*(1.0-t*t))
+		if board.motion_polish and style == 2:
+			at.x += cling_side * 3.0
+			draw_circle(at, r*1.35, Color("25365b", 0.48*ink.a), true, -1.0, true)
 		draw_circle(at,r,ink,true,-1.0,true)
 		if style >= 2:
 			draw_circle(at+Vector2(cling_side*2.4*t,-r*1.16),r*0.66,ink,true,-1.0,true)
@@ -1536,12 +1571,19 @@ func _paint_tool() -> void:
 	if not alive or id == "" or visual_width <= 0 or not _separate_tool():
 		return
 	var basis := _tool_basis()
+	# Keep the firing socket and the approved active pose unchanged.
+	var kick := _held_kick()
+	if mine and _tool_clearance > 0:
+		var rest := 1.0 - kick
+		if gear_pose.active_id == id and gear_pose.age < gear_pose.hold + 0.23:
+			rest = smoothstep(gear_pose.hold + 0.12, gear_pose.hold + 0.23, gear_pose.age)
+		basis.origin += Vector2(5.5 * facing, -1.5) * _tool_clearance * rest
 	if mine and _tool.material != null:
 		var xf := gear_pose.pose_transform(id, float(facing) if facing else 1.0,
-				visual_width * 247.0 / 194.0, _tool_feet, _gear_drop, _held_kick())
+				visual_width * 247.0 / 194.0, _tool_feet, _gear_drop, kick)
 		_tool.material.set_shader_parameter("radius", visual_width * 1.7 / (60.0 * xf.x.length()))
 	gear_pose.paint(_tool, id, _held_lv(), float(facing) if facing else 1.0,
-			visual_width * 247.0 / 194.0, _tool_feet, _gear_drop, _held_kick(), Vector2.ZERO, basis)
+			visual_width * 247.0 / 194.0, _tool_feet, _gear_drop, kick, Vector2.ZERO, basis)
 
 
 func tool_socket() -> Vector2:

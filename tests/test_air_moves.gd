@@ -150,7 +150,8 @@ func _ready() -> void:
 		print("ALL TESTS PASSED")
 	else:
 		print("FAILED: %d" % failures)
-	get_tree().quit(failures)
+	board.queue_free()
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), failures)
 
 
 ## 허공(벽 옆)에 냥이를 세운다. keep_wall_side 가 거짓이면 마지막 벽 기록을 남긴다.

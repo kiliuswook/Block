@@ -9,7 +9,8 @@ const Server := preload("res://mobile/battle/battle_server.gd")
 const Mail := preload("res://mobile/mail/mail_box.gd")
 const BLUE := Color("0768ae")
 const BLOCKS := [Color("6ee8fe"),SUN,Color("ff8ca1"),Color("a59eff"),Color("66ebaa")]
-enum { GUIDE, MATCH, TIER, SEASON }
+enum { GUIDE, MATCH, TIER, SEASON, SCORE }
+var expanded := false
 var page := GUIDE
 var last_tab := MATCH
 var example := 0
@@ -42,6 +43,7 @@ func open(rewards: bool) -> void:
 	minimum = Reward.RANK_MIN_GAMES
 	rank = 0
 	games = 0
+	expanded = false
 	example = 0
 	last_tab = MATCH
 	page = MATCH if rewards else GUIDE
@@ -70,7 +72,7 @@ func _process(dt: float) -> void:
 		art.advance(dt)
 		for tile in illustrations:
 			tile.queue_redraw()
-	if page != GUIDE and Mail.stamp != stamp:
+	if page in [MATCH,TIER,SEASON] and Mail.stamp != stamp:
 		stamp = Mail.stamp
 		if pending != _has_mail():
 			_build()
@@ -82,7 +84,7 @@ func _switch(next: int) -> void:
 	var previous := page
 	page = next
 	demo = -1
-	if page != GUIDE:
+	if page in [MATCH,TIER,SEASON]:
 		last_tab = page
 	score = Store.trophy()
 	tier = Rules.tier_index(score)
@@ -115,28 +117,48 @@ func _load_rank() -> void:
 		scene.queue_redraw()
 		_table_view.queue_redraw()
 
-func _build(previous := -1) -> void:
+func _build(previous := -1,previous_example := -1) -> void:
 	illustrations.clear()
 	var guide := page == GUIDE
-	var whole := guide or previous==GUIDE
+	var whole := guide or previous==GUIDE or page==SCORE or previous==SCORE
+	var h := 592
+	var title := _ko("4인 냥이 서바이벌","4 Cat Survival")
+	if page==SCORE:
+		title = _ko("트로피 계산","Trophy examples")
+		h = 452
+	elif not guide:
+		stamp = Mail.stamp
+		pending = _has_mail()
+		title = _ko("서바이벌 보상","Survival rewards")
+		h += (78 if page==MATCH and expanded else 0)+(47 if pending else 0)
 	var old := []
-	if previous>=0 and previous!=page and not _body.is_empty() and not M.Motion._skip():
-		old = _body if whole else [scene,_table_view]
+	if previous_example>=0 and not M.Motion._skip():
+		old = [_table_view]
+	elif previous>=0 and previous!=page and not _body.is_empty() and not M.Motion._skip():
+		if not whole:
+			old = [scene,_table_view]
+		elif panel.size.y==h:
+			old = _body
 	_clear_switch(old)
 	_body = []
-	_sheet(_ko("4인 냥이 서바이벌","4 Cat Survival") if guide else _ko("서바이벌 보상","Survival rewards"),716)
+	_sheet(title,h)
 	var first := panel.get_child_count()
-	scene = _plate(Rect2(18,66,318,135 if guide else 130),_intro if guide else _hero)
-	scene.clip_contents = true
+	if page==SCORE:
+		_score_page()
+		_switch_content(old,[_table_view],(example-previous_example)*79,0.24)
+		return
 	if guide:
+		scene = _plate(Rect2(18,64,318,135),_intro)
+		scene.clip_contents = true
 		_rules()
 	else:
 		_rewards()
-	_key(Rect2(18,636,155,55),"",_switch.bind(last_tab if guide else GUIDE),CYAN,19,16,func(b,y):
+	var link := _key(Rect2(18,h-80,155,55),"",_switch.bind(last_tab if guide else GUIDE),CYAN,19,16,func(b,y):
 		if guide:
 			_atlas(b,M.GIFT,Rect2(30,y-10,20,20))
 		_txt(b,_ko("보상 보기","Rewards") if guide else _ko("게임 설명","How to play"),50 if guide else 5,y,83 if guide else 145,19,INK,true))
-	_action_key(Rect2(181,636,155,55),_ko("확인","OK"),close)
+	link.accessibility_name = _ko("보상 보기","Rewards") if guide else _ko("게임 설명","How to play")
+	_action_key(Rect2(181,h-80,155,55),_ko("확인","OK"),close)
 	_body = panel.get_children().slice(first)
 	_switch_content(old,_body if whole else [scene,_table_view],0 if whole else (page-previous)*105,0.24,not whole)
 
@@ -209,24 +231,40 @@ func _place(n: int) -> String:
 
 func _rules() -> void:
 	var rows := [
-		[_ko("용암보다 빠르게 올라가세요","Outrun the lava"),_ko("네 고양이가 한 공간에서 같은 블록을","Four cats climb the same blocks."),_ko("딛고 올라가요. 쓰러지면 바로 탈락해요.","Fall and you're out.")],
-		[_ko("방해 막대를 피하세요","Dodge the bar"),_ko("빈틈이나 블록 아래로 피하거나 스킬로","Find a gap, hide under blocks or"),_ko("부수세요. 시간이 갈수록 틈이 줄어요.","break it. Gaps get smaller.")],
-		[_ko("오래 버틸수록 높은 순위!","Survive to rank higher!"),_ko("먼저 탈락할수록 순위가 낮아요.","Early exits rank lower."),_ko("남은 고양이는 최고 층수로 순위를 정해요.","Survivors rank by peak floor.")]]
+		[_ko("용암보다 빠르게 올라가요","Outrun the lava"),_ko("네 냥이가 같은 블록을 딛고 올라가요.","Four cats climb the same blocks."),_ko("쓰러지면 바로 탈락해요.","Fall and you're out.")],
+		[_ko("막대는 피하거나 부숴요","Dodge the bar"),_ko("틈이나 블록 아래로 피하세요.","Find a gap, hide under blocks or"),_ko("틈이 좁아지면 스킬로 막대를 부숴요.","break it. Gaps get smaller.")],
+		[_ko("오래 버틸수록 높은 순위!","Survive to rank higher!"),_ko("먼저 탈락하면 순위가 낮아요.","Early exits rank lower."),_ko("살아남은 냥이는 최고 층수로 겨뤄요.","Survivors rank by peak floor.")]]
 	for i in 3:
-		var b := _hit(Rect2(18,212+80*i,318,80),_play.bind(i))
+		var b := _hit(Rect2(18,205+80*i,318,80),_play.bind(i))
 		b.accessibility_name = rows[i][0]
 		b.draw.connect(_rule.bind(b,i,rows[i]))
-		var tile := _plate(Rect2(21,221+80*i,62,62),func(c): art.paint(i,c))
+		var tile := _plate(Rect2(21,214+80*i,62,62),func(c): art.paint(i,c))
 		tile.clip_contents = true
 		illustrations.append(tile)
-	_plate(Rect2(18,451,318,170),_trophies)
-	_key(Rect2(166,454,170,36),"",_cycle,ICE,14,14,func(b,y):
-		var other: String = [_ko("같은 점수","Equal"),_ko("상대 +200","Rivals +200"),_ko("상대 -%d","Rivals -%d")%mini(score,200),"AI"][example]
-		_txt(b,tr(Rules.tier_key(score))+" · "+str(other)+_ko(" 예시  ›","  ›"),6,y,158,14,INK,true))
+	var more := _key(Rect2(18,453,318,46),"",_switch.bind(SCORE),ICE,17,14,func(b,y):
+		_atlas(b,M.CUP,Rect2(12,y-12,24,24))
+		_txt(b,_ko("순위별 트로피","Trophies"),43,y,153,18)
+		_txt(b,_ko("예시 보기 ›","Examples ›"),196,y,115,16,BLUE,true))
+	more.accessibility_name = _ko("트로피 예시 보기","Trophy examples")
 
-func _cycle() -> void:
-	example = (example+1)%4
-	_build()
+func _score_page() -> void:
+	scene = _plate(Rect2(18,65,318,72),func(c):
+		_box(c,Rect2(0,0,318,72),ICE,15)
+		_picture(c,Rules.tier_image(tier),Rect2(16,10,52,52))
+		_txt(c,tr(Rules.tier_key(score))+" · "+UiKit.commas(score),76,23,232,21,INK,true)
+		_txt(c,_ko("상대와의 점수 차이를 선택하세요","Select the rivals’ score offset"),70,49,242,15,BLUE,true))
+	var labels := [_ko("동점","Equal"),"+200","-%d"%mini(score,200) if score>0 else "0","AI"]
+	_plate(Rect2(18,148,318,47),func(c): _box(c,Rect2(0,0,318,47),ICE,18))
+	_joined_tabs(labels,example,Rect2(21,151,75,41),79,_choose_example)
+	_table_view = _plate(Rect2(18,196,318,162),_trophies)
+	_footer(_ko("게임 설명으로","Back to rules"),_switch.bind(GUIDE))
+
+func _choose_example(i: int) -> void:
+	if i==example:
+		return
+	var previous := example
+	example = i
+	_build(SCORE,previous)
 
 func _rule(c: Button,i: int,lines: Array) -> void:
 	if i:
@@ -241,8 +279,7 @@ func _rule(c: Button,i: int,lines: Array) -> void:
 	c.draw_colored_polygon(PackedVector2Array([Vector2(303,y-5),Vector2(310,y),Vector2(303,y+5)]),INK)
 
 func _trophies(c: Control) -> void:
-	_atlas(c,M.CUP,Rect2(0,1,25,24))
-	_txt(c,_ko("순위별 트로피","Trophies"),31,13,116,18)
+	_txt(c,_ko("순위별 트로피","Trophies"),0,22,318,18,INK,true)
 	var rival := maxi(0,score+int([0,200,-200,0][example]))
 	for i in 4:
 		var x := 81*i
@@ -271,80 +308,80 @@ func _load_card_art() -> void:
 
 func _card_portrait(c: Control) -> void:
 	if card_art == null:
-		_cat_art(c,cat,Rect2(21,6,84,76))
+		_cat_art(c,cat,Rect2(10,8,62,60))
 		return
-	var h := 70.0 + 0.65*sin(elapsed*2.5)
-	var sz := card_region.size*minf(86.0/card_region.size.x,h/card_region.size.y)
-	c.draw_texture_rect_region(card_art,Rect2(Vector2(63-sz.x/2,81-sz.y),sz),card_region)
+	var h := 57.0+0.65*sin(elapsed*2.5)
+	var sz := card_region.size*minf(62.0/card_region.size.x,h/card_region.size.y)
+	c.draw_texture_rect_region(card_art,Rect2(Vector2(41,38)-sz/2,sz),card_region)
 
 func _hero(c: Control) -> void:
-	_sky(c,10*sin(elapsed))
-	c.draw_texture_rect(ISLE,Rect2(7,73,112,56),false)
-	_star(c,Vector2(109,30),6)
-	if page == SEASON:
-		_atlas(c,M.CUP,Rect2(23,8,80,80))
-	else:
+	_box(c,Rect2(0,0,318,77),ICE,15)
+	var value := ""
+	var hint := ""
+	if page==MATCH:
 		_card_portrait(c)
-	_box(c,Rect2(125,10,183,110),Color.WHITE,15)
-	_box(c,Rect2(141,85,151,27),ICE,11)
-	var heading := _ko("이번 시즌 보상 카드","Season card")
-	var value := tr(str(GameState.get_cat(cat).name))
-	var hint := _ko("한 판 보상　%d / %d장","Match cards %d / %d")%[Reward.week_cards(),Reward.WEEK_CAP]
-	var icon := ""
-	if page == TIER:
-		heading = _ko("현재 등급","Current tier")
+		value = tr(str(GameState.get_cat(cat).name))+_ko(" 카드"," cards")
+		hint = _ko("이번 시즌 한 판 보상  %d / %d장","Match cards  %d / %d")%[Reward.week_cards(),Reward.WEEK_CAP]
+		if Reward.week_cards()>=Reward.WEEK_CAP:
+			hint = _ko("한도 달성 · 골드와 경험치는 계속!","Card cap reached · gold & XP continue")
+	elif page==TIER:
+		_picture(c,Rules.tier_image(tier),Rect2(13,10,56,56))
 		value = tr(Rules.tier_key(score))+" · "+UiKit.commas(score)
-		icon = Rules.tier_image(tier)
-		hint = _ko("최고 등급 달성","Highest tier")
-		if tier+1<Rules.TIERS.size():
-			var next: Array = Rules.TIERS[tier+1]
-			hint = _ko("%s까지 %d점","%s in %d pts")%[tr(next[0]),int(next[1])-score]
-	elif page == SEASON:
-		icon = "can.png"
-		heading = _ko("시즌 순위 보상","Season prizes")
-		value = _ko("최대 %d개","Up to %d")%Reward.rank_prize(1)[1]
-		hint = _ko("최종 %d위까지","Top %d")%Reward.RANK_TOP
-		if rank>0:
-			heading = _ko("현재 시즌 순위","Season rank")
-			value = _ko("예상 %d개","Est. %d")%Reward.rank_prize(rank)[1]
-			hint = _ko("현재 %d위 / %d명","#%d / %d")%[rank,total]
-	_tag(c,Rect2(148,19,137,28),heading)
-	if icon!="":
-		_picture(c,icon,Rect2(143,50,30,30))
-		_txt(c,value,175,65,124,21,INK,true)
+		var count := Reward.week_games()
+		var need := Reward.TIER_MIN_GAMES
+		hint = _ko("이번 시즌 %d / %d판","Matches %d / %d")%[count,need]
+		if count>=need:
+			hint += _ko(" · 조건 충족"," · Qualified")
 	else:
-		_txt(c,value,130,65,173,24,INK,true)
-	_txt(c,hint,145,99,143,15,BLUE,true)
+		_atlas(c,M.CUP,Rect2(13,10,56,56))
+		value = _ko("시즌 상위 %d위까지","Top %d players")%Reward.RANK_TOP
+		hint = _ko("서버 기록 %d판 이상","At least %d recorded matches")%minimum
+		if state=="ok":
+			hint = _ko("서버 기록 %d판 · ","%d games · ")%games+(_ko("조건 충족","Qualified") if games>=minimum or rank>0 else _ko("%d판 더 완료하세요","%d more required")%(minimum-games))
+			if rank>0:
+				value = _ko("현재 %d위 / %d명","#%d / %d")%[rank,total]
+				hint = _ko("예상 보상  캔 %d개","Estimated cans  %d")%Reward.rank_prize(rank)[1]
+		elif state=="fail":
+			hint = _ko("조회 실패 · 시즌 순위 탭으로 재시도","Offline · tap Season to retry")
+		elif state=="loading":
+			hint = _ko("시즌 기록 확인 중…","Loading season…")
+	_txt(c,value,77,25,232,21,INK,true)
+	_txt(c,hint,75,52,235,16,BLUE,true)
 
 func _rewards() -> void:
-	stamp = Mail.stamp
-	pending = _has_mail()
-	_plate(Rect2(18,209,318,47),func(c): _box(c,Rect2(0,0,318,47),Color("d8eeff"),18))
+	_plate(Rect2(18,64,318,47),func(c): _box(c,Rect2(0,0,318,47),Color("d8eeff"),18))
 	var labels := [_ko("한 판","Match"),_ko("등급","Tier"),_ko("시즌 순위","Season")]
-	_joined_tabs(labels,page-1,Rect2(21,212,102,41),105,func(i): _switch(i+1))
-	_table_view = _plate(Rect2(18,267,318,355),_table)
+	_joined_tabs(labels,page-1,Rect2(21,67,102,41),105,func(i): _switch(i+1))
+	scene = _plate(Rect2(18,121,318,77),_hero)
+	_table_view = _plate(Rect2(18,202,318,294),_table)
+	if page==MATCH:
+		var label := _ko("카드 한도와 VIP 혜택","Card limit and VIP")
+		_key(Rect2(18,452,318,44),label+(_ko("  접기 −","  −") if expanded else _ko("  자세히 +","  +")),_toggle_details,ICE,16)
+		if expanded:
+			_plate(Rect2(18,500,318,74),_details)
 	if pending:
-		_key(Rect2(226,580,110,40),_ko("우편함 ›","Inbox ›"),_mail,CYAN,16,13)
+		_key(Rect2(18,panel.size.y-127,318,40),_ko("시즌 정산 보상 · 우편함 ›","Season rewards · Inbox ›"),_mail,CYAN,16,13)
+
+func _toggle_details() -> void:
+	expanded = not expanded
+	_build()
+
+func _details(c: Control) -> void:
+	_txt(c,_ko("카드 1장 = 고양이 1마리 · 시즌 최대 %d장","1 card = 1 cat · %d match cards per season")%Reward.WEEK_CAP,0,14,318,15,MUTED,true)
+	_txt(c,_ko("한도 이후에도 골드와 경험치는 받아요.","Gold and XP continue after the limit."),0,36,318,15,MUTED,true)
+	_txt(c,_ko("VIP는 골드와 경험치 2배","VIP doubles gold and XP"),0,58,318,15,BLUE,true)
 
 func _mail() -> void:
 	if _has_mail():
 		mail_pressed.emit()
 
 func _table(c: Control) -> void:
-	_box(c,Rect2(0,0,318,59),ICE,14)
 	var cards := tr(str(GameState.get_cat(cat).name))+_ko(" 카드"," cards")
-	var head := ""
-	var sub := ""
 	var note := _ko("격주 월요일 0시 정산 (한국 시간)","Alternate Mondays 00:00 KST")
 	var mail := Reward.to_mail if page==TIER else Ranks.mail_claims
 	var extra := _ko("우편함 수령","Inbox") if mail else _ko("플레이 탭 수령","Play tab")
 	var foot := ""
 	if page==MATCH:
-		var left := maxi(0,Reward.WEEK_CAP-Reward.week_cards())
-		head = _ko("판을 마치면 바로 받아요","Awarded after each match")
-		if left<Reward.WEEK_CAP:
-			head = (_ko("이번 시즌 한 판 보상 %d장 남음","%d match cards left")%left) if left else _ko("시즌 카드 한도 달성 · 골드와 경험치는 계속!","Card cap reached · gold and XP continue")
-		sub = _ko("카드 1장 = 고양이 1마리 · 시즌 최대 %d장","1 card = 1 cat · %d match cards per season")%Reward.WEEK_CAP
 		_headers(c,[_ko("순위","Rank"),cards,_ko("기본 골드","Gold"),_ko("경험치","XP")],[27,102,191,275],[54,93,81,85])
 		for i in 4:
 			var y := _stripe(c,i,false)
@@ -354,14 +391,8 @@ func _table(c: Control) -> void:
 			_txt(c,str(Reward.PLACE_GOLD[i]),190,y,42,17)
 			_txt(c,str(Reward.PLACE_XP[i]),232,y,86,17,INK,true)
 		note = _ko("최고 층수 1층당 골드 %d개 추가 · 최대 %d개","%d gold per floor · up to %d")%[Reward.FLOOR_GOLD,Reward.FLOOR_GOLD_MAX]
-		foot = _ko("VIP는 골드와 경험치 2배 · 중도 포기 시 미지급","VIP doubles gold & XP · no rewards if you quit")
+		foot = _ko("경기 종료 즉시 지급 · 중도 포기 시 미지급","Awarded at finish · no rewards if you quit")
 	elif page==TIER:
-		var count := Reward.week_games()
-		var need := Reward.TIER_MIN_GAMES
-		head = _ko("이번 시즌 완료한 경기　%d / %d판","Matches completed　%d / %d")%[count,need]
-		if count>0:
-			head = ("%d / %d  ·  "%[count,need])+(_ko("%d판 더 완료하면 등급 보상","%d more to qualify")%(need-count) if count<need else _ko("등급 보상 조건 충족","Qualified"))
-		_meter(c,Rect2(21,36,276,12),float(count)/need,2)
 		_headers(c,[_ko("등급","Tier"),_ko("트로피","Trophies"),cards],[46,151,265],[90,120,104])
 		for i in Rules.TIERS.size():
 			var y := _stripe(c,i,tier==i)
@@ -375,14 +406,6 @@ func _table(c: Control) -> void:
 			_txt(c,_ko("%d장","%d")%Reward.TIER_CARDS[i],256 if tier==i else 212,y,58 if tier==i else 106,17,INK,true)
 		foot = _ko("시즌 마감 등급 기준 · 한 판 보상과 별도","Final tier · separate from match cards")
 	else:
-		head = _ko("서버에 기록된 경기 %d판 이상","At least %d recorded matches")%minimum
-		if state=="ok":
-			head = _ko("서버 기록 %d판 · ","%d games · ")%games+(_ko("참가 조건 충족","Qualified") if games>=minimum or rank>0 else _ko("%d판 더 완료하세요","%d more required")%(minimum-games))
-		elif state=="fail":
-			head = _ko("기록 조회 실패 · 시즌 순위 탭으로 재시도","Offline · tap Season to retry")
-		elif state=="loading":
-			head = _ko("시즌 기록 확인 중…","Loading season…")
-		sub = _ko("시즌 마감 시 %d위 안에 들면 캔을 받아요.","Finish in the top %d to earn cans.")%Reward.RANK_TOP
 		_headers(c,[_ko("최종 순위","Final rank"),_ko("캔 보상","Cans")],[80,239],[157,157])
 		var start := 1
 		for i in Reward.RANK_PRIZES.size():
@@ -399,28 +422,17 @@ func _table(c: Control) -> void:
 			_txt(c,_ko("%d개","%d")%prize[2],236,y,70,17)
 			start = end+1
 		foot = _ko("등급 카드와 별도로 받아요.","Separate from tier rewards")
-	_txt(c,head,6,19,306,17,INK,true)
-	if sub!="":
-		_txt(c,sub,6,41,306,15,MUTED,true)
-	if pending:
-		_txt(c,_ko("시즌 정산 보상이 도착했어요","Season rewards in inbox"),0,341,202,15,BLUE,true)
-		if page!=MATCH:
-			_txt(c,note,0,321,202,14,MUTED,true)
-		else:
-			_txt(c,note,0,300,318,14,MUTED,true)
-			_txt(c,foot,0,320,202,14,MUTED,true)
-	else:
-		var y := 302 if page==MATCH else 322
-		_txt(c,note if page==MATCH else note+" · "+extra,0,y,318,15,MUTED,true)
-		_txt(c,foot,0,y+20,318,15,MUTED,true)
+	var line := 212 if page==MATCH else 255
+	_txt(c,note if page==MATCH else note+" · "+extra,0,line,318,15,MUTED,true)
+	_txt(c,foot,0,line+21,318,15,MUTED,true)
 
 func _headers(c: Control,labels: Array,centers: Array,widths: Array) -> void:
 	for i in labels.size():
-		_txt(c,labels[i],centers[i]-widths[i]*0.5,78,widths[i],15,MUTED,true)
+		_txt(c,labels[i],centers[i]-widths[i]*0.5,14,widths[i],15,MUTED,true)
 
 func _stripe(c: Control,i: int,active: bool) -> int:
-	var h := 44 if page==MATCH else (38 if pending else 39)
-	var y := 93+i*(h+5)
+	var h := 38
+	var y := 30+i*(h+4)
 	var r := Rect2(0,y,318,h)
 	_box(c,r,Color("f0ac15") if active else (ICE if i%2 else Color("e4f1ff")),11)
 	if active:

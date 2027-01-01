@@ -62,6 +62,7 @@ static func landing_layer(key: String, height: float, size: float) -> Transform2
 
 var paw_pose: Array[Vector3] = []
 var wall_paws := [Vector2.ZERO, Vector2.ZERO]
+var run_lift := 0.0
 var tail_lag := 0.0
 var wince := 0.0
 var _blink := 0.0
@@ -857,8 +858,9 @@ func _review(ci: CanvasItem, id: String, tier: int, width: float, pivot: Vector2
 			for h in [-1,1]:
 				_tile(ci,p.tiles[0],shift+Vector2(h*brace.x,brace.y),anchor,sy,h)
 		elif n.begins_with("Cat_Feet") and step != 0:
+			var lift_height := lerpf(run_lift, 8.0, weight) if run_lift > 0 else 8.0
 			for h in [-1,1]:
-				_tile(ci, p.tiles[0], shift - Vector2(0, 8*maxf(0,-h*step)) + wall_paws[int(h > 0)], anchor, sy, h)
+				_tile(ci, p.tiles[0], shift - Vector2(0, lift_height*maxf(0,-h*step)) + wall_paws[int(h > 0)], anchor, sy, h)
 		else:
 			if id=="char11" and n=="Prop_Head":
 				var tile:Dictionary=p.tiles[0]

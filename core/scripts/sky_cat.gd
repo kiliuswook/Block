@@ -11,6 +11,7 @@ var tail_lag := 0.0
 var brace := Vector2.ZERO
 # Optional left/right paw offsets in art coordinates and radians.
 var paw_pose: Array[Vector3] = []
+var run_lift := 0.0
 var elastic_height := 0.0
 var landing_blend := 0.0
 var relief_blink := 0.0
@@ -177,11 +178,13 @@ func paint(ci: CanvasItem, root: Transform2D, size: float, idx: int, tier: int, 
 	var feet: Array[Transform2D] = []
 	for side: int in [-1,1]:
 		var swing := walk*side*sin(step)
-		var move := Vector2(offsets.z+side*(13*fall-6*up+spring*9)+walk*side*cos(step)*14,offsets.w-maxf(0,swing)*32)
-		move += Vector2(side * brace.x, brace.y)
+		var move := Vector2(offsets.z+side*(13*fall-6*up+spring*9)+walk*side*cos(step)*14,offsets.w)
+		var lift := run_lift if run_lift > 0 else 32.0*q
+		move = move*q - Vector2(0, maxf(0,swing)*lift)
+		move += Vector2(side * brace.x, brace.y)*q
 		var angle := swing*0.26+side*(0.32*fall-0.16*up)-(direction*0.33 if dash>0 else 0.0)
 		var offset := Vector3.ZERO if paw_pose.is_empty() else paw_pose[int(side > 0)]
-		feet.append(body*around(Vector2(125+side*70,246),move*q+Vector2(offset.x,offset.y),angle*q+offset.z))
+		feet.append(body*around(Vector2(125+side*70,246),move+Vector2(offset.x,offset.y),angle*q+offset.z))
 	var prop_xf:=body
 	var closed_drawn := false
 	var common_blink:=wince

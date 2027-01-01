@@ -43,7 +43,10 @@ func _ready() -> void:
 	var book = title._book
 	var draw = title._draw_book
 	check(play._take == 1 and play._age >= play.Pet.DURATION,"Play entry must finish once")
-	check(play._actor_picture.material != null,"Missing play outline")
+	check(play._actor_picture.material == null,"Play cat should match the collection without a white rim")
+	var help := (play.info_btns[0] as Button).get_global_rect()
+	var gift := (play.reward_btn as Button).get_global_rect()
+	check(help.size.is_equal_approx(gift.size) and is_equal_approx(help.position.y,gift.position.y) and help.end.x<=gift.position.x,"Guide and reward must share one row")
 	title._lobby_goto(title.TAB_CHARS,true)
 	await frames(60)
 	check(book.reaction_count == 1 and book.clock-book.touched >= book.Pet.DURATION,"Book entry must finish once")
