@@ -123,3 +123,42 @@ func unlock(id: String,t: float) -> void:
 	text("캐릭터 탭에서 대표 냥이로 선택할 수 있어요." if ko() else "Choose your new cat in the Cats tab.",20,293,314,16,Muted)
 	finish()
 
+
+# The header and bar always read the same animated total from the result.
+const Profile := preload("res://core/scripts/user_hud.gd")
+const HEADER := 82
+const GOLD_AT := Vector2(120,42)
+const CatPose := preload("res://core/scripts/cat_squeeze.gd")
+
+func result_header(total: int, gold: int) -> void:
+	Profile.draw_meadow_profile(ci,total,Bm.vip_active(),xf.translated_local(Vector2(17,7)).scaled_local(Vector2.ONE*0.43))
+	reset()
+	for i in 2:
+		var x := 96+127*i
+		box(x,23,114,45,16,Ink)
+		box(x,20,114,45,16,White if i==0 else Sun,3)
+		icon("coin.png" if i==0 else "can.png",x+24,42,30)
+		var amount := gold if i==0 else GameState.cans
+		text(UI.commas(amount) if amount<10000 else UI.short_num(amount,true),x+41,42,65,24)
+	box(18,HEADER-2,318,2,1,Color("d7e8f7"))
+	xf = xf.translated_local(Vector2(0,HEADER))
+	reset()
+
+func xp_bar(total: int,y: int) -> void:
+	var need := Account.xp_to_next_at(total)
+	var line := "%d / %d XP"%[Account.xp_in_level_at(total),need] if need>0 else ci.tr("MENU_LEVEL_MAX")
+	text("Lv. %d"%Account.level_at(total),18,y,49,16,Ink,-1)
+	box(73,y-6,160,13,7,Ice,2)
+	var fill := 156*Account.progress_at(total)
+	if fill>0: box(75,y-4,maxf(3,fill),9,4,Color("05c596"))
+	text(line,236,y,100,16,Ink,1)
+
+# Same 222 x 111 island, 106-unit actor and foot (195,176) as meadow_cats.
+func result_island(pose: RefCounted, x: float, y: float, w: float, hop: float) -> void:
+	var k := w/222.0
+	ci.draw_texture_rect(Island,Rect2(x-w/2,y,w,w/2),false)
+	var foot := Vector2(x,y+19*k-hop)
+	var skin := GameState.cat_skin(GameState.selected_cat)
+	if not pose.reviewed_skin(skin) or not pose.paint(ci,skin,106*k,foot,xf,0):
+		cat(foot-Vector2(0,53*k),106*k,skin)
+	reset()

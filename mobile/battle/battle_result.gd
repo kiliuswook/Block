@@ -769,7 +769,7 @@ func _coins(c: Vector2, at: float) -> void:
 
 
 ## 1등 꽃가루 — 별·반짝이 그림이 카드 위에서 흔들리며 떨어진다 (도장이 찍힌 뒤 한 번).
-func _draw_confetti() -> void:
+func _draw_confetti(xp_y := -1.0) -> void:
 	var t0 := FX_RANK + 0.3
 	var tex_names := ["star.svg", "art_sparkle.png"]
 	for j in CONFETTI:
@@ -785,6 +785,10 @@ func _draw_confetti() -> void:
 		var sz := 26.0 + 18.0 * h2
 		var col: Color = CONFETTI_COLS[j % CONFETTI_COLS.size()]
 		col.a = 1.0 - pow(k, 4.0)
+		if xp_y>=0:
+			var tf := _base_now()
+			var distance := absf((tf*Vector2(x,y)).y-xp_y)/tf.get_scale().y
+			col.a *= smoothstep(sz*0.65+21,sz*0.65+48,distance)
 		var rot := _t * (2.0 + 3.0 * h) * (1.0 if j % 2 == 0 else -1.0)
 		draw_set_transform_matrix(_base_now() * Transform2D(rot, Vector2.ONE, 0.0, Vector2(x, y)))
 		UiKit.draw_tex(self, tex_names[j % 2], Rect2(-sz / 2.0, -sz / 2.0, sz, sz), col)
@@ -861,8 +865,18 @@ func _portrait() -> bool:
 func _has_bonus() -> bool:
 	return int(cards.get("want",0))>0 or int(cards.get("n",0))>0
 
+var _result_pose := Finish.CatPose.new()
+const XP_SPACE := 30
+
+func _reward_progress() -> float:
+	return _smooth(_k(FX_PAY+0.1,FX_PAY_COUNT))
+
+func _result_xp() -> int:
+	var gain := int(pay.get("xp",0))
+	return int(pay.get("xp_from",GameState.xp-gain))+roundi(gain*_reward_progress())
+
 func _bounds() -> Rect2:
-	var h := 670 if _has_bonus() else 624
+	var h := (670 if _has_bonus() else 624)+XP_SPACE+Finish.HEADER
 	var u := minf(size.x/390.0,size.y/(h+36.0))
 	var wh := Vector2(354,h)*u
 	return Rect2((size-wh)/2,wh)
@@ -903,17 +917,23 @@ func _focus_pulse(start: float,duration: float) -> float:
 func _draw_finish() -> void:
 	var r := _bounds()
 	var u := r.size.x/354
-	var h := 670 if _has_bonus() else 624
+	var h := (670 if _has_bonus() else 624)+XP_SPACE+Finish.HEADER
 	var k := 0.9+0.1*_back(_k(0,FX_CARD))
 	draw_rect(Rect2(Vector2.ZERO,size),Color("06133ab8"))
 	var p := Finish.new(self,r.get_center()-r.size*k/2,u*k)
 	p.panel(354,h)
+	h -= Finish.HEADER
+	var xp_total := _result_xp()
+	var level_time := _level_time()
+	var level_gold := _level_gold_shown(level_time)
+	var gold := int(pay.get("gold",0))
+	var start := int(pay.get("gold_from",GameState.gold-gold-int(pay.get("level_gold",0))))
+	p.result_header(xp_total,start+roundi(gold*_reward_progress())+level_gold)
 	p.banner(112)
 	var ko := Finish.ko()
 	var land := _k(FX_RANK,0.4)
 	var hop := sin(PI*land)*14
-	draw_texture_rect(Finish.Island,Rect2(31,84,90,45),false)
-	p.cat(Vector2(76,69-hop),56,GameState.cat_skin(GameState.selected_cat))
+	p.result_island(_result_pose,76,84,90,hop)
 	if my_rank==1:
 		p.icon("art_crown.png",76,34-hop,32)
 	p.icon("art_sparkle.png",305,44,22)
@@ -951,9 +971,7 @@ func _draw_finish() -> void:
 	else:
 		p.text("이번 판 보상" if ko else "Rewards",18,149,160,19,Finish.Ink,-1)
 	p.text(("내 최고 %d층" if ko else "Personal best: %d")%int(pay.get("floors",0)),180,149,156,14,Finish.Muted,1)
-	var level_time := _level_time()
-	var level_gold := _level_gold_shown(level_time)
-	_loot(p, level_gold)
+	_loot(p, level_gold,xp_total)
 	var dy := 46 if _has_bonus() else 0
 	if dy>0:
 		p.box(18,260,318,39,11,Color("fff6c9"))
@@ -972,6 +990,8 @@ func _draw_finish() -> void:
 		elif cards.get("capped",false): note = "주간 한도" if ko else "Weekly cap"
 		p.box(236,267,90,25,10,Finish.Sun)
 		p.text(note,239,279,84,14)
+	p.xp_bar(xp_total,272+dy)
+	dy += XP_SPACE
 	p.text(("현재 순위" if _early else "최종 순위") if ko else "Standings",18,272+dy,118,19,Finish.Ink,-1)
 	p.text(("생존자 순위는 잠정 기록" if _early else "개인 최고 층") if ko else ("Survivors provisional" if _early else "Best floor"),139,272+dy,197,14,Finish.Muted,1)
 	var base := p.xf
@@ -999,7 +1019,7 @@ func _draw_finish() -> void:
 		_draw_record_ribbon(p, record_time)
 	if level_time > 0 and level_time < LEVEL_DURATION:
 		_draw_level_reward(p, level_time, level_gold)
-	if my_rank==1 and _t<FX_END: _draw_confetti()
+	if my_rank==1 and _t<FX_END: _draw_confetti((base*Vector2(177,272+dy-XP_SPACE)).y)
 	p.finish()
 
 func _promotion_alpha() -> float:
@@ -1250,7 +1270,7 @@ func _standing(p: Finish,f: RefCounted) -> void:
 		p.text(tr("BATTLE_ME") if f.is_me else "AI",69,0,26,13,Finish.Ink if f.is_me else Color.WHITE)
 	p.text(tr("HUD_FLOOR").format({"n":f.floors}),98,0,51,17,Finish.Ink,1)
 
-func _loot(p: Finish, level_gold: int) -> void:
+func _loot(p: Finish, level_gold: int, xp_total: int) -> void:
 	var ko := Finish.ko()
 	var wait := _room and _receipt.is_empty()
 	var vip := bool(pay.get("vip",false))
@@ -1261,7 +1281,7 @@ func _loot(p: Finish, level_gold: int) -> void:
 	if level_gold>0: sub = "레벨 보상 포함" if ko else "Incl. level up"
 	var rating := tr(Rules.tier_key(total))+" "+UiKit.commas(total)
 	if wait: rating = "서버 확인 중" if ko else "Syncing"
-	var captions := [rating,sub,"Lv. "+str(Account.level_at(int(pay.get("xp_from",GameState.xp-xp))+xp))]
+	var captions := [rating,sub,"Lv. "+str(Account.level_at(xp_total))]
 	if _forfeit:
 		captions[1] = "지급 제외" if ko else "Forfeited"
 		captions[2] = captions[1]

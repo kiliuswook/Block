@@ -11,6 +11,7 @@ var coins: int
 var xp: int
 var vip: bool
 var cost: bool
+var pose := F.CatPose.new()
 
 func _ready() -> void:
 	super()
@@ -32,11 +33,19 @@ func show_stats(height: int, highest: int, sec: int, fresh: bool, pay: Dictionar
 	vip = Bm.vip_on() and (coins>0 or xp>0)
 	cost = Bm.plays_on() and Bm.energy_mode(Bm.PLAY_SINGLE)
 	right_key.accessibility_name = tr("POP_RETRY")
-	var top := 0.0
-	if popup.hud != null and size.y>size.x:
-		top = maxf(popup.hud.rect().end.y,popup.hud.row2_bottom())+size.x*0.02
-	present(475 if floors>0 else 430,top)
+	present((475 if floors>0 else 430)+F.HEADER)
+	if popup.hud != null:
+		popup.hud.set_result_target(_gold_target)
+		if not visibility_changed.is_connected(_release_header):
+			visibility_changed.connect(_release_header)
 	right_key.queue_redraw()
+
+func _release_header() -> void:
+	if not is_visible_in_tree() and is_instance_valid(popup.hud):
+		popup.hud.set_result_target(Callable())
+
+func _gold_target() -> Vector2:
+	return get_global_transform()*(origin+F.GOLD_AT*unit)
 
 func _exit(retry: bool) -> void:
 	if leaving or not is_visible_in_tree() or popup._lvup.visible: return
@@ -50,7 +59,7 @@ func _exit(retry: bool) -> void:
 		popup.call_deferred("emit_signal","title_pressed")
 
 func coin_origin() -> Vector2:
-	return get_global_transform()*(origin+Vector2(95,313)*unit)
+	return get_global_transform()*(origin+Vector2(95,313+F.HEADER)*unit)
 
 func _draw_retry() -> void:
 	var p := F.new(right_key,Vector2(0,2 if right_key.is_pressed() else -1)*unit,unit)
@@ -62,11 +71,16 @@ func _draw_retry() -> void:
 	p.finish()
 
 func _draw() -> void:
-	var p := _paper()
+	var p := F.new(self,origin,unit)
+	p.panel(354,card_h)
+	var total := int(popup._xp_val)
+	p.result_header(total,popup.hud.gold_shown() if popup.hud!=null else GameState.gold)
+	p.banner(168)
+	p.icon("art_sparkle.png",143,43,15)
+	p.icon("art_sparkle.png",315,83,18)
 	var ko := F.ko()
 	var hop := sin(PI*clampf(elapsed/0.48,0.0,1.0))
-	draw_texture_rect(F.Island,Rect2(28,116,123,61.5),false)
-	p.cat(Vector2(89,104-7*hop),78,GameState.cat_skin(GameState.selected_cat))
+	p.result_island(pose,92,108,131,7*hop)
 	p.text("이번 기록" if ko else tr("SOLO_STAT_FLOOR"),156,48,150,20,Color.WHITE)
 	var floor_s := tr("HUD_FLOOR").format({"n":floors})
 	p.text(floor_s,158,95 if record else 110,146,55+roundi(5*hop),F.Sun,0,4)
@@ -104,14 +118,7 @@ func _draw() -> void:
 			p.text("눌러서 건너뛰기" if ko else "Tap to skip",188,264,148,14,F.Muted,1)
 		_reward(p,18,coins,true)
 		_reward(p,180,xp,false)
-		var total := int(popup._xp_val)
-		var need := Account.xp_to_next_at(total)
-		var line := "%d / %d XP"%[Account.xp_in_level_at(total),need] if need>0 else tr("MENU_LEVEL_MAX")
-		p.text("Lv. %d"%Account.level_at(total),18,367,49,16,F.Ink,-1)
-		p.box(73,361,160,13,7,F.Ice,2)
-		var fill := 156*Account.progress_at(total)
-		if fill>0: p.box(75,363,maxf(3,fill),9,4,Color("21be75"))
-		p.text(line,236,367,100,16,F.Ink,1)
+		p.xp_bar(total,367)
 	p.finish()
 	if elapsed>(0.925 if show_record_fx else 0.55) and popup._phase=="done": set_process(false)
 

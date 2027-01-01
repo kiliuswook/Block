@@ -190,6 +190,14 @@ var _reward_pulse := Vector2.ZERO
 const CELEB_STEP := 0.07
 const CELEB_FLY := 0.45
 var _xp_shown := -1
+var result_target := Callable()
+
+# The solo result paints the profile and wallet. Keep this layer for flying coins.
+func set_result_target(target: Callable) -> void:
+	result_target = target
+	_card.visible = not target.is_valid()
+	_layout()
+
 var _gain_text := ""  # 골드 위에 잠깐 뜨는 "+49 G"
 var _gain_a := 0.0
 var _gain_rise := 0.0
@@ -335,7 +343,7 @@ func _layout() -> void:
 		_card.position = _placed
 	_gear.position = Vector2(w - 16.0 - 38.0, 16.0)  # 이름 오른쪽 끝 자리 — 그릴 때 이름 옆으로 옮긴다
 	# 지갑 알약 둘 — 오른쪽 가장자리에서 왼쪽으로.
-	_wallet.visible = show_wallet and header != "lv_only"
+	_wallet.visible = show_wallet and header != "lv_only" and not result_target.is_valid()
 	_num_px = NUM_PX
 	_abbr = 0
 	var pw := _pill_w(_gold_text()) + PILL_GAP + _pill_w(_cans_text())
@@ -768,6 +776,7 @@ func pop_gain(amount: int) -> void:
 
 ## 골드 글자의 화면 좌표 — 결과 화면에서 코인이 날아올 과녁.
 func gold_target() -> Vector2:
+	if result_target.is_valid(): return result_target.call()
 	if not is_instance_valid(_wallet):
 		return Vector2.ZERO
 	if not _wallet.visible:
@@ -915,7 +924,8 @@ var meadow_profile := false:
 				_card.queue_redraw()
 
 # The root continues under the level badge. Keep the tip tangent to the ring.
-func _draw_meadow_profile(ci: Control, xp: int, vip: bool) -> void:
+static func draw_meadow_profile(ci: Control, xp: int, vip: bool, xf := Transform2D.IDENTITY) -> void:
+	ci.draw_set_transform_matrix(xf)
 	var c := Vector2(72,71)
 	var ink := MeadowUI.NAVY
 	var full := Account.xp_to_next_at(xp)<=0
@@ -937,6 +947,7 @@ func _draw_meadow_profile(ci: Control, xp: int, vip: bool) -> void:
 			ci.draw_polygon(pts,PackedColorArray([Color.WHITE]),uv,tex)
 	else:
 		Player.paint_cat(ci,c+Vector2(0,10),71,0,true,false,skin)
+	ci.draw_set_transform_matrix(xf)
 	var path := PackedVector2Array()
 	for j in 101:
 		path.append(c+Vector2.from_angle(deg_to_rad(125+252*j/100.0))*60)
@@ -946,9 +957,9 @@ func _draw_meadow_profile(ci: Control, xp: int, vip: bool) -> void:
 		path.append(end.bezier_interpolate(control,Vector2(125,100),Vector2(121,105),j/14.0))
 	_tail_line(ci,path,ink,24)
 	_tail_line(ci,path,Color("c1d8f4"),15)
-	ci.draw_set_transform(Vector2(0,-1.7))
+	ci.draw_set_transform_matrix(xf.translated_local(Vector2(0,-1.7)))
 	_tail_line(ci,path,Color.WHITE,11)
-	ci.draw_set_transform(Vector2.ZERO)
+	ci.draw_set_transform_matrix(xf)
 	if ratio>0:
 		var length := path_length(path)*ratio
 		var filled := PackedVector2Array([path[0]])
@@ -967,18 +978,18 @@ func _draw_meadow_profile(ci: Control, xp: int, vip: bool) -> void:
 	box.border_color = ink
 	box.set_border_width_all(6)
 	ci.draw_style_box(box,badge)
-	var level := tr("MENU_LEVEL").format({"level":Account.level_at(xp)})
+	var level := ci.tr("MENU_LEVEL").format({"level":Account.level_at(xp)})
 	MeadowUI.label(ci,level,badge.grow(-6),36)
 	if vip:
 		UiKit.draw_tex(ci,"art_crown.png",Rect2(47,19,49,42))
 
 
-func path_length(path: PackedVector2Array) -> float:
+static func path_length(path: PackedVector2Array) -> float:
 	var total := 0.0
 	for j in range(1,path.size()): total += path[j-1].distance_to(path[j])
 	return total
 
-func _tail_line(ci: Control,path: PackedVector2Array,col: Color,width: float) -> void:
+static func _tail_line(ci: Control,path: PackedVector2Array,col: Color,width: float) -> void:
 	ci.draw_polyline(path,col,width,true)
 	for p in [path[0],path[-1]]:
 		ci.draw_circle(p,width*0.5,col,true,-1,true)
@@ -992,7 +1003,7 @@ func _draw_card_compact() -> void:
 	var vip: bool = Bm.vip_active()
 	# VIP 금테는 얼굴 원 바깥에 따로 두르고(2026-12-20 원더 "VIP 프로필 테두리 어색해 개선"), 경험치 원은 보통과 같게
 	if meadow_profile:
-		_draw_meadow_profile(ci,xp_total,vip)
+		draw_meadow_profile(ci,xp_total,vip)
 		return
 	if vip:
 		_draw_vip_ring(ci, c, r)
