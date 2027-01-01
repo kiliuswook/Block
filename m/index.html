@@ -4,7 +4,7 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63119704,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=cc17a71600324fe1"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63080580,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=00c96bc166df7b73"};
 for(const url of ['index.wasm']){
  const hint=document.createElement('link')
  hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.href=url
@@ -125,7 +125,7 @@ body {
   document.addEventListener('DOMContentLoaded', fitCanvas);
 })();
 </script>
-<link rel="preload" as="image" href="boot-v1/cloud_b1.svg?v=866eb7c31ddda7e0"><style>@font-face{font-family:BootJua;src:url(boot-v1/small.woff) format('woff');font-display:swap}
+<link rel="preload" as="image" href="boot-v1/cloud_b1.svg"><style>@font-face{font-family:BootJua;src:url(boot-v1/small.woff) format('woff');font-display:swap}
 
 body #status,#boot-prep,#b2,#boot-ci{position:fixed;inset:0;margin:auto;overflow:hidden;width:100%;height:100%;z-index:50;display:block;visibility:visible;background:#1675dc;font:400 17px BootJua,sans-serif;text-align:center;touch-action:none}
 @media(pointer:fine) and (min-aspect-ratio:9/16){body #status,#boot-prep,#b2,#boot-ci{width:56.25vh}}
@@ -183,7 +183,7 @@ body #status[hidden],#boot-prep[hidden],#boot-ci[hidden],#b2[hidden],#status [hi
 @keyframes boot-float{50%{transform:translateY(-5px)}}
 @keyframes boot-twinkle{50%{opacity:.32;transform:scale(.73)}}
 @media(prefers-reduced-motion:reduce){.boot-stage .island,.boot-star{animation:none}}
-.boot-sky,#b2.game{background:#2371ef url(boot-v1/cloud_b1.svg?v=866eb7c31ddda7e0) center/100% 100%}
+.boot-sky,#b2.game{background:#2371ef url(boot-v1/cloud_b1.svg) center/100% 100%}
 #boot-prep .boot-pad i{animation-delay:0s}
 #boot-prep .boot-pad i:nth-child(2){animation-delay:.21s}
 #boot-prep .boot-pad i:last-child{animation-delay:.42s}
