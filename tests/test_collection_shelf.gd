@@ -55,6 +55,19 @@ func _ready() -> void:
 		await frames(2,tag+"-late")
 		await frames(5,tag+"-closed")
 		check(book.fold_amount==1 and book.expand_key.visible and not book.fold_card.visible,"closed")
+		if k==1:
+			# All nine fit after collapse. A downward pull over a tile should
+			# expand the shelf without selecting the item or firing its action.
+			var pos: Vector2 = book.scroll.get_global_rect().get_center()
+			_press(pos,true)
+			_move(pos+Vector2(0,60))
+			await frames(2)
+			_press(pos+Vector2(0,60),false)
+			await frames(14)
+			check(not book.compact and book.fold_amount==0,"pull down on short gear list")
+			check(not t._wpn.pop_open() and book.featured==initial,"drag consumed click")
+			book._fold_to(true)
+			await frames(12)
 		book.expand_key.pressed.emit()
 		await frames(10)
 		check(book.fold_amount==0 and book.scroll.position.y==y,"expanded")
@@ -85,3 +98,20 @@ func _ready() -> void:
 	t.queue_free()
 	print("SHELF ", "FAIL" if failed else "PASS")
 	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(),1 if failed else 0)
+
+
+func _press(pos: Vector2, down: bool) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = down
+	ev.position = pos
+	ev.global_position = pos
+	get_viewport().push_input(ev, true)
+
+
+func _move(pos: Vector2) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = pos
+	ev.global_position = pos
+	ev.button_mask = MOUSE_BUTTON_MASK_LEFT
+	get_viewport().push_input(ev, true)

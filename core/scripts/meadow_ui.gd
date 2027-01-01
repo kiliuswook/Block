@@ -7,6 +7,10 @@ enum { BOLT, MEDAL, MAIL, GEAR, CUP, GIFT, TIER, SWAP, SHOP, CAPSULE, CAT, GUN, 
 
 const Fit := preload("res://core/scripts/screen_fit.gd")
 
+# Shared by energy/gold and achievements/cans. Includes the top safe inset.
+static func top_pill(slot: int,view_width: float,safe_top: float) -> Rect2:
+	return Rect2(170 if slot==0 else view_width-498,safe_top+53,230 if slot==0 else 237,96)
+
 # Keep the 390-wide stroke weight when an arena or dialog is fitted again.
 # Cap compensation on unusually short screens to protect the inner artwork.
 static func stroke_scale(c: Control) -> float:

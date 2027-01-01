@@ -15,6 +15,7 @@ func frames(n: int) -> void:
 
 func _ready() -> void:
 	GameState.save_enabled = false
+	Bm.plays_force = 1
 	get_window().content_scale_size = ScreenFit.BASE
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	get_window().size = Vector2i(390,844)
@@ -70,6 +71,44 @@ func _ready() -> void:
 	title._lobby_goto(title.TAB_BATTLE,true)
 	await frames(60)
 	check(play._take == 2 and book.reaction_count == 1,"Re-entry must play exactly once")
+	# Play, currency labels and hit regions must use the same two rectangles.
+	var pills := [title._energy_btn.get_global_rect(),title._achv_btn.get_global_rect()]
+	for page in [title.TAB_SHOP,title.TAB_CHARS,title.TAB_ITEMS,title.TAB_GACHA]:
+		title._lobby_goto(page,false)
+		await frames(10)
+		for i in 2:
+			var pill: Button = title._user_hud._wallet_keys[i]
+			check(pill.is_visible_in_tree() and pill.get_global_rect()==pills[i],"Currency alignment")
+	GameState.gold = 1500
+	GameState.cans = 150
+	for j in 3:
+		draw.select(j%2)
+		await frames(8)
+		draw.purchase(10)
+		await frames(38)
+		check(draw.prizes.size()==10 and draw.skip_btn.visible,"ten draws ready")
+		if j==2:
+			draw.touch_draw()
+			await frames(37)
+			draw.touch_draw()
+			await frames(36)
+			draw.touch_draw()
+			await frames(10)
+			check(draw.current==2,"two revealed")
+		var committed := [GameState.gold,GameState.cans,GameState.copies.duplicate(),GameState.weapon_copies.duplicate()]
+		var pull: Array = draw.prizes.duplicate(true)
+		draw.skip_btn.pressed.emit()
+		draw.skip_show()
+		draw.touch_draw()
+		await frames(12)
+		check(draw.phase==draw.GATHER and not title._gacha_result.visible,"skip waits for flight")
+		await frames(5)
+		check(title._gacha_show.visible and draw.clock>=draw.ARRIVE,"tray visible after arrival")
+		await frames(24)
+		check(draw.hits.size()==10 and title._gacha_result.visible and not title._gacha_show.visible,"result after landing")
+		check(pull==draw.prizes and committed==[GameState.gold,GameState.cans,GameState.copies,GameState.weapon_copies],"skip must not repeat rewards")
+		draw.request_close()
+		await frames(22)
 	title.queue_free()
 	await frames(3)
 	print("Lobby motion ", "FAIL" if failed else "PASS")

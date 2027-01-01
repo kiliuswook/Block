@@ -73,9 +73,17 @@ func setup(owner_title,view: Vector2,safe: Vector2,bottom: float) -> void:
 	refresh()
 
 func skip_show() -> void:
-	if not host._gacha_show.visible:
+	if not host._gacha_show.visible or phase==GATHER:
 		return
 	skipped = true
+	skip_btn.hide()
+	if prizes.size()>1 and current<prizes.size() and not DrawMotion._skip():
+		phase = GATHER
+		clock = 0
+		crank = -1
+		Sfx.play("puff")
+		overlay.queue_redraw()
+		return
 	host._gacha_show.finish()
 
 func select(i: int) -> void:
@@ -211,7 +219,9 @@ var overlay := Control.new()
 var skip_btn: Button
 var prizes: Array
 var current := 0
-enum { SPIN, WAITING, OPENING, NEXT }
+enum { SPIN, WAITING, OPENING, NEXT, GATHER }
+const ARRIVE := 0.52
+const HOLD := 0.18
 var phase := SPIN
 var clock := 0.0
 var crank := -1.0
@@ -301,7 +311,7 @@ func begin_draw(data: Array) -> void:
 	overlay.queue_redraw()
 
 func touch_draw() -> void:
-	if phase==SPIN: return
+	if phase in [SPIN,GATHER]: return
 	if current>=prizes.size():
 		if phase==NEXT:
 			phase = WAITING
@@ -331,6 +341,13 @@ func tick_draw(dt: float) -> void:
 	clock += minf(dt,0.09)
 	var multi := prizes.size()>1
 	match phase:
+		GATHER:
+			if before<ARRIVE and clock>=ARRIVE:
+				Sfx.play("reveal")
+			if clock>=ARRIVE+HOLD:
+				current = prizes.size()
+				host._gacha_show.finish()
+				return
 		SPIN:
 			crank = clock
 			if before<0.12 and clock>=0.12:
@@ -371,6 +388,7 @@ func prize_id(i: int) -> String:
 	return str(prizes[i].get("gear",prizes[i].cat))
 
 func paint_overlay() -> void:
+	var arrived := phase==GATHER and clock>=ARRIVE
 	var last_arrival := phase==NEXT and current==prizes.size() and current>1
 	if current>=prizes.size() and not last_arrival: return
 	var c := overlay
@@ -387,7 +405,7 @@ func paint_overlay() -> void:
 	if phase!=SPIN:
 		label(c,word("장비 뽑기","Gear") if gear else word("캐릭터 뽑기","Cats"),Rect2(0,inset+102*h,390,24*h),18*k,Color("daeaff"))
 		var prompt := word("어떤 장비가 나올까?","Which gear will it be?") if gear else word("어떤 고양이가 나올까?","Which cat will it be?")
-		label(c,"%d / %d"%[mini(current+1,prizes.size()),prizes.size()] if multi else prompt,Rect2(0,inset+130*h,390,38*h),27*k,YELLOW if multi else WHITE)
+		label(c,"%d / %d"%[prizes.size() if arrived else mini(current+1,prizes.size()),prizes.size()] if multi else prompt,Rect2(0,inset+130*h,390,38*h),27*k,YELLOW if multi else WHITE)
 		if skip_btn.visible:
 			var sr := skip_btn.get_rect()
 			sr.position.y += 2.7*UI.press_depth(skip_btn)
@@ -400,17 +418,20 @@ func paint_overlay() -> void:
 		if multi:
 			for i in prizes.size():
 				var r := tray_rect(i)
-				if i>=current:
-					box(c,r,Color("ffe75b" if i==current else "586893"),14)
+				if i>=current and not arrived:
+					var active := i==current and phase!=GATHER
+					box(c,r,Color("ffe75b" if active else "586893"),14)
 					box(c,r.grow(-2),Color("101b45"),12)
-					label(c,str(i+1),r,19,YELLOW if i==current else Color("8394b9"))
+					label(c,str(i+1),r,19,YELLOW if active else Color("8394b9"))
 				else:
 					box(c,r,Color("faf3ff" if gear else "fff9e5"),14,2,Color("d9b9ff" if gear else "ffda73"))
 					var id := prize_id(i)
 					art(c,id,Rect2(r.position+Vector2(7,3),Vector2(52,r.size.y*0.62)))
 					label(c,item_name(id),Rect2(r.position+Vector2(3,r.size.y*0.66),Vector2(60,r.size.y*0.26)),15*k)
 					if prizes[i].fresh: badge(c,Rect2(r.position-Vector2(1,4),Vector2(34,17)),"NEW",RED,12)
-	if not last_arrival:
+	if phase==GATHER:
+		paint_gather(center,k)
+	elif not last_arrival:
 		paint_capsule(center,k,multi)
 	if multi and phase==NEXT and current>0 and not DrawMotion._skip():
 		var slot := tray_rect(current-1)
@@ -420,6 +441,34 @@ func paint_overlay() -> void:
 			for i in 2:
 				var point := slot.get_center()+slot.size*0.51*Vector2.from_angle(-0.86+PI*i)
 				Kit.art_icon(c,"art_sparkle.png",point,19*pulse*k)
+
+# One playhead for every remaining prize. Never mutate the purchased pull.
+func paint_gather(center: Vector2,k: float) -> void:
+	var u := clampf(clock/ARRIVE,0,1)
+	var fan := 1.0-pow(1.0-u,3)
+	var fall := smoothstep(0.24,1.0,u)
+	var arc := sin(PI*u)
+	if u<1.0:
+		_pop_light(center,Vector2.ONE*205*k,0.84*(1.0-u))
+		overlay.draw_set_transform(center,0,Vector2.ONE*k)
+		_pop_burst(0.548+0.455*u)
+		overlay.draw_set_transform(Vector2.ZERO)
+	for i in range(current,prizes.size()):
+		var slot := tray_rect(i)
+		if u>=1.0:
+			var pulse := sin(PI*clampf((clock-ARRIVE)/HOLD,0,1))
+			if pulse>0.01:
+				box(overlay,slot.grow(-2),Color(1,0.91,0.39,0.24*pulse),12)
+				Kit.art_icon(overlay,"art_sparkle.png",slot.position+Vector2(slot.size.x-6,7),18*k*pulse)
+			continue
+		var dim := Vector2(52,slot.size.y*0.62)
+		var dest := slot.position+Vector2(7,3)+dim*0.5
+		var pos := Vector2(lerpf(center.x,dest.x,fan),lerpf(center.y,dest.y,fall))
+		pos.y += ((i/5)*78.0-94.0)*arc*k
+		var size_px := dim*(0.35+0.65*smoothstep(0,0.23,u)+0.24*arc)
+		_pop_light(pos,Vector2.ONE*40*k,0.42*arc)
+		if arc>0.1: star(overlay,pos+Vector2(-16,-25)*k,7*k*arc,YELLOW)
+		art(overlay,prize_id(i),Rect2(pos-size_px/2,size_px))
 
 func paint_capsule(center: Vector2,k: float,multi: bool) -> void:
 	var c := overlay

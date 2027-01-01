@@ -85,7 +85,9 @@ func setup(owner_panel, view: Vector2, safe: Vector2, bottom: float) -> void:
 		art.draw.connect(draw_tile.bind(art,id))
 		tile_art[id] = art
 		tiles[id] = b
-	if gallery: bind_shelf(self,scroll,bottom/scale.y,hero_action,layout_shelf)
+	if gallery:
+		bind_shelf(self,scroll,bottom/scale.y,hero_action,layout_shelf)
+		scroll.gui_input.connect(_shelf_gesture)
 	var root: Control = panel._pop
 	(root.get_meta("card") as Control).hide()
 	dialog.mount(root,pop,request_close)
@@ -105,7 +107,7 @@ func setup(owner_panel, view: Vector2, safe: Vector2, bottom: float) -> void:
 		layer.hide()
 		pop.add_child(layer)
 	fit_cat.draw.connect(func():
-		Player.paint_cat(fit_cat,Vector2(45,84),42,0.0,true,false,GameState.cat_skin(GameState.selected_cat)))
+		Player.paint_cat(fit_cat,fit_center(panel._view,panel._stage),42,0.0,true,false,GameState.cat_skin(GameState.selected_cat)))
 	fit_icon.draw.connect(paint_fit_icon)
 	pop.add_child(stage_pulse)
 	if not gallery:
@@ -375,6 +377,35 @@ func toggle_fit() -> void:
 		finish_fit()
 	pop.queue_redraw()
 
+const PREVIEW_CENTER := Vector2(56,96)
+var icon_bounds := {}
+
+func art_bounds(id: String,n: int) -> Rect2:
+	var key := id+str(n)
+	if not icon_bounds.has(key):
+		var tex := W.icon_tex(id,n)
+		var img := tex.get_image() if tex else null
+		var r := Rect2(0,0,192,192)
+		if img and (not img.is_compressed() or img.decompress()==OK):
+			r = Rect2(img.get_used_rect())
+		icon_bounds[key] = r
+	return icon_bounds[key]
+
+func icon_center(id: String,n: int) -> Vector2:
+	return PREVIEW_CENTER+(Vector2(96,96)-art_bounds(id,n).get_center())*(51.0/192)
+
+func fit_center(id: String,n: int) -> Vector2:
+	var cfg: Dictionary = fitting_pose.SETUP[id]
+	var height := 42.0*247/194
+	var offset := Vector2(cfg.dx+cfg.x,cfg.y-cfg.dy)
+	if fitting_pose.polish: offset += fitting_pose.REST_SHIFT[id]
+	var xf := Transform2D(cfg.base,Vector2(0,21)+offset*height/76.8)
+	xf = xf.scaled_local(Vector2.ONE*height*0.009*float(cfg.idle)/192)
+	var bounds := art_bounds(id,n)
+	bounds.position -= Vector2(cfg.ax,cfg.ay)
+	var cat := Rect2(-21,21-height,42,height)
+	return PREVIEW_CENTER-cat.merge(xf*bounds).get_center()
+
 func position_fit() -> void:
 	fit_cat.position.x = -7*(1-smoothstep(0,1,fit_progress))
 	fit_cat.self_modulate.a = smoothstep(0.18,0.86,fit_progress)
@@ -390,11 +421,11 @@ func paint_fit_icon() -> void:
 	var d := height*0.009*float(cfg.idle)
 	var offset := Vector2(cfg.dx+cfg.x,cfg.y-cfg.dy)
 	if fitting_pose.polish: offset += fitting_pose.REST_SHIFT[id]
-	var pivot := Vector2(45,105)+offset*height/76.8
+	var pivot := (fit_center(id,panel._stage)+Vector2(0,21))+offset*height/76.8
 	var center := pivot+Vector2(96-cfg.ax,96-cfg.ay).rotated(cfg.base)*d/192
 	var q := smoothstep(0,0.92,fit_progress)
 	var arc := sin(PI*q)
-	var at := Vector2(55,85.5).lerp(center,q)-Vector2(0,6*arc)
+	var at := icon_center(id,panel._stage).lerp(center,q)-Vector2(0,6*arc)
 	var size_px := lerpf(51,d,q)-1.4*arc
 	fit_icon.draw_set_transform(at,float(cfg.base)*q,Vector2.ONE*size_px/192)
 	fit_icon.draw_texture_rect(tex,Rect2(-96,-96,192,192),false)
@@ -688,8 +719,8 @@ func draw_popup() -> void:
 		return
 	box(c,Rect2(16,57,324,78),ice,16)
 	if not fit_moving:
-		if fitting: dressed(c,id,n,Vector2(45,84),42)
-		else: paint_touch(c,id,n,Vector2(55,85.5),51)
+		if fitting: dressed(c,id,n,fit_center(panel._view,panel._stage),42)
+		else: paint_touch(c,id,n,icon_center(id,n),51)
 	var wearing := fit_progress>0.5 if fit_moving else fitting
 	face(c,try_on.get_rect(),word("장비 보기","Gear") if wearing else word("착용 보기","Try on"),WHITE,15)
 	var title_w := minf(122,ceilf(UI.FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,46).x/2)+2)
@@ -993,8 +1024,11 @@ func paint_touch(canvas: Control,gear: String,level: int,pos: Vector2,d: float) 
 	elif gear=="gust":
 		fan_burst(canvas,level,tex)
 	elif gear=="drill":
-		canvas.draw_texture_rect_region(tex,Rect2(0,0,118,192),Rect2(0,0,118,192))
-		spin_bit(canvas)
+		# Each tier has a wider collar. Keep its original ink edge as the only seam.
+		var seam := 110.0+2.0*(level-1)
+		var body := Rect2(0,0,seam+2,192)
+		canvas.draw_texture_rect_region(tex,body,body)
+		spin_bit(canvas,seam)
 	elif gear=="bomb":
 		canvas.draw_texture(tex,Vector2.ZERO)
 		tick_fuse(canvas)
@@ -1061,37 +1095,36 @@ func flex_parts(canvas: Control,gear: String,level: int,tex: Texture2D) -> void:
 				tri.append_array(PackedInt32Array([a-34,a-33,a,a-34,a,a-1]))
 	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),tri,v,PackedColorArray([Color.WHITE]),uv,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
 
-func bit_point(t: float,u: float) -> Vector2:
-	var x := lerpf(117,184,t)
+func bit_point(t: float,u: float,seam: float) -> Vector2:
+	var x := lerpf(seam+1,184,t)
 	var half := 31.1-12*t-18*t*t
 	return Vector2(x,80+u*half)
 
-func spin_bit(canvas: Control) -> void:
+func spin_bit(canvas: Control,seam: float) -> void:
 	var phase := smoothstep(0.0,1.02,age)*5
 	# Draw the changing helix inside the fixed outline, narrowing toward the tip.
 	for band in 2:
 		var pts := PackedVector2Array()
 		var start := -1.0 if band==0 else 0.34
 		var end := 0.34 if band==0 else 1.0
-		for j in 25: pts.append(bit_point(j/24.,start))
-		for j in range(24,-1,-1): pts.append(bit_point(j/24.,end))
+		for j in 25: pts.append(bit_point(j/24.,start,seam))
+		for j in range(24,-1,-1): pts.append(bit_point(j/24.,end,seam))
 		canvas.draw_colored_polygon(pts,Color("e7f7ff") if band==0 else Color("93a9ce"))
 	for j in range(-1,4):
 		var line := PackedVector2Array()
 		for i in 37:
 			var u := i/18.0-1.0
 			var t := (j+fposmod(phase,1.0))*0.385+0.225-0.11*u*u
-			if t>=0.04 and t<=0.91:
-				line.append(bit_point(t,u))
+			if t>=0.085 and t<=0.91:
+				line.append(bit_point(t,u,seam))
 			elif line.size()>1:
 				canvas.draw_polyline(line,ART_INK,4.8,true)
 				line.clear()
 		if line.size()>1: canvas.draw_polyline(line,ART_INK,4.8,true)
 	var rim := PackedVector2Array()
-	for i in 25: rim.append(bit_point(i/24.0,-1))
-	for i in range(24,-1,-1): rim.append(bit_point(i/24.0,1))
+	for i in 25: rim.append(bit_point(i/24.0,-1,seam))
+	for i in range(24,-1,-1): rim.append(bit_point(i/24.0,1,seam))
 	canvas.draw_polyline(rim,ART_INK,5.8,true)
-	canvas.draw_line(Vector2(116,49),Vector2(116,111),ART_INK,5,true)
 	canvas.draw_line(Vector2(145,64),Vector2(151,68),WHITE,4,true)
 
 func tick_fuse(canvas: Control) -> void:
@@ -1233,15 +1266,24 @@ func setup_gallery(_bottom: float) -> void:
 	trial_key = button(self,Rect2(14,232+inset,177,46),start_trial,word("체험하기","Practice"))
 	quick_key = button(self,Rect2(199,232+inset,177,46),quick_action,"")
 
+func _shelf_gesture(e: InputEvent) -> void:
+	if compact and not panel.pop_open() and scroll.scroll_vertical==0 and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_WHEEL_UP:
+		unfold()
+
 func _scroll_shelf(value: float) -> void:
 	# Growing the viewport can clamp the bar to zero when all nine items fit.
-	# Keep the compact header and its expand button until an explicit expand.
+	# Ignore layout-only changes. A downward pull can still expand the shelf.
 	if compact and value<=0 and scroll.scroll_vertical==0 and grid.size.y<=scroll.size.y+1 and fold_amount>0.5:
 		_last_scroll = 0
 		return
 	super(value)
 
 func layout_shelf() -> void:
+	var bar := scroll.get_v_scroll_bar()
+	if compact:
+		bar.set_meta("pull_at_top",unfold)
+	elif bar.has_meta("pull_at_top"):
+		bar.remove_meta("pull_at_top")
 	filter_y = shelf_layout(84+inset,204,scroll,filters)-inset
 	var full := fold_amount==0
 	fold_pose(moving_icon,Vector2(86,71),1.0)

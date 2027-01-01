@@ -1195,6 +1195,19 @@ func dice() -> void:
 	var squash := Vector2(1+0.06*prep+0.05*hit,1-0.11*prep-0.085*hit)
 	pop.draw_set_transform(Vector2(177,552),0,Vector2(49-21*lift,8))
 	pop.draw_circle(Vector2.ZERO,1,Color("bb661d38"))
+	# A single rounded silhouette under all faces closes the three-way corner gaps.
+	pop.draw_set_transform(Vector2.ZERO)
+	var corners := PackedVector2Array()
+	for x in [-1,1]:
+		for y in [-1,1]:
+			for z in [-1,1]:
+				var pt: Vector3 = spin*Vector3(x,y,z)
+				for step in 24:
+					var arc := Vector2.RIGHT.rotated(TAU*step/24.0)*0.148
+					corners.append(center+(Vector2(pt.x,pt.y)*0.89+arc)*squash*radius)
+	var hull := Geometry2D.convex_hull(corners)
+	pop.draw_colored_polygon(hull.slice(0,hull.size()-1),INK)
+	pop.draw_polyline(hull,INK,0.65,true)
 	# Local right and down axes on each face of the orthographic cube.
 	var normals := [Vector3.BACK,Vector3.RIGHT,Vector3.UP,Vector3.FORWARD,Vector3.LEFT,Vector3.DOWN]
 	var rights := [Vector3.RIGHT,Vector3.FORWARD,Vector3.RIGHT,Vector3.LEFT,Vector3.BACK,Vector3.RIGHT]
@@ -1202,7 +1215,7 @@ func dice() -> void:
 	order.sort_custom(func(a,b): return (spin*normals[a]).z < (spin*normals[b]).z)
 	for i in order:
 		var normal: Vector3 = spin*normals[i]
-		if normal.z<0.015:
+		if normal.z<0.045:
 			continue
 		var right: Vector3 = spin*rights[i]
 		var down := normal.cross(right)
@@ -1216,7 +1229,7 @@ func dice() -> void:
 
 func die_face(i: int,reveal: bool) -> void:
 	var color := Color(["fffdf0","ff4957","ffe043","30d3ef","ffbf2f","fff7da"][i])
-	box(pop,Rect2(-51,-51,102,102),color,11,5)
+	box(pop,Rect2(-46.7,-46.7,93.4,93.4),color,8)
 	box(pop,Rect2(-43,-44,86,6),Color("ffffff8c"),3)
 	if i==0:
 		UI.label(pop,str(got) if reveal else "?",Rect2(-44,-44,88,88),75,Color("6740bd") if reveal else INK)

@@ -168,6 +168,7 @@ var _card: Control
 var _wallet: Control
 var _gear: Button
 var _card_hit: Button  # 세로 화면 — Lv 카드 전체가 ⚙ 몫을 한다 (38px 버튼은 손가락에 너무 작다)
+var _wallet_keys: Array[Button] = []
 var _plus_gold: Button
 var _plus_can: Button
 
@@ -238,6 +239,16 @@ func _ready() -> void:
 	add_child(_wallet)
 	_plus_gold = _make_plus("gold")
 	_plus_can = _make_plus("cans")
+	for i in 2:
+		var key := Button.new()
+		key.focus_mode = Control.FOCUS_NONE
+		key.accessibility_name = tr("SHOP_CAT_GOLD" if i==0 else "SHOP_CAT_CANS")
+		for style in ["normal","hover","pressed","disabled","focus","hover_pressed"]:
+			key.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+		_wallet.add_child(key)
+		_wallet_keys.append(key)
+		MeadowUI.bind_press(key,_wallet)
+		key.pressed.connect(_open_currency.bind("gold" if i==0 else "cans"))
 	_layout()
 	# 골드·캔·경험치가 바뀌면 어느 경로든(업적·대전·뽑기·상점·광고·결제) 바로 다시 그린다.
 	# 결과 화면 연출 중이면 hold()로 붙든 표시값이 그대로 쓰인다.
@@ -262,6 +273,11 @@ static func _draw_pencil(ci: CanvasItem, c: Vector2) -> void:
 
 
 ## [+] 버튼 — 흰 사각(잉크 외곽선 3) + 회색 두께.
+func _open_currency(kind: String) -> void:
+	if not meadow_profile or locked or dimmed: return
+	Sfx.play("click")
+	plus_pressed.emit(kind)
+
 func _make_plus(kind: String) -> Button:
 	var b := Button.new()
 	b.size = Vector2(56.0, 56.0)
@@ -409,8 +425,14 @@ func _layout() -> void:
 			_wallet.position = Vector2(_card.position.x + (w - pw) / 2.0,
 					_card.position.y + CARD.y + 10.0)
 	if meadow_profile:
-		_wallet.position = Vector2(165,top+11)
-		_wallet.size = Vector2(434,90)
+		var first := MeadowUI.top_pill(0,vp.x,top-MARGIN.y)
+		var second := MeadowUI.top_pill(1,vp.x,top-MARGIN.y)
+		_wallet.position = first.position
+		_wallet.size = second.end-first.position
+		for i in 2:
+			var pill := first if i==0 else second
+			_wallet_keys[i].position = pill.position-first.position
+			_wallet_keys[i].size = pill.size
 		_row2 = false
 		_stacked = false
 	var gw := _pill_w(_gold_text())
@@ -419,8 +441,9 @@ func _layout() -> void:
 	_plus_gold.position = ps.position
 	_plus_can.size = ps.size
 	_plus_can.position = ps.position + Vector2(pw - gw, 0.0)
-	_plus_gold.visible = SHOW_PLUS
-	_plus_can.visible = SHOW_PLUS
+	for key in _wallet_keys: key.visible = meadow_profile
+	_plus_gold.visible = SHOW_PLUS and not meadow_profile
+	_plus_can.visible = SHOW_PLUS and not meadow_profile
 	_card.queue_redraw()
 	_wallet.queue_redraw()
 
@@ -891,22 +914,52 @@ var meadow_profile := false:
 			if is_instance_valid(_card):
 				_card.queue_redraw()
 
-## A 236° arc leaves the level tag completely outside the progress track.
+# The root continues under the level badge. Keep the tip tangent to the ring.
 func _draw_meadow_profile(ci: Control, xp: int, vip: bool) -> void:
-	var c := Vector2(71.5,71.5)
+	var c := Vector2(72,71)
 	var ink := MeadowUI.NAVY
-	ci.draw_circle(c,70,ink,true,-1,true)
-	ci.draw_circle(c,64,Color.WHITE,true,-1,true)
-	var start := deg_to_rad(152.0)
-	var span := deg_to_rad(236.0)
-	var full := Account.xp_to_next_at(xp) <= 0
-	var ratio := 1.0 if full else clampf(Account.progress_at(xp),0.0,1.0)
-	_profile_arc(ci,c,start,span,Color("c0cfe6"))
-	if ratio > 0:
-		_profile_arc(ci,c,start,span*ratio,Color("ffbd14") if full else Color("04af81"))
-	ci.draw_circle(c,51,ink,true,-1,true)
-	ci.draw_circle(c,47,Color.WHITE,true,-1,true)
-	Player.paint_cat(ci,c+Vector2(0,10),71.0,0.0,true,false,GameState.cat_skin(GameState.featured_cat()))
+	var full := Account.xp_to_next_at(xp)<=0
+	var ratio := 1.0 if full else clampf(Account.progress_at(xp),0,1)
+	ci.draw_circle(c,62,ink,true,-1,true)
+	ci.draw_circle(c,52,Color("bde9ff"),true,-1,true)
+	var skin := GameState.cat_skin(GameState.featured_cat())
+	var id := str(skin.get("sprite",""))
+	if id!="" and skin.get("mix",{}).is_empty() and skin.get("tints",{}).is_empty():
+		var tex := CatSprite.tier_texture(id,int(skin.get("tier",0)))
+		if tex:
+			var pts := PackedVector2Array()
+			var uv := PackedVector2Array()
+			var focus := CatSprite._pad(tex)+Vector2(125,133)
+			for j in 80:
+				var dir := Vector2.from_angle(TAU*j/80)
+				pts.append(c+dir*51)
+				uv.append((focus+dir*97)/tex.get_size())
+			ci.draw_polygon(pts,PackedColorArray([Color.WHITE]),uv,tex)
+	else:
+		Player.paint_cat(ci,c+Vector2(0,10),71,0,true,false,skin)
+	var path := PackedVector2Array()
+	for j in 101:
+		path.append(c+Vector2.from_angle(deg_to_rad(125+252*j/100.0))*60)
+	var end := path[-1]
+	var control := end+Vector2.from_angle(deg_to_rad(107))*8
+	for j in range(1,15):
+		path.append(end.bezier_interpolate(control,Vector2(125,100),Vector2(121,105),j/14.0))
+	_tail_line(ci,path,ink,24)
+	_tail_line(ci,path,Color("c1d8f4"),15)
+	ci.draw_set_transform(Vector2(0,-1.7))
+	_tail_line(ci,path,Color.WHITE,11)
+	ci.draw_set_transform(Vector2.ZERO)
+	if ratio>0:
+		var length := path_length(path)*ratio
+		var filled := PackedVector2Array([path[0]])
+		for j in range(1,path.size()):
+			var segment := path[j-1].distance_to(path[j])
+			if segment>=length:
+				filled.append(path[j-1].lerp(path[j],length/segment))
+				break
+			filled.append(path[j])
+			length -= segment
+		_tail_line(ci,filled,Color("ffbd14") if full else Color("05c596"),15)
 	var badge := Rect2(12,111,119,50)
 	var box := StyleBoxFlat.new()
 	box.set_corner_radius_all(24)
@@ -920,11 +973,15 @@ func _draw_meadow_profile(ci: Control, xp: int, vip: bool) -> void:
 		UiKit.draw_tex(ci,"art_crown.png",Rect2(47,19,49,42))
 
 
-func _profile_arc(ci: Control, c: Vector2, start: float, span: float, col: Color) -> void:
-	var end := start + span
-	ci.draw_arc(c,58, start,end,96,col,12,true)
-	for angle in [start,end]:
-		ci.draw_circle(c+Vector2.from_angle(angle)*58,6,col,true,-1,true)
+func path_length(path: PackedVector2Array) -> float:
+	var total := 0.0
+	for j in range(1,path.size()): total += path[j-1].distance_to(path[j])
+	return total
+
+func _tail_line(ci: Control,path: PackedVector2Array,col: Color,width: float) -> void:
+	ci.draw_polyline(path,col,width,true)
+	for p in [path[0],path[-1]]:
+		ci.draw_circle(p,width*0.5,col,true,-1,true)
 
 
 func _draw_card_compact() -> void:
@@ -1017,23 +1074,25 @@ func _draw_avatar_face(ci: CanvasItem, badge: Rect2, c: Vector2) -> void:
 
 func _meadow_wallet() -> void:
 	for i in 2:
-		var r := Rect2(226*i,0,215,90)
+		var push := 5.0*MeadowUI.press_depth(_wallet_keys[i])
+		var r := _wallet_keys[i].get_rect()
+		r.position.y += push
 		var sb := StyleBoxFlat.new()
-		sb.set_corner_radius_all(33)
+		sb.set_corner_radius_all(32)
 		sb.set_border_width_all(7)
-		sb.border_color = MeadowUI.NAVY
+		sb.border_color = Color("071043")
 		sb.bg_color = Color.WHITE if i == 0 else Color("ffdf23")
-		sb.shadow_color = MeadowUI.NAVY
+		sb.shadow_color = sb.border_color
 		sb.shadow_size = 1
-		sb.shadow_offset.y = 6
+		sb.shadow_offset.y = 6-push
 		_wallet.draw_style_box(sb,r)
-		var icon := Rect2(r.position.x+20,16,58,58)
+		var icon := Rect2(r.position.x+18+i,14+i+push,67,67)
 		if i == 0:
 			_gold_rect = icon
 		else:
 			_can_rect = icon
 		UiKit.draw_tex(_wallet,"coin.png" if i==0 else "can.png",icon)
-		MeadowUI.label(_wallet,_gold_text() if i==0 else _cans_text(),Rect2(r.position.x+80,2,116,84),49+9*_reward_pulse[i])
+		MeadowUI.label(_wallet,_gold_text() if i==0 else _cans_text(),Rect2(r.position.x+86+3*i,push-1,122+4*i,95),46+9*_reward_pulse[i])
 
 func _draw_wallet() -> void:
 	if meadow_profile:

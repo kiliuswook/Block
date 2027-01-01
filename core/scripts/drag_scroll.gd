@@ -53,6 +53,11 @@ func _input(event: InputEvent) -> void:
 				return
 			_dragging = true
 			_block_button_at(_start)
+			# A collapsed shelf can fill less than one screen. Only a new pull,
+			# never inertia or the viewport resizing, should expand it.
+			if d.y>0 and _bar.value<=0 and _bar.has_meta("pull_at_top"):
+				var pull: Callable = _bar.get_meta("pull_at_top")
+				if pull.is_valid(): pull.call()
 		if _dragging:
 			# 팝업은 통째로 확대돼 있을 수 있다 — 화면에서 움직인 만큼만 따라오게 나눈다.
 			var dy: float = (event.position.y - _last.y) \
@@ -109,7 +114,7 @@ func _find_bar(pos: Vector2) -> ScrollBar:
 		# 스크롤바를 직접 잡은 것은 엔진에 맡긴다.
 		if bar.is_visible_in_tree() and _hit(bar, pos):
 			continue
-		if bar.max_value <= bar.page or _covered(sc, pos):
+		if (bar.max_value <= bar.page and not bar.has_meta("pull_at_top")) or _covered(sc, pos):
 			continue
 		best = bar
 	return best

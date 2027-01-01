@@ -125,13 +125,13 @@ body {
   document.addEventListener('DOMContentLoaded', fitCanvas);
 })();
 </script>
-<link rel="preload" as="image" href="boot-v1/sky.webp"><style>@font-face{font-family:BootJua;src:url(boot-v1/small.woff) format('woff');font-display:swap}
+<link rel="preload" as="image" href="boot-v1/cloud_b1.svg"><style>@font-face{font-family:BootJua;src:url(boot-v1/small.woff) format('woff');font-display:swap}
 
 body #status,#boot-prep,#b2,#boot-ci{position:fixed;inset:0;margin:auto;overflow:hidden;width:100%;height:100%;z-index:50;display:block;visibility:visible;background:#1675dc;font:400 17px BootJua,sans-serif;text-align:center;touch-action:none}
 @media(pointer:fine) and (min-aspect-ratio:9/16){body #status,#boot-prep,#b2,#boot-ci{width:56.25vh}}
 body #status[hidden],#boot-prep[hidden],#boot-ci[hidden],#b2[hidden],#status [hidden],#status #status-progress,#status #status-notice{display:none!important}
 .boot-sky{position:absolute;inset:0;background:linear-gradient(#1f49c8,#61c4ec 55%,#03113b);overflow:hidden}
-.boot-stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--bootScale,1));width:390px;height:844px;background:url(boot-v1/sky.webp) center/100% 100%}
+.boot-stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--bootScale,1));width:390px;height:844px}
 .boot-read{position:absolute;top:693px;width:100%;color:white;font:400 23px BootJua,sans-serif;text-shadow:0 2px #061342}
 .boot-pad{display:flex;justify-content:center;gap:14px;margin-top:14px}
 .boot-pad i{width:22px;height:22px;background:white;mask:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTIiIGhlaWdodD0iMzk2IiB2aWV3Qm94PSI2ODcgMzkxIDk4IDk5Ij48ZyBpZD0icGF3LWxlZnQiIGZpbGw9IiNGRTg1NkQiPgo8ZWxsaXBzZSBjeD0iNzAxLjUiIGN5PSI0NDUuMSIgcng9IjEwLjkiIHJ5PSIxMi4xIiB0cmFuc2Zvcm09InJvdGF0ZSgtMzEgNzAxLjUgNDQ1LjEpIi8+CjxlbGxpcHNlIGN4PSI3MTMuNyIgY3k9IjQyMC4zIiByeD0iMTIuNiIgcnk9IjE0LjQiIHRyYW5zZm9ybT0icm90YXRlKC00MiA3MTMuNyA0MjAuMykiLz4KPGVsbGlwc2UgY3g9Ijc0MS43IiBjeT0iNDA4IiByeD0iMTMuNiIgcnk9IjE0LjciIHRyYW5zZm9ybT0icm90YXRlKC0xNCA3NDEuNyA0MDgpIi8+CjxlbGxpcHNlIGN4PSI3NjguMyIgY3k9IjQyMy4yIiByeD0iMTIiIHJ5PSIxMi4zIi8+CjxwYXRoIGQ9Ik03MTMgNDY1LjJDNzE1LjggNDQ3LjMgNzMwLjQgNDI1LjIgNzQ5LjMgNDMyLjFDNzc3LjQgNDQxLjggNzgxLjMgNDYyLjQgNzY1LjEgNDc0LjFDNzU3LjYgNDc5LjcgNzUwLjkgNDc3LjQgNzQ1LjcgNDgxLjFDNzI4LjMgNDkzLjQgNzA5LjIgNDg0LjQgNzEzIDQ2NS4yWiIvPgo8L2c+PC9zdmc+) center/contain no-repeat;-webkit-mask:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTIiIGhlaWdodD0iMzk2IiB2aWV3Qm94PSI2ODcgMzkxIDk4IDk5Ij48ZyBpZD0icGF3LWxlZnQiIGZpbGw9IiNGRTg1NkQiPgo8ZWxsaXBzZSBjeD0iNzAxLjUiIGN5PSI0NDUuMSIgcng9IjEwLjkiIHJ5PSIxMi4xIiB0cmFuc2Zvcm09InJvdGF0ZSgtMzEgNzAxLjUgNDQ1LjEpIi8+CjxlbGxpcHNlIGN4PSI3MTMuNyIgY3k9IjQyMC4zIiByeD0iMTIuNiIgcnk9IjE0LjQiIHRyYW5zZm9ybT0icm90YXRlKC00MiA3MTMuNyA0MjAuMykiLz4KPGVsbGlwc2UgY3g9Ijc0MS43IiBjeT0iNDA4IiByeD0iMTMuNiIgcnk9IjE0LjciIHRyYW5zZm9ybT0icm90YXRlKC0xNCA3NDEuNyA0MDgpIi8+CjxlbGxpcHNlIGN4PSI3NjguMyIgY3k9IjQyMy4yIiByeD0iMTIiIHJ5PSIxMi4zIi8+CjxwYXRoIGQ9Ik03MTMgNDY1LjJDNzE1LjggNDQ3LjMgNzMwLjQgNDI1LjIgNzQ5LjMgNDMyLjFDNzc3LjQgNDQxLjggNzgxLjMgNDYyLjQgNzY1LjEgNDc0LjFDNzU3LjYgNDc5LjcgNzUwLjkgNDc3LjQgNzQ1LjcgNDgxLjFDNzI4LjMgNDkzLjQgNzA5LjIgNDg0LjQgNzEzIDQ2NS4yWiIvPgo8L2c+PC9zdmc+) center/contain no-repeat;animation:tapPad 1.65s ease-in-out infinite}
@@ -176,17 +176,18 @@ body #status[hidden],#boot-prep[hidden],#boot-ci[hidden],#b2[hidden],#status [hi
 @keyframes b2Press{0%,31%,79%,100%{opacity:0;transform:scale(.90,.96)}45%,64%{opacity:1;transform:none}}
 @keyframes b2Ink{from{opacity:0}to{opacity:.8}}
 @media(prefers-reduced-motion:reduce){.boot-pad i,#b2.active .reach,#b2.active img{animation:none}#b2.active img.trace{opacity:.65;animation:none}}
-.boot-stage .kit{position:absolute;width:78px;height:78px;object-fit:contain;transform-origin:bottom;animation:boot-breathe 2.6s ease-in-out infinite;filter:drop-shadow(1.4px 0 #05112e) drop-shadow(-1.4px 0 #05112e) drop-shadow(0 -1.4px #05112e) drop-shadow(0 1px #05112e)}
-@keyframes boot-breathe{50%{transform:scale(1.015,.96)}}
-@media(prefers-reduced-motion:reduce){.boot-stage .kit{animation:none}}
-.boot-sky{background:linear-gradient(#1f49c8,#2186e3 29%,#61c4ec 54%,#d2eef7 68%,#03113b 90%)}
+.boot-stage .island{position:absolute;inset:0;animation:boot-float 3s ease-in-out infinite}
+.island img{position:absolute;top:408px;width:56px}
+.island .cream{top:244px;left:106.2px;width:191px}
+.boot-star{position:absolute;animation:boot-twinkle 2.6s ease-in-out infinite}
+@keyframes boot-float{50%{transform:translateY(-5px)}}
+@keyframes boot-twinkle{50%{opacity:.32;transform:scale(.73)}}
+@media(prefers-reduced-motion:reduce){.boot-stage .island,.boot-star{animation:none}}
+.boot-sky,#b2.game{background:#2371ef url(boot-v1/cloud_b1.svg) center/100% 100%}
 #boot-prep .boot-pad i{animation-delay:0s}
 #boot-prep .boot-pad i:nth-child(2){animation-delay:.21s}
 #boot-prep .boot-pad i:last-child{animation-delay:.42s}
 .boot-stage{transform:translate(-50%,-50%) scale(var(--artScale,1))}
-@media(min-aspect-ratio:1/2) and (pointer:coarse), (min-aspect-ratio:9/16) and (pointer:fine){.boot-sky:before{content:'';position:absolute;inset:-24px;background:url(boot-v1/sky.webp) center/100% 100%;filter:blur(18px)}}
-.boot-stage{border-image:none}
-@media(max-aspect-ratio:39/85){.boot-sky{background:linear-gradient(#1f49c8 30%,#03113b 70%)}}
 </style></head>
 	<body>
 		<canvas id="canvas">
@@ -198,7 +199,22 @@ body #status[hidden],#boot-prep[hidden],#boot-ci[hidden],#b2[hidden],#status [hi
 		</noscript>
 
 		<div id="status">
- <div class="boot-sky"><div class="boot-stage"><img alt="" class="kit" src="boot-v1/cat2.png" style="left:-6px;top:478px;animation-delay:-0.0s"><img alt="" class="kit" src="boot-v1/cat1.png" style="left:59px;top:478px;animation-delay:-0.32s"><img alt="" class="kit" src="boot-v1/cat3.png" style="left:156px;top:478px;animation-delay:-0.64s"><img alt="" class="kit" src="boot-v1/cat6.png" style="left:237px;top:511px;animation-delay:-0.96s"><div class="boot-read">
+ <div class="boot-sky"><div class="boot-stage"><div aria-hidden="true">
+<svg class="boot-star" style="left:42px;top:277px;animation-delay:-0s" width="23" height="23" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
+<svg class="boot-star" style="left:286px;top:194px;animation-delay:-1s" width="16" height="16" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
+<svg class="boot-star" style="left:88px;top:131px;animation-delay:-1s" width="12" height="12" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
+<svg class="boot-star" style="left:316px;top:461px;animation-delay:-1s" width="30" height="30" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
+<svg class="boot-star" style="left:88px;top:540px;animation-delay:-1s" width="14" height="14" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
+<svg class="boot-star" style="left:263px;top:590px;animation-delay:-2s" width="10" height="10" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
+<svg class="boot-star" style="left:355px;top:334px;animation-delay:-1s" width="10" height="10" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
+<svg class="boot-star" style="left:146px;top:236px;animation-delay:-2s" width="8" height="8" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
+<div class="island">
+ <img alt="" class="cream" src="boot-v1/cream-b1.png">
+ <img alt="" style="left:111px" src="boot-v1/block_I.png">
+ <img alt="" style="left:167px" src="boot-v1/block_O.png">
+ <img alt="" style="left:223px" src="boot-v1/block_T.png">
+</div></div>
+<div class="boot-read">
  <div id="boot-label" role="status"></div><div class="boot-pad"><i></i><i></i><i></i></div>
  <div id="boot-track" hidden><div id="boot-fill"></div></div></div></div></div>
  <progress id="status-progress"></progress><div id="status-notice"></div>
@@ -339,7 +355,9 @@ window.catBoot=(()=>{
    film.addEventListener('pause',()=>{if(!webFilm){clearTimeout(timer);abandon();resolve()}},{once:true})
   })
  }
- const cream=prep.querySelector('img[src$="/cat1.png"]')
+ // The name dialog still uses the unadorned portrait.
+ const cream=new Image()
+ cream.src='boot-v1/cat1.png'
  return {font,progress,fail,beginFilm,
   get portrait(){return cream?.naturalWidth ? cream.src : null},
   browserIntro(){return webFilm},

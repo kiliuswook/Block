@@ -75,11 +75,16 @@ func _place() -> void:
 	var mid := view.x / 2.0
 	island_scale = minf(view.x / 852.0, (panel_y - top - 154*unit) / 475.0)
 	island_at = Vector2(mid, top + (panel_y - 135*unit - top) * 0.5 + 57*island_scale - 5*unit)
-	_actor_picture.position = island_at + (Vector2(0,ACTOR_WIDTH*0.01) - FOOT)*island_scale
-	_actor_picture.scale = Vector2.ONE*island_scale
+	# Keep the feet on the island. The mode controls and their labels share panel_y.
+	var cat_scale := island_scale*1.25
+	island_scale *= 1.08
+	island_at.y += 25*unit
+	panel_y += 27*unit
+	_actor_picture.position = island_at + (Vector2(0,ACTOR_WIDTH*0.01) - FOOT)*cat_scale
+	_actor_picture.scale = Vector2.ONE*cat_scale
 	breeze.position = island_at
 	breeze.scale = Vector2.ONE * island_scale
-	_position_button(character_btn, 261, panel_y-143*unit, 330, 94*unit)
+	_position_button(character_btn, 261, panel_y-127*unit, 330, 94*unit)
 	_position_button(solo_rank_btn, 633, panel_y+6*unit, 190, 96*unit)
 	_position_button(solo_btn, 28, panel_y+111*unit, 795, button_h)
 	_position_button(info_btns[0], 515, panel_y+348*unit, 95, 96*unit)

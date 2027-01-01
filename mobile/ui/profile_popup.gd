@@ -15,7 +15,11 @@ var fresh: Array = []
 var seen := ConfigFile.new()
 var hero: Control
 var age := 0.0
-var jump := 0.0
+const Pet := preload("res://mobile/ui/meadow_pet.gd")
+var portrait := Pet.new()
+var touched := -Pet.DURATION
+var reaction_count := 0
+var pending_pet := false
 var skin := {}
 var landing := -1
 var board: ScrollContainer
@@ -67,7 +71,10 @@ func open_user(entry: Dictionary) -> void:
 
 func _open(id: String) -> void:
 	age = 0
-	jump = 0
+	touched = -Pet.DURATION
+	reaction_count = 0
+	pending_pet = false
+	portrait = Pet.new()
 	slot = -1
 	scroll_y = 0
 	editing = false
@@ -146,18 +153,37 @@ func _process(dt: float) -> void:
 	if not visible or not is_instance_valid(hero):
 		return
 	age += dt
-	jump = maxf(0,jump-dt)
+	if pending_pet and age-touched >= Pet.DURATION:
+		_start_pet()
 	hero.queue_redraw()
 
 func _pet() -> void:
 	Sfx.play("click")
-	jump = 0.6
+	if age-touched < Pet.DURATION:
+		pending_pet = true
+	else:
+		_start_pet()
+
+func _start_pet() -> void:
+	pending_pet = false
+	reaction_count += 1
+	touched = age
 
 func _cat(c: Control) -> void:
-	var bounce := sin(PI*jump/0.6)
-	var s := 63.0 + sin(age*2.8)*0.95
-	var center := Vector2(67,99-s*0.5-10*bounce)
-	_idle_cat(c,center,s,skin,age,jump)
+	var id := str(data.cat)
+	var dt := age-touched
+	var foot := Vector2(67,107)
+	if id in Pet.PET_IDS and portrait.motion.reviewed_skin(skin):
+		portrait.paint(c,id,skin,dt,63,foot,age,reaction_count)
+		return
+	# Customized parts and dyes stay on the player's own composite throughout the jump.
+	var bounce := portrait.wave((dt-0.09)/0.48)
+	var rise := 0.04*sin(age*2.6)-0.12*portrait.wave(dt/0.18)+0.08*bounce-0.10*portrait.wave((dt-0.48)/0.23)
+	var pose := Transform2D(Vector2(1-rise*0.45,0),Vector2(0.11*sin(11*dt)*portrait.wave(dt/0.8),1+rise),Vector2.ZERO)
+	pose.origin = foot-pose.basis_xform(foot)-Vector2(0,9*bounce)
+	c.draw_set_transform_matrix(pose)
+	preload("res://core/scripts/player.gd").paint_cat(c,foot-Vector2(0,31.5),63,0,true,false,skin)
+	c.draw_set_transform(Vector2.ZERO)
 
 func _hero(c: Control) -> void:
 	c.draw_texture_rect_region(SKY,Rect2(0,0,318,155),Rect2(0,SKY.get_height()*0.25,SKY.get_width(),SKY.get_width()*155.0/318))
@@ -223,7 +249,8 @@ func _main(h: int) -> void:
 		var r := Rect2(18+i*109,280,100,99)
 		var id := shown[i]
 		var tile := _plate(r,func(c): _slot_face(c,id))
-		if i == landing:
+		if i == landing and not id.is_empty() and not M.Motion._skip():
+			_sparkle(tile)
 			tile.pivot_offset = r.size/2
 			tile.scale = Vector2.ONE*0.6
 			tile.position.y -= 24
@@ -254,12 +281,55 @@ func _badge(at: Vector2) -> Control:
 func _cup_name(id: String) -> String:
 	return tr("TROPHY_%s_NAME"%id.trim_prefix("TR_"))
 
+const AWARDS := {
+	"TR_PLAY": preload("res://mobile/ui/awards/play.svg"),
+	"TR_CATS": preload("res://mobile/ui/awards/cats.svg"),
+	"TR_GRADE": preload("res://mobile/ui/awards/grade.svg"),
+	"TR_LEVEL": preload("res://mobile/ui/awards/level.svg"),
+	"TR_MASTER": preload("res://mobile/ui/awards/master.svg")
+}
+
+static func _award(c: Control,id: String,r: Rect2,tint := Color.WHITE) -> void:
+	if not AWARDS.has(id):
+		UiKit.draw_tex(c,Achv.trophy_tex(id),r,tint)
+		return
+	var sz := Vector2(120,128)*minf(r.size.x/120,r.size.y/128)
+	c.draw_texture_rect(AWARDS[id],Rect2(r.get_center()-sz/2,sz),false,tint)
+
+func _sparkle(tile: Control) -> void:
+	# Keep the burst bound to the registered slot. Rebuilding the sheet cancels it.
+	var glints := Control.new()
+	glints.mouse_filter = MOUSE_FILTER_IGNORE
+	glints.size = tile.size
+	tile.add_child(glints)
+	glints.draw.connect(_draw_glints.bind(glints))
+	var burst := glints.create_tween()
+	burst.tween_interval(0.16)
+	burst.tween_method(func(t: float):
+		glints.set_meta("phase",t)
+		glints.queue_redraw(),0.0,1.0,1.03)
+	burst.tween_callback(glints.queue_free)
+
+func _draw_glints(c: Control) -> void:
+	var time := float(c.get_meta("phase",0.0))
+	var spots := [Vector2(77,18),Vector2(22,40),Vector2(28,13),Vector2(78,50),Vector2(66,15)]
+	for i in spots.size():
+		var t := clampf((time-i*0.13)/0.47,0,1)
+		var pulse := sin(PI*t)
+		if pulse<=0.02: continue
+		var dir := Vector2(1 if i in [0,3,4] else -1,-1)
+		var point: Vector2 = spots[i]+dir*Vector2(6,8)*(t-0.5)
+		var radius := (11.0 if i in [0,1,4] else 7.0)*pulse
+		c.draw_circle(point,radius*1.45,Color(1,0.86,0.25,pulse*0.32),true,-1,true)
+		_star(c,point,radius)
+		c.draw_circle(point,0.3*radius,Color.WHITE,true,-1,true)
+
 func _slot_face(c: Control,id: String) -> void:
 	var empty := id.is_empty()
 	_box(c,Rect2(0,0,100,99),Color("c7e7fc") if empty else Color("ffd676"),18,2)
 	_box(c,Rect2(2,2,96,90),ICE if empty else GOLD,16)
 	if not empty:
-		UiKit.draw_tex(c,Achv.trophy_tex(id),Rect2(22,8,56,56))
+		_award(c,id,Rect2(22,8,56,56))
 		_txt(c,_cup_name(id),5,77,90,15,INK,true)
 	elif mine:
 		c.draw_circle(Vector2(50,34),16,Color.WHITE)
@@ -290,7 +360,7 @@ func _apply(id: String) -> void:
 	Sfx.play("click")
 	Achv.set_shown(slot,id)
 	data = _my_data(data.weeks)
-	landing = slot if id!="" else -1
+	landing = slot if id!="" and Achv.shown()[slot]==id else -1
 	_home()
 
 func _picker() -> void:
@@ -334,7 +404,7 @@ func _picker() -> void:
 func _cup_row(c: Control,id: String,has: bool,shown: Array) -> void:
 	var p := Achv.trophy_progress(id)
 	_box(c,Rect2(0,0,318,78),GOLD if has else ICE,16,2 if has else 0)
-	UiKit.draw_tex(c,Achv.trophy_tex(id),Rect2(10,12,52,54))
+	_award(c,id,Rect2(10,12,52,54))
 	_txt(c,_cup_name(id),72,22,120 if c.has_meta("new") else 174,17)
 	_txt(c,tr("TROPHY_%s_DESC"%id.trim_prefix("TR_")).format({"n":UiKit.commas(p.y)}),72,45,174,14,MUTED)
 	_meter(c,Rect2(72,57,174,8),float(p.x)/maxi(1,p.y))
@@ -568,7 +638,7 @@ static func draw_trophy_cell(ci: Control, id: String, has: bool, selected := fal
 		UiKit.round_rect(ci, r, UiKit.PANEL, 18)
 	var s := r.size.x - 22.0
 	var pic := Rect2((r.size.x - s) / 2.0, 8.0, s, s)
-	UiKit.draw_tex(ci, Achv.trophy_tex(id), pic, Color.WHITE if has else Color(0.0, 0.0, 0.0, 0.22))
+	_award(ci, id, pic, Color.WHITE if has else Color(0.0, 0.0, 0.0, 0.22))
 	if not has:
 		UiKit.lock_icon(ci, pic.get_center(), s * 0.28)
 	var name_s := TranslationServer.translate("TROPHY_%s_NAME" % id.trim_prefix("TR_"))

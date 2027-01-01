@@ -1403,20 +1403,13 @@ func _set_meadow_hud(active: bool) -> void:
 					UiKit.BLUE_DEEP, UiKit.TEXT, 30, 36, true, 4, 6)
 		else:
 			_top_rects[b] = b.get_rect()
-			var x := 0.0
-			var width := 108.0
-			if b == _gear_btn:
-				x = vw-129
-			elif b == _mail_btn:
-				x = vw-251
-			elif b == _achv_btn:
-				x = vw-498
-				width = 237
+			if b==_gear_btn or b==_mail_btn:
+				b.position = Vector2(vw-(129 if b==_gear_btn else 251),sa.x+53)
+				b.size = Vector2(108,96)
 			else:
-				x = 170
-				width = 230
-			b.position = Vector2(x,sa.x+53)
-			b.size = Vector2(width,96)
+				var pill := MeadowUI.top_pill(int(b==_achv_btn),vw,sa.x)
+				b.position = pill.position
+				b.size = pill.size
 			for state in ["normal","hover","pressed","hover_pressed","disabled"]:
 				var box := StyleBoxFlat.new()
 				box.bg_color = Color.WHITE if b == _energy_btn else Color("ffdf23")

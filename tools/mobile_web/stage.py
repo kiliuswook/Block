@@ -70,6 +70,7 @@ assert 'const task = transfer.then' in s and 'IDBFS.indexedDB().open(name,' in s
 f.write_bytes(s.encode())
 
 shutil.copytree(src/'boot-v1',p/'boot-v1',dirs_exist_ok=True)
+shutil.copyfile(src.parent.parent/'shared/sky_race/cloud_b1.svg',p/'boot-v1/cloud_b1.svg')
 shell=(src/'shell.html').read_text('utf8').replace('__CONFIG__',json.dumps(config,separators=(',',':'))).replace('__JS__',version(f))
 html.write_bytes(shell.encode())
 print(config['mainPack'])

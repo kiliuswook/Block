@@ -5,6 +5,7 @@ const Motion := preload("res://core/scripts/sky_cat.gd")
 const Kit := preload("res://core/scripts/ui_kit.gd")
 const LogoArt := preload("res://core/scripts/sky_logo.gd")
 const Paw := preload("res://shared/sky_race/paw.svg")
+const CLOUD_B1 := preload("res://shared/sky_race/cloud_b1.svg")
 const GLASS := [
 	preload("res://shared/sky_race/glass_far.webp"),
 	preload("res://shared/sky_race/glass_near.webp"),
@@ -529,7 +530,7 @@ func wipe(g: Node2D, v: float) -> void:
 	var k := minf(screen.x/390, screen.y/844)
 	var alpha := smoothstep(0.0,0.17,v)*(1.0-smoothstep(0.78,1.0,v))
 	g.draw_set_transform_matrix(Transform2D.IDENTITY)
-	g.draw_texture_rect(_glass_bg,Rect2(Vector2.ZERO,screen),false,Color(1,1,1,alpha))
+	g.draw_texture_rect(CLOUD_B1 if not loading_path.is_empty() else _glass_bg,Rect2(Vector2.ZERO,screen),false,Color(1,1,1,alpha))
 	var at := [Vector2(124,548),Vector2(264,390),Vector2(131,225)]
 	var sec := load_time if not loading_path.is_empty() else v*1.32
 	for i in 3:
