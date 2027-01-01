@@ -119,6 +119,9 @@ func begin(main_node: Node, board_node: Node, setup: Dictionary, sig: RefCounted
 	board.cat_down.connect(_on_cat_down)
 	board.cat_up.connect(_on_cat_up)
 	board.net_request.connect(_on_net_request)
+	board.local_shot_pose.connect(func(seat: int, pose: Array) -> void:
+		_send({"k": "wr", "s": seat, "ok": true, "pose": pose})
+	)
 	EventBus.game_over.connect(_on_game_over)
 	if sig == null:
 		sig = SIGNAL.new()
@@ -1037,7 +1040,7 @@ func _on_received(from_seat: int, e: Dictionary) -> void:
 			var seat := int(e.get("s", -1))
 			if from_seat == host_seat and not is_host() and bool(e.get("ok", false)):
 				_show_weapon_pose(seat, e.get("pose"))
-			if seat == my_seat:
+			if from_seat == host_seat and not is_host() and seat == my_seat:
 				_on_weapon_reply(e)
 		"brk", "shv", "wf", "ht":
 			if is_host():

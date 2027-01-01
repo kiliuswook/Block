@@ -1166,6 +1166,16 @@ func _board_cats() -> Array:
 	return cats
 
 
+signal local_shot_pose(seat: int, pose: Array)
+
+func weapon_fire(side := 0) -> bool:
+	var fired := super(side)
+	# Client requests are acknowledged separately by _host_weapon.
+	if fired and net_role == NET_HOST and not player.get("remote"):
+		local_shot_pose.emit(player.get("seat"), [player.gear_pose.shot_face, player.gear_pose.extra_angle])
+	return fired
+
+
 func ai_weapon_fire(c: Player, side: int) -> bool:
 	if not playing or not c.alive or str(c.get("gear_id")) == "":
 		return false
@@ -1482,7 +1492,7 @@ func _draw_ore(center: Vector2, alpha := 1.0) -> void:
 	var phase := fposmod(_ore_clock + floorf(center.x / CELL) * 0.31, 2.8)
 	if phase < 0.44:
 		var shine := sin(PI * phase / 0.44)
-		if shine <= 0.001: return
+		if shine <= 0.06: return
 		local = Transform2D(0.0, Vector2.ONE * shine, 0.0, center + Vector2(15,-16))
 		draw_colored_polygon(local * PackedVector2Array([Vector2(0,-13),Vector2(3,-3),Vector2(11,0),Vector2(3,3),
 				Vector2(0,13),Vector2(-3,3),Vector2(-11,0),Vector2(-3,-3)]), Color(1,1,1,alpha * shine))

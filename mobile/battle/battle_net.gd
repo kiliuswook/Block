@@ -102,6 +102,8 @@ func _open_conns() -> void:
 
 
 func _config() -> Dictionary:
+	if signaler != null and signaler.dir != "":
+		return {"iceServers": []}
 	var servers: Array = [{"urls": STUN}]
 	servers.append_array(TURN)
 	servers.append_array(ice_servers)
@@ -243,10 +245,18 @@ func is_up(s: int) -> bool:
 func send(e: Dictionary, reliable := true) -> void:
 	if mp == null or not ok:
 		return
-	mp.set_target_peer(MultiplayerPeer.TARGET_PEER_BROADCAST)
 	mp.set_transfer_mode(MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable
 			else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED)
-	mp.put_packet(var_to_bytes(e))
+	# During the mesh handshake some data channels are still opening.
+	var packet := var_to_bytes(e)
+	for s: int in conns:
+		if not is_up(s) or not mp.has_peer(s + 1):
+			continue
+		var channels: Array = mp.get_peer(s + 1).get("channels", [])
+		if channels.size() >= 3 and channels.all(func(ch: WebRTCDataChannel) -> bool:
+			return ch.get_ready_state() == WebRTCDataChannel.STATE_OPEN):
+			mp.set_target_peer(s + 1)
+			mp.put_packet(packet)
 
 
 ## 지금 이어져 있는 사람 수 (나 빼고).

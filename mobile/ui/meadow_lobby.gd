@@ -6,11 +6,15 @@ const SKY := preload("res://mobile/ui/meadow_sky.svg")
 const ISLAND := preload("res://mobile/ui/meadow_island.svg")
 const Breeze := preload("res://mobile/ui/meadow_breeze.gd")
 const NAVY := Color("071043")
+const PLAY_STAGE_SCALE := 0.65 * 1.35
 var breeze := Breeze.new()
 var island_at: Vector2
 var island_scale: float
 var panel_y: float
 var unit: float
+var _center_foot_y := 0.0
+var _banner_lift := 0.0
+var _banner_weight := 0.0
 
 
 var _solo_best := 0
@@ -67,23 +71,25 @@ func _place() -> void:
 		return
 	var u := view.x / 390.0
 	var inset := ScreenFit.safe(self).x
-	var head := maxf(inset + 76*u, top - 10*u)
+	var head := maxf(inset + 76*u, top + 6*u)
 	var room := maxf(1, bottom - head)
-	# Reserve space for the island before compressing the mode controls on short screens.
-	var row := clampf((room - 165*u) / 312.0, minf(.62*u, room/477.0), u)
-	panel_y = bottom - 312*row
+	# Reserve the cat above its feet, the island below, and the result banner.
+	# Keep the input rectangles fixed when the banner fades.
+	var stage_height := 217.0 # 125 above the feet and 92 below.
+	var modes_height := 312.0
+	var banner_height := 46.0
+	var row := clampf((room - stage_height*PLAY_STAGE_SCALE*u) / (modes_height+banner_height), minf(.62*u, room/477.0), u)
+	panel_y = bottom - modes_height*row
 	unit = row * .44
-	var stage := .65 * minf(u, (panel_y - head) / 156.0)
-	# Leave room below the island for the returning player's result.
-	var foot_y := minf((head + panel_y)/2 + 5*stage, panel_y - 92*stage - 46*row)
-	var foot := Vector2(view.x/2, foot_y)
+	var stage := minf(PLAY_STAGE_SCALE*u, (panel_y - head - banner_height*row) / stage_height)
+	# Center the full silhouette. Only lift it while a result banner needs the space.
+	_center_foot_y = (head + panel_y)/2 + 16*stage
+	_banner_lift = maxf(0.0, _center_foot_y - (panel_y - 92*stage - banner_height*row))
 	island_scale = 222*stage/420
-	island_at = foot - Vector2(0,19*stage - 15*island_scale)
 	var cat_scale := 106*stage/ACTOR_WIDTH
-	_actor_picture.position = foot - FOOT*cat_scale
 	_actor_picture.scale = Vector2.ONE*cat_scale
-	breeze.position = foot - Vector2(0,11*stage)
 	breeze.scale = Vector2.ONE*.52*stage
+	_position_stage(_banner_weight)
 	character_btn.position = Vector2(313*u, inset+96*u)
 	character_btn.size = Vector2(62,70)*u
 	character_btn.queue_redraw()
@@ -93,6 +99,17 @@ func _place() -> void:
 	_mode_button(reward_btn, 334, 138, 43, 43, row)
 	_mode_button(rank_btn, 289, 181, 88, 41, row)
 	_mode_button(start_btn, 13, 224, 364, 75, row)
+
+func _position_stage(weight: float) -> void:
+	_banner_weight = weight
+	var stage := island_scale*420/222
+	var foot := Vector2(view.x/2, _center_foot_y - _banner_lift*weight)
+	island_at = foot - Vector2(0,19*stage - 15*island_scale)
+	_actor_picture.position = foot - FOOT*_actor_picture.scale
+	var width := ACTOR_WIDTH * _actor_picture.scale.x
+	_pet_button.size = Vector2(1.24, 1.42) * width
+	_pet_button.position = foot - Vector2(_pet_button.size.x * 0.5, _pet_button.size.y)
+	breeze.position = foot - Vector2(0,11*stage)
 	queue_redraw()
 
 func _mode_button(b: Button, x: int, y: int, w: int, h: int, row: float) -> void:
@@ -219,14 +236,16 @@ func set_my_rank(me: Dictionary,min_games := Reward.RANK_MIN_GAMES) -> void:
 	if _returning and is_inside_tree() and not me.is_empty():
 		_returning = false
 		_glow = 1.0
+		_position_stage(1.0)
 		var tw := create_tween()
 		tw.tween_interval(1.45)
 		tw.tween_method(func(a: float) -> void:
 			_glow = a
-			queue_redraw(),1.0,0.0,0.4)
+			_position_stage(smoothstep(0.0,0.5,a)),1.0,0.0,0.4)
 
 func _record_toast() -> void:
 	if not is_inside_tree(): return
+	_position_stage(1.0)
 	var toast := Control.new()
 	toast.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -244,6 +263,7 @@ func _record_toast() -> void:
 	tw.tween_property(toast,"modulate:a",1.0,0.16)
 	tw.tween_interval(1.55)
 	tw.tween_property(toast,"modulate:a",0.0,0.3)
+	tw.tween_method(_position_stage,1.0,0.0,0.22).set_trans(Tween.TRANS_SINE)
 	tw.tween_callback(toast.queue_free)
 
 
@@ -254,6 +274,7 @@ var _pet := Pet.new()
 var _actor_view := SubViewport.new()
 var _actor := Control.new()
 var _actor_picture := Sprite2D.new()
+var _pet_button := Button.new()
 var _age := Pet.DURATION
 var _take := 0
 var _cached_id := ""
@@ -272,6 +293,15 @@ func _setup_actor() -> void:
 	_actor_picture.centered = false
 	_actor_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(_actor_picture)
+	_pet_button.name = "PetCat"
+	_pet_button.flat = true
+	_pet_button.focus_mode = Control.FOCUS_NONE
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		_pet_button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	_pet_button.pressed.connect(func() -> void:
+		tick_actor(0.0, true, preload("res://core/scripts/ui_motion.gd")._skip())
+	)
+	add_child(_pet_button)
 	_refresh_actor()
 
 func _refresh_actor() -> void:
@@ -297,4 +327,7 @@ func _paint_actor() -> void:
 	if _cached_id in Pet.PET_IDS and _pet.motion.reviewed_skin(_skin):
 		_pet.paint(_actor,_cached_id,_skin,_age,ACTOR_WIDTH,FOOT,_age,_take)
 	else:
+		# Cats without a signature reaction get a short hop around their feet.
+		var jump := sin(PI * clampf(_age / 0.48, 0.0, 1.0))
+		_actor.draw_set_transform(Vector2(0, -ACTOR_WIDTH * 0.18 * jump))
 		Player.paint_cat(_actor,FOOT-Vector2(0,ACTOR_WIDTH/2),ACTOR_WIDTH,0.0,true,false,_skin)

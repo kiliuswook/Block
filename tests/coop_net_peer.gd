@@ -37,6 +37,64 @@ var _w := 0.0
 var _last_rt := -1
 var _hist := {}  # 판 시간(ms) -> 격자 해시
 var _main: Node
+var motion_test := false
+var seen := {}
+var fired := false
+var jumped := false
+var ground_y := 0.0
+const Weapons := preload("res://core/scripts/weapons.gd")
+const GEAR := ["claw", "paw", "yarn", "nade"]
+
+# Feed only our own actor. All three observers must reconstruct the poses
+# through normal snapshots and the reliable weapon request/reply path.
+func _motion_test(b: Node, o: Node) -> void:
+	var c: Node = b.me
+	var t: float = b.run_time
+	if ground_y == 0.0:
+		ground_y = c.position.y
+	c.position.x = 70 + seat * 150 + 55 * minf(1.2, t)
+	c.position.y = ground_y - 160 * smoothstep(1.2, 1.95, t) * (1.0 - smoothstep(2.45, 3.1, t))
+	c.ai = false
+	c.set_physics_process(false)
+	c.on_floor = t < 1.2 or t > 3.1
+	c.velocity = Vector2(55 if t < 1.2 else 0, 0)
+	c.cling_side = 0
+	c.cling_t = 0.0
+	if t >= 1.2 and t < 2.0:
+		c.velocity.y = -250
+		if not jumped:
+			jumped = true
+			c.air_jumps_left = 1
+			c._air_move_jump()
+		c.dj_ring = maxf(0.0, c.DJ_RING_TIME - (t - 1.2))
+	elif t >= 2.0 and t <= 3.1:
+		c.cling_side = 1 if seat % 2 else -1
+		c.cling_t = t - 2.0
+		c.velocity.y = c.CLING_SLIDE if c.cling_t > c.CLING_HOLD else 0.0
+	if not fired and t > 3.5 + seat * 0.35:
+		fired = true
+		b.weapon_id = GEAR[seat]
+		b.held_weapon = b.weapon_id
+		b.weapon_lv = 2
+		b.weapon_cd = 0.0
+		if o.is_host():
+			b.weapon_fire(0)
+		else:
+			o._send({"k":"wf", "w":b.weapon_id, "l":2, "d":0, "ch":0})
+	for actor in b.cats:
+		if not actor.alive or actor._squeeze == null or (actor != c and not actor.remote):
+			continue
+		var rig = actor._squeeze
+		var grip: bool = actor.cling_side != 0 and rig.wall_paws[0] != rig.wall_paws[1]
+		var checks := {"run":rig.run_lift > 0, "double":actor.dj_ring > 0 and rig.paw_pose.size() == 2,
+				"hold":grip and actor.cling_t < actor.CLING_HOLD,
+				"slide":grip and actor.cling_t > actor.CLING_HOLD and actor.velocity.y > 0,
+				"gear":actor.gear_pose.active_id == GEAR[actor.seat] and actor.gear_pose.age < 0.23}
+		for k in checks:
+			var key := "%d/%s" % [actor.seat, k]
+			if checks[k] and not seen.has(key):
+				seen[key] = t
+				print("MOTION ", key, " ", t)
 
 
 func _ready() -> void:
@@ -87,7 +145,12 @@ func _ready() -> void:
 		ai.append(1000)
 	var info := {"match": "test-%d" % seed_value, "seed": seed_value, "seat": seat, "ids": ids,
 			"names": names, "cats": cats, "trophies": trs, "ai": ai}
-	Engine.set_meta("coop_setup", CoopRules.online_setup(info))
+	var setup := CoopRules.online_setup(info)
+	motion_test = "--check-motion" in OS.get_cmdline_user_args()
+	if motion_test:
+		for i in setup.players.size():
+			setup.players[i].gear = Weapons.gear_code(GEAR[i], 2)
+	Engine.set_meta("coop_setup", setup)
 	var sig: RefCounted = SIGNAL.new()
 	sig.dir = dir
 	sig.match_id = "test-%d" % seed_value
@@ -98,6 +161,8 @@ func _ready() -> void:
 func _open() -> void:
 	_main = (load(SCENE) as PackedScene).instantiate()
 	get_tree().root.add_child(_main)
+	# The match now owns the signaler. Avoid retaining its script past shutdown.
+	Engine.remove_meta("coop_test_signal")
 	get_tree().current_scene = _main
 	var b: Node = _main.board
 	b.me.set("ai", true)  # 손 = AI (내 기기에서 내 냥이를 모는 것은 그대로)
@@ -115,6 +180,8 @@ func _process(delta: float) -> void:
 	var o: Node = _main.online
 	if o == null:
 		return
+	if motion_test and o.started and b.playing and b.run_time > 0:
+		_motion_test(b, o)
 	if down_seat >= 0 and o.started and b.playing and o.is_host() and b.run_time >= down_at:
 		b._kill_cat(b.cats[down_seat], true)
 		down_seat = -1
@@ -156,9 +223,17 @@ func _process(delta: float) -> void:
 		_ended = 0.0
 		print("[peer %d] match over" % seat)
 		return
-	if _t >= run_for or (o.started and not b.playing and _t > 8.0):
+	if (motion_test and b.run_time >= 6.0) or _t >= run_for or (o.started and not b.playing and _t > 8.0):
 		_write("done")
-		get_tree().quit()
+		set_process(false)
+		if motion_test:
+			_main.process_mode = Node.PROCESS_MODE_DISABLED
+			await get_tree().create_timer(0.45).timeout
+		o.leave()
+		await get_tree().create_timer(1.0).timeout
+		_main.queue_free()
+		await get_tree().create_timer(1.0).timeout
+		await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), 0)
 
 
 ## 판이 끝난 뒤: 결과창을 두고 보다가 단추를 누르고, 로비에서 조금 더 돈 뒤 끈다.

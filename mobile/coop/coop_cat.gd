@@ -20,6 +20,7 @@ var life := 0  # 몇 번째 삶인가 (판 시작 1, 부활할 때마다 +1) —
 var _net_pos := Vector2.ZERO
 var _net_vel := Vector2.ZERO
 var _net_age := 0.0  # 마지막으로 받은 뒤 흐른 초
+var _jump_seq := 0
 var _net_has := false
 const NET_EXTRAP := 0.25  # 받은 속도로 이만큼까지만 앞질러 그린다 (초)
 const NET_SNAP := 160.0  # 이만큼 넘게 벌어지면 미끄러지지 않고 바로 옮긴다 (px)
@@ -106,6 +107,11 @@ func _sfx(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 
 
 func respawn(pos: Vector2) -> void:
+	_jump_seq = 0
+	_net_has = false
+	_kick_age = 1.0
+	dj_ring = 0.0
+	cling_t = 0.0
 	_tool_clearance = 0.0
 	_landing_age = 1.0
 	_jump_age = 1.0
@@ -517,7 +523,7 @@ func _track_steps(delta: float, contact: bool) -> void:
 	_track_brake(delta)
 	_track_launch(dx,delta)
 	_track_bump(dx,delta)
-	if not mine or not alive or not on_floor or LandingArt.run_mode == 0:
+	if not (mine or remote) or not alive or not on_floor or LandingArt.run_mode == 0:
 		_run_dir = 0.0
 		_run_age = 1.0
 		return
@@ -735,7 +741,18 @@ var _handoff_paws: Array[Vector3] = []
 var _last_lean := 0.0
 var _previous_ring := 0.0
 
+var _remote_pose := Transform2D.IDENTITY
+
+func _motion_pose() -> Array:
+	var body := super()
+	if remote and _remote_pose != Transform2D.IDENTITY:
+		body[0] *= _remote_pose.get_scale()
+		body[1] += _remote_pose.get_rotation()
+		body[2] -= _remote_pose.origin.y
+	return body
+
 func _motion_step(delta: float) -> void:
+	_remote_pose = Transform2D.IDENTITY
 	gear_pose.polish = board.motion_polish
 	if board.motion_polish and not board.is_paused:
 		_last_lean = _rim_art.rotation - _pivot_base.get_rotation() if _pivot_applied and _rim_art else 0.0
@@ -807,7 +824,7 @@ var _tool_clearance := 0.0
 func _pose_action_paws(delta: float) -> void:
 	if board.is_paused:
 		return
-	var visible_action := (board.motion_polish and mine and alive and not floating
+	var visible_action := (board.motion_polish and (mine or remote) and alive and not floating
 			and puff <= 0 and not board.fever_on() and dash_timer <= 0 and knockback_timer <= 0)
 	var running := visible_action and on_floor and not cling_side and absf(velocity.x) > 40
 	_sky.run_lift = RUN_LIFT if running else 0.0
@@ -1063,7 +1080,10 @@ var _kick_at := Vector2.ZERO
 
 func _air_move_jump() -> void:
 	var previous := last_wall_side
+	var jumps := air_jumps_left
 	super()
+	if air_jumps_left < jumps and dj_ring > 0:
+		_jump_seq += 1
 	if mine and board.kick_style and previous != last_wall_side and last_wall_side != 0:
 		_kick_age = 0.0
 		_kick_side = last_wall_side
@@ -1077,7 +1097,7 @@ func _pose_wall_jump(delta: float) -> void:
 		_kick_age = 1.0
 		return
 	_kick_age += delta
-	if _rim_art == null or _pivot_applied:
+	if (_rim_art == null and not remote) or _pivot_applied:
 		return
 	var reach := smoothstep(0.0,0.06,_kick_age) * (1.0-smoothstep(0.06,0.23,_kick_age))
 	var tuck := sin(PI*minf(1.0,_kick_age/0.085))
@@ -1086,9 +1106,12 @@ func _pose_wall_jump(delta: float) -> void:
 	var pose := Transform2D(-lean,Vector2(1.0-0.028*reach,1.0+power*(0.052*reach-0.082*tuck)),0.0,Vector2.ZERO)
 	var pivot := Vector2(0,-10)
 	pose.origin = pivot-pose.basis_xform(pivot)
-	_pivot_base = _rim_art.transform
-	_rim_art.transform = _pivot_base*pose
-	_pivot_applied = true
+	if remote:
+		_remote_pose = pose
+	else:
+		_pivot_base = _rim_art.transform
+		_rim_art.transform = _pivot_base*pose
+		_pivot_applied = true
 	if board.kick_style >= 2:
 		_sky.tail_lag = _kick_side * 0.38 * reach
 		_sky.ear_stretch = -0.7 * reach
@@ -1257,7 +1280,7 @@ func _pose_brace() -> void:
 
 
 func _pose_double_jump() -> void:
-	if not board.double_style or not mine or not alive or dj_ring <= 0 or on_floor or cling_side or velocity.y >= 0 or dash_timer > 0 or _pivot_applied or _rim_art == null or board.fever_on():
+	if not board.double_style or not (mine or remote) or not alive or dj_ring <= 0 or on_floor or cling_side or velocity.y >= 0 or dash_timer > 0 or _pivot_applied or (_rim_art == null and not remote) or board.fever_on():
 		return
 	var t := 1.0 - dj_ring / DJ_RING_TIME
 	var tuck := sin(PI * minf(t / 0.31, 1.0))
@@ -1269,9 +1292,12 @@ func _pose_double_jump() -> void:
 		rise *= 0.64 if rise > 0 else 0.84
 		tilt = _handoff_tilt*(1.0-smoothstep(0,0.065,DJ_RING_TIME-dj_ring))
 	var pose := Transform2D(tilt,Vector2(1.0-0.54*rise,1.0+rise),0.0,Vector2(0,8*rise))
-	_pivot_base = _rim_art.transform
-	_rim_art.transform = _pivot_base*pose
-	_pivot_applied = true
+	if remote:
+		_remote_pose = pose
+	else:
+		_pivot_base = _rim_art.transform
+		_rim_art.transform = _pivot_base*pose
+		_pivot_applied = true
 	if board.double_style >= 2:
 		_sky.ear_stretch = 0.88 * (lift - tuck)
 		_sky.tail_lag = -0.42 * lift
@@ -1282,7 +1308,7 @@ func _pose_double_jump() -> void:
 
 func _draw_dj_ring() -> void:
 	var style := board.double_style
-	if style == 0 or not mine:
+	if style == 0 or not (mine or remote):
 		super()
 		return
 	var t := 1.0 - dj_ring / DJ_RING_TIME
@@ -1325,7 +1351,7 @@ func _wall_grip() -> void:
 	_wall_step = 0.0
 	if _squeeze:
 		_squeeze.wall_paws.fill(Vector2.ZERO)
-	if not mine or not alive or not cling_side or on_floor or board.slide_style < 2 or puff > 0 or board.fever_on() or _squeeze == null:
+	if not (mine or remote) or not alive or not cling_side or on_floor or board.slide_style < 2 or puff > 0 or board.fever_on() or _squeeze == null:
 		return
 	var slide := maxf(0.0, cling_t - CLING_HOLD)
 	var grip := smoothstep(0.0, 0.10, cling_t)
@@ -1369,7 +1395,7 @@ func _pose_wall_catch(mode: int) -> void:
 
 
 func _wall_dust() -> void:
-	if not mine or not cling_side or on_floor or board.slide_style < 2 or velocity.y <= 0 or puff > 0 or board.fever_on():
+	if not (mine or remote) or not cling_side or on_floor or board.slide_style < 2 or velocity.y <= 0 or puff > 0 or board.fever_on():
 		return
 	var slide := cling_t - CLING_HOLD
 	if board.friction_style > 0:
@@ -1573,7 +1599,7 @@ func _paint_tool() -> void:
 	var basis := _tool_basis()
 	# Keep the firing socket and the approved active pose unchanged.
 	var kick := _held_kick()
-	if mine and _tool_clearance > 0:
+	if (mine or remote) and _tool_clearance > 0:
 		var rest := 1.0 - kick
 		if gear_pose.active_id == id and gear_pose.age < gear_pose.hold + 0.23:
 			rest = smoothstep(gear_pose.hold + 0.12, gear_pose.hold + 0.23, gear_pose.age)
@@ -2372,7 +2398,9 @@ func net_state() -> Array:
 	f |= NF_CLING_L if cling_side < 0 else (NF_CLING_R if cling_side > 0 else 0)
 	f |= NF_FACE_L if facing < 0 else 0
 	return [int(round(position.x)), int(round(position.y)), int(round(velocity.x)), int(round(velocity.y)), f,
-			int(puff * 255.0)]
+			int(puff * 255.0), roundi(fmod(_m_hop, TAU) * 100), roundi(cling_t * 1000) if cling_side else 0,
+			roundi(dj_ring * 1000), roundi(dj_ring_pos.x), roundi(dj_ring_pos.y), roundi(_kick_age * 1000), _kick_side,
+			roundi(_kick_at.x) if _kick_age < 0.24 else 0, roundi(_kick_at.y) if _kick_age < 0.24 else 0, _jump_seq]
 
 
 func net_apply(a: Array) -> void:
@@ -2397,11 +2425,32 @@ func net_apply(a: Array) -> void:
 	cling_side = -1 if f & NF_CLING_L != 0 else (1 if f & NF_CLING_R != 0 else 0)
 	facing = -1 if f & NF_FACE_L != 0 else 1
 	puff = float(a[5]) / 255.0
+	# Optional visual phase after the legacy six physics fields.
+	if not cling_side:
+		cling_t = 0.0
+	if a.size() >= 16:
+		_m_hop = float(a[6]) * 0.01
+		cling_t = maxf(0.0, float(a[7]) * 0.001) if cling_side else 0.0
+		# A delayed frame can drain several snapshots at once. Remember
+		# the jump until this client has played its short takeoff pose.
+		var next_jump := int(a[15])
+		if on_floor or cling_side:
+			dj_ring = 0.0
+		elif next_jump != _jump_seq and _net_vel.y < 0:
+			dj_ring = clampf(float(a[8]) * 0.001, 0.15, DJ_RING_TIME)
+		_jump_seq = next_jump
+		if dj_ring > 0.0:
+			dj_ring_pos = Vector2(float(a[9]), float(a[10]))
+		_kick_age = clampf(float(a[11]) * 0.001, 0.0, 1.0)
+		_kick_side = clampi(int(a[12]), -1, 1)
+		_kick_at = Vector2(float(a[13]), float(a[14]))
 
 
 func _remote_step(delta: float) -> void:
 	_net_age += delta
 	if alive and _net_has:
+		if cling_side:
+			cling_t += delta
 		var want := _net_pos + _net_vel * minf(_net_age, NET_EXTRAP)
 		position = position.lerp(want, clampf(delta * 14.0, 0.0, 1.0))
 		velocity = _net_vel

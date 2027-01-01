@@ -44,6 +44,9 @@ func _ready() -> void:
 	var draw = title._draw_book
 	check(play._take == 1 and play._age >= play.Pet.DURATION,"Play entry must finish once")
 	check(play._actor_picture.material == null,"Play cat should match the collection without a white rim")
+	var stage: float = 0.65 * 1.35 * play.view.x / 390.0
+	check(is_equal_approx(play.island_scale*420,222*stage),"Play island at 135% on a tall phone")
+	check(is_equal_approx(play._actor_picture.scale.x*play.ACTOR_WIDTH,106*stage),"Play cat and island must scale together")
 	var help := (play.info_btns[0] as Button).get_global_rect()
 	var gift := (play.reward_btn as Button).get_global_rect()
 	check(help.size.is_equal_approx(gift.size) and is_equal_approx(help.position.y,gift.position.y) and help.end.x<=gift.position.x,"Guide and reward must share one row")
@@ -74,6 +77,8 @@ func _ready() -> void:
 	title._lobby_goto(title.TAB_BATTLE,true)
 	await frames(60)
 	check(play._take == 2 and book.reaction_count == 1,"Re-entry must play exactly once")
+	play._pet_button.pressed.emit()
+	check(play._take == 3 and play._age == 0.0, "Touch must restart the play cat reaction")
 	# Play, currency labels and hit regions must use the same two rectangles.
 	var pills := [title._energy_btn.get_global_rect(),title._achv_btn.get_global_rect()]
 	for page in [title.TAB_SHOP,title.TAB_CHARS,title.TAB_ITEMS,title.TAB_GACHA]:

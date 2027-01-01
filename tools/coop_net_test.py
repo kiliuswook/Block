@@ -26,7 +26,10 @@ ap.add_argument("--spike", default="", help="자리:초 — 방장이 판 시간
 ap.add_argument("--rtt-lag", default="", help="자리:ms — 그 사람이 지연 재기 답을 그만큼 늦게 보낸다(먼 사람 흉내, 방장 고르기 시험, 2026-12-19)")
 ap.add_argument("--voice", action="store_true", help="음성 채팅 시험 — 모두 마이크 대신 시험음을 보낸다 (2026-12-14)")
 ap.add_argument("--godot", default=GODOT, help="다른 실행 파일 — 릴리스 템플릿으로 돌려 볼 때")
+ap.add_argument("--check-motion", action="store_true", help="Check four networked actor poses")
 a = ap.parse_args()
+if a.check_motion and a.humans != 4:
+    ap.error("--check-motion requires --humans 4")
 
 kills = {}
 if a.kill_host > 0:
@@ -47,6 +50,8 @@ for s in range(a.humans):
             "--seat=%d" % s, "--humans=%d" % a.humans, "--dir=" + sig.replace("\\", "/"),
             "--seed=%d" % a.seed, "--time=%g" % a.time, "--net-log",
             "--out=" + os.path.join(work, "peer%d.json" % s).replace("\\", "/")]
+    if a.check_motion:
+        args.append("--check-motion")
     if a.shot:
         args.append("--shot=" + a.shot)
     if a.voice:
@@ -130,7 +135,16 @@ if host0:
         tot = max(same + diff, 1)
         print("seat %d grid vs host: same %d / %d (%.0f%%), no host sample %d" % (s, same, same + diff, 100.0 * same / tot, miss))
 print("logs:", work)
+failed = False
 for s, (p, _) in enumerate(procs):
     text = open(os.path.join(work, "peer%d.log" % s), encoding="utf-8", errors="replace").read()
     errs = [l for l in text.splitlines() if "SCRIPT ERROR" in l or l.startswith("ERROR")]
     print("seat %d: exit=%s errors=%d %s" % (s, p.returncode, len(errs), sorted(set(errs))[:8]))
+
+    if a.check_motion:
+        seen = {line.split()[1] for line in text.splitlines() if line.startswith("MOTION ")}
+        expected = {f"{i}/{k}" for i in range(4) for k in ("run", "double", "hold", "slide", "gear")}
+        print("motion", len(seen), "missing", sorted(expected - seen))
+        failed |= bool(expected - seen or errs or p.returncode)
+if failed:
+    raise SystemExit(1)
