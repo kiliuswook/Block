@@ -36,6 +36,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	Sfx.live_mute = true
 	_rules()
+	_hazard_gaze()
 	for r in runs:
 		seed(seed0 + r)
 		Engine.set_meta("coop_setup", CoopRules.offline_setup(seed0 + r))
@@ -44,6 +45,29 @@ func _ready() -> void:
 	await _see_result_run()
 	print("ALL TESTS PASSED" if _fails == 0 else "TESTS FAILED: %d" % _fails)
 	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), 1 if _fails else 0)
+
+
+func _hazard_gaze() -> void:
+	var board := preload("res://mobile/coop/coop_board.gd").new()
+	var a := Player.new()
+	var b := Player.new()
+	board.cats = [a, b]
+	var origin := Vector2(140, 320)
+	a.position = origin + Vector2.LEFT * 80
+	b.position = origin + Vector2.DOWN * 30
+	_check(board._nearest_cat_gaze(origin) == Vector2.DOWN, "가장 가까운 냥이")
+	b.position = origin + Vector2.UP * 80
+	_check(board._nearest_cat_gaze(origin) == Vector2.LEFT, "같은 거리에서는 자리 순서 유지")
+	a.alive = false
+	_check(board._nearest_cat_gaze(origin) == Vector2.UP, "쓰러진 냥이 제외")
+	b.alive = false
+	_check(board._nearest_cat_gaze(origin) == Vector2.ZERO, "남은 냥이가 없으면 정면")
+	a.alive = true
+	a.position = origin + Vector2(3, -4)
+	_check(board._nearest_cat_gaze(origin).is_equal_approx(Vector2(0.6, -0.8)), "부활 후 대각선 시선")
+	a.free()
+	b.free()
+	board.free()
 
 
 func _rules() -> void:

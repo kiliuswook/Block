@@ -54,7 +54,7 @@ func paint(node: CanvasItem, r: Rect2, jam: bool, gaze: Vector2, tint := Color.W
 		else:
 			node.draw_circle(eye,18*u,ink,true,-1,true)
 			node.draw_circle(eye,14*u,Color.WHITE*tint,true,-1,true)
-			var look := Vector2(3*sin(clock*TAU/1.85+phase),5) if jam else gaze*5.5
+			var look := gaze * (5.0 if jam else 5.5)
 			var pupil := eye + look*u
 			node.draw_circle(pupil,9*u,ink,true,-1,true)
 			node.draw_circle(pupil-Vector2(2,3)*u,3*u,Color.WHITE*tint)

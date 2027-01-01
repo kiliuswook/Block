@@ -43,7 +43,10 @@ func paint(index: int,c: Control) -> void:
 			_layer(c,4,0.8*sin(time*2))
 
 func jam(c: Control,p: Vector2,width: float) -> void:
-	faces.paint(c,Rect2(p,Vector2.ONE*width),true,Vector2.ZERO)
+	# The guide has no players, so keep its idle eye movement.
+	var phase := floorf(p.x / width) * 0.12
+	var gaze := Vector2(0.6 * sin(faces.clock * TAU / 1.85 + phase), 1)
+	faces.paint(c,Rect2(p,Vector2.ONE*width),true,gaze)
 
 func _bubble(c: Control,p: Vector2,r: float) -> void:
 	c.draw_circle(p,r+0.72,ROCK,true,-1,true)

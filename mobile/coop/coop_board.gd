@@ -1509,19 +1509,26 @@ func _draw_bedrock(c: Vector2i) -> void:
 
 
 func _paint_jam(p: Vector2, tint := Color.WHITE) -> void:
-	_faces.paint(self, Rect2(p, Vector2.ONE * CELL), true, Vector2.ZERO, tint)
+	var rect := Rect2(p, Vector2.ONE * CELL)
+	_faces.paint(self, rect, true, _nearest_cat_gaze(rect.get_center()), tint)
+
+
+func _nearest_cat_gaze(origin: Vector2) -> Vector2:
+	var nearest := INF
+	var target := Vector2.ZERO
+	for cat: Player in cats:
+		if not is_instance_valid(cat) or not cat.alive:
+			continue
+		var offset := cat.position - origin
+		var distance_sq := offset.length_squared()
+		if distance_sq < nearest:
+			nearest = distance_sq
+			target = offset
+	return target.normalized()
+
 
 func paint_spike_face(node: CanvasItem, rect: Rect2, _alpha: float, preview := false, left := 8.0, mask := 0) -> void:
-	var nearest := INF
-	var gaze := Vector2.ZERO
-	if not preview:
-		for cat: Player in cats:
-			if not is_instance_valid(cat) or not cat.alive:
-				continue
-			var offset := cat.position - rect.get_center()
-			if offset.length_squared() < nearest:
-				nearest = offset.length_squared()
-				gaze = offset.normalized()
+	var gaze := Vector2.ZERO if preview else _nearest_cat_gaze(rect.get_center())
 	_faces.spike(node, rect, gaze, preview, left, mask)
 
 

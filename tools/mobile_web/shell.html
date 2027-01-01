@@ -127,22 +127,16 @@ body {
 </script>
 <link rel="preload" as="image" href="boot-v1/cloud_b1.svg"><style>@font-face{font-family:BootJua;src:url(boot-v1/small.woff) format('woff');font-display:swap}
 
-body #status,#boot-prep,#b2,#boot-ci{position:fixed;inset:0;margin:auto;overflow:hidden;width:100%;height:100%;z-index:50;display:block;visibility:visible;background:#1675dc;font:400 17px BootJua,sans-serif;text-align:center;touch-action:none}
-@media(pointer:fine) and (min-aspect-ratio:9/16){body #status,#boot-prep,#b2,#boot-ci{width:56.25vh}}
-body #status[hidden],#boot-prep[hidden],#boot-ci[hidden],#b2[hidden],#status [hidden],#status #status-progress,#status #status-notice{display:none!important}
-.boot-sky{position:absolute;inset:0;background:linear-gradient(#1f49c8,#61c4ec 55%,#03113b);overflow:hidden}
-.boot-stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--bootScale,1));width:390px;height:844px}
-.boot-read{position:absolute;top:693px;width:100%;color:white;font:400 23px BootJua,sans-serif;text-shadow:0 2px #061342}
-.boot-pad{display:flex;justify-content:center;gap:14px;margin-top:14px}
-.boot-pad i{width:22px;height:22px;background:white;mask:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTIiIGhlaWdodD0iMzk2IiB2aWV3Qm94PSI2ODcgMzkxIDk4IDk5Ij48ZyBpZD0icGF3LWxlZnQiIGZpbGw9IiNGRTg1NkQiPgo8ZWxsaXBzZSBjeD0iNzAxLjUiIGN5PSI0NDUuMSIgcng9IjEwLjkiIHJ5PSIxMi4xIiB0cmFuc2Zvcm09InJvdGF0ZSgtMzEgNzAxLjUgNDQ1LjEpIi8+CjxlbGxpcHNlIGN4PSI3MTMuNyIgY3k9IjQyMC4zIiByeD0iMTIuNiIgcnk9IjE0LjQiIHRyYW5zZm9ybT0icm90YXRlKC00MiA3MTMuNyA0MjAuMykiLz4KPGVsbGlwc2UgY3g9Ijc0MS43IiBjeT0iNDA4IiByeD0iMTMuNiIgcnk9IjE0LjciIHRyYW5zZm9ybT0icm90YXRlKC0xNCA3NDEuNyA0MDgpIi8+CjxlbGxpcHNlIGN4PSI3NjguMyIgY3k9IjQyMy4yIiByeD0iMTIiIHJ5PSIxMi4zIi8+CjxwYXRoIGQ9Ik03MTMgNDY1LjJDNzE1LjggNDQ3LjMgNzMwLjQgNDI1LjIgNzQ5LjMgNDMyLjFDNzc3LjQgNDQxLjggNzgxLjMgNDYyLjQgNzY1LjEgNDc0LjFDNzU3LjYgNDc5LjcgNzUwLjkgNDc3LjQgNzQ1LjcgNDgxLjFDNzI4LjMgNDkzLjQgNzA5LjIgNDg0LjQgNzEzIDQ2NS4yWiIvPgo8L2c+PC9zdmc+) center/contain no-repeat;-webkit-mask:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTIiIGhlaWdodD0iMzk2IiB2aWV3Qm94PSI2ODcgMzkxIDk4IDk5Ij48ZyBpZD0icGF3LWxlZnQiIGZpbGw9IiNGRTg1NkQiPgo8ZWxsaXBzZSBjeD0iNzAxLjUiIGN5PSI0NDUuMSIgcng9IjEwLjkiIHJ5PSIxMi4xIiB0cmFuc2Zvcm09InJvdGF0ZSgtMzEgNzAxLjUgNDQ1LjEpIi8+CjxlbGxpcHNlIGN4PSI3MTMuNyIgY3k9IjQyMC4zIiByeD0iMTIuNiIgcnk9IjE0LjQiIHRyYW5zZm9ybT0icm90YXRlKC00MiA3MTMuNyA0MjAuMykiLz4KPGVsbGlwc2UgY3g9Ijc0MS43IiBjeT0iNDA4IiByeD0iMTMuNiIgcnk9IjE0LjciIHRyYW5zZm9ybT0icm90YXRlKC0xNCA3NDEuNyA0MDgpIi8+CjxlbGxpcHNlIGN4PSI3NjguMyIgY3k9IjQyMy4yIiByeD0iMTIiIHJ5PSIxMi4zIi8+CjxwYXRoIGQ9Ik03MTMgNDY1LjJDNzE1LjggNDQ3LjMgNzMwLjQgNDI1LjIgNzQ5LjMgNDMyLjFDNzc3LjQgNDQxLjggNzgxLjMgNDYyLjQgNzY1LjEgNDc0LjFDNzU3LjYgNDc5LjcgNzUwLjkgNDc3LjQgNzQ1LjcgNDgxLjFDNzI4LjMgNDkzLjQgNzA5LjIgNDg0LjQgNzEzIDQ2NS4yWiIvPgo8L2c+PC9zdmc+) center/contain no-repeat;animation:tapPad 1.65s ease-in-out infinite}
-.boot-pad i:nth-child(2){animation-delay:.21s}.boot-pad i:last-child{animation-delay:.42s}
-@keyframes tapPad{0%,54%,100%{opacity:.46;transform:none}26%{opacity:1;background:#ffe22b;transform:translateY(-3px)}}
-#boot-track{box-sizing:border-box;margin:13px auto;width:304px;border-radius:20px;background:#e3efff;border:3px solid #061342;box-shadow:0 3px #021035,inset 0 3px #afc9eb,inset 0 0 0 3px white;height:27px;padding:3px}
-#boot-fill{border-radius:20px;height:100%;background:linear-gradient(#fff590 10%,#ffe228 26% 70%,#ffad15 74%);position:relative;min-width:1px}
-#boot-fill:after{position:absolute;content:"";width:28px;height:28px;border-radius:50%;background:white url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOTIiIGhlaWdodD0iMzk2IiB2aWV3Qm94PSI2ODcgMzkxIDk4IDk5Ij48ZyBpZD0icGF3LWxlZnQiIGZpbGw9IiNGRTg1NkQiPgo8ZWxsaXBzZSBjeD0iNzAxLjUiIGN5PSI0NDUuMSIgcng9IjEwLjkiIHJ5PSIxMi4xIiB0cmFuc2Zvcm09InJvdGF0ZSgtMzEgNzAxLjUgNDQ1LjEpIi8+CjxlbGxpcHNlIGN4PSI3MTMuNyIgY3k9IjQyMC4zIiByeD0iMTIuNiIgcnk9IjE0LjQiIHRyYW5zZm9ybT0icm90YXRlKC00MiA3MTMuNyA0MjAuMykiLz4KPGVsbGlwc2UgY3g9Ijc0MS43IiBjeT0iNDA4IiByeD0iMTMuNiIgcnk9IjE0LjciIHRyYW5zZm9ybT0icm90YXRlKC0xNCA3NDEuNyA0MDgpIi8+CjxlbGxpcHNlIGN4PSI3NjguMyIgY3k9IjQyMy4yIiByeD0iMTIiIHJ5PSIxMi4zIi8+CjxwYXRoIGQ9Ik03MTMgNDY1LjJDNzE1LjggNDQ3LjMgNzMwLjQgNDI1LjIgNzQ5LjMgNDMyLjFDNzc3LjQgNDQxLjggNzgxLjMgNDYyLjQgNzY1LjEgNDc0LjFDNzU3LjYgNDc5LjcgNzUwLjkgNDc3LjQgNzQ1LjcgNDgxLjFDNzI4LjMgNDkzLjQgNzA5LjIgNDg0LjQgNzEzIDQ2NS4yWiIvPgo8L2c+PC9zdmc+) center/20px no-repeat;border:2px solid #081440;right:-14px;top:-9px}
-#boot-ci{background:transparent;pointer-events:none}
+body #status,#b2,#boot-ci{position:fixed;inset:0;margin:auto;overflow:hidden;width:100%;height:100%;z-index:50;display:block;visibility:visible;background:#1675dc;font:400 17px BootJua,sans-serif;text-align:center;touch-action:none}
+@media(pointer:fine) and (min-aspect-ratio:9/16){body #status,#b2,#boot-ci{width:56.25vh}}
+body #status[hidden],#boot-ci[hidden],#b2[hidden],#status [hidden],#status #status-progress,#status #status-notice{display:none!important}
+body #status,#boot-ci{background:white}
+#boot-ci{z-index:52}
+#boot-ci img,#boot-ci video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#boot-ci img{width:70%;height:40%;margin:auto}
+#boot-ci progress{position:absolute;bottom:12%;left:25%;width:50%;height:9px;accent-color:#1877ed}
 .boot-key{height:55px;flex:1;border:2.3px solid #091445;border-radius:15px;font:400 19px BootJua,sans-serif;color:#091445;background:white;box-shadow:0 3px #091445,inset 0 -5px #bcd8fa;padding:0 0 3px;cursor:pointer}
-#boot-ci button{box-sizing:content-box;padding-inline:0;touch-action:manipulation;position:absolute;right:5%;bottom:max(7%,env(safe-area-inset-bottom));width:116px;height:43px;line-height:43px;font-size:17px;border-radius:25px}
+#boot-ci button{box-sizing:content-box;padding-inline:0;touch-action:manipulation;position:absolute;right:5%;top:max(6%,env(safe-area-inset-top));width:116px;height:43px;line-height:43px;font-size:17px;border-radius:25px}
 #boot-ci.skipping{animation:brandExit 105ms 75ms ease-out both}
 #boot-ci.skipping button{background:#ffe139;box-shadow:0 1px #091445,inset 0 -3px #ffad27;animation:skipPress 160ms ease-out both}
 #boot-ci.skipping button::after{content:"";position:absolute;inset:-5px;border:3px solid #ffba24;border-radius:inherit;animation:skipRing 160ms ease-out both}
@@ -175,19 +169,8 @@ body #status[hidden],#boot-prep[hidden],#boot-ci[hidden],#b2[hidden],#status [hi
 @keyframes b2Near{0%,20%,45%,64%,85%,100%{opacity:0}32%,78%{opacity:1}}
 @keyframes b2Press{0%,31%,79%,100%{opacity:0;transform:scale(.90,.96)}45%,64%{opacity:1;transform:none}}
 @keyframes b2Ink{from{opacity:0}to{opacity:.8}}
-@media(prefers-reduced-motion:reduce){.boot-pad i,#b2.active .reach,#b2.active img{animation:none}#b2.active img.trace{opacity:.65;animation:none}}
-.boot-stage .island{position:absolute;inset:0;animation:boot-float 3s ease-in-out infinite}
-.island img{position:absolute;top:408px;width:56px}
-.island .cream{top:244px;left:106.2px;width:191px}
-.boot-star{position:absolute;animation:boot-twinkle 2.6s ease-in-out infinite}
-@keyframes boot-float{50%{transform:translateY(-5px)}}
-@keyframes boot-twinkle{50%{opacity:.32;transform:scale(.73)}}
-@media(prefers-reduced-motion:reduce){.boot-stage .island,.boot-star{animation:none}}
-.boot-sky,#b2.game{background:#2371ef url(boot-v1/cloud_b1.svg) center/100% 100%}
-#boot-prep .boot-pad i{animation-delay:0s}
-#boot-prep .boot-pad i:nth-child(2){animation-delay:.21s}
-#boot-prep .boot-pad i:last-child{animation-delay:.42s}
-.boot-stage{transform:translate(-50%,-50%) scale(var(--artScale,1))}
+@media(prefers-reduced-motion:reduce){#b2.active .reach,#b2.active img{animation:none}#b2.active img.trace{opacity:.65;animation:none}}
+#b2.game{background:#2371ef url(boot-v1/cloud_b1.svg) center/100% 100%}
 </style></head>
 	<body>
 		<canvas id="canvas">
@@ -199,34 +182,20 @@ body #status[hidden],#boot-prep[hidden],#boot-ci[hidden],#b2[hidden],#status [hi
 		</noscript>
 
 		<div id="status">
- <div class="boot-sky"><div class="boot-stage"><div aria-hidden="true">
-<svg class="boot-star" style="left:42px;top:277px;animation-delay:-0s" width="23" height="23" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
-<svg class="boot-star" style="left:286px;top:194px;animation-delay:-1s" width="16" height="16" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
-<svg class="boot-star" style="left:88px;top:131px;animation-delay:-1s" width="12" height="12" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
-<svg class="boot-star" style="left:316px;top:461px;animation-delay:-1s" width="30" height="30" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
-<svg class="boot-star" style="left:88px;top:540px;animation-delay:-1s" width="14" height="14" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
-<svg class="boot-star" style="left:263px;top:590px;animation-delay:-2s" width="10" height="10" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
-<svg class="boot-star" style="left:355px;top:334px;animation-delay:-1s" width="10" height="10" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
-<svg class="boot-star" style="left:146px;top:236px;animation-delay:-2s" width="8" height="8" viewBox="0 0 40 40"><path fill="#fff7af" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
-<div class="island">
- <img alt="" class="cream" src="boot-v1/cream-b1.png">
- <img alt="" style="left:111px" src="boot-v1/block_I.png">
- <img alt="" style="left:167px" src="boot-v1/block_O.png">
- <img alt="" style="left:223px" src="boot-v1/block_T.png">
-</div></div>
-<div class="boot-read">
- <div id="boot-label" role="status"></div><div class="boot-pad"><i></i><i></i><i></i></div>
- <div id="boot-track" hidden><div id="boot-fill"></div></div></div></div></div>
  <progress id="status-progress"></progress><div id="status-notice"></div>
  <div id="boot-error" hidden role="alertdialog" aria-labelledby="boot-reason"><section><h2 id="boot-reason"></h2><p></p><div><button type="button" class="boot-key" id="boot-help"></button><button type="button" class="boot-key" id="boot-retry"></button></div></section></div>
 </div>
-<div id="boot-ci" hidden><button type="button" class="boot-key"></button></div>
-<div id="boot-prep" hidden></div>
+<div id="boot-ci">
+ <img alt="WonderWheel" src="data:image/png;base64,__BRAND_LOGO__">
+ <video style="opacity:0" muted playsinline preload="auto" src="boot-v1/brand.mp4"></video>
+ <progress hidden aria-label="Loading"></progress>
+ <button hidden type="button" class="boot-key"></button>
+</div>
 <div id="b2" hidden aria-hidden="true"><div class="plane"></div></div>
 <script>
 window.catBoot=(()=>{
  const $=id=>document.getElementById(id),ko=navigator.language.toLowerCase().startsWith('ko'),t=(a,b)=>ko?a:b
- const root=document.documentElement,ci=$('boot-ci'),prep=$('boot-prep'),cover=$('b2'),status=$('status'),label=$('boot-label'),dots=status.querySelector('.boot-pad'),track=$('boot-track'),err=$('boot-error')
+ const root=document.documentElement,ci=$('boot-ci'),cover=$('b2'),status=$('status'),err=$('boot-error')
  root.classList.add('booting')
  function fit(){
   const h=innerHeight,w=matchMedia('(pointer:fine)').matches?Math.min(innerWidth,h*9/16):innerWidth
@@ -235,25 +204,18 @@ window.catBoot=(()=>{
  }
  fit();addEventListener('resize',fit)
  const preparing=t('게임을 준비하고 있어요','Getting the game ready')
- label.textContent=t('고양이들을 불러오고 있어요','Gathering the cats')
- prep.append(status.firstElementChild.cloneNode(true))
- prep.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'))
- prep.querySelector('[role=status]').textContent=preparing
- ci.firstElementChild.textContent=t('건너뛰기 〉','Skip 〉')
+ const film=ci.querySelector('video'),skip=ci.querySelector('button'),meter=ci.querySelector('progress')
+ skip.textContent=t('건너뛰기 〉','Skip 〉')
+ meter.setAttribute('aria-label',preparing)
  let timeout,failed=false,started=false
- function reveal(){root.classList.remove('booting');ci.hidden=prep.hidden=cover.hidden=true}
+ function reveal(){root.classList.remove('booting');ci.hidden=cover.hidden=true}
  function progress(current,total){
-  if(failed)return
-  const valid=current>0&&total>0&&current<total
-  track.hidden=!valid;dots.hidden=valid
-  if(valid){
-   let pct=Math.floor(100*current/total)
-   label.textContent=t('게임 파일을 받고 있어요　','Downloading　')+pct+'%'
-   $('boot-fill').style.width=pct+'%'
-  }else if(current>0) label.textContent=current>=total&&total>0?preparing:t('게임 파일을 받고 있어요','Downloading')
+  if(total>0 && current<total){meter.max=total;meter.value=current}
+  else meter.removeAttribute('value')
  }
  function fail(reason){
-  endFilm();failed=true;prep.hidden=true;status.querySelector(".boot-read").hidden=true;err.hidden=false;status.hidden=false
+  if(failed||unveiled)return
+  failed=true;cleanup();ci.hidden=true;err.hidden=false;status.hidden=false
   const msg=err.querySelector('p'),help=$('boot-help'),retry=$('boot-retry')
   const text=reason||t('게임 파일을 받지 못했어요.\n인터넷 연결을 확인해 주세요.','Check your connection and try again.')
   $('boot-reason').textContent=reason?t('시작할 수 없어요','Unable to start'):t('연결이 끊겼어요','Connection interrupted')
@@ -285,101 +247,71 @@ window.catBoot=(()=>{
   timeout=setTimeout(finish,235)}))
  }
  function finish(){clearTimeout(timeout);started=false;reveal();cover.classList.remove('active','game','idle','releasing');performance.mark('b2-end')}
- // Keep the main thread available for Skip until the ident closes.
- // The existing Godot player remains the fallback, including its skip handling.
- const film=document.createElement('video'),skip=ci.firstElementChild
- const inputs=['pointerdown','touchstart','mousedown','keydown','click']
- let resume,armTimer,armed=false
- let webFilm=false,playing=false,prepared=false,prewarming=false,readyFrame=false,unveiled=false,watchdog
- film.muted=true;film.defaultMuted=true;film.playsInline=true;film.preload='auto'
- film.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:white'
- if(film.canPlayType('video/mp4'))film.src='boot-v1/brand.mp4'
- function showTitle(){
-  if(!prepared||!readyFrame||prewarming||playing||unveiled||failed)return
-  unveiled=true;clearTimeout(timeout);prep.hidden=ci.hidden=true
-  performance.mark('cat-title')
- }
- function endFilm(){
-  if(!playing)return
-  armed=playing=false;clearTimeout(armTimer);ci.style.pointerEvents="none";clearTimeout(watchdog);ci.hidden=true;film.pause();film.remove()
-  $('canvas').inert=false
+ // Start the ident independently of engine download, mount and title rendering.
+ let engineReady=false,readyFrame=false,prewarming=false,unveiled=false,ended=false,closing=false
+ let autoClose,videoTimeout,startupTimeout,readyAt
+ const canvas=$('canvas')
+ const inputs=['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup','keydown','keyup','click']
+ function cleanup(){
+  clearTimeout(videoTimeout);clearTimeout(autoClose);clearTimeout(startupTimeout)
+  film.pause();canvas.inert=false
   for(const type of inputs)window.removeEventListener(type,intercept,true)
-  performance.mark('brand-end');showTitle()
-  // Paint the preparation screen before the synchronous part of engine.start.
-  const next=resume
-  const safety=setTimeout(next,120)
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(safety);next()}))
+ }
+ function closeBrand(){
+  if(closing||failed||skip.hidden)return
+  closing=true
+  if(!ended)ci.classList.add('skipping')
+  else ci.style.animation='brandExit 160ms ease-out both'
+  setTimeout(()=>{
+   if(failed)return
+   unveiled=true;cleanup();status.remove();ci.hidden=true
+   performance.mark('brand-end');performance.mark('cat-title')
+  },matchMedia('(prefers-reduced-motion: reduce)').matches?65:180)
  }
  function intercept(e){
-  if(!playing)return
+  if(failed||unveiled)return
   e.preventDefault();e.stopImmediatePropagation()
-  if(!armed||e.repeat)return
-  armed=false
-  film.pause()
-  // Keep swallowing duplicate pointer/touch events until the overlay closes.
-  setTimeout(endFilm,skipFeedback())
+  if(skip.hidden||closing||e.repeat||!['pointerdown','touchstart','mousedown','keydown','click'].includes(e.type))return
+  performance.mark('brand-skip');closeBrand()
  }
- function skipFeedback(){
-  performance.mark('brand-skip')
-  ci.classList.add('skipping')
-  return matchMedia('(prefers-reduced-motion: reduce)').matches?65:180
+ function showTitle(){
+  if(failed||unveiled||!skip.hidden||!engineReady||!readyFrame||prewarming)return
+  clearTimeout(startupTimeout)
+  readyAt=performance.now();meter.hidden=true;skip.hidden=false
+  performance.mark('brand-ready')
+  if(ended)autoClose=setTimeout(closeBrand,1200)
  }
- // When Godot owns the intro, let its canvas receive the original input.
- function fallbackPress(e){
-  if(e.repeat||ci.hidden||ci.classList.contains('skipping'))return
-  setTimeout(()=>{ci.hidden=true},skipFeedback())
+ function endFilm(){
+  if(ended||failed||unveiled)return
+  ended=true;film.pause();film.hidden=true
+  if(skip.hidden)meter.hidden=false
+  else autoClose=setTimeout(closeBrand,Math.max(0,1200-(performance.now()-readyAt)))
  }
- function beginFilm(){
-  if(film.readyState<2||film.error||document.hidden)return
-  ci.style.zIndex=52;ci.prepend(film);skip.style.visibility='hidden'
-  const onPlay=()=>{
-   if(failed)return
-   webFilm=playing=true;ci.style.pointerEvents="auto";ci.hidden=false;prep.hidden=false
-   $('canvas').inert=true
-   for(const type of inputs)window.addEventListener(type,intercept,{capture:true,passive:false})
-   performance.mark('brand-start')
-   armTimer=setTimeout(()=>{armed=true;skip.style.visibility='visible'},200)
-   watchdog=setTimeout(endFilm,8500)
-  }
-  film.addEventListener('playing',onPlay,{once:true})
-  film.onended=film.onerror=endFilm
-  const abandon=()=>{
-   film.removeEventListener('playing',onPlay)
-   if(!webFilm){film.pause();film.remove();skip.style.visibility='visible'}
-  }
-  film.play().catch(abandon)
-  // Don't delay startup for a missing codec, a slow network or denied autoplay.
-  return new Promise(resolve=>{
-   resume=resolve
-   const timer=setTimeout(()=>{if(!webFilm){abandon();resolve()}},480)
-   film.addEventListener('pause',()=>{if(!webFilm){clearTimeout(timer);abandon();resolve()}},{once:true})
-  })
- }
+ canvas.inert=true
+ for(const type of inputs)window.addEventListener(type,intercept,{capture:true,passive:false})
+ film.onplaying=()=>{if(!ended&&!failed&&!unveiled){film.style.opacity=1;performance.mark('brand-start')}}
+ film.onended=film.onerror=endFilm
+ videoTimeout=setTimeout(endFilm,8000)
+ film.play().catch(endFilm)
  // The name dialog still uses the unadorned portrait.
  const cream=new Image()
  cream.src='boot-v1/cat1.png'
- return {font,progress,fail,beginFilm,
+ return {font,progress,fail,
   get portrait(){return cream?.naturalWidth ? cream.src : null},
-  browserIntro(){return webFilm},
-  warming(){return prewarming=!unveiled&&!prep.hidden},
+  browserIntro(){return true},
+  warming(){return prewarming=!unveiled&&!failed},
   warmed(){prewarming=false;requestAnimationFrame(showTitle)},
-  ready(){if(!failed)status.remove();timeout=setTimeout(reveal,20000);performance.mark('engine-ready')},
-  arm(){
-   skip.tabIndex=-1;ci.style.zIndex=52;ci.hidden=false
-   for(const type of inputs)window.addEventListener(type,fallbackPress,true)
-  },
-  prepare(){
-   for(const type of inputs)window.removeEventListener(type,fallbackPress,true)
-   ci.hidden=!ci.classList.contains('skipping');prep.hidden=false
-   cover.querySelectorAll('img').forEach(p=>p.decode?.().catch(()=>{}))
+  ready(){
+   status.hidden=true;engineReady=true;performance.mark('engine-ready')
+   startupTimeout=setTimeout(()=>fail(),30000)
+   showTitle()
   },
   title(){
-   prepared=true
    requestAnimationFrame(()=>requestAnimationFrame(()=>{readyFrame=true;showTitle()}))
   },
-
   releaseGame,
   press(kind='title'){
+   if(!unveiled)return false
    if(started){
     if(!cover.classList.contains('idle')||kind==='idle')return false
     finish()
@@ -389,7 +321,7 @@ window.catBoot=(()=>{
    cover.classList.toggle('idle',kind==='idle')
    cover.hidden=false;void cover.offsetWidth
    performance.mark('glass-'+kind)
-   started=true;clearTimeout(timeout);prep.hidden=ci.hidden=true
+   started=true;clearTimeout(timeout);ci.hidden=true
    cover.hidden=false;cover.classList.add('active');performance.mark('b2-start')
    timeout=setTimeout(finish,kind==="idle"?1325:kind==="game"?30000:2500);return true
   },finish}
@@ -399,6 +331,7 @@ window.catBoot=(()=>{
 <script onerror="catBoot.fail()" src="index.js?v=__JS__"></script>
 		<script>
 
+if(typeof Engine!=='undefined'){
 GODOT_CONFIG.fileSizes[GODOT_CONFIG.mainPack]=GODOT_CONFIG.fileSizes["index.pck"];
 const GODOT_THREADS_ENABLED = false;
 // Paint the preparation state before Godot synchronously mounts the pack.
@@ -502,10 +435,11 @@ const engine = new Engine(GODOT_CONFIG);
                 const safety=setTimeout(resolve,120);
                 requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(safety);resolve()}));
             });
-        }).then(catBoot.beginFilm).then(()=>engine.start({args:['--main-pack', pack, ...GODOT_CONFIG.args]})).then(()=>{
+        }).then(()=>engine.start({args:['--main-pack', pack, ...GODOT_CONFIG.args]})).then(()=>{
             setStatusMode('hidden');
 		}, displayFailureNotice);
 	}
 }());
+}else catBoot.fail()
 		</script>
 </body></html>

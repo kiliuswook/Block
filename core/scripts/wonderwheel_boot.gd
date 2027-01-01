@@ -3,7 +3,7 @@ extends Control
 ## 흰 바탕에 원더휠 CI 영상(WONDERWHEEL_CI_FINAL_V33 밝은 판, 5초, 소리 없음)을 화면에 맞춰 재생한다.
 ## 영상은 휴대폰 세로(9:16) 하나만 쓴다. 태블릿처럼 넓은 화면에서는 좌우가 흰 바탕으로 남는다(영상 바탕도 흰색).
 ## 영상을 못 열거나 3초 안에 시작하지 못하면 로고 그림을 1.8초 보여 준다.
-## 처음 0.2초가 지나면 화면을 터치해 건너뛸 수 있다. 끝나면 boot.tscn 으로 넘어간다.
+## 모바일 앱은 타이틀 첫 프레임을 준비한 뒤에만 건너뛰기를 허용한다.
 
 const NEXT_SCENE := "res://core/scenes/boot.tscn"
 const VIDEO := "res://shared/assets/video/wonderwheel_portrait.ogv"
@@ -31,6 +31,13 @@ func _ready() -> void:
 		if not is_inside_tree():
 			return
 		get_tree().change_scene_to_file.call_deferred(NEXT_SCENE)
+		return
+	var boot := preload("res://core/scripts/boot.gd")
+	if not OS.has_feature("web") and boot.title_path().begins_with("res://mobile/"):
+		if not OS.has_feature("mobile"):
+			boot.apply_mobile_dev_window(get_window())
+		var overlay: CanvasLayer = load("res://mobile/ui/brand_start.gd").new()
+		get_tree().root.add_child.call_deferred(overlay)
 		return
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
