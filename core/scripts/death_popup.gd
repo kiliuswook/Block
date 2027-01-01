@@ -16,8 +16,10 @@ const UiKit := preload("res://core/scripts/ui_kit.gd")
 const BmUi := preload("res://core/scripts/bm_ui.gd")
 const GachaShow := preload("res://core/scripts/gacha_show.gd")
 const UiMotion := preload("res://core/scripts/ui_motion.gd")
+const ResultFx := preload("res://core/scripts/result_fx.gd")
+const LVUP_END := 1.08  # 별 시작 후 0.36초부터 골드와 XP를 차례로 강조
 const LVUP_FX := 0.6  # 레벨업 창 축하 연출 (12-25 UI/UX 4차 49) — 별 튐 + 빛줄기 + 고리 + 별 조각, 업그레이드 연출과 같은 공용 그림
-var _lvup_fx := 1.0  # 0 → 1
+var _lvup_time := LVUP_END
 var _lvup_tw: Tween
 
 const GOLD := UiKit.GOLD_DEEP
@@ -397,6 +399,7 @@ func _on_gui_input(event: InputEvent) -> void:
 
 func skip() -> void:
 	if solo_view != null and _phase in ["gold","xp"]:
+		solo_view.show_record_fx = false
 		_kill_seq()
 		_set_xp_val(float(_xp_to))
 		_finish()
@@ -648,13 +651,13 @@ func _open_levelup() -> void:
 	Sfx.play("record")
 	if _lvup_tw != null and _lvup_tw.is_valid():
 		_lvup_tw.kill()
-	_lvup_fx = 1.0
+	_lvup_time = LVUP_END
 	if not UiMotion._skip():
-		_lvup_fx = 0.0
+		_lvup_time = 0.0
 		_lvup_tw = create_tween()
 		_lvup_tw.tween_method(func(v: float) -> void:
-			_lvup_fx = v
-			_lvup_face.queue_redraw(), 0.0, 1.0, LVUP_FX)
+			_lvup_time = v
+			_lvup_face.queue_redraw(), 0.0, LVUP_END, LVUP_END)
 
 
 func _draw_levelup() -> void:
@@ -663,7 +666,7 @@ func _draw_levelup() -> void:
 	UiKit.round_rect(ci, Rect2(Vector2.ZERO, ci.size), UiKit.WHITE, 28)
 	UiKit.text(ci, tr("POP_LEVEL_UP"), Vector2(w / 2.0, 90.0), 44, UiKit.BROWN, true, 1)
 	# 별 + LEVEL N. 열릴 때 LVUP_FX 초: 빛줄기가 떴다 잦아들고, 별이 튀어 앉고, 고리·별 조각이 한 번 터진다 (4차 49)
-	var u := _lvup_fx
+	var u := minf(_lvup_time/LVUP_FX,1.0)
 	var sc := Vector2(w / 2.0, 215.0)
 	if u < 1.0:
 		var ra := sin(u * PI)  # 떴다 잦아듦
@@ -675,19 +678,36 @@ func _draw_levelup() -> void:
 		pop = lerpf(0.55, 1.15, minf(u / 0.45, 1.0)) if u < 0.45 else lerpf(1.15, 1.0, (u - 0.45) / 0.55)
 	var star := Rect2(sc - Vector2(100.0, 95.0) * pop, Vector2(200.0, 190.0) * pop)
 	UiKit.draw_tex(ci, "star_big.png", star)
-	# 2026-12-25 2차: 글자 단계로 커진 LEVEL 이 숫자와 겹쳤고, 노란 별 위 연한 금색·흰 글자는 대비가 2.5·1.3:1 이었다
-	UiKit.text(ci, tr("HUD_LEVEL_CAPTION"), Vector2(w / 2.0, 206.0 if _up else 212.0), 14,
-			Color("6b4500") if _up else Color("b8860b"), true if _up else false, 1, 120.0)
-	UiKit.text(ci, "%02d" % _lvup_level, Vector2(w / 2.0, 262.0 if _up else 250.0), 36,
-			UiKit.BROWN if _up else UiKit.WHITE, true, 1)
+	# 별 중심을 기준으로 두 줄을 묶고, 숫자만 자신의 중심에서 한 박자 늦게 튀긴다.
+	ci.draw_set_transform(sc*(1.0-pop),0,Vector2.ONE*pop)
+	UiKit.text(ci, tr("HUD_LEVEL_CAPTION"), Vector2(sc.x, 210.0 if _up else 212.0), 14,
+			Color("6b4500") if _up else Color("b8860b"), _up, 1, 120.0)
+	var rise := smoothstep(0.13,0.51,u)
+	var zoom := pop*(0.48+0.52*rise+0.17*sin(PI*smoothstep(0.31,0.73,u)))
+	var pivot := Vector2(sc.x,230.0)
+	var center := sc+(pivot-sc)*pop+Vector2.DOWN*(1.0-rise)*6*pop
+	ci.draw_set_transform(center-pivot*zoom,0,Vector2.ONE*zoom)
+	var ink := Color(UiKit.BROWN if _up else UiKit.WHITE,smoothstep(0.13,0.36,u))
+	UiKit.text(ci, "%02d" % _lvup_level, Vector2(sc.x,251.0 if _up else 246.0),36,ink,true,1)
+	ci.draw_set_transform(Vector2.ZERO)
 	# 보상 칩 — 골드.
 	var chip := Rect2(w / 2.0 - 110.0, 340.0, 220.0, 200.0)
+	var bonus := _lvup_time-0.36
+	var gold_phase := (bonus-0.115)/0.37
+	var gold_pulse := ResultFx.pulse(gold_phase)
+	var grow := 1.0+0.08*gold_pulse
+	ci.draw_set_transform(chip.get_center()*(1.0-grow),0,Vector2.ONE*grow)
 	UiKit.round_rect_outline(ci, chip, Color("f5f5f5"), 14, 2, UiKit.PANEL_LINE)
 	UiKit.text(ci, tr("POP_REWARD_GOLD"), Vector2(chip.get_center().x, chip.position.y + 30.0),
 			14, UiKit.TEXT, true, 1)
 	UiKit.coin_icon(ci, chip.get_center() + Vector2(0.0, 6.0), 90.0)
 	UiKit.text(ci, "+%s" % UiKit.commas(_lvup_gold), Vector2(chip.get_center().x,
 			chip.end.y - 24.0), 26, UiKit.TEXT, true, 1)
+	if gold_pulse>0:
+		UiKit.round_rect_outline(ci,chip,Color.TRANSPARENT,14,6,Color("ffb510",gold_pulse))
+		ResultFx.glint(ci,chip.grow(-6),gold_phase)
+	ci.draw_set_transform(Vector2.ZERO)
+	ResultFx.trail(ci,sc+Vector2.DOWN*85,chip.get_center()-Vector2.DOWN*62,18,bonus/0.22)
 	# 게이지.
 	var total := _xp_to
 	var lv := Account.level_at(total)
@@ -699,6 +719,10 @@ func _draw_levelup() -> void:
 	var fill := bar
 	fill.size.x = maxf(8.0, bar.size.x * Account.progress_at(total))
 	UiKit.round_rect(ci, fill, XP_COL, 8)
+	var xp_phase := (bonus-0.35)/0.37
+	if xp_phase>0 and xp_phase<1:
+		UiKit.round_rect_outline(ci,bar.grow(9),Color.TRANSPARENT,15,5,Color("20a4ff",ResultFx.pulse(xp_phase)))
+		ResultFx.Art.sparkle(ci,bar.position+Vector2(13+13*smoothstep(0,1,xp_phase),8),15*ResultFx.pulse(xp_phase),Color("ffe42a"))
 	var need := Account.xp_to_next_at(total)
 	var count := tr("MENU_LEVEL_MAX") if need <= 0 \
 			else "%d / %d XP" % [Account.xp_in_level_at(total), need]

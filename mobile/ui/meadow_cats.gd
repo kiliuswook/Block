@@ -20,6 +20,8 @@ var tiles := {}
 
 func setup(title, view: Vector2, safe: float, bottom: float) -> void:
 	host = title
+	portrait.motion = PreviewMotion.new()
+	motion = portrait.motion
 	ko = TranslationServer.get_locale().begins_with("ko")
 	scale = Vector2.ONE * (view.x / 390.0)
 	size = view / scale
@@ -39,19 +41,9 @@ func setup(title, view: Vector2, safe: float, bottom: float) -> void:
 	head.size = Vector2(390,414)
 	add_child(head)
 	head.draw.connect(paint_head)
-	# Leave the next row's ears visible on compact phones. Tall screens
-	# keep the extra space for scrolling instead of stretching the artwork.
-	var room := bottom/scale.y-head.position.y
-	var next_row := 144.0 + 10.0 + 36.0
-	var arena_top := -30.0
-	var shrink := clampf((room-148.0-next_row-arena_top)/268.0,0.68,0.94)
-	# Distribute surplus height without changing the card or text size.
-	var extra := clampf(room-148.0-next_row-arena_top-268.0*shrink,0.0,148.0)
-	row_gap = roundf(extra*0.10)
-	arena.position.y = arena_top + extra*0.40
+	arena.position = Vector2(-41,-28)
 	arena.size = Vector2(390,268)
-	arena.scale = Vector2.ONE*shrink
-	arena.position.x = 195*(1-shrink)
+	arena.scale = Vector2.ONE*0.65
 	head.add_child(arena)
 	arena.draw.connect(paint_island)
 	var wind := Lobby.Breeze.new()
@@ -59,10 +51,15 @@ func setup(title, view: Vector2, safe: float, bottom: float) -> void:
 	wind.scale = Vector2.ONE*0.52
 	arena.add_child(wind)
 	actor.mouse_filter = MOUSE_FILTER_IGNORE
+	actor.position = Vector2(80,42)
+	actor.size = Vector2(230,200)
+	previous_actor.mouse_filter = MOUSE_FILTER_IGNORE
+	previous_actor.pivot_offset = Vector2(115,134)
+	previous_actor.hide()
+	arena.add_child(previous_actor)
+	previous_actor.draw.connect(paint_previous)
 	arena.add_child(actor)
 	actor.draw.connect(paint_actor.bind(actor))
-	for j in 2:
-		button(arena,Rect2(16+j*310,117,48,49),cycle.bind(j*2-1),word("이전","Previous") if j==0 else word("다음","Next"))
 	# LobbyPager reserves horizontal slider gestures for the child.
 	var pad := HSlider.new()
 	pad.modulate.a = 0
@@ -71,22 +68,18 @@ func setup(title, view: Vector2, safe: float, bottom: float) -> void:
 	pad.gui_input.connect(gesture)
 	pad.accessibility_name = word("고양이 쓰다듬기 · 좌우로 넘기기","Pet or swipe to browse")
 	arena.add_child(pad)
-	card_y = 268*shrink + (arena_top + extra*0.65)
-	button(head,Rect2(14,card_y,362,82),show_featured,tr("CHAR_INFO_TITLE"))
 	for i in 3:
-		filters.append(button(head,Rect2(15+120*i,card_y+row_gap+91,120,45),set_filter.bind(i),""))
-	scroll.position = Vector2(13,head.position.y+card_y+2*row_gap+148)
-	scroll.size = Vector2(364,maxf(64,bottom/scale.y-scroll.position.y))
-	head.size.y = card_y+2*row_gap+148
-
-
+		filters.append(button(head,Rect2(15+120*i,0,120,45),set_filter.bind(i),""))
+	scroll.position.x = 13
+	scroll.size.x = 364
+	bind_shelf(head,scroll,bottom/scale.y,show_featured,layout_shelf)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	scroll.scroll_deadzone = 8
 	add_child(scroll)
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation",9)
-	grid.add_theme_constant_override("v_separation",10+int(row_gap*0.5))
+	grid.add_theme_constant_override("v_separation",9)
 	scroll.add_child(grid)
 	build_pop(view,safe)
 	style_confirmation(view)
@@ -101,13 +94,48 @@ const ICE := Color("e8f5ff")
 var head := Control.new()
 var arena := Control.new()
 var actor := Control.new()
+var previous_actor := Control.new()
 var model := Control.new()
 const Pet := preload("res://mobile/ui/meadow_pet.gd")
 const PET_IDS := Pet.PET_IDS
+# Animate newly visible accessories locally. The shared pet rig keeps its idle and touch pose.
+class PreviewMotion extends Pet.PetMotion:
+	var reveal := 1.0
+	var added := {}
+	func _select_parts(id: String, tier: int) -> void:
+		if id == _actor and tier == _tier:
+			return
+		var before := {}
+		var switching := id==_actor and reveal<1.0
+		if switching:
+			for part: Dictionary in _parts:
+				before[part.key] = true
+		super(id,tier)
+		added.clear()
+		if switching:
+			for part: Dictionary in _parts:
+				if not before.has(part.key):
+					added[part.key] = true
+
+	func _tile(ci: CanvasItem,tile: Dictionary,shift: Vector2,anchor: float,sy: float,half := 0,rim := 0.0,seam := 0.0) -> void:
+		if reveal<1.0 and added.has(special.get(Vector2i(tile.u,tile.v),"")):
+			shift.y += 8.0*(1.0-reveal)-3.0*sin(PI*reveal)
+		super(ci,tile,shift,anchor,sy,half,rim,seam)
+
+var stage_pulse := preload("res://mobile/ui/meadow_stage_pulse.gd").new()
+var reveal_at := -5.0
+var reference := Pet.new()
+var compare_left := Control.new()
 var portrait := Pet.new()
 var motion := portrait.motion
-var row_gap := 0.0
-var card_y := 268.0
+var filter_y := 0.0
+
+func layout_shelf() -> void:
+	filter_y = shelf_layout(0,154,scroll,filters)
+	head.size.y = filter_y+57
+	fold_pose(arena,Vector2(195,152),0.65)
+	if fold_amount==0: arena.position = Vector2(-41,-28)
+	head.queue_redraw()
 var featured := ""
 var pool: Array[String] = []
 var period := -1
@@ -143,20 +171,13 @@ func route(id: String) -> String:
 		return "reward"
 	return "off"
 
-func source_name(k: String) -> String:
-	match k:
-		"draw": return word("이번 뽑기","In draw")
-		"pack": return word("상점 패키지","Shop pack")
-		"reward": return word("서바이벌","Survival")
-		"full": return word("수집 완료","Complete")
-	return word("기간 외","Unavailable")
-
 func repaint() -> void:
 	head.queue_redraw()
 	arena.queue_redraw()
 	actor.queue_redraw()
 
 func set_filter(n: int) -> void:
+	begin_filter(filter,n,scroll,grid,tiles,draw_tile,head)
 	filter = n
 	scroll.scroll_vertical = 0
 	var first := ""
@@ -166,6 +187,7 @@ func set_filter(n: int) -> void:
 		tiles[id].visible = show_it
 		if show_it and first=="":
 			first = id
+	filter_rows(grid,tiles,draw_tile,false)
 	if first!="" and (not tiles.has(featured) or not tiles[featured].visible):
 		select_preview(first)
 	repaint()
@@ -176,6 +198,7 @@ func select_preview(id: String) -> void:
 	var before := featured
 	featured = id
 	touched = -5
+	if before!=id: swap_preview(before)
 	for k in [before,id]:
 		if tiles.has(k):
 			tiles[k].queue_redraw()
@@ -241,6 +264,8 @@ func _process(delta: float) -> void:
 		return
 	elapsed = 0
 	if detail:
+		if viewed!="" and GameState.cat_grade(viewed)==GameState.GRADE_MAX and fmod(clock,3.0)<0.95:
+			pop.queue_redraw()
 		model.queue_redraw()
 	elif not host._covering_page():
 		actor.queue_redraw()
@@ -250,9 +275,27 @@ func wave(t: float) -> float:
 	return n*n
 
 # Match the game's three breaths and stretch. Keep the feet fixed to the island.
-func paint_actor(c: Control) -> void:
+func paint_previous() -> void:
+	if swap_old!="": paint_actor(previous_actor,swap_old)
+
+func swap_frame(t: float) -> void:
+	super.swap_frame(t)
+	var q := swap_in()
+	var z := swap_out()
+	previous_actor.visible = z<1
+	previous_actor.position = Vector2(80,42+6*z/arena.scale.y)
+	previous_actor.scale = Vector2.ONE*(1-0.18*z)
+	previous_actor.self_modulate.a = 1-z
+	if t==0: previous_actor.queue_redraw()
+	var hop := 19*sin(PI*minf(1,q/0.74))+2*sin(PI*clampf((q-0.74)/0.26,0,1))
+	# Arc away from the level badge at the peak of the hop.
+	actor.position = Vector2(80,42)+Vector2(0.58,-1)*hop/arena.scale.y
+	actor.self_modulate.a = minf(1,3*q)
+	head.queue_redraw()
+
+func paint_actor(c: Control,previous := "") -> void:
 	var detail := c==model
-	var id := viewed if detail else featured
+	var id := previous if previous!="" else (viewed if detail else featured)
 	if id=="": return
 	var level := stage-1 if detail else GameState.cat_tier(id)
 	var has_reaction := id in PET_IDS
@@ -260,14 +303,14 @@ func paint_actor(c: Control) -> void:
 	if last_skin!=token:
 		skin = GameState.cat_skin(id,level)
 		last_skin = token
-	var side := detail and compare
-	var width := (86.0 if side else 119.0) if detail else 98.0
-	if level>=2:
-		width *= 0.91
-	var foot := (Vector2(249,224) if side else Vector2(178,240)) if detail else Vector2(195,176-fall)
+	var width := lerpf(114.0,86.0,compare_mix) if detail else 106.0
+	var foot := Vector2(178,240).lerp(Vector2(249,224),compare_mix) if detail else Vector2(115,134-fall)
+	var rig := motion as PreviewMotion
+	rig.reveal = smoothstep(0.0,0.18,clock-reveal_at) if detail else 1.0
 	var dt := clock-touched
 	if reaction_id!=id or detail!=reaction_detail:
 		dt = Pet.DURATION + clock
+	if detail and compare_left.visible: compare_left.queue_redraw()
 	if has_reaction and signature and motion.reviewed_skin(skin):
 		portrait.paint(c,id,skin,dt,width,foot,clock,reaction_count)
 		return
@@ -303,6 +346,8 @@ func paint_actor(c: Control) -> void:
 
 
 func enter() -> void:
+	finish_filter(filter)
+	if swap_t<1: swap_preview("")
 	queued_pet = false
 	touched = -5
 	reload_routes()
@@ -315,6 +360,7 @@ func enter() -> void:
 			fresh.append(cat.id)
 	if not fresh.is_empty():
 		filter = 0
+		unfold()
 		scroll.scroll_vertical = 0
 	for child in grid.get_children():
 		grid.remove_child(child)
@@ -327,7 +373,7 @@ func enter() -> void:
 			if group != category:
 				continue
 			var b := button(grid,Rect2(),tile_pressed.bind(id),tr(str(cat.name)))
-			b.custom_minimum_size = Vector2(115,144)
+			b.custom_minimum_size = Vector2(115,121)
 			b.draw.connect(draw_tile.bind(b,id))
 			tiles[id] = b
 	set_filter(filter)
@@ -359,7 +405,7 @@ func refresh() -> void:
 	if selected != GameState.selected_cat:
 		selected = GameState.selected_cat
 		featured = selected
-		set_filter(0)
+		if filter==2: set_filter(0)
 		if host._char_pop.visible:
 			host._close_char_pop()
 		host._battle.queue_redraw()
@@ -381,7 +427,7 @@ func land(h: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("e7f8ff"))
-	draw_texture_rect(Lobby.SKY,Rect2(0,0,390,head.position.y+card_y+row_gap+122),false)
+	draw_texture_rect(Lobby.SKY,Rect2(0,0,390,head.position.y+filter_y+75),false)
 func heart(c: Control,p: Vector2,filled: bool,k: float) -> void:
 	var points := PackedVector2Array()
 	for v in [Vector2(0,-6),Vector2(3,-9),Vector2(7,-9.5),Vector2(10,-8),Vector2(11.5,-5),Vector2(11.5,-2),Vector2(10,1),Vector2(0,10.5),Vector2(-10,1),Vector2(-11.5,-2),Vector2(-11.5,-5),Vector2(-10,-8),Vector2(-7,-9.5),Vector2(-3,-9)]:
@@ -397,70 +443,106 @@ func pill(c: Control,r: Rect2,s: String,col: Color,fs:=15,outline:=false) -> voi
 func paint_island() -> void:
 	var c := arena
 	c.draw_texture_rect(Lobby.ISLAND,Rect2(84,157,222,111),false)
-	for j in 2:
-		var r := Rect2(18+310*j,119,44,44)
-		browse_arrow(c,r,j==1,held(c,r))
-		var p := Vector2(70,155) if j==0 else Vector2(302,102)
-		for scale_factor in [1.0,0.69]:
-			var pts := PackedVector2Array()
-			for n in 8:
-				pts.append(p+Vector2.RIGHT.rotated(n*PI/4)*scale_factor*(10 if n%2==0 else 4))
-			c.draw_colored_polygon(pts,INK if scale_factor==1 else YELLOW)
+# A short cubic arc softens only the five outer tips.
+var star_path := PackedVector2Array()
+func stars(c: Control,center: Vector2,grade: int,radius: float,shine := false) -> void:
+	if star_path.is_empty():
+		for i in 5:
+			var tip := Vector2.UP.rotated(i*TAU/5)
+			var a := tip.rotated(-PI/5)*0.52
+			var b := tip.rotated(PI/5)*0.52
+			star_path.append(a)
+			for j in 5:
+				star_path.append(tip.lerp(a,0.17).bezier_interpolate(tip,tip,tip.lerp(b,0.17),j/4.0))
+		star_path.append(star_path[0])
+	for i in GameState.GRADE_MAX:
+		var filled := i<grade
+		var pulse := wave(fmod(clock+3.0-i*0.11,3.0)/0.52) if shine else 0.0
+		c.draw_set_transform(center+Vector2((i-1.5)*radius*2.16,0),0,Vector2.ONE*radius*(1+0.1*pulse))
+		c.draw_colored_polygon(star_path,YELLOW.lerp(WHITE,pulse*0.6) if filled else Color("e4effb"))
+		c.draw_polyline(star_path,INK if filled else Color("8eaccd"),0.105 if filled else 0.072,true)
+	c.draw_set_transform(Vector2.ZERO)
 
 func paint_head() -> void:
 	var c := head
-	pill(c,Rect2(275,8,98,29),word("수집  %d / %d","%d / %d")%[owned,roster.size()],YELLOW,16,true)
-	var y := card_y
 	var id := featured
 	var has := GameState.is_unlocked(id)
-	box(c,Rect2(14,y,362,82),WHITE,19,2,Color("bbdcff"))
-	label(c,tr(str(GameState.get_cat(id).name)),Rect2(33,y+9,151,34),24,INK,false)
-	var sub := word("미보유 · ","Locked · ")+source_name(route(id))
-	if has:
-		sub = (word("대표 · ","Main · ") if selected==id else word("보유 · ","Owned · "))+word("%d단계","Stage %d")%GameState.cat_grade(id)
-	label(c,sub,Rect2(33,y+43,157,24),15,MUTED,false)
 	var ready := GameState.can_upgrade_cat(id)
 	var action := word("성장 정보","Growth") if has else word("자세히 보기","Details")
-	face(c,Rect2(204,y+13,156,53),(tr("CHAR_UPGRADE") if ready else action)+"  ›",LIME if ready else YELLOW,19)
-	box(c,Rect2(15,y+row_gap+91,360,45),Color("cde7ff"),23)
-	var names := [word("전체","All"),word("보유","Owned"),word("미보유","Locked")]
-	var nums := [roster.size(),owned,roster.size()-owned]
-	for j in 3:
-		var r := Rect2(18+j*118,y+row_gap+94,118,39)
-		if j==filter:
-			r = cap(c,r,YELLOW,19,UI.press_depth(filters[j]))
-		var s := "%s %d"%[names[j],nums[j]]
-		filters[j].accessibility_name = s
-		label(c,s,r.grow(-3),16,INK if j==filter else MUTED)
+	if ready: action = tr("CHAR_UPGRADE")
+	var title := tr(str(GameState.get_cat(id).name))
+	var grade := GameState.cat_grade(id)
+	shelf_card(c,0,title,str(grade),"",action,LIME if ready else YELLOW)
+	detail_key.accessibility_name = title+" "+(word("성장 %d단계","Growth stage %d")%grade if has else word("미보유","Locked"))+" "+action
+	if fold_amount==0:
+		swap_stars(c,Vector2(86,59),37)
+	if fold_amount==1: paint_small_icon(c)
+	box(c,Rect2(15,filter_y,360,45),Color("cde7ff"),23)
+	paint_filters(c,filter_y,filters,filter,[roster.size(),owned,roster.size()-owned],3)
 
 
+
+# Keep the shared shelf tween and its offscreen card, changing only cat content.
+func draw_card(c: Control,_y: float,title: String,sub: String,_count: String,action: String,tint: Color,folded: bool) -> void:
+	var grade := int(sub)
+	if folded:
+		box(c,Rect2(14,0,362,66),WHITE,16,2,Color("badcff"))
+		label(c,title,Rect2(78,5,129,29),19,INK,false)
+		face(c,Rect2(212,9,113,48),action,tint,16)
+		label(c,"▼",Rect2(328,8,45,46),16)
+		if c==fold_card and fold_amount>=0.72: paint_small_icon(c)
+	else:
+		box(c,Rect2(169,2,207,139),WHITE,18,2,Color("badcff"))
+		var age := swap_t*SWAP_TIME
+		var outgoing := age<0.055
+		var opacity := 1-age/0.055 if outgoing else minf(1,(age-0.055)/0.075)
+		last_title = title
+		label(c,swap_title if outgoing else title,Rect2(177,10,191,31),23,Color(INK,opacity))
+		face(c,Rect2(180,85,184,46),action+"  ›",tint,18)
+	var at := Vector2(116,44) if folded else Vector2(272,60)
+	if grade>0:
+		stars(c,at,grade,8.5 if folded else 11.0)
+	else:
+		Kit.draw_tex(c,"art_lock.png",Rect2(at-Vector2.ONE*10,Vector2.ONE*20))
+
+func paint_small_icon(c: Control) -> void:
+	var id := featured
+	var q := swap_in()
+	var lift := 9*sin(PI*minf(1,q/0.74))
+	var outgoing := swap_t<0.18
+	var width := 38.0*(1-0.18*swap_out() if outgoing else 1-0.2*pow(1-q,3))
+	Player.paint_cat(c,Vector2(46,32-lift),width,0,true,false,GameState.cat_skin(swap_old if outgoing else id))
+	swap_stars(c,Vector2(46,32),41,0.49)
 
 func counts(id: String) -> String:
 	return "%d / %d"%[GameState.copies_have_raw(id),maxi(1,GameState.copies_need(id))]
 
-func draw_tile(b: Button,id: String) -> void:
+func draw_tile(b: Control,id: String) -> void:
 	var main := selected == id
 	var has := GameState.is_unlocked(id)
 	var t := float(b.get_meta("unlock",0.0 if id in fresh else 1.0))
 	var glow := sin(PI*t)
-	var r := Rect2(1,1,113,141)
-	box(b,r,(YELLOW if main else (Color("b1f9ff") if id==featured else WHITE)).lerp(Color("fff183"),glow),20,3,Color("ffad08") if main else Color("bfdef7"))
+	var r := Rect2(1,1,113,118)
+	box(b,r,(YELLOW if main else (Color("b1f9ff") if id==featured else (WHITE if has else Color("eff6ff")))).lerp(Color("fff183"),glow),20,3,Color("ffad08") if main else Color("bfdef7"))
 	var art := GameState.cat_skin(id) if t>=0.25 else GameState.cat_shadow_skin(id)
-	Player.paint_cat(b,Vector2(57,50-3*glow),47.0+glow*5,0.0,true,false,art)
-	label(b,tr(str(GameState.get_cat(id).name)),Rect2(7,79,101,26),18)
-	var k := route(id)
-	var state := source_name(k)
-	var tint: Color = {"draw":Color("d6ecff"),"pack":Color("efe1ff"),"reward":Color("fff0af")}.get(k,Color("edf1f7"))
+	Player.paint_cat(b,Vector2(57,39-3*glow),43.0+glow*5,0.0,true,false,art)
+	var title := tr(str(GameState.get_cat(id).name))
+	if not has:
+		box(b,Rect2(18,5,78,70),Color("b1f9ff38" if id==featured else "eff6ff38"),12)
+	label(b,title,Rect2(7,65 if has else 77,101,23),17)
+	var grade := GameState.cat_grade(id)
+	b.accessibility_name = title+" "+(word("성장 %d단계","Growth stage %d")%grade if has else word("미보유","Locked"))
 	if has:
-		state = (word("대표 · ","Main · ") if main else word("보유 · ","Owned · "))+word("%d단계","Stage %d")%GameState.cat_grade(id)
-		tint = ICE
-	pill(b,Rect2(13,106,89,23),state,tint,14)
-	if has and t<0.42:
+		stars(b,Vector2(57,100),grade,8.3)
+	if not has:
+		Kit.draw_tex(b,"art_lock.png",Rect2(90,8,17,17))
+	elif t<0.42:
 		var lift := 25*t if has else 0.0
 		b.draw_arc(Vector2(96,16-lift),4.5,PI,TAU,16,INK,2.2,true)
 		box(b,Rect2(88,16-lift,16,12),Color("c3d7ef"),4,2)
 		b.draw_line(Vector2(96,20-lift),Vector2(96,24-lift),INK,2,true)
 	elif GameState.can_upgrade_cat(id):
+		if main: Kit.draw_tex(b,"art_crown.png",Rect2(6,6,23,23))
 		b.draw_circle(Vector2(96,19),12,INK)
 		b.draw_circle(Vector2(96,19),10,Color("54f39b"))
 		b.draw_polyline(PackedVector2Array([Vector2(90,19),Vector2(96,13),Vector2(102,19)]),INK,3,true)
@@ -473,6 +555,9 @@ func draw_tile(b: Button,id: String) -> void:
 			b.draw_line(p-Vector2(5,0)*glow,p+Vector2(5,0)*glow,Color.ORANGE,2,true)
 			b.draw_line(p-Vector2(0,6)*glow,p+Vector2(0,6)*glow,Color.ORANGE,2,true)
 
+func request_close() -> void:
+	dialog.dismiss(host._close_char_pop)
+
 func build_pop(view: Vector2,safe: float) -> void:
 	var root: Control = host._char_pop
 	(root.get_meta("card") as Control).hide()
@@ -482,36 +567,69 @@ func build_pop(view: Vector2,safe: float) -> void:
 	var ratio := minf(scale.x,(view.y-top-15*scale.y)/684)
 	pop.scale = Vector2.ONE*ratio
 	pop.position = Vector2((view.x-pop.size.x*ratio)/2,top+(view.y-top-684*ratio)*0.5)
-	root.add_child(pop)
+	dialog.mount(root,pop,request_close)
 	pop.draw.connect(draw_pop)
 	model.mouse_filter = MOUSE_FILTER_IGNORE
+	compare_left.mouse_filter = MOUSE_FILTER_IGNORE
+	compare_left.hide()
+	pop.add_child(compare_left)
+	compare_left.draw.connect(paint_reference)
 	pop.add_child(model)
 	model.draw.connect(paint_actor.bind(model))
-	close_key(pop,host._close_char_pop)
+	pop.add_child(stage_pulse)
+	close_key(pop,request_close)
 	button(pop,Rect2(24,70,248,178),pet,word("쓰다듬기","Pet"))
 	button(pop,Rect2(238,344,101,44),toggle_compare,word("성장 비교","Compare"))
 	for i in 4:
 		button(pop,Rect2(19+i*81,390,75,99),preview.bind(i+1),tr("CHAR_REWARD_STEP").format({"n":i+1}))
 	primary = button(pop,Rect2(140,606,197,54),act,"")
 	choose = button(pop,Rect2(19,606,112,54),host._open_feature_ask,tr("CHAR_FEATURE_SET_BTN"))
-	exit_btn = button(pop,choose.get_rect(),host._close_char_pop,word("닫기","Close"))
+	exit_btn = button(pop,choose.get_rect(),request_close,word("닫기","Close"))
 	root.visibility_changed.connect(func():
 		compare = false
+		reset_comparison(false)
+		compare_left.hide()
+		reveal_at = -5.0
 		queued_pet = false
 		touched = -5
 		last_skin = ""
 		if not root.visible:
 			repaint())
 
+func paint_reference() -> void:
+	if viewed=="": return
+	var grade := GameState.cat_grade(viewed)
+	var actual := maxi(1,grade)
+	reference.paint(compare_left,viewed,GameState.cat_skin(viewed,actual-1),Pet.DURATION+clock,86,Vector2(99,224),clock,0)
+	compare_left.draw_set_transform(Vector2.ZERO)
+	pill(compare_left,Rect2(40,246,120,30),word("현재 %d단계","Current %d")%actual if grade else word("첫 모습","First look"),WHITE,15,true)
+
+func update_comparison() -> void:
+	var q := smoothstep(0.20,0.94,compare_mix)
+	compare_left.visible = q>0
+	compare_left.modulate.a = q
+	compare_left.position.x = -19*(1-q)
+	compare_left.scale = Vector2.ONE*(0.88+0.12*q)
+	compare_left.pivot_offset = Vector2(99,224)
+	pop.queue_redraw()
+	model.queue_redraw()
+
 func toggle_compare() -> void:
+	stage_pulse.cancel()
 	compare = not compare
 	if compare and stage==maxi(1,GameState.cat_grade(viewed)):
 		preview(4 if stage<4 else 1)
-	else:
-		pop.queue_redraw()
-		model.queue_redraw()
+		stage_pulse.cancel()
+	animate_comparison(compare,update_comparison)
 
 func preview(n: int) -> void:
+	if compare_motion:
+		reset_comparison(compare)
+		update_comparison()
+	if n!=stage:
+		reveal_at = -5.0 if UI.Motion._skip() else clock
+		if not UI.Motion._skip():
+			stage_pulse.cat(str(GameState.get_cat(viewed).get("char","")),maxi(stage,n),n,compare)
 	stage = n
 	host._char_stage = n
 	Sfx.play("click")
@@ -535,6 +653,8 @@ func act() -> void:
 			host.wallet_help("cat",viewed,false,GameState.cat_upgrade_gold(viewed))
 			return
 		compare = false
+		reset_comparison(false)
+		update_comparison()
 		host._do_char_upgrade()
 		return
 	var before := shown_route
@@ -555,34 +675,47 @@ func act() -> void:
 			if host._draw_book!=null: host._draw_book.refresh()
 			host._lobby_goto(host.TAB_GACHA)
 
+func right_value(c: Control,text: String,y: int,icon := "",limit := 183) -> void:
+	var w := minf(limit,ceilf(UI.FONT.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,32).x*0.5)+1)
+	var pos := Vector2(323-w,y)
+	if icon=="draw":
+		c.draw_texture_rect(preload("res://mobile/ui/classic/ball1.png"),Rect2(pos+Vector2(-28,1),Vector2.ONE*22),false)
+	elif icon!="":
+		Kit.draw_tex(c,icon,Rect2(pos+Vector2(-29,0),Vector2.ONE*24))
+	label(c,text,Rect2(pos,Vector2(w,25)),16)
+
 func draw_pop() -> void:
 	if viewed=="": return
 	var c := pop
 	var id := viewed
 	var cat := GameState.get_cat(id)
 	var grade := GameState.cat_grade(id)
-	var actual := maxi(1,grade)
 	var full := grade>=GameState.GRADE_MAX
 	box(c,Rect2(Vector2.ZERO,pop.size),WHITE,29,3,Color("bedfff"))
-	label(c,tr(str(cat.name)),Rect2(64,14,147,38),25)
-	pill(c,Rect2(210,20,78,27),word("미보유","Locked") if not grade else word("%d단계","Stage %d")%grade,ICE)
-	box(c,Rect2(19,65,318,225),Color("f2e7ff") if compare else Color("fff5c9"),19)
-	if compare:
-		Player.paint_cat(c,Vector2(99,179),85,0,true,false,GameState.cat_skin(id,actual-1))
-		label(c,"›",Rect2(164,147,28,43),29)
-		pill(c,Rect2(40,246,120,30),word("현재 %d단계","Current %d")%actual if grade else word("첫 모습","First look"),WHITE)
+	var title := tr(str(cat.name))
+	var tw := minf(150,UI.FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,50).x*0.5+3)
+	var left := 178-(tw+94)*0.5
+	label(c,title,Rect2(left,14,tw,38),25)
+	if grade:
+		stars(c,Vector2(left+tw+51,33),grade,10,full)
 	else:
+		pill(c,Rect2(left+tw+10,20,78,27),word("미보유","Locked"),ICE)
+	box(c,Rect2(19,65,318,225),Color("fff5c9").lerp(Color("edf4ff"),compare_mix),19)
+	if compare_mix>0:
+		c.draw_dashed_line(Vector2(178,80),Vector2(178,271),Color(Color("bfd9f5"),smoothstep(0.5,1,compare_mix)),1.6,5,true)
+	if compare_mix<1:
+		var glow := 1-compare_mix
 		for n in 16:
 			var p := Vector2(178,169)
 			var a := n*TAU/16
-			c.draw_polygon(PackedVector2Array([p,p+Vector2.RIGHT.rotated(a)*102,p+Vector2.RIGHT.rotated(a+0.19)*102]),PackedColorArray([WHITE,Color("ffffff44"),Color("ffffff44")]))
+			c.draw_polygon(PackedVector2Array([p,p+Vector2.RIGHT.rotated(a)*102,p+Vector2.RIGHT.rotated(a+0.19)*102]),PackedColorArray([Color(WHITE,glow),Color(WHITE,glow*0.267),Color(WHITE,glow*0.267)]))
 		for p in [Vector2(67,167),Vector2(270,130)]:
 			for k in [1.0,0.72]:
 				var pts := PackedVector2Array()
 				for j in 8: pts.append(p+Vector2.RIGHT.rotated(j*PI/4)*k*(11 if j%2==0 else 4))
-				c.draw_colored_polygon(pts,INK if k==1 else YELLOW)
+				c.draw_colored_polygon(pts,Color(INK if k==1 else YELLOW,glow))
 	var badge := word("현재 모습","Current") if grade==stage else word("%d단계 미리보기","Stage %d preview")%stage
-	pill(c,Rect2(191 if compare else 112,246,132,30),badge,YELLOW,15,true)
+	pill(c,Rect2(112+79*compare_mix,246,132,30),badge,YELLOW,15,true)
 	var desc := tr("%s_DESC"%str(cat.name))
 	var fs := 16
 	var lines := PackedStringArray()
@@ -604,58 +737,53 @@ func draw_pop() -> void:
 	for j in lines.size():
 		label(c,lines[j],Rect2(24,309-10*(lines.size()-1)+j*20,308,20),fs,MUTED)
 	label(c,word("성장 모습","Growth"),Rect2(22,346,193,38),18,INK,false)
-	face(c,Rect2(240,346,96,39),word("크게 보기","Enlarge") if compare else word("비교 보기","Compare"),BLUE if compare else WHITE,15)
+	face(c,Rect2(240,346,96,39),word("크게 보기","Enlarge") if compare else word("비교 보기","Compare"),WHITE,15)
 	for i in 4:
 		var x := 19+81*i
 		var active := stage==i+1
 		box(c,Rect2(x,390,75,99),Color("a4f5ff") if active else Color("edf5ff"),14,2 if active else 0,Color("42dbed") if active else Color("cee2f9"))
 		Player.paint_cat(c,Vector2(x+37,430),40,0,true,false,GameState.cat_skin(id,i))
-		label(c,word("%d단계","Stage %d")%(i+1),Rect2(x+4,455,67,24),15)
+		stars(c,Vector2(x+37.5,470),i+1,7.4)
 	box(c,Rect2(19,499,318,94),ICE,16)
 	var ready := GameState.cat_cards_ready(id) and not full
 	var action := ""
 	if full:
-		label(c,tr("CHAR_COPIES_MAX"),Rect2(30,516,296,57),18)
+		label(c,word("모든 성장 모습을 열었어요","All looks unlocked"),Rect2(30,516,296,57),18)
 		action = tr("CHAR_UPGRADE_MAX")
 	else:
+		var row := 505 if grade else 516
 		var need := maxi(1,GameState.copies_need(id))
 		var ratio := clampf(float(GameState.copies_have_raw(id))/need,0,1)
-		label(c,word("%d단계까지","To stage %d")%(grade+1) if grade else word("첫 만남까지","First meeting"),Rect2(33,505,126,26),16,INK,false)
-		box(c,Rect2(160,513,91,11),WHITE,6,1)
-		if ratio>0: box(c,Rect2(161,514,89*ratio,9),LIME,5)
-		label(c,counts(id),Rect2(253,505,76,26),16)
+		label(c,word("다음 성장 · %d단계","To stage %d")%(grade+1) if grade else word("첫 만남까지","First meeting"),Rect2(33,row,126,26),16,INK,false)
+		box(c,Rect2(157,row+8,74,11),WHITE,6,1)
+		if ratio>0: box(c,Rect2(158,row+9,72*ratio,9),LIME,5)
+		right_value(c,counts(id)+word("장",""),row,"",86)
 		if grade:
-			label(c,word("성장 비용","Upgrade"),Rect2(33,531,130,24),16,INK,false)
-			Kit.draw_tex(c,"coin.png",Rect2(198,531,23,23))
-			label(c,gold_cost(id),Rect2(221,531,105,24),16)
-		var y := 559 if grade else 547
-		var info := source_name(shown_route)
+			label(c,word("성장 비용","Upgrade"),Rect2(33,532,130,25),16,INK,false)
+			right_value(c,gold_cost(id),532,"coin.png")
+		var y := 559 if grade else 551
+		var info := ""
 		match shown_route:
 			"draw":
-				info = word("이번 캐릭터 뽑기","Current cat draw")
+				info = word("캐릭터 뽑기","Cat draw")
 				action = word("뽑기로 이동  ›","Go to draw  ›")
 			"reward":
 				info = word("서바이벌 보상","Survival rewards")
 				action = word("보상 보기  ›","Rewards  ›")
-			"pack": action = word("패키지 보기  ›","View pack  ›")
+			"pack":
+				info = word("패키지","Package")
+				action = word("패키지 보기  ›","View pack  ›")
 			"off":
-				info = word("이번 기간에는 등장하지 않아요","Not available this period")
+				info = ""
 				action = word("현재 획득 불가","Unavailable")
 		if ready:
 			var low := GameState.gold<GameState.cat_upgrade_gold(id)
 			action = gold_guide() if low else tr("CHAR_UPGRADE")+"  "+gold_cost(id)
 			info = tr("UPG_NEED_GOLD").format({"g":GameState.cat_upgrade_gold(id)-GameState.gold}) if low else tr("CHAR_UPGRADE_READY")
-		label(c,word("획득처","Source") if not ready else word("성장","Growth"),Rect2(33,y,64,25),16,INK,false)
-		if not ready and shown_route in ["pack","draw","reward"]:
-			var file := {"pack":"sky_prize.png","draw":"can.png","reward":"gift.png"}
-			var icon_pos := Vector2(168,y+12)
-			if shown_route=="draw":
-				c.draw_texture_rect(preload("res://mobile/ui/classic/ball1.png"),Rect2(icon_pos-Vector2.ONE*11,Vector2.ONE*22),false)
-			else:
-				Kit.draw_tex(c,file[shown_route],Rect2(icon_pos-Vector2.ONE*12,Vector2.ONE*24))
-			label(c,info,Rect2(185,y,141,25),15,MUTED,false)
-		else:
-			label(c,info,Rect2(99,y,225,25),15,MUTED)
+		if shown_route!="off" or ready:
+			label(c,word("획득처","Source") if not ready else word("성장","Growth"),Rect2(33,y,64,25),16,INK,false)
+			var icons := {"pack":"sky_prize.png","draw":"draw","reward":"gift.png"}
+			right_value(c,info,y,"" if ready else icons.get(shown_route,""))
 	face(c,choose.get_rect(),word("대표 설정","Set main") if choose.visible else word("닫기","Close"),BLUE if choose.visible else WHITE,18)
 	primary.accessibility_name = action
 	face(c,primary.get_rect(),action,Color("d6e4ef") if primary.disabled else YELLOW,18)

@@ -415,6 +415,7 @@ const BLUE := Color("395c91")
 var _public_room := false
 var _people := ["","","",""]
 var _arrival := [0.0,0.0,0.0,0.0]
+var _joined_count := [0,0,0,0]
 var _second := ""
 var _beat := 0.0
 var _copy_font: FontVariation = Meadow.FONT.duplicate()
@@ -453,6 +454,11 @@ func _update_room() -> void:
 	_cancel.size = Vector2(318,55)*u
 	_cancel.position = size*0.5 + Vector2(-159,173)*u
 	var delay := 0.0
+	var filled := 0
+	for p: Dictionary in slots:
+		if not p.is_empty():
+			filled += 1
+	var arrivals := []
 	for i in 4:
 		var p: Dictionary = slots[i]
 		var key := "" if p.is_empty() else ("self" if p.get("me",false) else str(p.get("id",""))+"#"+str(p.get("nick","")))
@@ -460,7 +466,11 @@ func _update_room() -> void:
 			_people[i] = key
 			if key != "":
 				_arrival[i] = _t+delay
+				arrivals.append(i)
 				delay += 0.075
+	# Seats can fill out of order. The meter counts players, not seat indices.
+	for j in arrivals.size():
+		_joined_count[arrivals[j]] = filled-arrivals.size()+j+1
 	var tick := str(room.state)+str(ceili(_remaining())) if room_mode else ""
 	if tick != _second:
 		_second = tick
@@ -541,6 +551,10 @@ func _draw_room() -> void:
 	_label(detail,210,79,218,15,BLUE)
 	var at := Vector2(58,63)
 	var pulse := 1.0+0.055*sin(PI*clampf((_t-_beat)/0.22,0,1))
+	var check := 0.0
+	if done and not UiMotion._skip():
+		check = sin(PI*clampf(_done/0.24,0,1))
+		pulse = 1.0+0.12*check
 	draw_circle(at+Vector2(0,3),29.5*pulse,INK)
 	draw_circle(at,29.5*pulse,INK)
 	draw_circle(at,27*pulse,Color("cce9ff"))
@@ -549,7 +563,9 @@ func _draw_room() -> void:
 	draw_circle(at,22*pulse,INK)
 	draw_circle(at,20.5*pulse,Color.WHITE)
 	if done:
-		draw_polyline([at+Vector2(-10,0),at+Vector2(-3,7),at+Vector2(11,-8)],INK,4,true)
+		draw_polyline([at+Vector2(-10,0)*pulse,at+Vector2(-3,7)*pulse,at+Vector2(11,-8)*pulse],INK,4*pulse,true)
+		if check>0:
+			draw_circle(at,32*pulse,Color("fff79c",check),false,2,true)
 	else:
 		_label("···" if sec<0 else str(maxi(0,ceili(sec)))+("초" if _ko() else "s"),58,63,39,19*pulse)
 	_label("참가 인원" if _ko() else "Players",52,133,68,17)
@@ -566,12 +582,40 @@ func _draw_room() -> void:
 		_draw_seat(i,slots[i] if f>0 else {})
 	_xf = base
 	draw_set_transform_matrix(base)
+	if not done and not UiMotion._skip():
+		_join_effects(filled)
 	if not done and not _cancel.button_pressed:
 		_box(Rect2(18,428,318,54),INK,15)
 	if done:
 		_box(Rect2(18,424,318,55),Color("e3f5ff"),15)
 		_label("게임으로 이동 중" if _ko() else tr("COOP_MATCHED"),177,452,300,20,BLUE)
 	draw_set_transform(Vector2.ZERO)
+
+func _join_effects(filled: int) -> void:
+	var peak := 0.0
+	for i in 4:
+		var age := _t-float(_arrival[i])
+		if age<=0 or age>=0.32 or slots[i].is_empty() or slots[i].get("me",false):
+			continue
+		var strength := sin(PI*age/0.32)
+		peak = maxf(peak,strength)
+		var meter := mini(filled,int(_joined_count[i]))-1
+		_box(Rect2(222+meter*29,125,27,15),Color.TRANSPARENT,7,2,Color("ffab0a",strength))
+		var center := Vector2(95+164*(i%2),214+130*floori(i/2.0))
+		var k := 1.0-pow(1.0-minf(age/0.185,1.0),3)
+		var half := Vector2(77,60)*k
+		_box(Rect2(center-half,half*2),Color.TRANSPARENT,16,3,Color("00bdd8",strength))
+		for j in 5:
+			var ray := Vector2.RIGHT.rotated(TAU*j/5+0.22)
+			var pos := center+Vector2(0,-26)+ray*Vector2(42,32)*k
+			var points := PackedVector2Array()
+			for v in 8:
+				points.append(pos+Vector2.RIGHT.rotated(v*PI/4)*strength*(6 if v%2==0 else 2))
+			draw_colored_polygon(points,SUN if j%2 else Color("69edff"))
+			points.append(points[0])
+			draw_polyline(points,INK,1.0,true)
+	if peak>0:
+		_box(Rect2(96,120,50,26),Color.TRANSPARENT,12,2,Color("00bdd8",peak))
 
 func _draw_seat(i: int,p: Dictionary) -> void:
 	var r := Rect2(0,0,154,119)

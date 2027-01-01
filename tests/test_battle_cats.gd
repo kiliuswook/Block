@@ -1,7 +1,7 @@
 extends Node
 ## 냥이 능력치 통일 · 대전 보상 냥이 회귀 테스트 (2026-12-05) — docs/systems/battle.md 10절, GDD 4.4.
 ##  · 모바일 규칙이면 모든 냥이 능력치가 같고, PC 는 냥이별 값 그대로
-##  · 모바일: 대전 냥이 4종이 일반 뽑기 풀·확률표에서 빠지고, 다음 주부터 픽업 순서에서도 빠진다
+##  · 모바일: 현재 보상 전용 냥이는 제외하고 이전 보상 냥이는 기간별 편입
 ##  · 이번 주(대전 냥이를 나눈 주) 픽업 냥이는 예전 순서 그대로
 ##  · PC: 풀·픽업 순서 모두 예전 그대로 (대전이 없어 빼면 못 얻는다)
 ##  · 주간 대전 냥이 로테이션 · 판 순위 카드 · 주 30장 상한 · 중간에 나간 판 0장 · 주 끝 등급 카드 · 만렙
@@ -52,11 +52,13 @@ func _test_pool() -> void:
 	GameState.copies = {}
 	GameState.mobile_override = 1
 	var pool := GameState.gacha_pool(GameState.GACHA_RANDOM)
+	var reward := GameState.battle_cat()
+	_check(not reward in pool and not GameState.can_pick_gacha(reward)
+			and GameState.gacha_odds(reward, GameState.GACHA_RANDOM) == 0.0, "현재 대전 보상 제외")
 	for id: String in GameState.BATTLE_CATS:
-		_check(not id in pool, "pool: 모바일 일반 뽑기에 %s 없음" % id)
-		_check(GameState.gacha_odds(id, GameState.GACHA_RANDOM) == 0.0, "odds: 모바일 확률표에 %s 0" % id)
-		_check(not GameState.can_pick_gacha(id), "pool: %s 는 뽑기 대상 아님" % id)
-	# 2026-12-13 원더: 모바일 캐릭터 뽑기는 이번 주 냥이(GACHA_WEEK_SIZE)만 — 몇 주 돌면 출시 냥이 - 대전 냥이 전부가 나온다.
+		var eligible := Plan.status(id, Ranks.week_id()) == Plan.STATUS_GACHA
+		_check(GameState.can_pick_gacha(id) == eligible, id + ": 이전 보상의 뽑기 편입")
+		_check((id in pool) == (id in Plan.gacha_cats(Ranks.week_id())), id + ": 기간별 일반 풀")
 	var rot := GameState.pickup_rotation()
 	_check(pool == GameState.gacha_week_cats() and pool.size() == mini(GameState.GACHA_WEEK_SIZE, rot.size()),
 			"pool: 모바일 풀 = 이번 주 냥이 %d마리" % pool.size())
@@ -88,8 +90,9 @@ func _test_pool() -> void:
 ## 예전(대전 냥이를 나누기 전) 픽업 순서 — game_state.gd 의 옛 pickup_rotation() 그대로.
 func _old_rotation() -> Array[String]:
 	var ids: Array[String] = []
-	for cat in _gacha_design():
-		ids.append(str(cat.id))
+	for cat in GameState.design_cats():
+		if str(cat.id) in Plan.GACHA_BASE or str(cat.id) in GameState.BATTLE_CATS:
+			ids.append(str(cat.id))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = GameState.PICKUP_SEED
 	for i in range(ids.size() - 1, 0, -1):
@@ -116,7 +119,7 @@ func _test_pickup() -> void:
 		seen[id] = true
 		if id in GameState.BATTLE_CATS:
 			_check(false, "pickup: 모바일 %d 주 픽업이 대전 냥이 %s" % [w, id])
-	_check(seen.size() == _gacha_design().size() - GameState.BATTLE_CATS.size(),
+	_check(seen.size() == Plan.GACHA_BASE.size() and seen.has_all(Plan.GACHA_BASE),
 			"pickup: 모바일 새 순서는 뽑기 냥이 %d종을 다 돈다" % seen.size())
 	print("  info: 이번 주(%d) 픽업 %s → 다음 주 %s" % [split - 1,
 			GameState.pickup_cat_at(split - 1), GameState.pickup_cat_at(split)])
@@ -136,9 +139,10 @@ func _test_pickup() -> void:
 	GameState.copies = {}
 	var pp := GameState.gacha_pool(GameState.GACHA_PICK)
 	_check(not pp.is_empty() and pp[0] == GameState.pickup_cat(), "pickup: 선택 뽑기 풀 맨 앞 = 이번 주 픽업")
-	for id: String in GameState.BATTLE_CATS:
-		if id != GameState.pickup_cat():
-			_check(not id in pp, "pickup: 선택 뽑기 나머지 풀에 %s 없음" % id)
+	var expected := GameState.gacha_pool(GameState.GACHA_RANDOM)
+	expected.erase(GameState.pickup_cat())
+	expected.push_front(GameState.pickup_cat())
+	_check(pp == expected, "픽업 1종과 현재 일반 풀, 중복 없음")
 
 
 func _test_rotation() -> void:

@@ -40,7 +40,7 @@ func close() -> void:
 		_home()
 		return
 	_req += 1
-	hide()
+	dialog.dismiss(hide)
 
 func _home() -> void:
 	editing = false

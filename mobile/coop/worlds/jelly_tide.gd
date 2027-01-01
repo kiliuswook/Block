@@ -270,7 +270,13 @@ func paint(board:EscapeBoard,w:float,surface:float,height:float,clock:float) -> 
 		hot=TOP[other].lerp(_lava_art.palette[0],lava_weight)
 		mid=MID[other].lerp(_lava_art.palette[1],lava_weight)
 		low=LOW[other].lerp(_lava_art.palette[2],lava_weight)
-	_band(-55.,56.,Color("ff8a2600"),Color("ff762948"))
+	# Fade the galaxy highlight with the surface, including both adjacent zones.
+	var galaxy := mix if kind==3 else (1.-mix if prev==3 else 0.)
+	if not board.get("solo") and board.get("cats").size()!=4:
+		galaxy = 0.
+	hot=hot.lerp(Color("ff718a"),.36*galaxy)
+	mid=mid.lerp(Color("b33183"),.33*galaxy)
+	_band(-55.,56.,Color("ff8a2600").lerp(Color("ff719e00"),galaxy),Color("ff762948").lerp(Color("ff719e48"),galaxy))
 	for j in 81:
 		var x:=j*6.
 		_rear[j]=Vector2(x,-6.+3.5*sin(x*.058+t*1.57)+1.7*sin(x*.092+t))
@@ -285,7 +291,7 @@ func paint(board:EscapeBoard,w:float,surface:float,height:float,clock:float) -> 
 	canvas.draw_rect(Rect2(0,213,480,1600),low.darkened(.42))
 	_details(prev,1.-mix,local)
 	_details(kind,mix,local)
-	canvas.draw_polyline(_rim,Color("ffdd75"),6.,true)
+	canvas.draw_polyline(_rim,Color("ffdd75").lerp(Color("ffe4d9"),galaxy),6.-1.2*galaxy,true)
 	canvas.draw_polyline(_front,ink,3.3,true)
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 	canvas=null

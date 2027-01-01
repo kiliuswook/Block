@@ -34,7 +34,7 @@ func _ready() -> void:
 	await _test_title_resize()
 	await _test_title_menu()
 	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
-	get_tree().quit(1 if _fails > 0 else 0)
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), 1 if _fails > 0 else 0)
 
 
 func _check_game(inst: Node, tag: String) -> void:

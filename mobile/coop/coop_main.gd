@@ -20,6 +20,7 @@ const SOLO_DOWN := preload("res://mobile/coop/solo_down.gd")  # 싱글 무한모
 const VOICE_BTN := preload("res://mobile/coop/voice_button.gd")  # 마이크 버튼 (음성 채팅, docs/systems/voice_chat.md)
 const RESULT := preload("res://mobile/battle/battle_result.gd")  # 결과창은 대전과 같은 것 (2026-12-10, result_fx.md)
 
+var feedback: Node2D
 var coop: Control  # coop_hud.gd
 var solo := false  # 싱글 무한모드 — 혼자·쉽게 시작해 점점 어려움·최고 층수 순위·소량 보상 (2026-12-12 원더, docs/systems/solo_endless.md)
 var _solo_record := false
@@ -104,6 +105,9 @@ func _ready() -> void:
 	add_child(layer)
 	coop = COOP_HUD.new()
 	coop.board = board
+	if solo or board.cats.size() == 4:
+		feedback = preload("res://mobile/coop/play_feedback.gd").new()
+		board.add_child(feedback)
 	board.connect("clear_reward", coop.show_clear)
 	if solo:
 		coop.count_text = "SOLO_START_LINE"
@@ -136,6 +140,9 @@ func _ready() -> void:
 	result.lobby_pressed.connect(_to_title)
 	result.again_pressed.connect(_restart)
 	$PopupLayer.add_child(result)
+	add_child(preload("res://mobile/coop/camera_follow.gd").new())
+	# Last child receives drags before the slide-in buttons.
+	add_child(preload("res://mobile/coop/camera_peek.gd").new())
 	if online != null and not online.started:
 		# 동료와 연결하는 동안은 판을 멈춰 두고 "연결하는 중" — 방장의 시작 신호(go)에 다 같이 3·2·1
 		board.is_paused = true
@@ -357,8 +364,7 @@ const COL_W := 112.0  # 왼쪽 띠 칸 폭 (NEXT 판 폭, ⏸ 96 은 이 안 가
 const WELL_AIR := 10.0  # 왼쪽 띠 칸 ↔ 우물 테
 const COL_AIR := 20.0  # 왼쪽 띠 안 칸 사이 (⏸ ↔ NEXT ↔ 아래 칸)
 const NEXT_LABEL_H := 34.0  # NEXT 판 아래 글자 줄 (틈 4 + 글자 30)
-const PLAY_ROWS := 16.0
-const BELOW_FEET_ROWS := 2.0
+const BELOW_FEET_ROWS := 4.0
 const WELL_TOP := 16.0  # 화면 위(안전 여백 아래) ↔ 우물 위 끝
 const NEXT_H := 1.2  # NEXT 판 높이 = 폭 × 이 값
 const COOP_MAX_ZOOM := 1.5  # 우물 배율 상한 (넓은 태블릿용) — 1080 폭 휴대폰은 폭에 맞춘 1.4(칸 89px)가 먼저 걸린다
@@ -388,8 +394,7 @@ func _layout_portrait() -> void:
 		deck.queue_redraw()
 	_place_skip_button()
 	milestone_label.offset_bottom = -_deck_h - 120.0
-	# Preserve the original rules camera. Only the visible camera fits 16 rows
-	# above the platform and reserve two rows below the feet when height-limited.
+	# Keep the leader-based spawn and top-out camera independent of the visible board.
 	var frame := EscapeBoard.FRAME_OUT
 	var fit := (vp.x - _left_w() - EDGE - frame * 2.0) / (EscapeBoard.COLS * EscapeBoard.CELL)
 	board.rules_zoom = minf(fit, COOP_MAX_ZOOM)
@@ -399,7 +404,14 @@ func _layout_portrait() -> void:
 	_p_strip = false
 	board.portrait_top = _safe.x + 64.0 * u
 	var bottom := vp.y - _deck_h
-	var cell := minf((bottom - board.portrait_top) / (PLAY_ROWS + BELOW_FEET_ROWS), (vp.x - 2 * frame) / EscapeBoard.COLS)
+	# Match CoopBoard._endless_top_row() for a grounded leader. Measure from
+	# grid-aligned feet, so ceil(top / CELL) becomes floor(distance / CELL).
+	# Use layout values only: jumps, lead changes and spawn clearance must not zoom the board.
+	var rules_center: float = (vp.y - board.rules_deck + 30.0) * COOP_CAT_AT
+	var headroom: float = (rules_center - board.rules_top) / maxf(board.rules_zoom, 0.05) + Player.SIZE * 0.5
+	var rows_above := maxf(1.0, floorf(headroom / EscapeBoard.CELL))
+	var cell := minf((bottom - board.portrait_top) / (rows_above + BELOW_FEET_ROWS),
+			(vp.x - 2 * frame) / EscapeBoard.COLS)
 	_p_scale = cell / EscapeBoard.CELL
 	board.portrait_zoom = _p_scale
 	board.portrait_cat_at = (bottom - BELOW_FEET_ROWS * cell - Player.SIZE * 0.5 * _p_scale) / (bottom + 30.0)
@@ -548,6 +560,10 @@ func my_place() -> int:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# 관전 중에는 결과 보기와 관전 대상 선택을 유지하고 플레이 단축키만 막는다.
+	if can_see_result() and (event.is_action_pressed("pause") or event.is_action_pressed("to_title") or event.is_action_pressed("restart")):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch and event.pressed or \
 			event is InputEventMouseButton and event.pressed:
 		if coop and coop.try_press(event.position):
@@ -663,6 +679,7 @@ func _finish_solo(wait := 0.9) -> void:
 		if user_hud:
 			_reveal_user_hud()
 		death_popup.solo_view.show_stats(solo_floor,SoloRecord.best(),sec,record,pay)
+		_fade_result(death_popup)
 		death_popup.open("", record, tr("SOLO_REWARD_CAPPED") if pay.capped else "", tr("SOLO_RESULT_TITLE"), "", pay, cols))
 
 
@@ -738,8 +755,9 @@ func _finish_coop(wait := 0.9) -> void:
 		if not board.playing or _left_early:
 			coop.visible = false  # 팀 줄이 결과창 위로 올라오지 않게
 			result.size = get_viewport_rect().size
+			_fade_result(result)
 			result.open(rows, place, trophy_before, trophy, cards, pay,
-					{"coop": true, "floors": floors, "record": record, "early": _left_early, "match": match_id,
+					{"coop": true, "floors": floors, "record": record, "early": _left_early, "forfeit": _gave_up, "match": match_id,
 					"again": "COOP_ROOM_BACK" if room_id != "" else "POP_RETRY",
 					"auto_again": ROOM_BACK_AUTO if room_id != "" else 0.0}))
 
@@ -844,6 +862,9 @@ func _to_title() -> void:
 
 
 func _give_up() -> void:
+	if can_see_result():
+		settings_panel.close()
+		return
 	# 일시정지의 포기하기 = 모두 쓰러진 것으로 치고 나는 꼴찌(4위)
 	_gave_up = true
 	settings_panel.close()
@@ -1032,3 +1053,8 @@ func _show_milestone(floors: int) -> void:
 		_screen_flash(0.22 if floors%50==0 else 0.14)
 		return
 	super(floors)
+
+func _fade_result(view: Control) -> void:
+	if feedback == null: return
+	view.modulate.a = 0.0
+	view.create_tween().set_trans(Tween.TRANS_SINE).tween_property(view,"modulate:a",1.0,0.205)

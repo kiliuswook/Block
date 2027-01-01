@@ -27,10 +27,17 @@ var previous := {}
 var last := {}
 var clock := 0.0
 var scroll := 0.0
+var polished := false
+var drift := 0.0
+const LEAF := [Vector2(-9,0),Vector2(-4,-6),Vector2(1,-7),Vector2(9,0),Vector2(4,6),Vector2(-1,7)]
+var _leaf := PackedVector2Array(LEAF)
+var _star := PackedVector2Array()
 var wall_margin := 0.0
 
 
 func _init() -> void:
+	for k in 8:
+		_star.append(Vector2.UP.rotated(k*PI/4)*(1. if k%2==0 else .32))
 	for j in LIMIT:
 		pool.append(Mote.new())
 
@@ -85,7 +92,7 @@ func tick(board: EscapeBoard, view: ColorRect, dt: float) -> void:
 	queue_redraw()
 
 func burst(at: Vector2, kind: int, side: int, mine: bool, cap: int) -> void:
-	var count := 13 if mine else rng.randi_range(3,5)
+	var count := (8 if polished and kind==4 else 13) if mine else rng.randi_range(3,5)
 	for j in cap:
 		var part := pool[j]
 		if part.age < part.life:
@@ -98,6 +105,10 @@ func burst(at: Vector2, kind: int, side: int, mine: bool, cap: int) -> void:
 		if kind==0:
 			part.vel.y=-rng.randf_range(44.,138.)
 		part.scale=rng.randf_range(.58,1.18)*(1. if mine else .64)
+		if polished and kind==4:
+			part.vel.x*=.76
+			part.vel.y-=36.
+			part.scale*=1.18
 		part.spin=rng.randf_range(-5.,5.)
 		count-=1
 		if count<=0:
@@ -114,7 +125,11 @@ func _ambient() -> void:
 		var col: Color = COLORS[kind]
 		col.a=.52*pow(sin(phase*PI),2.)
 		var pt:=Vector2(591.-x if j%2 else x,887.*y)
-		if kind==0:
+		if polished and kind==12:
+			pt+=Vector2(sin(phase*TAU+j)*9.,-phase*37.)
+			draw_set_transform(pt,0.,Vector2.ONE*float(2+j%5)*1.2)
+			draw_colored_polygon(_star,Color("ffcce5" if j%3==0 else "b3bcff",col.a*1.25))
+		elif kind==0:
 			Batch.disc(self,pt-Vector2(0,61.*phase),1.+j%4,col)
 		elif kind==1 or kind==6:
 			draw_set_transform(pt+Vector2(0,95.*phase*phase),0.,Vector2(.7,1.6))
@@ -146,7 +161,11 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO,2.+f*7.,0.,TAU,14,col,1.5,true)
 		elif k in [4,5]:
 			draw_set_transform(part.pos,part.spin*(.25+part.age),Vector2(r,.53*r))
-			Batch.disc(self,Vector2.ZERO,7.,col)
+			if polished and k==4:
+				draw_colored_polygon(_leaf,Color("b6ee70" if part.spin>0 else "fff19a",col.a))
+				draw_line(Vector2(-6,0),Vector2(4,0),Color("527656",col.a*.78),1.6,true)
+			else:
+				Batch.disc(self,Vector2.ZERO,7.,col)
 		elif k in [6,7,8]:
 			col.a*=.42
 			Batch.disc(self,Vector2.ZERO,8.,col)
@@ -180,7 +199,8 @@ func contact_kind(scroll_height: float,y: float,side: int) -> int:
 	var kind := Route.zone(Route.row_at(scroll_height,y))
 	if not SITES.has(kind):
 		return kind
-	var v := .5+(y-.5)*.735-Route.offset(scroll_height,kind)
+	var edge := wall_margin/591.
+	var v := .5+(y-.5)*.735-Route.offset(scroll_height,kind)+drift*lerpf(1.,.18,smoothstep(.08,.40,edge))
 	for anchor:float in SITES[kind][side]:
 		if absf(anchor-v)<(.122 if kind==7 else .065):
 			return kind

@@ -77,6 +77,10 @@ func _process(delta: float) -> void:
 			_height_age = minf(_height_age + delta, 1.0)
 		_last_height = value
 		_height_replay = HeightArt.height_replay
+	if _four_seats() and not board.me.alive and board.me.out:
+		_observer_age = minf(0.36, _observer_age + delta)
+	else:
+		_observer_age = 0.0
 	_tick_identity(delta)
 	_tick_rewards(delta)
 	if count_word!="" and top_unit>0 and count>0:
@@ -174,6 +178,9 @@ var _badge_exit := 0.15
 var _badge_open := false
 var _near_age := 0.0
 var _apart_age := 0.0
+const WATCH_MINT := Color("56ffe0")
+var _focus_seat := -1
+var _focus_age := 0.0
 var _pointer_visible := false
 var _pointer_amount := 0.0
 var _pointer_clock := 0.0
@@ -194,6 +201,13 @@ func _tick_identity(dt: float) -> void:
 	var me: Player = board.me
 	var ready_phase := waiting or count > 0.0
 	var watching := not me.alive and bool(me.get("out")) and bool(board.playing)
+	# The camera can advance automatically after the requested seat drops out.
+	var target := int(board.view_cat().seat) if watching and not ready_phase else -1
+	if target != _focus_seat:
+		_focus_seat = target
+		_focus_age = 0.0
+	if target >= 0 and not board.is_paused:
+		_focus_age = minf(0.32, _focus_age + dt)
 	var show_numbers := ready_phase or watching
 	if show_numbers:
 		if not _badge_open:
@@ -219,15 +233,34 @@ func _tick_identity(dt: float) -> void:
 	if near:
 		_apart_age = 0.0
 		_near_age += dt
-		if _near_age >= 0.1:
+		if _near_age >= 0.032:
 			_pointer_visible = true
 	else:
 		_near_age = 0.0
 		_apart_age += dt
 		if _apart_age >= 0.2:
 			_pointer_visible = false
-	_pointer_amount = move_toward(_pointer_amount, 1.0 if _pointer_visible else 0.0, dt / (0.15 if _pointer_visible else 0.2))
-	_pointer_clock = fmod(_pointer_clock + dt, 1.0) if _pointer_amount > 0.0 else 0.0
+	_pointer_amount = move_toward(_pointer_amount, 1.0 if _pointer_visible else 0.0, dt / (0.09 if _pointer_visible else 0.2))
+	_pointer_clock = _pointer_clock + dt if _pointer_amount > 0.0 else 0.0
+
+# Reserve the full pulse of JellyHazards.plant_timer, including the final beat.
+# wfx also carries remote timers on clients that don't own the fuse.
+func _clear_plant_timers(tip: Vector2, trf: Transform2D, unit: float, limit: float) -> Vector2:
+	for pass_index in board.wfx.size():
+		var previous := tip.y
+		for fx: Array in board.wfx:
+			if int(fx[0]) != 8 or float(fx[3]) >= (fx[2] as Vector2).y:
+				continue
+			var center := trf * (fx[1] as Vector2) - Vector2(0, 56.0 * unit)
+			if absf(tip.x - center.x) > 56.0 * unit:
+				continue
+			var above := center.y - 37.0 * unit
+			if tip.y > above and tip.y - 23.0 * unit < center.y + 40.0 * unit:
+				tip.y = above
+		if tip.y == previous or tip.y < limit:
+			break
+	return tip
+
 
 func _draw_identity() -> void:
 	if not _four_seats() or (_pointer_amount <= 0.0 and _badge_exit >= 0.15):
@@ -257,21 +290,34 @@ func _draw_identity() -> void:
 			p = r.get_center()
 			if p.y < ceiling + 21.0 * unit:
 				continue
-			draw_set_transform(p, 0.0, Vector2.ONE*z)
-			UiKit.round_rect(self, Rect2(-24.5,-19.5,49,37), white, 13)
-			draw_colored_polygon([Vector2(-10,15),Vector2(0,25),Vector2(10,15)],white)
-			UiKit.round_rect(self, Rect2(-21.5,-16.5,43,31), navy, 10)
-			draw_colored_polygon([Vector2(-8,13),Vector2(0,21),Vector2(8,13)],navy)
+			var focused := int(c.get("seat")) == _focus_seat
+			var pop := 1.0 + 0.18 * sin(PI * minf(1.0, _focus_age / 0.25)) if focused else 1.0
+			draw_set_transform(p, 0.0, Vector2.ONE * z * pop)
+			var rim := WATCH_MINT if focused else white
+			var fill := WATCH_MINT if focused else navy
+			if focused:
+				UiKit.round_rect(self, Rect2(-28,-23,56,44), navy, 15)
+				draw_colored_polygon([Vector2(-14,14),Vector2(0,30),Vector2(14,14)],navy)
+			UiKit.round_rect(self, Rect2(-24.5,-19.5,49,37), rim, 13)
+			draw_colored_polygon([Vector2(-10,15),Vector2(0,25),Vector2(10,15)],rim)
+			UiKit.round_rect(self, Rect2(-21.5,-16.5,43,31), fill, 10)
+			draw_colored_polygon([Vector2(-8,13),Vector2(0,21),Vector2(8,13)],fill)
 			draw_line(Vector2(-13,-13),Vector2(13,-13),Color(Color("425585"),white.a),2.2,true)
 			draw_string(UiKit.font_bold(), Vector2(-19, 8), str(int(c.get("seat")) + 1),
-					HORIZONTAL_ALIGNMENT_CENTER, 38, 25, white)
+					HORIZONTAL_ALIGNMENT_CENTER, 38, 25, navy if focused else white)
 	if _pointer_amount > 0.0 and board.me.alive:
 		var me: Player = board.me
 		var lift := 34.0 if me.scare > 0.35 else 0.0
 		var tip := trf * me.position - Vector2(0, (72.0 + lift + 2.5*sin(TAU*_pointer_clock))*unit)
-		tip.y = maxf(tip.y, ceiling + 25.0*unit)
+		var limit := ceiling + 25.0 * unit
+		tip.y = maxf(tip.y, limit)
+		if not board.wfx.is_empty():
+			tip = _clear_plant_timers(tip, trf, unit, limit)
+			if tip.y < limit:
+				return
 		var opacity := smoothstep(0.0,1.0,_pointer_amount)
 		var factor := 0.72 + 0.28*opacity
+		factor *= 1.0 + 0.15 * sin(PI * minf(1.0, _pointer_clock / 0.22))
 		draw_set_transform(tip,0.0,Vector2.ONE*unit*factor)
 		var tri := PackedVector2Array([Vector2(-16,-20),Vector2(16,-20),Vector2(0,0),Vector2(-16,-20)])
 		draw_polyline(tri,Color(Color("162146"),opacity),4.0,true)
@@ -300,6 +346,17 @@ func _draw() -> void:
 		if is_instance_valid(board.me) and not _four_seats(): _my_marker()
 		if count>0: return
 	if count > 0.0:
+		if top_unit > 0 and count_word.is_empty() and (board.solo or _four_seats()):
+			var progress := ceilf(count) - count
+			var pulse := 1.0 + 0.14 * sin(minf(1.0,progress/0.42)*PI)
+			_launch_font.variation_embolden = 0.14
+			draw_set_transform(center,0,Vector2.ONE*pulse)
+			draw_circle(Vector2.ZERO,46*top_unit,Color("121f48"),true,-1,true)
+			draw_circle(Vector2(0,-2)*top_unit,41*top_unit,Color("ffdf37"),true,-1,true)
+			draw_string(UiKit.font_extra(),Vector2(-50,21)*top_unit,str(ceili(count)),HORIZONTAL_ALIGNMENT_CENTER,100*top_unit,roundi(62*top_unit),Color("111e48"))
+			_launch_line(tr(count_text),75,20,4,335,Color.WHITE)
+			draw_set_transform(Vector2.ZERO)
+			return
 		var n := int(ceil(count))
 		if count_word != "":
 			UiKit.text(self, tr(count_word), center + Vector2(0.0, 50.0), 150, UiKit.WHITE, true, 1)
@@ -588,15 +645,16 @@ func _badge(at: Vector2, col: Color, mark: String) -> void:
 
 
 # 148 B: keep translated labels independent of the number width.
-func _stat_card(title: String, value: String, solo: bool) -> void:
+func _stat_card(title: String, value: String, solo: bool, final_pair := false) -> void:
 	var u := top_unit
 	var compact := not solo and has_mic
 	var w := 100.0 if solo else (40.0 if compact else 80.0)
 	var center := top_origin + Vector2(47.0 + w * 0.5, 0) * u
 	var rect := Rect2(top_origin + Vector2(47, 6) * u, Vector2(w, 52) * u)
-	UiKit.round_rect(self, rect, Color("ffedb1") if solo else Color("caf4ed"), roundi(13 * u))
-	UiKit.text(self, title, center + Vector2(0, 23) * u, roundi((9.5 if compact else 11.0) * u),
-			Color("704500") if solo else Color("105452"), true, 1, (w - 7) * u)
+	var card := Color("ffedb1") if solo else Color("caf4ed")
+	UiKit.round_rect(self, rect, Color("ffdf65") if final_pair else card, roundi(13 * u))
+	UiKit.text(self, title, center + Vector2(0, 23) * u, roundi((9.5 if compact else 13.0) * u),
+			Color("553c12") if solo else Color("105452"), true, 1, (w - 7) * u)
 	UiKit.text(self, value, center + Vector2(0, 49) * u, roundi((17 if compact else 21) * u),
 			Color("111c50"), true, 1, (w - 6) * u)
 
@@ -637,6 +695,13 @@ func _draw_top() -> void:
 			line = Rect2(p + Vector2(-18, 12) * u, Vector2(36, 17) * u)
 		var tag := tr("BATTLE_ME") if mine else str(seat + 1)
 		var tag_color := gold if mine else ink
+		var focused := four and seat == _focus_seat and cat.alive
+		if focused:
+			var radius := (18.7 + sin(PI * _focus_age / 0.32)) * u
+			draw_circle(p, radius, ink, false, 4.1 * u, true)
+			draw_circle(p, radius, WATCH_MINT, false, 2.1 * u, true)
+			tag_color = WATCH_MINT
+			UiKit.round_rect(self, line.grow(1.4*u), ink, int(8*u))
 		if not cat.alive:
 			var rank := int(board.out_place.get(seat, 0))
 			tag = tr("RANK_POSITION").format({"rank": rank})
@@ -646,7 +711,7 @@ func _draw_top() -> void:
 					tag_color = Color("465779")
 		UiKit.round_rect(self, line, tag_color, int(7 * u))
 		UiKit.text(self, tag, line.get_center() + Vector2(0, 3.5 * u), int((10.5 if four else 9.0) * u),
-				ink if mine else Color.WHITE, true, 1, (34 if four else 30) * u)
+				ink if mine or focused else Color.WHITE, true, 1, (34 if four else 30) * u)
 		if cat.alive:
 			var danger := float(cat.get("scare")) > 0.55
 			if seat in lag or danger:
@@ -656,7 +721,7 @@ func _draw_top() -> void:
 				draw_circle(p + Vector2(13, 6) * u, 3.2 * u, Color("82ed86"))
 	var count_label := "%d/%d" % [alive, n]
 	if four:
-		_stat_card(tr("BATTLE_HUD_ALIVE"), count_label, false)
+		_stat_card(tr("BATTLE_HUD_ALIVE"), count_label, false, alive == 2 and board.playing)
 	else:
 		var x := top_origin.x + (68.0 if has_mic else 87.0) * u
 		var width := (40.0 if has_mic else 76.0) * u
@@ -742,9 +807,17 @@ func _reward_clock() -> float:
 	return board.floor_pop_age
 
 func center_busy() -> bool:
+	# 부활 보호 표시가 끝나면 기존 대기열에서 돌파 문구를 한 번만 재생한다.
+	if board != null and board.solo and is_instance_valid(board.me) and board.me.alive and float(board.me.get("invuln")) > 0:
+		return true
 	return top_unit > 0 and (_reward_lines > 0 or (not _notices.is_empty() and _notices[0].seat < 0))
 
 func _hold_notice() -> bool:
+	# Only defer new elimination text while the descending bar crosses the banner.
+	if not _notices.is_empty() and _notices[0].seat >= 0 and _notice_age == 0.0:
+		var bar := _warning_bar()
+		if not bar.is_empty() and int(bar.s) == 1 and float(bar.y) * board.CELL < board._view_top_y() + 2.6 * board.CELL:
+			return true
 	return _warning_active() or (not _notices.is_empty() and _notices[0].seat < 0 and _reward_lines > 0)
 
 func _tick_rewards(delta: float) -> void:
@@ -866,6 +939,7 @@ func _my_marker() -> void:
 
 
 const FinishUI := preload("res://mobile/ui/meadow_finish.gd")
+var _observer_age := 0.0
 var watch_bottom := 0.0
 
 func _draw_observer(me: Player) -> void:
@@ -876,7 +950,9 @@ func _draw_observer(me: Player) -> void:
 	var p := FinishUI.new(self,Vector2(get_viewport_rect().size.x/2-183*top_unit,watch_bottom-94*top_unit),top_unit)
 	p.box(-13,-10,392,109,0,Color("e6f3ff"))
 	p.panel(366,81,23)
-	p.cat(Vector2(44,36),38,GameState.cat_skin(GameState.selected_cat))
+	if _four_seats():
+		p.box(71,11,149,30,10,Color("ffedb0"))
+	p.cat(Vector2(44,36-7*sin(PI*_observer_age/0.36)),38,GameState.cat_skin(GameState.selected_cat))
 	p.text("내 순위 %d위"%place if FinishUI.ko() else tr("RANK_POSITION").format({"rank":place}),76,26,140,19,FinishUI.Ink,-1)
 	p.text("관전 중 · %d마리 생존"%alive if FinishUI.ko() else tr("COOP_WATCHING"),76,51,141,14,FinishUI.Muted,-1)
 	p.finish()

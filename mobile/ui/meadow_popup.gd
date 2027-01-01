@@ -17,6 +17,7 @@ var profile_font: FontVariation = M.FONT.duplicate()
 var heading_font: FontVariation = M.FONT.duplicate()
 var icons := {}
 var panel := Control.new()
+var dialog := M.Dialog.new()
 
 func _ready() -> void:
 	heading_font.variation_embolden = 0.14
@@ -25,7 +26,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	panel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	add_child(panel)
+	dialog.mount(self,panel)
 	resized.connect(_fit)
 
 func _fit() -> void:
@@ -55,7 +56,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func close() -> void:
-	hide()
+	dialog.dismiss(hide)
 
 func _ko(k: String, en: String) -> String:
 	return k if TranslationServer.get_locale().begins_with("ko") else en
@@ -69,8 +70,8 @@ func _box(c: Control,r: Rect2,col: Color,rad := 14,line := 0) -> void:
 	sb.border_color = INK
 	c.draw_style_box(sb,r)
 
-func _txt(c: Control,s: String,x: float,y: float,w: float,px := 16,col := INK,center := false) -> void:
-	c.draw_set_transform(Vector2.ZERO,0,Vector2.ONE / 3)
+func _txt(c: Control,s: String,x: float,y: float,w: float,px := 16,col := INK,center := false,zoom := 1.0) -> void:
+	c.draw_set_transform(Vector2(x+w/2,y)*(1.0-zoom),0,Vector2.ONE*(zoom/3))
 	M.label(c,s,Rect2(x*3,(y-14)*3,w*3,84),px*3,col,center,heading_font if px >= 24 else profile_font)
 	c.draw_set_transform(Vector2.ZERO)
 
@@ -83,9 +84,9 @@ func _plate(r: Rect2,fn: Callable) -> Control:
 	panel.add_child(c)
 	return c
 
-func _hit(r: Rect2,fn: Callable) -> Button:
+func _hit(r: Rect2,fn: Callable,painter: Control=null) -> Button:
 	var b := Button.new()
-	M.bind_press(b,b)
+	M.bind_press(b,painter if painter!=null else b)
 	b.focus_mode = FOCUS_NONE
 	b.position = r.position
 	b.size = r.size
@@ -109,6 +110,19 @@ func _button(r: Rect2,s: String,fn: Callable,col := SUN) -> Button:
 		_txt(b,s,9,r.size.y/2-2+dy,r.size.x-18,21,MUTED if b.disabled else INK,true))
 	return b
 
+# A temporary mark never takes focus or changes a button's hit area.
+func _flash_check(at: Vector2, duration := 0.39) -> Control:
+	if M.Motion._skip(): return null
+	var mark := _plate(Rect2(at-Vector2(12,12),Vector2(24,24)),func(c):
+		c.draw_circle(Vector2(12,12),12,Color("00ac82"),true,-1,true)
+		c.draw_polyline(PackedVector2Array([Vector2(6,12),Vector2(11,17),Vector2(19,7)]),Color.WHITE,3,true))
+	mark.modulate.a = 0
+	mark.z_index = 1
+	var tw := mark.create_tween()
+	tw.tween_method(func(u: float): mark.modulate.a = sin(PI*u),0.0,1.0,duration)
+	tw.tween_callback(mark.queue_free)
+	return mark
+
 func _meter(c: Control,r: Rect2,p: float,border := 1) -> void:
 	_box(c,r,Color("d6ebff"),7,border)
 	var inner := r.grow(-border)
@@ -130,12 +144,14 @@ func _frame(title: String,h: int) -> void:
 	_plate(Rect2(Vector2.ZERO,panel.size),func(c):
 		_box(c,Rect2(0,0,354,h),Color("b9e5ff"),28,3)
 		_box(c,Rect2(3,3,348,h-13),Color.WHITE,25)
-		_txt(c,title,50,35,254,26,INK,true)
-		c.draw_circle(Vector2(319,35),17,INK,false,1.5,true)
+		_txt(c,title,50,35,254,26,INK,true))
+	var x := _hit(Rect2(295,11,48,48),close)
+	x.draw.connect(func():
+		var center := Vector2(24,24+2.7*M.press_depth(x))
+		x.draw_circle(center,17,INK,false,1.5,true)
 		for i in [-1,1]:
 			var d := Vector2(5,i*5)
-			c.draw_line(Vector2(319,35)-d,Vector2(319,35)+d,INK,1.4,true))
-	_hit(Rect2(295,11,48,48),close)
+			x.draw_line(center-d,center+d,INK,1.4,true))
 
 func _sky(c: Control,drift := 0.0) -> void:
 	var sz := c.size

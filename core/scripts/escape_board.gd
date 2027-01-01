@@ -463,6 +463,8 @@ var sweat_preview := true
 var sweat_adjust := Vector2.ZERO
 var sweat_fit := true
 var _rider_cells := {}
+# Visual state only. Online snapshots rebuild loose dictionaries each packet.
+var _jelly_contacts := {}
 var entry_age := ENTRY_TIME
 var crack_age := {}
 var break_fx: Array = []  # [cell: Vector2i, age: float]
@@ -549,6 +551,16 @@ var portrait_zoom := 0.0
 ## 냥이를 조금 아래에 세워 머리 위 줄 수를 예전만큼 남긴다 (2026-12-11, coop_main.gd COOP_CAT_AT).
 var portrait_cat_at := 1.0 / 1.5
 var base_pos := Vector2.ZERO  # 흔들림의 기준 자리 — main.gd `_fit_board()`가 물려 준다
+# Presentation-only shift, applied after Camera2D has updated. Keep bomb physics
+# on the unshifted camera, including while manually looking around.
+var follow_y := 0.0
+
+var peek_y := 0.0:
+	set(value):
+		if cam != null and value != peek_y:
+			cam.offset.y += value - peek_y
+		peek_y = value
+
 var shake_amt := 0.0
 var shake_t := 0.0
 var hitstop := 0.0  # 이 시간 동안 판이 멎는다 (임팩트가 눈에 박히게)
@@ -926,8 +938,10 @@ func _fx_reset() -> void:
 	sparks.clear()
 	rings.clear()
 	lands.clear()
+	_jelly_contacts.clear()
 	row_flash.clear()
 	lock_flash.clear()
+	peek_y = 0.0
 	if cam:
 		cam.offset = Vector2.ZERO
 	if base_pos != Vector2.ZERO:
@@ -962,6 +976,8 @@ func _age_fx(delta: float) -> void:
 	for e in rings:
 		e[1] += delta
 	rings = rings.filter(func(e: Array) -> bool: return e[1] < RING_TIME)
+	for contact: Dictionary in _jelly_contacts.values():
+		contact.age += delta
 	for e in lands:
 		e[1] += delta
 	lands = lands.filter(func(e: Array) -> bool: return e[1] < LAND_FX_TIME)
@@ -990,6 +1006,12 @@ func _age_fx(delta: float) -> void:
 		e[1] += delta
 	booms = booms.filter(func(e: Array) -> bool: return e[1] < BOOM_TIME)
 	for e in wfx:
+		# A planted charge uses its live fuse. Network/replay-only FX still age normally.
+		if int(e[0]) == 8 and float(e[3]) < wfx_life(e):
+			var left := _live_fuse(e[1])
+			if left > 0.0:
+				e[3] = maxf(0.0, wfx_life(e) - left)
+				continue
 		e[3] += delta
 	wfx = wfx.filter(func(e: Array) -> bool: return e[3] < wfx_life(e))
 	if not _gear_fx_levels.is_empty():
@@ -1004,7 +1026,7 @@ func _update_shake(delta: float) -> void:
 		if shake_amt != 0.0:
 			shake_amt = 0.0
 			if cam and cam.enabled:
-				cam.offset = Vector2.ZERO
+				cam.offset = Vector2(0.0, peek_y)
 			elif base_pos != Vector2.ZERO:
 				position = base_pos
 		return
@@ -1013,7 +1035,7 @@ func _update_shake(delta: float) -> void:
 			sin(shake_t * 61.0) + 0.5 * sin(shake_t * 113.0),
 			cos(shake_t * 47.0) + 0.5 * sin(shake_t * 89.0)) * shake_amt * 0.55
 	if cam and cam.enabled:
-		cam.offset = off / maxf(view_zoom, 0.05)
+		cam.offset = off / maxf(view_zoom, 0.05) + Vector2(0.0, peek_y)
 	elif base_pos != Vector2.ZERO:
 		position = base_pos + off
 	shake_amt = maxf(shake_amt - shake_amt * SHAKE_DECAY * delta - 14.0 * delta, 0.0)
@@ -1047,22 +1069,29 @@ func _spawn_dust(at: Vector2, n: int, power: float,
 
 
 ## 부서진 블록 파편: 제 색을 물고 사방으로 튄 뒤 중력에 진다.
-func _spawn_shards(at: Vector2, col: Color, n: int, power := 1.0) -> void:
-	_rec_fx(["sd", at, col, n, power])
+enum HitArt { DEFAULT, BLOCK, ROW, WEAPON }
+
+func _spawn_shards(at: Vector2, col: Color, n: int, power := 1.0, art := HitArt.DEFAULT) -> void:
+	var styled := jelly_hazards != null and art != HitArt.DEFAULT
+	_rec_fx(["sd", at, col, n, power, art] if styled else ["sd", at, col, n, power])
 	if shards.size() > FX_MAX:
 		return
-	if sparks.size() < 12:  # 부서진 자리에 타격 별 하나 (블록 색을 살짝 섞은 흰 별)
+	if styled and art != HitArt.ROW:
+		sparks.append([at, 0.0, CELL, col, art])
+	elif not styled and sparks.size() < 12:  # 부서진 자리에 타격 별 하나 (블록 색을 살짝 섞은 흰 별)
 		sparks.append([at, 0.0, CELL * (1.3 + 0.5 * clampf(power, 0.0, 1.5)), col.lerp(Color.WHITE, 0.65)])
 	for i in n:
 		var ang := randf() * TAU
 		var sp := (180.0 + 400.0 * randf()) * power
 		shards.append([at, Vector2(cos(ang) * sp * 1.3, sin(ang) * sp - 260.0), 0.0,
 				col, CELL * (0.09 + 0.13 * randf()), randf() * TAU])
+		if styled:
+			shards.back().append(art)
 
 
 ## 블록이 스택/바닥에 닿았다: 눌림 + 흔들림 + 충격 링 + 먼지. 세기(power)는
 ## 얼마나 멀리서 떨어졌는가로, 하드드롭이 가장 세다.
-func _impact(cells: Array, col: Color, power: float) -> void:
+func _impact(cells: Array, col: Color, power: float, contact_dust := false) -> void:
 	land_squash = clampf(power, 0.2, 1.0)
 	shake(4.0 + 15.0 * power)
 	# 턴 규칙은 착지 = 냥이→블록 차례가 넘어가는 순간이라, 판이 멎으면 매번 끊겨 보인다
@@ -1079,7 +1108,7 @@ func _impact(cells: Array, col: Color, power: float) -> void:
 	if low.is_empty():
 		return
 	if Fx.tex("fx_land") != null:
-		_land_fx(low, col, power)
+		_land_fx(low, col, power, contact_dust)
 		return
 	var mid := Vector2.ZERO
 	for cx in low:
@@ -1098,7 +1127,7 @@ func _impact(cells: Array, col: Color, power: float) -> void:
 ## 모바일 착지: 블록의 맨 왼쪽·맨 오른쪽 열 아래 모서리에서 먼지가 바닥을 따라 바깥으로 굴러 나간다.
 ## 링은 블록 한가운데 공중에 떠 보였고, 흩날리는 작은 구름은 블록 앞을 어지럽혔다 (2026-12-20).
 ## low = {열: 그 열의 가장 아래 칸 y}
-func _land_fx(low: Dictionary, col: Color, power: float) -> void:
+func _land_fx(low: Dictionary, col: Color, power: float, contact_dust: bool) -> void:
 	# 바닥에 닿은 줄 = 블록의 가장 아랫줄. 그 줄의 양 끝에서만 먼지가 난다 (위 칸 끝에서 나면 공중에 뜬다).
 	var low_row := -1000000
 	for cx: int in low:
@@ -1115,9 +1144,9 @@ func _land_fx(low: Dictionary, col: Color, power: float) -> void:
 	var lr := _cell_rect(Vector2i(lx, low_row))
 	var rr := _cell_rect(Vector2i(rx, low_row))
 	# 옆이 벽이거나 블록이면 그쪽으로는 굴러 나갈 자리가 없다
-	if lx > 0 and not grid.has(Vector2i(lx - 1, low_row)):
+	if not contact_dust and lx > 0 and not grid.has(Vector2i(lx - 1, low_row)):
 		lands.append([Vector2(lr.position.x, lr.end.y), 0.0, Vector2(-1.0, sc), dust_col])
-	if rx < COLS - 1 and not grid.has(Vector2i(rx + 1, low_row)):
+	if not contact_dust and rx < COLS - 1 and not grid.has(Vector2i(rx + 1, low_row)):
 		lands.append([Vector2(rr.end.x, rr.end.y), 0.0, Vector2(1.0, sc), dust_col])
 	# 가까이서 박히면 고양이도 함께 튄다 — 멀면 화면 흔들림만 남는다.
 	if player and player.alive:
@@ -1129,7 +1158,10 @@ func _land_fx(low: Dictionary, col: Color, power: float) -> void:
 
 func _draw_lands() -> void:
 	for e in lands:
-		var k: float = clampf(float(e[1]) / LAND_FX_TIME, 0.0, 1.0)
+		var lifetime: float = e[4] if e.size() > 4 else LAND_FX_TIME
+		if e[1] >= lifetime:
+			continue
+		var k: float = clampf(float(e[1]) / lifetime, 0.0, 1.0)
 		var ds: Vector2 = e[2]
 		var u := CELL * LAND_FX_H * ds.y / 128.0  # 시트 1px → 판 px
 		draw_set_transform(e[0], 0.0, Vector2(ds.x, 1.0))
@@ -1889,7 +1921,8 @@ func _land_loose(e: Dictionary, dropped: int) -> void:
 	if dropped > 0:
 		power = minf(power * 1.5, 1.0)
 	var sq := land_squash
-	_impact(_loose_cells(e), Board.COLORS[e.t], power)
+	# Only the dust moves to visual contact. Preserve hitstop, shock, sound and timing.
+	_impact(_loose_cells(e), Board.COLORS[e.t], power, _uses_jelly_fall() and not e.get("k", false))
 	if Fx.tex("fx_land") != null:
 		land_squash = sq  # 모바일: 눌림은 위에 매달린 다음 블록이 아니라 닿은 블록이 받는다 (_draw_loose)
 
@@ -2337,12 +2370,16 @@ func _view_bottom_y() -> float:
 	var vp := get_viewport_rect().size
 	# 카메라는 스무딩으로 position을 뒤따라가므로 실제로 보이는 중심을 쓴다.
 	# (전역 좌표로 나오므로 보드 로컬로 옮긴다.)
-	return to_local(cam.get_screen_center_position()).y 			+ (_view_bottom_sy() - vp.y * 0.5) / maxf(cam.zoom.y, 0.05)
+	return follow_y + to_local(cam.get_screen_center_position()).y 			+ (_view_bottom_sy() - vp.y * 0.5) / maxf(cam.zoom.y, 0.05)
 
 
 ## 화면에 우물이 실제로 보이는 위 끝(보드 y) — 세로는 계기판 카드 아래(portrait_top).
 ## 카메라 스무딩을 따라 실제로 보이는 중심을 쓴다(화면에 붙어 있는 표시용).
 func _view_top_y() -> float:
+	return follow_y + _tracking_top_y()
+
+
+func _tracking_top_y() -> float:
 	if cam == null:
 		return 0.0
 	var vp := get_viewport_rect().size
@@ -2535,7 +2572,7 @@ func _bomb_step(delta: float) -> void:
 		if float(e[2]) > 0.0:
 			e[2] = maxf(float(e[2]) - delta, 0.0)
 			if float(e[2]) <= 0.0:
-				e[1] = _view_top_y() - CELL  # 예고가 끝나면 보이는 우물 바로 위에서 떨어지기 시작
+				e[1] = _tracking_top_y() - peek_y - CELL  # 예고가 끝나면 보이는 우물 바로 위에서 떨어지기 시작
 				_bomb_rec()
 			i += 1
 			continue
@@ -2789,7 +2826,7 @@ func bomb_look(delta: float) -> void:
 		if float(e[2]) > 0.0:
 			e[2] = maxf(float(e[2]) - delta, 0.0)
 			if float(e[2]) <= 0.0:
-				e[1] = _view_top_y() - CELL
+				e[1] = _tracking_top_y() - peek_y - CELL
 		else:
 			_bomb_fall(e, delta, true)
 	for c: Vector2i in bomb_fuse:
@@ -3253,13 +3290,17 @@ func _rec_diff() -> void:
 
 ## 지난 줄 뒤로 새로 생긴 연출 항목(충격 링·줄 섬광·잔상 …)과 배너를 받아 적는다.
 ## 받아 적은 항목은 끝에 표시를 하나 붙여 둔다 (그리는 쪽은 앞 칸만 읽는다).
+func _rec_array_fx(key: String, effect: Array) -> void:
+	_rec_fx(["ar", key, effect.duplicate(true)])
+
+
 func _rec_scan_fx() -> void:
 	for key: String in REC_FX_ARRAYS:
 		var n: int = REC_FX_ARRAYS[key]
 		for e: Array in get(key):
-			var shaped := key in ["booms", "break_fx"] and e.size() == 3 and typeof(e[2]) == TYPE_INT
+			var shaped := key in ["booms", "break_fx", "row_flash"] and e.size() == 3 and typeof(e[2]) == TYPE_INT
 			if e.size() == n or shaped:
-				_rec_fx(["ar", key, e.duplicate(true)])
+				_rec_array_fx(key, e)
 				e.append(true)
 	if banner_age < _rec_banner:
 		_rec_fx(["bn", banner_key, banner_y, banner_age])
@@ -3304,7 +3345,8 @@ func _clear_lines() -> int:
 	# 지워질 줄마다 흰 섬광을 깔고, 배너가 뜰 높이를 그 한가운데로 잡는다.
 	banner_y = 0.0
 	for y in full_rows:
-		row_flash.append([y, 0.0])
+		# Snapshot this lock's combo before the caller increments it.
+		row_flash.append([y, 0.0, mini(3, combo + 1)] if jelly_hazards != null else [y, 0.0])
 		banner_y += float(y) * CELL
 	banner_y = banner_y / full_rows.size() + CELL * 0.5
 	# 고정 우물은 줄 단위로 통째 내린다. 무한은 줄만 비우고, 뒤에서 _settle_grid()가
@@ -3318,7 +3360,7 @@ func _clear_lines() -> int:
 	for c in grid:
 		if c.y in full_rows:
 			break_fx.append([c, 0.0, 2])
-			_spawn_shards(_cell_rect(c).get_center(), _cell_color(grid[c]), 3)
+			_spawn_shards(_cell_rect(c).get_center(), _cell_color(grid[c]), 3, 1.0, HitArt.ROW)
 			_bank_ore(c, ORE_VALUE)  # 줄로 지운 금도 제값 — 지우면 손해가 되면 안 된다
 			continue
 		var dest: Vector2i = c
@@ -4030,6 +4072,8 @@ func _draw() -> void:
 	for fx in break_fx:
 		var t: float = 1.0 - fx[1] / BREAK_FX_TIME
 		var source := int(fx[2]) if fx.size() >= 3 and typeof(fx[2]) == TYPE_INT else 0
+		if jelly_hazards != null and source in [HitArt.BLOCK, HitArt.ROW, HitArt.WEAPON]:
+			continue  # Styled sparks and row flash already cover this cell.
 		if source == 1 or (source == 2 and row_style == DEFAULT_ROW):
 			_paint_break(_cell_rect(fx[0]), t)
 		else:
@@ -4519,6 +4563,9 @@ func _spin_pivot(t: String, pos: Vector2i) -> Vector2:
 	return (Vector2(pos) + Vector2.ONE * half) * CELL
 
 
+func _piece_entry_transform(age: float, cells: Array) -> Transform2D:
+	return entry_transform(entry_style, age, cells)
+
 static func entry_transform(style: int, age: float, cells: Array) -> Transform2D:
 	var f := clampf(age/ENTRY_TIME,0,1)
 	if style == 1:
@@ -4587,7 +4634,7 @@ func _draw_piece() -> void:
 		m *= Transform2D(0.0, sc, 0.0, Vector2.ZERO).translated_local(-cen).translated(cen)
 	var entering: bool = entry_style > 0 and entry_age < ENTRY_TIME and piece_state == PieceState.TRACKING and not piece_spike
 	if entering:
-		m *= entry_transform(entry_style,entry_age,cells)
+		m *= _piece_entry_transform(entry_age, cells)
 	if piece_state == PieceState.FALLING:
 		m.origin.y += _press_offset(-1)
 	draw_set_transform_matrix(m)
@@ -4671,8 +4718,61 @@ func landing_on_loose(feet: Rect2) -> bool:
 
 
 # Only the exposed upper edges leave a trace after a grid step.
-func _draw_descent(e: Dictionary, color: Color) -> void:
-	var t := 1.0 - clampf(float(e.get("trail_age", e.get("ft",0.0)))/0.15,0.0,1.0)
+func _uses_jelly_fall() -> bool:
+	return false
+
+
+# Rendering only. Use the last replicated step age on a peer, whose ft stays zero.
+func _jelly_fall_transform(e: Dictionary, cells: Array, interval: float) -> Transform2D:
+	var moved: bool = e.has("trail_age") or e.p.y > e.get("f0", e.p.y)
+	var elapsed := float(e.get("trail_age", e.ft))
+	var age := float(e.get("entry_age", ENTRY_TIME))
+	var travel := minf(0.115, interval * 0.66)
+	var settle := minf(0.06, interval * 0.3)
+	if cells.is_empty() or (moved and elapsed >= travel + settle) or (not moved and age >= ENTRY_TIME):
+		return Transform2D.IDENTITY
+
+	# Blend back onto the logical cell near any cat. Riders must stay flush.
+	var weight := 1.0
+	var center := Vector2.ZERO
+	var bottom := -INF
+	var actors := _board_cats()
+	for c: Vector2i in cells:
+		if _ridden(c):
+			return Transform2D.IDENTITY
+		var cell := _cell_rect(c)
+		center += cell.get_center()
+		bottom = maxf(bottom, cell.end.y)
+		for cat: Player in actors:
+			if not is_instance_valid(cat) or not cat.alive:
+				continue
+			var body := cat.rect()
+			if cell.end.x >= body.position.x and cell.position.x <= body.end.x:
+				var gap := maxf(body.position.y - cell.end.y, cell.position.y - body.end.y)
+				weight = minf(weight, smoothstep(0.0, CELL * 1.2, gap))
+	center /= cells.size()
+
+	var shift: float
+	var stretch: float
+	if moved:
+		var t := clampf(elapsed / travel, 0.0, 1.0)
+		shift = smoothstep(0.0, 1.0, t) - 1.0
+		var rebound := clampf((elapsed - travel) / settle, 0.0, 1.0)
+		stretch = 0.052 * sin(t * PI) - 0.022 * sin(PI * rebound)
+	else:
+		var top := (get_global_transform_with_canvas().affine_inverse() * Vector2(0, portrait_top)).y
+		var depth := maxf(0.0, (bottom - top) / CELL)
+		var span := minf(interval - 0.015, minf(0.215, 0.09 + depth * 0.034))
+		var t := clampf(age / span, 0.0, 1.0)
+		shift = -depth * (1.0 - t) * (1.0 - t)
+		stretch = 0.038 * sin(PI * t)
+	var size := Vector2(1.0 - stretch * weight * 0.44, 1.0 + stretch * weight)
+	var origin := center * (Vector2.ONE - size) + Vector2.DOWN * CELL * shift * weight
+	return Transform2D(0.0, size, 0.0, origin)
+
+
+func _draw_descent(e: Dictionary, color: Color, lifetime: float) -> void:
+	var t := 1.0 - clampf(float(e.get("trail_age", e.get("ft",0.0)))/lifetime,0.0,1.0)
 	if t <= 0.0 or (not e.has("trail_age") and e.p.y <= int(e.get("f0",e.p.y))):
 		return
 	var cells := _loose_cells(e)
@@ -4712,7 +4812,101 @@ func _draw_descent(e: Dictionary, color: Color) -> void:
 
 
 ## Detached endless pieces: full-color while falling, lock-pulse while landed.
+# Smoothly change recovery at intermediate speeds. Times are seconds per cell.
+static func _contact_duration(interval: float) -> float:
+	return 0.14 + 0.03 * (smoothstep(0.12, 0.18, interval) + smoothstep(0.22, 0.26, interval))
+
+
+# Only the underside supported by a fixed surface counts. An airborne neighbour
+# can halt a step without landing. Wait for LANDED for other support types.
+func _contact_edges(cells: Array, fall: Transform2D, landed: bool) -> Array:
+	var edges := []
+	for c: Vector2i in cells:
+		var below := c + Vector2i.DOWN
+		if below in cells:
+			continue
+		if below.y < rows and not grid.has(below):
+			if not landed or not (_solid_for_loose(below) or _cells_hit_loose([below], -1)):
+				continue
+		var edge := _cell_rect(c).end
+		if landed or edge.y - (fall * edge).y <= CELL * 0.05:
+			edges.append(c)
+	return edges
+
+
+func _contact_puffs(edges: Array, color: Color, duration: float) -> void:
+	var tint := Color(1.0, 0.96, 0.86).lerp(color, 0.12)
+	for side in [-1, 1]:
+		var c: Vector2i = edges[0]
+		for candidate: Vector2i in edges:
+			if candidate.x * side > c.x * side:
+				c = candidate
+		var neighbour := c + Vector2i(side, 0)
+		if neighbour.x < 0 or neighbour.x >= COLS or grid.has(neighbour) or _cells_hit_loose([neighbour], -1):
+			continue
+		var at := _cell_rect(c).end
+		if side < 0:
+			at.x -= CELL
+		var strength := 0.76
+		for cat: Player in _board_cats():
+			if is_instance_valid(cat) and cat.alive and cat.rect().grow(CELL * 0.42).has_point(at + Vector2.RIGHT * side * CELL * 0.33):
+				strength *= 0.34
+				break
+		lands.append([at, 0.0, Vector2(side, strength), tint, duration * 1.2])
+
+
+func _contact_pose(cells: Array, contact: Dictionary) -> Transform2D:
+	var age: float = contact.age
+	var duration: float = contact.duration
+	if age >= duration:
+		return Transform2D.IDENTITY
+	var bounds := _cell_rect(cells[0])
+	var left := 1.0
+	var right := 1.0
+	for c: Vector2i in cells:
+		if _ridden(c):
+			return Transform2D.IDENTITY
+		bounds = bounds.merge(_cell_rect(c))
+		if c.x == 0 or grid.has(c + Vector2i.LEFT):
+			left = 0.0
+		if c.x == COLS - 1 or grid.has(c + Vector2i.RIGHT):
+			right = 0.0
+	var depth := 0.10
+	for cat: Player in _board_cats():
+		if not is_instance_valid(cat) or not cat.alive:
+			continue
+		var body := cat.rect()
+		if not body.intersects(bounds.grow(CELL * 0.28)):
+			continue
+		for c: Vector2i in cells:
+			var surface := _cell_rect(c)
+			if body.end.x > surface.position.x and body.position.x < surface.end.x and absf(body.end.y - surface.position.y) < 2.0:
+				return Transform2D.IDENTITY
+		if body.get_center().x < bounds.get_center().x:
+			left = minf(left, 0.1)
+		else:
+			right = minf(right, 0.1)
+		if body.get_center().x > bounds.position.x and body.get_center().x < bounds.end.x:
+			depth = 0.075
+	var peak := duration * 0.25
+	var rebound := duration * 0.625
+	var q := smoothstep(0.0, peak, age)
+	if age > rebound:
+		q = lerpf(-0.2, 0.0, smoothstep(rebound, duration, age))
+	elif age > peak:
+		q = lerpf(1.0, -0.2, smoothstep(peak, rebound, age))
+	var pivot := Vector2(bounds.get_center().x, bounds.end.y)
+	var size := Vector2(1.0 + 0.025 * q * (left + right), 1.0 - depth * q)
+	var shift := Vector2.RIGHT * bounds.size.x * 0.0125 * q * (right - left)
+	return Transform2D(0.0, size, 0.0, pivot * (Vector2.ONE - size) + shift)
+
+
 func _draw_loose() -> void:
+	var previous := _jelly_contacts
+	_jelly_contacts = {}
+	var jelly := _uses_jelly_fall() and not loose.is_empty()
+	var interval := _fall_interval() if jelly else 0.0
+	var trail_time := minf(0.135, interval * 0.68) if jelly else 0.15
 	if descent_style == DEFAULT_DESCENT and (not loose.is_empty() or not _rider_cells.is_empty()):
 		_update_rider_cells()
 	for index in loose.size():
@@ -4729,16 +4923,39 @@ func _draw_loose() -> void:
 		var cells := _cells(e.t, e.r, e.p)
 		var oi := int(e.get("o", -1))
 		var gone := int(e.get("x", 0))
-		var bounced: bool = e.s == PieceState.LANDED and float(e.lt) < LAND_BOUNCE_TIME and Fx.tex("fx_land") != null
-		if descent_style > 0 and e.s == PieceState.FALLING and not e.get("k", false):
-			_draw_descent(e,color)
+		var soft: bool = jelly and not e.get("k", false)
+		var bounced: bool = not soft and e.s == PieceState.LANDED and float(e.lt) < LAND_BOUNCE_TIME and Fx.tex("fx_land") != null
+		var ordinary: bool = e.s == PieceState.FALLING and not e.get("k", false)
+		var offset := _press_offset(index) if e.s == PieceState.FALLING else 0.0
+		var animate := jelly and ordinary and offset <= 0.0
+		var fall := _jelly_fall_transform(e, cells, interval) if animate else Transform2D.IDENTITY
+		var contact: Dictionary = {}
+		if soft:
+			var key := [e.t, e.r, e.p]
+			var landed: bool = e.s == PieceState.LANDED
+			var live_cells := _loose_cells(e) if gone != 0 else cells
+			contact = previous.get(key, {})
+			if not landed and not contact.is_empty() and _contact_edges(live_cells, Transform2D.IDENTITY, false).is_empty():
+				contact = {}
+			if contact.is_empty() and offset <= 0.0 and (not landed or e.lt < 0.05):
+				var edges := _contact_edges(live_cells, fall, landed)
+				if not edges.is_empty():
+					contact = {"age": minf(get_process_delta_time(), 1.0 / 60.0), "duration": _contact_duration(interval)}
+					_contact_puffs(edges, color, contact.duration)
+			if not contact.is_empty() and not live_cells.is_empty():
+				_jelly_contacts[key] = contact
+				if offset <= 0.0:
+					fall = _contact_pose(live_cells, contact)
+		if animate or not contact.is_empty():
+			draw_set_transform_matrix(fall)
+		if descent_style > 0 and ordinary:
+			_draw_descent(e, color, trail_time)
 		var age := float(e.get("entry_age", ENTRY_TIME))
 		var entering: bool = entry_style > 0 and age < ENTRY_TIME and e.s == PieceState.FALLING
-		var offset := _press_offset(index) if e.s == PieceState.FALLING else 0.0
 		if offset > 0:
 			draw_set_transform(Vector2(0,offset))
-		elif entering:
-			draw_set_transform_matrix(entry_transform(entry_style,age,cells))
+		elif entering and not animate:
+			draw_set_transform_matrix(_piece_entry_transform(age, cells))
 		if bounced:
 			# 닿은 블록이 바닥 쪽으로 납작 눌렸다가 펴진다 (아랫변 고정 — 바닥을 파고들지 않게)
 			var q := 1.0 - float(e.lt) / LAND_BOUNCE_TIME
@@ -4768,7 +4985,7 @@ func _draw_loose() -> void:
 						Color(1.0, 0.96, 0.8, 0.3 + 0.45 * pulse), false, 3.0)
 		if rim:
 			jelly_hazards.landing_rim(self, _loose_cells(e) if gone != 0 else cells, progress, CELL)
-		if bounced or entering or offset > 0:
+		if animate or not contact.is_empty() or bounced or entering or offset > 0:
 			draw_set_transform(Vector2.ZERO)
 
 
@@ -5134,8 +5351,15 @@ func _draw_shards() -> void:
 
 
 ## 착지 충격 링 — 바닥에 납작하게 퍼진다(빛은 위에서 온다는 규칙과 같은 방향).
+func _draw_hit_art(_at: Vector2, _progress: float, _art: int) -> void:
+	pass
+
+
 func _draw_rings() -> void:
 	for e in sparks:  # 타격 별 (fx_spark 5칸)
+		if e.size() > 4:
+			_draw_hit_art(e[0], float(e[1]) / BREAK_FX_TIME, e[4])
+			continue
 		var k: float = clampf(float(e[1]) / SPARK_TIME, 0.0, 1.0)
 		var ss: float = e[2]
 		var sp: Vector2 = e[0]
@@ -5206,9 +5430,9 @@ func _draw_floor_pop(w: float, top: float) -> void:
 
 
 ## 블록 한 칸이 부서졌다: 파편 + 먼지 + 짧은 흔들림.
-func _break_fx_at(c: Vector2i, col: Color) -> void:
+func _break_fx_at(c: Vector2i, col: Color, art := HitArt.BLOCK) -> void:
 	var at := _cell_rect(c).get_center()
-	_spawn_shards(at, col, 6)
+	_spawn_shards(at, col, 6, 1.0, art)
 	_spawn_dust(at, 4, 0.7)
 	shake(6.0)
 	_freeze(2.0 / 60.0)  # 타격 = 2프레임 멈춤 + 작은 흔들림 (2026-12-19)
@@ -5441,6 +5665,7 @@ func weapon_fire(side := 0) -> bool:
 	var o := player.position
 	var f := float(player.facing) if player.facing != 0 else 1.0
 	var lv := maxi(weapon_lv, 1)
+	var first_fx := wfx.size()
 	match weapon_id:
 		"claw":
 			_weapon_burst(o, Weapons.stat("claw", "shots", lv), Weapons.stat("claw", "range", lv) * CELL)
@@ -5482,8 +5707,10 @@ func weapon_fire(side := 0) -> bool:
 			_weapon_plant(o, lv)
 			Sfx.play("fuse", 0.9)
 			shake(2.0)
-	if weapon_id in ["spring", "paw", "drill", "nade", "gust"] and not wfx.is_empty():
-		_gear_fx_levels.append([wfx.back(), lv])
+	# Keep ownership out of the four-field replay payload, including every pellet.
+	if weapon_id != "bomb":
+		for i in range(first_fx, wfx.size()):
+			_gear_fx_levels.append([wfx[i], lv, player])
 	player.gear_pose.start(weapon_id, lv, side, f, wfx.back() if not wfx.is_empty() else [])
 	weapon_uses += 1
 	if voice_mine():
@@ -5620,6 +5847,7 @@ func _weapon_shots_step(delta: float) -> void:
 		var keep := player
 		player = cat
 		_weapon_shot(cat.position, float(s[1]))
+		_gear_fx_levels.append([wfx.back(), cat._held_lv(), cat])
 		player = keep
 		shake(2.0)
 
@@ -5930,8 +6158,8 @@ func _weapon_land(target: Variant) -> void:
 		if str(grid[c]) == BOMB:
 			bomb_ignite(c)  # 장비에 맞은 폭탄은 부서지지 않고 그 자리에서 곧바로 터진다 (2026-12-28 원더)
 			return
-		_break_fx_at(c, _cell_color(grid[c]))
-		break_fx.append([c, 0.0])
+		_break_fx_at(c, _cell_color(grid[c]), HitArt.WEAPON)
+		break_fx.append([c, 0.0, HitArt.WEAPON] if jelly_hazards != null else [c, 0.0])
 		if ore.has(c):
 			_bank_ore(c, ORE_VALUE)  # 금은 제값
 		grid.erase(c)
@@ -5972,8 +6200,8 @@ func _weapon_land(target: Variant) -> void:
 					return
 				var c: Vector2i = _cells(e.t, e.r, e.p)[k]
 				var col: Color = Board.COLORS.get(e.t, Color.WHITE)
-				_spawn_shards(_cell_rect(c).get_center(), col, 3, 1.3)
-				break_fx.append([c, 0.0])
+				_spawn_shards(_cell_rect(c).get_center(), col, 3, 1.3, HitArt.WEAPON)
+				break_fx.append([c, 0.0, HitArt.WEAPON] if jelly_hazards != null else [c, 0.0])
 				if int(e.get("o", -1)) == k:
 					_bank_ore(c, ORE_VALUE)
 					e.o = -1
@@ -5988,11 +6216,13 @@ func _weapon_land(target: Variant) -> void:
 
 
 ## 스프링 발판 그림: 발판이 확 펴졌다가(0.12초) 눌린 채 남고, 끝에 옅어진다. 위로 짧은 속도선 셋.
-func _draw_spring_fx(feet: Vector2, age: float, gear_level: int = 1) -> void:
+func _draw_spring_fx(feet: Vector2, age: float, gear_level: int = 1, deploy := false) -> void:
 	var life := Weapons.SPRING_PAD_TIME
 	var k := clampf(age / life, 0.0, 1.0)
 	var fade := 1.0 if k < 0.7 else 1.0 - (k - 0.7) / 0.3
 	var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - age / 0.12)
+	if deploy:
+		pop = (1.0 + 0.24 * maxf(0.0, 1.0 - age / 0.12)) * lerpf(0.45, 1.0, smoothstep(0.0, 0.05, age))
 	var tex := Weapons.icon_tex("spring", gear_level)
 	var s := CELL * 1.25 * pop
 	if tex != null:
@@ -6032,59 +6262,133 @@ func _gear_effect_level(effect: Array, code: int) -> int:
 
 
 func _draw_weapon_fx() -> void:
-	for e: Array in wfx:
+	_paint_weapon_fx(self)
+
+
+func _shot_socket(_effect: Array, fallback: Vector2) -> Vector2:
+	return fallback
+
+
+# Round only the exposed tail. The projectile covers the other end.
+func _draw_shot_trail(ci: CanvasItem, tail: Vector2, head: Vector2, width: float, tint: Color, fade_length: float) -> void:
+	var span := tail.distance_to(head)
+	if span < 0.6 or tint.a <= 0.0:
+		return
+	var radius := minf(width, span) * 0.5
+	var axis := (head - tail) / span
+	var side := axis.orthogonal() * radius
+	var points := PackedVector2Array()
+	var colors := PackedColorArray()
+	const CAP_SEGMENTS := 14
+	for i in CAP_SEGMENTS + 1:
+		var angle := PI * i / CAP_SEGMENTS
+		var along := radius * (1.0 - sin(angle))
+		points.append(tail + axis * along - side * cos(angle))
+		colors.append(Color(tint, tint.a * smoothstep(0.0, fade_length, along)))
+	var has_body := fade_length > radius and span > fade_length
+	if has_body:
+		points.append(tail + axis * fade_length + side)
+		colors.append(tint)
+	points.append(head + side)
+	points.append(head - side)
+	colors.append(tint)
+	colors.append(tint)
+	if has_body:
+		points.append(tail + axis * fade_length - side)
+		colors.append(tint)
+	ci.draw_polygon(points, colors)
+
+
+enum { FX_ALL, FX_GROUND, FX_FRONT }
+
+# Unsplit boards draw once. Portrait boards draw ground props before actors.
+func _paint_weapon_fx(ci: CanvasItem, pass_id := FX_ALL, effects: Array = wfx) -> void:
+	# Only the portrait front layer uses the shorter beam and yarn trails.
+	const TRAIL_ALPHA := 0.67
+	const TRAIL_TRIM := 0.32
+	# Even spreads have no center pellet. Flash each muzzle once per draw.
+	var lit_ports: Array[Vector2] = []
+	for e: Array in effects:
 		var code := int(e[0])
+		var ground := code == 6 or code == 8
+		if (pass_id == FX_GROUND and not ground) or (pass_id == FX_FRONT and ground):
+			continue
+		var port: Vector2 = _shot_socket(e, e[1]) if pass_id == FX_FRONT else e[1]
 		var a: Vector2 = e[1]
 		var b: Vector2 = e[2]
 		var age := float(e[3])
 		if code == 2:
-			_draw_paw_fx(a, b, age, _gear_effect_level(e, code))
+			_draw_paw_fx(a, b, age, _gear_effect_level(e, code), ci, port)
 			continue
 		if code == 3:
-			_draw_hook_fx(a, b, age)
+			_draw_hook_fx(a, b, age, ci, port)
 			continue
 		if code == 4:
-			_draw_drill_fx(a, b, age, _gear_effect_level(e, code))
+			_draw_drill_fx(a, b, age, _gear_effect_level(e, code), ci, port)
 			continue
 		if code == 5:
-			_draw_nade_fx(a, b, age, nade_time(e), _gear_effect_level(e, code))
+			_draw_nade_fx(a, b, age, nade_time(e), _gear_effect_level(e, code), ci, port)
 			continue
 		if code == 6:
-			_draw_spring_fx(a, age, _gear_effect_level(e, code))
+			_draw_spring_fx(a, age, _gear_effect_level(e, code), pass_id == FX_GROUND)
 			continue
 		if code == 7:
-			_draw_gust_fx(a, b, age, _gear_effect_level(e, code))
+			_draw_gust_fx(a, b, age, _gear_effect_level(e, code), ci, port)
 			continue
 		if code == 8:
-			_draw_plant_fx(a, b, age)
+			_draw_plant_fx(a, b, age, pass_id == FX_ALL)
 			continue
 		if age < 0.0:
 			continue  # 연사: 아직 안 나간 발
 		var travel := maxf(a.distance_to(b) / Weapons.SHOT_SPEED, 0.001)
-		var k2 := clampf(age / travel, 0.0, 1.0)
-		var head := a.lerp(b, k2)
+		var delay := minf(0.042, travel * 0.32) if pass_id == FX_FRONT else 0.0
+		if age < delay:
+			if code == 0 or not lit_ports.has(port):
+				lit_ports.append(port)
+				var glow := sin(PI*0.8*age/delay)
+				var col := Color("81f7ff") if code == 0 else Color("ff95bf")
+				ci.draw_circle(port,15*glow,Color(col,0.54))
+				ci.draw_circle(port,8*glow,Color.WHITE)
+			continue
+		var k2 := clampf((age-delay)/(travel-delay),0,1)
+		var head := port.lerp(b, k2) if pass_id == FX_FRONT else a.lerp(b, k2)
+		var bloom := lerpf(0.26, 1.0, smoothstep(delay, delay + 0.05, age)) if pass_id == FX_FRONT else 1.0
 		var fade := 1.0 if age <= travel else 1.0 - (age - travel) / WFX_HOLD
 		var dir := (b - a).normalized() if a != b else Vector2.RIGHT
 		if code == 0:
-			var tail := a.lerp(head, 0.0 if k2 < 1.0 else clampf((age - travel) / WFX_HOLD, 0.0, 1.0))
-			draw_line(tail, head, Color(0.55, 0.95, 1.0, 0.55 * fade), CELL * 0.42)
-			draw_line(tail, head, Color(1.0, 1.0, 1.0, 0.8 * fade), CELL * 0.14)
-			var tex0 := UiKit.tex("wpn_shot_claw.png")
-			var s0 := CELL * 0.93
-			if tex0 != null:
-				draw_set_transform(head, dir.angle(), Vector2.ONE)
-				draw_texture_rect(tex0, Rect2(-Vector2(s0, s0) * 0.5, Vector2(s0, s0)), false, Color(1, 1, 1, fade))
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		else:
-			draw_line(a, head, Color(1.0, 0.75, 0.85, 0.6 * fade), 3.0)
-			var tex1 := UiKit.tex("wpn_shot_yarn.png")
-			var s1 := CELL * 0.72
-			if tex1 != null:
-				draw_set_transform(head, age * 14.0, Vector2.ONE)
-				draw_texture_rect(tex1, Rect2(-Vector2(s1, s1) * 0.5, Vector2(s1, s1)), false, Color(1, 1, 1, fade))
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			var tail := port.lerp(head, 0.0 if k2 < 1.0 else clampf((age - travel) / WFX_HOLD, 0.0, 1.0))
+			if pass_id == FX_FRONT:
+				tail = tail.lerp(head, TRAIL_TRIM * smoothstep(0.02, 0.10, age))
+				var core_tail := tail.lerp(head, minf(0.3, CELL * 0.11 / maxf(tail.distance_to(head), 0.001)))
+				_draw_shot_trail(ci, tail, head, CELL * 0.42, Color(0.55, 0.95, 1.0, 0.55 * fade * TRAIL_ALPHA), CELL * 0.54)
+				_draw_shot_trail(ci, core_tail, head, CELL * 0.14, Color(1, 1, 1, 0.8 * fade * TRAIL_ALPHA), CELL * 0.54)
 			else:
-				draw_circle(head, s1 * 0.4, Color(1.0, 0.6, 0.75, fade))
+				ci.draw_line(tail, head, Color(0.55, 0.95, 1.0, 0.55 * fade), CELL * 0.42)
+				ci.draw_line(tail, head, Color(1.0, 1.0, 1.0, 0.8 * fade), CELL * 0.14)
+			var tex0 := UiKit.tex("wpn_shot_claw.png")
+			var s0 := CELL * 0.93 * bloom
+			if tex0 != null:
+				ci.draw_set_transform(head, dir.angle(), Vector2.ONE)
+				ci.draw_texture_rect(tex0, Rect2(-Vector2(s0, s0) * 0.5, Vector2(s0, s0)), false, Color(1, 1, 1, fade))
+				ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			var pink := Color(1.0, 0.75, 0.85, 0.6 * fade)
+			if pass_id == FX_FRONT:
+				# Release each strand independently so the fan does not stay pinned in midair.
+				var release := 0.67 * smoothstep(0.06, travel + 0.11, age)
+				var strand_tail := port.lerp(head, lerpf(release, 1.0, TRAIL_TRIM))
+				pink.a *= TRAIL_ALPHA
+				_draw_shot_trail(ci, strand_tail, head, 3.2, pink, strand_tail.distance_to(head) * 0.9)
+			else:
+				ci.draw_line(port, head, pink, 3.0)
+			var tex1 := UiKit.tex("wpn_shot_yarn.png")
+			var s1 := CELL * 0.72 * bloom
+			if tex1 != null:
+				ci.draw_set_transform(head, age * 14.0, Vector2.ONE)
+				ci.draw_texture_rect(tex1, Rect2(-Vector2(s1, s1) * 0.5, Vector2(s1, s1)), false, Color(1, 1, 1, fade))
+				ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			else:
+				ci.draw_circle(head, s1 * 0.4, Color(1.0, 0.6, 0.75, fade))
 
 
 ## 째깍 폭탄 그림(wfx 8번)을 실제로 터진 때 걷는다 — 판을 굴리는 쪽은 _plant_boom 이 걷지만, 동료 화면·리플레이는 심지보다
@@ -6108,13 +6412,26 @@ func _plant_fx_sync() -> void:
 
 ## 째깍 폭탄: 범위 칸이 붉게 깜빡이고(마지막 1초는 빠르고 진하게), 폭탄이 째깍마다 부풀며 남은 초를 머리에 띄운다.
 ## spec = (단계, 심지 초). 판을 굴리는 쪽은 실제 심지(plants)를, 리플레이·동료 화면은 그림 경과를 쓴다.
-func _draw_plant_fx(at: Vector2, spec: Vector2, age: float) -> void:
+func _live_fuse(at: Vector2) -> float:
+	var cell := Vector2i((at / CELL).floor())
+	var left := -1.0
+	for plant: Array in plants:
+		if plant[0] == cell:
+			left = float(plant[1]) if left < 0.0 else minf(left, float(plant[1]))
+	return left
+
+
+func _plant_left(at: Vector2, spec: Vector2, age: float) -> float:
+	if age >= spec.y:
+		return 0.0
+	var live := _live_fuse(at)
+	return live if live >= 0.0 else spec.y - age
+
+
+func _draw_plant_fx(at: Vector2, spec: Vector2, age: float, timer: bool) -> void:
 	var lv := int(spec.x)
-	var left := spec.y - age
 	var c := Vector2i(int(floor(at.x / CELL)), int(floor(at.y / CELL)))
-	for e: Array in plants:
-		if e[0] == c:
-			left = minf(left, float(e[1]))
+	var left := _plant_left(at, spec, age)
 	if left <= 0.0:
 		return
 	var hot := left <= 1.0
@@ -6133,17 +6450,27 @@ func _draw_plant_fx(at: Vector2, spec: Vector2, age: float) -> void:
 	var tick := fposmod(left, 1.0)  # 째깍 — 초가 바뀔 때 한 번 부푼다
 	var pop := 1.0 + 0.22 * maxf(0.0, (tick - 0.8) / 0.2)
 	var tex := Weapons.icon_tex("bomb", lv)
-	var sz := CELL * 0.98 * pop
+	var pressure := 1.0 - smoothstep(0.0, 0.20, left)
+	var tremble := 1.0 - smoothstep(0.0, 0.50, left)
+	var tremor := sin(left * 83.0) * tremble * 2.6
+	var sz := CELL * 0.98 * pop * (1.0 + 0.08 * pressure)
 	if tex != null:
 		# Visible bottoms of the four 192px icons. Pulse around the planted foot.
 		var bottom := (171.0 + clampi(lv, 1, 4)) / 192.0
 		var foot := _cell_rect(c).end.y + 2.0  # Include the jelly tile’s recessed top edge.
 		var resting_y := foot - (bottom - 0.5) * sz
-		draw_set_transform(Vector2(at.x, resting_y), 0.0, Vector2.ONE)
+		draw_set_transform(Vector2(at.x + tremor, resting_y), 0.0, Vector2.ONE)
 		draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		draw_circle(at, sz * 0.38, Color(0.25, 0.22, 0.3))
+	if left < 0.08:
+		var flash := 1.0 - smoothstep(0.0, 0.08, left)
+		var core := at + Vector2(tremor, 4.0)
+		draw_circle(core, CELL * 0.43, Color(1.0, 0.74, 0.22, 0.3 * flash), true, -1, true)
+		draw_circle(core, CELL * 0.29 * flash, Color(1.0, 0.98, 0.75, 0.82 * flash), true, -1, true)
+	if not timer:
+		return
 	var font := UiKit.font_extra()
 	if jelly_hazards != null:
 		jelly_hazards.plant_timer(self, at, left, font)
@@ -6163,31 +6490,31 @@ static func nade_time(e: Array) -> float:
 
 
 ## 갈고리: 생선뼈 갈고리가 날아가 박히고, 줄이 냥이까지 이어진다(끌려가는 동안).
-func _draw_hook_fx(a: Vector2, b: Vector2, age: float) -> void:
+func _draw_hook_fx(a: Vector2, b: Vector2, age: float, ci: CanvasItem, port: Vector2) -> void:
 	var travel := maxf(a.distance_to(b) / Weapons.HOOK_SHOT, 0.001)
 	var life := travel + HOOK_FX_HOLD
-	var head := a.lerp(b, clampf(age / travel, 0.0, 1.0))
+	var head := a.lerp(b, clampf(age / travel, 0.0, 1.0)) + (port - a) * (1.0 - smoothstep(0.0, minf(travel, 0.10), age))
 	var alpha := 1.0 if age < life - 0.12 else clampf((life - age) / 0.12, 0.0, 1.0)
-	var from := a
+	var from := port
 	var owner := _hook_owner(b)
-	if owner != null:
+	if port == a and owner != null:
 		from = owner.position + Vector2(0.0, -Player.SIZE * 0.1)
-	if not _draw_rope(from, head, alpha):  # 2026-12-19: 두 줄 선 → 잉크 테 꼬임 줄 마디(fx_rope)
-		draw_line(from, head, Color(UiKit.INK, alpha), 7.0)
-		draw_line(from, head, Color(0.92, 0.3, 0.28, alpha), 3.5)
+	if not _draw_rope(from, head, alpha, ci):  # 2026-12-19: 두 줄 선 → 잉크 테 꼬임 줄 마디(fx_rope)
+		ci.draw_line(from, head, Color(UiKit.INK, alpha), 7.0)
+		ci.draw_line(from, head, Color(0.92, 0.3, 0.28, alpha), 3.5)
 	var dir := (b - a).normalized() if a != b else Vector2.UP
 	var tex := UiKit.tex("wpn_fx_hook.png")
 	var sz := CELL * 0.85
 	if tex != null:
-		draw_set_transform(head, dir.angle() + PI * 0.5, Vector2.ONE)
-		draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, alpha))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		ci.draw_set_transform(head, dir.angle() + PI * 0.5, Vector2.ONE)
+		ci.draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, alpha))
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
-		draw_circle(head, sz * 0.3, Color(1, 1, 1, alpha))
+		ci.draw_circle(head, sz * 0.3, Color(1, 1, 1, alpha))
 
 
 ## 갈고리 줄: 꼬임 줄 마디(fx_rope 64×32)를 줄 방향으로 이어 붙인다. 그림이 없으면 거짓.
-func _draw_rope(from: Vector2, to: Vector2, alpha: float) -> bool:
+func _draw_rope(from: Vector2, to: Vector2, alpha: float, ci: CanvasItem) -> bool:
 	var tex := Fx.tex("fx_rope")
 	if tex == null:
 		return false
@@ -6196,14 +6523,14 @@ func _draw_rope(from: Vector2, to: Vector2, alpha: float) -> bool:
 		return true
 	var th := 7.0  # 줄 굵기 = 예전 코드 선(잉크 7px)과 같게 — 2026-12-19 원더 "갈고리에 선은 예전 구현된 굵기가 적당했어 맞춰줘"
 	var seg := th * 2.0  # 마디 하나 = 64×32 비율
-	draw_set_transform(from, (to - from).angle(), Vector2.ONE)
+	ci.draw_set_transform(from, (to - from).angle(), Vector2.ONE)
 	var x := 0.0
 	while x < ln:
 		var w := minf(seg, ln - x)
-		draw_texture_rect_region(tex, Rect2(x, -th * 0.5, w, th),
+		ci.draw_texture_rect_region(tex, Rect2(x, -th * 0.5, w, th),
 				Rect2(0.0, 0.0, tex.get_width() * w / seg, tex.get_height()), Color(1, 1, 1, alpha))
 		x += seg
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	return true
 
 
@@ -6283,7 +6610,7 @@ func _board_cats() -> Array:
 
 
 ## 장풍 그림: 블록이 있던 자리에서 간 자리까지 바람 줄기 셋이 휙 지나가고, 간 자리에 소용돌이 고리가 퍼진다.
-func _draw_gust_fx(a: Vector2, b: Vector2, age: float, gear_level: int = 1) -> void:
+func _draw_gust_fx(a: Vector2, b: Vector2, age: float, gear_level: int, ci: CanvasItem, _port: Vector2) -> void:
 	var k := clampf(age / Weapons.GUST_FX_TIME, 0.0, 1.0)
 	var fade := 1.0 - k
 	var dir := (b - a).normalized() if a != b else Vector2.UP
@@ -6295,26 +6622,26 @@ func _draw_gust_fx(a: Vector2, b: Vector2, age: float, gear_level: int = 1) -> v
 	if wtex != null:
 		var sky := Color(0.86, 0.97, 1.0)
 		var wh := CELL * 1.6
-		draw_set_transform(start.lerp(b, 0.5), dir.angle(), Vector2.ONE)
-		Fx.draw(self, "fx_wind", k, Rect2(-span * 0.5, -wh * 0.5, span, wh), sky)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		ci.draw_set_transform(start.lerp(b, 0.5), dir.angle(), Vector2.ONE)
+		Fx.draw(ci, "fx_wind", k, Rect2(-span * 0.5, -wh * 0.5, span, wh), sky)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var sw := CELL * 2.2
-		Fx.draw(self, "fx_swirl", k, Rect2(b - Vector2(sw, sw) * 0.5, Vector2(sw, sw)), sky)
+		Fx.draw(ci, "fx_swirl", k, Rect2(b - Vector2(sw, sw) * 0.5, Vector2(sw, sw)), sky)
 	for i in (0 if wtex != null else 3):
 		var off := nrm * (float(i) - 1.0) * CELL * 0.6
 		var t0 := clampf(k * 1.6 - 0.15 * float(i), 0.0, 1.0)
 		var p0 := start + off + dir * span * t0 * 0.6
 		var p1 := start + off + dir * span * minf(t0 + 0.4, 1.0)
-		draw_line(p0, p1, Color(0.75, 0.95, 1.0, 0.75 * fade), CELL * 0.16)
-		draw_line(p0, p1, Color(1.0, 1.0, 1.0, 0.9 * fade), CELL * 0.06)
+		ci.draw_line(p0, p1, Color(0.75, 0.95, 1.0, 0.75 * fade), CELL * 0.16)
+		ci.draw_line(p0, p1, Color(1.0, 1.0, 1.0, 0.9 * fade), CELL * 0.06)
 	if wtex == null:
-		draw_arc(b, CELL * (0.6 + 1.2 * k), 0.0, TAU, 28, Color(0.75, 0.95, 1.0, 0.6 * fade), CELL * 0.1)
+		ci.draw_arc(b, CELL * (0.6 + 1.2 * k), 0.0, TAU, 28, Color(0.75, 0.95, 1.0, 0.6 * fade), CELL * 0.1)
 	var tex := Weapons.icon_tex("gust", gear_level)
 	if tex != null and k < 0.6:
 		var s := CELL * 1.1 * (1.0 + 0.4 * k)
-		draw_set_transform(b - dir * CELL * 0.9, dir.angle(), Vector2.ONE)
-		draw_texture_rect(tex, Rect2(-Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(1, 1, 1, 1.0 - k / 0.6))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		ci.draw_set_transform(b - dir * CELL * 0.9, dir.angle(), Vector2.ONE)
+		ci.draw_texture_rect(tex, Rect2(-Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(1, 1, 1, 1.0 - k / 0.6))
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## 갈고리 줄을 잇는 냥이. 혼자 판·대전 판은 갈고리를 쓰는 냥이가 내 냥이뿐이라 그대로(리플레이도).
@@ -6325,7 +6652,7 @@ func _hook_owner(_hp: Vector2) -> Player:
 
 
 ## 드릴: 드릴 그림이 칸을 파고들며 떨고, 뒤로 부스러기가 튄다.
-func _draw_drill_fx(a: Vector2, b: Vector2, age: float, gear_level: int = 1) -> void:
+func _draw_drill_fx(a: Vector2, b: Vector2, age: float, gear_level: int, ci: CanvasItem, _port: Vector2) -> void:
 	var travel := maxf(a.distance_to(b) / (CELL / Weapons.DRILL_GAP), 0.001)
 	var k := clampf(age / travel, 0.0, 1.0)
 	var fade := 1.0 if age <= travel else 1.0 - (age - travel) / WFX_HOLD
@@ -6333,13 +6660,13 @@ func _draw_drill_fx(a: Vector2, b: Vector2, age: float, gear_level: int = 1) -> 
 	var head := a.lerp(b, k) + Vector2(sin(age * 90.0), cos(age * 77.0)) * 2.5
 	var crumbs := Fx.tex("fx_debris") != null  # 2026-12-19: 갈색 선·점 → 잉크 테 부스러기 시트(fx_debris, 흙 색)
 	if not crumbs:
-		draw_line(a, head, Color(0.35, 0.25, 0.2, 0.35 * fade), CELL * 0.55)
+		ci.draw_line(a, head, Color(0.35, 0.25, 0.2, 0.35 * fade), CELL * 0.55)
 	var tex := Weapons.icon_tex("drill", gear_level)
 	var sz := CELL * 1.0
 	if tex != null:
-		draw_set_transform(head, dir.angle(), Vector2(1.0, 1.0 if dir.x >= 0.0 else -1.0))
-		draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, fade))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		ci.draw_set_transform(head, dir.angle(), Vector2(1.0, 1.0 if dir.x >= 0.0 else -1.0))
+		ci.draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, fade))
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if crumbs:
 		var soil := Color(0.86, 0.74, 0.58, fade)
 		var cs := CELL * 0.7
@@ -6349,27 +6676,31 @@ func _draw_drill_fx(a: Vector2, b: Vector2, age: float, gear_level: int = 1) -> 
 		return
 	for i in 4:
 		var sp := Vector2(-dir.y, dir.x) * (float(i) - 1.5) * 7.0 - dir * (8.0 + fmod(age * 300.0 + i * 13.0, 24.0))
-		draw_circle(head + sp, 3.5, Color(0.85, 0.75, 0.6, 0.8 * fade))
+		ci.draw_circle(head + sp, 3.5, Color(0.85, 0.75, 0.6, 0.8 * fade))
 
 
 ## 수류탄: 포물선을 따라 빙글 돌며 날아간다 (터지는 그림은 booms 가 맡는다).
-func _draw_nade_fx(a: Vector2, b: Vector2, age: float, t_hit: float, gear_level: int = 1) -> void:
+func _draw_nade_fx(a: Vector2, b: Vector2, age: float, t_hit: float, gear_level: int, ci: CanvasItem, port: Vector2) -> void:
 	if age > t_hit:
 		return
 	var f := signf(b.x - a.x) if b.x != a.x else 1.0
-	var at := nade_pos(a, f, age)
+	var delay := minf(0.064, t_hit * 0.25) if port != a else 0.0
+	if age < delay:
+		return
+	var u := (age-delay)/maxf(0.001,t_hit-delay)
+	var at := nade_pos(a,f,u*t_hit)+(port-a)*(1.0-smoothstep(0.0,0.23,u))
 	var tex := Weapons.icon_tex("nade", gear_level)
 	var sz := CELL * 0.8
 	if tex != null:
-		draw_set_transform(at, age * 12.0 * f, Vector2.ONE)
-		draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		ci.draw_set_transform(at, age * 12.0 * f, Vector2.ONE)
+		ci.draw_texture_rect(tex, Rect2(-Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
-		draw_circle(at, sz * 0.35, Color(0.4, 0.85, 0.35))
+		ci.draw_circle(at, sz * 0.35, Color(0.4, 0.85, 0.35))
 
 
 ## 근접 부채꼴: 휙 펼쳐지며 노랗게 빛나고, 끝 쪽에 발바닥 도장.
-func _draw_paw_fx(o: Vector2, spec: Vector2, age: float, gear_level: int = 1) -> void:
+func _draw_paw_fx(o: Vector2, spec: Vector2, age: float, gear_level: int, ci: CanvasItem, port: Vector2) -> void:
 	var k := clampf(age / PAW_FX_TIME, 0.0, 1.0)
 	var f := signf(spec.x) if spec.x != 0.0 else 1.0
 	var r := absf(spec.x)
@@ -6380,19 +6711,19 @@ func _draw_paw_fx(o: Vector2, spec: Vector2, age: float, gear_level: int = 1) ->
 	var alpha := 1.0 if k < 0.55 else 1.0 - (k - 0.55) / 0.45
 	var a0 := mid - arc * 0.5 * f
 	var a1 := a0 + arc * sweep * f
-	var pts := PackedVector2Array([o])
+	var pts := PackedVector2Array([port.lerp(o, smoothstep(0.0, 0.12, age))])
 	var n := 18
 	for i in n + 1:
 		var ang := lerpf(a0, a1, float(i) / float(n))
 		pts.append(o + Vector2(cos(ang), sin(ang)) * r)
-	draw_colored_polygon(pts, Color(1.0, 0.88, 0.45, 0.32 * alpha))
+	ci.draw_colored_polygon(pts, Color(1.0, 0.88, 0.45, 0.32 * alpha))
 	var rim := PackedVector2Array()
 	for i in range(1, pts.size()):
 		rim.append(pts[i])
-	draw_polyline(rim, Color(1.0, 1.0, 0.85, 0.9 * alpha), 6.0)
+	ci.draw_polyline(rim, Color(1.0, 1.0, 0.85, 0.9 * alpha), 6.0)
 	var tex := Weapons.icon_tex("paw", gear_level)
 	var sz := CELL * (1.0 + 0.3 * sweep)
 	var at := o + Vector2(cos(lerpf(a0, a1, 0.5)), sin(lerpf(a0, a1, 0.5))) * r * 0.62
 	if tex != null:
-		draw_texture_rect(tex, Rect2(at - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, alpha))
+		ci.draw_texture_rect(tex, Rect2(at - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, alpha))
 

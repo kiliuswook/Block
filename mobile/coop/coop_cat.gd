@@ -73,6 +73,7 @@ var _spikes: Array = []  # 가시 예고 열
 
 func _ready() -> void:
 	super()
+	gear_pose.gameplay_pose = true
 	_rng.seed = 7919 * (seat + 1) + int(Time.get_ticks_usec() % 100000)
 
 
@@ -1494,7 +1495,65 @@ func _draw_fall(style := LandingArt.fall_mode) -> void:
 							draw_colored_polygon(PackedVector2Array([at + axis * r * 0.15, at + axis.orthogonal() * r * 0.04, at - axis.orthogonal() * r * 0.04]), gold)
 
 
+# A separate canvas item keeps the shot above the body but below the tool.
+var _tool: Node2D
+var _tool_feet := SIZE * 0.5
+
+func enable_tool_layer() -> void:
+	if _tool != null:
+		return
+	_tool = Node2D.new()
+	_tool.z_index = 2
+	if mine:
+		var rim := ShaderMaterial.new()
+		rim.shader = preload("res://core/scripts/play_rim.gdshader")
+		_tool.material = rim
+	add_child(_tool)
+	_tool.draw.connect(_paint_tool)
+
+
+func _separate_tool() -> bool:
+	# In a crowd, keep other cats' idle equipment behind the local player.
+	return _tool != null and (mine or (gear_pose.active_id == _held_id() and gear_pose.age < gear_pose.hold + 0.23))
+
+
+func _draw_held_weapon(half: float, ci: CanvasItem = self) -> void:
+	if not _separate_tool():
+		super(half, ci)
+	else:
+		_tool_feet = half
+
+
+func _tool_basis() -> Transform2D:
+	if _rim_picture == null or not _rim_picture.visible:
+		return Transform2D.IDENTITY
+	# The local cat is drawn at 2x in the rim viewport. Map back to actor space.
+	return _rim_picture.transform * Transform2D(0.0, -_rim_picture.texture.get_size() * 0.5) * _rim_art.transform
+
+
+func _paint_tool() -> void:
+	var id := _held_id()
+	if not alive or id == "" or visual_width <= 0 or not _separate_tool():
+		return
+	var basis := _tool_basis()
+	if mine and _tool.material != null:
+		var xf := gear_pose.pose_transform(id, float(facing) if facing else 1.0,
+				visual_width * 247.0 / 194.0, _tool_feet, _gear_drop, _held_kick())
+		_tool.material.set_shader_parameter("radius", visual_width * 1.7 / (60.0 * xf.x.length()))
+	gear_pose.paint(_tool, id, _held_lv(), float(facing) if facing else 1.0,
+			visual_width * 247.0 / 194.0, _tool_feet, _gear_drop, _held_kick(), Vector2.ZERO, basis)
+
+
+func tool_socket() -> Vector2:
+	var id := _held_id()
+	var xf := gear_pose.pose_transform(id, float(facing) if facing else 1.0,
+			visual_width * 247.0 / 194.0, _tool_feet, _gear_drop, _held_kick())
+	return transform * (_tool_basis() * gear_pose.socket(id, xf))
+
+
 func _draw() -> void:
+	if _tool != null:
+		_tool.queue_redraw()
 	if not alive:
 		_set_local_rim(false)
 		return  # 쓰러진 냥이는 숨고 유령만 오른다(player.gd _ghost_step) — 부활 카운트는 화면 위 팀 줄이 보여 준다

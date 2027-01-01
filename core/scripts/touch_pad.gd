@@ -9,6 +9,8 @@ const UiKit := preload("res://core/scripts/ui_kit.gd")
 
 const BEVEL := 10.0
 const HIT_MARGIN := 16.0
+# Half of the 8-unit gap between the two 82-unit portrait keys.
+const CENTER_HALF_RATIO := 4.0 / 172.0
 const ACTIONS := {-1: "move_left", 1: "move_right"}
 
 const TouchFx := preload("res://core/scripts/touch_fx.gd")
@@ -42,16 +44,18 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed and not _touches.has(event.index) and _hit(event.position):
-			_set_dir(event.index, _dir_at(event.position))
+			_set_dir(event.index, _dir_at(event.position, event.index))
 		elif not event.pressed and _touches.has(event.index):
 			_set_dir(event.index, 0)
 	elif event is InputEventScreenDrag:
 		if _touches.has(event.index):
-			_set_dir(event.index, _dir_at(event.position))
+			_set_dir(event.index, _dir_at(event.position, event.index))
 		elif _hit(event.position):
-			_set_dir(event.index, _dir_at(event.position))
+			_set_dir(event.index, _dir_at(event.position, event.index))
 	elif event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
 		_mouse(event as InputEventMouse)
 
@@ -66,7 +70,9 @@ func _mouse(event: InputEventMouse) -> void:
 		if mb.button_index != MOUSE_BUTTON_LEFT:
 			return
 		if mb.pressed and _hit(mb.position):
+			# Keep a neutral mouse press so dragging out of the gap also works.
 			_set_dir(MOUSE, _dir_at(mb.position))
+			_touches.get_or_add(MOUSE, 0)
 		elif not mb.pressed and _touches.has(MOUSE):
 			_set_dir(MOUSE, 0)
 	elif _touches.has(MOUSE):
@@ -77,8 +83,12 @@ func _hit(p: Vector2) -> bool:
 	return get_global_rect().grow(0.0 if play_painter.is_valid() else HIT_MARGIN).has_point(p)
 
 
-func _dir_at(p: Vector2) -> int:
-	return -1 if p.x < get_global_rect().get_center().x else 1
+func _dir_at(p: Vector2, index := MOUSE) -> int:
+	var dx := p.x - get_global_rect().get_center().x
+	if play_painter.is_valid() and absf(dx) <= size.x * CENTER_HALF_RATIO:
+		# Keep only this finger's direction. Starting in the gap is neutral.
+		return int(_touches.get(index, 0))
+	return -1 if dx < 0.0 else 1
 
 
 ## 손가락 하나의 방향을 갱신한다. 방향이 바뀌면 이전 액션을 놓고 새 액션을 누른다
@@ -86,6 +96,8 @@ func _dir_at(p: Vector2) -> int:
 func _set_dir(index: int, dir: int) -> void:
 	var prev: int = _touches.get(index, 0)
 	if prev == dir:
+		if dir == 0:
+			_touches.erase(index)
 		return
 	if dir == 0:
 		_touches.erase(index)

@@ -33,6 +33,8 @@ var rank := 0
 var total := 0
 var games := 0
 var minimum := Reward.RANK_MIN_GAMES
+var _body: Array = []
+var _table_view: Control
 
 func open(rewards: bool) -> void:
 	request += 1
@@ -52,7 +54,7 @@ func resume() -> void:
 
 func close() -> void:
 	request += 1
-	hide()
+	dialog.dismiss(hide)
 	Sfx.play("click")
 
 func _process(dt: float) -> void:
@@ -77,6 +79,7 @@ func _has_mail() -> bool:
 	return Mail.shown() and Mail.unclaimed().any(func(m): return m.get("kind","")=="tier" or (m.get("kind","")=="rank" and m.get("mode","") in ["battle","coop","multi"]))
 
 func _switch(next: int) -> void:
+	var previous := page
 	page = next
 	demo = -1
 	if page != GUIDE:
@@ -88,7 +91,7 @@ func _switch(next: int) -> void:
 	if reward_id != cat or card_art == null:
 		cat = reward_id
 		_load_card_art()
-	_build()
+	_build(previous)
 	if page == SEASON and state in ["","fail"]:
 		_load_rank()
 
@@ -108,15 +111,21 @@ func _load_rank() -> void:
 	else:
 		state = "guest" if GameState.games_played == 0 and not Cloud.authed() else "fail"
 	if visible and page == SEASON:
-		_build()
+		# A quick response may arrive while the tab is still sliding.
+		scene.queue_redraw()
+		_table_view.queue_redraw()
 
-func _build() -> void:
+func _build(previous := -1) -> void:
 	illustrations.clear()
-	for node in panel.get_children():
-		node.hide()
-		node.queue_free()
 	var guide := page == GUIDE
+	var whole := guide or previous==GUIDE
+	var old := []
+	if previous>=0 and previous!=page and not _body.is_empty() and not M.Motion._skip():
+		old = _body if whole else [scene,_table_view]
+	_clear_switch(old)
+	_body = []
 	_sheet(_ko("4인 냥이 서바이벌","4 Cat Survival") if guide else _ko("서바이벌 보상","Survival rewards"),716)
+	var first := panel.get_child_count()
 	scene = _plate(Rect2(18,66,318,135 if guide else 130),_intro if guide else _hero)
 	scene.clip_contents = true
 	if guide:
@@ -128,6 +137,8 @@ func _build() -> void:
 			_atlas(b,M.GIFT,Rect2(30,y-10,20,20))
 		_txt(b,_ko("보상 보기","Rewards") if guide else _ko("게임 설명","How to play"),50 if guide else 5,y,83 if guide else 145,19,INK,true))
 	_action_key(Rect2(181,636,155,55),_ko("확인","OK"),close)
+	_body = panel.get_children().slice(first)
+	_switch_content(old,_body if whole else [scene,_table_view],0 if whole else (page-previous)*105,0.24,not whole)
 
 func _tag(c: Control,r: Rect2,s: String) -> void:
 	_box(c,r,SUN,16,2)
@@ -310,19 +321,10 @@ func _rewards() -> void:
 	pending = _has_mail()
 	_plate(Rect2(18,209,318,47),func(c): _box(c,Rect2(0,0,318,47),Color("d8eeff"),18))
 	var labels := [_ko("한 판","Match"),_ko("등급","Tier"),_ko("시즌 순위","Season")]
-	for i in 3:
-		var r := Rect2(21+i*105,212,102,41)
-		if page==i+1:
-			_key(r,labels[i],_switch.bind(i+1),SUN,18,16)
-		else:
-			var b := _hit(r,_switch.bind(i+1))
-			b.draw.connect(_tab_label.bind(b,labels[i]))
-	_plate(Rect2(18,267,318,355),_table)
+	_joined_tabs(labels,page-1,Rect2(21,212,102,41),105,func(i): _switch(i+1))
+	_table_view = _plate(Rect2(18,267,318,355),_table)
 	if pending:
 		_key(Rect2(226,580,110,40),_ko("우편함 ›","Inbox ›"),_mail,CYAN,16,13)
-
-func _tab_label(c: Button,label: String) -> void:
-	_txt(c,label,0,20+2*M.press_depth(c),102,18,INK,true)
 
 func _mail() -> void:
 	if _has_mail():

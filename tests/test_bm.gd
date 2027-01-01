@@ -37,7 +37,7 @@ func _ready() -> void:
 	await _test_popup()
 	await _test_title()
 	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
-	get_tree().quit(0 if _fails == 0 else 1)
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), 0 if _fails == 0 else 1)
 
 
 func _reset() -> void:
@@ -178,6 +178,9 @@ func _test_admob() -> void:
 			"다시 불러오기가 실패하면 그 자리만 준비 안 됨")
 	_chk(not await ads.show("gold2x"), "준비 안 된 광고는 못 튼다")
 	FakeLoader.fail = false
+	# 모의 로더를 재시도까지 살려 두어 대기 중인 코루틴을 남기지 않는다.
+	await get_tree().create_timer(ads.RETRY_MIN + 0.1).timeout
+	_chk(ads.ready("gold2x"), "광고 재시도 뒤 다시 준비됨")
 
 
 class FakeCb:
@@ -602,9 +605,10 @@ func _test_popup() -> void:
 	await get_tree().process_frame
 
 
-## 모바일 타이틀 — [+]는 늘 상점 페이지를 연다. 결제가 없는 빌드는 골드 교환만 남는다.
+## 모바일 타이틀 — [+]는 늘 상점 페이지를 연다. 결제가 없는 빌드도 골드 교환은 가능하다.
 func _test_mobile_shop() -> void:
 	_reset()
+	GameState.attend_day = Bm.today()
 	var t: Node = load("res://mobile/ui/title_mobile.tscn").instantiate()
 	add_child(t)
 	await get_tree().process_frame
@@ -613,32 +617,27 @@ func _test_mobile_shop() -> void:
 		if not t._splash:
 			break
 		await get_tree().process_frame
-	t._user_hud.plus_pressed.emit("cans")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	# 세로 로비(docs/systems/lobby.md)는 뽑기도 탭이라 늘 펼쳐져 있다 — 상점 탭으로 넘어갔는지 본다.
-	var on_shop := func() -> bool:
-		return t._pager.page == t.TAB_SHOP if t._lobby else not t._gacha.visible
-	_chk(t._shop.visible and not t._charge.visible and on_shop.call(), "모바일 [+] = 상점 페이지")
-	var full: float = t._shop._hold.custom_minimum_size.y
-	t._shop.close()
-	t._open_gacha()
-	t._user_hud.plus_pressed.emit("gold")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_chk(t._shop.visible and t._gacha.visible, "뽑기 위에도 상점이 열린다")
-	t._shop.close()
-	_chk(not t._shop.visible and t._gacha.visible, "상점을 닫으면 보던 뽑기로 돌아온다")
-	t._close_gacha()
-	_impl.mock = false
-	t._user_hud.plus_pressed.emit("cans")
-	await get_tree().process_frame
-	_chk(t._shop.visible and t._shop._hold.custom_minimum_size.y < full
-			and on_shop.call(), "결제가 없어도 [+]는 상점 (상품은 숨는다)")
+	# 현재 모바일 상점은 겹치는 창이 아니라 독립된 로비 탭이다.
+	for kind in ["cans", "gold", "cans"]:
+		t._lobby_goto(t.TAB_GACHA, false)
+		await get_tree().process_frame
+		var target := 2 if kind == "gold" else 1
+		t._user_hud.plus_pressed.emit(kind)
+		for frame in 90:
+			if t._settled_tab == t.TAB_SHOP:
+				break
+			await get_tree().process_frame
+		_chk(t._pager.page == t.TAB_SHOP and t._settled_tab == t.TAB_SHOP
+				and t._store.page == target and not t._charge.visible, "모바일 상점 이동 %s, 모의 결제 %s" % [kind, _impl.mock])
+		if kind == "gold":
+			_impl.mock = false
+	_chk(not Bm.iap_on(), "결제 미지원 환경에서 유료 결제 비활성")
 	GameState.cans = 10
 	GameState.gold = 0
 	_chk(Bm.exchange(0) == 800 and GameState.gold == 800, "결제가 없는 모바일도 골드 교환은 된다")
-	t._shop.close()
+	t._lobby_goto(t.TAB_GACHA, false)
+	await get_tree().process_frame
+	_chk(t._pager.page == t.TAB_GACHA and not t._covering_page(), "상점에서 뽑기로 복귀")
 	t.queue_free()
 	await get_tree().process_frame
 	_reset()

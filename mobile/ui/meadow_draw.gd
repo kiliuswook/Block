@@ -1,4 +1,5 @@
 extends "res://mobile/ui/meadow_collection.gd"
+const Marks := preload("res://mobile/ui/growth_marks.gd")
 const W := preload("res://core/scripts/weapons.gd")
 const Machine := preload("res://core/scripts/gacha_machine.gd")
 const RED := Color("ff385a")
@@ -58,7 +59,7 @@ func setup(owner_title,view: Vector2,safe: Vector2,bottom: float) -> void:
 	for i in 2:
 		button(shelf,Rect2(16+184*i,141,174,87),buy.bind(i),word("뽑기","Draw"))
 	host._gacha_result.get_meta("card").hide()
-	host._gacha_result.add_child(pop)
+	dialog.mount(host._gacha_result,pop,request_close)
 	pop.draw.connect(paint_popup)
 	host._gacha_show.classic = self
 	host._gacha_show.add_child(overlay)
@@ -121,8 +122,26 @@ func _process(delta: float) -> void:
 	if host._gacha_show.visible:
 		return
 	if state!=CLOSED:
-		if state==RESULT and age-delta<1.6:
+		if state==ODDS and _odds_time<_odds_end:
+			_odds_time = _odds_end if DrawMotion._skip() else minf(_odds_end,_odds_time+delta)
+			_pose_odds()
+		if state==CONFIRM and _retry_time<RETRY_TIME:
+			_retry_time = RETRY_TIME if DrawMotion._skip() else minf(RETRY_TIME,_retry_time+delta)
 			pop.queue_redraw()
+		if state==RESULT:
+			if _applied_time<APPLIED_TIME:
+				_applied_time = APPLIED_TIME if DrawMotion._skip() else minf(APPLIED_TIME,_applied_time+delta)
+				pop.queue_redraw()
+			if _pick_time<PICK_TIME:
+				_pick_time = PICK_TIME if DrawMotion._skip() else minf(PICK_TIME,_pick_time+delta)
+				_pose_pick()
+				pop.queue_redraw()
+			var goal := 0.0 if ordered else 1.0
+			if _group_phase!=goal:
+				_group_phase = goal if DrawMotion._skip() else move_toward(_group_phase,goal,delta/GROUP_TIME)
+				pop.queue_redraw()
+			elif age-delta<1.6:
+				pop.queue_redraw()
 		return
 	if host._pager.page != host.TAB_GACHA:
 		settle_left = 0
@@ -282,18 +301,25 @@ func begin_draw(data: Array) -> void:
 	overlay.queue_redraw()
 
 func touch_draw() -> void:
-	if phase==SPIN or current>=prizes.size(): return
+	if phase==SPIN: return
+	if current>=prizes.size():
+		if phase==NEXT:
+			phase = WAITING
+			host._gacha_show.finish()
+		return
 	if phase==OPENING:
-		if prizes.size()==1: return
+		if prizes.size()==1:
+			if clock>=0.97: next_prize()
+			return
 		if not next_prize(): return
 	phase = OPENING
 	clock = 0
 	Sfx.play("click")
 	overlay.queue_redraw()
 
-func next_prize() -> bool:
+func next_prize(animate_last := false) -> bool:
 	current += 1
-	if current>=prizes.size():
+	if current>=prizes.size() and not animate_last:
 		host._gacha_show.finish()
 		return false
 	phase = NEXT
@@ -325,11 +351,14 @@ func tick_draw(dt: float) -> void:
 				Sfx.play("capsule")
 				Sfx.play("record" if prizes[current].grade_up else "reveal")
 				GameState.haptic(0.3,0.2)
-			if clock>=(0.96 if multi else 0.97): next_prize()
+			if clock>=(0.96 if multi else 1.25): next_prize(multi and not DrawMotion._skip())
 		NEXT:
 			if clock>=0.18:
 				phase = WAITING
 				clock = 0
+				if current>=prizes.size():
+					host._gacha_show.finish()
+					return
 		WAITING:
 			if floori(before*24)==floori(clock*24): return
 	overlay.queue_redraw()
@@ -342,7 +371,8 @@ func prize_id(i: int) -> String:
 	return str(prizes[i].get("gear",prizes[i].cat))
 
 func paint_overlay() -> void:
-	if current>=prizes.size(): return
+	var last_arrival := phase==NEXT and current==prizes.size() and current>1
+	if current>=prizes.size() and not last_arrival: return
 	var c := overlay
 	var multi := prizes.size()>1
 	var h := available/844.0
@@ -357,10 +387,10 @@ func paint_overlay() -> void:
 	if phase!=SPIN:
 		label(c,word("장비 뽑기","Gear") if gear else word("캐릭터 뽑기","Cats"),Rect2(0,inset+102*h,390,24*h),18*k,Color("daeaff"))
 		var prompt := word("어떤 장비가 나올까?","Which gear will it be?") if gear else word("어떤 고양이가 나올까?","Which cat will it be?")
-		label(c,"%d / %d"%[current+1,prizes.size()] if multi else prompt,Rect2(0,inset+130*h,390,38*h),27*k,YELLOW if multi else WHITE)
+		label(c,"%d / %d"%[mini(current+1,prizes.size()),prizes.size()] if multi else prompt,Rect2(0,inset+130*h,390,38*h),27*k,YELLOW if multi else WHITE)
 		if skip_btn.visible:
 			var sr := skip_btn.get_rect()
-			if skip_btn.button_pressed: sr.position.y += 2
+			sr.position.y += 2.7*UI.press_depth(skip_btn)
 			box(c,sr,Color("bbcff0"),16)
 			box(c,sr.grow(-2),Color("21386a"),14)
 			label(c,skip_btn.accessibility_name,sr,17,WHITE)
@@ -380,7 +410,16 @@ func paint_overlay() -> void:
 					art(c,id,Rect2(r.position+Vector2(7,3),Vector2(52,r.size.y*0.62)))
 					label(c,item_name(id),Rect2(r.position+Vector2(3,r.size.y*0.66),Vector2(60,r.size.y*0.26)),15*k)
 					if prizes[i].fresh: badge(c,Rect2(r.position-Vector2(1,4),Vector2(34,17)),"NEW",RED,12)
-	paint_capsule(center,k,multi)
+	if not last_arrival:
+		paint_capsule(center,k,multi)
+	if multi and phase==NEXT and current>0 and not DrawMotion._skip():
+		var slot := tray_rect(current-1)
+		var pulse := sin(PI*clampf(clock/0.18,0,1))
+		if pulse>0.001:
+			box(c,slot.grow(-2),Color(1,0.91,0.39,0.29*pulse),12)
+			for i in 2:
+				var point := slot.get_center()+slot.size*0.51*Vector2.from_angle(-0.86+PI*i)
+				Kit.art_icon(c,"art_sparkle.png",point,19*pulse*k)
 
 func paint_capsule(center: Vector2,k: float,multi: bool) -> void:
 	var c := overlay
@@ -402,61 +441,180 @@ func paint_capsule(center: Vector2,k: float,multi: bool) -> void:
 		scale_ball *= arrive
 		rot = -1.1*(1-arrive)
 	if scale_ball<0.001: return
-	var pop_t := smoothstep(0.55,0.91,t)
 	var fly := smoothstep(1.08,1.44,t) if multi else 0.0
-	var wind := smoothstep(0,0.15,t)
-	var twist := smoothstep(0.13,0.41,t)
-	var unlock := smoothstep(0.42,0.54,t)
-	rot += -0.16*wind+0.21*twist-0.05*unlock
-	var gap := 12*unlock
+	var wind := smoothstep(0.04,0.21,t)
+	var twist := smoothstep(0.19,0.46,t)
+	var press := _pop_wave(t,0.315,0.556)
+	var gap := smoothstep(0.489,0.572,t)
+	var kick := 1.0-pow(1.0-clampf((t-0.536)/0.285,0,1),2)
+	var lip := 7*gap+86*kick+115*smoothstep(0.73,1.025,t)
+	var alpha := 1-smoothstep(0.708,0.948,t)
+	var flash := _pop_wave(t,0.527,0.698)
+	rot += 0.12*(twist-wind)
 	if phase!=SPIN:
-		var glow_radius := 200*k*(1+0.35*pop_t)
-		c.draw_texture_rect(halo,Rect2(pos-Vector2(0,22*k)-Vector2.ONE*glow_radius,Vector2.ONE*2*glow_radius),false,Color(1,1,1,(0.52+0.48*unlock)*(1-fly)))
-	if pop_t<1:
-		var bounds := Rect2(-105,-105,210,210)
-		for j in 2:
-			var alpha := 1-smoothstep(0.12,0.95,pop_t)
-			var offset := Vector2(120*pop_t*pop_t,-gap-200*pop_t) if j==0 else Vector2(0,gap+135*pop_t)
-			var base := pos+offset*scale_ball
-			var angle := rot+(0.84*pop_t if j==0 else 0.0)
-			c.draw_set_transform(base,angle,Vector2.ONE*scale_ball)
-			c.draw_texture_rect(LID if j==0 else CUP[int(gear)],bounds,false,Color(1,1,1,alpha))
-			var a := -0.58-0.82*wind+1.4*twist if j==0 else 0.12+0.74*wind-0.86*twist
-			for i in range(1,18):
-				var b := a+i*TAU/18
-				if cos(b)>0:
-					var q := Vector2(94*sin(b),10*cos(b)+(-14 if j==0 else 12))
-					c.draw_line(q-Vector2(0,4),q+Vector2(0,4),Color("79ccf1" if j==0 else ("7045d2" if gear else "ffa128"),0.78*alpha),3*cos(b),true)
-			if cos(a)>0:
-				c.draw_set_transform(base+Vector2((94 if j==0 else 79)*sin(a),10*cos(a)-1).rotated(angle)*scale_ball,angle,Vector2(cos(a),1)*scale_ball)
-				if j==0:
-					c.draw_colored_polygon(PackedVector2Array([Vector2(-10,-8),Vector2(0,-20),Vector2(10,-8)]),Color(INK,alpha))
-				else: c.draw_texture_rect(MARK[int(gear)],bounds,false,Color(1,1,1,alpha))
-		var glow := smoothstep(0.26,0.52,t)*(1-pop_t)
-		if glow>0:
-			c.draw_set_transform(pos+Vector2(0,6),rot,Vector2(1,0.12)*scale_ball)
-			c.draw_circle(Vector2.ZERO,101,Color(1,0.99,0.79,glow))
+		_pop_light(pos-Vector2(0,18*k),Vector2.ONE*(203+50*gap)*k,(0.55+0.29*gap)*(1-fly))
+		if flash>0: _pop_light(pos,Vector2.ONE*(112+150*flash)*k,flash*0.94)
+	var root := Transform2D(0,Vector2(1+0.041*press,1-0.064*press)*scale_ball,0,pos+Vector2(0,6*press*k))
+	var cup := root*Transform2D(rot,Vector2(0,lip))
+	if gap>0 and alpha>0:
+		c.draw_set_transform_matrix(cup)
+		var h := 12+10*gap
+		_pop_oval(Vector2.ZERO,Vector2(102.5,h),Color("0a1642"),alpha)
+		_pop_oval(Vector2.ZERO,Vector2(97.5,h-4),Color("d1a7ff" if gear else "fff3a0"),alpha)
+		_pop_oval(Vector2(0,2),Vector2(92,h-6),Color("402373" if gear else "a74a13"),alpha)
+		_pop_oval(Vector2(0,5),Vector2(87,h-9),Color("7444b9" if gear else "e88016"),alpha)
+	var u := clampf((t-0.53)/0.316,0,1)
+	var lift := 1.0-pow(1-u,3)
+	var lid := root*Transform2D(rot-0.44*lift-0.94*u,Vector2(-45*lift-155*u,-10*gap-98*lift+46*u*u))
+	_pop_half(lid,true,-0.58-0.58*wind+1.16*twist,1-smoothstep(0.28,0.88,u),gap)
+	if t>=0.548:
+		c.draw_set_transform_matrix(root)
+		_pop_burst(t)
 		c.draw_set_transform(Vector2.ZERO)
-	if t<0.55: return
-	var jump := sin(PI*clampf((t-0.55)/0.43,0,1))
-	var radius := (76+14*jump)*k*smoothstep(0.55,0.71,t)
-	pos.y -= 34*jump
+	if t>=0.55: _pop_reward(center,k,t,lip,multi)
+	_pop_half(cup,false,0.12+0.64*wind-0.76*twist,alpha,gap)
+	if t>0.44 and t<0.67:
+		_pop_light(pos+Vector2(0,6*k),Vector2(139,23+33*flash)*k,_pop_wave(t,0.44,0.67))
+	if t>0.912 and fly==0:
+		label(c,item_name(prize_id(current)),Rect2(20,center.y+123*k,350,36*k),24*k,Color(WHITE,smoothstep(0.912,1.055,t)))
+
+
+# Opening B uses the same local clock for single and multi draws.
+const POP_SPRITE := preload("res://core/scripts/cat_sprite.gd")
+const GEM_CENTERS := {
+	"claw":Vector2(61,82), "yarn":Vector2(60,82), "paw":Vector2(96,147),
+	"hook":Vector2(96,68), "drill":Vector2(50,81), "nade":Vector2(91,120),
+	"spring":Vector2(96,146), "gust":Vector2(65,82), "bomb":Vector2(96,135)
+}
+
+func _pop_wave(t: float, start: float, end: float) -> float:
+	return sin(PI*smoothstep(start,end,t))
+
+func _pop_light(at: Vector2, radii: Vector2, alpha: float) -> void:
+	if alpha>0:
+		overlay.draw_texture_rect(halo,Rect2(at-radii,radii*2),false,Color(1,1,1,alpha))
+
+func _pop_oval(at: Vector2, radii: Vector2, color: Color, alpha: float) -> void:
+	var points := PackedVector2Array()
+	for i in 64:
+		points.append(at+Vector2.from_angle(i*TAU/64)*radii)
+	overlay.draw_colored_polygon(points,Color(color,alpha))
+
+func _pop_half(tf: Transform2D, upper: bool, twist: float, alpha: float, gap: float) -> void:
+	if alpha<=0: return
+	var c := overlay
+	var bounds := Rect2(-105,-105,210,210)
+	c.draw_set_transform_matrix(tf)
+	c.draw_texture_rect(LID if upper else CUP[int(gear)],bounds,false,Color(1,1,1,alpha))
+	for i in range(1,18):
+		var b := twist+i*TAU/18
+		if cos(b)<=0.15: continue
+		var p := Vector2(94*sin(b),10*cos(b)+(-14 if upper else 12))
+		var col := Color("79ccf1" if upper else ("7045d2" if gear else "ffa128"))
+		c.draw_line(p-Vector2(0,4),p+Vector2(0,4),Color(col,0.78*alpha),3*cos(b),true)
+	if cos(twist)>0:
+		var at := Vector2((94 if upper else 79)*sin(twist),10*cos(twist)-1)
+		c.draw_set_transform_matrix(tf*Transform2D(0,Vector2(cos(twist),1),0,at))
+		if upper:
+			c.draw_colored_polygon(PackedVector2Array([Vector2(-10,-8),Vector2(0,-20),Vector2(10,-8)]),Color(INK,alpha))
+		else:
+			c.draw_texture_rect(MARK[int(gear)],bounds,false,Color(1,1,1,alpha))
+	if upper and gap>0:
+		c.draw_set_transform_matrix(tf)
+		_pop_oval(Vector2(0,3),Vector2(102,13.6),Color("0a1642"),alpha*gap)
+		_pop_oval(Vector2(0,3),Vector2(96,9.6),Color("8cbede"),alpha*gap)
+		_pop_oval(Vector2(0,4),Vector2(88,6),Color("c4f1ff"),alpha*gap)
+	c.draw_set_transform(Vector2.ZERO)
+
+func _pop_spark(at: Vector2, width: float, pulse: float) -> void:
+	if pulse>0.01:
+		Kit.art_icon(overlay,"art_sparkle.png",at,width*pulse,Color(1,1,1,pulse))
+
+func _pop_gem(id: String, level: int, t: float) -> void:
+	if not GEM_CENTERS.has(id): return
+	var gem: Vector2 = (GEM_CENTERS[id]-Vector2(96,96))*(152.0/192)
+	var glint := _pop_wave(t,0.63,1.045)
+	if glint>0:
+		var radius := 22.0
+		var shape := PackedVector2Array()
+		var sides: int = [0,32,4,5,10][clampi(level,1,4)]
+		for i in sides:
+			var r := radius*(0.52 if sides==10 and i%2==1 else 1.0)
+			shape.append(gem+Vector2.from_angle(-PI/2+i*TAU/sides)*r)
+		var x := lerpf(-35,35,smoothstep(0.63,1.045,t))
+		var band := PackedVector2Array()
+		for point in [Vector2(8,-29),Vector2(19,-29),Vector2(-8,29),Vector2(-19,29)]:
+			band.append(gem+Vector2(x,0)+point)
+		for piece in Geometry2D.intersect_polygons(shape,band):
+			if piece.size()>=3:
+				overlay.draw_colored_polygon(piece,Color(1,1,1,glint*0.68))
+	_pop_spark(gem+Vector2(12,-14),29,_pop_wave(t,0.81,1.25))
+	_pop_spark(gem+Vector2(-15,9),13,_pop_wave(t,0.705,0.985))
+
+# Only expose pixels above the lip while the reward is still inside the cup.
+func _pop_crop(tex: Texture2D, rect: Rect2, lip: float) -> void:
+	var f := clampf((lip+15-rect.position.y)/rect.size.y,0,1)
+	if f<=0: return
+	rect.size.y *= f
+	overlay.draw_texture_rect_region(tex,rect,Rect2(Vector2.ZERO,tex.get_size()*Vector2(1,f)))
+
+func _pop_reward(center: Vector2, k: float, t: float, lip: float, multi: bool) -> void:
+	var id := prize_id(current)
+	var rise := 1.0-pow(1.0-clampf((t-0.55)/0.204,0,1),3)
+	var arc := rise*(1-smoothstep(0.754,0.968,t))
+	var target := center
+	var fly := smoothstep(1.08,1.44,t) if multi else 0.0
 	if multi:
-		pos = pos.lerp(tray_rect(current).get_center()-Vector2(0,9),fly)
-		pos.y -= 32*sin(fly*PI)
-		radius = lerpf(radius,24*k,fly)
-	if radius>5: art(c,prize_id(current),Rect2(pos-Vector2.ONE*radius,Vector2.ONE*radius*2))
-	var burst := clampf((t-0.55)/0.61,0,1)
-	if burst>0.07 and burst<0.93:
-		for i in 18:
-			var dir := Vector2.RIGHT.rotated(i*2.4)
-			var p: Vector2 = center+dir*k*(110+i%4*23)*(1-pow(1-burst,3))
-			star(c,p,(5+i%3*2)*sin(burst*PI),[WHITE,YELLOW,BLUE,RED][i%4])
-	if t<0.72: c.draw_circle(center,165*k,Color(1,1,0.88,0.78*sin((t-0.55)/0.17*PI)))
-	if t>0.68 and fly==0:
-		label(c,item_name(prize_id(current)),Rect2(20,center.y+123*k,350,36*k),24*k,WHITE)
+		var dest := tray_rect(current).get_center()-Vector2(0,9)
+		var motion := not DrawMotion._skip()
+		var bend := Vector2(-24*k if motion else 0.0,-32)
+		var arc_height := sin(fly*PI)
+		target = center.lerp(dest,fly)+bend*arc_height
+		if motion and arc_height>0.001:
+			for i in range(1,3):
+				var z := maxf(0,fly-i*0.105)
+				var point := center.lerp(dest,z)+bend*sin(PI*z)
+				point += Vector2(21 if i==1 else -18,-16)*k
+				Kit.art_icon(overlay,"art_sparkle.png",point,(27-i*3)*arc_height*k)
+	var scale_px := k*lerpf(1,24.0/76,fly)
+	if gear:
+		var level := maxi(1,GameState.weapon_level(id))
+		var tex := W.icon_tex(id,level)
+		if not tex: return
+		var y := 89*(1-rise)-44*arc
+		overlay.draw_set_transform(target+Vector2(0,y*k),0,Vector2.ONE*scale_px)
+		_pop_crop(tex,Rect2(-76,-76,152,152),lip-y)
+		_pop_gem(id,level,t)
+	else:
+		var sy := 1-0.105*1.85*(1-rise)+0.105*_pop_wave(t,0.555,0.799)-0.0693*_pop_wave(t,0.799,1.084)
+		var feet := 159*(1-rise)+56*rise-49*arc
+		var width := 152*0.697
+		var skin := GameState.cat_skin(id)
+		overlay.draw_set_transform(target+Vector2(0,feet*scale_px),0,Vector2(1/sqrt(sy),sy)*scale_px)
+		var sprite := str(skin.get("sprite",""))
+		var tex := POP_SPRITE.tier_texture(sprite,int(skin.get("tier",0))) if sprite!="" and feet>lip else null
+		if tex:
+			var tf := POP_SPRITE._place(Vector2(0,-56),width)
+			var rect := Rect2(tf.origin-POP_SPRITE._pad(tex)*tf.get_scale(),tex.get_size()*tf.get_scale())
+			_pop_crop(tex,rect,(lip-feet)/sy)
+		elif feet<=lip+15:
+			Player.paint_cat(overlay,Vector2(0,-56),width,0.0,true,false,skin)
+		overlay.draw_set_transform(target,0,Vector2.ONE*scale_px)
+		_pop_spark(Vector2(-74,-57),20,_pop_wave(t,0.79,1.22))
+		_pop_spark(Vector2(70,-85),29,_pop_wave(t,0.9,1.34))
+	overlay.draw_set_transform(Vector2.ZERO)
 
-
+func _pop_burst(t: float) -> void:
+	var u := (t-0.548)/0.455
+	if u<=0 or u>=1: return
+	for i in 9:
+		var a := -1.45+TAU*i/9+0.16*sin(i*7.1)
+		var v := clampf((u-0.025*(i%4))*1.12,0,1)
+		var f := 1.0-pow(1-v,3)
+		var r := 25+f*(122+17*sin(i*19.3))
+		var pos := Vector2(r*cos(a),r*sin(a)*0.89-30*f+52*v*v)
+		var w := (26 if i%3==0 else 15)*sin(PI*pow(v,0.72))
+		if w>0.5: Kit.art_icon(overlay,"art_sparkle.png",pos,w,Color(1,1,1,1-smoothstep(0.64,1,v)))
 
 
 func star(c: Control,p: Vector2,r: float,col: Color) -> void:
@@ -510,10 +668,10 @@ func badge(c: Control,r: Rect2,text: String,col := RED,fs := 14) -> void:
 	box(c,r,col,10,2)
 	label(c,text,r.grow(-2),fs,WHITE if col==RED else INK)
 
-func price(c: Control,x: float,y: float,cost: int) -> void:
-	box(c,Rect2(x,y,105,31),WHITE,16,2)
-	Kit.draw_tex(c,"can.png" if gear else "coin.png",Rect2(x+17,y+4,23,23))
-	label(c,str(cost),Rect2(x+41,y,50,30),20,INK if wallet()>=cost else Color("cc1c39"))
+func price(c: Control,x: float,y: float,cost: int,zoom := 1.0) -> void:
+	box(c,Rect2(x,y,105*zoom,31*zoom),WHITE,16,2)
+	Kit.draw_tex(c,"can.png" if gear else "coin.png",Rect2(x+17*zoom,y+4*zoom,23*zoom,23*zoom))
+	label(c,str(cost),Rect2(x+41*zoom,y,50*zoom,30*zoom),roundi(20*zoom),INK if wallet()>=cost else Color("cc1c39"))
 
 func paint_shelf() -> void:
 	var c := shelf
@@ -560,6 +718,7 @@ func show_results(pull: Array) -> void:
 	groups.clear()
 	fresh = 0
 	ordered = true
+	_group_phase = 0.0
 	selected_row = 0
 	result_lock = 0.32
 	age = 2.0 if skipped else 0.0
@@ -576,6 +735,12 @@ func show_results(pull: Array) -> void:
 			seen[id] = row.duplicate()
 			groups.append(seen[id])
 	layout(RESULT)
+
+func request_close() -> void:
+	if state==CONFIRM:
+		back()
+	elif state!=RESULT or result_lock<=0:
+		dialog.dismiss(back)
 
 func back() -> void:
 	if result_lock>0 and state==RESULT: return
@@ -598,9 +763,15 @@ func go_book(id := "") -> void:
 		elif host._book!=null:
 			host._book.call_deferred("open_cat",id)
 
+const GROUP_TIME := 0.32
+# Keep a single playhead so reversing mid-flight retraces the same path.
+var _group_phase := 0.0
+
 func toggle_order() -> void:
 	selected_row = 0
 	ordered = not ordered
+	if DrawMotion._skip():
+		_group_phase = 0.0 if ordered else 1.0
 	age = 2
 	layout(RESULT)
 
@@ -608,10 +779,37 @@ func retry_data() -> Array:
 	var n := mini(hits.size(),host._gacha_cap(mode))
 	return [n,host._gacha_price(n,mode),wallet(),host._gacha_sold_out(mode)]
 
+const RETRY_TIME := 0.81
+var _retry_time := RETRY_TIME
+var _retry_origin := Vector2.ZERO
+
 func retry() -> void:
 	if state==RESULT and result_lock<=0 and age>0.3:
 		quote = retry_data()
+		var start := pop.position+pop.scale*Vector2(231.5,pop.size.y-113.5)
 		layout(CONFIRM)
+		if not quote[3] and not DrawMotion._skip():
+			_retry_origin = (start-pop.position)/pop.scale
+			_retry_time = 0.0
+
+func _paint_retry_cost(c: Control,shortfall: bool) -> void:
+	var target := Vector2(62,117) if shortfall else Vector2(176.5,142.5)
+	var q := smoothstep(0.0,0.273,_retry_time)
+	var bump := _pop_wave(_retry_time,0.246,0.43)
+	var at := _retry_origin.lerp(target,q)
+	at.x += (-24.0 if shortfall else 34.0)*sin(PI*q)
+	if shortfall:
+		var side := lerpf(23,58,q)+5*bump
+		Kit.draw_tex(c,"can.png" if gear else "coin.png",Rect2(at-Vector2.ONE*side/2,Vector2.ONE*side))
+	else:
+		var zoom := 1.0+0.07*bump
+		price(c,at.x-52.5*zoom,at.y-15.5*zoom-3*bump,quote[1],zoom)
+	var alpha := smoothstep(0.258,0.368,_retry_time)*(1.0-smoothstep(0.605,0.808,_retry_time))
+	if alpha>0:
+		var pos := Vector2(131,118) if shortfall else Vector2(96,199)
+		var width := (162.0 if shortfall else 160.0)*smoothstep(0.265,0.47,_retry_time)
+		if width>0:
+			box(c,Rect2(pos,Vector2(width,4)),Color(Color("fa8468" if shortfall else "16bfa0"),alpha),2)
 
 func accept() -> void:
 	if state!=CONFIRM or busy or host._gacha_show.visible:
@@ -627,10 +825,15 @@ func accept() -> void:
 	host._gacha_result.hide()
 	purchase(quote[0])
 
+func _result_rect(i: int, grouped: bool) -> Rect2:
+	var x := 18+(i%5)*64
+	if grouped and groups.size()<=5:
+		return Rect2(x,382,61,89)
+	return Rect2(x,375+(i/5)*56,61,51)
+
 func grid_rect(i: int) -> Rect2:
 	if state==RESULT:
-		var col := i%5
-		return Rect2(18+col*64,375+(i/5)*56,61,51) if ordered or groups.size()>5 else Rect2(18+col*64,382,61,89)
+		return _result_rect(i,not ordered)
 	var odds := state==ODDS
 	var n := pool.size() if odds else (hits.size() if ordered else groups.size())
 	var cols := 3 if odds else (5 if ordered else (2 if n<=4 else 3))
@@ -641,6 +844,11 @@ func grid_rect(i: int) -> Rect2:
 	return Rect2(18+(i%cols)*w,y+(i/cols)*h,w-8,h-10)
 
 func layout(next: int) -> void:
+	_odds_rows.clear()
+	_retry_time = RETRY_TIME
+	_applied_time = APPLIED_TIME
+	_pick_time = PICK_TIME
+	_pick_layers.clear()
 	clear_notice()
 	state = next
 	for child in pop.get_children():
@@ -656,16 +864,17 @@ func layout(next: int) -> void:
 	var s := minf(1,(available-88)/h)
 	pop.scale = scale*s
 	pop.position = Vector2(195-177*s,inset+maxf(78,(available-h*s)/2))*scale
-	close_key(pop,back)
+	close_key(pop,request_close)
 	if next==ODDS:
-		button(pop,Rect2(18,h-80,318,55),back,tr("UI_CONFIRM"))
+		_start_odds()
+		button(pop,Rect2(18,h-80,318,55),request_close,tr("UI_CONFIRM"))
 	else:
 		if next==CONFIRM:
 			button(pop,Rect2(18,h-80,155,55),back,word("취소","Cancel"))
 		else:
 			result_action = button(pop,Rect2(18,h-80,155,55),apply_prize,action_name())
 			sync_result_action()
-		button(pop,Rect2(181,h-80,155,55),accept if next==CONFIRM else back,tr("UI_CONFIRM"))
+		button(pop,Rect2(181,h-80,155,55),accept if next==CONFIRM else request_close,tr("UI_CONFIRM"))
 		if next==RESULT:
 			if not host._gacha_sold_out(mode):
 				button(pop,Rect2(53,h-134,248,46),retry,word("다시 뽑기","Draw again"))
@@ -675,11 +884,6 @@ func layout(next: int) -> void:
 				var rows := hits if ordered else groups
 				for i in rows.size():
 					button(pop,grid_rect(i),pick_row.bind(i),item_name(rows[i].id))
-	if next==RESULT and age<0.01:
-		var dest := pop.position
-		pop.position.y += 21*scale.y
-		var tween := pop.create_tween()
-		tween.tween_property(pop,"position",dest,0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	host._raise(host._gacha_result)
 	host._gacha_result.show()
 	host._sync_hud()
@@ -697,59 +901,87 @@ func status(id: String) -> Array:
 func ready_up(id: String) -> bool:
 	return GameState.can_upgrade_weapon(id) if gear else GameState.can_upgrade_cat(id)
 
-func gauge(id: String,r: Rect2) -> String:
+const ODDS_DELAY := 0.082
+const ODDS_RISE := 0.288
+var _odds_rows: Array[Control] = []
+var _odds_time := 0.0
+var _odds_end := 0.0
+
+func _start_odds() -> void:
+	# Cache each row's artwork while its position and opacity change together.
+	var count := ceili(pool.size()/3.0)
+	_odds_end = ODDS_RISE+maxi(0,count-1)*ODDS_DELAY
+	_odds_time = _odds_end if DrawMotion._skip() else 0.0
+	for i in count:
+		var row := Control.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.draw.connect(_draw_odds_row.bind(row,i*3))
+		pop.add_child(row)
+		_odds_rows.append(row)
+	_pose_odds()
+
+func _pose_odds() -> void:
+	for i in _odds_rows.size():
+		var p := clampf((_odds_time-i*ODDS_DELAY)/ODDS_RISE,0,1)
+		_odds_rows[i].position.y = 0.0 if _odds_time>=_odds_end else 16*pow(1-p,3)-1.8*pow(sin(PI*p),2)
+		_odds_rows[i].modulate.a = minf(1,p*2.5)
+
+func _draw_odds_row(c: Control,first: int) -> void:
+	for i in range(first,mini(first+3,pool.size())):
+		var id: String = pool[i]
+		var owned := (GameState.weapon_level(id) if gear else GameState.cat_grade(id))>0
+		var r := grid_rect(i)
+		box(c,r,Color("ecf8ff") if owned else Color("fff5b9"),15,2,Color("c9e3ff") if owned else Color("ffdc65"))
+		art(c,id,Rect2(r.position+Vector2(5,13),r.size-Vector2(10,45)))
+		label(c,item_name(id),Rect2(r.position.x+4,r.end.y-32,r.size.x-8,22),16)
+		if owned:
+			badge(c,Rect2(r.position-Vector2(1,6),Vector2(49,21)),word("보유","Owned"),Color("93f6dc"),14)
+
+func growth_line(c: Control,id: String,single: bool,y: float,elapsed: float,added: int) -> void:
 	var p := status(id)
-	var ratio := clampf(float(p[0])/maxi(p[1],1),0.0,1.0) if p[1] else 1.0
-	box(pop,r,Color("cee6ff"),5,1)
-	var fill := r.grow(-1)
+	if not p[1]:
+		badge(c,Rect2(138,y-15,78,30),"MAX",YELLOW,17)
+		return
+	if single: box(c,Rect2(29,y-21,296,42),ICE,15)
+	var ready := ready_up(id)
+	var enough: bool = p[0]>=p[1]
+	# One representative card per reward, even when several copies were drawn.
+	var progress := smoothstep(0.35,0.64,elapsed)
+	var count := lerpf(maxf(0,p[0]-added),p[0],progress)
+	var amount := word("%d / %d장","%d / %d")%[roundi(count),p[1]]
+	var glow := _pop_wave(elapsed,0.64,0.96) if added>0 else 0.0
+	if enough and (elapsed>=0.69 or added<=0):
+		var gold := (GameState.weapon_upgrade_gold(id) if gear else GameState.cat_upgrade_gold(id))-GameState.gold
+		var hint := word("성장 가능","Ready") if ready else word("골드 %s 부족","Need %s gold")%Kit.commas(maxi(0,gold))
+		badge(c,Rect2(47,y-14,145,28),hint,Color("68efb3").lerp(WHITE,glow*0.43) if ready else Color("ffedaa"),16)
+		if ready and glow>0.01:
+			for side in [-1,1]:
+				Kit.art_icon(c,"art_sparkle.png",Vector2(119+side*74,y-6*side),19*glow)
+		label(c,amount,Rect2(196,y-16,119,32),17,MUTED)
+		return
+	label(c,word("다음 성장","Next"),Rect2(31,y-16,86,32),17,MUTED)
+	label(c,amount,Rect2(244,y-16,87,32),17,MUTED)
+	var bar := Rect2(119,y-7,120,14)
+	box(c,bar,Color("cee6ff"),6,1)
+	var fill := bar.grow(-1)
+	var ratio := clampf(count/p[1],0,1)
+	if not single and _pick_time<PICK_TIME:
+		ratio = lerpf(_pick_ratio,ratio,smoothstep(0.16,1.0,_pick_time/PICK_TIME))
 	fill.size.x *= ratio
-	if fill.size.x>0:
-		box(pop,fill,Color("3de6aa"),4)
-	return "%d / %d"%p if p[1] else "MAX"
-
-func reveal(id: String,r: Rect2,is_new: bool,i: int) -> void:
-	var t := age-i*0.078
-	if state!=RESULT or not is_new or t>0.67:
-		art(pop,id,r)
-		return
-	if t<0.24:
-		Machine.draw_capsule(pop,Transform2D(t*2,r.get_center()),minf(r.size.x,r.size.y)*0.77,"yellow")
-		pop.draw_set_transform(Vector2.ZERO)
-	else:
-		art(pop,id,r)
-		for j in 5:
-			var offset := Vector2.RIGHT.rotated(j*TAU/5+t)*minf(r.size.x,r.size.y)*(0.35+t*0.39)
-			star(pop,r.get_center()+offset,1+(0.67-t)*16,YELLOW)
-
-func draw_tile(r: Rect2,id: String,is_new: bool,count: int,i: int) -> void:
-	var odds := state==ODDS
-	var small := ordered and not odds
-	var x := r.position.x
-	var y := r.position.y
-	var w := r.size.x
-	var bottom := r.end.y
-	box(pop,r,Color("fff5b9") if is_new else Color("ecf8ff"),15,2,Color("ffdc65") if is_new else Color("c9e3ff"))
-	var dense := r.size.y<100 and not odds
-	var h := r.size.y-65 if not odds else r.size.y-45
-	var area := Rect2(x+5,y+13,w-10,h)
-	if dense:
-		area = Rect2(x+17,y+7,w-35,36)
-	elif not odds:
-		area = area.grow(-6)
-	reveal(id,area,is_new,i)
-	label(pop,item_name(id),Rect2(x+4,bottom-(32 if odds else (51 if dense else 56)),w-8,22),16)
-	if is_new:
-		badge(pop,Rect2(x+1,y-6,35 if small else 40,21),"NEW",RED,12)
-	if odds:
-		return
-	if not small:
-		badge(pop,Rect2(r.end.x-29,y+5,27,23),"×"+str(count),WHITE,14)
-	else:
-		badge(pop,Rect2(x+w-20,y+2,20,19),str(i+1),WHITE,12)
-	var txt := gauge(id,Rect2(x+9,bottom-(29 if dense else 34),w-18,7))
-	label(pop,txt,Rect2(x+3,bottom-(23 if dense else 26),w-6,19),15,MUTED)
-	if ready_up(id):
-		badge(pop,Rect2(x-3,y+19,23,23),"↑",Color("45f499"),19)
+	if fill.size.x>=1:
+		box(c,fill,Color("3de6aa").lerp(WHITE,0.4*glow),mini(5,int(fill.size.x*0.5)))
+	if added<=0: return
+	var q := smoothstep(0.06,0.42,elapsed)
+	if q>0 and q<1:
+		var pos := Vector2(58,91).lerp(Vector2(fill.end.x,y),q)+Vector2(-47*sin(PI*q),0)
+		var sz := Vector2(27,33)*(1-0.74*q)
+		c.draw_set_transform(pos,-0.17*(1-q))
+		Kit.draw_jelly(c,"tile_yellow",Rect2(-sz/2,sz),false,4)
+		art(c,id,Rect2(-sz*0.4,sz*0.8))
+		c.draw_set_transform(Vector2.ZERO)
+	var shine := _pop_wave(elapsed,0.35,0.61)
+	if shine>0.01:
+		Kit.art_icon(c,"art_sparkle.png",Vector2(fill.end.x,y-4),20*shine)
 
 func paint_popup() -> void:
 	var h := pop.size.y
@@ -761,12 +993,9 @@ func paint_popup() -> void:
 		title = kind+word(" 뽑기 확률"," odds")
 		var n := pool.size()
 		if n>0:
-			label(c,word("%d종 · 각 1/%d (약 %.2f%%)","%d items · 1/%d (%.2f%%)")%[n,n,100.0/n],Rect2(20,57,314,34),18,MUTED)
-		for i in n:
-			var id: String = pool[i]
-			draw_tile(grid_rect(i),id,(GameState.weapon_level(id) if gear else GameState.cat_grade(id))==0,0,i)
-		label(c,word("NEW는 아직 보유하지 않은 대상이에요.","NEW means you do not own this yet."),Rect2(15,492,324,25),16)
-		label(c,word("최대 수량을 모으면 뽑기에서 제외돼요.","Fully collected items leave the pool."),Rect2(15,517,324,25),16,MUTED)
+			var percent := ("≈" if 10000%n else "")+str(snappedf(100.0/n,0.01)).trim_suffix(".0")
+			label(c,word("%d종 · 각 %s%%","%d items · %s%% each")%[n,percent],Rect2(20,57,314,34),18,MUTED)
+		label(c,word("카드를 최대 수량까지 모으면 뽑기에서 제외돼요.","Fully collected items leave the pool."),Rect2(15,505,324,25),16,MUTED)
 		face(c,Rect2(18,h-80,318,55),tr("UI_CONFIRM"),YELLOW)
 	elif state==CONFIRM:
 		title = word("다시 뽑기","Draw again")
@@ -776,7 +1005,6 @@ func paint_popup() -> void:
 			return
 		label(c,kind+word(" %d회 · 유료 뽑기"," ×%d · Paid draw")%quote[0],Rect2(20,70,314,35),21)
 		box(c,Rect2(20,116,314,98),ICE,16)
-		price(c,124,127,quote[1])
 		var ok: bool = quote[2]>=quote[1] and not quote[3]
 		var msg := word("잔액 %s → %s","Balance %s → %s")%[Kit.commas(quote[2]),Kit.commas(quote[2]-quote[1])]
 		if not ok:
@@ -784,6 +1012,7 @@ func paint_popup() -> void:
 		label(c,msg,Rect2(28,162,298,43),19,INK if ok else RED)
 		face(c,Rect2(18,h-80,155,55),word("취소","Cancel"),WHITE)
 		face(c,Rect2(181,h-80,155,55),word("뽑기","Draw") if ok else word("불가","Unavailable"),YELLOW if ok else Color("bad1e6"))
+		_paint_retry_cost(c,false)
 	else:
 		title = paint_result(kind)
 		if not host._gacha_sold_out(mode):
@@ -791,7 +1020,10 @@ func paint_popup() -> void:
 			var retry_y := face(c,Rect2(53,h-134,248,46),"",WHITE)
 			label(c,word("다시 %d회","Again ×%d")%data[0],Rect2(68,h-137+retry_y,110,46),18)
 			price(c,179,h-129+retry_y,data[1])
-		face(c,Rect2(18,h-80,155,55),action_name(),Color("d6e4ef") if result_action.disabled else BLUE)
+		var action := Rect2(18,h-80,155,55)
+		face(c,action,action_name(),Color("d6e4ef") if result_action.disabled else BLUE)
+		if _applied_time<APPLIED_TIME:
+			_draw_applied(c,action)
 		face(c,Rect2(181,h-80,155,55),tr("UI_CONFIRM"),YELLOW)
 	label(c,title,Rect2(54,15,246,43),25)
 
@@ -879,13 +1111,13 @@ func short_retry() -> bool:
 func paint_short_retry(c: Control,h: int) -> void:
 	var kind := word("캔","Cans") if gear else word("골드","Gold")
 	box(c,Rect2(18,70,318,94),Color("129fff"),18)
-	Kit.draw_tex(c,"can.png" if gear else "coin.png",Rect2(33,88,58,58))
 	box(c,Rect2(100,81,224,72),WHITE,16)
 	label(c,word("%s %s개 더 필요해요","%s · Need %s more")%[kind,Kit.commas(quote[1]-quote[2])],Rect2(103,86,218,32),20,Color("b43232"))
 	label(c,word("필요 %s개    보유 %s개","Cost %s   Have %s")%[Kit.commas(quote[1]),Kit.commas(quote[2])],Rect2(104,118,216,28),16,MUTED)
 	label(c,(word("장비","Gear") if gear else word("캐릭터","Cat"))+word(" %d회 · 유료 뽑기"," ×%d · Paid draw")%quote[0],Rect2(20,177,314,39),18,MUTED)
 	face(c,Rect2(18,h-80,155,55),word("취소","Cancel"),WHITE,19)
 	face(c,Rect2(181,h-80,155,55),kind+word(" 획득 방법"," guide"),YELLOW,18)
+	_paint_retry_cost(c,true)
 
 
 var result_action: Button
@@ -895,9 +1127,58 @@ var result_lock := 0.0
 func active_row() -> Dictionary:
 	return hits[selected_row] if ordered else groups[selected_row]
 
+const PICK_TIME := 0.32
+var _pick_time := PICK_TIME
+var _pick_ratio := 0.0
+var _pick_layers: Array[Control] = []
+
+# Separate alpha layers preserve custom cat artwork and the original gear size.
+func _paint_pick(layer: Control) -> void:
+	art(layer,layer.get_meta("item"),Rect2(-73,-73,146,146))
+
+func _pose_pick() -> void:
+	if _pick_layers.is_empty(): return
+	var q := _pick_time/PICK_TIME
+	var fade := smoothstep(0,0.32,q)
+	var rise := smoothstep(0.08,0.56,q)
+	var center := Vector2(177,170)
+	_pick_layers[0].position = center-Vector2(0,5*fade)
+	_pick_layers[0].modulate.a = 1-fade
+	_pick_layers[1].position = center+Vector2(0,19*(1-rise)-4*_pop_wave(q,0.34,1))
+	_pick_layers[1].modulate.a = rise
+	for layer in _pick_layers:
+		layer.visible = q<1 and layer.modulate.a>0
+
 func pick_row(i: int) -> void:
-	if result_lock>0: return
+	var rows := hits if ordered else groups
+	if result_lock>0 or state!=RESULT or i<0 or i>=rows.size(): return
+	var old_id: String = active_row().id
+	var new_id: String = rows[i].id
+	if old_id!=new_id: _applied_time = APPLIED_TIME
+	if old_id!=new_id and not DrawMotion._skip():
+		var previous := status(old_id)
+		var ratio := clampf(float(previous[0])/maxi(1,previous[1]),0,1)
+		_pick_ratio = lerpf(_pick_ratio,ratio,smoothstep(0.16,1.0,_pick_time/PICK_TIME))
+		# Retain the most visible outgoing image on a rapid second tap.
+		if _pick_time<PICK_TIME*0.22 and not _pick_layers.is_empty():
+			old_id = _pick_layers[0].get_meta("item")
+		if _pick_layers.is_empty():
+			for slot in 2:
+				var layer := Control.new()
+				layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				layer.draw.connect(_paint_pick.bind(layer))
+				pop.add_child(layer)
+				_pick_layers.append(layer)
+		_pick_layers[0].set_meta("item",old_id)
+		_pick_layers[1].set_meta("item",new_id)
+		for layer in _pick_layers: layer.queue_redraw()
+		_pick_time = 0.0
+	elif DrawMotion._skip():
+		_pick_time = PICK_TIME
+	_pose_pick()
 	selected_row = i
+	_group_phase = 0.0 if ordered else 1.0
+	age = 2.0
 	sync_result_action()
 	Sfx.play("click")
 	pop.queue_redraw()
@@ -911,23 +1192,40 @@ func sync_result_action() -> void:
 	result_action.accessibility_name = action_name()
 	result_action.mouse_default_cursor_shape = Control.CURSOR_ARROW if result_action.disabled else Control.CURSOR_POINTING_HAND
 
-func gear_hint(id: String, is_new: bool) -> String:
-	if GameState.weapon_level(id)>=W.LV_MAX:
-		return word("최대 단계에 도달했어요!","Maximum stage reached!")
-	if GameState.weapon_cards_ready(id):
-		if GameState.can_upgrade_weapon(id):
-			return word("장비 탭에서 강화할 수 있어요!","Upgrade in the Gear tab!")
-		var missing := GameState.weapon_upgrade_gold(id)-GameState.gold
-		return word("강화에 골드 %s개가 더 필요해요","Need %s more gold to upgrade")%Kit.commas(missing)
-	if GameState.equipped_weapon()==id:
-		return word("새 장비를 장착했어요!","New gear equipped!") if is_new else word("현재 장착 중인 장비예요","Currently equipped")
-	return word("새 장비를 바로 장착해 보세요!","Equip your new gear!") if is_new else word("장비 카드를 1장 더 모았어요","Collected 1 more gear card")
-
 func action_name() -> String:
 	var id: String = active_row().id
 	if gear:
 		return tr("WPN_EQUIPPED") if GameState.equipped_weapon()==id else word("바로 장착","Equip")
 	return word("대표 설정 완료","Selected") if GameState.selected_cat==id else word("대표 설정","Select cat")
+
+const APPLIED_TIME := 0.80
+var _applied_time := APPLIED_TIME
+
+func _draw_applied(c: Control, action: Rect2) -> void:
+	var glow := _pop_wave(_applied_time,0,0.42)
+	if glow>0.01:
+		box(c,action.grow(-2),Color(0.77,1,0.77,0.26*glow),14)
+		for side in [-1,1]:
+			var at := action.get_center()+Vector2(75*side,20*side-10*_applied_time)
+			Kit.art_icon(c,"art_sparkle.png",at,22*glow)
+	var t := _applied_time-0.07
+	if t<=0: return
+	var anchor := Vector2(255,206 if hits.size()==1 else 222)
+	var strength := (smoothstep(0,0.115,t)+0.11*_pop_wave(t,0.07,0.24))*(1-smoothstep(0.52,0.73,t))
+	if strength<0.01: return
+	c.draw_set_transform(anchor+Vector2(0,9*(1-strength)),0,Vector2.ONE*strength)
+	c.draw_circle(Vector2.ZERO,20,INK,true,-1,true)
+	c.draw_circle(Vector2.ZERO,17,Color("31e1a3"),true,-1,true)
+	var pts := PackedVector2Array([Vector2(-8,-1),Vector2(-2,6),Vector2(9,-7)])
+	c.draw_polyline(pts,INK,4.3,true)
+	for point in pts: c.draw_circle(point,2.15,INK,true,-1,true)
+	c.draw_set_transform(Vector2.ZERO)
+	var pulse := _pop_wave(t,0.02,0.45)
+	if pulse>0.01:
+		for i in 3:
+			var angle: float = [-0.77,-2.33,0.37][i]
+			var at := anchor+Vector2.from_angle(angle)*(24+17*smoothstep(0,0.45,t))
+			Kit.art_icon(c,"art_sparkle.png",at,(13+i*4)*pulse)
 
 func apply_prize() -> void:
 	if state!=RESULT or result_lock>0: return
@@ -940,6 +1238,9 @@ func apply_prize() -> void:
 		GameState.set_feature_cat(id)
 		host._refresh_seats()
 		host._refresh_currency()
+	# Verify that the requested item really became active before showing success.
+	if (GameState.equipped_weapon() if gear else GameState.selected_cat)!=id: return
+	_applied_time = APPLIED_TIME if DrawMotion._skip() else 0.0
 	Sfx.play("record")
 	host._sync_hud()
 	sync_result_action()
@@ -963,53 +1264,106 @@ func paint_result(kind: String) -> String:
 		c.draw_colored_polygon(poly,rays)
 	for point in [Vector2(36,155),Vector2(280,102),Vector2(312,181),Vector2(65,215)]:
 		star(c,point,11,YELLOW)
-	badge(c,Rect2(23,61,69,30),"NEW" if hit.new else word("카드 +%d","+%d")%hit.count,RED if hit.new else BLUE,16)
+	badge(c,Rect2(23,61,69,30),"NEW" if hit.new else (word("카드 +1","+1") if single else word("중복","Duplicate")),RED if hit.new else BLUE,16)
 	var r := 73+7*sin(PI*clampf(age/0.28,0,1))
-	art(c,id,Rect2(center-Vector2.ONE*r,Vector2.ONE*2*r))
-	var y := 244 if single else 259
-	box(c,Rect2(67,y,220,43),rgb,16,3,Color("683ecc" if gear else "c1284b"))
-	star(c,Vector2(89,y+20),8,YELLOW)
-	star(c,Vector2(265,y+20),8,YELLOW)
-	var amount := 0
-	for row in hits:
-		if row.id==id: amount+=1
-	label(c,item_name(id)+("  ×%d"%amount if not single else ""),Rect2(102,y,150,38),22,WHITE)
-	var stage := GameState.weapon_level(id) if gear else GameState.cat_grade(id)
-	var txt := gauge(id,Rect2(119,315,132,14))
-	var goal := word("%d단계까지","Stage %d")%(stage+1) if txt!="MAX" else "MAX"
-	if gear and txt=="MAX":
-		goal = word("최대 단계","Max stage")
-	label(c,goal,Rect2(24,306,89,31),17,MUTED)
-	label(c,txt,Rect2(258,306,72,31),17,MUTED)
-	if single:
-		box(c,Rect2(29,353,296,51),ICE,16)
-		if gear:
-			var summary: String = word("%d단계","Stage %d")%stage+" · "+host._wpn.book.metric(id,stage)
-			label(c,summary,Rect2(34,354,286,24),16,INK)
-			label(c,gear_hint(id,hit.new),Rect2(34,377,286,24),15,MUTED)
-		else:
-			var info := word("대표 고양이로 설정해 보세요!","Set as your main cat!")
-			if GameState.selected_cat==id: info = word("현재 대표 고양이예요!","Your current main cat!")
-			label(c,info,Rect2(34,355,286,47),18,MUTED)
+	var picking := not single and _pick_time<PICK_TIME
+	if picking:
+		var q := _pick_time/PICK_TIME
+		var sparkle := _pop_wave(q,0.4,1)
+		if sparkle>0.01:
+			Kit.art_icon(c,"art_sparkle.png",center+Vector2(76,-49-16*q),22*sparkle)
 	else:
-		label(c,word("총 %d장    ·    신규 %d종    ·    중복 %d장","Total %d    ·    New %d    ·    Duplicates %d")%[hits.size(),fresh,hits.size()-fresh],Rect2(13,337,328,32),18)
-		var rows := hits if ordered else groups
-		for i in rows.size():
-			var tile := grid_rect(i)
-			var enter := smoothstep(0.026*i,0.026*i+0.16,age)
-			tile.position.y += 10*(1-enter)
-			var row: Dictionary = rows[i]
-			if selected_row==i: box(c,tile.grow(2),Color("00a0ff"),14)
-			box(c,tile,Color("fff4c6") if row.new else ICE,12,2,Color("ffda62") if row.new else Color("bdd9ff"))
-			if tile.size.y>60:
-				art(c,row.id,Rect2(tile.position+Vector2(6,9),Vector2(49,49)))
-				label(c,item_name(row.id),Rect2(tile.position+Vector2(3,59),Vector2(55,22)),15)
-			else:
-				art(c,row.id,Rect2(tile.get_center()-Vector2(21,23),Vector2(42,42)))
-			if not ordered and row.count>1:
-				badge(c,Rect2(tile.position+Vector2(35,-3),Vector2(28,18)),"×%d"%row.count,WHITE,13)
-		var link := word("중복 합쳐 보기","Group duplicates") if ordered else word("뽑은 순서대로 %d개 보기","Show %d in order")%hits.size()
+		art(c,id,Rect2(center-Vector2.ONE*r,Vector2.ONE*2*r))
+	var y := 244 if single else 259
+	var amount := 0
+	var first := false
+	for row in hits:
+		if row.id==id:
+			amount+=1
+			first = first or row.new
+	var stage := GameState.weapon_level(id) if gear else GameState.cat_grade(id)
+	var fx_time := 2.0 if DrawMotion._skip() else age
+	if single:
+		box(c,Rect2(67,y,220,43),rgb,16,3,Color("683ecc" if gear else "c1284b"))
+		label(c,item_name(id),Rect2(73,y,208,38),23,WHITE)
+		Marks.row(c,Vector2(177,309),stage,13,fx_time,hit.new)
+		if gear:
+			box(c,Rect2(67,333,220,31),ICE,15)
+			label(c,host._wpn.book.metric(id,stage),Rect2(76,333,202,31),17)
+		growth_line(c,id,true,395 if gear else 373,fx_time,amount-int(first))
+	else:
+		box(c,Rect2(20,y,314,42),rgb,16,3,Color("683ecc" if gear else "c1284b"))
+		var suffix := "  ×%d"%amount if ordered and amount>1 else ""
+		var opacity := smoothstep(0,0.16,_pick_time) if picking else 1.0
+		label(c,item_name(id)+suffix,Rect2(26,y,180,39),21,Color(WHITE,opacity))
+		box(c,Rect2(207,y+4,117,30),WHITE,15)
+		Marks.row(c,Vector2(265,y+19),stage,11,fx_time,hit.new)
+		growth_line(c,id,false,321,fx_time,amount-int(first))
+		label(c,word("신규 %d종    ·    중복 %d장","New %d    ·    Duplicates %d")%[fresh,hits.size()-fresh],Rect2(13,337,328,32),18)
+		if _group_phase!=(0.0 if ordered else 1.0):
+			_draw_group_motion(c)
+		else:
+			var rows := hits if ordered else groups
+			for i in rows.size():
+				var tile := grid_rect(i)
+				var enter := smoothstep(0.026*i,0.026*i+0.16,age)
+				tile.position.y += 10*(1-enter)
+				var row: Dictionary = rows[i]
+				if selected_row==i: box(c,tile.grow(2),Color("00a0ff"),14)
+				box(c,tile,Color("fff4c6") if row.new else ICE,12,2,Color("ffda62") if row.new else Color("bdd9ff"))
+				if tile.size.y>60:
+					art(c,row.id,Rect2(tile.position+Vector2(6,9),Vector2(49,49)))
+					label(c,item_name(row.id),Rect2(tile.position+Vector2(3,59),Vector2(55,22)),15)
+				else:
+					art(c,row.id,Rect2(tile.get_center()-Vector2(21,23),Vector2(42,42)))
+				if not ordered and row.count>1:
+					badge(c,Rect2(tile.position+Vector2(35,-3),Vector2(28,18)),"×%d"%row.count,WHITE,13)
+		var link := word("중복 합쳐 보기","Group duplicates") if ordered else word("뽑은 순서로 보기","Show in order")
 		label(c,link+" 〉",Rect2(40,482,274,36),16,MUTED)
 		c.draw_line(Vector2(109,510),Vector2(245,510),MUTED)
-	if single and hit.new: return word("새 %s 획득!","New %s!")%kind
 	return kind+word(" 뽑기 결과"," results")
+
+
+func _draw_group_motion(c: Control) -> void:
+	var f := smoothstep(0,1,_group_phase)
+	var indices := {}
+	for i in groups.size():
+		indices[groups[i].id] = i
+	# Representatives stay underneath the incoming duplicates.
+	for copies in [false,true]:
+		var seen := {}
+		for i in hits.size():
+			var row: Dictionary = hits[i]
+			var duplicate_card := seen.has(row.id)
+			seen[row.id] = true
+			if copies!=duplicate_card: continue
+			var ix: int = indices[row.id]
+			var src := _result_rect(i,false)
+			var dst := _result_rect(ix,true)
+			var center := src.get_center().lerp(dst.get_center(),f)
+			var dim := src.size.lerp(dst.size,f)
+			var fade := 1.0
+			if duplicate_card:
+				fade = 1.0-smoothstep(0.32,0.93,f)
+				if fade<=0: continue
+				center.y -= 9*sin(PI*f)
+				dim = src.size*(1-0.64*f)
+			var tile := Rect2(center-dim/2,dim)
+			if not duplicate_card and ix==0: box(c,tile.grow(2),Color("00a0ff"),14)
+			var bg := Color("fff4c6") if row.new else ICE
+			var edge := Color("ffda62" if row.new else "bdd9ff")
+			box(c,tile,Color(bg,fade),12,2,Color(edge,fade))
+			var expand := f if dst.size.y>60 and not duplicate_card else 0.0
+			var r := lerpf(21,24.5,expand)
+			if duplicate_card: r *= 1-smoothstep(0.23,1,f)
+			var at := center-Vector2(0,lerpf(2,11,expand))
+			if r>0.1: art(c,row.id,Rect2(at-Vector2.ONE*r,Vector2.ONE*r*2))
+			if duplicate_card: continue
+			if expand>0.66:
+				label(c,item_name(row.id),Rect2(tile.position+Vector2(3,59),Vector2(55,22)),15,Color(INK,smoothstep(0.66,1,f)))
+			var count: int = groups[ix].count
+			if count>1 and f>0.76:
+				var gain := smoothstep(0.76,1,f)
+				var sz := Vector2(28,18)*gain
+				if gain>0.35:
+					badge(c,Rect2(tile.position+Vector2(49,6)-sz/2,sz),"×%d"%count,WHITE,maxi(6,roundi(13*gain)))

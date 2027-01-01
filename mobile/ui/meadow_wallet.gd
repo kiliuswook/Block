@@ -4,6 +4,27 @@ signal travel(shop_page: int)
 var cans := false
 var cost := 0
 var banner: Control
+const INTRO_DURATION := 0.856
+var _elapsed := INTRO_DURATION
+var _methods: Array[Button] = []
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree() or dialog.closing:
+		set_process(false)
+		return
+	_elapsed = INTRO_DURATION if M.Motion._skip() else minf(INTRO_DURATION,_elapsed+delta)
+	_pose_intro()
+
+func _pose_intro() -> void:
+	banner.queue_redraw()
+	for i in _methods.size():
+		var start := 0.192+0.103*i
+		var rise := smoothstep(start,start+0.24,_elapsed)
+		var b := _methods[i]
+		b.position.y = b.get_meta("rest_y")+6.0*(1.0-rise)
+		b.modulate.a = lerpf(0.69,1.0,rise)
+		b.queue_redraw()
+	set_process(_elapsed<INTRO_DURATION)
 
 func _fit() -> void:
 	super()
@@ -20,6 +41,8 @@ func _ready() -> void:
 func open(use_cans: bool, price: int) -> void:
 	cans = use_cans
 	cost = price
+	_methods.clear()
+	_elapsed = INTRO_DURATION if M.Motion._skip() else 0.0
 	for child in panel.get_children():
 		child.hide()
 		child.queue_free()
@@ -39,6 +62,7 @@ func open(use_cans: bool, price: int) -> void:
 		sub = _ko("캔 %d개로 골드 %d개 교환 · 보유 캔 %d개","%d cans for %d gold · Owned: %d")%[rate[0],rate[1],GameState.cans]
 	_method(176,first,detail,0 if cans else -1)
 	_method(255,second,sub,(1 if shop else 0) if cans else 2)
+	_pose_intro()
 	_key(Rect2(18,340,155,55),_ko("돌아가기","Back"),close,WHITE,19,15)
 	var go := _ko("플레이 탭 보기","Play tab")
 	if cans:
@@ -60,17 +84,33 @@ func _summary(c: Control) -> void:
 	_picture(c,"can.png" if cans else "coin.png",Rect2(14,19,56,56))
 	_box(c,Rect2(83,12,222,70),Color.WHITE,16)
 	var text := _ko("캔 %s개 부족","Need %s cans") if cans else _ko("골드 %s개 부족","Need %s gold")
-	_txt(c,text%UiKit.commas(maxi(0,cost-have)),86,34,216,21,DANGER,true)
+	var amount := text%UiKit.commas(maxi(0,cost-have))
+	var pulse := sin(PI*smoothstep(0.015,0.34,_elapsed)) if _elapsed<0.34 else 0.0
+	c.draw_set_transform(Vector2(194,34-2*pulse),0,Vector2.ONE*(1+0.05*pulse)/3)
+	M.label(c,amount,Rect2(-324,-42,648,84),63,DANGER,true,profile_font)
+	c.draw_set_transform(Vector2.ZERO)
+	if _elapsed>0.095 and _elapsed<INTRO_DURATION:
+		var alpha := smoothstep(0.088,0.216,_elapsed)*(1-smoothstep(0.525,INTRO_DURATION,_elapsed))
+		var width := minf(216,profile_font.get_string_size(amount,HORIZONTAL_ALIGNMENT_LEFT,-1,63).x/3+4)
+		var start := Vector2(194-width/2,49)
+		var end := start+Vector2(width*smoothstep(0.095,0.335,_elapsed),0)
+		c.draw_line(start,end,Color("ff8866",alpha),3,true)
 	_txt(c,_ko("필요 %s개    보유 %s개","Cost %s    Have %s")%[UiKit.commas(cost),UiKit.commas(have)],86,61,216,16,MUTED,true)
 
 func _method(y: int,title: String,detail: String,dest: int) -> void:
-	_key(Rect2(18,y,318,68),"",_go.bind(dest),ICE,17,15,func(c,cy):
+	var delay := 0.38+0.103*_methods.size()
+	var b := _key(Rect2(18,y,318,68),"",_go.bind(dest),ICE,17,15,func(c,cy):
 		_txt(c,title,14,cy-11,268,18)
 		_txt(c,detail,14,cy+12,268,15,MUTED)
-		_txt(c,"〉",287,cy,24,19,MUTED,true)).accessibility_name = title
+		var shift := 4*sin(PI*smoothstep(delay,delay+0.336,_elapsed))
+		_txt(c,"〉",287+shift,cy,24,19,MUTED,true))
+	b.accessibility_name = title
+	b.set_meta("rest_y",y)
+	_methods.append(b)
 
 func _go(dest: int) -> void:
-	if visible:
-		close()
+	if visible and not dialog.closing:
+		# Navigation may open another modal in this frame.
+		hide()
 		travel.emit(dest)
 

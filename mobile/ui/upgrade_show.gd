@@ -1,30 +1,28 @@
 extends Control
+const Marks := preload("res://mobile/ui/growth_marks.gd")
 ## 업그레이드 연출 — 냥이·장비 정보 팝업의 [업그레이드]를 누르면 화면 전체에 뜬다
 ## (2026-12-12 원더 "아이템, 장비 업그레이드 연출 적용"). 세부 docs/systems/upgrade_show.md.
-##   ① 모으기(T_CHARGE): 파란 무대에 지금 단계 모습 — 카드가 날아와 박힐 때마다 커지고 떨린다
-##   ② 번쩍: 흰 섬광 · 금빛 무대 · 새 단계 모습이 튀어나오며 빛살 · 별 · 종이 조각
-##   ③ 이름 · 별 4개(새 별이 쾅 찍힌다) · `{이름} {n}단계 달성!` · 바뀐 점 카드 · 화면을 누르면 계속
-## 누르기: ① 중이면 ②로 건너뛰고, ③에서는 SHOW_LOCK 뒤에 닫힌다.
-## 그림은 뽑기 연출과 같은 공용 이펙트(GachaShow.rays/ring/burst)와 UiKit 그림을 쓴다.
-
+## 화면 아래에서 카드 6장을 모은 뒤 새 단계 파츠만 탄성 있게 등장한다.
+const Sprite := preload("res://core/scripts/cat_sprite.gd")
+const Motion := preload("res://core/scripts/ui_motion.gd")
 const UiKit := preload("res://core/scripts/ui_kit.gd")
 const GachaShow := preload("res://core/scripts/gacha_show.gd")
 const Weapons := preload("res://core/scripts/weapons.gd")
 
 signal finished
 
-const T_IN := 0.18
-const T_CHARGE := 1.15  # 이때 번쩍 (카드가 다 박힌 뒤)
+const T_CHARGE := 0.86
 const CARDS := 6
-const CARD_AT := 0.16  # 첫 카드 출발
-const CARD_STEP := 0.10
-const CARD_FLY := 0.34
+const CARD_FLY := 0.64 * T_CHARGE / 1.15
+const JELLY := [
+	Vector4(0, 0, 0, 0), Vector4(0.075, 1.06, 0.46, -0.05),
+	Vector4(0.205, 0.91, 1.235, 0.084), Vector4(0.33, 1.105, 0.862, -0.055),
+	Vector4(0.445, 0.973, 1.065, 0.027), Vector4(0.56, 1.014, 0.978, -0.013),
+	Vector4(0.69, 1, 1, 0)]
 const T_STAR := 0.42  # 번쩍 뒤 새 별이 찍히기 시작
 const STAR_IN := 0.2
 const T_INFO := 0.66  # 바뀐 점 카드
 const SHOW_LOCK := 0.7  # 번쩍 뒤 이만큼은 닫히지 않는다 (연타로 새 모습을 못 보는 일 방지)
-const BG := [Color("3fa9ea"), Color("8bdcff")]  # 모으는 동안 [바탕, 빛살]
-const BG_GOLD := [Color("ffb31f"), Color("ffdf7a")]
 const PAD := 24.0  # 바뀐 점 카드 안 여백 (docs/art/ui_spacing.md)
 const ROW_H := 64.0
 
@@ -36,9 +34,12 @@ var _clock := 0.0
 var _boomed := false
 var _starred := false
 var _landed := 0
-var _bump := 0.0  # 카드가 박힌 순간 1 → 0
-var _hero: Control  # 주인공만 따로 (modulate 로 하얗게)
-var _front: Control  # 섬광 · 글자
+var _cards: Array[Dictionary] = []
+var _rng := RandomNumberGenerator.new()
+var _quiet := false
+var _hero: Control
+var _tiles: Array[Control] = []
+var _front: Control  # 반짝임 · 글자
 
 
 func _ready() -> void:
@@ -46,6 +47,10 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_hero = _layer(_draw_hero)
+	for i in CARDS:
+		var tile := _layer(_draw_tile)
+		tile.hide()
+		_tiles.append(tile)
 	_front = _layer(_draw_front)
 
 
@@ -66,8 +71,18 @@ func play(k: String, item: String, level: int) -> void:
 	_boomed = false
 	_starred = false
 	_landed = 0
-	_bump = 0.0
+	_clock = 0.0
+	_quiet = Motion._skip()
+	_shuffle_cards()
+	if _quiet:
+		t = T_CHARGE
+		_landed = CARDS
+	for tile in _tiles:
+		tile.queue_redraw()
 	visible = true
+	if _quiet:
+		_process(0.0)
+		return
 	Sfx.play("crank", 0.9)
 	_redraw()
 
@@ -75,6 +90,7 @@ func play(k: String, item: String, level: int) -> void:
 ## 화면 누르기 — 모으는 중이면 번쩍으로, 다 보였으면 닫는다.
 func tap() -> void:
 	if not _boomed:
+		_landed = CARDS
 		t = T_CHARGE
 	elif t - T_CHARGE >= SHOW_LOCK:
 		close()
@@ -99,11 +115,11 @@ func _process(delta: float) -> void:
 		return
 	_clock += delta
 	t += delta
-	_bump = maxf(0.0, _bump - delta * 7.0)
 	if not _boomed:
-		while _landed < CARDS and t >= CARD_AT + _landed * CARD_STEP + CARD_FLY:
+		var previous := _landed
+		while _landed < CARDS and t >= _cards[_landed].start + CARD_FLY:
 			_landed += 1
-			_bump = 1.0
+		if previous != _landed and t < T_CHARGE:
 			Sfx.play("lock", 0.9 + _landed * 0.09)
 			GameState.haptic(0.2 + _landed * 0.05, 0.03)
 		if t >= T_CHARGE:
@@ -122,14 +138,8 @@ func _process(delta: float) -> void:
 
 
 func _redraw() -> void:
-	# 모을수록 하얗게 달아오르고, 번쩍인 뒤 제 색으로 돌아온다
-	var lum := 1.0
-	if _boomed:
-		lum = lerpf(6.0, 1.0, clampf((t - T_CHARGE) / 0.35, 0.0, 1.0))
-	else:
-		lum = 1.0 + 1.6 * pow(clampf((t - 0.5) / (T_CHARGE - 0.5), 0.0, 1.0), 2.0) + 0.35 * _bump
-	_hero.modulate = Color(lum, lum, lum)
 	queue_redraw()
+	_update_cards()
 	_hero.queue_redraw()
 	_front.queue_redraw()
 
@@ -143,45 +153,130 @@ func _c() -> Vector2:
 	return Vector2(size.x / 2.0, size.y * 0.36)
 
 
-func _shake() -> Vector2:
-	var amp := 0.0
-	if not _boomed:
-		amp = 9.0 * pow(clampf(t / T_CHARGE, 0.0, 1.0), 2.0) + 5.0 * _bump
-	else:
-		amp = 16.0 * maxf(0.0, 1.0 - (t - T_CHARGE) / 0.3)
-	return Vector2(sin(_clock * 71.0), cos(_clock * 59.0)) * amp
-
-
 func _draw() -> void:
-	var a := clampf(t / T_IN, 0.0, 1.0)
-	var u := t - T_CHARGE
-	var g := 1.0 if _boomed else 0.0  # 섬광이 덮는 순간 바로 금빛 (섞으면 탁한 색이 낀다)
-	draw_rect(Rect2(Vector2.ZERO, size), Color((BG[0] as Color).lerp(BG_GOLD[0], g), a))
 	var c := _c()
 	var d := _d()
-	GachaShow.rays(self, c, size.length(), _clock * (0.5 if _boomed else 0.9), 14,
-			Color((BG[1] as Color).lerp(BG_GOLD[1], g), 0.85 * a))
-	var heat := 1.0 if _boomed else clampf(t / T_CHARGE, 0.0, 1.0)
-	for k in 4:
-		draw_circle(c, d * (1.05 - 0.18 * k) * (0.7 + 0.3 * heat), Color(1, 1, 1, 0.12 * a * (0.4 + heat)))
-	if _boomed:  # 종이 조각·별은 주인공 뒤에서 터진다
-		GachaShow.ring(self, c, u / 0.55, d * 1.25)
-		GachaShow.ring(self, c, (u - 0.12) / 0.6, d * 1.6)
-		GachaShow.burst(self, c, u / 1.5, 34, d * 1.5, 17)
-		GachaShow.burst(self, c, (u - 0.1) / 1.1, 14, d * 1.2, 31, true)
+	var u := t - T_CHARGE
+	var a := smoothstep(0.0, 0.14, t)
+	var gold := 1.0 if _quiet else smoothstep(-0.12, 0.12, u)
+	var bg := Color("248fe6").lerp(Color("ffb323"), gold)
+	var ray := Color("66cffa").lerp(Color("ffdf80"), gold)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(bg, a))
+	GachaShow.rays(self, c, size.length(), 0.0 if _quiet else t * 0.21, 14, Color(ray, 0.78 * a))
+	for j in 5:
+		draw_circle(c, d * (0.89 - 0.105 * j + 0.06 * gold), Color(1, 1, 1, 0.095 * a), true, -1, true)
+	if u >= 0 and not _quiet:
+		GachaShow.burst(self, c, u / 1.22, 12, d * 1.32, 17)
+
+
+func _spring(u: float) -> Vector3:
+	for i in range(1, JELLY.size()):
+		var a: Vector4 = JELLY[i - 1]
+		var b: Vector4 = JELLY[i]
+		if u <= b.x:
+			var pose := a.lerp(b, smoothstep(a.x, b.x, u))
+			return Vector3(maxf(pose.y, 0.001), maxf(pose.z, 0.001), pose.w)
+	return Vector3(1, 1, 0)
 
 
 func _draw_hero(ci: Control) -> void:
-	var c := _c() + _shake()
-	var d := _d()
-	var s := 1.0
-	if _boomed:
-		var u := t - T_CHARGE
-		s = GachaShow._back(clampf(u / 0.32, 0.0, 1.0), 2.6) * 0.5 + 0.5
-		c.y += sin(_clock * 2.6) * 8.0 * clampf((u - 0.5) / 0.4, 0.0, 1.0)
+	var u := t - T_CHARGE
+	var s := 0.8 + 0.14 * smoothstep(0, T_CHARGE, t) + 0.06 * smoothstep(0, 0.2, u)
+	var d := _d() * s
+	var c := _c()
+	if _quiet or u >= 0.69 or not _boomed:
+		_paint(ci, c, _d() if _quiet else d, lv if _boomed else lv - 1)
+		return
+	var pose := _spring(u)
+	if kind == "cat":
+		var skin := GameState.cat_skin(id, lv - 1)
+		var sprite := str(skin.get("sprite", ""))
+		if Sprite.StageLayouts.STAGES.has(sprite) and skin.get("tints", {}).is_empty() and not skin.has("mix"):
+			_stage(ci, sprite, c, d * 0.86, pose, u)
+		else:
+			_paint(ci, c, d, lv)
+			_shine(ci, c, d, u)
 	else:
-		s = (0.72 + 0.025 * _landed + 0.07 * _bump) * clampf(0.6 + t / T_IN * 0.4, 0.0, 1.0)
-	_paint(ci, c, d * s, lv if _boomed else lv - 1)
+		_gear(ci, c, d, pose, u)
+
+
+# Match CatSprite._stage_image's back / base / middle / paws / front order.
+func _stage(ci: Control, sprite: String, c: Vector2, width: float, pose: Vector3, u: float) -> void:
+	var st: Dictionary = Sprite.StageLayouts.STAGES[sprite]
+	var base := Sprite.tier_texture(sprite, 0)
+	var tf := Sprite._place(c, width)
+	var k := tf.get_scale()
+	var origin := tf.origin - Sprite._pad(base) * k
+	var dir := Sprite.DIR + "stage/%s/" % sprite
+	var mid := false
+	var focus: Array[Vector2] = []
+	for z in [-1, 0, 1]:
+		if z == 0:
+			ci.draw_texture_rect(base, Rect2(origin, base.get_size() * k), false)
+		for part: Dictionary in st.parts:
+			if part.z != z or not (lv - 1 in part.tiers):
+				continue
+			var tex := Sprite._load(dir + str(part.n) + ".png")
+			if tex == null:
+				continue
+			var rect := Rect2(origin + part.at * k, tex.get_size() * k)
+			if not (lv - 2 in part.tiers):
+				var pivot := rect.get_center()
+				if pivot.y < c.y - width * 0.32:
+					pivot.y = rect.end.y
+				focus.append(rect.get_center())
+				ci.draw_set_transform(pivot, pose.z, Vector2(pose.x, pose.y))
+				rect.position -= pivot
+			ci.draw_texture_rect(tex, rect, false)
+			ci.draw_set_transform(Vector2.ZERO)
+			mid = mid or z == 0
+		if z == 0 and mid and st.paws != null:
+			var paws := Sprite._load(dir + "paws.png")
+			if paws:
+				ci.draw_texture_rect(paws, Rect2(origin + st.paws * k, paws.get_size() * k), false)
+	for point in focus:
+		_shine(ci, point, width / 0.86, u)
+
+
+func _gear(ci: Control, c: Vector2, d: float, pose: Vector3, u: float) -> void:
+	var tex := Weapons.icon_tex(id, lv)
+	if tex == null:
+		return
+	var extra := Vector2(maxf(0, pose.x - 1), maxf(0, pose.y - 1))
+	if id == "claw" and lv == 3:
+		_paint(ci, c, d, lv)
+		# The purple gem is baked into the 192 px icon.
+		var gem := PackedVector2Array([Vector2(28,72), Vector2(60,47), Vector2(95,72), Vector2(81,115), Vector2(41,115)])
+		var pivot := Vector2(61, 84)
+		var at := c + (pivot - Vector2(96,96)) * d / 192
+		var uv := PackedVector2Array()
+		for i in gem.size():
+			uv.append(gem[i] / 192)
+			gem[i] = (gem[i] - pivot) * d / 192
+		ci.draw_set_transform(at, pose.z, Vector2.ONE + Vector2(extra.dot(Vector2(0.58,0.44)), extra.dot(Vector2(0.55,0.87))))
+		ci.draw_colored_polygon(gem, Color.WHITE, uv, tex)
+		ci.draw_set_transform(Vector2.ZERO)
+		_shine(ci, at, d, u)
+	else:
+		_paint(ci, c, d * (1 + extra.y * 0.32 - extra.x * 0.23), lv)
+		_shine(ci, c, d, u)
+
+
+func _shine(ci: Control, at: Vector2, d: float, u: float) -> void:
+	var k := d / 179.4
+	_glint(ci, at + Vector2(-40,-12) * k, 25 * k, (u - 0.085) / 0.32)
+	_glint(ci, at + Vector2(42,-31) * k, 34 * k, (u - 0.165) / 0.37)
+	_glint(ci, at + Vector2(55,-5) * k, 15 * k, (u - 0.275) / 0.27)
+	_glint(ci, at + Vector2(-14,9) * k, 15 * k, (u - 0.37) / 0.27)
+
+
+func _glint(ci: Control, at: Vector2, w: float, q: float) -> void:
+	if q <= 0 or q >= 1:
+		return
+	var a := sin(PI * q)
+	ci.draw_set_transform(at - Vector2(0, _d() * 0.061 * q), q * 0.51 - 0.22)
+	UiKit.art_icon(ci, "art_sparkle.png", Vector2.ZERO, w * a, Color(1,1,1,a))
+	ci.draw_set_transform(Vector2.ZERO)
 
 
 ## 냥이 또는 장비 그림 한 장 (단계 모습).
@@ -197,38 +292,67 @@ func _paint(ci: CanvasItem, c: Vector2, d: float, level: int) -> void:
 
 func _draw_front(ci: Control) -> void:
 	if not _boomed:
-		_draw_cards(ci)
+		_arrival(ci)
 		return
 	var u := t - T_CHARGE
-	_draw_words(ci, u)
-	var f := clampf(1.0 - u / 0.28, 0.0, 1.0)
-	if f > 0.0:
-		ci.draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.95 * f * f))
+	_draw_words(ci, maxf(1.4, u) if _quiet else u)
+	if not _quiet:
+		_arrival(ci)
 
 
-## 모은 카드가 아래에서 부채꼴로 날아와 주인공에 박힌다.
-func _draw_cards(ci: Control) -> void:
-	var c := _c()
-	var d := _d()
+func _shuffle_cards() -> void:
+	_cards.clear()
+	var xs: Array[float] = []
+	var gaps: Array[float] = []
+	var total := 0.0
 	for i in CARDS:
-		var u := (t - CARD_AT - i * CARD_STEP) / CARD_FLY
-		if u <= 0.0 or u >= 1.0:
+		xs.append(_rng.randf_range(0, 101))
+		if i > 0:
+			var gap := pow(_rng.randf_range(0.1, 1.0), 2)
+			gaps.append(gap)
+			total += gap
+	xs.sort()
+	for i in CARDS:
+		xs[i] = (42 + 41 * i + xs[i]) / 390.0
+	var start := _rng.randf_range(0.013, 0.038)
+	var slack := _rng.randf_range(0.342, 0.37) - start - (CARDS - 1) * 0.038
+	for i in CARDS:
+		if i > 0:
+			start += 0.038 + slack * gaps[i - 1] / total
+		_cards.append({"start": start, "x": xs.pop_at(_rng.randi_range(0, xs.size() - 1)),
+			"bend": _rng.randf_range(-24,24), "rot": _rng.randf_range(-0.45,0.45),
+			"width": _rng.randf_range(55,64)})
+
+
+func _arrival(ci: Control) -> void:
+	var k := _d() / 179.4
+	_glint(ci, _c() + Vector2(0,48) * k, 22 * k, (t - _cards.back().start - CARD_FLY) / 0.17)
+
+
+func _draw_tile(ci: Control) -> void:
+	UiKit.draw_jelly(ci, "tile_yellow", Rect2(-72, -88, 144, 176), false, 24)
+	_paint(ci, Vector2(0, -6), 94, lv - 1)
+
+
+func _update_cards() -> void:
+	var k := _d() / 179.4
+	var target := _c() + Vector2(0,48) * k
+	for i in _cards.size():
+		var card := _cards[i]
+		var tile := _tiles[i]
+		var q: float = (t - card.start) / CARD_FLY
+		tile.visible = not _boomed and q > 0 and q < 1
+		if not tile.visible:
 			continue
-		var side := (i - (CARDS - 1) / 2.0) / ((CARDS - 1) / 2.0)  # -1 ~ 1
-		side = side if i % 2 == 0 else -side
-		var from := Vector2(size.x * (0.5 + 0.5 * side), size.y * 1.02)
-		var mid := Vector2(size.x * (0.5 + 0.55 * side), size.y * 0.55)
-		var e := u * u
-		var p := from.lerp(mid, e).lerp(mid.lerp(c, e), e)
-		var cw := d * 0.42 * lerpf(1.0, 0.45, e)
-		ci.draw_set_transform(p, side * 0.5 * (1.0 - e) + e * 2.0 * side, Vector2.ONE)
-		var r := Rect2(-cw / 2.0, -cw * 0.62, cw, cw * 1.24)
-		UiKit.draw_jelly(ci, "tile_yellow", r, false, 24.0)
-		_paint(ci, Vector2(0.0, -cw * 0.04), cw * 0.66, lv - 1)
-		ci.draw_set_transform(Vector2.ZERO)
-	# 박힌 자리의 반짝임
-	if _bump > 0.0:
-		UiKit.art_icon(ci, "art_sparkle.png", c + Vector2.from_angle(_landed * 2.4) * d * 0.42, d * 0.3 * _bump)
+		var f := smoothstep(0, 1, q)
+		var g := 1 - f
+		var x: float = size.x * card.x * g + target.x * f + card.bend * k * sin(q * PI)
+		var y := target.y + (size.y + 55 * k - target.y) * g * g
+		var w: float = card.width * k * (1 - 0.87 * f)
+		tile.position = Vector2(x, y)
+		tile.rotation = card.rot * g
+		tile.scale = Vector2.ONE * w / 144
+		tile.modulate.a = 1.0 - smoothstep(0.86, 1.0, q)
 
 
 ## 별 → 이름·단계 → 바뀐 점 카드 → 안내. 위에서 아래로 쌓는다.
@@ -240,15 +364,22 @@ func _draw_words(ci: Control, u: float) -> void:
 	var step := r * 2.0 + 16.0
 	var x0 := c.x - step * (Weapons.LV_MAX - 1) / 2.0
 	var sa := clampf((u - 0.15) / 0.2, 0.0, 1.0)
+	if sa>0:
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = Color(Color("fff7d5"),sa)
+		plate.border_color = Color(Color("101e49"),sa)
+		plate.set_corner_radius_all(55)
+		plate.set_border_width_all(5)
+		ci.draw_style_box(plate,Rect2(c.x-212,y-54,424,108))
 	for i in Weapons.LV_MAX:
 		var p := Vector2(x0 + i * step, y)
-		UiKit.art_icon(ci, "star_big.png", p, r * 2.0, Color(0.25, 0.16, 0.05, 0.35 * sa))
-		if i < lv - 1:
-			UiKit.art_icon(ci, "star_big.png", p, r * 2.2 * sa)
-		elif i == lv - 1:
+		var shine := 0.0
+		if lv==Weapons.LV_MAX and not _quiet:
+			shine = sin(PI*clampf((u-T_STAR-STAR_IN-0.12*i)/0.3,0,1))
+		Marks.one(ci,p,r*(1.0+shine*0.12),i<lv-1,shine,sa)
+		if i == lv - 1:
 			var k := clampf((u - T_STAR) / STAR_IN, 0.0, 1.0)
-			if k > 0.0:
-				UiKit.art_icon(ci, "star_big.png", p, r * lerpf(6.5, 2.2, k * k), Color(1, 1, 1, k))
+			Marks.one(ci,p,r*lerpf(3.0,1.0,k*k)*(1.0+shine*0.12),true,shine,k)
 			GachaShow.ring(ci, p, (u - T_STAR - STAR_IN) / 0.4, r * 2.4)
 			GachaShow.burst(ci, p, (u - T_STAR - STAR_IN) / 0.7, 8, r * 2.8, 7, true)
 	# 이름 + n단계 달성!
@@ -272,11 +403,11 @@ func _draw_words(ci: Control, u: float) -> void:
 				var row: Array = rows[i]
 				var now: bool = row[2]
 				var ry := box.position.y + PAD + i * ROW_H
-				var pw := UiKit.pill(ci, str(row[0]), Vector2(box.position.x + PAD + 6.0, ry + 9.0), 46.0, 22,
+				var pw := 0.0 if kind!="gear" else UiKit.pill(ci, str(row[0]), Vector2(box.position.x + PAD + 6.0, ry + 9.0), 46.0, 22,
 						Color(1, 1, 1, ia), Color(UiKit.GREEN_DEEP if now else Color("9aa3ad"), ia))
-				var tx := box.position.x + PAD + 6.0 + pw + 16.0
+				var tx := box.position.x + PAD + 6.0 + pw + 16.0 if kind=="gear" else box.get_center().x
 				UiKit.text(ci, str(row[1]), Vector2(tx, ry + 42.0), 26 if now else 23,
-						Color(UiKit.INK if now else UiKit.MUTED, ia), now, 0, box.end.x - PAD - 6.0 - tx)
+						Color(UiKit.INK if now else UiKit.MUTED, ia), now, 0 if kind=="gear" else 1, box.end.x - PAD - 6.0 - tx if kind=="gear" else box.size.x-2*PAD)
 		y = box.end.y - (1.0 - ia) * 24.0
 	if u > SHOW_LOCK:
 		UiKit.text(ci, tr("SHOP_GACHA_CONTINUE"), Vector2(c.x, minf(y + 76.0, size.y - 40.0)), 26,

@@ -96,6 +96,7 @@ var _t := 0.0
 var _btn_t := -1.0
 var _fired := {}  # 한 번만 내는 효과음
 var _quiet := false  # 건너뛰기 중 — 효과음을 내지 않고 지난 것으로 친다
+var _show_focus := false
 var _lobby: Button
 var _again: Button
 var _skins := {}
@@ -143,6 +144,7 @@ func open(standings: Array, rank: int, trophy_before: int, trophy_delta: int,
 	delta = trophy_delta
 	coop = bool(opts.get("coop", false))
 	_early = opts.get("early",false)
+	_forfeit = opts.get("forfeit",false)
 	_mid = str(opts.get("match",""))
 	_room = _mid!="" and Settlement.available()
 	_receipt = {}
@@ -150,6 +152,9 @@ func open(standings: Array, rank: int, trophy_before: int, trophy_delta: int,
 	_leaving = false
 	_unlock = coop and cards.get("grade_up",false)
 	_skins.clear()
+	_t = 0.0
+	_promotion_at = PROMOTION_START
+	_record_at = RECORD_START
 	_sync_result()
 	team_floors = int(opts.get("floors", 0))
 	new_record = bool(opts.get("record", false))
@@ -162,7 +167,7 @@ func open(standings: Array, rank: int, trophy_before: int, trophy_delta: int,
 	_auto = float(opts.get("auto_again", 0.0))
 	if _unlock: _auto = 0
 	_hold.hide()
-	_t = 0.0
+	_show_focus = coop and not solo and not Finish.M.Motion._skip()
 	_fired.clear()
 	_btn_t = -1.0
 	_quiet = false
@@ -172,7 +177,9 @@ func open(standings: Array, rank: int, trophy_before: int, trophy_delta: int,
 
 ## 연출을 끝 모습으로 (화면 누름 · 시험).
 func skip() -> void:
+	_show_focus = false
 	if _t >= FX_END:
+		queue_redraw()
 		return
 	_t = FX_END
 	_quiet = true
@@ -184,7 +191,7 @@ func skip() -> void:
 func _gui_input(event: InputEvent) -> void:
 	var pressed: bool = (event is InputEventMouseButton and event.pressed) \
 			or (event is InputEventScreenTouch and event.pressed)
-	if pressed and visible and _t < FX_END:
+	if pressed and visible and (_t < FX_END or (_portrait() and _celebration_pending())):
 		skip()
 		accept_event()
 
@@ -816,14 +823,32 @@ func _exit_result(again: bool) -> void:
 func _sync_result() -> void:
 	if _room and _receipt.is_empty() and Settlement.last_match==_mid:
 		_receipt = Settlement.receipt
+		var now := _t / PACE
+		_record_at = maxf(RECORD_START, now)
+		_promotion_at = maxf(PROMOTION_START, now)
+		# 정산 전에 레벨업이 이미 시작됐으면 승급을 뒤로 보내고 레벨업은 반복하지 않는다.
+		if _has_level_reward() and now >= LEVEL_START:
+			_promotion_at = maxf(now, LEVEL_START + LEVEL_DURATION + CELEBRATION_GAP)
 		delta = int(_receipt.get("delta",int(_receipt.get("trophy",before))-before))
 		before = int(_receipt.get("trophy",before+delta))-delta
 
+const ResultFx := preload("res://core/scripts/result_fx.gd")
+const PROMOTION_START := 0.72
+const PROMOTION_DURATION := 1.98
+const RECORD_START := 0.48
+const RECORD_DURATION := 1.74
+const LEVEL_START := 1.05
+const LEVEL_DURATION := 2.20
+const LEVEL_COINS := 18
+const CELEBRATION_GAP := 0.12
+var _record_at := RECORD_START
+var _promotion_at := PROMOTION_START
 const Finish := preload("res://mobile/ui/meadow_finish.gd")
 const Settlement := preload("res://mobile/coop/coop_server.gd")
 var _hold: Button
 var _paused_auto := false
 var _early := false
+var _forfeit := false
 var _room := false
 var _unlock := false
 var _mid := ""
@@ -852,6 +877,8 @@ func _place_finish() -> void:
 	if _unlock and not korean: _again.text = tr("UI_CONFIRM")
 	for b: Button in [_lobby,_again]:
 		Finish.key(b,b==_again,u)
+		# 가로 결과의 입력 대기 중 세로로 돌아와도 버튼을 누를 수 있게 한다.
+		b.mouse_filter = Control.MOUSE_FILTER_STOP
 		b.size = Vector2(154,55)*u
 		b.position = Vector2(r.position.x+(18 if b==_lobby else 182)*u,y)
 		b.pivot_offset = b.size/2
@@ -865,6 +892,13 @@ func _place_finish() -> void:
 		_hold.text = ("재개" if _paused_auto else "멈춤") if korean else ("Resume" if _paused_auto else "Pause")
 		_hold.size = Vector2(64,38)*u
 		_hold.position = Vector2(r.position.x+226*u,r.end.y-122*u)
+
+# Accent times follow the reveal clock without delaying the buttons or replay.
+func _focus_pulse(start: float,duration: float) -> float:
+	if not _show_focus:
+		return 0.0
+	var time := _t/PACE-start
+	return sin(PI*time/duration) if time>0 and time<duration else 0.0
 
 func _draw_finish() -> void:
 	var r := _bounds()
@@ -884,6 +918,12 @@ func _draw_finish() -> void:
 		p.icon("art_crown.png",76,34-hop,32)
 	p.icon("art_sparkle.png",305,44,22)
 	p.icon("art_sparkle.png",133,68,14)
+	var flash := _focus_pulse(0.11,0.36)
+	if flash>0:
+		for i in 6:
+			var ray := Vector2.RIGHT.rotated(i*TAU/6+0.22)
+			var pos := Vector2(133,60)+ray*Vector2(36,27)*(0.55+0.45*_k(0.11*PACE,0.36*PACE))
+			p.icon("art_sparkle.png",pos.x,pos.y,12*flash)
 	if land>0:
 		var word := "%d위"%my_rank if ko else tr("BATTLE_RANK").format({"n":my_rank})
 		p.text(word,143,54,154,maxi(1,roundi(48*_back(land))),Finish.Sun,0,4)
@@ -892,11 +932,28 @@ func _draw_finish() -> void:
 	p.box(139 if badge else 161,91,158 if badge else 114,29,11,Color.WHITE)
 	p.text(stat,145 if badge else 164,105,90 if badge else 108,16)
 	if badge:
+		var t := _t/PACE-0.245 if _show_focus and not _early and not _forfeit else -1.0
+		var zoom := 1.0+0.10*ResultFx.pulse(t/0.31)
+		var badge_base := p.xf
+		p.xf = badge_base.translated_local(Vector2(265.5,105.5)*(1.0-zoom)).scaled_local(Vector2.ONE*zoom)
+		p.reset()
 		p.box(239,95,53,21,9,Finish.Ice if _early else Finish.Sun)
 		p.text(("진행 중" if _early else "신기록") if ko else ("Live" if _early else "Best"),240,105,51,13)
-	p.text("이번 판 보상" if ko else "Rewards",18,149,160,19,Finish.Ink,-1)
+		ResultFx.glint(self,Rect2(241,97,49,17),t/0.32)
+		p.xf = badge_base
+		p.reset()
+		var pulse := (t-0.185)/0.495
+		if pulse>0 and pulse<1:
+			p.box(139,91,158,29,11,Color.TRANSPARENT,3,Color("ffb510",ResultFx.pulse(pulse)))
+			ResultFx.burst(self,Vector2(187,105),Vector2(57,30),pulse)
+	if _forfeit:
+		p.text("중도 포기 · 보상 제외" if ko else "Quit · No rewards",18,149,160,17,Color("bc3824"),-1)
+	else:
+		p.text("이번 판 보상" if ko else "Rewards",18,149,160,19,Finish.Ink,-1)
 	p.text(("내 최고 %d층" if ko else "Personal best: %d")%int(pay.get("floors",0)),180,149,156,14,Finish.Muted,1)
-	_loot(p)
+	var level_time := _level_time()
+	var level_gold := _level_gold_shown(level_time)
+	_loot(p, level_gold)
 	var dy := 46 if _has_bonus() else 0
 	if dy>0:
 		p.box(18,260,318,39,11,Color("fff6c9"))
@@ -935,13 +992,249 @@ func _draw_finish() -> void:
 		var msg := ("자동 이동 멈춤" if ko else "Paused") if _paused_auto else ("대기룸으로 자동 이동" if ko else "Back to room")
 		p.text(str(ceili(_auto))+("초" if ko else "s"),40,h-103,44,16,Finish.Blue)
 		p.text(msg,85,h-103,136,15,Finish.Muted)
+	var promotion := _promotion_alpha()
+	if promotion>0: _draw_promotion(p,promotion)
+	var record_time := _record_time()
+	if record_time > 0 and record_time < RECORD_DURATION:
+		_draw_record_ribbon(p, record_time)
+	if level_time > 0 and level_time < LEVEL_DURATION:
+		_draw_level_reward(p, level_time, level_gold)
 	if my_rank==1 and _t<FX_END: _draw_confetti()
 	p.finish()
+
+func _promotion_alpha() -> float:
+	var t := _t/PACE-_promotion_at
+	if not _show_focus or t<=0 or t>=PROMOTION_DURATION or _forfeit or _early or not _has_promotion():
+		return 0.0
+	return smoothstep(0,.24,t)*(1.0-smoothstep(PROMOTION_DURATION-.27,PROMOTION_DURATION,t))
+
+func _promotion_ribbon(p: Finish,y: float,w: float,h: float,title: String,fs: int) -> void:
+	var x := 177.0-w/2
+	for side in [-1,1]:
+		var pt := Vector2(177+side*w/2,y+6)
+		var strip := PackedVector2Array()
+		for v in [Vector2(-17,-10),Vector2(21,-14),Vector2(13,1),Vector2(23,15),Vector2(-16,12)]:
+			strip.append(pt+v*Vector2(side,1))
+		draw_colored_polygon(strip,Color("ff9c16"))
+		strip.append(strip[0])
+		draw_polyline(strip,Finish.Ink,3,true)
+	p.box(x,y-h/2+4,w,h,12,Finish.Ink)
+	p.box(x,y-h/2,w,h,12,Color("ffac00"),3)
+	p.box(x+3,y-h/2+3,w-6,h-10,9,Finish.Sun)
+	p.box(x+12,y-h/2+4,w-24,2,1,Color("ffffba"))
+	p.text(title,x+8,y-2,w-16,fs)
+
+func _promotion_rays(at: Vector2,rad: float,t: float,a: float) -> void:
+	for i in 16:
+		var j := t*.45+i*TAU/16
+		var r := rad*(1.0 if i%2 else .78)
+		draw_polygon(PackedVector2Array([at,at+Vector2.from_angle(j-.085)*r,at+Vector2.from_angle(j+.085)*r]),PackedColorArray([Color("fff594",a),Color("fff594",0),Color("fff594",0)]))
+
+func _draw_promotion(p: Finish,vis: float) -> void:
+	var t := _t/PACE-_promotion_at
+	var ko := Finish.ko()
+	var old := Rules.tier_image(Rules.tier_index(before))
+	var new_icon := Rules.tier_image(Rules.tier_index(before+delta))
+	var name0 := tr(Rules.tier_key(before))
+	var name1 := tr(Rules.tier_key(before+delta))
+	var base := p.xf
+	p.box(3,3,348,328,23,Color("081442",vis*.83))
+	var flash := ResultFx.pulse((t-.38)/.29)
+	var center := Vector2(177,130)
+	var idx := Rules.tier_index(before if t<.48 else before+delta)
+	# 각 휘장의 투명 여백과 비대칭 장식을 고려한 중심 보정과 지름.
+	const OFFSETS := [Vector2(0,.048),Vector2(.022,.033),Vector2(-.006,-.028),Vector2(0,.011),Vector2(0,-.014)]
+	const SIZES := [107,95,90,93,110]
+	var offset: Vector2 = OFFSETS[idx]
+	var reveal := smoothstep(.40,.63,t)
+	var boom := ResultFx.pulse((t-.48)/.36)
+	var icon_size := lerpf(86.0,float(SIZES[idx]),reveal)+8*boom
+	var zoom := maxf(.001,vis)
+	p.xf=base.translated_local(center*(1-zoom)).scaled_local(Vector2.ONE*zoom)
+	p.reset()
+	_promotion_rays(center,184,t,.85)
+	for i in 2:
+		var r := 71.0+i*6.0+3*boom
+		draw_arc(center,r,-PI/2+t*1.5,PI*1.5+t*1.5,80,Color("ffe471",.85-i*.44),2,true)
+	draw_circle(center,66,Color("ffab1b"))
+	draw_circle(center,62,Color("fff2aa"))
+	draw_circle(center,57,Color("fff9df"))
+	p.text("티어 승급!" if ko else "Tier up!",35,27,284,30,Finish.Sun,0,3)
+	var text1 := name0 if t<.48 else name1
+	_promotion_ribbon(p,212,193,44,text1,30)
+	p.text(name0+"  →  "+name1+"    "+UiKit.commas(before+delta)+("점" if ko else " pts"),28,252,298,17,Color.WHITE)
+	var flip := absf(1-2*smoothstep(.34,.62,t))
+	var factor := maxf(.001,flip)
+	p.xf=base.translated_local(center).scaled_local(Vector2(factor,1)*zoom)
+	p.reset()
+	p.icon(old if t<.48 else new_icon,offset.x*icon_size,offset.y*icon_size,icon_size)
+	p.xf=base
+	p.reset()
+	if flash>0: draw_circle(center,77*flash,Color("fffacc",flash*.92))
+	var ring := (t-.48)/.43
+	if ring>0 and ring<1: draw_arc(center,60+77*ring,0,TAU,80,Color("fff589",1-ring),4,true)
+	for i in 8:
+		var v := t*4+i*TAU/8
+		var at := Vector2(177+cos(i*TAU/8+.3)*(105+8*sin(v)),126+sin(i*TAU/8+.3)*69)
+		if absf(at.x-177)>60:
+			p.icon("art_sparkle.png",at.x,at.y,(12+6*sin(v))*vis)
+
+
+
+func _has_level_reward() -> bool:
+	return not pay.get("levels", []).is_empty() and int(pay.get("level_gold", 0)) > 0
+
+
+func _has_promotion() -> bool:
+	return (not _room or not _receipt.is_empty()) and delta > 0 and _tier_changed()
+
+
+func _level_time() -> float:
+	if not _show_focus or _forfeit or _early or not _has_level_reward():
+		return -1.0
+	var start := LEVEL_START
+	if _has_promotion() and _promotion_at < LEVEL_START:
+		start = _promotion_at + PROMOTION_DURATION + CELEBRATION_GAP
+	return _t / PACE - start
+
+
+func _record_time() -> float:
+	if not _show_focus or _forfeit or _early or not new_record or _has_level_reward() or _has_promotion():
+		return -1.0
+	if _room and _receipt.is_empty():
+		return -1.0
+	return _t / PACE - _record_at
+
+
+func _celebration_pending() -> bool:
+	if not _show_focus or _forfeit or _early:
+		return false
+	return (_has_promotion() and _t / PACE < _promotion_at + PROMOTION_DURATION) \
+			or (_has_level_reward() and _level_time() < LEVEL_DURATION) \
+			or (_record_time() >= 0 and _record_time() < RECORD_DURATION)
+
+
+func _draw_record_ribbon(p: Finish, t: float) -> void:
+	var base := p.xf
+	var a := smoothstep(0, .21, t) * (1.0 - smoothstep(RECORD_DURATION - .22, RECORD_DURATION, t))
+	var hit := ResultFx.pulse((t - .12) / .36)
+	var center := Vector2(218, 105).lerp(Vector2(177, 106), a)
+	var z := .60 + .40 * a + .028 * hit
+	p.xf = base.translated_local(center).scaled_local(Vector2.ONE * z).translated_local(-Vector2(177, 116))
+	p.reset()
+	_promotion_ribbon(p, 116, 264, 46, "", 21)
+	ResultFx.glint(self, Rect2(50, 98, 254, 34), (t - .44) / .64)
+	p.icon("art_crown.png", 79, 113 - 3 * hit, 35)
+	p.text("신기록!" if Finish.ko() else "Best!", 100, 115, 90, 24)
+	p.text(tr("HUD_FLOOR").format({"n":team_floors}), 193, 113, 101, 34)
+	for d in [-1, 1]:
+		p.icon("art_sparkle.png", 177 + d * 118, 94, 18 * a)
+		p.icon("art_sparkle.png", 177 + d * 132, 129, 13 * a)
+	p.xf = base
+	p.reset()
+
+
+# 궤적과 표시액에 같은 시계를 사용한다. 낮은 FPS에서 여러 개가 한꺼번에 닿아도 합계는 같다.
+static func _coin_variation(i: int) -> float:
+	return fmod((i / 2) * .618 + (.11 if i % 2 else 0.0), 1.0)
+
+
+static func _coin_flight(i: int, t: float) -> float:
+	return (t - .17 - .068 * (i / 2)) / (.86 + .2 * _coin_variation(i))
+
+
+func _level_gold_shown(t: float) -> int:
+	var bonus := int(pay.get("level_gold", 0))
+	if bonus <= 0 or not _show_focus or _early or _forfeit or not _has_level_reward() or t >= LEVEL_DURATION:
+		return bonus
+	var landed := 0
+	for i in LEVEL_COINS:
+		if _coin_flight(i, t) >= 1.0:
+			landed += 1
+	return roundi(float(bonus) * landed / LEVEL_COINS)
+
+
+func _draw_level_coins(p: Finish, t: float) -> float:
+	var base := p.xf
+	var impact := 0.0
+	for i in LEVEL_COINS:
+		var k := _coin_flight(i, t)
+		if k <= 0 or k >= 1.14:
+			continue
+		var side := -1 if i % 2 == 0 else 1
+		if k >= 1:
+			var flash := ResultFx.pulse((k - 1) / .14)
+			impact = maxf(impact, flash)
+			p.icon("art_sparkle.png", 177 + side * 88, 193, 23 * flash)
+			continue
+		var v := _coin_variation(i)
+		var arc := Vector2(52 + 22 * v, 100 + 41 * v)
+		var pos := Vector2(177 + side * (45 + 43 * k + arc.x * sin(PI * k)), 142 + 56 * k - arc.y * sin(PI * k))
+		var velocity := Vector2(side * (43 + arc.x * PI * cos(PI * k)), 56 - arc.y * PI * cos(PI * k))
+		var a := smoothstep(0, .13, k) * (1.0 - .55 * smoothstep(.9, 1, k))
+		var spin := .23 + .77 * absf(cos(k * TAU * (1 + v) + i / 2))
+		var tail := pos - velocity.normalized() * a * (12 + 13 * v)
+		draw_line(tail, pos, Color("ffd141", .66 * a), 3, true)
+		if (i / 2) % 2 == 0:
+			p.icon("art_sparkle.png", tail.x, tail.y, 10 * a)
+		p.xf = base.translated_local(pos).rotated_local(side * (k * 2 + v)).scaled_local(Vector2(spin, 1))
+		p.reset()
+		p.icon("coin.png", 0, 0, (15 + 12 * v) * a)
+		p.xf = base
+		p.reset()
+	return impact
+
+
+func _draw_level_reward(p: Finish, t: float, amount: int) -> void:
+	var base := p.xf
+	var lv := int(pay.levels[-1])
+	var a := smoothstep(0, .22, t) * (1.0 - smoothstep(LEVEL_DURATION - .26, LEVEL_DURATION, t))
+	var c := Vector2(177, 127)
+	var pop := sin(PI * smoothstep(.26, .66, t))
+	p.box(3, 3, 348, 328, 23, Color("081442", a * .84))
+	var stage := base.translated_local(c * (1 - a)).scaled_local(Vector2.ONE * a)
+	p.xf = stage
+	p.reset()
+	_promotion_rays(c, 181, t, .86)
+	var impact := _draw_level_coins(p, t)
+	for i in 6:
+		var side := -1 if i % 2 == 0 else 1
+		var y := 70 + (i / 2) * 53 + 8 * sin(t * 5 + i)
+		p.icon("art_sparkle.png", 177 + side * (87 + 16 * (i % 3)), y, 14 + 6 * sin(6 * t + i))
+	p.text("레벨업!" if Finish.ko() else "Level up!", 27, 26, 300, 30, Finish.Sun, 0, 3)
+	var zoom := .935 * (1 + .13 * pop + .07 * ResultFx.pulse((t - .12) / .27))
+	var at := c + Vector2.DOWN * 35 * (1 - smoothstep(0, .38, t))
+	var star := stage.translated_local(at).scaled_local(Vector2.ONE * zoom)
+	p.xf = star
+	p.reset()
+	p.icon("star_big.png", 0, 0, 148)
+	p.text("LEVEL", -43, -9, 86, 13, Color("774108"))
+	var scale_n := (1.0 + .23 * pop) * maxf(.01, smoothstep(.06, .32, t))
+	p.xf = star.translated_local(Vector2(0, 13)).scaled_local(Vector2.ONE * scale_n)
+	p.text("%02d" % lv, -39, 0, 78, 33, Color("542602"))
+	var show_bonus := smoothstep(.29, .54, t)
+	if show_bonus > 0:
+		var pos := Vector2(177, 219)
+		var g := show_bonus * (1 + .07 * ResultFx.pulse((t - .40) / .3))
+		p.xf = stage.translated_local(pos * (1 - g)).scaled_local(Vector2.ONE * g)
+		p.reset()
+		_promotion_ribbon(p, 219, 190, 43, "", 18)
+		ResultFx.glint(self, Rect2(106, 201, 142, 31), (t - .55) / .49)
+		p.icon("coin.png", 129, 218, 29 + 4 * impact)
+		p.text(("+%d 골드" if Finish.ko() else "+%d Gold") % amount, 148, 217, 107, 21)
+		p.text("Lv. %d  →  Lv. %d" % [int(pay.levels[0]) - 1, lv], 52, 258, 250, 17, Color.WHITE)
+	p.xf = base
+	p.reset()
+
 
 func _standing(p: Finish,f: RefCounted) -> void:
 	var ko := Finish.ko()
 	if f.is_me: p.box(-159,-19,318,45,13,Color("ffcf32"))
 	p.box(-159,-22,318,45,13,Color("fff5bc") if f.is_me else Finish.Ice,2 if f.is_me else 1,Finish.Ink if f.is_me else Color("cce3fa"))
+	if f.is_me:
+		var focus := _focus_pulse(1.02,0.41)
+		if focus>0:
+			p.box(-159,-22,318,45,13,Color.TRANSPARENT,3,Color("ffab0a",focus))
 	if f.rank<=3 and f.rank>=1 and not _early:
 		p.icon("medal%d.png"%f.rank,-137,0,29)
 	else:
@@ -957,22 +1250,28 @@ func _standing(p: Finish,f: RefCounted) -> void:
 		p.text(tr("BATTLE_ME") if f.is_me else "AI",69,0,26,13,Finish.Ink if f.is_me else Color.WHITE)
 	p.text(tr("HUD_FLOOR").format({"n":f.floors}),98,0,51,17,Finish.Ink,1)
 
-func _loot(p: Finish) -> void:
+func _loot(p: Finish, level_gold: int) -> void:
 	var ko := Finish.ko()
 	var wait := _room and _receipt.is_empty()
 	var vip := bool(pay.get("vip",false))
 	var total := maxi(before+delta,0)
-	var gold := int(pay.get("gold",0))+int(pay.get("level_gold",0))
+	var gold := int(pay.get("gold",0)) + level_gold
 	var xp := int(pay.get("xp",0))
 	var sub := ("순위 + 층 보상" if int(pay.get("floor_gold",0))>0 else "순위 보상") if ko else "Reward"
-	if int(pay.get("level_gold",0))>0: sub = "레벨 보상 포함" if ko else "Incl. level up"
+	if level_gold>0: sub = "레벨 보상 포함" if ko else "Incl. level up"
 	var rating := tr(Rules.tier_key(total))+" "+UiKit.commas(total)
 	if wait: rating = "서버 확인 중" if ko else "Syncing"
 	var captions := [rating,sub,"Lv. "+str(Account.level_at(int(pay.get("xp_from",GameState.xp-xp))+xp))]
+	if _forfeit:
+		captions[1] = "지급 제외" if ko else "Forfeited"
+		captions[2] = captions[1]
 	for j in 3:
 		var x := 69+j*108
 		p.box(x-51,171,102,85,14,Color("dceaff"))
 		p.box(x-51,168,102,85,14,Finish.Ice,1,Color("a8c9ec"))
+		var glow := _focus_pulse(0.34+j*0.105,0.28)
+		if glow>0 and not _forfeit and not (j==0 and wait):
+			p.box(x-51,168,102,85,14,Color.TRANSPARENT,2,Color("00bdd8",glow))
 		var phase := _k(FX_TROPHY+0.25 if j==0 else FX_PAY+0.1,FX_COUNT if j==0 else FX_PAY_COUNT)
 		var n := roundi(int([delta,gold,xp][j])*_smooth(phase))
 		var word := str(n) if n<0 else "+%d"%n

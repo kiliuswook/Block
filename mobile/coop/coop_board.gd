@@ -42,6 +42,34 @@ func _draw_lava(w: float) -> void:
 	var row := AscentView.Route.row_at(ascent_view.rise, uv)
 	_jelly_tide.paint(self, w, lava_y, row, lava_phase)
 
+# Keep the off-screen gauge. Once the surface enters the well, signal only the last two cells.
+func _draw_lava_gauge(w: float) -> void:
+	var bottom := _view_bottom_y()
+	if lava_y > bottom or me == null:
+		super(w)
+		return
+	var gap := (lava_y - me.rect().end.y) / CELL
+	if gap > 2.0 or gap < 0.0 or not me.alive:
+		return
+	var pulse := 0.5 + 0.5 * sin(lava_phase * 10.0)
+	var heat := 1.0 - smoothstep(0.2, 2.0, gap)
+	for x in [0.0, w]:
+		var rim := Vector2(x, lava_y)
+		for i in 5:
+			var length := CELL * (1.25 + 0.12 * i)
+			draw_line(rim, rim - Vector2(0, length), Color(1, 0.32, 0.15, (0.1 + 0.08 * pulse) * heat), 12 + 12 * i, true)
+		draw_circle(rim, 7, Color(1, 0.9, 0.6, 0.7 + 0.3 * pulse))
+	var pos := Vector2(w * 0.5, bottom - 35)
+	var ink := Color("ffdf91") if gap > 1.0 else Color("fff4dc")
+	for radius in [22.5, 19.5]:
+		var color := ink if radius > 20 else Color("861f18")
+		draw_line(pos - Vector2(19, 0), pos + Vector2(19, 0), color, radius * 2.0, true)
+		for offset in [-19, 19]:
+			draw_circle(pos + Vector2(offset, 0), radius, color)
+	draw_colored_polygon(PackedVector2Array([pos + Vector2(-26, -7), pos + Vector2(-7, -7), pos + Vector2(-16, 9)]), ink)
+	draw_string(ThemeDB.fallback_font, pos + Vector2(3, 10), str(maxi(1, ceili(gap))), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ink)
+
+
 func _draw_pit_background(w: float, h: float, top: float) -> void:
 	if ascent_view == null or not ascent_view.visible:
 		super(w, h, top)
@@ -105,6 +133,7 @@ const JellyHazards := preload("res://mobile/coop/jelly_hazards.gd")
 func set_solo() -> void:
 	jelly_hazards = JellyHazards.new()
 	solo = true
+	_enable_weapon_layers()
 	haz_manual = true
 	jam_on = false
 	no_ore = true
@@ -154,6 +183,31 @@ func setup_team(players: Array) -> void:
 		c.set("gear_id", g[0])
 		c.set("gear_lv", g[1])
 		cats.append(c)
+	if jelly_hazards != null:
+		_enable_weapon_layers()
+
+
+func _enable_weapon_layers() -> void:
+	for c in cats:
+		c.enable_tool_layer()
+	if _shots == null:
+		_shots = Node2D.new()
+		_shots.z_index = 1
+		add_child(_shots)
+		# Each held tool is +2 relative to its cat. Keep warnings above both groups.
+		if not solo and cats.size() == 4:
+			me.z_index = 3
+			_shots.draw.connect(_paint_weapon_fx.bind(_shots, FX_FRONT, _other_fx))
+			_local_shots = Node2D.new()
+			_local_shots.z_index = 4
+			add_child(_local_shots)
+			_local_shots.draw.connect(_paint_weapon_fx.bind(_local_shots, FX_FRONT, _mine_fx))
+		else:
+			_shots.draw.connect(_paint_weapon_fx.bind(_shots, FX_FRONT))
+		_timers = Node2D.new()
+		_timers.z_index = 6 if _local_shots else 3
+		add_child(_timers)
+		_timers.draw.connect(_paint_timers)
 
 
 ## AI 실력 (coop_ai.md) — coop_main 이 판 평균 트로피로 부른다. players[i].skill 이 있으면 그 값(시험).
@@ -1179,7 +1233,7 @@ func _weapon_land(target: Variant) -> void:
 			return
 		bar.holes[col] = true
 		var c := Vector2i(col, int(floor(float(bar.y))))
-		_spawn_shards(_cell_rect(c).get_center() + Vector2(0.0, fposmod(float(bar.y), 1.0) * CELL), JAM_COLOR, 4, 1.2)
+		_spawn_shards(_cell_rect(c).get_center() + Vector2(0.0, fposmod(float(bar.y), 1.0) * CELL), JAM_COLOR, 4, 1.2, HitArt.WEAPON)
 		weapon_breaks += 1
 		Sfx.play("break", 1.1)
 		if jam_cells().is_empty():
@@ -1191,7 +1245,7 @@ func _weapon_land(target: Variant) -> void:
 		for i in ride.size():
 			if is_same(ride[i], r):
 				ride.remove_at(i)
-				_spawn_shards(_cell_rect(c).get_center(), JAM_COLOR, 4, 1.2)
+				_spawn_shards(_cell_rect(c).get_center(), JAM_COLOR, 4, 1.2, HitArt.WEAPON)
 				_add_score(BREAK_SCORE)
 				weapon_breaks += 1
 				Sfx.play("break", 1.1)
@@ -1201,6 +1255,91 @@ func _weapon_land(target: Variant) -> void:
 		return
 	super(target)
 
+
+
+var _local_shots: Node2D
+var _shots: Node2D
+var _timers: Node2D
+var _mine_fx: Array = []
+var _other_fx: Array = []
+
+func _draw_weapon_fx() -> void:
+	if _shots == null:
+		super()
+		return
+	_paint_weapon_fx(self, FX_GROUND)
+	if _local_shots:
+		_mine_fx.clear()
+		_other_fx.clear()
+		for effect: Array in wfx:
+			if int(effect[0]) in [6, 8]:
+				continue  # Spring and planted bomb stay on the ground.
+			var binding := _shot_binding(effect)
+			if not binding.is_empty() and binding[2] == me:
+				_mine_fx.append(effect)
+			else:
+				_other_fx.append(effect)
+		_local_shots.queue_redraw()
+	_shots.queue_redraw()
+	_timers.queue_redraw()
+
+
+func _paint_timers() -> void:
+	for e: Array in wfx:
+		if int(e[0]) == 8:
+			var left := _plant_left(e[1], e[2], e[3])
+			if left > 0:
+				if _local_shots:
+					jelly_hazards.warning(_timers, e[1], Weapons.area("bomb", int(e[2].x)), COLS * CELL, 0, true, rows * CELL)
+				jelly_hazards.plant_timer(_timers, e[1], left, UiKit.font_extra())
+
+
+func _shot_binding(effect: Array) -> Array:
+	for entry: Array in _gear_fx_levels:
+		if is_same(entry[0], effect):
+			return entry
+	return []
+
+
+func _rec_array_fx(key: String, effect: Array) -> void:
+	# Optional seat on the network event only. Keep the four-field effect intact.
+	if key == "wfx" and net_role == NET_HOST and _local_shots:
+		var binding := _shot_binding(effect)
+		if not binding.is_empty() and is_instance_valid(binding[2]):
+			_rec_fx(["ar", key, effect.duplicate(true), cats.find(binding[2])])
+			return
+	super(key, effect)
+
+
+func bind_remote_shot(effect: Array, seat: int) -> void:
+	if _local_shots and seat >= 0 and seat < cats.size():
+		var cat: Player = cats[seat]
+		_gear_fx_levels.append([effect, cat._held_lv(), cat])
+
+
+func _shot_socket(e: Array, fallback: Vector2) -> Vector2:
+	var owner: Player
+	var binding := _shot_binding(e)
+	if binding.size() > 3:
+		return binding[3]
+	if not binding.is_empty() and is_instance_valid(binding[2]):
+		owner = binding[2]
+	# Older hosts omit the seat. Only use an unambiguous active tool.
+	if owner == null and puppet:
+		for c: Player in cats:
+			if c.alive and Weapons.CODE.get(c._held_id(), -1) == int(e[0]) and c.gear_pose.age < c.gear_pose.hold + 0.23:
+				if owner != null:
+					return fallback
+				owner = c
+	if owner == null or not owner.alive or owner.visual_width <= 0 or Weapons.CODE.get(owner._held_id(), -1) != int(e[0]):
+		return fallback
+	var port: Vector2 = owner.tool_socket()
+	if int(e[0]) not in [3, 7] and port.distance_to(fallback) > CELL * 1.5:
+		return fallback
+	# Released shots must not follow a moving cat. The hook stays attached.
+	if int(e[0]) != 3 and not binding.is_empty() and float(e[3]) >= 0.063:
+		binding.append(port)
+	return port
 
 
 func _draw() -> void:
@@ -1229,7 +1368,11 @@ func _draw() -> void:
 		for x in COLS:
 			if shown.holes.has(x):
 				continue
-			draw_rect(Rect2(x * CELL, top, CELL, bottom - top), Color(1.0,0.25,0.2,0.08 + 0.08 * blink))
+			if jelly_hazards != null:
+				var support := _jam_land_row(x, floori(float(shown.y)), -1)
+				_draw_danger_column(x, top, minf(bottom, (support + 1) * CELL), blink)
+			else:
+				draw_rect(Rect2(x * CELL, top, CELL, bottom - top), Color(1.0,0.25,0.2,0.08 + 0.08 * blink))
 			_paint_jam(Vector2(x * CELL, row))
 			var center := Vector2((x + 0.5) * CELL, row + CELL + (10.0 + 25.0 * pulse) * unit)
 			var half := CELL * 0.18
@@ -1243,9 +1386,26 @@ func _draw() -> void:
 				draw_circle(points[0],width*0.5,col,true,-1,true)
 				draw_circle(points[2],width*0.5,col,true,-1,true)
 		return
+	# During descent use a steady wash only, stopping at each column's own support.
+	var start := shown_y + CELL
+	var bottom_y := _view_bottom_y()
 	for x in COLS:
-		if not shown.holes.has(x):
-			_paint_jam(Vector2(x * CELL, shown_y))
+		if shown.holes.has(x):
+			continue
+		var land := _jam_land_row(x, floori(float(shown.y)), -1)
+		var stop := minf(bottom_y, (land + 1) * CELL)
+		if jelly_hazards != null:
+			_draw_danger_column(x, start, stop, 0.5)
+		elif stop > start:
+			draw_rect(Rect2(x * CELL, start, CELL, stop - start), Color(1, 0.24, 0.22, 0.115))
+		_paint_jam(Vector2(x * CELL, shown_y))
+
+
+func _draw_danger_column(x: int, top: float, bottom: float, blink: float) -> void:
+	if bottom <= top:
+		return
+	draw_rect(Rect2(x * CELL, top, CELL, bottom - top), Color(1, 0.22, 0.14, 0.035 + 0.07 * blink))
+	draw_rect(Rect2(x * CELL, top, CELL, minf(150, bottom - top)), Color(1, 0.32, 0.23, 0.1))
 
 
 func jam_ui_scale() -> float:
@@ -1310,20 +1470,22 @@ func _draw_ore(center: Vector2, alpha := 1.0) -> void:
 	var ink := Color("101643")
 	var edge := PackedVector2Array([Vector2(-25,-6), Vector2(-13,-18), Vector2(13,-18),
 			Vector2(25,-6), Vector2(0,21), Vector2(-25,-6)])
-	draw_set_transform(center)
+	# Keep the current piece transform for both the gem and all cells after it.
+	var local := Transform2D(0.0, center)
+	edge = local * edge
 	draw_colored_polygon(edge.slice(0,5), Color("ff9722", alpha))
-	draw_colored_polygon(PackedVector2Array([edge[0],edge[1],edge[2],edge[3]]), Color("fff38e", alpha))
-	draw_colored_polygon(PackedVector2Array([Vector2(-12,-6),Vector2(0,-17),Vector2(12,-6),Vector2(0,18)]), Color("ffcf21", alpha))
-	draw_colored_polygon(PackedVector2Array([Vector2(-16,-6),Vector2(-5,-17),Vector2(2,-17),Vector2(-9,-6)]), Color(1,1,1,alpha))
+	draw_colored_polygon(edge.slice(0,4), Color("fff38e", alpha))
+	draw_colored_polygon(local * PackedVector2Array([Vector2(-12,-6),Vector2(0,-17),Vector2(12,-6),Vector2(0,18)]), Color("ffcf21", alpha))
+	draw_colored_polygon(local * PackedVector2Array([Vector2(-16,-6),Vector2(-5,-17),Vector2(2,-17),Vector2(-9,-6)]), Color(1,1,1,alpha))
 	ink.a = alpha
 	draw_polyline(edge, ink, 4.0, true)
 	var phase := fposmod(_ore_clock + floorf(center.x / CELL) * 0.31, 2.8)
 	if phase < 0.44:
 		var shine := sin(PI * phase / 0.44)
-		draw_set_transform(center + Vector2(15,-16), 0.0, Vector2.ONE * shine)
-		draw_colored_polygon(PackedVector2Array([Vector2(0,-13),Vector2(3,-3),Vector2(11,0),Vector2(3,3),
+		if shine <= 0.001: return
+		local = Transform2D(0.0, Vector2.ONE * shine, 0.0, center + Vector2(15,-16))
+		draw_colored_polygon(local * PackedVector2Array([Vector2(0,-13),Vector2(3,-3),Vector2(11,0),Vector2(3,3),
 				Vector2(0,13),Vector2(-3,3),Vector2(-11,0),Vector2(-3,-3)]), Color(1,1,1,alpha * shine))
-	draw_set_transform(Vector2.ZERO)
 
 
 # 시작 발판 ②. 같은 그리기 경로를 쓰는 피버 암반은 기존 그림을 유지한다.
@@ -1367,7 +1529,7 @@ var _dynamite := preload("res://mobile/coop/dynamite_art.gd").new()
 
 func _draw_bombs() -> void:
 	for c: Vector2i in bomb_fuse:
-		_dynamite.draw(self, _cell_rect(c).get_center(), CELL, maxf(0.0, bomb_fuse[c]))
+		_dynamite.draw(self, _cell_rect(c).get_center(), CELL, maxf(0.0, bomb_fuse[c]), 1.0, rows * CELL)
 
 func _paint_bomb(_tex: Texture2D, r: Rect2, a: float, _tint := Color.WHITE) -> void:
 	_dynamite.draw(self, r.get_center(), CELL, -1.0, a)
@@ -1381,21 +1543,67 @@ func _bomb_digit(s: String, at: Vector2, size := 46) -> void:
 # Study 130. Both modes use the original gameplay events and their clocks.
 const SUPPORT_SHEET := preload("res://mobile/coop/support_fx.png")
 
-func _support_frame(origin: Vector2, size: Vector2, columns: int, frame: int, at: Vector2, scale_px: float, opacity := 1.0) -> void:
+func _support_frame(origin: Vector2, size: Vector2, columns: int, frame: int, at: Vector2, scale_px: float, opacity := 1.0, canvas: CanvasItem = self) -> void:
 	var src := Rect2(origin + Vector2(frame % columns, floori(float(frame) / columns)) * size, size)
 	var extent := size * (CELL / scale_px)
-	draw_texture_rect_region(SUPPORT_SHEET, Rect2(at - extent * 0.5, extent), src, Color(1,1,1,opacity))
+	canvas.draw_texture_rect_region(SUPPORT_SHEET, Rect2(at - extent * 0.5, extent), src, Color(1,1,1,opacity))
 
-const RowLight := preload("res://mobile/coop/row_light.gd")
+func _draw_star(at: Vector2, radius: float, tint: Color) -> void:
+	var points := PackedVector2Array()
+	for i in 8:
+		points.append(at + Vector2.UP.rotated(i * PI / 4) * radius * (1.0 if i % 2 == 0 else 0.29))
+	if radius > 5.0:
+		draw_polyline(points + PackedVector2Array([points[0]]), Color("172345", tint.a * 0.95), 4.0 * tint.a, true)
+	draw_colored_polygon(points, tint)
+
+
+func _draw_hit_art(at: Vector2, t: float, art: int) -> void:
+	if t >= 1.0:
+		return
+	var out := 1.0 - pow(1.0 - t, 3.0)
+	var alpha := 1.0 - smoothstep(0.22, 1.0, t)
+	var ivory := Color("fffbe1", alpha)
+	if art == HitArt.WEAPON:
+		for i in 6:
+			var dir := Vector2.UP.rotated(i * TAU / 6)
+			draw_line(at + dir * (12 + out * 32), at + dir * (18 + out * 46), Color("62eaff", alpha), 5 * alpha + 0.1, true)
+		_draw_star(at, 43 * (1.0 - t) + 0.3, ivory)
+	else:
+		for i in 4:
+			var dir := Vector2.UP.rotated(PI * 0.25 + i * PI * 0.5)
+			var p := at + dir * (16 + out * 29)
+			var h := 19 * (1.0 - t) + 0.2
+			draw_circle(p, h * 0.55, Color("202453", alpha), true, -1, true)
+			draw_circle(p, h * 0.42, Color("ffce4b", alpha), true, -1, true)
+			draw_circle(p - Vector2.ONE * h * 0.14, h * 0.12, ivory, true, -1, true)
+		_draw_star(at, 32 * (1.0 - t) + 0.3, ivory)
+
+
+const CHAIN_COLORS := [Color("ffda52"), Color("55f5ec"), Color("ff92db")]
 
 func _draw_row_flash(w: float) -> void:
-	if row_style == DEFAULT_ROW:
-		return
 	if jelly_hazards == null:
 		super(w)
 		return
-	for e in row_flash:
-		RowLight.paint(self, Vector2(w/2, (float(e[0])+0.5)*CELL), CELL, float(e[1]) / ROW_FLASH_TIME, row_style)
+	for e: Array in row_flash:
+		var stage := clampi(int(e[2]), 1, 3) if e.size() > 2 and e[2] is int else 1
+		var t := clampf(float(e[1]) / ROW_FLASH_TIME, 0.0, 1.0)
+		var mid := Vector2(w * 0.5, (float(e[0]) + 0.5) * CELL)
+		var out := 1.0 - pow(1.0 - t, 2.0)
+		var alpha := 1.0 - smoothstep(0.32, 1.0, t)
+		var tint := Color(CHAIN_COLORS[stage - 1], alpha)
+		var cream := Color("fffbe3", alpha)
+		var edge := Vector2(w * 0.5 - 7, 0)
+		var h := 24 * (1.0 - out) + 1
+		draw_line(mid - edge, mid + edge, Color("172345", alpha), h * 1.8 + 5 * alpha, true)
+		draw_line(mid - edge, mid + edge, tint, h * 1.8, true)
+		draw_line(mid - edge, mid + edge, cream, h, true)
+		for side in [-1, 1]:
+			draw_circle(mid + side * edge, minf(8, h * 0.9), tint, true, -1, true)
+			_draw_star(mid + Vector2(side * (8 + 295 * out), 0), 32 * alpha + 1, cream)
+		for i in stage:
+			_draw_star(mid + Vector2((i - (stage - 1) * 0.5) * 33, -52 - 18 * out), 18 * alpha + 0.1, tint)
+
 
 func _draw_shards() -> void:
 	if jelly_hazards == null:
@@ -1406,42 +1614,76 @@ func _draw_shards() -> void:
 		var tint: Color = sh[3]
 		tint.a = clampf((1.0-t)/0.3, 0.0, 1.0)
 		var size := Vector2.ONE * float(sh[4]) * 2.6 * (1.0-0.35*t)
+		if sh.size() > 6:
+			size *= 0.78
+			tint.a *= 1.0 - smoothstep(0.28, 0.94, t)
 		var rect := Rect2(-size*0.5, size)
 		draw_set_transform(sh[0], sh[5])
 		draw_texture_rect_region(SUPPORT_SHEET, rect, Rect2(0,1536,96,96), tint)
 		draw_texture_rect_region(SUPPORT_SHEET, rect, Rect2(96,1536,96,96), Color(1,1,1,tint.a))
 	draw_set_transform(Vector2.ZERO)
 
-func _draw_gust_fx(a: Vector2, b: Vector2, age: float, gear_level: int = 1) -> void:
+func _draw_gust_fx(a: Vector2, b: Vector2, age: float, gear_level: int, ci: CanvasItem, port: Vector2) -> void:
 	if jelly_hazards == null:
-		super(a,b,age,gear_level)
+		super(a,b,age,gear_level,ci,port)
 		return
 	var k := clampf(age/Weapons.GUST_FX_TIME,0.0,1.0)
 	var frame := mini(17,int(k*18))
 	var dir := (b-a).normalized() if a != b else Vector2.UP
-	# Stretch the trail to the distance actually travelled. Keep the tip circular.
-	var length_ratio := (a.distance_to(b)/CELL + 1.2)/6.2
-	draw_set_transform(b, dir.angle(), Vector2(length_ratio,1))
-	_support_frame(Vector2(0,768),Vector2(320,100),3,frame,Vector2(-3.1*CELL,0),48.0)
-	draw_set_transform(b, dir.angle())
-	_support_frame(Vector2(960,768),Vector2(144,144),4,frame,Vector2.ZERO,43.0)
-	var tex := Weapons.icon_tex("gust",gear_level)
-	if tex != null and k < 0.6:
-		var size := Vector2.ONE * CELL * 1.1 * (1.0+0.4*k)
-		draw_texture_rect(tex,Rect2(Vector2(-0.9*CELL,0)-size*0.5,size),false,Color(1,1,1,1.0-k/0.6))
-	draw_set_transform(Vector2.ZERO)
+	# Two independent axes: the muzzle jet and the target's actual displacement.
+	var source := port if port != a else a - dir * CELL * 1.2
+	var reach := maxf(CELL, (b-source).dot(dir))
+	var along := reach * smoothstep(0.018,0.14,age)
+	var tip := source + dir * along
+	if along > 0.5:
+		ci.draw_set_transform(tip, dir.angle(), Vector2(along/(6.2*CELL),0.86))
+		_support_frame(Vector2(0,768),Vector2(320,100),3,frame,Vector2(-3.1*CELL,0),48.0,1.0,ci)
+	if absf(dir.x)>0.5:
+		ci.draw_set_transform(b,dir.angle(),Vector2(a.distance_to(b)/(6.2*CELL),0.62))
+		_support_frame(Vector2(0,768),Vector2(320,100),3,frame,Vector2(-3.1*CELL,0),48.0,0.62,ci)
+	ci.draw_set_transform(b,dir.angle())
+	_support_frame(Vector2(960,768),Vector2(144,144),4,frame,Vector2.ZERO,43.0,1.0,ci)
+	ci.draw_set_transform(Vector2.ZERO)
 
-func _draw_drill_fx(a: Vector2, b: Vector2, age: float, gear_level: int = 1) -> void:
+func _draw_drill_fx(a: Vector2, b: Vector2, age: float, gear_level: int, ci: CanvasItem, port: Vector2) -> void:
 	if jelly_hazards == null:
-		super(a,b,age,gear_level)
+		super(a,b,age,gear_level,ci,port)
 		return
 	var travel := maxf(a.distance_to(b)*Weapons.DRILL_GAP/CELL,0.001)
 	var fade := clampf(1.0-(age-travel)/WFX_HOLD,0.0,1.0)
 	var dir := (b-a).normalized() if a != b else Vector2.DOWN
-	var head := a.lerp(b,clampf(age/travel,0.0,1.0)) + Vector2(sin(age*90.0),cos(age*77.0))*2.5
-	draw_set_transform(head,dir.angle(),Vector2(1,1 if dir.x>=0.0 else -1))
+	var t := clampf((age-0.035)/maxf(0.001,travel-0.035),0.0,1.0)
+	var head := port.lerp(b,t)
+	var alpha := fade*smoothstep(0.035,0.086,age)
+	ci.draw_set_transform(head,dir.angle())
 	var tex := Weapons.icon_tex("drill",gear_level)
-	if tex != null:
-		draw_texture_rect(tex,Rect2(-Vector2.ONE*CELL*0.5,Vector2.ONE*CELL),false,Color(1,1,1,fade))
-	_support_frame(Vector2(0,1368),Vector2(120,80),8,int(age*3.9*16)%16,Vector2(-1.2*CELL,0),40.0,fade)
-	draw_set_transform(Vector2.ZERO)
+	if tex != null and alpha > 0:
+		var radius := 13.0+sin(age*92.0)*1.6
+		ci.draw_texture_rect_region(tex,Rect2(-30,-radius,32,2*radius),Rect2(113,44,76,73),Color(1,1,1,alpha))
+		ci.draw_line(Vector2(-30,-radius),Vector2(-30,radius),Color("171933",alpha),3.0,true)
+		for i in 2:
+			var u := fposmod(age*10.0+i*0.5,1.0)
+			ci.draw_line(Vector2(-26+18*u,-7+6*u),Vector2(-22+18*u,-3+4*u),Color(1,1,1,alpha*sin(PI*u)),2.7,true)
+	_support_frame(Vector2(0,1368),Vector2(120,80),8,int(age*3.9*16)%16,Vector2(-0.55*CELL,0),47.0,alpha,ci)
+	ci.draw_set_transform(Vector2.ZERO)
+
+# 상단 HUD 뒤에서 진입한다. 생성 행, 낙하 시계와 충돌 좌표는 그대로 둔다.
+const TOP_ENTRY_TIME := 0.14
+
+func _uses_jelly_fall() -> bool:
+	return (solo or cats.size() == 4) and no_spin and entry_style == DEFAULT_ENTRY and portrait_top > 0
+
+
+func _piece_entry_transform(age: float, cells: Array) -> Transform2D:
+	if not _uses_jelly_fall():
+		return super(age, cells)
+	# 분리 프레임에는 loose 쪽 시계가 한 번 더 진행된다.
+	var elapsed := age if puppet else minf(age, entry_age)
+	if elapsed >= TOP_ENTRY_TIME or cells.is_empty():
+		return Transform2D.IDENTITY
+	var top := (get_global_transform_with_canvas().affine_inverse() * Vector2(0, portrait_top)).y
+	var bottom := top
+	for cell: Vector2i in cells:
+		bottom = maxf(bottom, (cell.y + 1) * CELL)
+	var remaining := 1.0 - elapsed / TOP_ENTRY_TIME
+	return Transform2D(0.0, Vector2.UP * (bottom - top) * remaining * remaining)

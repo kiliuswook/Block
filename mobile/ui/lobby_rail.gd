@@ -21,6 +21,7 @@ const BAR_EDGE := Color("4aa6dc")
 var kinds: Array[String] = []
 var labels: Array[String] = []
 var at := 2.0
+var _dots := preload("res://mobile/ui/lobby_badges.gd").new()
 var badge: Callable = func(_kind: String) -> bool: return false
 var draw_icon: Callable
 var bottom_inset := 0.0  # 아래 탭 바와 같은 모양으로 쓰려고 둔 자리 (가로에서는 0)
@@ -101,10 +102,7 @@ func _draw() -> void:
 		var icon := Rect2(face.get_center().x - isz / 2.0, cy - isz / 2.0, isz, isz)
 		if draw_icon.is_valid():
 			draw_icon.call(self, kinds[i], icon)
-		if badge.call(kinds[i]):
-			var c := Vector2(r.end.x - 12.0, r.position.y + 12.0)
-			draw_circle(c, 15.0, UiKit.WHITE)
-			draw_circle(c, 11.0, UiKit.RED)
+		_dots.paint(self,kinds[i],int(badge.call(kinds[i])),Vector2(r.end.x-12,r.position.y+12),15,11)
 		if on < 0.75:
 			_outlined(labels[i], Vector2(face.get_center().x, y), fs, face.size.x - 8.0)
 		else:

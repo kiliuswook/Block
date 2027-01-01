@@ -222,6 +222,7 @@ func _ready() -> void:
 	_gear.add_child(gear_face)
 	_card.add_child(_gear)
 	_card_hit = Button.new()
+	UiMotion.bind_press(_card_hit,_card)
 	_card_hit.flat = true
 	_card_hit.focus_mode = Control.FOCUS_NONE
 	for st in ["normal", "hover", "pressed"]:
@@ -594,8 +595,11 @@ func _glint(c: Control, at: Vector2, radius: float, tint: Color) -> void:
 		return
 	var points := PackedVector2Array()
 	for j in 8:
-		points.append(at+Vector2.RIGHT.rotated(j*PI/4)*radius*(1 if j%2==0 else 0.34))
+		points.append(Vector2.RIGHT.rotated(j*PI/4)*(1 if j%2==0 else 0.34))
+	# Triangulate in local space so subpixel particles retain their shape near the HUD.
+	c.draw_set_transform(at,0,Vector2.ONE*radius)
 	c.draw_colored_polygon(points,tint)
+	c.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_reward(origin: Vector2, amounts: Vector2i) -> void:
@@ -818,6 +822,9 @@ static func display_name() -> String:
 
 func _draw_card() -> void:
 	var ci := _card
+	if _card_hit.has_meta("face_depth"):
+		var travel := 4.0*UiMotion.press_depth(_card_hit)
+		UiMotion.paint_button(ci,Vector2(1,1-travel/maxf(1,ci.size.y)),Vector2(0,travel*0.5))
 	if _compact:
 		_draw_card_compact()
 		return

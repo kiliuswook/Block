@@ -15,6 +15,9 @@ var _last_height := -1.0
 var _last_band := Vector2.ZERO
 var _last_margin := -1.0
 var _last_fever := Color.TRANSPARENT
+var _rest_y := INF
+var _last_layout := Vector3.ZERO
+var _polished := false
 var paint := ShaderMaterial.new()
 
 func _init() -> void:
@@ -28,6 +31,7 @@ func _init() -> void:
 	add_child(fx)
 
 func reset_height() -> void:
+	_rest_y = INF
 	rise = 0.0
 	elapsed = 0.0
 	fx.clear()
@@ -49,6 +53,27 @@ func follow(board: EscapeBoard, delta: float) -> void:
 	var extent := vp / maxf(board.cam.zoom.x, 0.05)
 	size = extent * 2.0
 	position = board.cam.position - extent
+	# Follow short jumps without accumulating a permanent offset during a climb.
+	var enabled: bool = board.get("solo") or board.get("cats").size() == 4
+	if enabled != _polished:
+		_polished = enabled
+		paint.set_shader_parameter("polished", enabled)
+		fx.polished = enabled
+	var layout := Vector3(vp.x, vp.y, board.portrait_deck)
+	var y := board.cam.position.y
+	if _last_layout != layout or absf(y - _rest_y) > board.CELL * 6.0:
+		_rest_y = y
+		_last_layout = layout
+	elif board.is_paused or not board.playing:
+		_rest_y = y - fx.drift * 4300.0 / 0.8
+	elif is_instance_valid(board.player) and board.player.on_floor:
+		_rest_y = lerpf(_rest_y, y, 1.0 - exp(-delta * 7.0))
+	else:
+		_rest_y = clampf(_rest_y, y - 193.5, y + 193.5)
+	var drift := clampf((y - _rest_y) / 4300.0, -0.045, 0.045) * 0.8 if enabled else 0.0
+	if fx.drift != drift:
+		fx.drift = drift
+		paint.set_shader_parameter("drift", drift)
 	sync_height()
 	paint.set_shader_parameter("elapsed", elapsed)
 	var band:=Vector2(board.portrait_top / vp.y, 1.0 - board.portrait_deck / vp.y)

@@ -16,6 +16,8 @@ var failures := 0
 
 func _ready() -> void:
 	GameState.save_enabled = false
+	seed(3102)
+	GameState.mobile_override = 1
 	# --- 지갑 -----------------------------------------------------------------
 	GameState.cans = 0
 	GameState.cans_earned = 0
@@ -48,15 +50,15 @@ func _ready() -> void:
 	for uid0: String in ["wizard", "gray"]:
 		_check(str(GameState.get_cat(uid0).unlock.type) == "gacha"
 				and not GameState.get_cat(uid0).has("unique"), "%s는 보통 뽑기 냥이다" % uid0)
-		_check(GameState.is_later_cat(uid0) or uid0 in gold_pool,
-				"%s는 골드 뽑기 풀에 들어간다" % uid0)
+		_check((uid0 in gold_pool) == (uid0 in GameState.gacha_week_cats() and GameState.copies_left(uid0) > 0),
+				"%s의 기간별 골드 풀 일치" % uid0)
 	GameState.gacha_can_pick = "wizard"
 	_check(GameState.gacha_pool(GameState.GACHA_CAN).is_empty(),
 			"캔 뽑기에는 나올 냥이가 없다")
 	GameState.gacha_can_pick = ""
 	# --- 선택 뽑기 = 이번 주 픽업 냥이 (2026-12-03) -------------------------------
 	var rot := GameState.pickup_rotation()
-	_check(rot.size() == GameState.design_cats().size(), "픽업 순서에 나온 냥이가 다 있다")
+	_check(rot == preload("res://core/scripts/service_plan.gd").GACHA_BASE, "픽업 순서에 나온 냥이가 다 있다")
 	_check(rot == GameState.pickup_rotation(), "픽업 순서는 늘 같다 (모두에게 같은 주 같은 냥이)")
 	var now_id := GameState.pickup_cat()
 	_check(now_id != "" and now_id != GameState.pickup_cat(1), "다음 주 냥이는 이번 주와 다르다")
@@ -124,6 +126,8 @@ func _ready() -> void:
 	GameState.copies = caps_keep
 
 	# --- 냥이 모으기: 단계별 필요 수 (합류 1 · 2단계 10 · 3단계 40 · 4단계 100) ---------
+	var keep_levels := GameState.cat_levels
+	GameState.cat_levels = {}  # 별도 저장된 강화 단계가 없는 옛 세이브
 	var keep2 := GameState.copies
 	GameState.copies = {}
 	var gid := "black"
@@ -167,6 +171,7 @@ func _ready() -> void:
 		old["cheese"][char(65 + i)] = 4  # 만렙
 		if i < 13:
 			old["cream"][char(65 + i)] = 1  # 공짜 1단계 + 13/26
+	GameState.cat_levels = {}
 	GameState.copies = GameState._copies_from_keycaps(old)
 	_check(GameState.cat_grade("black") == 1 and GameState.copies_have("black") == 5,
 			"옛 1등급 13/26 → 1단계 5/10")
@@ -175,6 +180,7 @@ func _ready() -> void:
 			"옛 무료 냥이 13/26 → 1단계 5/10")
 	_check(GameState.cat_grade("gray") == 1, "키캡이 한 장이라도 있던 잠긴 냥이는 합류한다")
 	GameState.copies = keep2
+	GameState.cat_levels = keep_levels
 
 	if failures == 0:
 		print("ALL TESTS PASSED")

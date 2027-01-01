@@ -749,10 +749,11 @@ func _build_corner_buttons() -> void:
 	gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gear.draw.connect(func() -> void:
 		if _meadow_hud:
-			MeadowUI.icon(gear,MeadowUI.GEAR,Rect2(23,17 + (4 if _gear_btn.button_pressed else 0),62,62))
+			MeadowUI.icon(gear,MeadowUI.GEAR,Rect2(23,17+4*MeadowUI.press_depth(_gear_btn),62,62))
 		else:
 			UiKit.draw_tex(gear, "art_gear.png", _top_btn_icon(_gear_btn).grow(6.0)))  # 그림 여백이 커서 조금 키운다
 	_gear_btn.add_child(gear)
+	MeadowUI.bind_press(_gear_btn,gear)
 	gear.pivot_offset = Vector2(54,48)
 	_gear_btn.button_down.connect(func() -> void:
 		gear.queue_redraw()
@@ -784,7 +785,7 @@ func _build_corner_buttons() -> void:
 	face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.draw.connect(func() -> void:
-		var dy := 4.0 if _achv_btn.is_pressed() else 0.0
+		var dy := 4.0*MeadowUI.press_depth(_achv_btn)
 		var ih := _achv_btn.size.y - 16.0  # 72 높이 = 56 (위 바에 설 때는 88 — 2026-12-22)
 		var cy := (_achv_btn.size.y - 6.0) / 2.0 + dy  # 아래 두께 6 을 뺀 면 가운데
 		if _meadow_hud:
@@ -805,8 +806,7 @@ func _build_corner_buttons() -> void:
 	_animate_notice = _pending_badge > 0
 	_achievement_notice.call_deferred()
 	_achv_btn.add_child(face)
-	_achv_btn.button_down.connect(face.queue_redraw)
-	_achv_btn.button_up.connect(face.queue_redraw)
+	MeadowUI.bind_press(_achv_btn,face)
 	_achv_btn.pressed.connect(func() -> void:
 		Sfx.play("click")
 		_open_achv())
@@ -822,7 +822,7 @@ func _style_top_btn(b: Button) -> void:
 
 ## 위 바 버튼 안 그림 자리 — 면(테·아래 두께 뺀 곳) 가운데, 누르면 4 내려앉는다.
 func _top_btn_icon(b: Button) -> Rect2:
-	var dy := 4.0 if b.is_pressed() else 0.0
+	var dy := 4.0*MeadowUI.press_depth(b)
 	var f := Rect2(Vector2.ZERO, b.size)
 	if UiKit.jelly_on() and UiKit.rimmed():
 		f = UiKit.skin_face("btn_yellow", f)
@@ -846,7 +846,7 @@ func _build_energy_pill() -> void:
 	face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.draw.connect(func() -> void:
-		var dy := 4.0 if _energy_btn.is_pressed() else 0.0
+		var dy := 4.0*MeadowUI.press_depth(_energy_btn)
 		var f := Rect2(Vector2.ZERO, _energy_btn.size)
 		if UiKit.jelly_on() and UiKit.rimmed():
 			f = UiKit.skin_face(UiKit.skin_opt("pill_gold"), f)
@@ -874,8 +874,7 @@ func _build_energy_pill() -> void:
 		var sub := tr("ENERGY_PILL_FULL") if nxt <= 0 else "+1 " + _clock(nxt)
 		UiKit.text(face, sub, Vector2(x, top_y + a + 6.0 + b), 18, UiKit.DESC_INK, true, 0, room))
 	_energy_btn.add_child(face)
-	_energy_btn.button_down.connect(face.queue_redraw)
-	_energy_btn.button_up.connect(face.queue_redraw)
+	MeadowUI.bind_press(_energy_btn,face)
 	Bm.changed.connect(face.queue_redraw)
 	var t := Timer.new()
 	t.wait_time = 1.0
@@ -1082,7 +1081,7 @@ func _build_lobby() -> void:
 	_tabs.kinds = TAB_KINDS
 	_tabs.labels.assign([tr("MENU_BTN_STORE"), tr("LOBBY_TAB_GACHA"), tr("LOBBY_TAB_MULTI"),
 			tr("LOBBY_TAB_CHARS"), tr("LOBBY_TAB_ITEMS")])
-	_tabs.badge = tab_badge
+	_tabs.badge = _tab_count
 	_tabs.draw_icon = _draw_tab_icon
 	_tabs.bottom_inset = sa.y
 	_tabs.at = TAB_HOME
@@ -1503,7 +1502,7 @@ func _close_gacha_result() -> void:
 	if _draw_book == null:
 		super()
 	else:
-		_draw_book.back()
+		_draw_book.request_close()
 
 
 func _open_gacha() -> void:
@@ -1736,7 +1735,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _store != null and _store.layer.visible:
 		if esc:
-			_store.dismiss()
+			_store.request_close()
 		return
 	if _upg_show != null and _upg_show.visible:  # 업그레이드 연출이 맨 위
 		if esc or event.is_action_pressed("ui_accept"):
@@ -1759,7 +1758,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _wpn_open() or (_wpn != null and (_wpn.result_open() or _wpn.pop_open())):
 		if esc:
-			_wpn.close()
+			if _wpn.book != null and _wpn.pop_open():
+				_wpn.book.request_close()
+			else:
+				_wpn.close()
 		return
 	for n: Control in [_quit_pop, _ranks, _feature_ask, _modes]:
 		if n != null and n.visible:
@@ -1768,7 +1770,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if _char_pop != null and _char_pop.visible:  # 냥이 정보 팝업 (대표 설정 확인 창이 그 위에 뜬다)
 		if esc:
-			_close_char_pop()
+			if _book != null:
+				_book.request_close()
+			else:
+				_close_char_pop()
 		return
 	for o: Control in _overlays:  # 충전·확률 팝업은 스스로 닫힌다
 		if is_instance_valid(o) and o.visible:
@@ -1790,20 +1795,23 @@ func _refresh_free_btn() -> void:
 
 ## 알림 점 — 뽑기: 오늘 무료 뽑기가 남았다 / 상점: 오늘 무료 캔을 아직 안 받았다.
 func tab_badge(kind: String) -> bool:
+	return _tab_count(kind)>0
+
+func _tab_count(kind: String) -> int:
 	match kind:
-		"battle":  # 받지 않은 우편이 있다 (2026-12-14)
-			return MAIL_BOX.count() > 0
-		"gacha":  # 오늘 무료 뽑기(캐릭터 10장 · 장비 1장)가 남았다
-			return Bm.free_gacha_ready(Bm.FREE_GACHA) or Bm.free_gacha_ready(Bm.FREE_GEAR)
-		"chars":  # 업그레이드할 수 있는 냥이가 있다 (2026-12-11)
-			return GameState.upgradable_cats() > 0
+		"battle":
+			return MAIL_BOX.count()
+		"gacha":
+			return int(Bm.free_gacha_ready(Bm.FREE_GACHA))+int(Bm.free_gacha_ready(Bm.FREE_GEAR))
+		"chars":
+			return GameState.upgradable_cats()
 		"shop":
 			if _store != null:
-				return _store.notify_pack
-			return Bm.dice_left() if Bm.attend_on() else Bm.offered(Bm.DAILY_CAN)
-		"items":  # 업그레이드할 수 있는 장비가 있다 (2026-12-11)
-			return GameState.upgradable_weapons() > 0
-	return false
+				return int(_store.notify_pack)+int(_store.notify_vip)
+			return int(Bm.dice_left() if Bm.attend_on() else Bm.offered(Bm.DAILY_CAN))
+		"items":
+			return GameState.upgradable_weapons()
+	return 0
 
 
 func _draw_tab_icon(ci: CanvasItem, kind: String, r: Rect2) -> void:
@@ -2132,6 +2140,7 @@ func _build_char_collection() -> void:
 	var side := CHAR_RIGHT_PAD + 16.0  # core 세로 스크롤 왼쪽 끝과 맞춘다
 	_char_rep = Button.new()
 	_char_rep.name = "CharRep"
+	MeadowUI.bind_press(_char_rep,_char_rep)
 	_clear_button(_char_rep)
 	_char_rep.position = Vector2(side, CHAR_RIGHT_PAD + 6.0)
 	_char_rep.size = Vector2(card.size.x - side * 2.0, REP_H)
@@ -2347,7 +2356,7 @@ func _do_char_upgrade() -> void:
 func _draw_char_rep(ci: Button) -> void:
 	var id := GameState.selected_cat
 	var cat := GameState.get_cat(id)
-	var r := Rect2(Vector2(0.0, 4.0 if ci.is_pressed() else 0.0), ci.size)
+	var r := Rect2(Vector2(0.0,4.0*MeadowUI.press_depth(ci)),ci.size)
 	var f := r.grow(-14.0)
 	if UiKit.jelly_on():
 		UiKit.draw_jelly(ci, "tile_yellow", r, false, 34.0)
@@ -2669,7 +2678,7 @@ func _build_mail(slot: Control) -> void:
 	face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.draw.connect(func() -> void:
-		var dy := 4.0 if _mail_btn.is_pressed() else 0.0
+		var dy := 4.0*MeadowUI.press_depth(_mail_btn)
 		if _meadow_hud:
 			MeadowUI.icon(face,MeadowUI.MAIL,Rect2(20,14+dy,68,68))
 		else:
@@ -2685,8 +2694,7 @@ func _build_mail(slot: Control) -> void:
 			UiKit.text(face, s, c + Vector2(0.0, 6.0), 16, UiKit.WHITE, true, 1)
 			UiKit.tier_hold(false))
 	_mail_btn.add_child(face)
-	_mail_btn.button_down.connect(face.queue_redraw)
-	_mail_btn.button_up.connect(face.queue_redraw)
+	MeadowUI.bind_press(_mail_btn,face)
 	_mail_btn.pressed.connect(_open_mail)
 	slot.add_child(_mail_btn)  # 위 바가 서면 그쪽으로 옮긴다 (_build_lobby)
 	_mail_pop = MAIL_POPUP.new()

@@ -16,7 +16,7 @@ func _ready() -> void:
 	await _test_skip()
 	await _test_no_reward()
 	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
-	get_tree().quit(0 if _fails == 0 else 1)
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), 0 if _fails == 0 else 1)
 
 
 ## 연출을 끝까지 흘려 보낸다.

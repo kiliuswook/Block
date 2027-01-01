@@ -3,18 +3,31 @@ extends RefCounted
 ## 타이틀 로고 — 시안 A 확정 그림 logo_A (docs/systems/sky_race_title.md 2절).
 ## 테(#111C50 6.9)·글자 색·S/O/T 조각 조정이 그림에 이미 들어 있다 — 테를 다시 긋지 않는다.
 ## 1254 x 1254 전체 여백을 그대로 두고 화면(400 기준) 중심 (200,174)에 332 x 332 로 그린다.
-const LOGO := preload("res://shared/sky_race/logo_A.png")
+const DEFAULT_PATH := "res://shared/sky_race/logo_global.png"
+const LOCALIZED := {
+	"ko": "res://shared/sky_race/logo_A.png",
+	"ja": "res://shared/sky_race/logo_ja.png",
+	"zh_CN": "res://shared/sky_race/logo_zh_CN.png",
+	"zh_TW": "res://shared/sky_race/logo_zh_TW.png",
+	"ru": "res://shared/sky_race/logo_ru.png",
+}
 const DRAWN := 332.0  # 화면(400 기준)에 그리는 로고 폭
 static var _cache := {}
 
+## I18n.apply() resolves regional variants before setting the active locale.
 static func texture() -> Texture2D:
-	return LOGO
+	var path: String = LOCALIZED.get(TranslationServer.get_locale(), DEFAULT_PATH)
+	if ResourceLoader.exists(path):
+		var art := load(path) as Texture2D
+		if art != null:
+			return art
+	return load(DEFAULT_PATH) as Texture2D
 
 ## 웹 그림자(shadowColor #00298b66 · 아래 12 · 흐림 12, 1200 폭 캔버스 = 400 기준의 3배)와 같은 흐린 그림자.
 ## 로고 알파를 작게 줄였다 늘리면(선형 필터) 흐려진다 — 64 px 이 흐림 12(400 기준 4)와 거의 같다.
 ## 그리는 쪽: 로고와 같은 사각형을 아래로 4 내려 그린다.
 static func shadow(logo: Texture2D, color: Color = Color("00298b66")) -> ImageTexture:
-	var key := "shadow|%d|%s" % [logo.get_rid().get_id(),color.to_html()]
+	var key := "shadow|%s|%s" % [logo.resource_path if not logo.resource_path.is_empty() else str(logo.get_rid().get_id()),color.to_html()]
 	if _cache.has(key):
 		return _cache[key]
 	var img := logo.get_image()

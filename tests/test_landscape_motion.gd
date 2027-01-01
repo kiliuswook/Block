@@ -26,4 +26,4 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	print("Landscape motion ", "PASS" if ok else "FAIL")
-	get_tree().quit(0 if ok else 1)
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), 0 if ok else 1)

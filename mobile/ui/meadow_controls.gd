@@ -41,6 +41,11 @@ var skill := false
 var playing := false
 var grab := Vector2.ZERO
 var dragging := -1
+var saved := false
+var _finished := false
+var _place_age := 1.0
+var _blocked := false
+var _check: Control
 var fingers := {}
 var k := 1.0
 var bottom := Vector2.ZERO
@@ -89,7 +94,7 @@ func _ready() -> void:
 		add_child(pad)
 		pad.set_process_input(false)
 		pads.append(pad)
-	move_child(panel,-1)
+	move_child(dialog,-1)
 	_build()
 
 func _draw() -> void:
@@ -143,14 +148,21 @@ func _hud() -> void:
 	else:
 		var r := Rect2((pads[selected].position-Vector2(bottom.x-195*k,top-64*k))/k,pads[selected].size/k)
 		var edge := Color("ff4834") if alert>0 else Color("00adcf")
+		if dragging!=-1 and not M.Motion._skip():
+			_box(deck,r.grow(7),edge,24 if selected!=1 else 44)
 		_box(deck,r.grow(5),edge,22 if selected!=1 else 42)
 		_box(deck,r.grow(2),WHITE,19 if selected!=1 else 39)
 		if alert>0:
-			_box(deck,Rect2(28,r.position.y-72,334,40),GOLD,14,2)
+			var warning := Rect2(28,r.position.y-72,334,40)
+			_box(deck,warning,GOLD,14,2)
+			if _place_age<0.36:
+				_box(deck,warning.grow(2),Color("ff493b",sin(PI*_place_age/0.36)),16)
+				_box(deck,warning.grow(-2),GOLD,12)
 			_txt(deck,info,34,r.position.y-52,322,15,DANGER,true)
 	deck.draw_set_transform(Vector2.ZERO)
 
 func _build() -> void:
+	_clear_feedback()
 	for child in panel.get_children(): child.queue_free()
 	caption = null
 	if playing:
@@ -193,20 +205,42 @@ func _toggle() -> void:
 	selected = 1 if skill else 2
 	_build()
 
+func _clear_feedback() -> void:
+	_place_age = 1.0
+	if is_instance_valid(_check):
+		_check.hide()
+		_check.queue_free()
+		_check = null
+
+func _placed() -> void:
+	deck.queue_redraw()
+	if _blocked: return
+	_clear_feedback()
+	if M.Motion._skip() or playing: return
+	var r: Rect2 = pads[selected].get_rect()
+	var at := (r.position-panel.position)/k+Vector2(r.size.x/k-8,5)
+	_check = _flash_check(at,0.36)
+
 func _restore() -> void:
 	values = Layout.DEFAULTS.duplicate(true)
 	alert = 0
+	_blocked = false
 	_position()
+	_placed()
 
 func _save() -> void:
+	if _finished or playing: return
+	_finished = true
 	GameState.touch_layout = Layout.encode(values)
 	GameState.save_game()
+	saved = true
 	done.emit()
 
 func _gui_input(_event: InputEvent) -> void:
 	pass
 
 func close() -> void:
+	if _finished: return
 	if playing:
 		playing = false
 		floor_node.playing = false
@@ -215,19 +249,24 @@ func close() -> void:
 		actor.on_floor = true
 		_build()
 	else:
+		_finished = true
 		done.emit()
 
 func _scale_by(delta: float) -> void:
 	var a := values.duplicate(true)
 	a[selected][2] = clampf(snappedf(a[selected][2]+delta,0.1),0.7,1.4)
 	_try(a)
+	_placed()
 
 func _try(a: Array) -> void:
 	Layout.fit(a)
-	if Layout.valid(a):
+	if is_instance_valid(_check): _clear_feedback()
+	_blocked = not Layout.valid(a)
+	if not _blocked:
 		values = a
 		alert = 0
 	else:
+		if alert<=0 and not M.Motion._skip(): _place_age = 0
 		alert = 1.1
 		info = tr("TL_OVERLAP")
 		if not skill and selected!=1 and not Layout.rect(a,0,Vector2.ZERO,1).grow(3).intersects(Layout.rect(a,2,Vector2.ZERO,1)):
@@ -239,6 +278,9 @@ func _try(a: Array) -> void:
 func _process(dt: float) -> void:
 	time += dt
 	sky.paint.set_shader_parameter("elapsed",time)
+	if _place_age<0.36:
+		_place_age += dt
+		deck.queue_redraw()
 	if alert>0:
 		alert -= dt
 		if alert<=0: deck.queue_redraw()
@@ -246,6 +288,7 @@ func _process(dt: float) -> void:
 func _release_all() -> void:
 	fingers.clear()
 	dragging = -1
+	deck.queue_redraw()
 	actor.axis = 0
 	actor.jump = false
 	actor.tap = false
@@ -282,6 +325,8 @@ func _input(e: InputEvent) -> void:
 	elif press and dragging==-1:
 		for i in 3:
 			if pads[i].visible and pads[i].get_rect().has_point(p):
+				_clear_feedback()
+				_blocked = false
 				selected = i
 				dragging = idx
 				grab = p-pads[i].get_rect().get_center()
@@ -291,6 +336,7 @@ func _input(e: InputEvent) -> void:
 	elif idx==dragging:
 		if release:
 			dragging = -1
+			_placed()
 		else:
 			var pos := (p-grab-bottom)/k
 			var a := values.duplicate(true)

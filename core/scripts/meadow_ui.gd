@@ -33,58 +33,72 @@ static func label(ci: CanvasItem, text: String, r: Rect2, px: float, color := NA
 const Motion := preload("res://core/scripts/ui_motion.gd")
 
 static func bind_press(b: Button, painter: Control) -> void:
-	b.set_meta("no_squish",true)
-	b.button_down.connect(_press.bind(b,painter,true))
-	b.button_up.connect(_press.bind(b,painter,false))
-	b.mouse_exited.connect(_cancel_press.bind(b,painter))
-	b.visibility_changed.connect(_clear_hidden.bind(b,painter))
-
-static func _clear_hidden(b: Button, painter: Control) -> void:
-	if not b.is_visible_in_tree() and (b.has_meta("face_tween") or b.has_meta("face_down")):
-		_stop_press(b)
-		_set_depth(0.0,b,painter)
-
-static func _cancel_press(b: Button, painter: Control) -> void:
-	if b.has_meta("face_down"):
-		_press(b,painter,false,true)
-
-static func _stop_press(b: Button) -> void:
-	if b.has_meta("face_tween"):
-		var old: Tween = b.get_meta("face_tween")
-		old.kill()
-		b.remove_meta("face_tween")
-	b.remove_meta("face_down")
-
-static func _set_depth(value: float,b: Button,painter: Control) -> void:
-	b.set_meta("face_depth",value)
-	b.queue_redraw()
-	if painter!=b and is_instance_valid(painter):
-		painter.queue_redraw()
+	Motion.bind_press(b,painter)
 
 static func press_depth(b: Button) -> float:
-	return 0.0 if b.disabled else float(b.get_meta("face_depth",0.0))
+	return Motion.press_depth(b)
 
-static func _press(b: Button,painter: Control,down: bool,cancel := false) -> void:
-	if not down and not b.has_meta("face_down"):
-		return
-	_stop_press(b)
-	if down:
-		b.set_meta("face_down",true)
-	if Motion._skip() or not b.is_visible_in_tree() or b.disabled:
-		_set_depth(1.0 if down and not b.disabled and b.is_visible_in_tree() else 0.0,b,painter)
-		return
-	var tw := b.create_tween()
-	b.set_meta("face_tween",tw)
-	var paint := _set_depth.bind(b,painter)
-	var depth := press_depth(b)
-	if down:
-		tw.tween_method(paint,depth,1.0,0.055).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	elif cancel:
-		tw.tween_method(paint,depth,0.0,0.09).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	else:
-		# A very short tap can release before the first draw.
-		depth = maxf(depth,0.55)
-		paint.call(depth)
-		tw.tween_method(paint,depth,-0.25,0.093).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_method(paint,-0.25,0.0,0.067).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_callback(b.remove_meta.bind("face_tween"))
+# Lobby popup B. An independent transform keeps safe-area fitting and hit
+# testing in the same coordinate system, including cards with a non-unit scale.
+class Dialog extends Control:
+	const Motion := preload("res://core/scripts/ui_motion.gd")
+	const ENTER := 0.22
+	const EXIT := 0.14
+	var layer: Control
+	var card: Control
+	var tween: Tween
+	var closing := false
+
+	func mount(root: Control, content: Control, user_close := Callable()) -> void:
+		layer = root
+		card = content
+		mouse_filter = MOUSE_FILTER_IGNORE
+		root.add_child(self)
+		add_child(content)
+		if user_close.is_valid():
+			# The legacy shell still owns its dim button and sound.
+			root.set_meta("dialog_close",user_close)
+		root.visibility_changed.connect(_visibility)
+
+	func _reset() -> void:
+		if tween:
+			tween.kill()
+			tween = null
+		closing = false
+		mouse_behavior_recursive = MOUSE_BEHAVIOR_INHERITED
+		scale = Vector2.ONE
+		modulate.a = 1.0
+		layer.self_modulate.a = 1.0
+		layer.modulate.a = 1.0
+
+	func _size_at(k: float) -> void:
+		pivot_offset = card.position + card.size*card.scale*0.5
+		scale = Vector2.ONE*k
+
+	func _visibility() -> void:
+		_reset()
+		if not layer.is_visible_in_tree() or Motion._skip():
+			return
+		_size_at(0.94)
+		modulate.a = 0
+		layer.self_modulate.a = 0
+		tween = create_tween()
+		tween.tween_method(_size_at,0.94,1.01,ENTER*0.68).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.parallel().tween_property(self,"modulate:a",1.0,ENTER*0.68).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.parallel().tween_property(layer,"self_modulate:a",1.0,ENTER*0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tween.parallel().tween_method(_size_at,1.01,1.0,ENTER*0.32).set_delay(ENTER*0.68).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+	func dismiss(done: Callable) -> void:
+		if closing or not layer.visible:
+			return
+		if Motion._skip() or not layer.is_visible_in_tree():
+			done.call()
+			return
+		if tween:
+			tween.kill()
+		closing = true
+		mouse_behavior_recursive = MOUSE_BEHAVIOR_DISABLED
+		tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tween.tween_method(_size_at,scale.x,0.96,EXIT)
+		tween.parallel().tween_property(layer,"modulate:a",0.0,EXIT)
+		tween.tween_callback(done)

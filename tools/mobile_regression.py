@@ -9,9 +9,13 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 LIMITS = dict(mobile_layout=150, drag_scroll=60, mycat=60, touch=90, weapons=90, coop=420, solo=900)
 
+EXTRA = ("attend", "achievements", "gacha_intro", "cat_stages", "packages", "mail", "reward_fx",
+         "rank_cache", "wallet_row", "settings_lock", "battle_cats", "sky_motion", "bm", "play_limit",
+         "cans", "coop_ledger")
+
 
 def run(name, godot, output, full):
-    limit = LIMITS[name]
+    limit = 120 if name in EXTRA else LIMITS[name]
     args = [godot, "--headless", "--path", str(ROOT), "--fixed-fps", "60",
             f"res://tests/test_{name}.tscn", "--", "--mobile"]
     if name in ("coop", "solo"):
@@ -42,10 +46,13 @@ if __name__ == "__main__":
     parser.add_argument("--godot", default="godot")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--full", action="store_true", help="Use the original AI sample counts")
+    parser.add_argument("--extended", action="store_true", help="Include mobile economy and lobby regressions")
     parser.add_argument("suites", nargs="*")
     opts = parser.parse_args()
     opts.out.mkdir(parents=True, exist_ok=True)
-    if set(opts.suites) - LIMITS.keys():
-        parser.error("Available suites: " + ", ".join(LIMITS))
-    checks = [run(name, opts.godot, opts.out, opts.full) for name in opts.suites or LIMITS]
+    available = [*LIMITS, *EXTRA]
+    if set(opts.suites) - set(available):
+        parser.error("Available suites: " + ", ".join(available))
+    selected = opts.suites or (available if opts.extended else LIMITS)
+    checks = [run(name, opts.godot, opts.out, opts.full) for name in selected]
     raise SystemExit(0 if all(checks) else 1)

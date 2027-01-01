@@ -36,9 +36,8 @@ func _ready() -> void:
 	t._lobby_goto(t.TAB_SHOP,false)
 	await frames(15)
 	var store = t._store
-	store.slide = 2
-	store.slide_at = store.clock
-	store.body.queue_redraw()
+	store.change(0)
+	check(store.tab_name(0)=="VIP","VIP must be the first tab")
 	await frames(15,"vip")
 	t._gear_btn.button_down.emit()
 	await frames(6,"turn")
@@ -95,6 +94,39 @@ func _ready() -> void:
 	GameState.load_game(path)
 	GameState.grant_starter_gear()
 	check(GameState.equipped_weapon()==GameState.STARTER_GEAR,"Legacy auto-equip")
+	# Exercise expiry boundaries without purchasing or changing the real profile.
+	var old_platform := Platform.impl
+	var mock: PlatformBase = load("res://mobile/mobile_platform.gd").new()
+	mock.set("mock",true)
+	Platform.impl = mock
+	var until := GameState.vip_until
+	var buys := GameState.vip_buys
+	var player_id := GameState.player_id
+	GameState.player_id = "test-vip-"+str(Time.get_ticks_usec())
+	GameState.vip_buys = 1
+	t._lobby_goto(t.TAB_SHOP,false)
+	await frames(12)
+	store.change(3)
+	GameState.vip_until = Bm.day_after(Bm.today(),4)
+	store.sync_home()
+	check(not store.notify_vip,"4 days should not notify")
+	GameState.vip_until = Bm.day_after(Bm.today(),3)
+	store.sync_home()
+	check(store.notify_vip,"3 days should notify")
+	store.change(0)
+	check(not store.notify_vip and not Bm.on_sale(Bm.vip_sku()),"VIP visit clears dot and preserves purchase lock")
+	store.change(3)
+	check(not store.notify_vip,"Expiry notice must not repeat")
+	GameState.vip_until = Bm.today()
+	store.sync_home()
+	check(not Bm.on_sale(Bm.vip_sku()),"Last day is still active")
+	GameState.vip_until = Bm.day_after(Bm.today(),-1)
+	store.sync_home()
+	check(not store.notify_vip and Bm.vip_sku()==Bm.VIP and Bm.on_sale(Bm.VIP),"Renewal uses regular SKU after expiry")
+	GameState.vip_until = until
+	GameState.vip_buys = buys
+	GameState.player_id = player_id
+	Platform.impl = old_platform
 	t.queue_free()
 	print("LOBBY_SHOP ", "FAIL" if failed else "PASS")
 	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), 1 if failed else 0)

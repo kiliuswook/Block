@@ -27,7 +27,7 @@ func _ready() -> void:
 	Bm.plays_force = -1
 	Bm.debug_day = ""
 	print("ALL TESTS PASSED" if _fails == 0 else "FAILED: %d" % _fails)
-	get_tree().quit(0 if _fails == 0 else 1)
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), 0 if _fails == 0 else 1)
 
 
 func _reset() -> void:
@@ -224,15 +224,21 @@ func _test_mobile_modes() -> void:
 	add_child(t)
 	await get_tree().process_frame
 	_chk(t._energy_btn != null and t._energy_btn.visible, "위 줄 행동력 알약")
-	t._start_solo()
-	await get_tree().process_frame
-	_chk(t._plays_pop != null and t._plays_pop.visible and t._plays_mode == S, "싱글: 행동력이 없으면 행동력 창")
-	_chk(str(t._plays_msg.text).contains(tr("ENERGY_OUT")) and t._plays_buy.visible, "창 문구·캔 구매 버튼")
-	t._plays_pop.visible = false
-	t._start_coop()
-	await get_tree().process_frame
-	_chk(t._plays_pop.visible and t._plays_mode == M and (t._matching == null or not t._matching.visible),
-			"멀티: 행동력이 없으면 대기룸 대신 행동력 창")
+	t._lobby_goto(t.TAB_BATTLE, false)
+	for mode in [S, M]:
+		if mode == S:
+			t._start_solo()
+		else:
+			t._start_coop()
+		await get_tree().process_frame
+		var view: Control = t._energy_view
+		_chk(view != null and view.visible and view.mode == mode and view.energy == 0
+				and view.ad.visible and view.buy.visible, "행동력 0에서 광고·캔 충전 표시 %s" % mode)
+		_chk(Bm.energy() == 0 and not t.has_node("GameLoading") and (t._matching == null or not t._matching.visible),
+				"충전 전 소비·게임 시작·매칭 차단 %s" % mode)
+		if view != null:
+			view.close()
+			_chk(not view.visible, "충전 창 닫기")
 	t.queue_free()
 	await get_tree().process_frame
 	# 멀티는 판이 잡힐 때 1개 (대기룸에 들어가기만 하면 쓰지 않는다)
@@ -243,6 +249,11 @@ func _test_mobile_modes() -> void:
 	add_child(mo)
 	mo.coop = true
 	mo._on_matched({})
+	_chk(Bm.energy() == 5, "닫힌 대기실에 늦게 온 응답은 무시")
+	mo.open()
+	_chk(Bm.energy() == 5, "대기만으로는 행동력 소비 없음")
+	mo._on_matched({})
+	mo._on_matched({})  # 중복 응답도 한 번만 소비
 	_chk(Bm.energy() == 4, "서바이벌 판이 잡히면 행동력 1개")
 	mo.queue_free()
 	await get_tree().process_frame

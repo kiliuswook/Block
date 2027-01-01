@@ -47,6 +47,8 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed and touch_index == -1 and _hit(event.position):
 			_press(event.index)

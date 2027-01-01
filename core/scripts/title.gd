@@ -235,6 +235,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	UiMotion.watch_presses(self)
 	preload("res://core/scripts/boot.gd").dev_platform = ""
 	vw = get_viewport_rect().size.x
 	vh = get_viewport_rect().size.y
@@ -950,6 +951,9 @@ func _make_overlay(title_text: String, on_close: Callable,
 	# 딤·✕ 로 닫을 때 닫힘 연출(0.12초) 뒤에 on_close — 2026-12-25 UI/UX 2차 (docs/art/ui_motion.md).
 	# 다른 코드가 visible = false 로 바로 닫는 길은 그대로(기다리는 코드가 많다).
 	var user_close := func() -> void:
+		if root.has_meta("dialog_close"):
+			root.get_meta("dialog_close").call()
+			return
 		if root.has_meta("closing"):
 			return
 		var cd: Variant = root.get_meta("card", null)

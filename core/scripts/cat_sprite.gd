@@ -65,12 +65,15 @@ static func _load(path: String) -> Texture2D:
 
 
 ## 이 캐릭터를 스프라이트로 그릴 수 있는가.
+const Approved = preload("res://core/scripts/pieces235.gd")
+
 static func has(char_id: String) -> bool:
-	return _load(DIR + "%s_t0.png" % char_id) != null
+	return Approved.has(char_id) or _load(DIR + "%s_t0.png" % char_id) != null
 
 
 ## 키캡 등 "이 캐릭터 얼굴"만 필요한 곳이 쓰는 기본 텍스처 (t0 완성 렌더).
 static func face_texture(char_id: String) -> Texture2D:
+	if Approved.has(char_id): return tier_texture(char_id,0)
 	return _load(DIR + "%s_t0.png" % char_id)
 
 
@@ -133,7 +136,7 @@ static func paint(ci: CanvasItem, center: Vector2, s: float, char_id: String,
 static func tier_texture(char_id: String, tier: int, gray := false) -> Texture2D:
 	tier = clampi(tier, 0, TIER_MAX)
 	var sub := "gray/" if gray else ""
-	if tier == 0 or not StageLayouts.STAGES.has(char_id):
+	if not Approved.has(char_id) and (tier == 0 or not StageLayouts.STAGES.has(char_id)):
 		return _load(DIR + "%s%s_t%d.png" % [sub, char_id, tier])
 	var key := "%s/%d/%s" % [char_id, tier, "g" if gray else "c"]
 	if _stage_tex.has(key):
@@ -150,6 +153,7 @@ static func tier_texture(char_id: String, tier: int, gray := false) -> Texture2D
 ## 단계 그림 조립: 몸 뒤 파츠 → 1단계 그림 → 몸 위 파츠 → (있으면) 1단계 앞발 → 맨 위 파츠.
 ## 파츠는 stage_layouts.gd 목록 순서대로 얹는다 (tools/stage_pack.py 가 예전 단계 그림과 픽셀까지 같음을 확인).
 static func _stage_image(char_id: String, tier: int, gray: bool) -> Image:
+	if Approved.has(char_id): return Approved.image(char_id,tier,gray)
 	var base := _image(DIR + ("gray/" if gray else "") + "%s_t0.png" % char_id)
 	if base == null:
 		return null
@@ -200,6 +204,14 @@ static func _paint_layers(ci: CanvasItem, center: Vector2, s: float, char_id: St
 	var drawn := false
 	for l: Dictionary in layers_of(char_id):
 		if not (tier in (l.tiers as Array)):
+			continue
+		if Approved.has(char_id):
+			var visual := Approved.piece(char_id,l,tier,tints)
+			if visual.is_empty():continue
+			if Approved.guarded(char_id,tier) and str(l.n).begins_with("Cat_Tail") and visual.texture is AtlasTexture:
+				visual.texture=Approved.mask(char_id,visual.texture,visual.at,Transform2D.IDENTITY)
+			_draw_layer(ci,visual.texture,visual,tf,visual.tint,wave)
+			drawn=true
 			continue
 		var tex := _load(base + "%s.png" % l.n)
 		if tex == null:
@@ -284,6 +296,14 @@ static func paint_mix(ci: CanvasItem, center: Vector2, s: float, mix: Dictionary
 	var tf := _place(center, s)
 	var drawn := false
 	for l: Dictionary in mixed_layers(mix):
+		if Approved.has(mix[l.n]):
+			var visual := Approved.piece(mix[l.n],l,3,tints)
+			if visual.is_empty():continue
+			if Approved.guarded(mix[l.n],3) and mix.get("Prop_Back")==mix[l.n] and str(l.n).begins_with("Cat_Tail") and visual.texture is AtlasTexture:
+				visual.texture=Approved.mask(mix[l.n],visual.texture,visual.at,Transform2D.IDENTITY)
+			_draw_layer(ci,visual.texture,visual,tf,visual.tint if alive else _ashen(visual.tint),wave if alive else -1.0)
+			drawn=true
+			continue
 		var tex := _load(DIR + "parts/%s/%s.png" % [mix[l.n], l.n])
 		if tex == null:
 			continue

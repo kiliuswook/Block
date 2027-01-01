@@ -6,6 +6,7 @@ var wallet_host
 var scroll := ScrollContainer.new()
 var grid := GridContainer.new()
 var tiles := {}
+var tile_art := {}
 var filters: Array[Button] = []
 var filter := 0
 var owned := 0
@@ -13,6 +14,7 @@ var equipped := ""
 var pop := Control.new()
 var clip: SubViewportContainer
 var zoom := false
+var stage_pulse := preload("res://mobile/ui/meadow_stage_pulse.gd").new()
 var fitting := false
 var fitting_pose := preload("res://core/scripts/gear_pose.gd").new()
 var action: Button
@@ -26,12 +28,12 @@ const Replay := preload("res://core/scripts/gear_clip.gd")
 const Practice := preload("res://mobile/ui/gear_practice.gd")
 var showcase := Replay.new()
 var other := Replay.new()
+var baseline_window := Control.new()
 var practice := Practice.new()
 var featured := ""
 var page := "detail"
 var baseline := 1
-var viewport_px: Vector2
-var margins: Vector2
+const ScreenFit := preload("res://core/scripts/screen_fit.gd")
 var controls: Array[Button] = []
 var down := {}
 var prev_time := ""
@@ -41,8 +43,7 @@ var practice_layer := CanvasLayer.new()
 
 func setup(owner_panel, view: Vector2, safe: Vector2, bottom: float) -> void:
 	panel = owner_panel
-	viewport_px = view
-	margins = safe
+	get_viewport().size_changed.connect(fit_popup)
 	inset_shadow = true
 	ko = TranslationServer.get_locale().begins_with("ko")
 	scale = Vector2.ONE * view.x / 390.0
@@ -61,9 +62,9 @@ func setup(owner_panel, view: Vector2, safe: Vector2, bottom: float) -> void:
 		button(self,Rect2(26,shelf-79+inset,164,53),hero_action,tr("WPN_INFO_TITLE"))
 		button(self,Rect2(198,shelf-79+inset,164,53),start_trial,word("체험하기","Practice"))
 	for i in 3:
-		var area := Rect2(15+120*i,card_y+gap+91+inset,120,45) if gallery else Rect2(18+118*i,shelf+46+inset,118,38)
+		var area := Rect2(15+120*i,filter_y+inset,120,45) if gallery else Rect2(18+118*i,shelf+46+inset,118,38)
 		filters.append(button(self,area,select_filter.bind(i),""))
-	scroll.position = Vector2(13,inset+(card_y+2*gap+148 if gallery else shelf+91))
+	scroll.position = Vector2(13,inset+(filter_y+57 if gallery else shelf+91))
 	scroll.size = Vector2(364,maxf(72,bottom/scale.y-scroll.position.y-(0 if gallery else 3)))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -71,35 +72,57 @@ func setup(owner_panel, view: Vector2, safe: Vector2, bottom: float) -> void:
 	add_child(scroll)
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation",9)
-	grid.add_theme_constant_override("v_separation",10+int(gap*0.5) if gallery else 6)
+	grid.add_theme_constant_override("v_separation",9 if gallery else 6)
 	scroll.add_child(grid)
 	for id in W.IDS:
 		var b := button(grid,Rect2(),choose_tile.bind(id),tr(W.NAME_KEY[id]))
-		b.custom_minimum_size = Vector2(115,144 if gallery else 102)
-		b.draw.connect(draw_tile.bind(b,id))
+		b.custom_minimum_size = Vector2(115,121 if gallery else 102)
+		# DragScroll blocks button signals while dragging, including draw.
+		var art := Control.new()
+		art.mouse_filter = MOUSE_FILTER_IGNORE
+		art.size = b.custom_minimum_size
+		b.add_child(art)
+		art.draw.connect(draw_tile.bind(art,id))
+		tile_art[id] = art
 		tiles[id] = b
+	if gallery: bind_shelf(self,scroll,bottom/scale.y,hero_action,layout_shelf)
 	var root: Control = panel._pop
 	(root.get_meta("card") as Control).hide()
-	root.add_child(pop)
+	dialog.mount(root,pop,request_close)
 	root.add_child(practice_layer)
 	practice_layer.layer = 95
 	practice_layer.hide()
 	pop.draw.connect(draw_popup)
 	clip = panel._clip
 	clip.reparent(pop,false)
-	pop.add_child(other)
+	baseline_window.mouse_filter = MOUSE_FILTER_IGNORE
+	baseline_window.clip_contents = true
+	pop.add_child(baseline_window)
+	baseline_window.add_child(other)
 	pop.add_child(practice)
+	for layer in [fit_cat,fit_icon]:
+		layer.mouse_filter = MOUSE_FILTER_IGNORE
+		layer.hide()
+		pop.add_child(layer)
+	fit_cat.draw.connect(func():
+		Player.paint_cat(fit_cat,Vector2(45,84),42,0.0,true,false,GameState.cat_skin(GameState.selected_cat)))
+	fit_icon.draw.connect(paint_fit_icon)
+	pop.add_child(stage_pulse)
 	if not gallery:
 		button(self,Rect2(73,91+inset,60,58),trigger,word("장비 동작 재생","Play gear animation"))
 	visibility_changed.connect(sync_demo)
 	refresh()
 
 func select_filter(n: int) -> void:
+	if gallery:
+		unfold()
+		begin_filter(filter,n,scroll,grid,tiles,draw_tile,self)
 	filter = n
 	scroll.scroll_vertical = 0
 	var old := featured
 	refresh()
-	if gallery and old!=featured and not show_play: restart_touch(false)
+	filter_rows(grid,tiles,draw_tile,false)
+	if gallery and old!=featured: swap_gear(old)
 
 func refresh() -> void:
 	owned = 0
@@ -114,7 +137,7 @@ func refresh() -> void:
 			grid.move_child(b,owned)
 			owned += 1
 		b.visible = filter==0 or (filter==1)==has
-		b.queue_redraw()
+		tile_art[id].queue_redraw()
 	if gallery and not tiles[featured].visible:
 		for tile in grid.get_children():
 			if tile.visible and not tile.is_queued_for_deletion():
@@ -128,14 +151,10 @@ func refresh() -> void:
 
 func sync_demo() -> void:
 	if gallery:
-		display_key.visible = not show_play
-		stream_key.accessibility_name = word("장비로 돌아가기","Back to gear") if show_play else word("사용 장면","Watch demo")
-		for key in arrows: key.visible = not show_play
-		if not show_play:
-			showcase.stop()
-			showcase.hide()
-			showcase.set_process(false)
-			return
+		display_key.visible = fold_amount==0
+		showcase.hide()
+		showcase.set_process(false)
+		return
 	if not is_visible_in_tree() or panel.pop_open():
 		if not is_visible_in_tree(): showcase.stop()
 		showcase.set_process(false)
@@ -157,6 +176,7 @@ func cycle(dir: int) -> void:
 	featured = W.IDS[posmod(W.IDS.find(id)+dir,W.IDS.size())]
 	Sfx.play("click")
 	if active:
+		stage_pulse.cancel()
 		panel._view = featured
 		baseline = maxi(1,GameState.weapon_level(featured))
 		panel._stage = (4 if baseline!=4 else 1) if page=="compare" else baseline
@@ -166,16 +186,22 @@ func cycle(dir: int) -> void:
 	restart_touch(active)
 
 func refresh_tiles() -> void:
-	for b in tiles.values():
-		b.queue_redraw()
+	for art in tile_art.values():
+		art.queue_redraw()
 	queue_redraw()
 
 func hero_action() -> void:
 	open_item(featured)
 
 func start_trial() -> void:
+	open_from_list("play")
+
+func open_from_list(dest: String) -> void:
+	if panel.pop_open(): return
+	from_list = featured
+	saved_scroll = scroll.scroll_vertical
 	open_item(featured)
-	switch("play")
+	switch(dest)
 
 func open_item(id: String) -> void:
 	featured = id
@@ -239,36 +265,139 @@ func tool(r: Rect2,fn: Callable,title: String) -> Button:
 	return key
 
 func switch(dest: String) -> void:
+	stat_flash = 0.0
+	var split := animated and not UI.Motion._skip() and ((page=="detail" and dest=="compare") or (page=="compare" and dest=="detail"))
+	stage_pulse.cancel()
+	stop_touch()
 	page = dest
 	zoom = page!="detail"
 	if page=="compare":
 		baseline = maxi(1,GameState.weapon_level(panel._view))
 		if panel._stage==baseline:
 			panel._stage = 4 if baseline!=4 else 1
-	layout_pop()
+	layout_pop(split)
+	if split: animate_comparison(page=="compare",update_comparison)
+
+func update_comparison() -> void:
+	# Resize the replay camera with the panel. Scaling the image would flatten the cat.
+	var q := compare_mix
+	var left := smoothstep(0.18,0.88,q)
+	var paired := page=="compare"
+	var a := Vector2(20,147)
+	var b := Vector2(184,135)
+	var pos := a.lerp(b,q)
+	var extent := Vector2(316,190).lerp(Vector2(152,155),q)
+	if paired:
+		extent.y = minf(extent.y,290-pos.y)
+	else:
+		pos.y = maxf(pos.y,147)
+	clip.position = pos.round()
+	clip.size = extent.round()
+	other.modulate.a = left
+	# Reveal a centered slice instead of squeezing the baseline replay camera.
+	baseline_window.position = Vector2(20,clip.position.y)
+	baseline_window.size = Vector2(maxf(2,clip.position.x-32),minf(155,clip.size.y))
+	other.position.x = roundf((baseline_window.size.x-other.size.x)*0.5)
+	if q==0 and not paired:
+		other.hide()
+		other.stop()
+	pop.queue_redraw()
+
+func replay_frame(c: Control) -> void:
+	if compare_mix>0 and other.visible:
+		box(c,baseline_window.get_rect().grow(3),Color(INK,other.modulate.a),9)
+	box(c,Rect2(clip.position,clip.size).grow(3),INK,9 if page=="compare" else 10)
 
 func toggle_zoom() -> void:
-	switch("detail")
+	if from_list!="":
+		zoom = false
+		panel.close_pop()
+	else:
+		switch("detail")
 
 func preview(n: int) -> void:
 	if page=="compare" and n==baseline:
 		swap()
 		return
+	var changed: bool = panel._stage!=n
 	panel._stage = n
 	Sfx.play("click")
 	layout_pop()
 	restart_touch(true)
+	if changed: pulse_stage()
 
 func swap() -> void:
 	var tmp := baseline
 	baseline = panel._stage
 	panel._stage = tmp
 	layout_pop()
+	pulse_stage()
+
+func pulse_stage() -> void:
+	if not animated or UI.Motion._skip(): return
+	stat_flash = 0.30
+	var rect := stage_rect(panel._stage-1)
+	if page=="detail":
+		stage_pulse.play(rect,Vector2(52,85),24,clip)
+	elif page=="compare":
+		stage_pulse.play(rect,rect.position+Vector2(38,27),22,clip)
+	elif page=="play":
+		stage_pulse.play(rect,rect.position+Vector2(43,24),20)
+
+# Fitting B only moves the preview. The equipped weapon is changed by apply_gear.
+const FIT_TIME := 0.23
+var fit_cat := Control.new()
+var fit_icon := Control.new()
+var fit_progress := 0.0
+var fit_moving := false
+
+func finish_fit() -> void:
+	fit_moving = false
+	fit_progress = float(fitting)
+	fit_cat.hide()
+	fit_icon.hide()
 
 func toggle_fit() -> void:
+	if page!="detail" or not panel.pop_open() or dialog.closing: return
+	stage_pulse.cancel()
+	var start := fit_progress if fit_moving else float(fitting)
+	stop_touch()
 	fitting = not fitting
-	restart_touch(true)
+	try_on.accessibility_name = word("장비 보기","Gear") if fitting else word("착용 보기","Try on")
+	if animated and not UI.Motion._skip() and start!=float(fitting):
+		fit_progress = start
+		fit_moving = true
+		fit_icon.show()
+		fit_cat.show()
+		fit_cat.queue_redraw()
+		position_fit()
+	else:
+		finish_fit()
 	pop.queue_redraw()
+
+func position_fit() -> void:
+	fit_cat.position.x = -7*(1-smoothstep(0,1,fit_progress))
+	fit_cat.self_modulate.a = smoothstep(0.18,0.86,fit_progress)
+	fit_icon.queue_redraw()
+
+func paint_fit_icon() -> void:
+	var id: String = panel._view
+	var tex := W.icon_tex(id,panel._stage)
+	if not tex or not fitting_pose.SETUP.has(id): return
+	# Reconstruct the rest pose around the texture center for continuous rotation.
+	var cfg: Dictionary = fitting_pose.SETUP[id]
+	var height := 42.0*247/194
+	var d := height*0.009*float(cfg.idle)
+	var offset := Vector2(cfg.dx+cfg.x,cfg.y-cfg.dy)
+	if fitting_pose.polish: offset += fitting_pose.REST_SHIFT[id]
+	var pivot := Vector2(45,105)+offset*height/76.8
+	var center := pivot+Vector2(96-cfg.ax,96-cfg.ay).rotated(cfg.base)*d/192
+	var q := smoothstep(0,0.92,fit_progress)
+	var arc := sin(PI*q)
+	var at := Vector2(55,85.5).lerp(center,q)-Vector2(0,6*arc)
+	var size_px := lerpf(51,d,q)-1.4*arc
+	fit_icon.draw_set_transform(at,float(cfg.base)*q,Vector2.ONE*size_px/192)
+	fit_icon.draw_texture_rect(tex,Rect2(-96,-96,192,192),false)
 
 func can_pack() -> bool:
 	return Bm.iap_on() and GameState.package_item("gear")==panel._view and GameState.package_tier("gear")<=3 and Bm.on_sale(preload("res://core/scripts/packages.gd").sku_of("gear",GameState.package_tier("gear")))
@@ -284,14 +413,27 @@ func to_pack() -> void:
 	wallet_host._store.detail("pack",0)
 
 func to_draw() -> void:
+	if panel._view not in GameState.weapon_pool(): return
 	zoom = false
 	panel.close_pop()
 	panel.gacha_wanted.emit()
 
+func request_close() -> void:
+	if zoom:
+		toggle_zoom()
+	else:
+		dialog.dismiss(panel.close_pop)
+
 func on_closed() -> void:
+	if from_list!="":
+		featured = from_list
+		from_list = ""
+		scroll.scroll_vertical = saved_scroll
+	reset_comparison(false)
+	stage_pulse.cancel()
 	stop_touch()
 	if pop.get_parent()==practice_layer:
-		pop.reparent(panel._pop,false)
+		pop.reparent(dialog,false)
 	practice_layer.hide()
 	practice.stop()
 	other.stop()
@@ -300,17 +442,33 @@ func on_closed() -> void:
 	zoom = false
 	down.clear()
 
-func layout_pop() -> void:
+# Mobile title defers rebuilding the lobby while a popup is open.
+# Refit in place to preserve the current replay and practice board.
+func fit_popup() -> void:
+	if not panel.pop_open() or pop.size.y<=0: return
+	var view := ScreenFit.ui_size(self)
+	var safe := ScreenFit.safe(self)
+	var unit := view.x/390.0
+	var top := safe.x+(0.0 if page=="play" else 70*unit)
+	var room := maxf(1,view.y-top-safe.y)
+	pop.scale = Vector2.ONE*minf(unit,room/pop.size.y)
+	pop.position = Vector2((view.x-pop.size.x*pop.scale.x)/2,top+(room-pop.size.y*pop.scale.y)/2)
+
+func layout_pop(split := false) -> void:
+	if not split:
+		reset_comparison(page=="compare")
+		other.modulate.a = 1
 	for b in controls:
 		b.hide()
 		b.queue_free()
 	controls.clear()
 	down.clear()
 	practice.stop()
-	other.stop()
-	other.hide()
-	clip.stop()
-	clip.hide()
+	if not split:
+		other.stop()
+		other.hide()
+		clip.stop()
+		clip.hide()
 	var id: String = panel._view
 	var n: int = panel._stage
 	var has := GameState.weapon_level(id)>0
@@ -318,36 +476,36 @@ func layout_pop() -> void:
 	if page=="compare": h = 690
 	if page=="play": h = 844
 	if page=="route": h = 443 if can_pack() else 379
-	var host: Node = practice_layer if page=="play" else panel._pop
+	var host: Node = practice_layer if page=="play" else dialog
 	if pop.get_parent()!=host:
 		pop.reparent(host,false)
 	practice_layer.visible = page=="play"
 	pop.size = Vector2(390 if page=="play" else 356,h)
-	var top: float = margins.x+(0 if page=="play" else 70*scale.x)
-	var room: float = viewport_px.y-top-margins.y
-	pop.scale = Vector2.ONE*minf(scale.x,room/h)
-	pop.position = Vector2((viewport_px.x-pop.size.x*pop.scale.x)/2,top+(room-h*pop.scale.y)/2)
-	close_key(pop,panel.close_pop)
+	fit_popup()
+	close_key(pop,request_close)
 	controls.append(pop.get_child(-1))
 	if page=="detail":
-		try_on = tool(Rect2(17,56,75,78),toggle_fit,word("착용 보기","Try on"))
-		clip.position = Vector2(20,147)
-		clip.size = Vector2(316,190)
+		try_on = tool(Rect2(240,69,91,52),toggle_fit,word("장비 보기","Gear") if fitting else word("착용 보기","Try on"))
+		if not split:
+			clip.position = Vector2(20,147)
+			clip.size = Vector2(316,190)
 		clip.visible = clip.play(id,n)
-		tool(Rect2(182,380,158,38),switch.bind("compare"),word("두 단계 비교","Compare"))
-		tool(Rect2(17,522,322,62),switch.bind("route"),word("획득 방법","Get cards"))
+		tool(Rect2(182,380,158,38),switch.bind("compare"),word("비교 보기","Compare"))
+		tool(Rect2(17,592,155,53),switch.bind("play"),word("체험하기","Practice"))
 		if has:
 			equip = tool(Rect2(182,592,155,53),apply_gear,equip_label(id))
 			action = tool(Rect2(17,652,322,53),primary_action,tr("CHAR_UPGRADE"))
-			action.disabled = not GameState.weapon_cards_ready(id)
+			action.disabled = GameState.weapon_level(id)>=W.LV_MAX
 		else:
-			tool(Rect2(17,592,155,53),switch.bind("route"),word("획득 방법","Get gear"))
-		tool(Rect2(17 if has else 182,592,155,53),switch.bind("play"),word("체험하기","Practice"))
+			tool(Rect2(182,592,155,53),switch.bind("route"),word("획득 방법","Get gear"))
 	elif page=="compare":
-		other.position = Vector2(20,135)
-		clip.position = Vector2(184,135)
-		clip.size = Vector2(152,155)
-		other.size = clip.size
+		baseline_window.position = Vector2(20,135)
+		baseline_window.size = Vector2(152,155)
+		other.position = Vector2.ZERO
+		if not split:
+			clip.position = Vector2(184,135)
+			clip.size = Vector2(152,155)
+		other.size = Vector2(152,155)
 		other.visible = other.play(id,baseline)
 		clip.visible = clip.play(id,n)
 		tool(Rect2(17,617,155,54),swap,word("기준 바꾸기","Swap"))
@@ -361,7 +519,7 @@ func layout_pop() -> void:
 		tool(Rect2(16,767,173,56),switch.bind("compare"),word("단계 비교","Compare"))
 		tool(Rect2(201,767,173,56),switch.bind("route"),word("획득 방법","Get gear"))
 	else:
-		tool(Rect2(18,233,320,54),to_draw,tr("WPN_GACHA"))
+		tool(Rect2(18,233,320,54),to_draw,tr("WPN_GACHA")).disabled = id not in GameState.weapon_pool()
 		if can_pack():
 			tool(Rect2(18,297,320,54),to_pack,word("장비 패키지 보기","Gear pack"))
 		tool(Rect2(18,h-81,320,54),switch.bind("play"),word("체험하기","Practice"))
@@ -379,7 +537,7 @@ func change_map() -> void:
 
 func stage_rect(i: int) -> Rect2:
 	if page=="play": return Rect2(15+91*i,110,86,67)
-	if page=="compare": return Rect2(17+82*i,397,76,162)
+	if page=="compare": return Rect2(17+82*i,397,76,162 if panel._view in ["nade","bomb"] else 134)
 	return Rect2(17+82*i,422,76,81)
 
 func pad(i: int) -> Rect2:
@@ -415,6 +573,12 @@ func _notification(what: int) -> void:
 		practice.cat.leap = false
 
 func _process(_dt: float) -> void:
+	quick_cooldown = maxf(0,quick_cooldown-_dt)
+	if panel.pop_open() and page in ["detail","compare"]:
+		spark_time += _dt
+		if stat_flash>0 or (animated and not UI.Motion._skip() and GameState.weapon_level(panel._view)==W.LV_MAX and fmod(spark_time,3)<0.96):
+			stat_flash = maxf(0,stat_flash-_dt)
+			pop.queue_redraw()
 	update_touch(_dt)
 	if not practice.board:
 		return
@@ -447,14 +611,18 @@ func draw_popup() -> void:
 		c.draw_rect(Rect2(-600,-600,1590,2044),Color("132445"))
 	else:
 		box(c,Rect2(Vector2.ZERO,c.size),WHITE,28,3,Color("bedfff"))
-		label(c,{"compare":word("단계별 성능 비교","Compare stages"),"route":route,"detail":tr("WPN_INFO_TITLE")}[page],Rect2(53,9,250,45),24)
+		if page!="detail": label(c,route if page=="route" else word("단계별 성능 비교","Compare stages"),Rect2(53,9,250,45),24)
 	if page=="route":
-		icon(c,id,n,Rect2(128,56,100,87))
-		label(c,title,Rect2(22,147,312,34),23)
-		badge(c,Rect2(18,185,320,36),word("장비 뽑기에서 무작위로 획득해요.","Random drop from gear draws."),ice)
-		face(c,Rect2(18,233,320,54),word("장비 뽑기로 이동","Gear draw")+"  ›",YELLOW)
+		icon(c,id,maxi(1,lv),Rect2(128,50,100,83))
+		label(c,title,Rect2(22,132,312,34),23)
+		var in_pool := id in GameState.weapon_pool()
+		var info := word("장비 뽑기에서 무작위로 획득해요.","Random drop from gear draws.") if in_pool else word("현재 뽑기 대상이 아니에요.","Not in the current draw.")
+		box(c,Rect2(18,168,320,55),ice,14)
+		label(c,info,Rect2(22,171 if not lv else 183,312,24),16)
+		if not lv: label(c,word("처음 얻으면 1단계로 시작해요.","First copy starts at stage 1."),Rect2(22,195,312,24),15,MUTED)
+		face(c,Rect2(18,233,320,54),word("장비 뽑기로 이동","Gear draw")+"  ›",YELLOW if in_pool else Color("cedbea"))
 		if h>400: face(c,Rect2(18,297,320,54),word("장비 패키지 보기","Gear pack")+"  ›",WHITE)
-		face(c,Rect2(18,h-81,320,54),trial,BLUE)
+		face(c,Rect2(18,h-81,320,54),trial,MINT)
 		return
 	if page in ["play","compare"]:
 		browse_arrow(c,Rect2(17,54,44,44),false,held(c,Rect2(16,53,46,47)))
@@ -468,15 +636,16 @@ func draw_popup() -> void:
 		var x := r.position.x
 		var y := r.position.y
 		icon(c,id,j+1,Rect2(x+9,y+5,r.size.x-18,39 if play else 45))
-		label(c,step(j+1),Rect2(x+2,y+(40 if play else 51),r.size.x-4,23),16)
+		if play:
+			label(c,step(j+1),Rect2(x+2,y+40,r.size.x-4,23),16)
+		else:
+			stars(c,Vector2(x+38,y+62),j+1,7.5)
 		if page=="compare":
 			label(c,stat_text(id,j+1),Rect2(x+3,y+76,70,24),17,blue)
 			if id in ["nade","bomb"]:
 				for offset in W.area(id,j+1):
 					box(c,Rect2(Vector2(x+35,y+112)+Vector2(offset)*6,Vector2(5,5)),Color("fb8840"),1)
-			else:
-				label(c,"%d"%int(W.cooldown(id,j+1))+word("초","s"),Rect2(x+4,y+103,68,24),15,MUTED)
-			label(c,word("기준","Base") if base else (word("비교","Preview") if sel else ""),Rect2(x+4,y+132,68,23),15)
+			label(c,word("기준","Base") if base else (word("비교","Preview") if sel else ""),Rect2(x+4,r.end.y-30,68,23),15)
 	if play:
 		badge(c,Rect2(15,20,91,28),word("연습 모드","Practice"),Color("c1ffed"))
 		label(c,word("행동력 소모 · 보상 없음","No cost or rewards"),Rect2(112,13,200,42),17,WHITE)
@@ -497,52 +666,78 @@ func draw_popup() -> void:
 		for j in 2:
 			var x := 17+164*j
 			var t := baseline if not j else n
-			badge(c,Rect2(x,100,158,27),step(t)+(word(" · 보유"," · Owned") if t==lv else ""),yellow if not j else ice)
-			box(c,Rect2(x,132,158,161),INK,9)
+			badge(c,Rect2(x,100,158,27),(word("기준 · ","Base · ") if not j else word("비교 · ","Test · "))+step(t)+(word(" · 보유"," · Owned") if t==lv else ""),yellow if not j else ice)
+		replay_frame(c)
 		box(c,Rect2(17,302,322,48),yellow,15)
 		var summary := stat_text(id,baseline)+"  →  "+stat_text(id,n)
+		if id=="claw":
+			summary = word("직선  ","Line  ")+summary+"   %+d"% (n-baseline)+word("발"," shots")
 		if id in ["nade","bomb"]:
 			var diff := W.area(id,n).size()-W.area(id,baseline).size()
 			if diff!=0: summary += "   %+d"%diff+word("칸"," tiles")
-		label(c,summary,Rect2(26,302,304,48),21,Color("6434ac"))
-		label(c,word("비교할 단계를 선택하세요.","Select a stage to compare."),Rect2(17,352,322,40),17,MUTED)
-		label(c,instructions(id),Rect2(17,564,322,42),16,MUTED)
+		label(c,summary,Rect2(26,302,304,48),21+stat_flash*6,Color("6434ac"))
+		var cd := word("재사용 시간","Cooldown")
+		var value := word("모든 단계 %d초","All stages %ds")%int(W.cooldown(id,1))
+		if id=="bomb": value = word("%d초  →  %d초","%ds  →  %ds")%[int(W.cooldown(id,baseline)),int(W.cooldown(id,n))]
+		label(c,cd,Rect2(20,352,135,40),16,MUTED,false)
+		right_text(c,value,356,175)
+		if id not in ["nade","bomb"]: label(c,instructions(id),Rect2(17,545,322,53),16,MUTED)
+		else: label(c,word("폭발 범위는 색칠된 칸을 확인하세요.","Colored tiles show the blast area."),Rect2(17,562,322,45),16,MUTED)
 		face(c,Rect2(17,617,155,54),word("기준 바꾸기","Swap"),WHITE,18)
 		face(c,Rect2(182,617,155,54),step(n)+word(" 체험"," · Try"),YELLOW,18)
 		return
 	box(c,Rect2(16,57,324,78),ice,16)
-	if fitting: dressed(c,id,n,Vector2(45,84),42)
-	else: paint_touch(c,id,n,Vector2(55,85.5),51)
-	label(c,word("장비 보기","Gear") if fitting else word("착용 보기","Try on"),Rect2(19,111,71,22),14)
-	label(c,title,Rect2(97,64,134,30),21,INK,false)
-	badge(c,Rect2(233,66,100,26),status(id),YELLOW)
-	label(c,step(n)+" · "+metric(id,n),Rect2(97,96,233,32),17,INK,false)
-	box(c,Rect2(17,144,322,196),INK,10)
+	if not fit_moving:
+		if fitting: dressed(c,id,n,Vector2(45,84),42)
+		else: paint_touch(c,id,n,Vector2(55,85.5),51)
+	var wearing := fit_progress>0.5 if fit_moving else fitting
+	face(c,try_on.get_rect(),word("장비 보기","Gear") if wearing else word("착용 보기","Try on"),WHITE,15)
+	var title_w := minf(122,ceilf(UI.FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,46).x/2)+2)
+	label(c,title,Rect2(17,10,title_w,40),23,INK,false)
+	if lv:
+		stars(c,Vector2(68+title_w,30),lv,9.0,lv==W.LV_MAX)
+		var k := check_progress(id)
+		draw_check(c,Vector2(239,30),k)
+		if equipped==id: label(c,tr("WPN_EQUIPPED"),Rect2(251,14,45,32),14,MUTED)
+	else:
+		Kit.draw_tex(c,"art_lock.png",Rect2(24+title_w,19,20,20))
+		label(c,word("미보유","Locked"),Rect2(44+title_w,12,68,36),15,MUTED)
+	var heading := word("현재 성능","Current") if n==lv else word("%d단계 미리보기","Stage %d preview")%n
+	label(c,heading,Rect2(96,64,137,29),16,blue,false)
+	label(c,word("폭발 ","Blast ")+stat_text(id,n) if id=="bomb" else metric(id,n),Rect2(96,94,137,34),18+stat_flash*5,INK.lerp(blue,stat_flash*3),false)
+	replay_frame(c)
 	label(c,instructions(id),Rect2(18,341,320,37),16,MUTED)
 	label(c,word("단계별 성능","Stages"),Rect2(18,379,148,39),19,INK,false)
-	face(c,Rect2(182,380,158,38),word("두 단계 비교  ›","Compare  ›"),ice,16)
-	box(c,Rect2(17,516,322,64),ice,14)
-	label(c,word("카드  ","Cards  ")+progress(id),Rect2(28,520,143,30),17,INK,false)
-	label(c,word("카드 얻기  ›","Get cards  ›") if lv else word("장비 뽑기에서 획득","Gear draw"),Rect2(168,520,159,30),16,blue)
-	bar(c,Rect2(28,555,300,13),id)
-	face(c,Rect2(17,592,155,53),trial if lv else route,YELLOW if lv else WHITE,18)
+	face(c,Rect2(182,380,158,38),word("비교 보기  ›","Compare  ›"),WHITE,16)
+	box(c,Rect2(17,513,322,68),ice,14)
+	face(c,Rect2(17,592,155,53),trial,MINT,18)
 	if not lv:
-		face(c,Rect2(182,592,155,53),trial,YELLOW,18)
+		label(c,word("첫 획득","Unlock"),Rect2(30,530,93,34),17,INK,false)
+		right_text(c,word("%s 카드 1장","1 %s card")%title,531,195)
+		face(c,Rect2(182,592,155,53),route+"  ›",YELLOW,18)
 		return
-	face(c,equip.get_rect(),equip_label(id),Color("eff6ff") if equipped==id else BLUE,18)
-	var cost := GameState.weapon_upgrade_gold(id)
-	var r := action.get_rect()
+	face(c,equip.get_rect(),equip_label(id),WHITE if equipped==id else BLUE,18)
 	if lv>=W.LV_MAX:
-		face(c,r,tr("WPN_MAX"),Color("cedbea"))
-	elif GameState.weapon_cards_ready(id) and cost>GameState.gold:
-		face(c,r,gold_guide(),YELLOW)
-	else:
-		var dy := face(c,r,"",Color("cedbea") if action.disabled else YELLOW)
-		label(c,step(lv+1)+word("로 성장"," · Upgrade"),Rect2(30,655+dy,172,41),19)
-		Kit.draw_tex(c,"coin.png",Rect2(210,664+dy,23,23))
-		label(c,Kit.commas(cost),Rect2(238,655+dy,82,41),19,INK,false)
+		label(c,word("모든 성능을 열었어요","All stages unlocked"),Rect2(25,526,306,40),18)
+		action.accessibility_name = word("성장 완료","Fully upgraded")
+		face(c,action.get_rect(),action.accessibility_name,Color("cedbea"),19)
+		return
+	var cost := GameState.weapon_upgrade_gold(id)
+	label(c,word("다음 성장 · %d단계","To stage %d")%(lv+1),Rect2(30,515,126,31),16,INK,false)
+	bar(c,Rect2(159,525,74,12),id)
+	right_text(c,progress(id)+word("장",""),515,88)
+	label(c,word("성장 비용","Cost"),Rect2(30,545,130,31),16,INK,false)
+	right_text(c,Kit.commas(cost)+word(" 골드"," G"),545,145,true)
+	var text := word("카드 얻기  ›","Get cards  ›")
+	if GameState.weapon_cards_ready(id):
+		text = gold_guide() if cost>GameState.gold else word("%d단계로 성장","Upgrade to stage %d")%(lv+1)
+	action.accessibility_name = text
+	face(c,action.get_rect(),text,YELLOW,19)
 
-
+func right_text(c: Control,text: String,y: float,limit: float,coin := false) -> void:
+	var w := minf(limit,ceilf(UI.FONT.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,32).x/2)+2)
+	if coin: Kit.draw_tex(c,"coin.png",Rect2(296-w,y+4,23,23))
+	label(c,text,Rect2(325-w,y,w,31),16)
 
 func icon(c: Control,id: String,lv: int,r: Rect2) -> void:
 	var tex := W.icon_tex(id,maxi(1,lv))
@@ -554,7 +749,7 @@ func icon(c: Control,id: String,lv: int,r: Rect2) -> void:
 func dressed(c: Control,id: String,lv: int,p: Vector2,d: float) -> void:
 	Player.paint_cat(c,p,d,0.0,true,false,GameState.cat_skin(GameState.selected_cat))
 	var origin := Vector2(0,inset) if c==self else Vector2.ZERO
-	fitting_pose.paint(c,id,lv,1.0,d*247.0/194.0,d*0.5,0.0,0.0,origin+p)
+	fitting_pose.paint(c,id,lv,1.0,d*247.0/194.0,d*0.5,0.0,fit_motion(),origin+p)
 	c.draw_set_transform(origin)
 
 func progress(id: String) -> String:
@@ -574,40 +769,25 @@ func bar(c: Control,r: Rect2,id: String) -> void:
 func step(lv: int) -> String:
 	return tr("CHAR_REWARD_STEP").format({"n":lv})
 
-func draw_tile(b: Button,id: String) -> void:
+func draw_tile(b: Control,id: String) -> void:
 	var main := equipped==id
 	var lv := GameState.weapon_level(id)
 	var ready := GameState.can_upgrade_weapon(id)
-	box(b,Rect2(1,1,113,141) if gallery else Rect2(1,1,114,100),YELLOW if main else (Color("b1f9ff") if id==featured else WHITE),19,3,Color("ffae0a") if main else Color("c4e4f9"))
-	if gallery and id==featured:
-		box(b,Rect2(1,1,113,141) if gallery else Rect2(1,1,114,100),Color("fff4ae") if main else Color("cdf6ff"),19,3,Color("26b3fa"))
-		if not (ready and main):
-			b.draw_circle(Vector2(17,18),8,Color("087bcb"))
-			b.draw_circle(Vector2(17,18),3.5,WHITE)
-	icon(b,id,lv,Rect2(17,12,81,64) if gallery else Rect2(24,6,67,46))
-	label(b,tr(W.NAME_KEY[id]),Rect2(5,79,105,26) if gallery else Rect2(5,51,105,23),18 if gallery else 17)
-	var info := word("밀기",tr(W.KIND_KEY[id])) if id=="gust" else tr(W.KIND_KEY[id])
-	if main:
-		info = tr("WPN_EQUIPPED")
-	elif ready:
-		info = word("성장 가능","Ready")
-	if lv>0:
-		info += " · "+step(lv)
-	if gallery:
-		box(b,Rect2(13,106,89,23),Color("d6ecff"),12)
-		label(b,info,Rect2(13,106,89,23),14,INK)
+	var picked := gallery and id==featured
+	var tint := (Color("fff4ae") if picked else YELLOW) if main else (Color("b6f5ff") if picked else (WHITE if lv else Color("eff6ff")))
+	box(b,Rect2(1,1,113,118) if gallery else Rect2(1,1,114,100),tint,19,3 if picked else 2,Color("ffae0a") if main else (Color("51d3f8") if picked else Color("c4e4f9")))
+	var name_text := tr(W.NAME_KEY[id])
+	tiles[id].accessibility_name = name_text+" "+status(id)
+	icon(b,id,lv,Rect2(20,7,74,55) if gallery else Rect2(24,5,67,46))
+	if not lv: box(b,Rect2(18,5,76,60),Color(tint,0.17),10)
+	label(b,name_text,Rect2(5,(64 if lv else 75) if gallery else 51,105,23),17)
+	if lv:
+		stars(b,Vector2(57,99 if gallery else 83),lv,8.2)
 	else:
-		label(b,info,Rect2(6,73,103,20),15,INK if main else MUTED)
-	if lv==0:
-		b.draw_arc(Vector2(96,16),4.5,PI,TAU,16,INK,2.2,true)
-		box(b,Rect2(88,16,16,12),Color("c3d7ef"),4,2)
-		b.draw_line(Vector2(96,20),Vector2(96,24),INK,2,true)
-	if main:
-		b.draw_circle(Vector2(96,19),11,INK)
-		b.draw_circle(Vector2(96,19),9,Color("59ef9c"))
-		b.draw_polyline(PackedVector2Array([Vector2(91,19),Vector2(95,23),Vector2(101,14)]),INK,2,true)
+		Kit.draw_tex(b,"art_lock.png",Rect2(88,8,18,18))
+	draw_check(b,Vector2(96,19),check_progress(id))
 	if ready:
-		var p := Vector2(19 if main else 96,19)
+		var p := Vector2(18,19)
 		b.draw_circle(p,12,INK)
 		b.draw_circle(p,10,Color("54f39b"))
 		b.draw_polyline(PackedVector2Array([p+Vector2(-6,0),p-Vector2(0,6),p+Vector2(6,0)]),INK,3,true)
@@ -615,26 +795,77 @@ func draw_tile(b: Button,id: String) -> void:
 
 
 func primary_action() -> void:
+	if page!="detail" or not panel.pop_open() or dialog.closing: return
 	var id: String = panel._view
-	if GameState.weapon_level(id)==0:
-		panel.close_pop()
-		panel.gacha_wanted.emit()
+	if GameState.weapon_level(id)>=W.LV_MAX: return
+	if not GameState.weapon_cards_ready(id):
+		switch("route")
+	elif GameState.gold<GameState.weapon_upgrade_gold(id):
+		wallet_host.wallet_help("gear",id,false,GameState.weapon_upgrade_gold(id))
 	else:
-		if GameState.weapon_cards_ready(id) and GameState.gold<GameState.weapon_upgrade_gold(id):
-			wallet_host.wallet_help("gear",id,false,GameState.weapon_upgrade_gold(id))
-			return
 		panel._do_upgrade()
 
+# The check follows the saved selection. Previewing another stage never equips it.
+const EQUIP_IN := 0.84
+const EQUIP_OUT := 0.30
+var equip_elapsed := EQUIP_IN
+var attaching := false
+var check_from := 0.0
+
+func check_progress(id: String) -> float:
+	var target := 1.0 if equipped==id else 0.0
+	if equip_elapsed>=EQUIP_IN: return target
+	if id==former and id!=last_changed: return 1-smoothstep(0,0.16,equip_elapsed)
+	if id!=last_changed: return target
+	return lerpf(check_from,target,clampf(equip_elapsed/(0.215 if attaching else 0.19),0,1))
+
+func draw_check(c: Control,center: Vector2,k: float) -> void:
+	if k<=0: return
+	var radius := 10.0*minf(1,k*3)
+	c.draw_circle(center,radius,INK,true,-1,true)
+	if radius>1.8:
+		c.draw_circle(center,radius-1.8,Color("62efaa"),true,-1,true)
+	var pen := clampf((k-0.18)/0.82,0,1)
+	if pen<=0: return
+	var a := center+Vector2(-5,0)
+	var b := center+Vector2(-1,4)
+	var tip := b+Vector2(6,-8)
+	var elbow := a.lerp(b,minf(1,pen/0.36))
+	c.draw_line(a,elbow,INK,2.6,true)
+	if pen>0.36:
+		c.draw_line(b,b.lerp(tip,(pen-0.36)/0.64),INK,2.6,true)
+
+func fit_motion() -> float:
+	if equip_elapsed>=EQUIP_IN: return 0.0
+	if not attaching: return 0.22*pow(sin(PI*equip_elapsed/EQUIP_OUT),2)
+	return smoothstep(0,0.14,equip_elapsed)*(1-smoothstep(0.32,0.72,equip_elapsed))
+
 func equip_label(id: String) -> String:
-	return tr("WPN_UNEQUIP") if equipped==id else tr("WPN_EQUIP")
+	return tr("WPN_UNEQUIP") if equipped==id else word("장착하기",tr("WPN_EQUIP"))
 
 func apply_gear() -> void:
-	var id: String = panel._view
+	if page!="detail" or not panel.pop_open() or dialog.closing: return
+	change_equipment(panel._view,true)
+
+func change_equipment(id: String,detail: bool) -> void:
+	if quick_cooldown>0 or GameState.weapon_level(id)<=0: return
+	var previous := equipped
+	var progress_before := check_progress(id)
 	if not GameState.equip_weapon("" if equipped==id else id):
 		return
 	Sfx.play("click")
 	equipped = GameState.equipped_weapon()
-	equip.accessibility_name = equip_label(id)
+	quick_cooldown = 0.18
+	former = previous
+	last_changed = id
+	stop_touch()
+	if animated and not UI.Motion._skip():
+		attaching = equipped==id
+		check_from = progress_before
+		equip_elapsed = 0.0
+		detail_touch = detail
+		age = 0.0
+	if detail: equip.accessibility_name = equip_label(id)
 	refresh_tiles()
 	pop.queue_redraw()
 
@@ -647,7 +878,7 @@ func stat_text(id: String,n: int) -> String:
 			return "%d"%W.stat(id,"range" if id=="hook" else "height",n)+word("칸"," tiles")+" ×%d"%W.stat(id,"charges",n)
 		"nade","bomb":
 			var cd := " · %d"%int(W.cooldown(id,n))+word("초","s") if id=="bomb" else ""
-			return str(W.area(id,n).size())+word("칸"," tiles")+cd
+			return str(W.area(id,n).size())+word("칸"," tiles")+("" if page=="compare" else cd)
 	return str(W.stat(id,"cells",n))+word("칸"," tiles")
 
 func instructions(id: String) -> String:
@@ -673,6 +904,9 @@ var age := 2.0
 var repeat_once := false
 var detail_touch := false
 func stop_touch() -> void:
+	if fit_moving: finish_fit()
+	if swap_t<1: swap_preview("")
+	equip_elapsed = EQUIP_IN
 	age = 2
 	repeat_once = false
 	detail_touch = false
@@ -695,9 +929,42 @@ func trigger() -> void:
 	queue_redraw()
 
 func update_touch(dt: float) -> void:
+	if fit_moving:
+		if not pop.is_visible_in_tree() or page!="detail" or not animated or UI.Motion._skip():
+			finish_fit()
+			pop.queue_redraw()
+			return
+		var was_wearing := fit_progress>0.5
+		fit_progress = move_toward(fit_progress,float(fitting),dt/FIT_TIME)
+		if was_wearing!=(fit_progress>0.5): pop.queue_redraw()
+		if fit_progress==float(fitting):
+			finish_fit()
+			if not fitting: restart_touch(true)
+			pop.queue_redraw()
+		else:
+			position_fit()
+		return
 	if gallery and not greeted and wallet_host!=null and is_visible_in_tree() and not wallet_host._splash and wallet_host._pager!=null and wallet_host._pager.page==wallet_host.TAB_ITEMS and not wallet_host._covering_page() and absf(global_position.x)<2.0:
 		greeted = true
-		if not show_play and not panel.pop_open(): restart_touch(false)
+		if not panel.pop_open(): restart_touch(false)
+	if equip_elapsed<EQUIP_IN:
+		if panel.pop_open()!=detail_touch or (detail_touch and page!="detail") or not animated or UI.Motion._skip():
+			stop_touch()
+			pop.queue_redraw()
+			return
+		equip_elapsed += dt
+		if equip_elapsed>=(EQUIP_IN if attaching else EQUIP_OUT):
+			stop_touch()
+		elif attaching:
+			age = equip_elapsed if last_changed=="claw" else equip_elapsed*1.08/EQUIP_IN
+		else:
+			# Only the wind-up, played out and back. No projectile or flash.
+			age = 0.13*pow(sin(PI*equip_elapsed/EQUIP_OUT),2)
+		queue_redraw()
+		if tile_art.has(last_changed): tile_art[last_changed].queue_redraw()
+		if tile_art.has(former): tile_art[former].queue_redraw()
+		if detail_touch: pop.queue_redraw()
+		return
 	if age>=1.08: return
 	if not is_visible_in_tree() or panel.pop_open()!=detail_touch or (detail_touch and (page!="detail" or fitting)):
 		stop_touch()
@@ -719,7 +986,7 @@ func paint_touch(canvas: Control,gear: String,level: int,pos: Vector2,d: float) 
 	var origin := Vector2(0,inset) if canvas==self else Vector2.ZERO
 	var k := d/192.0
 	canvas.draw_set_transform(pos+origin-Vector2.ONE*d/2,0,Vector2.ONE*k)
-	if age>=1.08 or not animated or detail_touch!=(canvas==pop) or gear not in SAMPLES:
+	if age<0 or age>=1.08 or not animated or detail_touch!=(canvas==pop) or gear not in SAMPLES:
 		canvas.draw_texture(tex,Vector2.ZERO)
 	elif gear=="claw":
 		claw_pulse(canvas,tex)
@@ -840,6 +1107,7 @@ func tick_fuse(canvas: Control) -> void:
 	canvas.draw_line(center,Vector2(89,66),ART_INK,6,true)
 	canvas.draw_circle(Vector2(89,66),3,ART_INK,true,-1,true)
 	canvas.draw_circle(center,4.5,ART_INK,true,-1,true)
+	if not attaching and equip_elapsed<EQUIP_OUT: return
 	var flame := Vector2(142,25)
 	for i in 3:
 		var f := beat(0.09+i*0.27,0.26)
@@ -856,6 +1124,8 @@ func claw_pulse(canvas: Control,tex: Texture2D) -> void:
 	for i in 3:
 		var start := i*0.145
 		var travel := -9*beat(start,0.215)+11*beat(start+0.17,0.27)
+		if not attaching and equip_elapsed<EQUIP_OUT:
+			travel = -22*pow(sin(PI*clampf((equip_elapsed-i*0.04)/0.22,0,1)),2)
 		var y := float([42,69,89][i])
 		var height := float([27,20,30][i])
 		canvas.draw_texture_rect_region(tex,Rect2(140,y,52+travel,height),Rect2(140,y,52,height))
@@ -902,6 +1172,7 @@ func fan_burst(canvas: Control,level: int,tex: Texture2D) -> void:
 	canvas.draw_colored_polygon(pts,Color.WHITE,uv,tex)
 	pts.append(pts[0])
 	canvas.draw_polyline(pts,ART_INK,3.5,true)
+	if not attaching and equip_elapsed<EQUIP_OUT: return
 	# Air travels out of the nozzle. Each trailing edge follows its leading edge.
 	for i in 3:
 		var start := 0.12+0.105*i
@@ -926,89 +1197,179 @@ func fan_burst(canvas: Control,level: int,tex: Texture2D) -> void:
 
 # Keep the chosen preview independent of the equipped item.
 var gallery := true
-var show_play := false
 var greeted := false
 var display_key: Button
-var stream_key: Button
-var arrows: Array[Button] = []
-var card_y := 279.0
-var gap := 0.0
-var mid := Vector2.ZERO
-var rad := 60.0
-var art_scale := 1.0
+var quick_key: Button
+var quick_cooldown := 0.0
+var last_changed := ""
+var former := ""
+var spark_time := 0.0
+var stat_flash := 0.0
+var from_list := ""
+var saved_scroll := 0
+const MINT := Color("a1f6eb")
 
-func setup_gallery(bottom: float) -> void:
-	# Match meadow_cats: one 144-unit card, gutter and the next row's top.
-	var room := bottom-84
-	art_scale = clampf((room-308)/268,0.68,0.94)
-	var extra := clampf(room-308-268*art_scale,0,148)
-	gap = roundf(extra*0.1)
-	card_y = 54+268*art_scale+extra*0.65
-	mid = Vector2(195,(card_y+29)/2)
-	rad = minf(96,(card_y-155)*0.49)
-	for i in 2:
-		var r := arrow_rect(i)
-		arrows.append(button(self,Rect2(r.get_center()+Vector2(-24,inset-24),Vector2(48,48)),cycle.bind(i*2-1),word("이전","Previous") if i==0 else word("다음","Next")))
+var trial_key: Button
+var filter_y := 204.0
+var mid := Vector2(86,155)
+var rad := 64.0
+
+var moving_icon: Control
+var moving_keys: Control
+
+func setup_gallery(_bottom: float) -> void:
+	moving_icon = Control.new()
+	moving_keys = Control.new()
+	for layer in [moving_icon,moving_keys]:
+		layer.mouse_filter = MOUSE_FILTER_IGNORE
+		add_child(layer)
+	moving_icon.draw.connect(func():
+		var center := Vector2(86,71)
+		moving_icon.draw_circle(center,rad,Color("ffffff60"),true,-1,true)
+		moving_icon.draw_circle(center,rad*0.88,Color("ffffffe0"),true,-1,true)
+		paint_touch(moving_icon,featured,maxi(1,GameState.weapon_level(featured)),center,rad*1.80))
+	moving_keys.draw.connect(func(): paint_shelf_keys(moving_keys,0))
 	display_key = button(self,Rect2(mid-Vector2.ONE*rad+Vector2(0,inset),Vector2.ONE*2*rad),trigger,word("장비 동작 재생","Play gear animation"))
-	stream_key = button(self,Rect2(42,card_y-55+inset,149,46),toggle_stream,word("사용 장면","Watch demo"))
-	button(self,Rect2(199,card_y-55+inset,149,46),start_trial,word("체험하기","Practice"))
-	button(self,Rect2(14,card_y+inset,362,82),hero_action,word("자세히 보기","Details"))
-	var h := minf(140,card_y-153)
-	showcase.size = Vector2(h*342/140,h)
-	showcase.position = Vector2(195-showcase.size.x/2,mid.y+inset-h/2)
+	trial_key = button(self,Rect2(14,232+inset,177,46),start_trial,word("체험하기","Practice"))
+	quick_key = button(self,Rect2(199,232+inset,177,46),quick_action,"")
 
-func arrow_rect(i: int) -> Rect2:
-	var side := 44*art_scale
-	return Rect2(195+(18+310*i-195)*art_scale,mid.y-side/2,side,side)
+func _scroll_shelf(value: float) -> void:
+	# Growing the viewport can clamp the bar to zero when all nine items fit.
+	# Keep the compact header and its expand button until an explicit expand.
+	if compact and value<=0 and scroll.scroll_vertical==0 and grid.size.y<=scroll.size.y+1 and fold_amount>0.5:
+		_last_scroll = 0
+		return
+	super(value)
 
-func toggle_stream() -> void:
-	show_play = not show_play
-	stop_touch()
-	sync_demo()
-	if not show_play: restart_touch(false)
+func layout_shelf() -> void:
+	filter_y = shelf_layout(84+inset,204,scroll,filters)-inset
+	var full := fold_amount==0
+	fold_pose(moving_icon,Vector2(86,71),1.0)
+	moving_icon.position.y += 84+inset
+	moving_icon.visible = folding() and fold_amount<0.74
+	moving_keys.position = Vector2(0,232+inset-25*fold_amount)
+	moving_keys.modulate.a = 1-smoothstep(0,0.34,fold_amount)
+	moving_keys.visible = folding() and fold_amount<0.34
+	display_key.visible = full
+	quick_key.visible = full
+	trial_key.visible = full
+	detail_key.visible = (fold_amount<0.2 or fold_amount>=0.72)
+
+func quick_action() -> void:
+	if panel.pop_open() or fold_amount!=0 or dialog.closing: return
+	if GameState.weapon_level(featured)>0:
+		change_equipment(featured,false)
+	else:
+		open_from_list("route")
 
 func choose_tile(id: String) -> void:
 	if not gallery or id==featured:
 		open_item(id)
 		return
+	var previous := featured
 	featured = id
 	Sfx.play("click")
 	refresh_tiles()
 	sync_demo()
-	if not show_play: restart_touch(false)
+	swap_gear(previous)
+
+func swap_gear(previous: String) -> void:
+	restart_touch(false)
+	swap_preview(previous,animated)
+	if swap_t<1: age = -SWAP_TIME*0.56
+
+func paint_gear_swap(lv: int) -> void:
+	var z := swap_out()
+	if z<1:
+		var old := W.icon_tex(swap_old,maxi(1,GameState.weapon_level(swap_old)))
+		var extent := Vector2.ONE*rad*1.8*(1-0.18*z)
+		if old: draw_texture_rect(old,Rect2(mid+Vector2(0,6*z)-extent/2,extent),false,Color(1,1,1,1-z))
+	var q := swap_in()
+	var d := rad*1.8*(1-0.33*pow(1-q,3)+0.09*sin(PI*q))
+	if q<1.0/3:
+		var tex := W.icon_tex(featured,lv)
+		if tex: draw_texture_rect(tex,Rect2(mid-Vector2.ONE*d/2,Vector2.ONE*d),false,Color(1,1,1,3*q))
+	else:
+		paint_touch(self,featured,lv,mid,d)
+	swap_stars(self,mid-Vector2(0,12),46)
 
 func paint_gallery(lv: int) -> void:
-	var y := card_y
 	draw_rect(Rect2(0,0,390,size.y),Color("e7f8ff"))
-	draw_texture_rect(Lobby.SKY,Rect2(0,0,390,y+gap+122),false)
-	if show_play:
-		box(self,Rect2(showcase.position-Vector2(3,inset+3),showcase.size+Vector2(6,6)),INK,6)
+	draw_texture_rect(Lobby.SKY,Rect2(0,0,390,filter_y+75),false)
+	shelf_card(self,84,tr(W.NAME_KEY[featured]),featured,"",word("자세히 보기","Details"),YELLOW)
+	if fold_amount==1:
+		paint_small_icon(self)
+	elif folding():
+		moving_icon.queue_redraw()
+		moving_keys.queue_redraw()
 	else:
-		box(self,Rect2(275,92,98,29),YELLOW,15,2)
-		label(self,word("수집  %d / %d","%d / %d")%[owned,W.IDS.size()],Rect2(275,92,98,29),16)
-		for j in 2:
-			var arrow := arrow_rect(j)
-			browse_arrow(self,arrow,j==1,UI.press_depth(arrows[j]))
-		draw_circle(mid,rad,Color("ffffff48"),true,-1,true)
-		draw_circle(mid,rad*0.88,Color("ffffffc8"),true,-1,true)
-		for pos: Vector2 in [mid+Vector2(-rad-14,-24),mid+Vector2(rad+13,28)]:
-			for k in [1.0,0.72]:
-				var shape := PackedVector2Array()
-				for j in 8: shape.append(pos+Vector2.RIGHT.rotated(PI*j/4)*k*(10 if j%2==0 else 4))
-				draw_colored_polygon(shape,INK if k==1 else YELLOW)
-		paint_touch(self,featured,lv,mid,rad*1.91)
-	var replay := word("장비로 돌아가기","Back to gear") if show_play else word("▶ 사용 장면","▶ Watch demo")
-	face(self,Rect2(42,y-55,149,46),replay,WHITE,17 if show_play else 18)
-	face(self,Rect2(199,y-55,149,46),word("체험하기","Practice"),Color("9df5ec"),18)
-	box(self,Rect2(14,y,362,82),WHITE,19,2,Color("bbdcff"))
-	label(self,tr(W.NAME_KEY[featured]),Rect2(33,y+9,151,34),24,INK,false)
-	label(self,status(featured) if GameState.weapon_level(featured)>0 else status(featured)+" · "+step(lv),Rect2(33,y+43,157,24),15,MUTED,false)
-	face(self,Rect2(204,y+13,156,53),word("자세히 보기  ›","Details  ›"),YELLOW,19)
-	box(self,Rect2(15,y+gap+91,360,45),Color("cde7ff"),22)
-	for i in 3:
-		var r := Rect2(18+118*i,y+gap+94,118,39)
-		if i==filter: r=cap(self,r,YELLOW,19,UI.press_depth(filters[i]))
-		var txt := "%s %d"%[[word("전체","All"),word("보유","Owned"),word("미보유","Locked")][i],[W.IDS.size(),owned,W.IDS.size()-owned][i]]
-		label(self,txt,r.grow(-2),16,INK if i==filter else MUTED)
+		draw_circle(mid,rad,Color("ffffff60"),true,-1,true)
+		draw_circle(mid,rad*0.88,Color("ffffffe0"),true,-1,true)
+		if swap_t<1: paint_gear_swap(lv)
+		else: paint_touch(self,featured,lv,mid,rad*1.80)
+	if fold_amount==0: paint_shelf_keys(self,232)
+	box(self,Rect2(15,filter_y,360,45),Color("cde7ff"),22)
+	paint_filters(self,filter_y,filters,filter,[W.IDS.size(),owned,W.IDS.size()-owned],2)
 	if filter==1 and owned==0:
 		label(self,word("미보유 장비도 체험할 수 있어요.","Try a locked item."),Rect2(25,scroll.position.y-inset+16,340,42),18,MUTED)
+
+func paint_small_icon(c: Control) -> void:
+	var y := 84 if c==self else 0
+	var outgoing := swap_t<0.18
+	var id := swap_old if outgoing else featured
+	var q := swap_in()
+	var factor := 1-0.18*swap_out() if outgoing else 1-0.33*pow(1-q,3)+0.09*sin(PI*q)
+	icon(c,id,maxi(1,GameState.weapon_level(id)),Rect2(20,y+5,52,52).grow(26*(factor-1)))
+	swap_stars(c,Vector2(46,y+30),43,0.48)
+
+func paint_shelf_keys(c: Control,y: float) -> void:
+	var has := GameState.weapon_level(featured)>0
+	var right := equip_label(featured) if has else word("획득 방법  ›","Get gear  ›")
+	quick_key.accessibility_name = right
+	face(c,Rect2(14,y,177,46),word("▶ 체험하기","▶ Practice"),MINT,18)
+	face(c,Rect2(199,y,177,46),right,(WHITE if equipped==featured else BLUE) if has else YELLOW,18)
+
+func draw_card(c: Control,y: float,title: String,id: String,_count: String,action_name: String,tint: Color,small: bool) -> void:
+	var grade := GameState.weapon_level(id)
+	detail_key.accessibility_name = title+" "+status(id)+" "+action_name
+	var at := Vector2(117,y+44) if small else Vector2(272,y+60)
+	if small:
+		box(c,Rect2(14,y,362,66),WHITE,16,2,Color("badcff"))
+		label(c,title,Rect2(78,y+5,129,29),19,INK,false)
+		face(c,Rect2(212,y+9,113,48),action_name,tint,16)
+		label(c,"▼",Rect2(328,y+8,45,46),16)
+		if c==fold_card and fold_amount>=0.72: paint_small_icon(c)
+	else:
+		box(c,Rect2(169,y+2,207,139),WHITE,18,2,Color("badcff"))
+		var t := swap_t*SWAP_TIME
+		var outgoing := t<0.055
+		last_title = title
+		label(c,swap_title if outgoing else title,Rect2(177,y+10,191,31),23,Color(INK,1-t/0.055 if outgoing else minf(1,(t-0.055)/0.075)))
+		face(c,Rect2(180,y+85,184,46),action_name+"  ›",tint,18)
+	if grade:
+		var k := check_progress(id)
+		if k>0: draw_check(c,at-Vector2(33 if small else 45,0),k)
+		stars(c,at+Vector2(14 if k>0 else 0,0),grade,8 if small else 10)
+	else:
+		Kit.draw_tex(c,"art_lock.png",Rect2(at-Vector2(37,10),Vector2.ONE*19))
+		label(c,word("미보유","Locked"),Rect2(at-Vector2(16,12),Vector2(60,24)),15,MUTED)
+
+var star_path := PackedVector2Array()
+func stars(c: Control,center: Vector2,grade: int,radius: float,shine := false) -> void:
+	var origin := Vector2(0,inset) if c==self else Vector2.ZERO
+	if star_path.is_empty():
+		for i in 5:
+			var tip := Vector2.UP.rotated(i*TAU/5)
+			var a := tip.rotated(-PI/5)*0.52
+			var b := tip.rotated(PI/5)*0.52
+			star_path.append(a)
+			for j in 5:
+				star_path.append(tip.lerp(a,0.17).bezier_interpolate(tip,tip,tip.lerp(b,0.17),j/4.0))
+		star_path.append(star_path[0])
+	for i in W.LV_MAX:
+		var filled := i<grade
+		var pulse := sin(PI*clampf(fmod(spark_time+3.0-i*0.11,3.0)/0.52,0,1)) if shine and animated and not UI.Motion._skip() else 0.0
+		c.draw_set_transform(origin+center+Vector2((i-1.5)*radius*2.16,0),0,Vector2.ONE*radius*(1+0.1*pulse))
+		c.draw_colored_polygon(star_path,YELLOW.lerp(WHITE,pulse*0.6) if filled else Color("e4effb"))
+		c.draw_polyline(star_path,INK if filled else Color("8eaccd"),0.105 if filled else 0.072,true)
+	c.draw_set_transform(origin)

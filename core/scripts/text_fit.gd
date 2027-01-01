@@ -56,11 +56,13 @@ static func _queue(c: Control) -> void:
 	if c.has_meta("tf_wait"):
 		return
 	c.set_meta("tf_wait", true)
-	_fit.call_deferred(c)
+	# 레이아웃 재생성 중 먼저 해제된 컨트롤을 형식 지정 인자로 넘기지 않는다.
+	_fit.call_deferred(c.get_instance_id())
 
 
-static func _fit(c: Control) -> void:
-	if not is_instance_valid(c):
+static func _fit(id: int) -> void:
+	var c := instance_from_id(id) as Control
+	if c == null or c.is_queued_for_deletion():
 		return
 	c.remove_meta("tf_wait")
 	var s := ""

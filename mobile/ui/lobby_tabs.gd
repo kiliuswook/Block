@@ -25,6 +25,7 @@ const BAR_TOP := Color("4aa6dc")
 var kinds: Array[String] = []
 var labels: Array[String] = []
 var at := 2.0  # 강조 위치 (페이지 단위, 소수 = 넘기는 중)
+var _dots := preload("res://mobile/ui/lobby_badges.gd").new()
 var badge: Callable = func(_kind: String) -> bool: return false
 var draw_icon: Callable
 var bottom_inset := 0.0
@@ -150,13 +151,11 @@ func _draw() -> void:
 		var icon := Rect2(r.get_center().x - isz / 2.0, cy - isz / 2.0, isz, isz)
 		if draw_icon.is_valid():
 			draw_icon.call(self, kinds[i], icon)
-		if badge.call(kinds[i]):
-			var c := icon.position + Vector2(icon.size.x * 0.92, icon.size.y * 0.08)
-			if studs:  # 면의 오른쪽 위 구석 — 그림(작다)을 덮지 않게 (2026-12-12)
-				var fr := _tab_face(r, on)
-				c = Vector2(fr.end.x - 12.0, fr.position.y + 14.0)
-			draw_circle(c, 15.0, UiKit.WHITE)
-			draw_circle(c, 11.5, UiKit.RED)
+		var c := icon.position + Vector2(icon.size.x * 0.92, icon.size.y * 0.08)
+		if studs:
+			var fr := _tab_face(r, on)
+			c = Vector2(fr.end.x - 12.0, fr.position.y + 14.0)
+		_dots.paint(self,kinds[i],int(badge.call(kinds[i])),c,15,11.5)
 		var col := UiKit.TEXT
 		if studs and on < 0.75:  # 블록: 파란 블록 위 흰 글자 + 잉크 테
 			_outlined(labels[i], Vector2(r.get_center().x, y), fs, r.size.x - 16.0)
@@ -214,11 +213,11 @@ func _draw_meadow_tabs() -> void:
 			_box(plate,Color("ffe229"),40)
 			draw_arc(plate.position+Vector2(32,32),19,PI,1.5*PI,12,Color("ffffffbb"),4,true)
 		MeadowUI.icon(self,ids[i],Rect2(x-d/2,y-d/2,d,d))
-		if badge.call(kinds[i]):
-			var dot := Vector2(r.end.x-24,25)
-			draw_circle(dot,14,Color.WHITE,true,-1,true)
-			draw_circle(dot,10,UiKit.RED,true,-1,true)
 		MeadowUI.label(self,labels[i],Rect2(r.position.x+5,(98 if selected else 111)+shift,r.size.x-10,50),41,ink if selected else Color.WHITE)
+	# Draw rings above the raised neighbouring tab.
+	for i in kinds.size():
+		var r := _flat_rect(i)
+		_dots.paint(self,kinds[i],int(badge.call(kinds[i])),Vector2(r.end.x-24,25),14,10)
 
 
 func _draw_flat() -> void:
@@ -250,10 +249,7 @@ func _draw_flat() -> void:
 		var icon := Rect2(r.get_center().x - isz / 2.0, cy - isz / 2.0, isz, isz)
 		if draw_icon.is_valid():
 			draw_icon.call(self, kinds[i], icon)
-		if badge.call(kinds[i]):
-			var c := Vector2(r.end.x - 26.0, 14.0 - LIFT * on + 10.0)
-			draw_circle(c, 15.0, UiKit.WHITE)
-			draw_circle(c, 11.5, UiKit.RED)
+		_dots.paint(self,kinds[i],int(badge.call(kinds[i])),Vector2(r.end.x-26,24-LIFT*on),15,11.5)
 		var font := UiKit.font_extra()
 		var size_ := UiKit.fs(UiKit.fit_size(font, labels[i], r.size.x - 20.0, fs))
 		var w := font.get_string_size(labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x

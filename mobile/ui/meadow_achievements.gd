@@ -24,6 +24,10 @@ var flights: Array = []
 var wallet: Control
 var saved_cans := 0
 var saved_energy := 0
+const LINK_TIME := 0.85
+var _earned := {}
+var _effects: Array[Control] = []
+var _effect_end := 0.0
 
 func _ready() -> void:
 	super()
@@ -54,21 +58,25 @@ func close() -> void:
 	if not visible or claiming:
 		return
 	Sfx.play("click")
-	if page != LIST:
+	if page == REWARDS:
+		_list(false,false,_earned)
+	elif page != LIST:
 		_list(false)
 	else:
-		_dismiss()
+		dialog.dismiss(_dismiss)
 
-func _reset() -> void:
+func _reset(fade := false) -> void:
+	_earned = {}
+	_finish_effects()
+	_clear_list_panel(sc if fade else null)
 	art = null
 	sc = null
 	meters.clear()
 	flights.clear()
 	if is_instance_valid(wallet):
+		wallet.hide()
 		wallet.queue_free()
 	wallet = null
-	for child in panel.get_children():
-		child.queue_free()
 	timer = 0.0
 	fill = 0.0
 
@@ -76,6 +84,10 @@ func _process(dt: float) -> void:
 	if not visible:
 		return
 	timer += dt
+	if timer >= _effect_end and not _effects.is_empty():
+		_finish_effects()
+	for node in _effects:
+		node.queue_redraw()
 	if fill < 1.0:
 		fill = smoothstep(0,0.68,timer)
 		for c in meters:
@@ -90,9 +102,60 @@ func _lock(c: Control,p: Vector2) -> void:
 	_box(c,Rect2(p-Vector2(5,1),Vector2(10,7)),Color("cfebff"),2,1)
 	c.draw_line(p+Vector2(0,1),p+Vector2(0,4),INK,1.4)
 
-func _list(animate: bool) -> void:
-	_reset()
+func _finish_effects() -> void:
+	for node in _effects:
+		node.queue_redraw()
+	_effects.clear()
+	_effect_end = 0.0
+
+func _shine(c: Control,center: Vector2,phase: float,radius: float,count: int) -> void:
+	if phase <= 0 or phase >= 1:
+		return
+	var size := 5.5*sin(PI*phase)
+	var spread := radius*(1.0-0.35*pow(1.0-phase,3))
+	for i in count:
+		var v := Vector2.RIGHT.rotated(TAU*i/count+0.25)
+		_star(c,center+v*spread*Vector2(1.08,1),size)
+
+func _rim(c: Control,color: Color) -> void:
+	var edge := StyleBoxFlat.new()
+	edge.draw_center = false
+	edge.set_corner_radius_all(15)
+	edge.set_border_width_all(2)
+	edge.border_color = color
+	c.draw_style_box(edge,Rect2(Vector2.ZERO,c.size).grow(-1))
+
+func _link_text(links: Dictionary,complete: bool) -> String:
+	if links.size()==1:
+		var row: Dictionary = links.values()[0]
+		var key := str(row.chain.id)
+		if complete:
+			return _ko("✓ %s 모두 완료","✓ %s complete")%tr("ACHV_%s_NAME"%key)
+		var goal := UiKit.commas(row.goal)
+		if key=="PLAY":
+			goal += _ko("판"," games")
+		elif key in ["GACHA","CATS","GOLD","GRADE","LEVEL"]:
+			var units := {"GACHA":"개","CATS":"종","GOLD":"골드","GRADE":"단계","LEVEL":"레벨"}
+			goal += _ko(units[key],"")
+		return _ko("%d단계 · 목표 %s","Tier %d · Goal %s")%[Achv.next_tier(row.chain)+1,goal]
+	if complete:
+		return _ko("✓ 업적 %d종 완료","✓ %d goals complete")%links.size()
+	return _ko("업적 %d종 갱신","%d goals updated")%links.size()
+
+func _link_heading(c: Control,text: String,complete: bool) -> void:
+	var alpha := 1.0-smoothstep(0.62,LINK_TIME,timer) if c in _effects else 0.0
+	if alpha < 1.0:
+		_txt(c,_ko("업적 목록","Goals"),0,27,187,21,Color(INK,1.0-alpha))
+	if alpha <= 0:
+		return
+	var y := 11.0+5.0*pow(1.0-minf(timer/0.15,1.0),3)
+	_box(c,Rect2(0,y,192,31),Color(SUN if complete else Color("abf7f4"),alpha),15)
+	_txt(c,text,5,y+16,182,16,Color(INK,alpha),true)
+
+func _list(animate: bool,fade := false,links := {}) -> void:
+	_reset(fade)
 	page = LIST
+	var show_ready := animate and not M.Motion._skip()
 	fill = 0.0 if animate else 1.0
 	_sheet(tr("ACHV_TITLE"),716)
 	var done := Achv.done_count()
@@ -113,22 +176,33 @@ func _list(animate: bool) -> void:
 		var id := str(cups[i].id)
 		var r := Rect2(28+i*61,146,54,60)
 		var tile := _plate(r,_draw_cup.bind(id,owned.has(id)))
+		var key := str(cups[i].chain)
+		if owned.has(id) and links.has(key) and links[key].done:
+			_effects.append(tile)
+		var cup := _hit(r,_detail.bind(id))
+		cup.draw.connect(func():
+			tile.position.y = cup.position.y+2.7*M.press_depth(cup))
 		if owned.has(id) and _new(id) and animate:
 			tile.pivot_offset = tile.size/2
 			var pop := tile.create_tween()
 			pop.tween_property(tile,"scale",Vector2.ONE*1.14,0.28).set_delay(0.25)
 			pop.tween_property(tile,"scale",Vector2.ONE,0.45).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-		_hit(r,_detail.bind(id))
-	_plate(Rect2(18,218,318,55),func(c):
-		_txt(c,_ko("업적 목록","Goals"),0,27,187,21)
-		_box(c,Rect2(222,8,96,40),Color("b3cfed"),16,2)
-		_box(c,Rect2(224,10,92,31),Color("bcf4ff") if near else WHITE,14)
-		_txt(c,_ko("달성 임박순","Closest") if near else _ko("기본 순서","Default"),226,27,70,14,MUTED,true)
+	var complete := not links.is_empty() and links.values().all(func(row): return row.done)
+	var message := _link_text(links,complete) if not links.is_empty() else ""
+	var heading := _plate(Rect2(18,218,318,55),func(c): _link_heading(c,message,complete))
+	if not links.is_empty():
+		_effects.append(heading)
+		_effect_end = LINK_TIME
+	var sort_key := _hit(Rect2(235,222,106,46),_sort)
+	sort_key.draw.connect(func():
+		var dy := 2.7*M.press_depth(sort_key)
+		_box(sort_key,Rect2(5,4+dy,96,40-dy),Color("b3cfed"),16,2)
+		_box(sort_key,Rect2(7,6+dy,92,31),Color("bcf4ff") if near else WHITE,14)
+		_txt(sort_key,_ko("달성 임박순","Closest") if near else _ko("기본 순서","Default"),9,23+dy,70,14,MUTED,true)
 		for i in [-1,1]:
-			var pt := Vector2(303+i*3,27)
-			c.draw_line(pt-Vector2(0,5),pt+Vector2(0,5),INK,1.0,true)
-			c.draw_line(pt+Vector2(0,5*i),pt+Vector2(3*i,2*i),INK,1.0,true))
-	_hit(Rect2(235,222,106,46),_sort)
+			var pt := Vector2(86+i*3,23+dy)
+			sort_key.draw_line(pt-Vector2(0,5),pt+Vector2(0,5),INK,1.0,true)
+			sort_key.draw_line(pt+Vector2(0,5*i),pt+Vector2(3*i,2*i),INK,1.0,true))
 	var h := 351 if pending else 418
 	sc = ScrollContainer.new()
 	sc.position = Vector2(18,273)
@@ -158,23 +232,37 @@ func _list(animate: bool) -> void:
 		cell.draw.connect(_draw_row.bind(cell,row))
 		list.add_child(cell)
 		meters.append(cell)
+		row.linked = links.has(row.chain.id)
+		if row.linked or (show_ready and row.count and y < h):
+			_effects.append(cell)
+			if show_ready:
+				_effect_end = 1.12
 		if row.count:
 			var b := _hit(Rect2(227,37,86,48),_claim.bind(row.chain))
+			b.draw.connect(func():
+				var dy := 2.7*M.press_depth(b)
+				_box(b,Rect2(7,1+dy,74,40-dy),Color("ffb811"),12,2)
+				_box(b,Rect2(9,3+dy,70,31),SUN,10)
+				var action := tr("ACHV_CLAIM") if row.count==1 else _ko("%d개 받기","Claim %d")%row.count
+				_txt(b,action,10,19+dy,67,16,INK,true))
 			b.reparent(cell,false)
 			b.mouse_filter = MOUSE_FILTER_PASS
 		y += rh+8
 	list.custom_minimum_size.y = y-8
 	bar = _plate(Rect2(341,273,4,h),_rail_draw)
+	var active := sc
 	sc.get_v_scroll_bar().value_changed.connect(func(_v):
-		if is_instance_valid(sc):
+		if is_instance_valid(sc) and active == sc:
 			scroll_y = sc.scroll_vertical
 			bar.queue_redraw())
 	sc.set_deferred("scroll_vertical",scroll_y)
+	_fade_list(sc)
 	if pending:
 		var btn := _action_key(Rect2(18,636,318,55),"",_claim.bind({}))
 		btn.draw.connect(func():
-			_picture(btn,"gift.png",Rect2(77,9,32,32))
-			_txt(btn,tr("ACHV_CLAIM_ALL")+" · "+_ko("%d개","%d")%pending,114,25,145,21,INK,true))
+			var dy := 5*M.press_depth(btn)
+			_picture(btn,"gift.png",Rect2(77,9+dy,32,32))
+			_txt(btn,tr("ACHV_CLAIM_ALL")+" · "+_ko("%d개","%d")%pending,114,25+dy,145,21,INK,true))
 
 func _rail_draw(c: Control) -> void:
 	if not is_instance_valid(sc):
@@ -190,7 +278,7 @@ func _sort() -> void:
 	Sfx.play("click")
 	near = not near
 	scroll_y = 0
-	_list(false)
+	_list(false,true)
 
 func _entry(chain: Dictionary) -> Dictionary:
 	var start := Achv.next_tier(chain)
@@ -256,7 +344,19 @@ func _draw_row(c: Control,row: Dictionary) -> void:
 	_txt(c,text,64,cy+1,span,14,MUTED)
 	var num := UiKit.commas(row.current)+" / "+UiKit.commas(row.goal)
 	var nw := minf(90,profile_font.get_string_size(num,HORIZONTAL_ALIGNMENT_LEFT,-1,39).x/3+2)
-	_meter(c,Rect2(64,cy+18,span-nw-6,9),fill*float(row.current)/int(row.goal))
+	var amount := fill
+	if c in _effects:
+		if row.linked:
+			var alpha := 1.0-smoothstep(0.62,LINK_TIME,timer)
+			_rim(c,Color("00b6c3",alpha))
+			_shine(c,icon.get_center(),timer/0.49,25,5)
+			if not row.done:
+				amount = 1.0-pow(1.0-minf(timer/0.36,1.0),3)
+		elif timer > 0.48:
+			var u := (timer-0.48)/0.64
+			_rim(c,Color("ffac13",sin(PI*u)))
+			_shine(c,icon.get_center(),u,25,5)
+	_meter(c,Rect2(64,cy+18,span-nw-6,9),amount*float(row.current)/int(row.goal))
 	_txt(c,num,64+span-nw,cy+22,nw,13,INK,true)
 	var items: Array = row.rewards
 	if row.done:
@@ -273,10 +373,6 @@ func _draw_row(c: Control,row: Dictionary) -> void:
 				var w := 20 if items.size()==2 else 26
 				_icon(c,items[i].key,Rect2(x,21-w/2.0,w,w))
 				_txt(c,("×" if w==26 else "")+str(items[i].n),x+w,21,20 if w==20 else 30,15,INK,true)
-		_box(c,Rect2(234,38,74,40),Color("ffb811"),12,2)
-		_box(c,Rect2(236,40,70,31),SUN,10)
-		var action := tr("ACHV_CLAIM") if row.count==1 else _ko("%d개 받기","Claim %d")%row.count
-		_txt(c,action,237,56,67,16,INK,true)
 
 func _draw_cup(c: Control,id: String,owned: bool) -> void:
 	_box(c,Rect2(0,0,54,60),Color("b2d9ff"),14,2)
@@ -288,6 +384,9 @@ func _draw_cup(c: Control,id: String,owned: bool) -> void:
 		_lock(c,Vector2(47,50))
 	elif _new(id):
 		_star(c,Vector2(46,8),9)
+	if c in _effects:
+		_rim(c,Color("f9910c",1.0-smoothstep(0.62,LINK_TIME,timer)))
+		_shine(c,c.size/2,timer/LINK_TIME,31,7)
 
 func _new(id: String) -> bool:
 	return id not in history.get_value("viewed",GameState.player_id,[])
@@ -381,11 +480,16 @@ func _bundle(got: Array) -> Array:
 	return result
 
 func _claim(chain: Dictionary) -> void:
-	if not visible or claiming or page!=LIST:
+	if not visible or dialog.closing or claiming or page!=LIST:
 		return
 	claiming = true
 	saved_cans = GameState.cans
 	saved_energy = Bm.energy()
+	# Compare actual grants, including tiers unlocked during claim_all().
+	var before := {}
+	if not M.Motion._skip():
+		for item in Achv.chains():
+			before[item.id] = Achv.next_tier(item)
 	var got := []
 	if chain.is_empty():
 		got = Achv.claim_all()
@@ -405,6 +509,10 @@ func _claim(chain: Dictionary) -> void:
 	Sfx.play("click")
 	scroll_y = 0
 	_rewards(_bundle(got))
+	for key in before:
+		var item := Achv.chain(key)
+		if Achv.next_tier(item)>before[key]:
+			_earned[key] = _entry(item)
 
 func _rewards(items: Array) -> void:
 	_reset()
@@ -417,6 +525,8 @@ func _rewards(items: Array) -> void:
 	art = _plate(Rect2(18,65,318,100),func(c):
 		_sky(c)
 		_picture(c,"sky_prize.png",Rect2(119,10,80,80))
+		if not M.Motion._skip():
+			_shine(c,Vector2(159,50),(timer-0.30)/0.57,42,6)
 		_sparkle(c))
 	var width := (318.0-(cols-1)*9.0)/cols
 	for i in items.size():

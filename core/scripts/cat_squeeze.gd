@@ -267,7 +267,7 @@ func _body(ci: CanvasItem, tex: Texture2D, at: Vector2, color: Color, fold: Vect
 
 
 func _hat(ci: CanvasItem, tex: Texture2D, at: Vector2, color: Color, id: String, f: float, extra: float) -> void:
-	var rest := 24.0 if id == "char11" else (18.0 if id == "char09" else 0.0)
+	var rest := 0.0 if Art235.has(id) else (24.0 if id == "char11" else (18.0 if id == "char09" else 0.0))
 	var drop := maxf(23, 82-at.y)
 	at.y += lerpf(rest, drop, f) + extra
 	var h := float(tex.get_height())
@@ -291,8 +291,98 @@ func _hat(ci: CanvasItem, tex: Texture2D, at: Vector2, color: Color, id: String,
 		ci.draw_texture_rect_region(tex, Rect2(at+Vector2(0, shortened), Vector2(w, spec.x)), Rect2(0, cap, w, spec.x), color)
 
 
+const Art235 = preload("res://core/scripts/pieces235.gd")
+var apply_clearance := true
+# Local pixels at full compression: face lift, hat lift, belly top and bottom travel.
+const CLEARANCE := {
+ "char07": [
+  8,
+  0,
+  22,
+  2
+ ],
+ "char09": [
+  12,
+  6,
+  26,
+  -2
+ ],
+ "char11": [
+  12,
+  0,
+  26,
+  5
+ ],
+ "char12": [
+  10,
+  6,
+  23,
+  3
+ ],
+ "char17": [
+  3,
+  3,
+  5,
+  2
+ ],
+ "char18": [
+  3,
+  0,
+  18,
+  12
+ ],
+ "char21": [
+  3,
+  0,
+  18,
+  13
+ ],
+ "char23": [
+  0,
+  0,
+  null,
+  null
+ ],
+ "char30": [
+  0,
+  23,
+  null,
+  null
+ ],
+ "char38": [
+  4,
+  0,
+  13,
+  4
+ ],
+ "char39": [
+  6,
+  0,
+  14,
+  0
+ ],
+ "char40": [
+  7,
+  0,
+  19,
+  2
+ ],
+ "char46": [
+  2,
+  0,
+  13,
+  4
+ ],
+ "char47": [
+  12,
+  8,
+  21,
+  4
+ ]
+}
+
 func reviewed_skin(skin: Dictionary) -> bool:
-	return Reviewed.DATA.has(skin.get("sprite","")) and skin.get("mix",{}).is_empty() and skin.get("tints",{}).is_empty()
+	return (Art235.has(skin.get("sprite","")) or Reviewed.DATA.has(skin.get("sprite",""))) and skin.get("mix",{}).is_empty() and skin.get("tints",{}).is_empty()
 
 
 func paint(ci: CanvasItem, skin: Dictionary, width: float, pivot: Vector2, idle: Transform2D, step: float, facing := 1) -> bool:
@@ -339,6 +429,9 @@ func paint(ci: CanvasItem, skin: Dictionary, width: float, pivot: Vector2, idle:
 	var drawn := false
 	var mouth_src := str(mix.get("Cat_Mouse", id))
 	var mouth_base := float(MOUTH_BOTTOM.get(mouth_src, 175))
+	var prop_xf:=fixed
+	var mix_closed:=smoothstep(0,0.055,minf(_blink,0.16-_blink))>=0.5
+	var mixed_eyes_drawn:=false
 	var mouth_end := mouth_base + face_drop
 	var tuck := weight * smoothstep(116, 202, depth)
 	for l: Dictionary in layers:
@@ -348,11 +441,19 @@ func paint(ci: CanvasItem, skin: Dictionary, width: float, pivot: Vector2, idle:
 		if n == "Prop_Head" and hat == "":
 			continue
 		var src := str(mix.get(n, id))
-		var tex := Sprite._load(Sprite.DIR+"parts/%s/%s.png" % [src, n])
+		var tex: Texture2D
+		if Art235.has(src):
+			var selected := Art235.piece(src,l,tier if mix.is_empty() else 3,tints)
+			if selected.is_empty(): continue
+			l = selected
+			tex = l.texture
+		else:
+			tex = Sprite._load(Sprite.DIR+"parts/%s/%s.png" % [src, n])
 		if not tex:
 			continue
 		drawn = true
-		var color: Color = tints.get(n, l.tint) if l.recolor else l.tint
+		# Approved.piece has already resolved dye masks and matching face colours.
+		var color: Color = l.tint if Art235.has(src) or not l.recolor else tints.get(n, l.tint)
 		if color.a <= 0:
 			color = Color.WHITE
 		var at: Vector2 = l.at
@@ -363,6 +464,10 @@ func paint(ci: CanvasItem, skin: Dictionary, width: float, pivot: Vector2, idle:
 			# Keep the umbrella and other back props rigid behind the ears.
 			at.y += maxf(0, 82-at.y+extra*247/120) * maxf(q, f)
 			ci.draw_texture(tex, at, color)
+			prop_xf.origin+=fixed.basis_xform(at-l.at)
+		elif n.begins_with("Cat_Tail") and Art235.guarded(src,tier if mix.is_empty() else 3) and (mix.is_empty() or mix.get("Prop_Back")==src) and tex is AtlasTexture:
+			ci.draw_set_transform_matrix(body)
+			ci.draw_texture(Art235.mask(src,tex,at,prop_xf.affine_inverse()*body),at,color)
 		elif n in ["Cat_Prop_Belly", "Cat_Prop_Chest"]:
 			# Tuck tall items beside the muzzle, keeping their original size.
 			var bottom := FOOT.y - tex.get_height()
@@ -385,6 +490,11 @@ func paint(ci: CanvasItem, skin: Dictionary, width: float, pivot: Vector2, idle:
 			_body(ci, tex, at, color, fold)
 		elif int(l.layer) >= 50 and int(l.layer) < 85:
 			at.y += face_drop
+			if mix_closed and n.begins_with("Cat_Eyes") and src.begins_with("char"):
+				if not mixed_eyes_drawn:
+					ImpactEyes.paint(ci,src.trim_prefix("char").to_int(),Vector2(0,face_drop),1.0,false,true)
+					mixed_eyes_drawn=true
+				continue
 			if n == "Deco_Forehead" and hat == "char09":
 				at.y += 10*f
 			if n.begins_with("Cat_Eyes") and _blink > 0:
@@ -400,6 +510,18 @@ func paint(ci: CanvasItem, skin: Dictionary, width: float, pivot: Vector2, idle:
 
 const Reviewed := preload("res://core/scripts/reviewed/parts.gd")
 var _atlas: Texture2D
+static var art_bank:={}
+static func accessory(tag:String)->Texture2D:
+	if not art_bank.has(tag):
+		var img:=Image.new()
+		var err:=img.load_svg_from_string(Art235.VECTORS[tag],4.0)
+		assert(err==OK)
+		img.resize(img.get_width()/2,img.get_height()/2,Image.INTERPOLATE_LANCZOS)
+		img.fix_alpha_edges()
+		img.generate_mipmaps()
+		art_bank[tag]=ImageTexture.create_from_image(img)
+	return art_bank[tag]
+
 var _actor := ""
 var _has_hat := false
 var _tier := -1
@@ -412,6 +534,12 @@ func _select_parts(id: String, tier: int) -> void:
 		return
 	_actor = id
 	_tier = tier
+	if Art235.has(id):
+		_atlas = Art235.atlas(id)
+		_parts = Art235.rows(id,tier).duplicate()
+		_sky_layers.clear()
+		_has_hat = _parts.any(func(p): return p.key=="Prop_Head")
+		return
 	_atlas = load("res://core/scripts/reviewed/%s.png" % id)
 	_parts.clear()
 	_sky_layers.clear()
@@ -526,6 +654,10 @@ static func draw_ears(ci: CanvasItem, atlas: Texture2D, src: Rect2, at: Vector2,
 	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(),indices,pts,PackedColorArray([Color.WHITE]),uv,PackedInt32Array(),PackedFloat32Array(),atlas.get_rid())
 
 
+# SVG headwear shares the same local pivot as atlas props.
+func _head_pose() -> Transform2D:
+	return Transform2D.IDENTITY
+
 func _review(ci: CanvasItem, id: String, tier: int, width: float, pivot: Vector2, idle: Transform2D, step: float) -> void:
 	_select_parts(id, tier)
 	var k := width / 194.0
@@ -562,6 +694,11 @@ func _review(ci: CanvasItem, id: String, tier: int, width: float, pivot: Vector2
 	var load_amount: float = stress * [0.0,0.095,0.155,0.20][press_style]
 	var strain := smoothstep(0.42,0.78,stress) if press_style >= 2 else 0.0
 	var wince_drawn := false
+	var blink_progress:=smoothstep(0,0.055,minf(_blink,0.16-_blink))
+	var closed_pose:=maxf(wince,strain)
+	if blink_progress>=0.5:closed_pose=1.0
+	var back_xf:=base
+	var tune:Array = CLEARANCE.get(id,[]) if apply_clearance else []
 	var resting := base
 	for p: Dictionary in _parts:
 		var n: String = p.key
@@ -591,7 +728,40 @@ func _review(ci: CanvasItem, id: String, tier: int, width: float, pivot: Vector2
 			shift.y += extra*247/120
 		elif p.phase == "face":
 			shift.y += extra*1.3
+		if not tune.is_empty():
+			if tier>=2 and p.phase=="face":
+				shift.y-=float(tune[0])*t
+			elif n=="Prop_Head" and id=="char23":
+				sy=1.0-0.015*t
+			elif n=="Prop_Head" and (tier>=2 or id=="char30"):
+				shift.y-=float(tune[1])*t
+			elif n=="Cat_Prop_Belly" and tune[2]!=null:
+				var bounds:Dictionary=p.tiles[0]
+				anchor=bounds.y
+				shift.y=float(tune[2])*t
+				sy=1.0-(float(tune[2])-float(tune[3]))*t/float(bounds.h)
 		# Keep facial features rigid and allow rigid props to overlap the block.
+		if Art235.guarded(id,tier):
+			if n=="Prop_Back":
+				back_xf=base*Transform2D(0,shift)
+			elif n.begins_with("Cat_Tail"):
+				var tail_xf:=base
+				if load_amount>0:
+					sy-=load_amount
+					var wide:=1.0+load_amount*0.55
+					tail_xf*=Transform2D(0,Vector2(wide,1),0,Vector2(125*(1-wide),0))
+				elif tail_lag!=0:
+					var pivot_tail:=Vector2(195,235)
+					var turn_tail:=Transform2D(tail_lag,Vector2.ZERO)
+					turn_tail.origin=pivot_tail-turn_tail.basis_xform(pivot_tail)
+					tail_xf*=turn_tail
+				tail_xf*=Transform2D(0,Vector2(1,sy),0,shift+Vector2(0,anchor*(1-sy)))
+				var ta:Dictionary=p.tiles[0]
+				var at_tail:=Vector2(ta.x,ta.y)
+				ci.draw_set_transform_matrix(tail_xf)
+				ci.draw_texture(Art235.mask(id,Art235.tile(id,p),at_tail,back_xf.affine_inverse()*tail_xf),at_tail)
+				ci.draw_set_transform_matrix(base)
+				continue
 		if load_amount > 0:
 			if n.begins_with("Cat_Body") or n.begins_with("Cat_Tail"):
 				sy -= load_amount
@@ -605,11 +775,26 @@ func _review(ci: CanvasItem, id: String, tier: int, width: float, pivot: Vector2
 					_tile(ci,p.tiles[0],shift+Vector2(h*load_amount*41,0),anchor,sy,h)
 				continue
 			elif n == "Prop_Head":
-				shift.y += load_amount*135
+				shift.y += load_amount*(222.0 if id=="char35" else 135.0)
 			elif p.phase == "face" or n == "Prop_Face":
 				shift.y += load_amount*76
 			elif n == "Cat_Prop_Belly":
 				shift.y += load_amount*30
+				if id=="char45":
+					# Shear the exposed straw around its contact with the rim.
+					var straw:Dictionary=p.tiles[0]
+					var h:=29.0
+					var at:=Vector2(straw.x,anchor+(straw.y-anchor)*sy)+shift
+					var lean:=Transform2D(Vector2.RIGHT,Vector2(-load_amount*2.5,1),Vector2.ZERO)
+					var root:=at+Vector2(0,h*sy)
+					lean.origin=root-lean.basis_xform(root)
+					ci.draw_set_transform_matrix(base*lean)
+					ci.draw_texture_rect_region(_atlas,Rect2(at,Vector2(straw.w,h*sy)),Rect2(straw.u,straw.v,straw.w,h))
+					ci.draw_set_transform_matrix(base)
+					ci.draw_texture_rect_region(_atlas,Rect2(root,Vector2(straw.w,(straw.h-h)*sy)),Rect2(straw.u,straw.v+h,straw.w,straw.h-h))
+					continue
+			elif id=="char14" and n=="Cat_Prop_Chest":
+				shift.y+=load_amount*60
 		if tail_lag != 0 and n.begins_with("Cat_Tail"):
 			var root := Vector2(195,235)
 			var turn := Transform2D(tail_lag,Vector2.ZERO)
@@ -618,9 +803,16 @@ func _review(ci: CanvasItem, id: String, tier: int, width: float, pivot: Vector2
 			_tile(ci,p.tiles[0],shift,anchor,sy)
 			ci.draw_set_transform_matrix(base)
 			continue
-		if maxf(wince,strain) > 0 and n.begins_with("Cat_Eyes"):
+		if closed_pose > 0 and n.begins_with("Cat_Eyes"):
 			if not wince_drawn:
-				ImpactEyes.paint(ci,id.trim_prefix("char").to_int(),shift,maxf(wince,strain))
+				var expression_shift:=shift
+				var blink_amount:=closed_pose
+				if not ImpactEyes.previous:
+					if id=="char11" and tier>=2:expression_shift.y-=9*tuck
+					if id=="char30" and _has_hat and blink_progress<0.5:
+						expression_shift.y+=14*f
+						blink_amount*=1.0-0.35*f
+				ImpactEyes.paint(ci,id.trim_prefix("char").to_int(),expression_shift,blink_amount,false,maxf(wince,strain)<=0)
 				wince_drawn = true
 			continue
 		if n.begins_with("Cat_Eyes") and _blink > 0:
@@ -632,7 +824,22 @@ func _review(ci: CanvasItem, id: String, tier: int, width: float, pivot: Vector2
 		elif p.tiles.size() > 1:
 			var left := roundi(fold.x*4)
 			var right := roundi(fold.y*4)
-			if left == right:
+			if id=="char11" and tier>0 and weight>0:
+				var hat_t:=weight*smoothstep(22,33,c*100)
+				var trim:=clampf((36*hat_t-26*q-10*fold.x)*1.32,0,20)
+				var a:Dictionary=p.tiles[left]
+				var seam:=77.0
+				var h:float=seam-a.y
+				var w:float=125.0-a.x
+				var y0:float=anchor+(a.y-anchor)*sy
+				if trim<0.01:
+					_tile(ci,a,shift,anchor,sy,-1)
+					_tile(ci,p.tiles[right],shift,anchor,sy,1)
+					continue
+				ci.draw_texture_rect_region(_atlas,Rect2(Vector2(a.x,y0+trim)+shift,Vector2(w,h*sy-trim)),Rect2(a.u,a.v,w,h))
+				ci.draw_texture_rect_region(_atlas,Rect2(Vector2(a.x,y0+h*sy)+shift,Vector2(w,(a.h-h)*sy)),Rect2(a.u,a.v+h,w,a.h-h))
+				_tile(ci,p.tiles[right],shift,anchor,sy,1)
+			elif left == right:
 				_tile(ci, p.tiles[left], shift, anchor, sy)
 			else:
 				_tile(ci, p.tiles[left], shift, anchor, sy, -1)
@@ -653,7 +860,51 @@ func _review(ci: CanvasItem, id: String, tier: int, width: float, pivot: Vector2
 			for h in [-1,1]:
 				_tile(ci, p.tiles[0], shift - Vector2(0, 8*maxf(0,-h*step)) + wall_paws[int(h > 0)], anchor, sy, h)
 		else:
+			if id=="char11" and n=="Prop_Head":
+				var tile:Dictionary=p.tiles[0]
+				var at:=Vector2(tile.x,anchor+(tile.y-anchor)*sy)+shift
+				ci.draw_set_transform_matrix(base*_head_pose())
+				ci.draw_texture_rect(accessory("beret"),Rect2(at,Vector2(tile.w,tile.h*sy)),false)
+				ci.draw_set_transform_matrix(base)
+				continue
+			if n=="Prop_Head":
+				# Match the forehead line on entry and recovery, independent of hat contact.
+				var lift:float=(10.83*q-(4.0 if _impact else 2.5)*rebound+extra)/100.0
+				if id=="char19":
+					shift.y=220*lift+9.0*t+load_amount*222
+				elif id=="char15":
+					sy=1.0-0.10*t
+					shift.y=195*lift+7*t+load_amount*205
+				elif id in ["char33","char47"]:
+					var tag:String="goggles" if id=="char47" else "loft"
+					var tex:=accessory(tag)
+					var size:=tex.get_size()/2.0
+					var foot:=105.0 if id=="char47" else 82.0
+					var bottom:=anchor+(foot-anchor)*sy+shift.y
+					size.y*=sy
+					if id=="char33":ci.draw_set_transform_matrix(base*_head_pose())
+					ci.draw_texture_rect(tex,Rect2(Vector2(125+shift.x-size.x*0.5,bottom-size.y),size),false)
+					if id=="char33":ci.draw_set_transform_matrix(base)
+					continue
+			if n=="Prop_Head" and sy<1 and id in ["char09","char19","char17"]:
+				# Compress the stalk, keeping the star / knob and band rigid.
+				var a:Dictionary=p.tiles[0]
+				var top_h:float={"char09":34.0,"char19":34.0,"char17":28.0}[id]
+				var lower:float={"char09":56.0,"char19":42.0,"char17":36.0}[id]
+				var mid:float=a.h-top_h-lower
+				var loss:float=a.h*(1-sy)
+				var start:=Vector2(a.x,anchor+(a.y-anchor)*sy)+shift
+				var y0:=0.0
+				var squeeze_mid:=minf(loss,mid*0.55)
+				for height:float in [top_h,mid,lower]:
+					var out_h:=height
+					if y0==top_h:out_h-=squeeze_mid
+					elif y0>top_h:out_h-=loss-squeeze_mid
+					ci.draw_texture_rect_region(_atlas,Rect2(start,Vector2(a.w,out_h)),Rect2(a.u,a.v+y0,a.w,height))
+					start.y+=out_h
+					y0+=height
+				continue
 			_tile(ci, p.tiles[0], shift, anchor, sy, 0, p.rim, anchor+p.h-p.rim)
-			if maxf(wince,strain) > 0 and id == "char02" and n == "Prop_Face":
-				ImpactEyes.paint(ci,2,shift+Vector2(0,-7),maxf(wince,strain),true)
+			if (wince>0 or strain>0 or ImpactEyes.blink_style==0) and closed_pose > 0 and id == "char02" and n == "Prop_Face":
+				ImpactEyes.paint(ci,2,shift+Vector2(0,-7),closed_pose,true)
 	ci.draw_set_transform_matrix(idle)

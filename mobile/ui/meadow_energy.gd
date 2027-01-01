@@ -23,6 +23,8 @@ var error := ""
 var spent := 0
 var allow_shop := false
 var launched := false
+var resume_key: Button
+var store_key: Button
 
 func _ready() -> void:
 	super()
@@ -63,7 +65,7 @@ func close() -> void:
 	if phase==CONFIRM:
 		_main()
 	else:
-		hide()
+		dialog.dismiss(hide)
 
 func _reset(next: int) -> void:
 	phase = next
@@ -83,7 +85,7 @@ func _main() -> void:
 	ad = _key(Rect2(18,249,318,55),"",_watch,SUN,19,15,_action.bind(true))
 	buy = _key(Rect2(18,317,318,55),"",_confirm,WHITE,19,15,_action.bind(false))
 	badge = _plate(Rect2(18,380,318,43),_balance)
-	_hit(Rect2(18,380,318,44),_shop)
+	store_key = _hit(Rect2(18,380,318,44),_shop,badge)
 	_refresh()
 
 func _shop() -> void:
@@ -127,7 +129,13 @@ func _process(dt: float) -> void:
 			if mode<0: hide()
 			else: _resume_prompt()
 		return
-	if phase==RETURN: return
+	if phase==RETURN:
+		if age-dt<=0.72 and not M.Motion._skip():
+			art.queue_redraw()
+			resume_key.queue_redraw()
+		return
+	if phase==CONFIRM and age-dt<=0.795:
+		caption.queue_redraw()
 	timer -= dt
 	if timer<=0:
 		timer = 0.25
@@ -146,13 +154,14 @@ func _energy_meter(c: Control) -> void:
 			var v := i*PI/32.0
 			poly.append(Vector2(57*cos(v) if side==0 else 318-57*cos(v),112-29*sin(v)))
 		c.draw_colored_polygon(poly,Color("d8f5ff"))
-	var dy := 2.1*sin(age*3.4)
+	var dy := 0.0 if phase==RETURN else 2.1*sin(age*3.4)
 	M.icon(c,M.BOLT,Rect2(15,16+dy,76,76))
 	_star(c,Vector2(91,23),8+dy*0.5)
 	_star(c,Vector2(18,78),5)
 	_box(c,Rect2(101,13,205,86),Color.WHITE,17)
 	_txt(c,_ko("행동력","Energy"),115,43,70,19,INK,true)
-	_txt(c,str(energy),184,43,49,33,DANGER if energy==0 else Color("065eed"),true)
+	var lift := _pulse(age-0.03,0.31) if phase==RETURN and not M.Motion._skip() else 0.0
+	_txt(c,str(energy),184,43-2*lift,49,33,DANGER if energy==0 else Color("065eed"),true,1+0.10*lift)
 	_txt(c,"/ %d"%Bm.ENERGY_MAX,233,44,48,18,MUTED,true)
 	_box(c,Rect2(113,67,181,15),INK,7)
 	var step := 179.0/Bm.ENERGY_MAX
@@ -187,8 +196,9 @@ func _balance(c: Control) -> void:
 	if short:
 		_txt(c,_ko("%d개 부족","Need %d more")%(Bm.ENERGY_BUY_CANS-GameState.cans),x+118,22,78,15,DANGER,true)
 		if allow_shop:
-			_box(c,Rect2(209,6,109,32),ICE,13,2)
-			_txt(c,_ko("캔 상점  〉","Get cans  >"),212,22,103,16,INK,true)
+			var dy := 2.7*M.press_depth(store_key)
+			_box(c,Rect2(209,6+dy,109,32-dy),ICE,13,2)
+			_txt(c,_ko("캔 상점  〉","Get cans  >"),212,22+dy,103,16,INK,true)
 
 func _action(c: Button,y: float,is_ad: bool) -> void:
 	var label := _ko("캔 %d개로 충전","Use %d cans")%Bm.ENERGY_BUY_CANS
@@ -227,16 +237,32 @@ func _cost(c: Control) -> void:
 	_box(c,Rect2(0,0,318,108),ICE,18)
 	c.draw_line(Vector2(13,54),Vector2(305,54),Color("c8dff9"),1)
 	_picture(c,"can.png",Rect2(13,15,26,26))
-	M.icon(c,M.BOLT,Rect2(13,65,26,26))
 	for i in 2:
 		var y := 29+i*50
+		var elapsed := age-0.045-i*0.22
+		var shift := 5.0*_pulse(elapsed,0.35)
+		var pulse := _pulse(elapsed-0.065,0.465)
+		if i==1:
+			var bolt := Rect2(13,65-2*pulse,26,26).grow(1.43*pulse)
+			M.icon(c,M.BOLT,bolt)
 		var before := GameState.cans if i==0 else energy
 		var after := before+(-Bm.ENERGY_BUY_CANS if i==0 else Bm.ENERGY_REFILL)
 		_txt(c,_ko("보유 캔","Cans") if i==0 else _ko("행동력","Energy"),47,y,98,17)
 		_txt(c,str(before),146,y,51,17,MUTED,true)
+		c.draw_set_transform(Vector2(shift,0))
 		c.draw_line(Vector2(208,y),Vector2(228,y),MUTED,2)
 		c.draw_polyline(PackedVector2Array([Vector2(222,y-5),Vector2(228,y),Vector2(222,y+5)]),MUTED,2,true)
-		_txt(c,str(after),239,y,60,19,Color("065eed"),true)
+		c.draw_set_transform(Vector2.ZERO)
+		_txt(c,str(after),239,y-2*pulse,60,19,Color("065eed"),true,1+0.09*pulse)
+		if pulse>0:
+			var length := 28.0*clampf((elapsed-0.065)/0.19,0,1)
+			var tint := Color("ff993b") if i==0 else Color("03b8a1")
+			_box(c,Rect2(254,y+11.5,length+3,3),Color(tint,pulse),2)
+
+func _pulse(elapsed: float,duration: float) -> float:
+	if elapsed<=0 or elapsed>=duration: return 0.0
+	var weight := sin(PI*elapsed/duration)
+	return weight*weight
 
 func _purchase() -> void:
 	if busy or Bm.busy or phase!=CONFIRM or not visible: return
@@ -327,10 +353,25 @@ func _draw() -> void:
 func _resume_prompt() -> void:
 	_reset(RETURN)
 	_sheet(_ko("충전 완료","Energy refilled"),291)
-	_plate(Rect2(18,66,318,112),_energy_meter)
+	art = _plate(Rect2(18,66,318,112),_energy_meter)
 	var solo := mode==Bm.PLAY_SINGLE
 	_key(Rect2(18,211,154,55),_ko("로비로","Lobby"),close,WHITE,19,15)
-	_key(Rect2(182,211,154,55),_ko("싱글 시작","Start solo") if solo else _ko("4인 매칭 시작","Find match"),_launch,SUN,18,15)
+	resume_key = _key(Rect2(182,211,154,55),_ko("싱글 시작","Start solo") if solo else _ko("4인 매칭 시작","Find match"),_launch,SUN,18,15)
+	resume_key.button_down.connect(_finish_resume)
+	resume_key.draw.connect(_resume_face)
+
+func _finish_resume() -> void:
+	age = maxf(age,0.73)
+	art.queue_redraw()
+	_resume_face()
+
+func _resume_face() -> void:
+	if M.Motion._skip(): return
+	var rise := _pulse(age-0.225,0.365)
+	var settle := _pulse(age-0.545,0.175)
+	var zoom := Vector2(1+0.045*rise+0.012*settle,1+0.075*rise-0.045*settle)
+	var offset := Vector2(0,-5*rise+1.3*settle)
+	M.Motion.paint_button(resume_key,zoom,offset)
 
 func _launch() -> void:
 	if launched or phase!=RETURN or not visible: return

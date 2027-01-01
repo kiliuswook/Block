@@ -15,8 +15,8 @@ func _ready() -> void:
 				_seam(sz, n, lucky)
 		_tap(sz)
 	_skip()
-	print("gacha intro: %s" % ("PASS" if _fails == 0 else "%d FAIL" % _fails))
-	get_tree().quit(1 if _fails > 0 else 0)
+	print("gacha intro: %s" % ("ALL TESTS PASSED" if _fails == 0 else "%d FAIL" % _fails))
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), 1 if _fails > 0 else 0)
 
 
 func _ok(cond: bool, what: String) -> void:

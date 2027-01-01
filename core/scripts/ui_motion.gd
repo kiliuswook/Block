@@ -14,17 +14,13 @@ const DIM_IN := 0.14
 const POP_OUT := 0.12
 const POP_FROM := 0.90
 const POP_TO_OUT := 0.94
-const PRESS_DARK := 0.86  # 누르고 있는 동안 버튼 바탕 밝기 (self_modulate — 글자·아이콘 자식은 그대로)
-const PRESS_K := 0.95
-const PRESS_DOWN := 0.06
-const PRESS_UP := 0.16
 const LIST_STEP := 0.05  # 목록 줄이 차례로 들어오는 간격 (2026-12-25 UI/UX 2차, 3차에 0.04 → 0.05, ui_motion.md LIST_IN)
 const LIST_IN := 0.20
 const LIST_DELAY := 0.14  # 첫 줄은 팝업 카드가 다 떠오른 뒤(0.20 의 2/3) — 카드와 함께 떠서 차례가 안 보였다 (3차, r2 문제 37)
 const LIST_FROM := 0.90
 const LIST_MAX := 8  # 처음 8줄만 차례로 — 그 아래는 화면 밖이라 바로 보인다
 ## 켜면 연출 없이 바로 끝 상태. tests/ 씬 실행(DevRun)은 늘 켜진 셈이다 — 캡처 프레임이 연출 중간이 되지 않게.
-## | PRESS       | 0.06 s 눌림 · 0.16 s 돌아옴 | SINE · BACK | 버튼이 0.95 배로 눌렸다 튕겨 돌아온다 |
+## | PRESS       | 0.055 s 눌림 · 0.16 s 돌아옴 | CUBIC · QUAD · SINE | 버튼 면만 눌리고 반동 후 복원 |
 ## 연출 띠를 찍을 때만 `-- --motion` 을 붙인다.
 static var instant := false
 const DevRun := preload("res://platform/dev_run.gd")
@@ -171,15 +167,88 @@ static func _kill(root: CanvasItem) -> void:
 		root.remove_meta("ui_motion_tw")
 
 
-## 버튼 누름 몸짓: 누르면 PRESS_K 배로 눌리고 떼면 튕기며 돌아온다. 그림 버튼(위에 Control 을 얹은 것)도 함께 움직인다.
-## 배율을 따로 쓰는 버튼(scale ≠ 1)·`no_squish` meta 는 건드리지 않는다. 판정 칸은 그대로라 손가락이 빠져나가지 않는다.
-static func press_squish(b: Button) -> void:
-	if b.has_meta("press_squish") or b.has_meta("no_squish"):
-		return
-	b.set_meta("press_squish", true)
-	b.button_down.connect(func() -> void: _squish(b, true))
-	b.button_up.connect(func() -> void: _squish(b, false))
+# Button B: custom painters use press_depth. Native buttons use the same
+# curve on the rendered canvas item, leaving Control input geometry intact.
+static func paint_button(b: Control,zoom: Vector2,offset: Vector2) -> void:
+	var origin := b.size*(Vector2.ONE-zoom)*0.5+offset
+	var visual := Transform2D(0,zoom,0,origin)
+	RenderingServer.canvas_item_set_transform(b.get_canvas_item(),b.get_transform()*visual)
 
+static func _bind_default(b: Button) -> void:
+	if b.has_meta("no_squish"): return
+	b.set_meta("standard_face",true)
+	bind_press(b,b)
+	b.draw.connect(_draw_default.bind(b))
+
+static func _draw_default(b: Button) -> void:
+	# Control updates its transform before drawing. Apply the visual offset last.
+	var value := press_depth(b)
+	if value==0.0: return
+	var travel := minf(5.0,b.size.y*0.074)*value
+	paint_button(b,Vector2(1.0,1.0-travel/maxf(1.0,b.size.y)),Vector2(0,travel*0.5))
+
+static func bind_press(b: Button, painter: Control) -> void:
+	if b.has_meta("no_squish"): return
+	b.set_meta("no_squish",true)
+	b.button_down.connect(_press.bind(b,painter,true))
+	b.button_up.connect(_press.bind(b,painter,false))
+	b.mouse_exited.connect(_cancel_press.bind(b,painter))
+	b.visibility_changed.connect(_clear_hidden.bind(b,painter))
+
+static func _clear_hidden(b: Button, painter: Control) -> void:
+	if not b.is_visible_in_tree() and (b.has_meta("face_tween") or b.has_meta("face_down")):
+		_stop_press(b)
+		_set_depth(0.0,b,painter)
+
+static func _cancel_press(b: Button, painter: Control) -> void:
+	if b.has_meta("face_down"):
+		_press(b,painter,false,true)
+
+static func _stop_press(b: Button) -> void:
+	if b.has_meta("face_tween"):
+		var old: Tween = b.get_meta("face_tween")
+		old.kill()
+		b.remove_meta("face_tween")
+	b.remove_meta("face_down")
+
+static func _set_depth(value: float,b: Button,painter: Control) -> void:
+	b.set_meta("face_depth",value)
+	if b.has_meta("standard_face") and value==0.0:
+		paint_button(b,Vector2.ONE,Vector2.ZERO)
+	b.queue_redraw()
+	if painter!=b and is_instance_valid(painter):
+		painter.queue_redraw()
+
+static func press_depth(b: Button) -> float:
+	return 0.0 if b.disabled else float(b.get_meta("face_depth",0.0))
+
+static func _press(b: Button,painter: Control,down: bool,cancel := false) -> void:
+	if not down and not b.has_meta("face_down"):
+		return
+	_stop_press(b)
+	if down:
+		if b.has_meta("standard_face") and (b.size.x*b.size.y>300000 or b.scale!=Vector2.ONE):
+			_set_depth(0.0,b,painter)
+			return
+		b.set_meta("face_down",true)
+	if _skip() or not b.is_visible_in_tree() or b.disabled:
+		_set_depth(1.0 if down and not b.disabled and b.is_visible_in_tree() else 0.0,b,painter)
+		return
+	var tw := b.create_tween()
+	b.set_meta("face_tween",tw)
+	var paint := _set_depth.bind(b,painter)
+	var depth := press_depth(b)
+	if down:
+		tw.tween_method(paint,depth,1.0,0.055).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	elif cancel:
+		tw.tween_method(paint,depth,0.0,0.09).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	else:
+		# A very short tap can release before the first draw.
+		depth = maxf(depth,0.55)
+		paint.call(depth)
+		tw.tween_method(paint,depth,-0.25,0.093).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_method(paint,-0.25,0.0,0.067).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(b.remove_meta.bind("face_tween"))
 
 ## root 아래에 생기는 버튼마다 누름 몸짓을 붙인다 (로비·인게임 팝업 공용, root 가 나가면 저절로 끊는다).
 static func watch_presses(root: Node) -> void:
@@ -188,7 +257,7 @@ static func watch_presses(root: Node) -> void:
 		return
 	var cb := func(n: Node) -> void:
 		if n is Button and is_instance_valid(root) and root.is_ancestor_of(n):
-			press_squish(n as Button)
+			_bind_default(n as Button)
 	root.set_meta("press_watch", true)
 	tree.node_added.connect(cb)
 	root.tree_exiting.connect(func() -> void:
@@ -200,52 +269,4 @@ static func watch_presses(root: Node) -> void:
 		var n: Node = st.pop_back()
 		st.append_array(n.get_children())
 		if n is Button:
-			press_squish(n as Button)
-
-
-## 투명 판정 버튼 몫: 줄(부모)을 살짝 어둡게만 한다 — 줄 배율은 목록 배치가 쓰므로 건드리지 않는다.
-static func _squish_row(row: Control, down: bool) -> void:
-	if not row.has_meta("squish_row"):
-		row.set_meta("squish_row", row.self_modulate)
-	var base: Color = row.get_meta("squish_row")
-	var tw := row.create_tween()
-	tw.tween_property(row, "self_modulate", base * Color(PRESS_DARK, PRESS_DARK, PRESS_DARK) if down else base, PRESS_DOWN if down else PRESS_UP * 0.6)
-	if not down:
-		tw.tween_callback(func() -> void: row.remove_meta("squish_row"))
-
-
-static func _squish(b: Button, down: bool) -> void:
-	if not is_instance_valid(b) or not b.is_inside_tree() or _skip():
-		return
-	if down and b.scale != Vector2.ONE and not b.has_meta("squish_tw"):
-		return  # 배치 코드가 배율을 쓰는 버튼
-	if b.size.x * b.size.y > 300000.0:
-		return  # 딤·카드 전체를 덮는 투명 버튼
-	# flat 버튼도 눌린다(3차 — 업적 칸·장비 칸·프로필 칸처럼 제 그림을 그리는 작은 버튼). 그림 없는 투명 판정 칸이면
-	# 바로 위 줄(부모)을 대신 눌러 보인다 — 순위 줄의 hit 처럼
-	if b.flat and b.get_child_count() == 0 and b.draw.get_connections().is_empty():
-		var row := b.get_parent() as Control
-		if row != null and not (row is Container) and row.size.x * row.size.y < 300000.0:
-			_squish_row(row, down)
-		return
-	if b.has_meta("squish_tw"):
-		var old: Tween = b.get_meta("squish_tw")
-		if old != null and old.is_valid():
-			old.kill()
-	b.pivot_offset = b.size / 2.0
-	if down and not b.has_meta("squish_mod"):
-		b.set_meta("squish_mod", b.self_modulate)  # 다른 코드가 넣어 둔 색으로 돌아가게
-	var base_mod: Color = b.get_meta("squish_mod", Color.WHITE)
-	var tw := b.create_tween()
-	tw.set_parallel(true)
-	if down:  # 누르고 있는 동안: 0.95 배 + 살짝 어둡게 (2026-12-25 UI/UX 2차)
-		tw.tween_property(b, "scale", Vector2.ONE * PRESS_K, PRESS_DOWN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		tw.tween_property(b, "self_modulate", base_mod * Color(PRESS_DARK, PRESS_DARK, PRESS_DARK), PRESS_DOWN)
-	else:
-		tw.tween_property(b, "scale", Vector2.ONE, PRESS_UP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(b, "self_modulate", base_mod, PRESS_UP * 0.6)
-		tw.chain()
-		tw.tween_callback(func() -> void:
-			b.remove_meta("squish_tw")
-			b.remove_meta("squish_mod"))
-	b.set_meta("squish_tw", tw)
+			_bind_default(n as Button)

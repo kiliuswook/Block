@@ -50,7 +50,8 @@ var _shade: GradientTexture2D
 var _print_layer: CanvasLayer
 var _callback: Callable
 var base := Transform2D.IDENTITY
-## 시안 A 로고(logo_A)와 흐린 그림자 (sky_logo.gd).
+## 언어별 시안 A 로고와 흐린 그림자 (sky_logo.gd).
+var _logo_locale := ""
 var _logo: Texture2D
 var _logo_shadow: Texture2D
 var width := 400.0
@@ -502,7 +503,9 @@ func foreground() -> void:
 func logo(g: Node2D) -> void:
 	var y := -5*(smooth((t-2.94)/0.5)-smooth((t-3.44)/0.48))
 	g.draw_set_transform_matrix(base)
-	if _logo==null:
+	var locale := TranslationServer.get_locale()
+	if _logo == null or locale != _logo_locale:
+		_logo_locale = locale
 		_logo = LogoArt.texture()
 		_logo_shadow = LogoArt.shadow(_logo)
 	var at := Rect2(34,8+y,332,332)

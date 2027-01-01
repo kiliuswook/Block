@@ -19,7 +19,7 @@ func _ready() -> void:
 	_layouts()
 	await _physics_same()
 	print("ALL TESTS PASSED" if failures == 0 else "FAILED %d" % failures)
-	get_tree().quit(1 if failures else 0)
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), 1 if failures else 0)
 
 
 func _qa_rows() -> void:

@@ -55,6 +55,9 @@ func open(_title: Variant = false) -> void:
 	show()
 	move_to_front()
 	modulate.a = 1
+	if game.feedback != null:
+		modulate.a = 0
+		create_tween().set_trans(Tween.TRANS_SINE).tween_property(self,"modulate:a",1.,0.175)
 	_main()
 
 func _gui_input(_e: InputEvent) -> void:
@@ -80,6 +83,8 @@ func close() -> void:
 func _finish() -> void:
 	_end_volume()
 	hide()
+	if page == RESUMING and not game._gave_up and game._count <= 0 and game.feedback != null:
+		game.feedback.resume()
 	closed.emit()
 
 func _resume() -> void:
@@ -120,7 +125,7 @@ func _process(dt: float) -> void:
 		age += dt
 		if is_instance_valid(banner): banner.queue_redraw()
 
-func _main() -> void:
+func _main(_changed := -1) -> void:
 	_clear(MAIN)
 	panel.modulate.a = 1
 	_sheet(tr("SET_PAUSE_TITLE"),459)
@@ -184,7 +189,7 @@ func _ask_give_up() -> void:
 	_clear(ASK)
 	confirm_after = Time.get_ticks_msec()+350
 	age = 0
-	_sheet(tr("SET_GIVE_UP_ASK_TITLE"),348)
+	_sheet(tr("SET_GIVE_UP_ASK_TITLE"),348 if game.solo else 376)
 	banner = _plate(Rect2(18,65,318,125),_speech)
 	banner.clip_contents = true
 	var line := _ko("포기하면 이 판으로 돌아올 수 없어요.","You cannot rejoin this round.")
@@ -194,9 +199,12 @@ func _ask_give_up() -> void:
 		sub = _ko("도달한 층은 기록에 남아요.","Your floor will be recorded.") if game.board.best_height>0 else _ko("0층에서는 코인과 경험치가 없어요.","No coins or XP on floor 0.")
 	elif game.friend:
 		sub = _ko("친구전은 평점에 영향을 주지 않아요.","Friend matches do not change ratings.")
-	_plate(Rect2(18,199,318,55),func(c):
+	var solo: bool = game.solo
+	_plate(Rect2(18,199,318,55 if solo else 83),func(c):
 		_txt(c,line,0,14,318,17,INK,true)
-		_txt(c,sub,0,40,318,16,MUTED,true))
+		if not solo:
+			_txt(c,_ko("순위·층 보상과 카드를 받지 못해요.","No rank or floor rewards or cards."),0,41,318,17,DANGER,true)
+		_txt(c,sub,0,40 if solo else 68,318,16,MUTED,true))
 	_actions(true)
 
 func _speech(c: Control) -> void:

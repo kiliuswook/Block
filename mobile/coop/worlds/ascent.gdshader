@@ -9,6 +9,8 @@ uniform vec2 band;
 uniform float margin;
 uniform vec3 section; // segment, local height, length
 uniform float elapsed;
+uniform float drift;
+uniform bool polished;
 uniform vec3 offsets; // previous, current, next
 uniform float blend_rows;
 uniform vec4 fever_tint;
@@ -31,10 +33,11 @@ vec3 landscape(float segment,vec2 p,float edge,float kick){
  float signX=p.x<.5?1.:-1.;
  float x=p.x+signX*edge*(.23+.39*narrow)*(1.-smoothstep(0.,.42,edge));
  vec2 v=vec2(x,.5+(p.y-.5)*.735-ofs);
+ v.y+=drift*mix(1.,.18,smoothstep(.08,.40,edge));
  if(z>=6.&&z<=9.) v.x+=.010*sin(elapsed*.56+z)*sin(v.x*3.14159);
  float rim=(1.-smoothstep(.11,.30,edge))*smoothstep(0.,.05,edge);
  if(z==4.||z==5.)v.x+=.004*sin(elapsed*1.9+v.y*27.+p.x*9.)*rim;
- v.x+=signX*kick*.017;
+ v.x+=signX*kick*(polished && z==4.?.013:.017);
  vec3 c=sample_zone(z,clamp(v,vec2(.001),vec2(.999)));
  if(z==0.){
   float heat=smoothstep(.55,.85,c.r)*smoothstep(.28,.64,c.r-c.b);
@@ -75,13 +78,29 @@ void fragment(){
  float row=section.y+(.5-p.y)*18.+.7*sin(p.x*7.);
  float upper=step(section.z*.5,row);
  float n=section.x+upper;
- float t=smoothstep(-blend_rows*.5,blend_rows*.5,row-upper*section.z);
+ float distance_to_seam=row-upper*section.z;
+ float t=smoothstep(-blend_rows*.5,blend_rows*.5,distance_to_seam);
+ float mist=0.;
+ if(polished && n>0.){
+  float next_zone=mod(n,13.);
+  if(next_zone==6.){
+   // Let the two wall silhouettes overlap less than the distant sky.
+   float wall=1.-smoothstep(.08,.39,edge);
+   float wave=sin(p.x*10.+p.y*4.)+.4*sin(p.x*18.-p.y*5.);
+   float width=mix(4.9,2.55,wall);
+   t=smoothstep(-width,width,distance_to_seam+.74*wave*wall);
+   mist=.12*4.*t*(1.-t)*(1.-smoothstep(.10,.36,edge));
+  }else if(next_zone==0.){
+   t=smoothstep(-3.75,3.75,distance_to_seam);
+  }
+ }
  vec3 col=landscape(n<=0.||t>=1.?n:n-1.,p,edge,kick);
  if(n>0.&&t>0.&&t<1.) col=mix(col,landscape(n,p,edge,kick),t);
  if(n>0. && mod(n,13.)==0. && t>0. && t<1.){
   float rim=4.*t*(1.-t)*smoothstep(.29,.50,abs(p.x-.5));
   col+=mix(vec3(.13,.09,.27),vec3(.36,.09,.025),t)*rim;
  }
+ col=mix(col,vec3(.88,.94,1.),mist);
  col+=vec3(.18,.16,.12)*max(0.,kick);
  col*=1.-.18*smoothstep(.72,1.,p.y);
  col=mix(col,fever_tint.rgb,fever_tint.a);

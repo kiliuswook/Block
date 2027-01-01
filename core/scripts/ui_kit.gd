@@ -361,6 +361,9 @@ static func tex(name: String) -> Texture2D:
 	var t: Texture2D = null
 	if key != name and ResourceLoader.exists(skin_dir() + name):
 		t = load(skin_dir() + name)
+	elif name in ["sky_prize.png","shop_can_1.png","shop_gold_1.png","shop_gold_2.png"]:
+		# Resting artwork shared by the store, wallet, mail and collection views.
+		t = load(ASSET_DIR + "reward_parts/" + name)
 	elif ResourceLoader.exists(ASSET_DIR + name):
 		t = load(ASSET_DIR + name)
 	_tex_cache[key] = t

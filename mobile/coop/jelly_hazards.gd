@@ -45,7 +45,7 @@ func burst(ci: CanvasItem, center: Vector2, id: int, progress: float, width: flo
 	# IDs 0 and 1..4 are lethal, 5..8 are block-only. Duplicate shapes share sheets.
 	var sheet: Texture2D = BURST[1 if id == 2 else (0 if id == 3 else id)]
 	var size := Vector2.ONE * (sheet.get_width() / 4.0)
-	var src := _src(clampi(floori(progress * 8),0,7), size)
+	var src := _src(clampi(floori(progress * 16), 0, 15), size)
 	var box := Rect2(center-size*0.5,size)
 	var visible := box.intersection(Rect2(0,box.position.y,width,size.y))
 	if visible.has_area():
@@ -102,15 +102,18 @@ func plant_timer(ci: CanvasItem, at: Vector2, left: float, font: Font) -> void:
 	ci.draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
 
 
-func warning(ci: CanvasItem, center: Vector2, offsets: Array, width: float, blink: float) -> void:
+func warning(ci: CanvasItem, center: Vector2, offsets: Array, width: float, blink: float, rim_only := false, floor_y := INF) -> void:
 	for d: Vector2i in offsets:
 		var p := center + Vector2(d)*64.0
 		if p.x < 0 or p.x >= width:
 			continue
-		ci.draw_rect(Rect2(p-Vector2.ONE*32,Vector2.ONE*64),Color(1,.31,.22,.12+.18*blink))
+		if not rim_only:
+			ci.draw_rect(Rect2(p-Vector2.ONE*32,Vector2.ONE*64),Color(1,.31,.22,.12+.18*blink))
 		for axis: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var v := Vector2(axis)
 			var edge := p+v*32
+			if rim_only and edge.y >= floor_y:
+				continue
 			if offsets.has(d+axis) and edge.x > 0 and edge.x < width:
 				continue
 			var side := v.orthogonal()*32

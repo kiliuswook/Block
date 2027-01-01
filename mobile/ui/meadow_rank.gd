@@ -98,18 +98,16 @@ func close() -> void:
 		_board()
 		return
 	request += 1
-	hide()
+	dialog.dismiss(hide)
 	_clear()
 
-func _clear() -> void:
+func _clear(keep := []) -> void:
+	_clear_switch(keep)
 	sc = null
 	bar = null
 	hero = null
 	mine = null
 	meta = null
-	for child in panel.get_children():
-		child.hide()
-		child.queue_free()
 
 func _title() -> String:
 	return tr("BATTLE_RANK_TITLE" if multi else "SOLO_RANK_TITLE")
@@ -173,26 +171,19 @@ func _message(state: String) -> void:
 		_txt(c,line1,4,54,310,17,MUTED,true)
 		_txt(c,line2,4,79,310,17,MUTED,true))
 
-func _board() -> void:
-	_clear()
+func _board(direction := 0) -> void:
+	var old := [sc] if direction!=0 and is_instance_valid(sc) and not M.Motion._skip() else []
+	_clear(old)
 	_sheet(_title(),716)
 	_scene(false)
 	_plate(Rect2(141,76,185,112),_summary)
 	meta = _plate(Rect2(18,198,318,37),_rule)
 	_plate(Rect2(18,235,318,46),func(c): _box(c,Rect2(0,0,318,46),Color("d7edff"),19))
-	for i in 2:
-		var label := _ko("상위 10명","Top 10") if i==0 else _ko("내 주변","Around me")
-		var r := Rect2(21+157*i,238,155,40)
-		if nearby==(i==1):
-			_key(r,label,_select.bind(i),SUN,18,16)
-		else:
-			var off := i==1 and rank<=0
-			var btn := _hit(r,_select.bind(i))
-			btn.disabled = off
-			btn.accessibility_name = label
-			btn.draw.connect(func(): _txt(btn,label,3,19+2*M.press_depth(btn),149,18,MUTED if off else INK,true))
+	_joined_tabs([_ko("상위 10명","Top 10"),_ko("내 주변","Around me")],int(nearby),
+			Rect2(21,238,155,40),157,_select,1 if rank<=0 else -1)
 	_plate(Rect2(18,281,318,32),_columns)
 	_list()
+	_switch_content(old,[sc],157*direction,0.22)
 	if multi:
 		var reward_btn := _key(Rect2(18,636,155,55),"",_prizes,CYAN,19,16,func(b,y):
 			_picture(b,"gift.png",Rect2(31,y-11,22,22))
@@ -272,7 +263,7 @@ func _select(index: int) -> void:
 	nearby = index==1
 	if same:
 		offsets[index] = -1 if nearby else 0
-	_board()
+	_board(0 if same else (1 if nearby else -1))
 
 func _list() -> void:
 	sc = ScrollContainer.new()
@@ -333,8 +324,7 @@ func _row(c: Button,e: Dictionary,index: int) -> void:
 	if own:
 		bg = Color("fff2aa").lerp(SUN,0.45*sin(PI*pulse/1.1))
 		_box(c,Rect2(0,0,318,46),Color("e7a000"),13)
-	if c.button_pressed:
-		bg = bg.darkened(0.09)
+	bg = bg.darkened(0.09*M.press_depth(c))
 	_box(c,Rect2(2,2,314,42) if own else Rect2(0,0,318,46),bg,11 if own else 13)
 	if pos<=3:
 		_picture(c,"medal%d.png"%pos,Rect2(5,6,37,34))

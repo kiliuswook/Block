@@ -66,6 +66,7 @@ func _ready() -> void:
 			var mock: PlatformBase = load("res://mobile/mobile_platform.gd").new()
 			mock.set("mock", true)
 			Platform.impl = mock
+		await _decline_revive()
 		await _revive_once()
 		SoloRules.revives = 99  # 까닭마다 되살려 보는 시험 — 실제 판은 한 번
 		await _revive_run()
@@ -102,6 +103,9 @@ func _open(setup: Dictionary) -> Node:
 	var inst: Node = (load(SCENE) as PackedScene).instantiate()
 	add_child(inst)
 	await get_tree().process_frame
+	var board: Node = inst.get_node("Board")
+	board.me._rng.seed = int(setup.seed)
+	board._gap_rng.seed = int(setup.seed)
 	return inst
 
 
@@ -112,6 +116,7 @@ func _wait(sec: float) -> void:
 
 func _no_reward_run() -> void:
 	print("[solo] no reward")
+	seed(_seed0)
 	GameState.season.erase(SoloRecord.MODE)
 	GameState.play_counts = {}
 	var gold0: int = GameState.gold
@@ -149,7 +154,14 @@ func _no_reward_run() -> void:
 			await _wait(0.5)
 			await _shot("give_up")
 		inst._give_up()
-	await _wait(2.5)
+	# 자연 사망 시 광고가 가능하면 사용자가 결과 보기를 고르기 전에는 정산하지 않는다.
+	for frame in 300:
+		if inst.solo_down.visible and not Bm.busy:
+			_check(GameState.gold == gold0 and GameState.xp == xp0, "부활 선택 전 보상 미지급")
+			inst.solo_down.quit_btn.pressed.emit()
+		if inst.death_popup.visible and inst.death_popup.solo_view.is_visible_in_tree():
+			break
+		await get_tree().physics_frame
 	_check(not b.playing and inst.death_popup.visible and inst.death_popup.solo_view.is_visible_in_tree(), "판이 끝나면 싱글 결과창 (서바이벌과 같은 틀)")
 	var top: int = b.best_height
 	_check(top > 0 and SoloRecord.best() == top, "최고 층수가 남는다 (%d층)" % top)
@@ -157,7 +169,7 @@ func _no_reward_run() -> void:
 	if _shots:
 		await _shot("result")
 	var after := _state()
-	_check(GameState.gold - gold0 >= SoloReward.gold_for(top) and GameState.xp - xp0 == SoloReward.xp_for(top)
+	_check(GameState.gold - gold0 == SoloReward.gold_for(top) and GameState.xp - xp0 == SoloReward.xp_for(top)
 			and SoloReward.today_gold() == SoloReward.gold_for(top), "소량 보상: %d층 → 골드 %d · 경험치 %d" % [top, GameState.gold - gold0, GameState.xp - xp0])
 	_rewards()
 	_check(before == after, "캔·트로피·카드·다른 기록은 그대로 %s" % ["" if before == after else str([before, after])])
@@ -288,6 +300,31 @@ func _revive_run() -> void:
 	await _wait(0.1)
 
 
+## 7층 자연 사망 뒤 결과를 선택할 때까지 기다린 뒤 딱 한 번만 정산한다.
+func _decline_revive() -> void:
+	seed(17)
+	GameState.play_counts = {}
+	GameState.season.erase(SoloRecord.MODE)
+	var inst: Node = await _open(SoloRules.setup())
+	var b: Node = inst.get_node("Board")
+	await _wait(5.0)
+	b.best_height = 7
+	var gold := GameState.gold
+	var xp := GameState.xp
+	b.hazard_kill(b.me, "fire")
+	await _wait(2.5)
+	_check(inst.solo_down.visible and not inst.death_popup.visible and GameState.gold == gold
+			and GameState.xp == xp, "7층 사망 후 부활 선택 대기 중 미정산")
+	inst.solo_down.quit_btn.pressed.emit()
+	inst.solo_down.quit_btn.pressed.emit()
+	await _wait(1.0)
+	_check(inst.death_popup.solo_view.is_visible_in_tree() and SoloRecord.best() == 7
+			and GameState.gold == gold + SoloReward.gold_for(7) and GameState.xp == xp + SoloReward.xp_for(7),
+			"7층 결과 연속 터치 시 최고 기록과 골드·경험치 1회 반영")
+	inst.queue_free()
+	await _wait(0.1)
+
+
 ## 부활은 한 판에 한 번: 첫 쓰러짐 → 부활 창 → [부활하기](모의 광고) → 가장 높은 블록 위 → 두 번째 쓰러짐은 곧바로 결과창.
 ## VIP 면 광고 없이 같은 창의 버튼이 'VIP 부활하기'.
 func _revive_once() -> void:
@@ -311,8 +348,12 @@ func _revive_once() -> void:
 		await _until_playing(b)
 		var on_top := _on_top(b)
 		var up: bool = b.playing and b.me.alive and not inst.solo_down.visible
-		await _wait(3.0)
-		b.me.set("invuln", 0.0)
+		_check(absf(b.me.invuln - CoopRules.INVULN_TIME) <= 0.04, "부활 무적 시작값")
+		await _wait(CoopRules.INVULN_TIME - 0.1)
+		b.hazard_kill(b.me, "bolt")
+		_check(b.me.alive and b.playing and b.me.invuln > 0.0, "무적 종료 직전 피격 방어")
+		await _wait(3.0 - CoopRules.INVULN_TIME + 0.1)
+		_check(b.me.alive and b.playing and b.me.invuln <= 0.0, "3초 생존 및 무적 해제")
 		b.hazard_kill(b.me, "bolt")
 		await _wait(1.5)
 		var done: bool = not inst.solo_down.visible and inst.death_popup.solo_view.is_visible_in_tree()
@@ -344,7 +385,7 @@ func _on_top(b: Node) -> bool:
 	return top == 1 << 30 or (feet <= float(top) * b.CELL + 1.0 and feet >= float(top) * b.CELL - b.CELL * 2.0)
 
 
-## 서투른 AI 를 5분 동안 쓰러질 때마다 되살린다 — 되살아나자마자 또 쓰러지는 일(3초 안)이 없어야 하고, 방해 요소를 모두 만난다.
+## 서투른 AI 를 5분 동안 쓰러질 때마다 되살린다 — 되살아나자마자 또 쓰러지는 일(3초 안)을 기록하고 실제 무적 시간 안에는 사망이 없어야 하며, 방해 요소를 모두 만난다.
 func _revive_sim() -> void:
 	for r in 3:
 		seed(300 + r)
@@ -354,22 +395,30 @@ func _revive_sim() -> void:
 		var b: Node = inst.get_node("Board")
 		b.me.set("ai", true)
 		var ups := 0
-		var last := 0.0
+		var last := -1.0
 		var short := 0
+		var early := 0
 		var whys := {}
 		var guard := 0
 		while b.run_time < 300.0 and guard < 60 * 900:
 			guard += 1
 			await get_tree().physics_frame
 			if inst.solo_down.visible and not Bm.busy:
-				if ups > 0 and b.run_time - last < 3.0:
+				if last >= 0.0 and b.run_time - last < 3.0:
 					short += 1
+					print("revive interval seed=", st.seed, " dt=", b.run_time - last, " cause=", b.down_why)
+					if b.run_time - last < CoopRules.INVULN_TIME - 1.0 / 60.0:
+						early += 1
 				var why := str(b.down_why.get(0, ""))
 				whys[why] = int(whys.get(why, 0)) + 1
 				ups += 1
-				last = b.run_time
 				inst.solo_down.revive_btn.pressed.emit()
-		_check(b.run_time >= 300.0 and short == 0 and b.solo_n >= 5,
+				await _until_playing(b)
+				if not b.playing or not b.me.alive:
+					_check(false, "부활 실패 seed=%s" % st.seed)
+					break
+				last = b.run_time
+		_check(b.run_time >= 300.0 and ups > 0 and early == 0 and b.solo_n >= 5,
 				"5분 %d: 되살아난 수 %d %s · 방해 요소 %d번 · 3초 안에 또 쓰러짐 %d · %d층"
 				% [r, ups, whys, b.solo_n, short, b.best_height])
 		b.playing = false

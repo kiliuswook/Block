@@ -1,5 +1,7 @@
 extends "res://mobile/coop/solo_card.gd"
 ## 정산은 DeathPopup에서 진행하고, 지급된 값과 연출 중인 경험치만 읽는다.
+const ResultFx := preload("res://core/scripts/result_fx.gd")
+var show_record_fx := false
 var popup: Control
 var floors: int
 var best: int
@@ -24,6 +26,7 @@ func show_stats(height: int, highest: int, sec: int, fresh: bool, pay: Dictionar
 	best = highest
 	seconds = sec
 	record = fresh
+	show_record_fx = fresh and not F.M.Motion._skip()
 	coins = pay.gold
 	xp = pay.xp
 	vip = Bm.vip_on() and (coins>0 or xp>0)
@@ -67,14 +70,28 @@ func _draw() -> void:
 	p.text("이번 기록" if ko else tr("SOLO_STAT_FLOOR"),156,48,150,20,Color.WHITE)
 	var floor_s := tr("HUD_FLOOR").format({"n":floors})
 	p.text(floor_s,158,95 if record else 110,146,55+roundi(5*hop),F.Sun,0,4)
+	var t := elapsed-0.245 if show_record_fx else -1.0
 	if record:
+		var base := p.xf
+		var center := Vector2(232.5,154)
+		var zoom := 1.0+0.10*ResultFx.pulse(t/0.31)
+		p.xf = base.translated_local(center*(1.0-zoom)).scaled_local(Vector2.ONE*zoom)
+		p.reset()
 		p.box(189,139,87,30,11,F.Sun,2)
 		p.icon("art_crown.png",206,154,20)
 		p.text("신기록" if ko else "Best!",220,154,48,17)
+		ResultFx.glint(self,Rect2(191,141,83,26),t/0.32)
+		p.xf = base
+		p.reset()
 	p.box(18,196,318,48,14,F.Ice)
 	p.box(176,208,1,24,0,Color("bfd8f6"))
 	p.text(tr("SOLO_STAT_BEST"),26,220,73,16,F.Muted)
-	p.text(tr("HUD_FLOOR").format({"n":best}),102,220,65,21)
+	p.text(tr("HUD_FLOOR").format({"n":best}),102,220,65,21+roundi(2*ResultFx.pulse((t-0.185)/0.495)))
+	if t>0 and t<0.68:
+		var u := (t-0.185)/0.495
+		ResultFx.trail(self,Vector2(192,166),Vector2(136,202),7,(t-0.08)/0.255)
+		p.box(20,198,152,45,13,Color.TRANSPARENT,3,Color("00c2d4",ResultFx.pulse(u)))
+		ResultFx.burst(self,Vector2(134,220),Vector2(34,24),u)
 	p.text("생존 시간" if ko else tr("SOLO_STAT_TIME"),186,220,72,16,F.Muted)
 	p.text("%d:%02d"%[seconds/60,seconds%60],261,220,68,21)
 	if floors<=0:
@@ -96,7 +113,7 @@ func _draw() -> void:
 		if fill>0: p.box(75,363,maxf(3,fill),9,4,Color("21be75"))
 		p.text(line,236,367,100,16,F.Ink,1)
 	p.finish()
-	if elapsed>0.55 and popup._phase=="done": set_process(false)
+	if elapsed>(0.925 if show_record_fx else 0.55) and popup._phase=="done": set_process(false)
 
 func _reward(p: F,x: float,value: int,gold: bool) -> void:
 	p.box(x,285,156,60,14,Color("dceaff"))

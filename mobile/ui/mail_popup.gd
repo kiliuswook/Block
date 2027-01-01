@@ -9,6 +9,8 @@ var page := LIST
 var tab := 0
 var seen := -1
 var busy := false
+var _wait_age := 0.0
+var _shield: Control
 var _scroll: ScrollContainer
 var offset_y := 0
 var wallet: Control
@@ -16,6 +18,11 @@ var elapsed := 0.0
 var amounts := {}
 var origins := {}
 var missing := 0
+const SETTLE_TIME := 0.26
+var _row_indices := {}
+var _completed := {}
+var _settling := {}
+var _settle_age := 0.0
 
 func open_with(list: Array) -> void:
 	MailBox.set_local(list)
@@ -26,6 +33,7 @@ func open() -> void:
 		return
 	tab = 0
 	offset_y = 0
+	_completed.clear()
 	show()
 	_reload()
 
@@ -37,25 +45,34 @@ func close() -> void:
 	if busy:
 		return
 	if page == LIST:
-		hide()
+		dialog.dismiss(hide)
 	else:
 		_list()
 
 func _process(dt: float) -> void:
-	if not visible or busy:
+	if not visible: return
+	if busy:
+		_wait_age += dt
+		if _wait_age>=0.18 and is_instance_valid(_shield):
+			_shield.queue_redraw()
 		return
 	if page == LIST and seen != MailBox.stamp:
 		_list()
+	if not _settling.is_empty():
+		_settle(_settle_age + dt)
 	if page == RESULT and elapsed < 2:
 		elapsed += dt
 		wallet.queue_redraw()
 
-func _reset(next: int) -> void:
+func _reset(next: int,fade := false) -> void:
+	if not _settling.is_empty():
+		_settle(SETTLE_TIME)
 	page = next
 	seen = MailBox.stamp
-	for c in panel.get_children():
-		c.queue_free()
+	_clear_list_panel(_scroll if fade else null)
+	_scroll = null
 	if is_instance_valid(wallet):
+		wallet.hide()
 		wallet.queue_free()
 	wallet = null
 
@@ -80,13 +97,20 @@ func _urgent(m: Dictionary) -> bool:
 	return not MailBox.is_claimed(m) and int(m.get("left",999999)) <= 86400
 
 func _change(i: int) -> void:
+	var changed := tab != i
 	tab = i
 	offset_y = 0
-	_list()
+	_list(changed)
 
-func _list() -> void:
-	_reset(LIST)
-	if MailBox.state != "ok" or MailBox.mails.is_empty():
+func _list(fade := false) -> void:
+	# Consume only confirmed IDs once, on return from the notice or reward.
+	var completed := _completed
+	_completed = {}
+	var previous := _row_indices
+	_row_indices = {}
+	var has_mail := MailBox.state == "ok" and not MailBox.mails.is_empty()
+	_reset(LIST,fade and has_mail)
+	if not has_mail:
 		_status()
 		return
 	_sheet(tr("MAIL_TITLE"),713)
@@ -123,22 +147,48 @@ func _list() -> void:
 			_box(chip,Rect2(2,7+dy,66,28),SUN if tab==i else ICE,14)
 			_txt(chip,"%s %d"%[labels[i],counts[i]],5,22+dy,60,15,INK if tab==i else MUTED,true))
 	var list := _area(202,394,maxi(0,rows.size()*80-6))
-	_scroll.get_v_scroll_bar().value_changed.connect(func(v): offset_y = int(v))
+	var active := _scroll
+	active.get_v_scroll_bar().value_changed.connect(func(v):
+		if active == _scroll:
+			offset_y = int(v))
 	_scroll.set_deferred("scroll_vertical",offset_y)
 	if rows.is_empty():
-		_plate(Rect2(18,350,318,40),func(c): _txt(c,tr("MAIL_EMPTY"),0,20,318,17,MUTED,true))
+		var empty := _plate(Rect2(0,148,318,40),func(c): _txt(c,tr("MAIL_EMPTY"),0,20,318,17,MUTED,true))
+		empty.reparent(list,false)
+	_fade_list(_scroll)
+	var animate := not completed.is_empty() and not M.Motion._skip()
 	for i in rows.size():
 		var m: Dictionary = rows[i]
-		var cell := _plate(Rect2(0,i*80,318,74),_row.bind(m))
-		cell.reparent(list,false)
+		var id := str(m.id)
+		_row_indices[id] = i
+		var cell := Control.new()
+		cell.position = Vector2(0,i*80)
+		cell.size = Vector2(318,74)
+		cell.mouse_filter = MOUSE_FILTER_IGNORE
+		list.add_child(cell)
+		var paint := cell
+		if animate and i < 5:
+			if completed.has(id) and MailBox.is_claimed(m):
+				_settling[cell] = true
+			elif previous.get(id,i) != i:
+				# Move the artwork only. Row and claim hit targets stay fixed.
+				paint = Control.new()
+				paint.size = cell.size
+				paint.mouse_filter = MOUSE_FILTER_IGNORE
+				cell.add_child(paint)
+				_settling[paint] = false
 		var quick := _gift(m) and not MailBox.is_claimed(m)
-		var read := _hit(Rect2(0,0,232 if quick else 318,74),_detail.bind(m))
+		var read := _hit(Rect2(0,0,232 if quick else 318,74),_detail.bind(m),paint)
 		read.reparent(cell,false)
 		read.mouse_filter = MOUSE_FILTER_PASS
+		var take: Button
 		if quick:
-			var take := _hit(Rect2(232,23,86,51),_claim.bind([str(m.id)]))
+			take = _hit(Rect2(232,23,86,51),_claim.bind([id]),paint)
 			take.reparent(cell,false)
 			take.mouse_filter = MOUSE_FILTER_PASS
+		paint.draw.connect(_row.bind(paint,m,read,take))
+	if not _settling.is_empty():
+		_settle(0.0)
 	_plate(Rect2(18,599,318,32),func(c):
 		_txt(c,_ko("받은 우편도 보관 기간이 지나면 사라져요.",tr("MAIL_EXPIRE_NOTE")),0,15,318,14,MUTED,true))
 	var r := Rect2(18,633,318,55)
@@ -147,8 +197,21 @@ func _list() -> void:
 	else:
 		var btn := _action_key(r,"",_claim.bind(ids))
 		btn.draw.connect(func():
-			_picture(btn,"gift.png",Rect2(59,11,28,28))
-			_txt(btn,_ko("보상 모두 받기 · %d통","Claim rewards · %d")%ids.size(),91,25,171,21,INK,true))
+			var dy := 5*M.press_depth(btn)
+			_picture(btn,"gift.png",Rect2(59,11+dy,28,28))
+			_txt(btn,_ko("보상 모두 받기 · %d통","Claim rewards · %d")%ids.size(),91,25+dy,171,21,INK,true))
+
+func _settle(age: float) -> void:
+	_settle_age = minf(age,SETTLE_TIME)
+	for art: Control in _settling:
+		if _settling[art]:
+			art.modulate.a = 1.0-0.4*pow(1.0-minf(age/0.10,1.0),3)
+			art.queue_redraw()
+		else:
+			art.position.y = 8.0*pow(1.0-minf(age/0.18,1.0),3)
+			art.modulate.a = 0.55+0.45*smoothstep(0.0,0.135,age)
+	if age >= SETTLE_TIME:
+		_settling.clear()
 
 func _clouds(c: Control) -> void:
 	for side in 2:
@@ -193,11 +256,12 @@ func _short(s: String,w: float,px: int) -> String:
 		t = t.left(-1)
 	return t+("…" if t.length()<s.length() else "")
 
-func _row(c: Control,m: Dictionary) -> void:
+func _row(c: Control,m: Dictionary,read: Button,take: Button) -> void:
 	var done := MailBox.is_claimed(m)
 	var urgent := _urgent(m)
 	var items := MailBox.preview(m.get("attach",{}))
-	_box(c,Rect2(0,0,318,74),GOLD if urgent else (Color("f2f5fa") if done else ICE),16,2 if urgent else 0)
+	var bg := GOLD if urgent else (Color("f2f5fa") if done else ICE)
+	_box(c,Rect2(0,0,318,74),bg.darkened(0.09*M.press_depth(read)),16,2 if urgent else 0)
 	_art(c,m,Rect2(11,17,40,40))
 	var ink := MUTED if done else INK
 	_txt(c,_short(MailBox.title_of(m),167,17),61,23,167,17,ink)
@@ -215,12 +279,22 @@ func _row(c: Control,m: Dictionary) -> void:
 		if items.size()>2:
 			_txt(c,"+%d"%(items.size()-2),x,50,234-x,14)
 	if done:
-		_txt(c,"✓ "+(tr("MAIL_CLAIMED") if not items.is_empty() else _ko("읽음","Read")),232,48,79,15,MUTED,true)
+		var pulse := 0.0
+		if _settling.get(c,false):
+			pulse = sin(PI*_settle_age/SETTLE_TIME)
+			var rim := StyleBoxFlat.new()
+			rim.draw_center = false
+			rim.set_corner_radius_all(15)
+			rim.set_border_width_all(2)
+			rim.border_color = Color("00b8c9",pulse)
+			c.draw_style_box(rim,Rect2(1,1,316,72))
+		_txt(c,"✓ "+(tr("MAIL_CLAIMED") if not items.is_empty() else _ko("읽음","Read")),232,48,79,15,MUTED,true,1.0+0.15*pulse)
 	else:
 		var gift := not items.is_empty()
-		_box(c,Rect2(235,27,74,40),Color("ffa400" if gift else "00accd"),12,2)
-		_box(c,Rect2(237,29,70,31),SUN if gift else CYAN,10)
-		_txt(c,tr("MAIL_CLAIM") if gift else _ko("읽기","Read"),242,45,60,16,INK,true)
+		var dy := 2.7*M.press_depth(take if take!=null else read)
+		_box(c,Rect2(235,27+dy,74,40-dy),Color("ffa400" if gift else "00accd"),12,2)
+		_box(c,Rect2(237,29+dy,70,31),SUN if gift else CYAN,10)
+		_txt(c,tr("MAIL_CLAIM") if gift else _ko("읽기","Read"),242,45+dy,60,16,INK,true)
 
 func _status() -> void:
 	_sheet(tr("MAIL_TITLE"),442)
@@ -376,16 +450,37 @@ func _detail(m: Dictionary) -> void:
 	else:
 		_action_key(r,_ko("보상 받기","Claim reward") if gift else tr("MAIL_OK"),_claim.bind([str(m.id)]))
 
-func _claim(ids: Array) -> void:
-	if busy or ids.is_empty() or page not in [LIST,DETAIL]:
-		return
+func _begin_wait() -> void:
+	# Block repeated claims immediately, even during the visual grace period.
 	busy = true
+	_wait_age = 0.0
+	_shield = _plate(Rect2(Vector2.ZERO,panel.size),_paint_wait)
+	_shield.mouse_filter = MOUSE_FILTER_STOP
+
+func _paint_wait(c: Control) -> void:
+	if _wait_age<0.18: return
+	var still := M.Motion._skip()
+	c.modulate.a = 1.0 if still else smoothstep(0.18,0.285,_wait_age)
+	var y := c.size.y/2
+	_box(c,Rect2(0,0,354,c.size.y),Color("09144555"),28)
+	_box(c,Rect2(65,y-25,224,50),Color.WHITE,16)
+	_txt(c,_ko("처리 중","Please wait"),87,y,130,18,INK,true)
+	var start := 198 if TranslationServer.get_locale().begins_with("ko") else 212
+	for i in 3:
+		var lift := 0.0 if still else maxf(0,sin(_wait_age*10-i*0.95))*6
+		c.draw_circle(Vector2(start+12*i,y+2-lift),3.5,Color("ffa600") if i==1 else Color("00bad7"),true,-1,true)
+
+func _claim(ids: Array) -> void:
+	if not visible or dialog.closing or busy or ids.is_empty() or page not in [LIST,DETAIL]:
+		return
+	# A read-only notice returns to LIST synchronously. Ignore a second queued
+	# press for that same mail without swallowing unknown IDs or partial claims.
+	if ids.size()==1:
+		for mail: Dictionary in MailBox.mails:
+			if str(mail.id)==str(ids[0]) and MailBox.is_claimed(mail):
+				return
+	_begin_wait()
 	Sfx.play("click")
-	var shield := _plate(Rect2(Vector2.ZERO,panel.size),func(c):
-		_box(c,Rect2(0,0,354,c.size.y),Color("09144555"),28)
-		_box(c,Rect2(65,c.size.y/2-25,224,50),Color.WHITE,16)
-		_txt(c,_ko("처리 중…","Please wait…"),65,c.size.y/2,224,18,INK,true))
-	shield.mouse_filter = MOUSE_FILTER_STOP
 	var res: Variant = await MailBox.claim(ids)
 	busy = false
 	if not is_inside_tree():
@@ -401,6 +496,8 @@ func _claim(ids: Array) -> void:
 		return
 	missing = ids.size()-res.size()
 	offset_y = 0
+	for row: Dictionary in res:
+		_completed[str(row.id)] = true
 	show_got(res)
 	claimed.emit(res)
 
@@ -423,6 +520,7 @@ func show_got(results: Array) -> void:
 	var h := 306+mini(total,400)
 	_sheet(_ko("보상 획득","Rewards"),h)
 	_hero({})
+	if missing==0: _flash_check(Vector2(246,34),0.35)
 	origins.clear()
 	amounts = {"gold":GameState.gold,"cans":GameState.cans,"energy":Bm.energy()}
 	_grid(_area(175,h-306,total),items,0,128,false)

@@ -25,6 +25,8 @@ class PetMotion extends "res://core/scripts/cat_squeeze.gd":
 	var happy := false
 	var special := {}
 	var props := {}
+	const EYE_CENTER := Vector2(87,141)
+	const GLASS_CENTER := Vector2(103,215)
 	var lens := 0.0
 	var bell := 0.0
 	func prop(key: String,pivot: Vector2,angle: float,offset := Vector2.ZERO) -> void:
@@ -32,6 +34,8 @@ class PetMotion extends "res://core/scripts/cat_squeeze.gd":
 		var tf := Transform2D(angle,Vector2.ZERO)
 		tf.origin = pivot-tf.basis_xform(pivot)+offset
 		props[key] = tf
+	func _head_pose() -> Transform2D:
+		return props.get("Prop_Head",Transform2D.IDENTITY)
 	func _select_parts(id: String, tier: int) -> void:
 		if id == _actor and tier == _tier:
 			return
@@ -87,13 +91,24 @@ class PetMotion extends "res://core/scripts/cat_squeeze.gd":
 				uv.append((Vector2(tile.u,tile.v)+offset)/_atlas.get_size())
 			ci.draw_colored_polygon(pts,Color.WHITE,uv,_atlas)
 			if lens>0 and key=="Cat_Prop_Belly":
-				var center: Vector2 = xf*Vector2(106,218)
+				# The glass reveals the unmoving eye. Only its magnification changes.
+				var glass := xf*GLASS_CENTER
+				var aperture := PackedVector2Array()
+				for j in 40:
+					aperture.append(glass+Vector2.from_angle(TAU*j/40.0)*23.4)
+				var mag := 1.0+0.38*smoothstep(0.74,1.0,lens)
 				for eye: Dictionary in _parts:
 					if not str(eye.key).begins_with("Cat_Eyes"): continue
 					var part: Dictionary = eye.tiles[0]
-					var size := Vector2(25 if eye.key=="Cat_Eyes_Color" else 8,part.h)
-					var pos := Vector2(part.x,part.y)-Vector2(86,151)
-					ci.draw_texture_rect_region(_atlas,Rect2(center+pos*1.5,size*1.5),Rect2(Vector2(part.u,part.v),size),Color(1,1,1,lens))
+					var size := Vector2(23 if eye.key=="Cat_Eyes_Color" else 17,part.h)*mag
+					var at := EYE_CENTER+(Vector2(part.x,part.y)-EYE_CENTER)*mag
+					var box := PackedVector2Array([at,at+Vector2(size.x,0),at+size,at+Vector2(0,size.y)])
+					for clipped in Geometry2D.intersect_polygons(box,aperture):
+						if clipped.size()<3: continue
+						var coords := PackedVector2Array()
+						for point:Vector2 in clipped:
+							coords.append(((point-at)/mag+Vector2(part.u,part.v))/_atlas.get_size())
+						ci.draw_colored_polygon(clipped,Color.WHITE,coords,_atlas)
 			return
 		if (key=="Prop_Head" and wing!=0) or (key.begins_with("Cat_Tail") and tail_wing!=0):
 			flap(ci,tile,key=="Prop_Head")
@@ -262,8 +277,8 @@ func paint(c: Control,id: String,skin: Dictionary,dt: float,width: float,foot: V
 			m.tail_lag -= 0.23*guard
 		"painter":
 			var stroke := wave((dt-0.04)/0.86)
-			m.prop("Cat_Prop_Belly",Vector2(120,247),-0.19*stroke+0.08*finish)
-			b = Vector3(-19,-43,-0.42)*stroke+Vector3(9,-15,0.12)*finish
+			m.prop("Cat_Prop_Belly",Vector2(120,247),-0.123*stroke+0.08*finish,Vector2(0,3*stroke))
+			b = (Vector3(-19,-25,-0.36) if int(skin.tier)>=2 else Vector3(-19,-43,-0.42))*stroke+Vector3(9,-15,0.12)*finish
 			m.gaze = Vector2(5,3)*stroke
 			m.prop("Prop_Head",Vector2(79,91),-0.09*reply)
 			m.ear_flick.y = 0.21*finish
@@ -286,10 +301,13 @@ func paint(c: Control,id: String,skin: Dictionary,dt: float,width: float,foot: V
 			m.tail_lag -= 0.27*reply
 		"detective":
 			var inspect := smoothstep(0,0.35,dt)*(1.0-smoothstep(0.72,1.1,dt))
-			m.prop("Cat_Prop_Belly",Vector2(167,259),-0.07*inspect,Vector2(-17,-70)*inspect)
-			m.lens = smoothstep(0.70,0.98,inspect)
-			b = Vector3(-34,-48,-0.35)*inspect
-			m.gaze = Vector2(-4,2)*inspect
+			var travel := (PetMotion.EYE_CENTER-PetMotion.GLASS_CENTER)*inspect
+			m.prop("Cat_Prop_Belly",PetMotion.GLASS_CENTER,0.14*inspect,travel)
+			m.lens = inspect if inspect>0.48 else 0.0
+			b = Vector3(-39,-49,-0.35)*inspect
+			if int(skin.tier)<2:
+				b = Vector3(-34,-48,-0.35)*inspect
+				m.gaze = Vector2(-4,2)*inspect
 			m.ear_flick.y = 0.23*reply
 			m.hat_turn = -0.039*inspect
 			m.tail_lag += 0.14*finish
@@ -352,7 +370,7 @@ func paint(c: Control,id: String,skin: Dictionary,dt: float,width: float,foot: V
 			var hug := wave((dt-0.06)/1.06)
 			a = Vector3(29,-24,0.31)*hug
 			b = Vector3(-30,-26,-0.29)*hug
-			m.prop("Cat_Prop_Belly",Vector2(124,263),-0.08*hug,Vector2(0,-9*hug))
+			m.prop("Cat_Prop_Belly",Vector2(124,263),-0.08*hug,Vector2(0,-1.5*hug))
 			m.hat_turn = 0.09*(early-reply)
 			m.ear_flick = Vector2(early,finish)*0.20
 			m.tail_lag -= 0.24*hug

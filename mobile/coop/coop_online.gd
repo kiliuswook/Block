@@ -665,6 +665,10 @@ func _host_weapon(seat: int, c: Player, e: Dictionary) -> void:
 	var side := int(e.get("d", 0))
 	var ok: bool = c.alive and bool(b.as_cat(c, func() -> Variant: return b.weapon_fire(side)))
 	var reply := {"k": "wr", "s": seat, "ok": ok, "cd": b.weapon_cd, "ch": b.weapon_chain, "ct": b.weapon_chain_t}
+	if ok:
+		# The host already resolved the hook ray and directional tools.
+		# Append cosmetic data to the existing success reply for followers.
+		reply["pose"] = [c.gear_pose.shot_face, c.gear_pose.extra_angle]
 	if bool(c.get("hook_on")):
 		var tg: Vector2 = c.get("hook_target")
 		reply["hk"] = [tg.x, tg.y, float(c.get("hook_wait")), int(c.get("hook_wall"))]
@@ -689,6 +693,14 @@ func _on_net_request(e: Dictionary) -> void:
 
 func _apply_st(e: Dictionary) -> void:
 	var b := board
+	# 같은 생성 위치의 블록은 수신 때마다 진입을 다시 시작하지 않는다.
+	var animate_entry: bool = b.cats.size() == 4 and not bool(e.get("full", false))
+	var prior := {}
+	if animate_entry:
+		if b.piece_type != "":
+			prior[[b.piece_type, b.piece_rot, b.piece_pos]] = b.entry_age
+		for prev: Dictionary in b.loose:
+			prior[[prev.t, prev.r, prev.p]] = prev.get("entry_age", EscapeBoard.ENTRY_TIME)
 	var grid_moved := false
 	if bool(e.get("full", false)):
 		b.grid.clear()
@@ -738,6 +750,8 @@ func _apply_st(e: Dictionary) -> void:
 		_lava_to = float(f[RC.LAVA])
 		if bool(e.get("full", false)):
 			b.lava_y = _lava_to
+	if b.cats.size() == 4:
+		b.entry_age = prior.get([b.piece_type, b.piece_rot, b.piece_pos], 0.0) if animate_entry and b.piece_type != "" else EscapeBoard.ENTRY_TIME
 	b.loose.clear()
 	for l: Array in e.get("lo", []):
 		b.loose.append({"t": str(l[0]), "r": int(l[1]), "p": Vector2i(int(l[2]), int(l[3])),
@@ -746,6 +760,13 @@ func _apply_st(e: Dictionary) -> void:
 				"x": int(l[8]) if l.size() > 8 else 0})
 		if l.size() > 9 and int(l[9]) >= 0:
 			b.loose.back()["trail_age"] = float(l[9])/1000.0
+		elif animate_entry and l.size() > 9:
+			var item: Dictionary = b.loose.back()
+			if item.s == EscapeBoard.PieceState.FALLING and not item.k:
+				var age := float(prior.get([item.t, item.r, item.p], 0.0))
+				# Keep the visual clock through the variable-length top entry.
+				if age < EscapeBoard.ENTRY_TIME:
+					item.entry_age = age
 	for fx: Array in e.get("fx", []):
 		_fire(fx)
 	var rv: Array = e.get("rv", [])
@@ -812,7 +833,8 @@ func _fire(e: Array) -> void:
 		"du":
 			b._spawn_dust(e[1], int(e[2]), float(e[3]), e[4])
 		"sd":
-			b._spawn_shards(e[1], e[2], int(e[3]), float(e[4]))
+			var art := int(e[5]) if e.size() > 5 and e[5] is int else EscapeBoard.HitArt.DEFAULT
+			b._spawn_shards(e[1], e[2], int(e[3]), float(e[4]), clampi(art, 0, EscapeBoard.HitArt.WEAPON))
 		"sf":
 			Sfx.play(str(e[1]), float(e[2]), float(e[3]))
 		"bus":
@@ -822,9 +844,14 @@ func _fire(e: Array) -> void:
 		"ar":
 			var arr: Array = b.get(str(e[1]))
 			var item: Array = (e[2] as Array).duplicate(true)
-			item.resize(int(EscapeBoard.REC_FX_ARRAYS.get(str(e[1]), item.size())))
+			var fields := int(EscapeBoard.REC_FX_ARRAYS.get(str(e[1]), item.size()))
+			if e[1] in ["break_fx", "row_flash"] and item.size() >= 3 and item[2] is int:
+				fields = 3
+			item.resize(fields)
 			item.append(true)  # 받아 그린 것 — 여기서 다시 기록하지 않는다
 			arr.append(item)
+			if e[1] == "wfx" and e.size() > 3 and e[3] is int:
+				b.bind_remote_shot(item, e[3])
 		"bn":
 			b.banner_key = str(e[1])
 			b.banner_y = float(e[2])
@@ -844,6 +871,8 @@ func _follow_flow(dt: float) -> void:
 		return
 	b._age_fx(dt)
 	for piece: Dictionary in b.loose:
+		if piece.has("entry_age"):
+			piece.entry_age += dt
 		if piece.has("trail_age"):
 			piece.trail_age += dt
 	b._update_shake(dt)
@@ -886,6 +915,16 @@ func _follow_weapon(dt: float) -> void:
 	_wf_wait = WF_WAIT
 	_send({"k": "wf", "d": int(signf(me._axis())), "w": b.weapon_id, "l": maxi(b.weapon_lv, 1),
 			"ch": b.weapon_chain})
+
+
+func _show_weapon_pose(seat: int, pose: Variant) -> void:
+	if not pose is Array or pose.size() != 2 or board == null or seat < 0 or seat >= board.cats.size():
+		return
+	var cat: Player = board.cats[seat]
+	if cat == null or not cat.alive or cat._held_id() == "":
+		return
+	cat.gear_pose.start(cat._held_id(), cat._held_lv(), 0, float(pose[0]), [])
+	cat.gear_pose.extra_angle = float(pose[1])
 
 
 func _on_weapon_reply(e: Dictionary) -> void:
@@ -995,7 +1034,10 @@ func _on_received(from_seat: int, e: Dictionary) -> void:
 		"quit":
 			_drop_seat(from_seat)
 		"wr":
-			if int(e.get("s", -1)) == my_seat:
+			var seat := int(e.get("s", -1))
+			if from_seat == host_seat and not is_host() and bool(e.get("ok", false)):
+				_show_weapon_pose(seat, e.get("pose"))
+			if seat == my_seat:
 				_on_weapon_reply(e)
 		"brk", "shv", "wf", "ht":
 			if is_host():

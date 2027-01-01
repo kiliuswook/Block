@@ -7,6 +7,7 @@ const Ink := Color("102545")
 
 # Offline web comparison. The controls and their touch regions never move.
 const DEFAULT_BUTTON := 2
+const MIN_PRESS_TIME := 0.075
 static var button_mode := DEFAULT_BUTTON
 const DEFAULT_LANDING := 2
 static var landing_mode := DEFAULT_LANDING
@@ -28,6 +29,16 @@ static var height_replay := 0
 static func _pulse(t: float, duration: float) -> float:
 	return sin(PI * clampf(t / duration, 0.0, 1.0))
 
+# Visual hold only. Never extend the action or light the previous direction on reversal.
+static func _show_press(node: Control, dir: int, down: bool) -> bool:
+	if down or button_mode != DEFAULT_BUTTON:
+		return down
+	if dir != 0 and node.call("_lit", -dir):
+		return false
+	var age := float(node.get("_t_kick")[dir]) if dir else float(node.get("_t_press"))
+	return age + 0.000001 < MIN_PRESS_TIME
+
+
 static func _animate(node: Control, c: Vector2, dir: int, down: bool) -> float:
 	if button_mode == 0:
 		return 0.0
@@ -43,9 +54,13 @@ static func _animate(node: Control, c: Vector2, dir: int, down: bool) -> float:
 			sx -= k
 			sy -= k
 		2:
-			var k := 0.05 * hold + 0.12 * _pulse(p, 0.14) - 0.11 * _pulse(r - 0.065, 0.14) + 0.04 * _pulse(r - 0.205, 0.12)
-			sx += k * 0.34
-			sy -= k
+			var release_age := minf(r, p - MIN_PRESS_TIME)
+			var push := 0.099 * (0.55 * hold + _pulse(p, 0.129)) - 0.066 * _pulse(release_age, 0.15)
+			if dir != 0 and node.call("_lit", -dir):
+				push = 0.0
+			sx += push * 0.26
+			sy -= push
+			shift = push * 30.0
 		3:
 			var kick := _pulse(p, 0.17)
 			shift = 8.0 * kick + 3.0 * hold - 3.0 * _pulse(r - 0.1, 0.13)
@@ -158,7 +173,7 @@ static func _ready_stars(node: Control, center: Vector2, r: float, age: float) -
 static func _skill(node: Control) -> void:
 	var r := minf(node.size.x,node.size.y)*0.5
 	var c := node.size*0.5
-	var down: bool = node.get("touch_index") != -1
+	var down := _show_press(node, 0, node.get("touch_index") != -1)
 	var shift := _animate(node,c,0,down)
 	node.draw_circle(c,r,Color("34265c"),true,-1,true)
 	node.draw_circle(c,r*0.94,Color("7042ad"),true,-1,true)
@@ -194,6 +209,7 @@ static func _skill(node: Control) -> void:
 
 
 static func _key(node: Control, box: Rect2, dir: int, down: bool) -> void:
+	down = _show_press(node, dir, down)
 	var shift := _animate(node, box.get_center(), dir, down)
 	var jump := dir == 0
 	var u := minf(box.size.x, box.size.y) / 80.0
@@ -244,7 +260,7 @@ static func paint_height(node: Control, origin: Vector2, u: float, value: int, a
 	var ink := Color("111c50")
 	Kit.round_rect(node, Rect2(origin + Vector2(152, 6) * u, Vector2(145, 52) * u), Color("dceaff"), roundi(13 * u))
 	var center := origin + Vector2(224.5, 41) * u
-	Kit.text(node, node.tr("SOLO_HUD_CURRENT"), origin + Vector2(224.5, 23) * u, roundi(11.5 * u), Color("28487b"), true, 1, 137 * u)
+	Kit.text(node, node.tr("SOLO_HUD_CURRENT"), origin + Vector2(224.5, 23) * u, roundi(13.0 * u), Color("28487b"), true, 1, 137 * u)
 	var label := str(value)
 	var pulse := _pulse(age, 0.38) if style != 0 and age < 0.38 else 0.0
 	var pos := origin + Vector2(224.5, 51) * u

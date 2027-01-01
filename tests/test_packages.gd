@@ -2,6 +2,7 @@ extends Node
 ## 상점 주간 패키지 회귀 테스트 — docs/systems/package.md
 ## 실행: godot --headless --path . res://tests/test_packages.tscn -- --mobile → ALL TESTS PASSED
 
+const Plan := preload("res://core/scripts/service_plan.gd")
 const Packages := preload("res://core/scripts/packages.gd")
 const Weapons := preload("res://core/scripts/weapons.gd")
 
@@ -11,6 +12,8 @@ var failures := 0
 func _ready() -> void:
 	GameState.save_enabled = false
 	GameState.reset_all()
+	GameState.mobile_override = 1
+	seed(3101)
 	GameState.pkg_buys = {}
 	_test_rotation()
 	_test_pools()
@@ -35,27 +38,29 @@ func _test_rotation() -> void:
 			"rotation: gears weekly")
 	_check(GameState.package_item(Packages.KIND_CAT) != GameState.package_item(Packages.KIND_CAT, 1),
 			"rotation: next week differs")
-	for id in Packages.CATS:
-		_check(GameState.has_cat(id) and GameState.is_package_cat(id) and not GameState.is_later_cat(id),
-				"%s: package cat, released" % id)
+	# 전환 직후부터 패키지 → 다음 기간 보상 → 그 다음 기간 뽑기.
+	for i in Plan.NEW_CATS.size():
+		var week := Plan.shift(Plan.START_WEEK, i + 1)
+		var id := Plan.NEW_CATS[i]
+		_check(Plan.package_cat(week) == id and Plan.package_cat(week+1) == id, id + ": 2주 패키지")
+		_check(GameState.battle_cat_at(week+2) == id, id + ": 다음 기간 보상")
+		_check(not id in GameState.gacha_week_cats_at(week) and not id in GameState.gacha_week_cats_at(week+2)
+				and id in GameState.gacha_week_cats_at(week+4), id + ": 뽑기 편입 시점")
 
 
 func _test_pools() -> void:
-	var gacha: Array = []
-	for c in GameState.gacha_cats():
-		gacha.append(str(c.id))
-	var picks: Array = []
-	for wk in range(Packages.ANCHOR_WEEK - 30, Packages.ANCHOR_WEEK + 30):
-		picks.append(GameState.pickup_cat_at(wk))
+	var week := Ranks.week_id()
+	var current := GameState.package_item(Packages.KIND_CAT)
+	_check(current == Plan.package_cat(week) and GameState.is_package_cat(current), "현재 판매 냥이")
+	for id in [current, GameState.battle_cat()]:
+		_check(not id in GameState.gacha_pool(GameState.GACHA_RANDOM) and not id in GameState.gacha_pool(GameState.GACHA_PICK)
+				and not GameState.can_pick_gacha(id), "%s: 판매·보상 전용 제외" % id)
 	for id in Packages.CATS:
-		_check(not id in gacha and not id in GameState.gacha_pool(GameState.GACHA_RANDOM)
-				and not id in GameState.gacha_pool(GameState.GACHA_PICK), "%s: not in gacha" % id)
-		_check(not id in picks and not GameState.can_pick_gacha(id), "%s: never pickup / pick" % id)
-		_check(not id in GameState.BATTLE_CATS, "%s: not a battle cat" % id)
-		var shown := false
-		for c in GameState.all_cats():
-			shown = shown or str(c.id) == id
-		_check(shown, "%s: shown in character list" % id)
+		var status := Plan.status(id, week)
+		_check(GameState.has_cat(id) and not GameState.is_later_cat(id), id + ": 출시됨")
+		_check(GameState.is_package_cat(id) == (status == Plan.STATUS_PACKAGE)
+				and GameState.can_pick_gacha(id) == (status == Plan.STATUS_GACHA), id + ": 전환 후 획득 경로")
+		_check(not id in GameState.pickup_rotation(), id + ": 기존 픽업 차례 유지")
 	for r: Dictionary in Achv.CHAINS:
 		for rw: Dictionary in r.rewards:
 			_check(not str(rw.get("cat", "")) in Packages.CATS, "achv %s: no package cat reward" % r.id)
@@ -72,8 +77,7 @@ func _test_pools() -> void:
 	for id in Weapons.IDS:
 		_check(got.has(id), "gear gacha gives %s" % id)
 	GameState.weapon_copies = {}
-	# 1순위 냥이의 이번 주 픽업은 바뀌지 않는다 (패키지 냥이는 예전에도 미출시라 빠져 있었다)
-	_check(GameState.pickup_rotation().size() == GameState.gacha_cats().size(), "pickup rotation = gacha cats")
+	_check(GameState.pickup_rotation() == Plan.GACHA_BASE, "기존 픽업 순서 유지")
 
 
 func _test_buy(kind: String) -> void:
@@ -97,6 +101,8 @@ func _test_buy(kind: String) -> void:
 		_check(GameState.equipped_weapon() == id, "gear: first package gear equipped when bare-handed")
 	# 게임 초기화로도 산 단계는 남는다
 	GameState.reset_all()
+	GameState.mobile_override = 1
+	seed(3101)
 	_check(int(GameState.package_grade(kind, id)[0]) == top and GameState.package_buys(id) == Packages.BUY_MAX,
 			"%s: kept after reset" % kind)
 	# 세이브로 옮겨도(클라우드) 산 횟수·단계가 남는다
@@ -107,6 +113,8 @@ func _test_buy(kind: String) -> void:
 func _test_bm() -> void:
 	GameState.pkg_buys = {}
 	GameState.reset_all()
+	GameState.mobile_override = 1
+	seed(3101)
 	var gear := GameState.package_item(Packages.KIND_GEAR)
 	# 뽑기로 먼저 모은 장비: 회차 목표까지 모자란 장수만 준다 (넘치는 카드 없음)
 	var lv3 := 0

@@ -30,7 +30,7 @@ func _prepare() -> void:
 	_area.set_corner_radius_all(12)
 	_area.set_border_width_all(4)
 
-func draw(node: CanvasItem, center: Vector2, cell: float, seconds: float, alpha := 1.0) -> void:
+func draw(node: CanvasItem, center: Vector2, cell: float, seconds: float, alpha := 1.0, floor_y := INF) -> void:
 	if _body == null:
 		_prepare()
 	var active := seconds >= 0.0
@@ -41,13 +41,20 @@ func draw(node: CanvasItem, center: Vector2, cell: float, seconds: float, alpha 
 	if active:
 		_area.bg_color = Color(1,0.31,0.3,0.07+0.11*pulse)
 		_area.border_color = Color("ff422f") if last else Color("ff6660")
-		node.draw_style_box(_area,Rect2(center-Vector2.ONE*cell*1.5,Vector2.ONE*cell*3))
+		var zone := Rect2(center - Vector2.ONE * cell * 1.5, Vector2.ONE * cell * 3)
+		zone.end.y = minf(zone.end.y, floor_y - 1.0)
+		node.draw_style_box(_area, zone)
 		for i in 4:
 			var corner := center + Vector2(-1.31,-1.31).rotated(i*PI/2)*cell
+			if i >= 2:
+				corner.y -= 3.0 * cell - zone.size.y
 			var points := PackedVector2Array()
 			for k in 9:
 				points.append(corner + Vector2.from_angle(PI+i*PI/2+k*PI/16)*cell*0.15)
-			node.draw_polyline(points,Color("fff1cc") if last else Color("ffac72"),5,true)
+			points.insert(0, points[0] + Vector2(0, 0.19 * cell).rotated(i * PI / 2))
+			points.append(points[-1] + Vector2(0.19 * cell, 0).rotated(i * PI / 2))
+			node.draw_polyline(points, Color("902334"), 10, true)
+			node.draw_polyline(points, Color("fff2cb") if last else Color("ffb989"), 6 + int(pulse * 2), true)
 	node.draw_texture_rect(_body,Rect2(center-Vector2.ONE*60*unit,Vector2.ONE*120*unit),false,tint)
 	var half := Vector2.ONE*20*unit*(0.82+0.19*pulse)
 	node.draw_texture_rect(_spark,Rect2(center+Vector2(31,-47)*unit-half,half*2),false,tint)

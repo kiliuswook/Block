@@ -38,11 +38,12 @@ func _ready() -> void:
 	_rules()
 	for r in runs:
 		seed(seed0 + r)
+		Engine.set_meta("coop_setup", CoopRules.offline_setup(seed0 + r))
 		await _one_run(r)
 	await _forfeit_run()
 	await _see_result_run()
 	print("ALL TESTS PASSED" if _fails == 0 else "TESTS FAILED: %d" % _fails)
-	get_tree().quit()
+	await preload("res://tests/mobile_cleanup.gd").finish(get_tree(), 1 if _fails else 0)
 
 
 func _rules() -> void:
@@ -67,6 +68,9 @@ func _one_run(r: int) -> void:
 	add_child(inst)
 	var b: Node = inst.get_node("Board")
 	await get_tree().process_frame
+	for cat in b.cats:
+		cat._rng.seed = b.ai_seed * 7919 + cat.seat
+	b._gap_rng.seed = b.ai_seed
 	b.me.set("ai", true)  # 시험: 내 냥이도 AI 가 몬다
 	b.trace = "--trace" in OS.get_cmdline_user_args()
 	_check(b.cats.size() == CoopRules.PLAYERS, "냥이 %d마리" % b.cats.size())
@@ -171,7 +175,17 @@ func _hard_jam(b: Node) -> void:
 	b._bomb_explode(c + Vector2i.UP)
 	_check(not b.grid.has(c), "폭탄으로는 방해 블록이 부서진다")
 	# 방해 막대 칸이 폭탄 위에 떨어지면 남은 심지와 상관없이 곧바로 터진다 (2026-12-28 원더)
+	# 종료된 판의 다른 심지와 낙하 폭탄을 격리하고 대상 폭탄의 접촉 프레임을 검사한다.
+	b.bomb_fuse.clear()
+	b.bomb_drops.clear()
+	b.plants.clear()
+	var manual: bool = b.haz_manual
+	b.haz_manual = true
 	var bc := Vector2i(c.x, c.y)
+	# 반대쪽 폭탄이 먼저 터져도 대상 칸의 접촉과 폭발을 끝까지 검사한다.
+	var other := Vector2i(0 if bc.x >= 4 else EscapeBoard.COLS - 1, bc.y)
+	b.grid[other] = EscapeBoard.BOMB
+	b.bomb_fuse[other] = 0.2
 	for q: Vector2i in b.grid.keys():
 		if q.x == bc.x and q.y < bc.y:
 			b.grid.erase(q)
@@ -189,15 +203,24 @@ func _hard_jam(b: Node) -> void:
 	b.playing = true
 	var booms0: int = b.bomb_count
 	var tt := 0.0
-	while tt < 3.0 and b.bomb_count == booms0:
+	var contact := false
+	var other_first := false
+	while tt < 2.0 and not b.bar.is_empty():
+		var before: float = b.bomb_fuse.get(bc, -1.0)
 		b._jam_fall(1.0 / 60.0)
 		b._ride_step(1.0 / 60.0)
+		if b.bar.is_empty():
+			contact = before > 25.0 and b.bomb_fuse.get(bc, -1.0) == 0.0
 		b._bomb_step(1.0 / 60.0)
+		if not b.grid.has(other) and b.grid.has(bc) and b.bomb_count == booms0 + 1:
+			other_first = true
 		tt += 1.0 / 60.0
-	_check(b.bomb_count == booms0 + 1 and not b.grid.has(bc) and tt < 2.0,
-			"방해 막대가 폭탄 위에 떨어지면 곧바로 터진다 (%.2f초)" % tt)
+	_check(other_first, "다른 폭탄이 먼저 터지는 조건 재현")
+	_check(contact and b.bomb_count == booms0 + 2 and not b.bomb_fuse.has(bc) and not b.grid.has(bc) and tt < 2.0,
+			"방해 막대가 폭탄 위에 떨어지면 곧바로 터진다 (%.2f초, 접촉=%s 총 폭발=%d 잔여=%s)" % [tt, contact, b.bomb_count - booms0, b.grid.get(bc)])
 	b.bar = {}
 	b.playing = was_playing
+	b.haz_manual = manual
 	b.is_paused = false
 
 
