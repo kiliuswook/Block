@@ -583,6 +583,8 @@ func coop_seat_at(at: Vector2) -> int:
 
 func _watch(seat: int) -> void:
 	if seat >= 0 and seat < board.cats.size() and (board.cats[seat] as Player).alive:
+		if board.watch != seat:
+			Sfx.play_local("click", 0.94, linear_to_db(0.44))
 		board.watch = seat
 
 

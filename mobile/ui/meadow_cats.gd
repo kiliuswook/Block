@@ -280,17 +280,24 @@ func paint_previous() -> void:
 
 func swap_frame(t: float) -> void:
 	super.swap_frame(t)
-	var q := swap_in()
 	var z := swap_out()
 	previous_actor.visible = z<1
 	previous_actor.position = Vector2(80,42+6*z/arena.scale.y)
 	previous_actor.scale = Vector2.ONE*(1-0.18*z)
-	previous_actor.self_modulate.a = 1-z
+	previous_actor.self_modulate.a = 1.0-smoothstep(0,0.23,t)
 	if t==0: previous_actor.queue_redraw()
-	var hop := 19*sin(PI*minf(1,q/0.74))+2*sin(PI*clampf((q-0.74)/0.26,0,1))
-	# Arc away from the level badge at the peak of the hop.
-	actor.position = Vector2(80,42)+Vector2(0.58,-1)*hop/arena.scale.y
-	actor.self_modulate.a = minf(1,3*q)
+	# Drop vertically, compress once about the feet, then settle on the island.
+	var u := clampf((t-0.15)/0.85,0,1)
+	var down := minf(1,u/0.59)
+	var settle := maxf(0,(u-0.59)/0.41)
+	var height := 22.0*(1.0-down*down)
+	var impact := sin(PI*minf(1,settle/0.68))
+	var stretch := 0.035*sin(PI*down) - 0.066*impact
+	stretch += 0.012*sin(PI*clampf((settle-0.62)/0.38,0,1))
+	actor.pivot_offset = Vector2(115,134)
+	actor.scale = Vector2(1.0-0.6*stretch,1.0+stretch) * (1.0 - 0.22 * (1.0-down*down))
+	actor.position = Vector2(80,42-height/arena.scale.y)
+	actor.self_modulate.a = smoothstep(0.0,0.28,u)
 	head.queue_redraw()
 
 func paint_actor(c: Control,previous := "") -> void:

@@ -20,6 +20,8 @@ static func has(id:String) -> bool:
 
 static func rows(id:String,tier:int) -> Array:
 	if not has(id):return []
+	if id=="char08" and not cache.has(id):
+		atlas(id)
 	if not cache.has(id):
 		cache[id]=load(DIR+id+".res").get_meta("tiers")
 	return cache[id][clampi(tier,0,3)]
@@ -31,10 +33,47 @@ static func atlas(id:String) -> Texture2D:
 		var im:=Image.new()
 		var err:=im.load_png_from_buffer(resource.get_meta("png"))
 		assert(err==OK)
+		if id=="char08":
+			# The face tile is shared by the portrait, thumbnails and live rig.
+			# Work on a private copy so reloading the atlas cannot extend it twice.
+			cache[id]=resource.get_meta("tiers").duplicate(true)
+			im=_captain_strap(im,cache[id])
 		# Keep live actors' references valid without pinning all 50 textures.
 		if atlases.size()>=10:atlases.erase(atlases.keys()[0])
 		atlases[id]=ImageTexture.create_from_image(im)
 	return atlases[id]
+
+# Preserve the original face pivot. The extra strip goes in a padded row
+# because the adjacent atlas tile belongs to the paws.
+static func _captain_strap(src: Image, tiers: Array) -> Image:
+	var face: Dictionary = {}
+	for part in tiers[0]:
+		if part.key == "Prop_Face":
+			face = part.tiles[0]
+			break
+	if face.is_empty():
+		return src
+	var dst := Image.create(src.get_width(),src.get_height()+int(face.h)+12,false,src.get_format())
+	dst.blit_rect(src,Rect2i(Vector2i.ZERO,src.get_size()),Vector2i.ZERO)
+	var origin := Vector2i(2,src.get_height()+2)
+	var start := Vector2(186,96.6)
+	var end := Vector2(207,89.2)
+	var axis := (end-start).normalized()
+	var ink := Color("1e201d")
+	for y in range(85,102):
+		for x in range(185,210):
+			var pos := Vector2(x+0.5,y+0.5)
+			if (pos-start).dot(axis)<0 or (pos-end).dot(axis)>0:
+				continue
+			ink.a = clampf(4.3-absf((pos-start).cross(axis)),0,1)
+			dst.set_pixelv(origin+Vector2i(x-28,y-85),ink)
+	dst.blend_rect(src,Rect2i(face.u,face.v,face.w,face.h),origin+Vector2i(0,4))
+	for tier in tiers:
+		for part in tier:
+			if part.key == "Prop_Face":
+				part.tiles[0] = {"u":origin.x,"v":origin.y,"x":28,"y":85,"w":182,"h":79}
+	return dst
+
 
 static func tile(id:String,part:Dictionary) -> AtlasTexture:
 	var a:Dictionary=part.tiles[0]

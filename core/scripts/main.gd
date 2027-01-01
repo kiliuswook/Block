@@ -1904,7 +1904,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _open_pause() -> void:
 	board.is_paused = true
-	Sfx.play("pause")
+	Sfx.play("pause", 1.0, linear_to_db(0.9) if board._uses_jelly_fall() else 0.0)
 	settings_panel.can_suspend = _can_suspend()
 	settings_panel.open(false)
 
@@ -1912,7 +1912,10 @@ func _open_pause() -> void:
 ## The pause menu (settings panel) closed: resume play.
 func _on_settings_closed() -> void:
 	board.is_paused = false
-	Sfx.play("pause")
+	if board._uses_jelly_fall():
+		Sfx.play("pause", 1.17, linear_to_db(0.9))
+	else:
+		Sfx.play("pause")
 
 
 # --- 리플레이 보기 (docs/systems/replay.md) -------------------------------------

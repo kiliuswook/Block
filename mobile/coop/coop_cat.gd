@@ -106,7 +106,22 @@ func _sfx(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 		Sfx.rec_sink = sink
 
 
+var _waiting_for_start := false
+
 func respawn(pos: Vector2) -> void:
+	_waiting_for_start = true
+	_m_scale = Vector2.ONE
+	_m_vel = Vector2.ZERO
+	_m_lean = 0.0
+	_m_hop = 0.0
+	_m_floor = true
+	_m_vy = 0.0
+	_m_vx = 0.0
+	squash_timer = 0.0
+	if _pivot_applied and _rim_art != null:
+		_rim_art.transform = _pivot_base
+		_pivot_applied = false
+	_remote_pose = Transform2D.IDENTITY
 	_jump_seq = 0
 	_net_has = false
 	_kick_age = 1.0
@@ -132,8 +147,9 @@ func respawn(pos: Vector2) -> void:
 	_last_stride = 0.0
 	_run_x = position.x
 	super(pos)
-	if _squeeze != null:
-		_squeeze.reset()
+	if _squeeze == null:
+		_squeeze = SqueezeMotion.new()
+	_squeeze.reset()
 	life += 1
 
 
@@ -752,6 +768,12 @@ func _motion_pose() -> Array:
 	return body
 
 func _motion_step(delta: float) -> void:
+	# No floor collision has run during the countdown. Zero speed there
+	# is a resting pose, not the apex of a jump.
+	if _waiting_for_start:
+		if board.is_paused or (not on_floor and velocity.is_zero_approx()):
+			return
+		_waiting_for_start = false
 	_remote_pose = Transform2D.IDENTITY
 	gear_pose.polish = board.motion_polish
 	if board.motion_polish and not board.is_paused:

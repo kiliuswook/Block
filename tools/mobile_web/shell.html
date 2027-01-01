@@ -129,12 +129,29 @@ body {
 
 body #status,#b2,#boot-ci{position:fixed;inset:0;margin:auto;overflow:hidden;width:100%;height:100%;z-index:50;display:block;visibility:visible;background:#1675dc;font:400 17px BootJua,sans-serif;text-align:center;touch-action:none}
 @media(pointer:fine) and (min-aspect-ratio:9/16){body #status,#b2,#boot-ci{width:56.25vh}}
-body #status[hidden],#boot-ci[hidden],#b2[hidden],#status [hidden],#status #status-progress,#status #status-notice{display:none!important}
+#boot-ci .load-note[hidden],body #status[hidden],#boot-ci[hidden],#b2[hidden],#status [hidden],#status #status-progress,#status #status-notice{display:none!important}
 body #status,#boot-ci{background:white}
 #boot-ci{z-index:52}
 #boot-ci img,#boot-ci video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #boot-ci img{width:70%;height:40%;margin:auto}
-#boot-ci progress{position:absolute;bottom:12%;left:25%;width:50%;height:9px;accent-color:#1877ed}
+#boot-ci:not(.waiting) .load-note,#boot-ci:not(.waiting) .load-stage,#boot-ci.waiting>img{display:none}
+#boot-ci .load-note{position:absolute;bottom:max(9%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#091445;width:min(84%,340px);font-size:clamp(14px,2.6vh,22px)}
+#boot-ci progress{display:block;margin:10px auto 0;width:80%;height:15px;border:2px solid #091445;border-radius:16px;overflow:hidden;appearance:none;background:#e0f2ff}
+#boot-ci progress::-webkit-progress-bar{background:#e0f2ff}
+#boot-ci progress::-webkit-progress-value{background:#25dfc4;border-radius:14px}
+#boot-ci progress::-moz-progress-bar{background:#25dfc4;border-radius:14px}
+#boot-ci progress:indeterminate{background:linear-gradient(90deg,#e0f2ff 20%,#25dfc4 50%,#e0f2ff 80%) 0/200% 100%;animation:loadSweep 1.3s linear infinite}
+#boot-ci progress:indeterminate::-webkit-progress-bar{background:transparent}
+#boot-ci.waiting{background:#2371ef url(boot-v1/cloud_b1.svg) center/100% 100%}
+#boot-ci .load-stage{position:absolute;left:50%;top:50%;width:min(56%,30vh);aspect-ratio:2;transform:translateX(-50%);animation:islandFloat 3s ease-in-out infinite}
+#boot-ci .load-stage img{inset:auto;margin:0;left:0;top:0;width:100%;height:100%}
+#boot-ci .load-stage img:last-child{width:84%;height:auto;left:8%;top:-129%}
+#boot-ci.waiting .load-note{top:77%;bottom:auto;width:80%;color:white;font-size:min(5.8vw,3vh);text-shadow:0 2px #091445;-webkit-text-stroke:.025em}
+#boot-ci.waiting progress{width:78%;height:min(4vw,2.2vh)}
+@keyframes islandFloat{50%{transform:translate(-50%,-5%)}}
+@keyframes loadSweep{to{background-position:-200% 0}}
+
+@media(prefers-reduced-motion:reduce){#boot-ci .load-stage,#boot-ci progress:indeterminate{animation:none}}
 .boot-key{height:55px;flex:1;border:2.3px solid #091445;border-radius:15px;font:400 19px BootJua,sans-serif;color:#091445;background:white;box-shadow:0 3px #091445,inset 0 -5px #bcd8fa;padding:0 0 3px;cursor:pointer}
 #boot-ci button{box-sizing:content-box;padding-inline:0;touch-action:manipulation;position:absolute;right:5%;top:max(6%,env(safe-area-inset-top));width:116px;height:43px;line-height:43px;font-size:17px;border-radius:25px}
 #boot-ci.skipping{animation:brandExit 105ms 75ms ease-out both}
@@ -188,7 +205,8 @@ body #status,#boot-ci{background:white}
 <div id="boot-ci">
  <img alt="WonderWheel" src="data:image/png;base64,__BRAND_LOGO__">
  <video style="opacity:0" muted playsinline preload="auto" src="boot-v1/brand.mp4"></video>
- <progress hidden aria-label="Loading"></progress>
+ <div class="load-stage" aria-hidden="true"><img alt="" src="data:image/svg+xml;base64,__LOADING_ISLAND__"><img alt="" src="boot-v1/cream-b1.png"></div>
+ <div class="load-note"><span role="status"></span><progress aria-label="Loading"></progress></div>
  <button hidden type="button" class="boot-key"></button>
 </div>
 <div id="b2" hidden aria-hidden="true"><div class="plane"></div></div>
@@ -206,6 +224,8 @@ window.catBoot=(()=>{
  const preparing=t('게임을 준비하고 있어요','Getting the game ready')
  const film=ci.querySelector('video'),skip=ci.querySelector('button'),meter=ci.querySelector('progress')
  skip.textContent=t('건너뛰기 〉','Skip 〉')
+ const note=meter.parentElement
+ note.firstChild.textContent=preparing
  meter.setAttribute('aria-label',preparing)
  let timeout,failed=false,started=false
  function reveal(){root.classList.remove('booting');ci.hidden=cover.hidden=true}
@@ -277,14 +297,17 @@ window.catBoot=(()=>{
  function showTitle(){
   if(failed||unveiled||!skip.hidden||!engineReady||!readyFrame||prewarming)return
   clearTimeout(startupTimeout)
-  readyAt=performance.now();meter.hidden=true;skip.hidden=false
+  readyAt=performance.now();note.hidden=true;skip.hidden=false
   performance.mark('brand-ready')
   if(ended)autoClose=setTimeout(closeBrand,1200)
  }
  function endFilm(){
   if(ended||failed||unveiled)return
   ended=true;film.pause();film.hidden=true
-  if(skip.hidden)meter.hidden=false
+  if(skip.hidden){
+   ci.classList.add('waiting')
+   performance.mark('loading-island')
+  }
   else autoClose=setTimeout(closeBrand,Math.max(0,1200-(performance.now()-readyAt)))
  }
  canvas.inert=true

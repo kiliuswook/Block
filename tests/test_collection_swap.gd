@@ -65,10 +65,12 @@ func _ready() -> void:
 		else: book.choose_tile(ids[1])
 		await frames(2,str(k)+"-out")
 		await frames(3,str(k)+"-in")
+		if k==0 and not Motion._skip():
+			check(is_equal_approx(cats.actor.position.x,80.0) and cats.actor.position.y<42,"Drop vertically above the island")
 		await frames(2,str(k)+"-star")
 		await frames(6,str(k)+"-done")
 		check(book.swap_t==1 and book.featured==ids[1],"finish "+str(k))
-		if k==0: check(not cats.previous_actor.visible and cats.actor.position.is_equal_approx(Vector2(80,42)) and cats.actor.self_modulate.a==1,"restore cat")
+		if k==0: check(not cats.previous_actor.visible and cats.actor.position.is_equal_approx(Vector2(80,42)) and cats.actor.scale.is_equal_approx(Vector2.ONE) and cats.actor.self_modulate.a==1,"restore cat")
 		else: check(gear.age>0 and gear.age<1.08,"gear signature")
 		check(GameState.selected_cat==initial and GameState.equipped_weapon()=="","selection changed")
 	t.queue_free()

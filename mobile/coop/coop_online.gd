@@ -839,7 +839,15 @@ func _fire(e: Array) -> void:
 			var art := int(e[5]) if e.size() > 5 and e[5] is int else EscapeBoard.HitArt.DEFAULT
 			b._spawn_shards(e[1], e[2], int(e[3]), float(e[4]), clampi(art, 0, EscapeBoard.HitArt.WEAPON))
 		"sf":
-			Sfx.play(str(e[1]), float(e[2]), float(e[3]))
+			var name_s := str(e[1])
+			if e.size() >= 5 and e[4] is int:
+				b.play_shot_for(int(e[4]), name_s, float(e[2]))
+			else:
+				Sfx.play(name_s, float(e[2]), float(e[3]))
+				if name_s == "jelly_bomb":
+					GameState.haptic(0.9, 0.125, 125)
+				elif name_s == "break" and e.size() >= 5 and str(e[4]) == "weapon_break":
+					b._break_pulse()
 		"bus":
 			EventBus.callv("emit_signal", [StringName(str(e[1]))] + (e[2] as Array))
 		"kv":
@@ -940,7 +948,7 @@ func _on_weapon_reply(e: Dictionary) -> void:
 	b.weapon_chain = int(e.get("ch", 0))
 	b.weapon_chain_t = float(e.get("ct", 0.0))
 	b.weapon_uses += 1
-	GameState.haptic(0.5, 0.12)
+	GameState.haptic(0.5, 0.04, 40)
 	if e.has("sp") and b.me != null:
 		b.me.spring_launch(float(e.sp))
 	if e.has("hk") and b.me != null:

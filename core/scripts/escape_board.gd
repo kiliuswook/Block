@@ -1098,8 +1098,9 @@ func _impact(cells: Array, col: Color, power: float, contact_dust := false) -> v
 	# (2026-12-05 원더 "턴이 넘어갈 때 짧은 순간 렉") — 눌림·흔들림만 남기고 멈춤은 뺀다.
 	if not turn:
 		_freeze(0.015 + 0.05 * power)
-	GameState.haptic(0.22 + 0.55 * power, 0.05 + 0.09 * power)
-	Sfx.play("impact", 1.15 - 0.3 * power, -9.0 + 8.0 * power)
+	if not contact_dust:
+		GameState.haptic(0.22 + 0.55 * power, 0.05 + 0.09 * power)
+		Sfx.play("impact", 1.15 - 0.3 * power, -9.0 + 8.0 * power)
 	# 블록의 아랫변마다 먼지가 일고, 그 가운데에 납작한 충격 링이 퍼진다.
 	var low := {}
 	for c: Vector2i in cells:
@@ -1921,8 +1922,11 @@ func _land_loose(e: Dictionary, dropped: int) -> void:
 	if dropped > 0:
 		power = minf(power * 1.5, 1.0)
 	var sq := land_squash
-	# Only the dust moves to visual contact. Preserve hitstop, shock, sound and timing.
-	_impact(_loose_cells(e), Board.COLORS[e.t], power, _uses_jelly_fall() and not e.get("k", false))
+	# A skipped draw or a hard drop can reach the simulation landing first.
+	var soft: bool = _uses_jelly_fall() and not e.get("k", false)
+	if soft and not _jelly_contacts.has([e.t, e.r, e.p]):
+		_jelly_touch()
+	_impact(_loose_cells(e), Board.COLORS[e.t], power, soft)
 	if Fx.tex("fx_land") != null:
 		land_squash = sq  # 모바일: 눌림은 위에 매달린 다음 블록이 아니라 닿은 블록이 받는다 (_draw_loose)
 
@@ -2753,8 +2757,7 @@ func _bomb_explode(c: Vector2i) -> void:
 	_spawn_dust(center, 10, 1.2)
 	shake(SHAKE_MAX * 0.7)
 	_freeze(0.08)
-	GameState.haptic(0.9, 0.3)
-	Sfx.play("bomb")
+	_blast_sound(1.0, 0.9, 0.3)
 	var area := Rect2(Vector2(c - Vector2i(1, 1)) * CELL, Vector2(3.0, 3.0) * CELL)
 	if BOMB_CAT == "kill":
 		for p: Player in hazard_targets():
@@ -4834,6 +4837,12 @@ func _contact_edges(cells: Array, fall: Transform2D, landed: bool) -> Array:
 	return edges
 
 
+func _jelly_touch() -> void:
+	if playing and not is_paused:
+		Sfx.play_local("jelly_impact")
+		GameState.haptic(0.43, 0.04, 40)
+
+
 func _contact_puffs(edges: Array, color: Color, duration: float) -> void:
 	var tint := Color(1.0, 0.96, 0.86).lerp(color, 0.12)
 	for side in [-1, 1]:
@@ -4942,6 +4951,8 @@ func _draw_loose() -> void:
 				if not edges.is_empty():
 					contact = {"age": minf(get_process_delta_time(), 1.0 / 60.0), "duration": _contact_duration(interval)}
 					_contact_puffs(edges, color, contact.duration)
+					if not landed or puppet:
+						_jelly_touch()
 			if not contact.is_empty() and not live_cells.is_empty():
 				_jelly_contacts[key] = contact
 				if offset <= 0.0:
@@ -5436,7 +5447,8 @@ func _break_fx_at(c: Vector2i, col: Color, art := HitArt.BLOCK) -> void:
 	_spawn_dust(at, 4, 0.7)
 	shake(6.0)
 	_freeze(2.0 / 60.0)  # 타격 = 2프레임 멈춤 + 작은 흔들림 (2026-12-19)
-	GameState.haptic(0.35, 0.05)
+	if art != HitArt.WEAPON:
+		GameState.haptic(0.35, 0.05)
 
 
 func _paint_break(r: Rect2, t: float) -> void:
@@ -5676,36 +5688,36 @@ func weapon_fire(side := 0) -> bool:
 			for k in n:
 				var ang := deg_to_rad((float(k) / float(maxi(n - 1, 1)) - 0.5) * spread)
 				_weapon_ray(o, Vector2(sin(ang), -cos(ang)), Weapons.stat("yarn", "range", lv) * CELL, 1, 1)
-			Sfx.play("puff", 1.2)
+			_shot_sound("puff", 1.2)
 			shake(3.0)
 		"paw":
 			_weapon_paw(o, f, lv)
-			Sfx.play("impact", 1.1)
+			_shot_sound("impact", 1.1)
 			shake(5.0)
 		"hook":
 			if not _weapon_hook(o, f, lv):
 				return false
-			Sfx.play("jump", 1.3)
+			_shot_sound("jump", 1.3)
 		"drill":
 			if not _weapon_drill(o, side, lv):
 				return false
-			Sfx.play("dash", 0.7)
+			_shot_sound("dash", 0.7)
 			shake(3.0)
 		"nade":
 			_weapon_nade(o, f, lv)
-			Sfx.play("jump", 0.8)
+			_shot_sound("jump", 0.8)
 		"spring":
 			_weapon_spring(o, lv)
-			Sfx.play("jump", 0.75)
+			_shot_sound("jump", 0.75)
 			shake(2.0)
 		"gust":
 			if not _weapon_gust(o, side, lv):
 				return false
-			Sfx.play("shove", 1.15)
+			_shot_sound("shove", 1.15)
 			shake(4.0)
 		"bomb":
 			_weapon_plant(o, lv)
-			Sfx.play("fuse", 0.9)
+			_shot_sound("fuse", 0.9)
 			shake(2.0)
 	# Keep ownership out of the four-field replay payload, including every pellet.
 	if weapon_id != "bomb":
@@ -5726,7 +5738,7 @@ func weapon_fire(side := 0) -> bool:
 			weapon_cd = Weapons.cooldown(weapon_id, lv)
 	else:
 		weapon_cd = Weapons.cooldown(weapon_id, lv)  # 째깍 폭탄은 단계마다 16 · 14 · 12 · 10초
-	GameState.haptic(0.5, 0.12)
+	_shot_pulse()
 	queue_redraw()
 	return true
 
@@ -5827,7 +5839,7 @@ func _weapon_shot(o: Vector2, reach: float) -> void:
 		d = float(hits[0][0])
 		weapon_hits.append([d / Weapons.SHOT_SPEED, hits[0][1]])
 	wfx.append([0, o + up * Player.SIZE * 0.45, o + up * d, 0.0])
-	Sfx.play("dash", 1.35 + randf() * 0.1)
+	_shot_sound("dash", 1.35 + randf() * 0.1)
 
 
 ## 줄 선 빔 발을 때가 되면 쏜 냥이 자리에서 쏜다 (쓰러졌거나 판이 끝났으면 버린다).
@@ -6049,8 +6061,7 @@ func _nade_boom(c: Vector2i, lv: int) -> void:
 	_spawn_dust(center, 8 + n * 2, 1.2)
 	shake(SHAKE_MAX * (0.45 + 0.06 * n))
 	_freeze(0.06)
-	Sfx.play("bomb", 1.15)
-	GameState.haptic(0.8, 0.2)
+	_blast_sound(1.15, 0.8, 0.2)
 
 
 ## 칸 묶음(가운데 c + 오프셋) 안의 블록을 모두 부순다 — 격자 칸·떨어지는 것(방해 폭탄·막대)·떨어지는 블록 칸.
@@ -6130,8 +6141,7 @@ func _plant_boom(c: Vector2i, lv: int) -> void:
 	_spawn_dust(center, 10 + n * 2, 1.3)
 	shake(SHAKE_MAX * (0.5 + 0.06 * n))
 	_freeze(0.08)
-	Sfx.play("bomb", 0.95)
-	GameState.haptic(0.9, 0.3)
+	_blast_sound(0.95, 0.9, 0.3)
 	for p: Player in hazard_targets():
 		var r := p.rect().grow(-KIND_BOMB if kind_hits else 0.0)
 		for q: Vector2i in area:
@@ -6146,6 +6156,27 @@ func _plant_boom(c: Vector2i, lv: int) -> void:
 
 
 ## 발사체가 닿았다.
+func _shot_sound(sound: String, pitch: float) -> void:
+	Sfx.play(sound, pitch)
+
+
+func _shot_pulse() -> void:
+	GameState.haptic(0.5, 0.12)
+
+
+func _break_pulse() -> void:
+	GameState.haptic(0.35, 0.05)
+
+
+func _break_sound(pitch: float) -> void:
+	Sfx.play("break", pitch)
+
+
+func _blast_sound(pitch: float, power: float, duration: float) -> void:
+	Sfx.play("bomb", pitch)
+	GameState.haptic(power, duration)
+
+
 func _weapon_land(target: Variant) -> void:
 	if target is Array:
 		if str(target[0]) == "nade":
@@ -6159,6 +6190,7 @@ func _weapon_land(target: Variant) -> void:
 			bomb_ignite(c)  # 장비에 맞은 폭탄은 부서지지 않고 그 자리에서 곧바로 터진다 (2026-12-28 원더)
 			return
 		_break_fx_at(c, _cell_color(grid[c]), HitArt.WEAPON)
+		_break_pulse()
 		break_fx.append([c, 0.0, HitArt.WEAPON] if jelly_hazards != null else [c, 0.0])
 		if ore.has(c):
 			_bank_ore(c, ORE_VALUE)  # 금은 제값
@@ -6168,7 +6200,7 @@ func _weapon_land(target: Variant) -> void:
 		_add_score(BREAK_SCORE)
 		weapon_breaks += 1
 		_wpn_dirty = true
-		Sfx.play("break", 1.0 + randf() * 0.2)
+		_break_sound(1.0 + randf() * 0.2)
 	elif target is Dictionary and (target as Dictionary).has("bomb"):
 		var e: Array = target["bomb"]
 		var c := Vector2i(int(e[0]), int(round(float(e[1]) / CELL)))
@@ -6211,7 +6243,7 @@ func _weapon_land(target: Variant) -> void:
 					loose.remove_at(i)
 				_add_score(BREAK_SCORE)
 				weapon_breaks += 1
-				Sfx.play("break", 1.0 + randf() * 0.2)
+				_break_sound(1.0 + randf() * 0.2)
 				break
 
 

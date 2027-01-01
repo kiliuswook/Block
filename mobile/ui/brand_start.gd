@@ -3,9 +3,15 @@ extends CanvasLayer
 const Boot := preload("res://core/scripts/boot.gd")
 const VIDEO := "res://shared/assets/video/wonderwheel_portrait.ogv"
 const LOGO := preload("res://shared/assets/video/wonderwheel_logo.png")
+const ISLAND := preload("res://mobile/ui/meadow_island.svg")
+const CREAM := preload("res://shared/sky_race/cream_b1.png")
+const FONT := preload("res://shared/assets/fonts/meadow_font.tres")
 var movie := VideoStreamPlayer.new()
 var skip := Button.new()
 var progress := ProgressBar.new()
+var message := Label.new()
+var waiting := TextureRect.new()
+var mascot := Control.new()
 var ready_for_input := false
 var finished := false
 var closing := false
@@ -38,14 +44,44 @@ func _ready() -> void:
 	movie.volume = 0
 	box.add_child(movie)
 	movie.finished.connect(_end_movie)
-	bg.add_child(progress)
+	bg.add_child(waiting)
+	waiting.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	waiting.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	waiting.texture = preload("res://shared/sky_race/cloud_b1.svg")
+	waiting.hide()
+	waiting.add_child(mascot)
+	mascot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mascot.draw.connect(func():
+		var width := minf(mascot.size.x * 0.56, mascot.size.y * 0.30)
+		var island := Rect2(mascot.size * 0.5 - Vector2(width * 0.5, 0), Vector2(width,width * 0.5))
+		mascot.draw_texture_rect(ISLAND,island,false)
+		mascot.draw_texture_rect(CREAM,Rect2(island.position + Vector2(0.08,-0.645)*width,Vector2.ONE*width*0.84),false)
+	)
+	waiting.resized.connect(_fit_loading)
+	waiting.add_child(message)
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message.anchor_right = 1.0
+	message.add_theme_font_override("font",FONT)
+	message.add_theme_color_override("font_color",Color.WHITE)
+	message.add_theme_color_override("font_shadow_color",Color("091445"))
+	message.add_theme_constant_override("shadow_offset_y",4)
+	message.anchor_top = 0.77
+	message.anchor_bottom = 0.77
+	message.text = "게임을 준비하고 있어요" if TranslationServer.get_locale().begins_with("ko") else tr("RANK_LOADING")
+	waiting.add_child(progress)
+	for part in ["background","fill"]:
+		var bar := StyleBoxFlat.new()
+		bar.set_corner_radius_all(20)
+		bar.bg_color = Color("e0f2ff") if part=="background" else Color("25dfc4")
+		bar.border_color = Color("091445")
+		bar.set_border_width_all(4)
+		progress.add_theme_stylebox_override(part,bar)
 	progress.show_percentage = false
-	progress.anchor_left = 0.25
-	progress.anchor_right = 0.75
-	progress.anchor_top = 0.87
-	progress.anchor_bottom = 0.87
-	progress.offset_bottom = 16
-	progress.hide()
+	progress.anchor_left = 0.188
+	progress.anchor_right = 0.812
+	progress.anchor_top = 0.824
+	progress.anchor_bottom = 0.824
+	_fit_loading()
 	bg.add_child(skip)
 	skip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -53,6 +89,7 @@ func _ready() -> void:
 	skip.offset_right = -52
 	skip.offset_top = 120
 	skip.offset_bottom = 240
+	skip.add_theme_font_override("font",FONT)
 	skip.add_theme_font_size_override("font_size", 42)
 	skip.add_theme_color_override("font_color",Color("091445"))
 	skip.add_theme_color_override("font_hover_color",Color("091445"))
@@ -78,13 +115,27 @@ func _ready() -> void:
 func _request() -> void:
 	skip.hide()
 	retry = false
-	progress.visible = finished
+	progress.value = 0.0
+	progress.indeterminate = true
+	_show_loading()
 	path = Boot.title_path()
 	if ResourceLoader.load_threaded_request(path,"PackedScene") != OK:
 		_failed()
 
+func _fit_loading() -> void:
+	message.add_theme_font_size_override("font_size",maxi(1,roundi(minf(waiting.size.x * 0.058, waiting.size.y * 0.03))))
+	progress.offset_bottom = minf(waiting.size.x * 0.04,waiting.size.y * 0.022)
+	mascot.queue_redraw()
+
+func _show_loading() -> void:
+	waiting.visible = finished
+	message.visible = finished
+	progress.visible = finished
+
 func _process(delta: float) -> void:
 	age += delta
+	if waiting.visible:
+		mascot.position.y = minf(waiting.size.x * 0.56,waiting.size.y * 0.30) * 0.0125 * (cos(TAU * age / 3.0) - 1.0)
 	if not finished and age > 8.0:
 		_end_movie()
 	if path.is_empty():
@@ -93,8 +144,10 @@ func _process(delta: float) -> void:
 	match ResourceLoader.load_threaded_get_status(path,amount):
 		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			if not amount.is_empty():
+				progress.indeterminate = float(amount[0]) <= 0.0
 				progress.value = 95.0 * float(amount[0])
 		ResourceLoader.THREAD_LOAD_LOADED:
+			progress.indeterminate = true
 			title = ResourceLoader.load_threaded_get(path) as PackedScene
 			path = ""
 			if not title:
@@ -115,6 +168,7 @@ func _scene_changed() -> void:
 	await RenderingServer.frame_post_draw
 	ready_at = Time.get_ticks_msec()
 	ready_for_input = true
+	message.hide()
 	progress.hide()
 	skip.text = tr("SHOP_GACHA_SKIP") + "  〉"
 	skip.show()
@@ -134,11 +188,12 @@ func _end_movie() -> void:
 		else:
 			_close()
 	else:
-		progress.show()
+		_show_loading()
 
 func _failed() -> void:
 	path = ""
 	_end_movie()
+	message.hide()
 	progress.hide()
 	retry = true
 	skip.text = tr("MAIL_RETRY")

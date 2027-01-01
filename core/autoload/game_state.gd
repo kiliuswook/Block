@@ -546,7 +546,7 @@ func rumble(weak: float, strong: float, duration: float) -> void:
 
 ## 손맛 진동 한 곳 — 패드는 rumble()로, 모바일(과 모바일 웹)은 기기 진동으로
 ## 같이 울린다. power 0~1 · duration 초. 세기 설정(`vibration` 0~3)이 둘 다 건다.
-func haptic(power: float, duration: float) -> void:
+func haptic(power: float, duration: float, mobile_ms := 0) -> void:
 	if vibration <= 0 or Sfx.live_mute:  # 리플레이를 보는 동안은 떨지 않는다
 		return
 	power = clampf(power, 0.0, 1.0)
@@ -555,6 +555,8 @@ func haptic(power: float, duration: float) -> void:
 		# 기기 진동은 세기 조절이 약해서 길이로도 세기를 흉내 낸다.
 		var k := vibration / 3.0
 		var ms := int(clampf(duration * 1000.0 * (0.45 + 0.55 * power), 12.0, 400.0))
+		if mobile_ms > 0:
+			ms = clampi(mobile_ms, 12, 400)
 		Input.vibrate_handheld(ms, clampf(power * k, 0.05, 1.0))
 
 

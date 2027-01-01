@@ -628,8 +628,8 @@ func _down_fx(c: Player) -> void:
 	Sfx.rec_sink = Callable()
 	if c == me:
 		shake(SHAKE_MAX)
-		GameState.haptic(1.0, 0.45)
-		Sfx.play("death")
+		GameState.haptic(1.0, 0.18, 180)
+		Sfx.play("jelly_death")
 	else:
 		shake(3.0)
 		Sfx.play("death", 1.25, -9.0)
@@ -641,7 +641,8 @@ func _up_fx(c: Player) -> void:
 	Sfx.rec_sink = Callable()
 	rings.append([c.position, 0.0, CELL * 1.4, Color(1.0, 0.92, 0.5), true])  # 끝 표시 = 기록하지 않음
 	_spawn_dust(c.position, 10, 0.8)
-	Sfx.play("record", 1.1, -4.0 if c == me else -10.0)
+	if not solo:  # Solo revive() already played the original cue.
+		Sfx.play("record", 1.1, -4.0 if c == me else -10.0)
 	Sfx.rec_sink = sink
 
 
@@ -766,6 +767,9 @@ var _faces := preload("res://mobile/coop/hazard_faces.gd").new()
 var _ore_clock := 0.0
 
 func _process(delta: float) -> void:
+	_break_wait = maxf(0.0, _break_wait - delta)
+	_pulse_wait = maxf(0.0, _pulse_wait - delta)
+	_remote_shots.clear()
 	super(delta)
 	if playing and not is_paused:
 		_faces.tick(delta)
@@ -1234,6 +1238,47 @@ func _weapon_movers() -> Array:
 	return out
 
 
+# A volley can hit many cells. Never merge the hits themselves or skip their RNG.
+const BREAK_WINDOW := 0.070
+var _break_wait := 0.0
+var _pulse_wait := 0.0
+var _remote_shots := {}
+
+func _break_pulse() -> void:
+	if _pulse_wait <= 0.0:
+		_pulse_wait = BREAK_WINDOW
+		GameState.haptic(0.35, 0.015, 15)
+
+func _break_sound(pitch: float) -> void:
+	if _break_wait <= 0.0:
+		_break_wait = BREAK_WINDOW
+		var db := linear_to_db(0.8)
+		if net_role == NET_HOST:
+			_rec_fx(["sf", "break", pitch, db, "weapon_break"])
+		Sfx.play_local("break", pitch, db)
+
+func _shot_pulse() -> void:
+	if player == me:
+		GameState.haptic(0.5, 0.04, 40)
+
+func _shot_sound(sound: String, pitch: float) -> void:
+	var seat := int(player.get("seat"))
+	if net_role == NET_HOST:
+		# Optional fifth field on a cosmetic sound event. Older peers read the first four.
+		_rec_fx(["sf", sound, pitch, 0.0, seat])
+	play_shot_for(seat, sound, pitch)
+
+func play_shot_for(seat: int, sound: String, pitch: float) -> void:
+	if me != null and int(me.get("seat")) == seat:
+		Sfx.play_local(sound, pitch)
+	elif not _remote_shots.has(sound):
+		_remote_shots[sound] = true
+		Sfx.play_local(sound, pitch, linear_to_db(0.55))
+
+func _blast_sound(pitch: float, power: float, _duration: float) -> void:
+	Sfx.play("jelly_bomb", pitch)
+	GameState.haptic(power, 0.125, 125)
+
 func _weapon_land(target: Variant) -> void:
 	if target is Dictionary and (target as Dictionary).has("bar"):
 		if bar.is_empty():
@@ -1245,7 +1290,7 @@ func _weapon_land(target: Variant) -> void:
 		var c := Vector2i(col, int(floor(float(bar.y))))
 		_spawn_shards(_cell_rect(c).get_center() + Vector2(0.0, fposmod(float(bar.y), 1.0) * CELL), JAM_COLOR, 4, 1.2, HitArt.WEAPON)
 		weapon_breaks += 1
-		Sfx.play("break", 1.1)
+		_break_sound(1.1)
 		if jam_cells().is_empty():
 			bar = {}
 		return
@@ -1258,7 +1303,7 @@ func _weapon_land(target: Variant) -> void:
 				_spawn_shards(_cell_rect(c).get_center(), JAM_COLOR, 4, 1.2, HitArt.WEAPON)
 				_add_score(BREAK_SCORE)
 				weapon_breaks += 1
-				Sfx.play("break", 1.1)
+				_break_sound(1.1)
 				return
 		if str(grid.get(c, "")) == GARBAGE:
 			super(c)  # 발사체가 날아가는 사이 앉았다

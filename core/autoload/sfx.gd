@@ -12,6 +12,7 @@ const SFX_DIR := "res://shared/assets/audio/sfx/"
 const BGM_DIR := "res://shared/assets/audio/bgm/"
 ## 효과음 파일 이름. 코드 합성에 없는 "coin"(피버 코인 비)도 여기서 생긴다.
 const SFX_FILES := [
+	"jelly_impact", "jelly_press", "jelly_escape", "jelly_bomb", "jelly_death",
 	"bomb", "break", "buy", "capsule", "clear", "click", "coin", "combo", "crack", "crank",
 	"dash", "death", "error", "escape", "fever", "fuse", "gold", "harddrop", "impact",
 	"jump", "land", "lock", "milestone", "pause", "puff", "record", "reveal",
@@ -72,6 +73,11 @@ func played_within(sound: String, ms: int) -> bool:
 func play(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 	if rec_sink.is_valid():
 		rec_sink.call(sound, pitch, vol_db)
+	play_local(sound, pitch, vol_db)
+
+
+# Local feedback must not be echoed to the rest of the room.
+func play_local(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 	if live_mute:
 		return
 	_last_ms[sound] = Time.get_ticks_msec()

@@ -74,11 +74,15 @@ func _process(dt: float) -> void:
 			_emit("risk" if gap >= 0 and gap < board.CELL*0.6 else "jump",last_feet,0.32)
 	var sq = cat.get("_squeeze")
 	var tight: bool = sq != null and sq.weight > 0.02 and sq.rebound <= 0.0
-	if tight and not pressed: _emit("press",feet,0.19)
+	if tight and not pressed:
+		_emit("press",feet,0.19)
+		Sfx.play_local("jelly_press")
 	if absf(cat.velocity.x)>1: direction = signf(cat.velocity.x)
 	if pressed and not tight and sq != null and sq.rebound > 0:
 		events.erase("press")
 		_emit("escape",feet,0.28)
+		Sfx.play_local("jelly_escape")
+		GameState.haptic(0.3, 0.018, 18)
 		events.escape.side = direction
 	pressed = tight
 	seen = true

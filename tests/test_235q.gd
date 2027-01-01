@@ -28,6 +28,12 @@ func _ready() -> void:
 			var current := {}
 			for layer:Dictionary in Art.rows(id,tier):
 				current[layer.key]=true
+				if id=="char08" and layer.key=="Prop_Face":
+					var face := Art.tile(id,layer).get_image()
+					var at: Dictionary = layer.tiles[0]
+					for x in range(188,207):
+						var y := roundi(96.6-(x-186)*7.4/21.0)
+						check(face.get_pixel(x-int(at.x),y-int(at.y)).a>0.9,"Captain strap gap at "+str(x))
 				for tile:Dictionary in layer.tiles:
 					check(tile.w>0 and tile.h>0 and tile.u>=0 and tile.v>=0 and tile.u+tile.w<=tex.get_width() and tile.v+tile.h<=tex.get_height(),id+" "+layer.key)
 			check(current.has_all(previous.keys()) and current.size()>previous.size(),id+" unlocks")

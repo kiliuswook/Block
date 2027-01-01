@@ -366,6 +366,17 @@ static func tex(name: String) -> Texture2D:
 		t = load(ASSET_DIR + "reward_parts/" + name)
 	elif ResourceLoader.exists(ASSET_DIR + name):
 		t = load(ASSET_DIR + name)
+		# Trim the small ink spur above the fan, once per cached base icon.
+		if t != null and name in ["wpn_gust.png", "wpn_gust_2.png"] and t.get_size() == Vector2(192,192):
+			var img := t.get_image()
+			var radius := 53.0 if name == "wpn_gust.png" else 54.0
+			for x in range(47, 60):
+				var edge := 81.0 - sqrt(radius * radius - pow(x + 0.5 - 65.0, 2))
+				for y in range(23, 33):
+					var color := img.get_pixel(x,y)
+					color.a = minf(color.a, clampf(y+1.0-edge,0.0,1.0))
+					img.set_pixel(x,y,color)
+			t = ImageTexture.create_from_image(img)
 	_tex_cache[key] = t
 	return t
 

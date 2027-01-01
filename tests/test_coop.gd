@@ -100,6 +100,8 @@ func _one_run(r: int) -> void:
 	_check(b.cats.size() == CoopRules.PLAYERS, "냥이 %d마리" % b.cats.size())
 	_check(b.me == b.player and bool(b.me.get("mine")), "내 냥이 = $Player")
 	var t := 0.0
+	var countdown_ok := true
+	var countdown_frames := 0
 	var downs_seen := 0
 	var revive_ok := true
 	var down_at := {}
@@ -110,6 +112,10 @@ func _one_run(r: int) -> void:
 	while b.playing and t < 900.0:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
+		if inst._count > 0.0:
+			countdown_frames += 1
+			for cat in b.cats:
+				countdown_ok = countdown_ok and cat._motion_pose()[0].is_equal_approx(Vector2.ONE) and cat._squeeze != null
 		for c: Player in b.cats:
 			var s := int(c.get("seat"))
 			if not c.alive and not down_at.has(s):
@@ -140,6 +146,7 @@ func _one_run(r: int) -> void:
 	print("   floor=%d time=%.0fs downs=%d lines=%d bombs=%d" % [b.best_height, b.run_time, b.downs,
 			b.total_lines, b.bomb_count])
 	_check(not b.playing, "판이 끝났다 (%.0f초)" % t)
+	_check(countdown_frames > 0 and countdown_ok, "Countdown uses the neutral rig for every cat")
 	_check(b.standing_count() <= 1 or b.alive_count() == 0, "끝: 탈락 안 한 냥이 %d · 산 냥이 %d" % [b.standing_count(), b.alive_count()])
 	# 끝나는 길 둘: 마지막 1마리만 남음(탈락 셋) · 판 전체 쓰러짐(블록 아웃·넘침, 또는 한꺼번에 다 쓰러짐)
 	_check(b.out_place.size() >= CoopRules.PLAYERS - 1 or b.alive_count() == 0, "탈락 %d마리 · 산 냥이 %d" % [
