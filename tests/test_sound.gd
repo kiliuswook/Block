@@ -46,6 +46,9 @@ func _ready() -> void:
 	await get_tree().create_timer(Sfx.RECOVER_DELAY + 0.2).timeout
 	_check(is_equal_approx(Sfx._bgm_player.volume_db, -30.0), "재생 중 복구: BGM 볼륨을 건드리지 않음")
 	_check(Sfx._bgm_player.get_playback_position() >= pos, "재생 중 복구: 처음으로 돌아가지 않음")
+	# Let the audio thread release the active Ogg playback before quitting.
+	Sfx.stop_bgm()
+	await get_tree().create_timer(0.15).timeout
 	if failures == 0:
 		print("ALL TESTS PASSED")
 	else:

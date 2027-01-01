@@ -134,6 +134,8 @@ body #status,#boot-ci{background:white}
 #boot-ci{z-index:52}
 #boot-ci img,#boot-ci video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #boot-ci img{width:70%;height:40%;margin:auto}
+#boot-ci .symbol{width:100%;height:100%}
+#boot-ci:not(.finished) .wordmark,#boot-ci.finished .symbol{display:none}
 #boot-ci:not(.waiting) .load-note,#boot-ci:not(.waiting) .load-stage,#boot-ci.waiting>img{display:none}
 #boot-ci .load-note{position:absolute;bottom:max(9%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#091445;width:min(84%,340px);font-size:clamp(14px,2.6vh,22px)}
 #boot-ci progress{display:block;margin:10px auto 0;width:80%;height:15px;border:2px solid #091445;border-radius:16px;overflow:hidden;appearance:none;background:#e0f2ff}
@@ -203,7 +205,8 @@ body #status,#boot-ci{background:white}
  <div id="boot-error" hidden role="alertdialog" aria-labelledby="boot-reason"><section><h2 id="boot-reason"></h2><p></p><div><button type="button" class="boot-key" id="boot-help"></button><button type="button" class="boot-key" id="boot-retry"></button></div></section></div>
 </div>
 <div id="boot-ci">
- <img alt="WonderWheel" src="data:image/png;base64,__BRAND_LOGO__">
+ <img class="symbol" alt="WonderWheel" src="data:image/png;base64,__BRAND_SYMBOL__">
+ <img class="wordmark" alt="WonderWheel" src="data:image/png;base64,__BRAND_LOGO__">
  <video style="opacity:0" muted playsinline preload="auto" src="boot-v1/brand.mp4"></video>
  <div class="load-stage" aria-hidden="true"><img alt="" src="data:image/svg+xml;base64,__LOADING_ISLAND__"><img alt="" src="boot-v1/cream-b1.png"></div>
  <div class="load-note"><span role="status"></span><progress aria-label="Loading"></progress></div>
@@ -304,12 +307,22 @@ window.catBoot=(()=>{
  function endFilm(){
   if(ended||failed||unveiled)return
   ended=true;film.pause();film.hidden=true
+  if(film.ended)ci.classList.add('finished')
   if(skip.hidden){
    ci.classList.add('waiting')
    performance.mark('loading-island')
   }
   else autoClose=setTimeout(closeBrand,Math.max(0,1200-(performance.now()-readyAt)))
  }
+ // Mobile browsers may suspend Web Audio until touchend, also after a tab switch.
+ let gameAudio
+ function resumeGameAudio(){
+  if(gameAudio && ['suspended','interrupted'].includes(gameAudio.state)){
+   gameAudio.resume().catch(()=>{}) // Retry on the next user gesture.
+  }
+ }
+ for(const type of ['pointerdown','pointerup','touchend','keydown'])
+  window.addEventListener(type,resumeGameAudio,{capture:true,passive:true})
  canvas.inert=true
  for(const type of inputs)window.addEventListener(type,intercept,{capture:true,passive:false})
  film.onplaying=()=>{if(!ended&&!failed&&!unveiled){film.style.opacity=1;performance.mark('brand-start')}}
@@ -320,6 +333,7 @@ window.catBoot=(()=>{
  const cream=new Image()
  cream.src='boot-v1/cat1.png'
  return {font,progress,fail,
+  bindAudio(ctx){gameAudio=ctx},
   get portrait(){return cream?.naturalWidth ? cream.src : null},
   browserIntro(){return true},
   warming(){return prewarming=!unveiled&&!failed},

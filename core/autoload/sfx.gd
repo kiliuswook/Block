@@ -44,12 +44,18 @@ func _ready() -> void:
 			AudioServer.add_bus(i)
 			AudioServer.set_bus_name(i, bus)
 			AudioServer.set_bus_send(i, "Master")
+	# Web sample playback can stay silent even with a running AudioContext.
+	# Mix music and effects through the same Godot stream and volume buses.
 	for i in POOL_SIZE:
 		var p := AudioStreamPlayer.new()
+		if OS.has_feature("web"):
+			p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 		p.bus = "SFX"
 		add_child(p)
 		_pool.append(p)
 	_bgm_player = AudioStreamPlayer.new()
+	if OS.has_feature("web"):
+		_bgm_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	_bgm_player.bus = "BGM"
 	add_child(_bgm_player)
 	_build_sounds()

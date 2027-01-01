@@ -67,11 +67,18 @@ j=s.index('preloader.setProgressFunc(this.config.onProgress)')
 i=s.rindex('\n\t\t\t\t\t\t});',0,j)
 s=s[:i]+s[i:].replace('});','}).catch(reject);',1)
 assert 'const task = transfer.then' in s and 'IDBFS.indexedDB().open(name,' in s
+# The intro consumes touches before Godot can receive its own resume event.
+audio_init = 'GodotAudio.ctx=ctx;'
+assert s.count(audio_init) == 1
+s = s.replace(audio_init, audio_init + 'window.catBoot.bindAudio(ctx);')
 f.write_bytes(s.encode())
 
 shutil.copytree(src/'boot-v1',p/'boot-v1',dirs_exist_ok=True)
 shutil.copyfile(src.parent.parent/'shared/sky_race/cloud_b1.svg',p/'boot-v1/cloud_b1.svg')
 shell=(src/'shell.html').read_text('utf8').replace('__CONFIG__',json.dumps(config,separators=(',',':'))).replace('__JS__',version(f))
+# Exact first frame of boot-v1/brand.mp4, including its portrait padding.
+symbol = (src/'brand-first.png').read_bytes()
+shell = shell.replace('__BRAND_SYMBOL__',base64.b64encode(symbol).decode('ascii'))
 logo = (src.parent.parent/'shared/assets/video/wonderwheel_logo.png').read_bytes()
 shell = shell.replace('__BRAND_LOGO__',base64.b64encode(logo).decode('ascii'))
 # Share the native interstitial art with the browser before the pack is mounted.
