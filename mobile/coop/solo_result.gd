@@ -16,6 +16,9 @@ var pose := F.CatPose.new()
 func _ready() -> void:
 	super()
 	popup = get_parent()
+	# Keep the wallet target registered while the level card covers the result.
+	popup._lvup.visibility_changed.connect(func() -> void:
+		modulate.a = 0.0 if popup._lvup.visible else 1.0)
 	left_key.text = tr("BATTLE_TO_LOBBY")
 	left_key.pressed.connect(_exit.bind(false))
 	right_key.pressed.connect(_exit.bind(true))
@@ -136,3 +139,37 @@ func _reward(p: F,x: float,value: int,gold: bool) -> void:
 		p.text("+%d"%value,x+94,312,54,24,Color("ae5200") if gold else F.Blue)
 	else:
 		p.text("오늘 한도" if F.ko() else "Daily cap",x+91,312,60,14,F.Muted)
+
+const Celebration := preload("res://mobile/ui/level_celebration.gd")
+
+func layout_level_card(face: Control, ok: Button, bonus: Button) -> void:
+	var bounds: Vector2 = face.get_parent().size
+	var h := 476 if bonus.visible else 410
+	var u := minf(bounds.x / 390.0, bounds.y / (h + 32.0))
+	face.size = Vector2(354, h) * 2
+	face.pivot_offset = face.size / 2
+	face.position = (bounds - face.size) / 2
+	face.scale = Vector2.ONE * u / 2
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for b in [ok, bonus]:
+		b.size = Vector2(636, 108)
+		b.position = Vector2(36, (h - 78 - (66 if b == bonus else 0)) * 2)
+		b.set("hit_pad_max", 8.0)
+		# BmUi refreshes ad styles when its availability changes.
+		if b == bonus:
+			b.set_meta("fs", 32)
+			b.remove_meta("finish_unit")
+		F.key(b, b == ok, 2.0)
+	bonus.get_theme_stylebox("disabled").bg_color = F.Ice
+	ok.add_theme_font_size_override("font_size", F.UI.fit_size(F.font(), ok.text, 580, 38, 20))
+	face.queue_redraw()
+
+func draw_level_card(face: Control, time: float, amount: int, start: int, total: int) -> void:
+	var p := F.new(face, Vector2.ZERO, 2)
+	p.panel(354, roundi(face.size.y / 2))
+	p.box(9, 9, 336, 274, 20, F.Ink)
+	p.xp_bar(total, 307)
+	p.xf = p.xf.translated_local(Vector2(0, 8))
+	p.reset()
+	Celebration.draw_level(p, time, amount, Account.level_at(start), Account.level_at(total))
+	p.finish()

@@ -454,6 +454,7 @@ func _refresh_bm() -> void:
 				not Bm.vip_on())
 	else:
 		BmUi.set_ad_button(_lv2x_btn, "", "", "", BmUi.WAIT)
+	_layout_solo_level()
 
 
 func _on_gold2x() -> void:
@@ -480,6 +481,7 @@ func _on_levelup2x() -> void:
 		_refresh_bm()
 		if Bm.showcase():
 			BmUi.set_ad_button(_lv2x_btn, Bm.fail_text(true), "", "", BmUi.DONE)
+			_layout_solo_level()
 		return
 	_lv2x_got = true
 	_lvup_gold += got
@@ -612,7 +614,12 @@ func _build_levelup() -> void:
 	_lvup.add_child(dim)
 	_lvup_face = Control.new()
 	_lvup_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lvup_face.draw.connect(func() -> void: _scoped(_draw_levelup))
+	_lvup_face.draw.connect(func() -> void:
+		if solo_view != null:
+			solo_view.draw_level_card(_lvup_face, _lvup_time, _lvup_gold, _xp_from, _xp_to)
+		else:
+			_scoped(_draw_levelup))
+	_lvup.resized.connect(_layout_solo_level)
 	_lvup.add_child(_lvup_face)
 	var ok := Button.new()
 	ok.text = tr("UI_CONFIRM")
@@ -631,33 +638,43 @@ func _build_levelup() -> void:
 	UiKit.grow_hit(_lv2x_btn, 120.0, 40.0)  # 누르는 칸 화면 120 px (2026-12-25 UI/UX)
 
 
+func _layout_solo_level() -> void:
+	if solo_view != null and _lvup.visible:
+		solo_view.layout_level_card(_lvup_face, _lvup.get_meta("ok"), _lv2x_btn)
+
+
 func _open_levelup() -> void:
 	var vp := get_viewport_rect().size
 	_refresh_bm()
-	# 12-25 5차 70: [보상 2배]가 [확인]에 겹쳐 닿았다 — 두 버튼 같은 높이 LVUP_BTN_H, 사이 LVUP_BTN_GAP(돌기 포함)
-	var card := Vector2(850.0, 950.0 if _lv2x_btn.visible else 810.0)
-	_lv2x_btn.position = Vector2((card.x - 400.0) / 2.0,
-			card.y - 30.0 - LVUP_BTN_H - LVUP_BTN_GAP - LVUP_BTN_H)
-	_lvup_face.position = ((vp - card) / 2.0).floor()
-	_lvup_face.size = card
-	if vp.y > vp.x:
-		_lvup_face.pivot_offset = card / 2.0
-		_lvup_face.scale = Vector2.ONE * minf((vp.x - 140.0) / card.x, 1.3)
-	var ok: Button = _lvup.get_meta("ok")
-	ok.position = Vector2((card.x - ok.size.x) / 2.0, card.y - 30.0 - ok.size.y)
+	if solo_view == null:
+		# 12-25 5차 70: [보상 2배]가 [확인]에 겹쳐 닿았다 — 두 버튼 같은 높이 LVUP_BTN_H, 사이 LVUP_BTN_GAP(돌기 포함)
+		var card := Vector2(850.0, 950.0 if _lv2x_btn.visible else 810.0)
+		_lv2x_btn.position = Vector2((card.x - 400.0) / 2.0,
+				card.y - 30.0 - LVUP_BTN_H - LVUP_BTN_GAP - LVUP_BTN_H)
+		_lvup_face.position = ((vp - card) / 2.0).floor()
+		_lvup_face.size = card
+		if vp.y > vp.x:
+			_lvup_face.pivot_offset = card / 2.0
+			_lvup_face.scale = Vector2.ONE * minf((vp.x - 140.0) / card.x, 1.3)
+		var ok: Button = _lvup.get_meta("ok")
+		ok.position = Vector2((card.x - ok.size.x) / 2.0, card.y - 30.0 - ok.size.y)
 	_lvup.visible = true
 	_lvup_face.queue_redraw()
-	_lift_buttons(_lvup)
+	if solo_view != null:
+		_layout_solo_level()
+	else:
+		_lift_buttons(_lvup)
 	Sfx.play("record")
 	if _lvup_tw != null and _lvup_tw.is_valid():
 		_lvup_tw.kill()
-	_lvup_time = LVUP_END
+	var duration := 1.92 if solo_view != null else LVUP_END
+	_lvup_time = duration
 	if not UiMotion._skip():
 		_lvup_time = 0.0
 		_lvup_tw = create_tween()
 		_lvup_tw.tween_method(func(v: float) -> void:
 			_lvup_time = v
-			_lvup_face.queue_redraw(), 0.0, LVUP_END, LVUP_END)
+			_lvup_face.queue_redraw(), 0.0, duration, duration)
 
 
 func _draw_levelup() -> void:

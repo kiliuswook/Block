@@ -141,6 +141,8 @@ func open(fake_time := Rules.MATCH_FAKE_TIME) -> void:
 	_public_room = lobby_keys and coop and not room.make_private and room.join_code == "" and size.y>size.x
 	_skins.clear()
 	_people.fill("")
+	_participant_count = 0
+	_count_at = -1.0
 	_second = ""
 	mm.coop = coop
 	room_mode = coop and (room_ok == 1 or (room_ok < 0 and ROOM.can_use()))
@@ -415,7 +417,8 @@ const BLUE := Color("395c91")
 var _public_room := false
 var _people := ["","","",""]
 var _arrival := [0.0,0.0,0.0,0.0]
-var _joined_count := [0,0,0,0]
+var _participant_count := 0
+var _count_at := -1.0
 var _second := ""
 var _beat := 0.0
 var _copy_font: FontVariation = Meadow.FONT.duplicate()
@@ -453,24 +456,28 @@ func _update_room() -> void:
 	_cancel.text = "매칭 취소" if _ko() else tr("BATTLE_CANCEL")
 	_cancel.size = Vector2(318,55)*u
 	_cancel.position = size*0.5 + Vector2(-159,173)*u
+	# Count confirmed seats when their cards appear, including a batch of AI arrivals.
+	var instant := UiMotion._skip()
 	var delay := 0.0
-	var filled := 0
-	for p: Dictionary in slots:
-		if not p.is_empty():
-			filled += 1
-	var arrivals := []
+	var shown := 0
 	for i in 4:
 		var p: Dictionary = slots[i]
 		var key := "" if p.is_empty() else ("self" if p.get("me",false) else str(p.get("id",""))+"#"+str(p.get("nick","")))
 		if key != _people[i]:
+			var occupied: bool = _people[i] != "" and _t >= _arrival[i]
 			_people[i] = key
 			if key != "":
-				_arrival[i] = _t+delay
-				arrivals.append(i)
-				delay += 0.075
-	# Seats can fill out of order. The meter counts players, not seat indices.
-	for j in arrivals.size():
-		_joined_count[arrivals[j]] = filled-arrivals.size()+j+1
+				# Replacing an occupied seat must not briefly lower the count.
+				_arrival[i] = _t if occupied else _t + delay
+				if not occupied:
+					delay += 0.14
+		if instant:
+			_arrival[i] = _t - 1.0
+		if not p.is_empty() and not p.get("preview", false) and _t >= _arrival[i]:
+			shown += 1
+	if shown != _participant_count:
+		_count_at = _t if shown > _participant_count and not instant else -1.0
+		_participant_count = shown
 	var tick := str(room.state)+str(ceili(_remaining())) if room_mode else ""
 	if tick != _second:
 		_second = tick
@@ -518,10 +525,8 @@ func _draw_room() -> void:
 			var side := 1 if x==18 else -1
 			draw_line(Vector2(x+side*a,75.5+j),Vector2(x+side*width,75.5+j),Color("e7f8ff"),1.1)
 	_box(Rect2(96,31,229,65),Color.WHITE,15)
-	var filled := 0
 	var bots := 0
 	for p in slots:
-		if not p.is_empty(): filled += 1
 		if p.get("ai",false): bots += 1
 	var done := _done>=0
 	var sec := _remaining()
@@ -550,28 +555,27 @@ func _draw_room() -> void:
 	_label(msg,210,53,218,22)
 	_label(detail,210,79,218,15,BLUE)
 	var at := Vector2(58,63)
-	var pulse := 1.0+0.055*sin(PI*clampf((_t-_beat)/0.22,0,1))
-	var check := 0.0
-	if done and not UiMotion._skip():
-		check = sin(PI*clampf(_done/0.24,0,1))
-		pulse = 1.0+0.12*check
-	draw_circle(at+Vector2(0,3),29.5*pulse,INK)
-	draw_circle(at,29.5*pulse,INK)
-	draw_circle(at,27*pulse,Color("cce9ff"))
-	var frac := 1.0 if done or sec<0 else clampf(sec/(5 if count else 10),0,1)
-	if frac>0: draw_arc(at,24*pulse,-PI/2,TAU*frac-PI/2,64,SUN,6*pulse,true)
-	draw_circle(at,22*pulse,INK)
-	draw_circle(at,20.5*pulse,Color.WHITE)
+	var pulse := 0.0 if UiMotion._skip() else sin(PI * clampf((_t - _beat) / 0.2, 0, 1))
+	draw_circle(at + Vector2(0, 3), 36, INK)
+	draw_circle(at, 36, INK)
+	draw_circle(at, 25, SUN)
 	if done:
-		draw_polyline([at+Vector2(-10,0)*pulse,at+Vector2(-3,7)*pulse,at+Vector2(11,-8)*pulse],INK,4*pulse,true)
-		if check>0:
-			draw_circle(at,32*pulse,Color("fff79c",check),false,2,true)
+		var check := 0.0 if UiMotion._skip() else sin(PI * clampf(_done / 0.24, 0, 1))
+		var z := 1.0 + 0.12 * check
+		draw_polyline([at + Vector2(-12, 0)*z, at + Vector2(-4, 8)*z, at + Vector2(12, -10)*z], INK, 5, true)
+	elif sec < 0:
+		_label("···", 58, 63, 42, 26)
 	else:
-		_label("···" if sec<0 else str(maxi(0,ceili(sec)))+("초" if _ko() else "s"),58,63,39,19*pulse)
+		var fraction := clampf(sec / (5.0 if count else 10.0), 0.0, 1.0)
+		if fraction > 0:
+			var tip := TAU * fraction - PI / 2
+			draw_arc(at, 30.5, -PI/2, tip, 80, Color("43efff"), 6.5, true)
+			draw_circle(at + Vector2.from_angle(tip) * 30.5, 3.3, Color.WHITE)
+		_label(str(ceili(sec)), 58, 63, 43, 34 * (1.0 + 0.09 * pulse))
 	_label("참가 인원" if _ko() else "Players",52,133,68,17)
-	_label("%d / 4"%filled,121,133,62,18,Color("005aff"))
-	for i in 4:
-		_box(Rect2(223+i*29,127,25,11), (SUN if i==0 else Color("39dfff")) if i<filled else Color("e7f3ff"),6,1,INK if i<filled else Color("aac7e2"))
+	var pop := sin(PI * clampf((_t - _count_at) / 0.18, 0.0, 1.0))
+	_label(str(_participant_count),105,133 - 2 * pop,20,18 + 5 * pop,Color("005aff"))
+	_label("/ 4",132,133,32,18,Color("005aff"))
 	var base := _xf
 	for i in 4:
 		var origin := Vector2(18+164*(i%2),154+130*floori(i/2.0))
@@ -579,11 +583,11 @@ func _draw_room() -> void:
 		var z := 1.0 if slots[i].is_empty() else 1.0-0.17*pow(1-f,2)*cos(PI*1.6*f)
 		_xf = base.translated_local(origin+Vector2(77,60)*(1-z)).scaled_local(Vector2.ONE*z)
 		draw_set_transform_matrix(_xf)
-		_draw_seat(i,slots[i] if f>0 else {})
+		_draw_seat(i,slots[i] if _t >= _arrival[i] else {})
 	_xf = base
 	draw_set_transform_matrix(base)
 	if not done and not UiMotion._skip():
-		_join_effects(filled)
+		_join_effects()
 	if not done and not _cancel.button_pressed:
 		_box(Rect2(18,428,318,54),INK,15)
 	if done:
@@ -591,16 +595,12 @@ func _draw_room() -> void:
 		_label("게임으로 이동 중" if _ko() else tr("COOP_MATCHED"),177,452,300,20,BLUE)
 	draw_set_transform(Vector2.ZERO)
 
-func _join_effects(filled: int) -> void:
-	var peak := 0.0
+func _join_effects() -> void:
 	for i in 4:
 		var age := _t-float(_arrival[i])
 		if age<=0 or age>=0.32 or slots[i].is_empty() or slots[i].get("me",false):
 			continue
 		var strength := sin(PI*age/0.32)
-		peak = maxf(peak,strength)
-		var meter := mini(filled,int(_joined_count[i]))-1
-		_box(Rect2(222+meter*29,125,27,15),Color.TRANSPARENT,7,2,Color("ffab0a",strength))
 		var center := Vector2(95+164*(i%2),214+130*floori(i/2.0))
 		var k := 1.0-pow(1.0-minf(age/0.185,1.0),3)
 		var half := Vector2(77,60)*k
@@ -614,8 +614,6 @@ func _join_effects(filled: int) -> void:
 			draw_colored_polygon(points,SUN if j%2 else Color("69edff"))
 			points.append(points[0])
 			draw_polyline(points,INK,1.0,true)
-	if peak>0:
-		_box(Rect2(96,120,50,26),Color.TRANSPARENT,12,2,Color("00bdd8",peak))
 
 func _draw_seat(i: int,p: Dictionary) -> void:
 	var r := Rect2(0,0,154,119)

@@ -843,7 +843,7 @@ const RECORD_START := 0.48
 const RECORD_DURATION := 1.74
 const LEVEL_START := 1.05
 const LEVEL_DURATION := 2.20
-const LEVEL_COINS := 18
+const Celebration := preload("res://mobile/ui/level_celebration.gd")
 const CELEBRATION_GAP := 0.12
 var _record_at := RECORD_START
 var _promotion_at := PROMOTION_START
@@ -1018,7 +1018,7 @@ func _draw_finish() -> void:
 	if record_time > 0 and record_time < RECORD_DURATION:
 		_draw_record_ribbon(p, record_time)
 	if level_time > 0 and level_time < LEVEL_DURATION:
-		_draw_level_reward(p, level_time, level_gold)
+		Celebration.draw_level(p, level_time, level_gold, int(pay.levels[0]) - 1, int(pay.levels[-1]), LEVEL_DURATION)
 	if my_rank==1 and _t<FX_END: _draw_confetti((base*Vector2(177,272+dy-XP_SPACE)).y)
 	p.finish()
 
@@ -1027,28 +1027,6 @@ func _promotion_alpha() -> float:
 	if not _show_focus or t<=0 or t>=PROMOTION_DURATION or _forfeit or _early or not _has_promotion():
 		return 0.0
 	return smoothstep(0,.24,t)*(1.0-smoothstep(PROMOTION_DURATION-.27,PROMOTION_DURATION,t))
-
-func _promotion_ribbon(p: Finish,y: float,w: float,h: float,title: String,fs: int) -> void:
-	var x := 177.0-w/2
-	for side in [-1,1]:
-		var pt := Vector2(177+side*w/2,y+6)
-		var strip := PackedVector2Array()
-		for v in [Vector2(-17,-10),Vector2(21,-14),Vector2(13,1),Vector2(23,15),Vector2(-16,12)]:
-			strip.append(pt+v*Vector2(side,1))
-		draw_colored_polygon(strip,Color("ff9c16"))
-		strip.append(strip[0])
-		draw_polyline(strip,Finish.Ink,3,true)
-	p.box(x,y-h/2+4,w,h,12,Finish.Ink)
-	p.box(x,y-h/2,w,h,12,Color("ffac00"),3)
-	p.box(x+3,y-h/2+3,w-6,h-10,9,Finish.Sun)
-	p.box(x+12,y-h/2+4,w-24,2,1,Color("ffffba"))
-	p.text(title,x+8,y-2,w-16,fs)
-
-func _promotion_rays(at: Vector2,rad: float,t: float,a: float) -> void:
-	for i in 16:
-		var j := t*.45+i*TAU/16
-		var r := rad*(1.0 if i%2 else .78)
-		draw_polygon(PackedVector2Array([at,at+Vector2.from_angle(j-.085)*r,at+Vector2.from_angle(j+.085)*r]),PackedColorArray([Color("fff594",a),Color("fff594",0),Color("fff594",0)]))
 
 func _draw_promotion(p: Finish,vis: float) -> void:
 	var t := _t/PACE-_promotion_at
@@ -1072,7 +1050,7 @@ func _draw_promotion(p: Finish,vis: float) -> void:
 	var zoom := maxf(.001,vis)
 	p.xf=base.translated_local(center*(1-zoom)).scaled_local(Vector2.ONE*zoom)
 	p.reset()
-	_promotion_rays(center,184,t,.85)
+	Celebration.rays(p,center,184,t,.85)
 	for i in 2:
 		var r := 71.0+i*6.0+3*boom
 		draw_arc(center,r,-PI/2+t*1.5,PI*1.5+t*1.5,80,Color("ffe471",.85-i*.44),2,true)
@@ -1081,7 +1059,7 @@ func _draw_promotion(p: Finish,vis: float) -> void:
 	draw_circle(center,57,Color("fff9df"))
 	p.text("티어 승급!" if ko else "Tier up!",35,27,284,30,Finish.Sun,0,3)
 	var text1 := name0 if t<.48 else name1
-	_promotion_ribbon(p,212,193,44,text1,30)
+	Celebration.ribbon(p,212,193,44,text1,30)
 	p.text(name0+"  →  "+name1+"    "+UiKit.commas(before+delta)+("점" if ko else " pts"),28,252,298,17,Color.WHITE)
 	var flip := absf(1-2*smoothstep(.34,.62,t))
 	var factor := maxf(.001,flip)
@@ -1142,7 +1120,7 @@ func _draw_record_ribbon(p: Finish, t: float) -> void:
 	var z := .60 + .40 * a + .028 * hit
 	p.xf = base.translated_local(center).scaled_local(Vector2.ONE * z).translated_local(-Vector2(177, 116))
 	p.reset()
-	_promotion_ribbon(p, 116, 264, 46, "", 21)
+	Celebration.ribbon(p, 116, 264, 46, "", 21)
 	ResultFx.glint(self, Rect2(50, 98, 254, 34), (t - .44) / .64)
 	p.icon("art_crown.png", 79, 113 - 3 * hit, 35)
 	p.text("신기록!" if Finish.ko() else "Best!", 100, 115, 90, 24)
@@ -1154,97 +1132,15 @@ func _draw_record_ribbon(p: Finish, t: float) -> void:
 	p.reset()
 
 
-# 궤적과 표시액에 같은 시계를 사용한다. 낮은 FPS에서 여러 개가 한꺼번에 닿아도 합계는 같다.
-static func _coin_variation(i: int) -> float:
-	return fmod((i / 2) * .618 + (.11 if i % 2 else 0.0), 1.0)
-
-
-static func _coin_flight(i: int, t: float) -> float:
-	return (t - .17 - .068 * (i / 2)) / (.86 + .2 * _coin_variation(i))
-
-
 func _level_gold_shown(t: float) -> int:
 	var bonus := int(pay.get("level_gold", 0))
 	if bonus <= 0 or not _show_focus or _early or _forfeit or not _has_level_reward() or t >= LEVEL_DURATION:
 		return bonus
 	var landed := 0
-	for i in LEVEL_COINS:
-		if _coin_flight(i, t) >= 1.0:
+	for i in Celebration.LEVEL_COINS:
+		if Celebration.coin_flight(i, t) >= 1.0:
 			landed += 1
-	return roundi(float(bonus) * landed / LEVEL_COINS)
-
-
-func _draw_level_coins(p: Finish, t: float) -> float:
-	var base := p.xf
-	var impact := 0.0
-	for i in LEVEL_COINS:
-		var k := _coin_flight(i, t)
-		if k <= 0 or k >= 1.14:
-			continue
-		var side := -1 if i % 2 == 0 else 1
-		if k >= 1:
-			var flash := ResultFx.pulse((k - 1) / .14)
-			impact = maxf(impact, flash)
-			p.icon("art_sparkle.png", 177 + side * 88, 193, 23 * flash)
-			continue
-		var v := _coin_variation(i)
-		var arc := Vector2(52 + 22 * v, 100 + 41 * v)
-		var pos := Vector2(177 + side * (45 + 43 * k + arc.x * sin(PI * k)), 142 + 56 * k - arc.y * sin(PI * k))
-		var velocity := Vector2(side * (43 + arc.x * PI * cos(PI * k)), 56 - arc.y * PI * cos(PI * k))
-		var a := smoothstep(0, .13, k) * (1.0 - .55 * smoothstep(.9, 1, k))
-		var spin := .23 + .77 * absf(cos(k * TAU * (1 + v) + i / 2))
-		var tail := pos - velocity.normalized() * a * (12 + 13 * v)
-		draw_line(tail, pos, Color("ffd141", .66 * a), 3, true)
-		if (i / 2) % 2 == 0:
-			p.icon("art_sparkle.png", tail.x, tail.y, 10 * a)
-		p.xf = base.translated_local(pos).rotated_local(side * (k * 2 + v)).scaled_local(Vector2(spin, 1))
-		p.reset()
-		p.icon("coin.png", 0, 0, (15 + 12 * v) * a)
-		p.xf = base
-		p.reset()
-	return impact
-
-
-func _draw_level_reward(p: Finish, t: float, amount: int) -> void:
-	var base := p.xf
-	var lv := int(pay.levels[-1])
-	var a := smoothstep(0, .22, t) * (1.0 - smoothstep(LEVEL_DURATION - .26, LEVEL_DURATION, t))
-	var c := Vector2(177, 127)
-	var pop := sin(PI * smoothstep(.26, .66, t))
-	p.box(3, 3, 348, 328, 23, Color("081442", a * .84))
-	var stage := base.translated_local(c * (1 - a)).scaled_local(Vector2.ONE * a)
-	p.xf = stage
-	p.reset()
-	_promotion_rays(c, 181, t, .86)
-	var impact := _draw_level_coins(p, t)
-	for i in 6:
-		var side := -1 if i % 2 == 0 else 1
-		var y := 70 + (i / 2) * 53 + 8 * sin(t * 5 + i)
-		p.icon("art_sparkle.png", 177 + side * (87 + 16 * (i % 3)), y, 14 + 6 * sin(6 * t + i))
-	p.text("레벨업!" if Finish.ko() else "Level up!", 27, 26, 300, 30, Finish.Sun, 0, 3)
-	var zoom := .935 * (1 + .13 * pop + .07 * ResultFx.pulse((t - .12) / .27))
-	var at := c + Vector2.DOWN * 35 * (1 - smoothstep(0, .38, t))
-	var star := stage.translated_local(at).scaled_local(Vector2.ONE * zoom)
-	p.xf = star
-	p.reset()
-	p.icon("star_big.png", 0, 0, 148)
-	p.text("LEVEL", -43, -9, 86, 13, Color("774108"))
-	var scale_n := (1.0 + .23 * pop) * maxf(.01, smoothstep(.06, .32, t))
-	p.xf = star.translated_local(Vector2(0, 13)).scaled_local(Vector2.ONE * scale_n)
-	p.text("%02d" % lv, -39, 0, 78, 33, Color("542602"))
-	var show_bonus := smoothstep(.29, .54, t)
-	if show_bonus > 0:
-		var pos := Vector2(177, 219)
-		var g := show_bonus * (1 + .07 * ResultFx.pulse((t - .40) / .3))
-		p.xf = stage.translated_local(pos * (1 - g)).scaled_local(Vector2.ONE * g)
-		p.reset()
-		_promotion_ribbon(p, 219, 190, 43, "", 18)
-		ResultFx.glint(self, Rect2(106, 201, 142, 31), (t - .55) / .49)
-		p.icon("coin.png", 129, 218, 29 + 4 * impact)
-		p.text(("+%d 골드" if Finish.ko() else "+%d Gold") % amount, 148, 217, 107, 21)
-		p.text("Lv. %d  →  Lv. %d" % [int(pay.levels[0]) - 1, lv], 52, 258, 250, 17, Color.WHITE)
-	p.xf = base
-	p.reset()
+	return roundi(float(bonus) * landed / Celebration.LEVEL_COINS)
 
 
 func _standing(p: Finish,f: RefCounted) -> void:
