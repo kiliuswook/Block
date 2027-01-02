@@ -4169,7 +4169,21 @@ func _cell_rect(c: Vector2i) -> Rect2:
 	return Rect2(Vector2(c) * CELL, Vector2.ONE * CELL)
 
 
+# Canvas coordinates include camera smoothing, hold offsets and screen shake.
+var _block_window := Rect2()
+
+func _block_draw_window() -> Rect2:
+	return Rect2()
+
+func _piece_offscreen(cells: Array, pose: Transform2D) -> bool:
+	# Keep the entire rotated piece, including its ore, ice and landing rim.
+	for c: Vector2i in cells:
+		if _block_window.intersects(pose * _cell_rect(c)):
+			return false
+	return true
+
 func _draw() -> void:
+	_block_window = _block_draw_window()
 	var w := COLS * CELL
 	var h := rows * CELL
 	var top := 0.0
@@ -4180,7 +4194,8 @@ func _draw() -> void:
 	# Limit drawing only. Simulation and replay retain every settled cell.
 	var lo := floori(top/CELL)
 	var hi := rows
-	if mode == Mode.ENDLESS and cam and OS.has_feature("web"):
+	var web_clip := mode == Mode.ENDLESS and cam != null and OS.has_feature("web")
+	if web_clip:
 		var visible_board := get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
 		lo = maxi(lo,floori(visible_board.position.y/CELL)-3)
 		hi = mini(rows,ceili(visible_board.end.y/CELL)+3)
@@ -4190,8 +4205,12 @@ func _draw() -> void:
 		draw_line(Vector2(0, y * CELL), Vector2(w, y * CELL), grid_col)
 	_draw_record_line(w)
 	var show_hidden := mode == Mode.ENDLESS
-	for c in grid:
-		if show_hidden and cam and OS.has_feature("web") and (c.y < lo or c.y > hi):
+	var clip_blocks := _block_window.has_area()
+	if clip_blocks:
+		lo = floori(_block_window.position.y / CELL)
+		hi = floori(_block_window.end.y / CELL)
+	for c: Vector2i in grid:
+		if (clip_blocks or web_clip) and (c.y < lo or c.y > hi):
 			continue
 		if show_hidden or c.y >= 0:
 			if anchor.has(c):
@@ -4783,6 +4802,8 @@ func _draw_piece() -> void:
 		m *= _piece_entry_transform(entry_age, cells)
 	if piece_state == PieceState.FALLING:
 		m.origin.y += _press_offset(-1)
+	if _block_window.has_area() and _piece_offscreen(cells, m):
+		return
 	draw_set_transform_matrix(m)
 	for i in range(cells.size()):
 		var c: Vector2i = cells[i]
@@ -5061,6 +5082,7 @@ func _loose_draw_pose(_cells_drawn: Array, _gone: int, _pose: Transform2D) -> vo
 
 
 func _draw_loose() -> void:
+	var clip_blocks_for_loose := _block_window.has_area()
 	var previous := _jelly_contacts
 	_jelly_contacts = {}
 	var jelly := _uses_jelly_fall() and not loose.is_empty()
@@ -5136,6 +5158,11 @@ func _draw_loose() -> void:
 			draw_set_transform_matrix(fall)
 		if fall != Transform2D.IDENTITY:
 			_loose_draw_pose(cells, gone, fall)
+		# Contacts, audio and rider transforms above must run even outside the view.
+		if clip_blocks_for_loose and _piece_offscreen(cells, fall):
+			if fall != Transform2D.IDENTITY:
+				draw_set_transform(Vector2.ZERO)
+			continue
 		for i in cells.size():
 			if gone & (1 << i) != 0:
 				continue  # 장비에 맞아 부서진 칸

@@ -1572,6 +1572,13 @@ func _loose_draw_pose(cells: Array, gone: int, pose: Transform2D) -> void:
 			above += Vector2i.UP
 
 
+func _block_draw_window() -> Rect2:
+	if mode != Mode.ENDLESS or cam == null or jelly_hazards == null or not (solo or cats.size() == 4):
+		return Rect2()
+	# Recompute on every paint, with one extra cell beyond the full viewport.
+	var view := get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
+	return view.grow(CELL)
+
 func _draw() -> void:
 	_jam_poses.clear()
 	for r: Dictionary in ride:
@@ -1581,10 +1588,14 @@ func _draw() -> void:
 	super()
 	if haz != null:
 		for cell: Vector2i in haz.spike_pops:
+			if _block_window.has_area() and not _block_window.intersects(_cell_rect(cell).grow(CELL * 2.0)):
+				continue
 			_faces.burst(self, _cell_rect(cell), haz.spike_pops[cell])
 	for r: Dictionary in ride:
 		var cell := Vector2(float(r.x), float(r.y))
 		var pose: Transform2D = _jam_poses.get(Vector2i(cell), Transform2D.IDENTITY)
+		if _block_window.has_area() and not _block_window.intersects(pose * Rect2(cell * CELL, Vector2.ONE * CELL)):
+			continue
 		draw_set_transform_matrix(pose)
 		_paint_jam(cell * CELL)
 	if not ride.is_empty():

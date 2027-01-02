@@ -414,7 +414,14 @@ func _draw() -> void:
 	# 앉은 가시 블록 (격자 칸은 판이 회색으로 그려 두었다 — 위에 가시 그림을 덮는다)
 	var faces := board.has_method("paint_spike_face")
 	var spike_tex := UiKit.tex("art_spike.png") if not faces else null
+	# Separate CanvasItem: sample the current camera even if the board paints later.
+	var window := board._block_draw_window()
+	var clip_faces := window.has_area()
+	var first := floori(window.position.y / cell)
+	var last := floori(window.end.y / cell)
 	for c: Vector2i in board.grid:
+		if clip_faces and (c.y < first or c.y > last):
+			continue
 		if str(board.grid[c]) != SPIKE:
 			continue
 		var rr := board._cell_rect(c)
@@ -427,6 +434,8 @@ func _draw() -> void:
 	# 떨어지는 가시 블록 — 판이 블록 색으로 그린 칸 위에 가시 그림을 덮는다
 	for cells: Array in _spike_pieces():
 		for c: Vector2i in cells:
+			if clip_faces and (c.y < first or c.y > last):
+				continue
 			if faces:
 				board.call("paint_spike_face", self, board._cell_rect(c), 1.0, false, SPIKE_LIFE, _spike_mask(c, cells))
 			else:
