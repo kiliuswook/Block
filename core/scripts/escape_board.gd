@@ -4910,6 +4910,11 @@ func _contact_pose(cells: Array, contact: Dictionary) -> Transform2D:
 	return Transform2D(0.0, size, 0.0, pivot * (Vector2.ONE - size) + shift)
 
 
+# Boards with passengers can reuse the final draw pose without changing simulation coordinates.
+func _loose_draw_pose(_cells_drawn: Array, _gone: int, _pose: Transform2D) -> void:
+	pass
+
+
 func _draw_loose() -> void:
 	var previous := _jelly_contacts
 	_jelly_contacts = {}
@@ -4957,16 +4962,16 @@ func _draw_loose() -> void:
 				_jelly_contacts[key] = contact
 				if offset <= 0.0:
 					fall = _contact_pose(live_cells, contact)
-		if animate or not contact.is_empty():
+		if fall != Transform2D.IDENTITY:
 			draw_set_transform_matrix(fall)
 		if descent_style > 0 and ordinary:
 			_draw_descent(e, color, trail_time)
 		var age := float(e.get("entry_age", ENTRY_TIME))
 		var entering: bool = entry_style > 0 and age < ENTRY_TIME and e.s == PieceState.FALLING
 		if offset > 0:
-			draw_set_transform(Vector2(0,offset))
+			fall = Transform2D(0.0, Vector2(0,offset))
 		elif entering and not animate:
-			draw_set_transform_matrix(_piece_entry_transform(age, cells))
+			fall = _piece_entry_transform(age, cells)
 		if bounced:
 			# 닿은 블록이 바닥 쪽으로 납작 눌렸다가 펴진다 (아랫변 고정 — 바닥을 파고들지 않게)
 			var q := 1.0 - float(e.lt) / LAND_BOUNCE_TIME
@@ -4981,7 +4986,11 @@ func _draw_loose() -> void:
 				y1 = maxf(y1, cr.end.y)
 			var s2 := Vector2(1.0 + 0.10 * q, 1.0 - 0.14 * q)
 			var pivot := Vector2((x0 + x1) * 0.5, y1)
-			draw_set_transform(pivot * (Vector2.ONE - s2), 0.0, s2)
+			fall = Transform2D(0.0, s2, 0.0, pivot * (Vector2.ONE - s2))
+		if bounced or offset > 0 or (entering and not animate):
+			draw_set_transform_matrix(fall)
+		if fall != Transform2D.IDENTITY:
+			_loose_draw_pose(cells, gone, fall)
 		for i in cells.size():
 			if gone & (1 << i) != 0:
 				continue  # 장비에 맞아 부서진 칸
@@ -4996,7 +5005,7 @@ func _draw_loose() -> void:
 						Color(1.0, 0.96, 0.8, 0.3 + 0.45 * pulse), false, 3.0)
 		if rim:
 			jelly_hazards.landing_rim(self, _loose_cells(e) if gone != 0 else cells, progress, CELL)
-		if animate or not contact.is_empty() or bounced or entering or offset > 0:
+		if fall != Transform2D.IDENTITY:
 			draw_set_transform(Vector2.ZERO)
 
 

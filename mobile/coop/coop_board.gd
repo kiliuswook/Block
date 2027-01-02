@@ -1397,13 +1397,39 @@ func _shot_socket(e: Array, fallback: Vector2) -> Vector2:
 	return port
 
 
+# 방해 칸의 실제 위치는 ride가 관리하고, 그릴 때만 받침과 같은 변환을 쓴다.
+var _jam_poses := {}
+
+
+func _loose_draw_pose(cells: Array, gone: int, pose: Transform2D) -> void:
+	if _jam_poses.is_empty():
+		return
+	for i in cells.size():
+		if gone & (1 << i):
+			continue
+		var above: Vector2i = cells[i] + Vector2i.UP
+		while _jam_poses.has(above):
+			_jam_poses[above] = pose
+			above += Vector2i.UP
+
+
 func _draw() -> void:
+	_jam_poses.clear()
+	for r: Dictionary in ride:
+		# 온라인 수신 시에도 자유 낙하 중인 소수점 위치는 받침에 붙이지 않는다.
+		if float(r.v) == 0.0 and float(r.y) == roundf(float(r.y)):
+			_jam_poses[Vector2i(int(r.x), int(r.y))] = Transform2D.IDENTITY
 	super()
 	if haz != null:
 		for cell: Vector2i in haz.spike_pops:
 			_faces.burst(self, _cell_rect(cell), haz.spike_pops[cell])
 	for r: Dictionary in ride:
-		_paint_jam(Vector2(float(r.x), float(r.y)) * CELL)
+		var cell := Vector2(float(r.x), float(r.y))
+		var pose: Transform2D = _jam_poses.get(Vector2i(cell), Transform2D.IDENTITY)
+		draw_set_transform_matrix(pose)
+		_paint_jam(cell * CELL)
+	if not ride.is_empty():
+		draw_set_transform(Vector2.ZERO)
 	var shown: Dictionary = bar
 	if shown.is_empty():
 		return
