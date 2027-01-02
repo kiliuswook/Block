@@ -4,7 +4,7 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<script>
-window.cat29=true;window.cat28=true;window.catReserve27=true;
+window.catAudio30={done:false};window.cat29=true;window.cat28=true;window.catReserve27=true;
 if(window.AudioContext){
  const BaseCtx=window.AudioContext;
  window.AudioContext=class extends BaseCtx{constructor(options){super({...options,latencyHint:'balanced'})}};
@@ -82,14 +82,14 @@ if(window.AudioContext){
     }
    }
    await Promise.all([decode(),decode()]);
-  });
+  }).catch(()=>{}).finally(()=>{window.catAudio30.done=true});
  };
 })();
 
 
 </script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63344492,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=b3155dfb53e7118b"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63344176,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=807132d4c850e129"};
 for(const url of ['index.wasm']){
  const hint=document.createElement('link')
  hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.href=url
