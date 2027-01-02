@@ -4,7 +4,7 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63294836,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=26903235cb422edd"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63316140,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=e39798afb464e75f"};
 for(const url of ['index.wasm']){
  const hint=document.createElement('link')
  hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.href=url
@@ -113,7 +113,7 @@ body {
     const fine = window.matchMedia && window.matchMedia('(pointer:fine)').matches;
     const frameWidth = fine ? Math.min(width, Math.round(height * 9 / 16))
       : width > height * 0.9 ? Math.round(height * 3 / 4) : width;
-    const ratio = window.devicePixelRatio || 1;
+    const ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(921600/(frameWidth*height)));
     const pixelsX = Math.round(frameWidth * ratio), pixelsY = Math.round(height * ratio);
     canvas.style.width = frameWidth + 'px';
     canvas.style.height = height + 'px';
@@ -387,7 +387,7 @@ window.catBoot=(()=>{
 })()
 </script>
 
-<script onerror="catBoot.fail()" src="index.js?v=acfdb1378dd70243"></script>
+<script onerror="catBoot.fail()" src="index.js?v=8d14478add445b5b"></script>
 		<script>
 
 if(typeof Engine!=='undefined'){
@@ -507,10 +507,11 @@ if(new URLSearchParams(location.search).get('practice')==='fish-ice'){
  if(!window.fishStarted || !performance.getEntriesByName('cat-title').length)return;
  clearInterval(timer);
  const node=document.createElement('div')
- node.innerHTML='<style>#flab{position:fixed;z-index:100;left:50%;transform:translateX(-50%);top:max(10.3dvh,env(safe-area-inset-top));font:bold clamp(12px,1.85dvh,18px)/1.5 sans-serif;text-align:center;white-space:nowrap;pointer-events:none;color:white;text-shadow:0 1px 4px #040d33}#flab button,#flab a{font:inherit;display:inline-block;text-decoration:none;color:#091445;background:#f9fcff;border:2px solid #081646;box-shadow:0 2px #111b46;border-radius:16px;padding:6px 13px;margin:3px;pointer-events:auto;touch-action:manipulation}#flab button{background:#ffe147}#flab p{background:#091638dc;padding:7px 14px;border-radius:14px;margin:8px 0;color:white;font-weight:600}</style><div id="flab"><button type="button">↻ 다시 배치</button><a href="./">일반 플레이</a><p>오른쪽으로 이동해 생선을 먹어 보세요. 한 마리당 −1초<br>빙판 위에서 미끄러지고 아래에서 두 번 점프하세요.</p></div>'
+ node.innerHTML='<style>#flab{position:fixed;z-index:100;left:50%;transform:translateX(-50%);top:max(10.3dvh,env(safe-area-inset-top));font:bold clamp(12px,1.85dvh,18px)/1.5 sans-serif;text-align:center;white-space:nowrap;pointer-events:none;color:white;text-shadow:0 1px 4px #040d33}#flab button,#flab a{font:inherit;display:inline-block;text-decoration:none;color:#091445;background:#f9fcff;border:2px solid #081646;box-shadow:0 2px #111b46;border-radius:16px;padding:6px 13px;margin:3px;pointer-events:auto;touch-action:manipulation}#flab button{background:#ffe147}#flab p{background:#091638dc;padding:7px 14px;border-radius:14px;margin:8px 0;color:white;font-weight:600}</style><div id="flab"><button type="button">↻ 다시 배치</button><button type="button" id="skate">빙판 위로</button><a href="./">일반 플레이</a><p>오른쪽으로 이동해 생선을 먹어 보세요. 한 마리당 −1초<br>빙판 위에서 미끄러지고 아래에서 두 번 점프하세요.</p></div>'
  document.body.appendChild(node)
  let hint=node.querySelector('p'),reset=node.querySelector('button'),hide
  function show(){hint.hidden=false;clearTimeout(hide);hide=setTimeout(()=>hint.hidden=true,8500)}
+ node.querySelector("#skate").onclick=()=>{window.iceStart=true;window.fishReset=true;hint.hidden=true;document.querySelector("canvas").focus()}
  reset.onclick=()=>{window.fishReset=true;show();reset.blur();document.querySelector('canvas').focus()}
  show()
  },200)
