@@ -652,17 +652,26 @@ func _handle_input(delta: float) -> void:
 		velocity.y = minf(velocity.y + g * delta, MAX_FALL)
 	# 벽 붙기 (공중 동작 판): 공중에서 벽 쪽을 누르고 있으면 딱 붙어 멈췄다가(CLING_HOLD)
 	# 천천히 미끄러진다. 방금 차고 나온 벽에는 다시 붙지 않는다 — 한쪽 벽만 타고 오르는 길을 막는다.
+	if last_wall_side != 0 and cling_side == last_wall_side and (wall_dir != last_wall_side or int(signf(axis)) != wall_dir):
+		cling_t = 0.0  # 이전 벽의 미끄럼 시간이 반대편 벽의 붙기 시간을 깎지 않게 한다.
 	cling_side = 0
 	if board.air_moves and not on_floor and wall_dir != 0 \
 			and (int(signf(axis)) == wall_dir or (hook_hold > 0.0 and axis == 0.0)) \
-			and wall_dir != last_wall_side and knockback_timer <= 0.0 and dash_timer <= 0.0 \
+			and knockback_timer <= 0.0 and dash_timer <= 0.0 \
 			and velocity.y >= 0.0 and _can_cling(wall_dir):
-		if cling_t <= 0.0:
-			_sfx("land", 1.3, -6.0)  # 착 — 붙는 순간
-		cling_side = wall_dir
-		cling_t += delta
-		velocity.y = 0.0 if cling_t < CLING_HOLD else CLING_SLIDE
-		facing = -wall_dir  # 차고 나갈 쪽을 본다
+		if wall_dir == last_wall_side:
+			# 같은 벽에 돌아오면 미끄럼 자세만 복원한다. 정지·재도약은 주지 않는다.
+			if not fast_fall:
+				cling_side = wall_dir
+				cling_t = maxf(cling_t, CLING_HOLD) + delta
+				facing = -wall_dir
+		else:
+			if cling_t <= 0.0:
+				_sfx("land", 1.3, -6.0)  # 착 — 붙는 순간
+			cling_side = wall_dir
+			cling_t += delta
+			velocity.y = 0.0 if cling_t < CLING_HOLD else CLING_SLIDE
+			facing = -wall_dir
 	# Hug a wall while falling to slide down it slowly (unless fast-falling).
 	if not on_floor and wall_dir != 0 and not fast_fall and velocity.y > WALL_SLIDE_SPEED:
 		velocity.y = WALL_SLIDE_SPEED

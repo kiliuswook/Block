@@ -2152,6 +2152,16 @@ func _resolve_overlap_cells(piece_cells: Array) -> bool:
 	var side_max := SIDE_ESCAPE if kind_hits and not _shoving else CELL
 	for s in sides:
 		candidates.append([s[0], s[1], side_max])
+	# 한 칸 입구에 발끝만 걸린 경우. 기존 경로를 먼저 시도하고 같은 열 안에서만 보정한다.
+	if kind_hits and not _shoving and d_down <= CELL:
+		var col_x := floorf(full.get_center().x / CELL) * CELL
+		var dx := clampf(full.position.x, col_x, col_x + CELL - full.size.x) - full.position.x
+		if absf(dx) > 0.0 and absf(dx) <= CRUSH_MARGIN:
+			var shift := Vector2(dx, d_down + 1.0)
+			var slot := Rect2(full.position + shift, full.size)
+			var aligned := Rect2(slot.position.x, full.position.y, full.size.x, full.size.y)
+			if not rect_hits_solid(aligned.merge(slot)) and not rect_blocked_for_player(slot):
+				candidates.append([shift, d_down, CELL])
 	for cand in candidates:
 		if cand[1] > cand[2]:
 			continue

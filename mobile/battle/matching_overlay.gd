@@ -543,8 +543,8 @@ func _draw_room() -> void:
 		msg = "게임 시작까지"
 		detail = "AI 냥이 %d마리와 함께해요"%bots if bots>0 else "네 마리 모두 준비됐어요"
 	elif room.state=="open":
-		msg = "AI 합류까지"
-		detail = "빈자리는 AI 냥이가 채워요"
+		msg = "플레이어 찾는 중"
+		detail = "시간 종료 후 빈자리만 AI 합류"
 	elif room.state=="play":
 		msg = "이전 경기 진행 중"
 		detail = tr("COOP_ROOM_WAIT_GAME")
