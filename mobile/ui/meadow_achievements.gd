@@ -32,7 +32,14 @@ var _effect_end := 0.0
 func _ready() -> void:
 	super()
 	history.load(SEEN)
+	panel.item_rect_changed.connect(_refresh_reward_sizes)
 	Achv.changed.connect(_changed)
+
+func _refresh_reward_sizes() -> void:
+	if visible and page == LIST:
+		for cell in meters:
+			if is_instance_valid(cell):
+				cell.queue_redraw()
 
 func _changed() -> void:
 	if visible and page == LIST and not claiming:
@@ -224,7 +231,7 @@ func _list(animate: bool,fade := false,links := {}) -> void:
 		return a.score > b.score)
 	var y := 0
 	for row: Dictionary in rows:
-		var rh := 86 if row.count else 77
+		var rh := 102 if row.count else 96
 		var cell := Control.new()
 		cell.position.y = y
 		cell.size = Vector2(318,rh)
@@ -238,7 +245,7 @@ func _list(animate: bool,fade := false,links := {}) -> void:
 			if show_ready:
 				_effect_end = 1.12
 		if row.count:
-			var b := _hit(Rect2(227,37,86,48),_claim.bind(row.chain))
+			var b := _hit(Rect2(227,54,86,48),_claim.bind(row.chain))
 			b.draw.connect(func():
 				var dy := 2.7*M.press_depth(b)
 				_box(b,Rect2(7,1+dy,74,40-dy),Color("ffb811"),12,2)
@@ -309,26 +316,35 @@ func _icon(c: Control,key: String,r: Rect2) -> void:
 		_:
 			_cat_art(c,key,r)
 
+# 상단과 업적 목록의 확대율이 다르므로 같은 화면 높이로 환산한다.
+func _bolt_side(cell: Control) -> float:
+	if not is_instance_valid(energy_target):
+		return 32.0
+	var scale_y := cell.get_global_transform().get_scale().y
+	if scale_y <= 0.0:
+		return 32.0
+	return minf(46.0,67.0*energy_target.get_global_transform().get_scale().y/scale_y)
+
 func _draw_row(c: Control,row: Dictionary) -> void:
 	var key := str(row.chain.id)
 	var can := int(row.count)>0
-	var cy := c.size.y/2
+	var cy := c.size.y/2.0
 	_box(c,Rect2(Vector2.ZERO,c.size),GOLD if can else ICE,16,2 if can else 0)
-	var icon := Rect2(14,cy-19,38,38)
+	var icon := Rect2(7,cy-27,54,54)
 	if ICONS.has(key):
 		_atlas(c,ICONS[key],icon)
 	elif key == "CATS":
-		_cat_art(c,"cream",icon.grow(2))
+		_cat_art(c,"cream",icon.grow(7))
 	else:
 		_picture(c,"coin.png" if key=="GOLD" else "art_play.png",icon)
 	var label := tr("ACHV_%s_NAME"%key)
-	var span := 157 if can else 174
+	var span := 154 if can else 163
 	var tw := minf(profile_font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,54).x/3,span-70 if row.step!="" else span)
-	_txt(c,label,64,cy-21,tw+1,18)
+	_txt(c,label,68,cy-27,tw+1,18)
 	if row.step!="":
-		var x := 70+tw
-		_box(c,Rect2(x,cy-30,61,18),Color("ffde67") if can else Color("d6e9ff"),9)
-		_txt(c,row.step,x+2,cy-21,57,12,Color("305485"),true)
+		var x := 73+tw
+		_box(c,Rect2(x,cy-36,61,18),Color("ffde67") if can else Color("d6e9ff"),9)
+		_txt(c,row.step,x+2,cy-27,57,12,Color("305485"),true)
 	var text := tr("ACHV_%s_DESC"%key).format({"n":UiKit.commas(row.goal)})
 	if TranslationServer.get_locale().begins_with("ko"):
 		var desc := {"PLAY":"게임 %s판 플레이","GACHA":"캡슐 %s개 뽑기","GOLD":"골드 %s 모으기",
@@ -339,7 +355,7 @@ func _draw_row(c: Control,row: Dictionary) -> void:
 			text = "대표 캐릭터 설정하기"
 		elif key=="REPLAY_WATCH":
 			text = "랭킹에서 리플레이 보기"
-	_txt(c,text,64,cy+1,span,14,MUTED)
+	_txt(c,text,68,cy-2,span,15,MUTED)
 	var num := UiKit.commas(row.current)+" / "+UiKit.commas(row.goal)
 	var nw := minf(90,profile_font.get_string_size(num,HORIZONTAL_ALIGNMENT_LEFT,-1,39).x/3+2)
 	var amount := fill
@@ -354,28 +370,39 @@ func _draw_row(c: Control,row: Dictionary) -> void:
 			var u := (timer-0.48)/0.64
 			_rim(c,Color("ffac13",sin(PI*u)))
 			_shine(c,icon.get_center(),u,25,5)
-	_meter(c,Rect2(64,cy+18,span-nw-6,9),amount*float(row.current)/int(row.goal))
-	_txt(c,num,64+span-nw,cy+22,nw,13,INK,true)
+	var row_y := cy+23
+	_meter(c,Rect2(68,row_y-5,span-nw-6,10),amount*float(row.current)/int(row.goal))
+	_txt(c,num,68+span-nw,row_y,nw,13,INK,true)
 	var items: Array = row.rewards
 	if row.done:
 		_txt(c,tr("ACHV_COMPLETE"),244,cy,63,15,Color("007863"),true)
 	elif not can:
-		_icon(c,items[0].key,Rect2(248,cy-27,32,32))
-		_txt(c,"×%d"%items[0].n,232,cy+17,64,16,INK,true)
+		_box(c,Rect2(238,cy-39,72,78),WHITE,14)
+		var rc := Rect2(251,cy-35,46,46)
+		if items[0].key=="energy":
+			var side := _bolt_side(c)
+			rc=Rect2(rc.get_center()-Vector2.ONE*side/2,Vector2.ONE*side)
+		_icon(c,items[0].key,rc if items[0].key in ["energy","cans"] else rc.grow(6))
+		_txt(c,"×%d"%items[0].n,242,cy+24,64,17,INK,true)
 	else:
 		if items.size()>2:
 			_picture(c,"gift.png",Rect2(254,8,26,26))
-		else:
+		elif items.size()==2:
+			# 수량이 두 자리 이상이어도 옆 보상과 붙지 않도록 같은 열 아래에 놓는다.
 			for i in items.size():
-				var x := 232+i*39 if items.size()==2 else 244
-				var w := 20 if items.size()==2 else 26
-				_icon(c,items[i].key,Rect2(x,21-w/2.0,w,w))
-				_txt(c,("×" if w==26 else "")+str(items[i].n),x+w,21,20 if w==20 else 30,15,INK,true)
+				var center := 248+i*44
+				var side := minf(_bolt_side(c),34.0) if items[i].key=="energy" else 34.0
+				_icon(c,items[i].key,Rect2(Vector2(center,19)-Vector2.ONE*side/2,Vector2.ONE*side))
+				_txt(c,"×%d"%items[i].n,center-20,44,40,14,INK,true)
+		else:
+			var side := _bolt_side(c) if items[0].key=="energy" else 34.0
+			_icon(c,items[0].key,Rect2(Vector2(257,27)-Vector2.ONE*side/2,Vector2.ONE*side))
+			_txt(c,"×%d"%items[0].n,278,27,36,15,INK,true)
 
 func _draw_cup(c: Control,id: String,owned: bool) -> void:
 	_box(c,Rect2(0,0,54,60),Color("b2d9ff"),14,2)
 	_box(c,Rect2(2,2,50,52),GOLD if owned else Color("f6fbff"),12)
-	_picture(c,Achv.trophy_tex(id),Rect2(7,6,40,44))
+	_picture(c,Achv.trophy_tex(id),Rect2(2,0,50,54))
 	if not owned:
 		c.draw_circle(Vector2(47,51),10,ICE)
 		c.draw_circle(Vector2(47,51),10,INK,false,1.6,true)

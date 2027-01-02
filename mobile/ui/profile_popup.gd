@@ -185,6 +185,34 @@ func _cat(c: Control) -> void:
 	preload("res://core/scripts/player.gd").paint_cat(c,foot-Vector2(0,31.5),63,0,true,false,skin)
 	c.draw_set_transform(Vector2.ZERO)
 
+func _draw_edit_pencil(c: Control) -> void:
+	_box(c,Rect2(262,19,38,40),Color("ffa916"),12,2)
+	_box(c,Rect2(264,21,34,31),SUN,10)
+	c.draw_set_transform(Vector2(280.6,37.9),-PI*0.249)
+	var tint := Color("82defe")
+	var edge := Color("182450")
+	var pts := PackedVector2Array()
+	for i in 9:
+		var theta := PI/2+i*PI/8
+		pts.append(Vector2(-8.6,0)+Vector2(cos(theta),sin(theta))*2.1)
+	pts.append(Vector2(-4.7,-4.5))
+	for i in 13:
+		var theta := -PI/2+i*PI/12
+		pts.append(Vector2(6.9,0)+Vector2(cos(theta),sin(theta))*4.5)
+	pts.append(Vector2(-4.7,4.5))
+	c.draw_colored_polygon(pts,Color("ffe1b3"))
+	c.draw_circle(Vector2(6.9,0),4.45,Color("ff8290"),true,-1,true)
+	c.draw_rect(Rect2(5.6,-4.4,1.5,8.8),Color("ff8290"))
+	c.draw_rect(Rect2(-4.8,-4.45,10.5,8.9),tint)
+	c.draw_line(Vector2(-3,-2.1),Vector2(3.2,-2.1),Color.WHITE,1.6,true)
+	c.draw_line(Vector2(-4.7,-4.3),Vector2(-4.7,4.3),edge,1.1,true)
+	c.draw_line(Vector2(5.6,-4.3),Vector2(5.6,4.3),edge,1.1,true)
+	c.draw_circle(Vector2(-9,0),1.95,edge,true,-1,true)
+	pts.append(pts[0])
+	c.draw_polyline(pts,edge,1.38,true)
+	c.draw_set_transform(Vector2.ZERO)
+
+
 func _hero(c: Control) -> void:
 	c.draw_texture_rect_region(SKY,Rect2(0,0,318,155),Rect2(0,SKY.get_height()*0.25,SKY.get_width(),SKY.get_width()*155.0/318))
 	c.draw_texture_rect(ISLE,Rect2(3,92,128,64),false)
@@ -202,11 +230,7 @@ func _hero(c: Control) -> void:
 	var can_edit := mine and Platform.user_name().strip_edges() == ""
 	_txt(c,str(data.name),141,38,110 if can_edit else 158,21)
 	if can_edit:
-		_box(c,Rect2(263,21,36,39),Color("ffa916"),11,2)
-		_box(c,Rect2(265,23,32,30),SUN,9)
-		c.draw_line(Vector2(275,45),Vector2(287,33),INK,7,true)
-		c.draw_line(Vector2(275,45),Vector2(287,33),Color.WHITE,3,true)
-		c.draw_line(Vector2(272,49),Vector2(287,49),INK,2)
+		_draw_edit_pencil(c)
 	var lv := int(data.level)
 	if lv > 0:
 		_txt(c,"Lv.%d"%lv,141,77,65,17)
