@@ -180,11 +180,37 @@ class GodotProcessor extends AudioWorkletProcessor {
 			if (this.output.data_left() >= chunk) {
 				this.output.read(this.output_buffer);
 				GodotProcessor.write_output(output, this.output_buffer);
+    				// Ramp back over one render quantum after a main-thread stall.
+    				if (this.recovering) {
+    					for (let ch = 0; ch < output.length; ch++) {
+    						const samples = output[ch];
+    						for (let i = 0; i < samples.length; i++) {
+    							samples[i] *= i / (samples.length - 1);
+    						}
+    					}
+    					this.recovering = false;
+    				}
 				if (!this.threads) {
-					this.port.postMessage({ 'cmd': 'read', 'data': chunk });
+					// One request per four quanta, keeping most of the ring in reserve.
+    					this.used = (this.used || 0) + chunk;
+    					if (this.used >= Math.min(chunk * 4, this.output.buffer.length / 4) || this.output.data_left() < chunk) {
+    						this.port.postMessage({ 'cmd': 'read', 'data': this.used });
+    						this.used = 0;
+    					}
 				}
 			} else {
-				// this.port.postMessage('Output buffer has not enough frames! Skipping output frame.'); // Uncomment this line to debug output buffer.
+				// Join the last sample to silence without a discontinuity.
+    				if (!this.recovering) {
+    					for (let ch = 0; ch < output.length; ch++) {
+    						const last = this.output_buffer[chunk - output.length + ch];
+    						const samples = output[ch];
+    						for (let i = 0; i < samples.length; i++) {
+    							samples[i] = last * (1 - i / (samples.length - 1));
+    						}
+    					}
+    					this.recovering = true;
+    				}
+    				// this.port.postMessage('Output buffer has not enough frames! Skipping output frame.'); // Uncomment this line to debug output buffer.
 			}
 		}
 		this.process_notify();
