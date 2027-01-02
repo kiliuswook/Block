@@ -1,0 +1,7 @@
+· New title screen — the game starts right after the company logo
+· New players get the Claw Beam gear as a welcome gift
+· Smoother running, jumping and wall grip, plus cats that greet you in the lobby
+· A little ghost cat floats up when you go down
+· Tick-Tock Bomb range and cooldown adjusted, and bombs now explode at once when hit by bars or gear skills
+· Popups, buttons, rewards, results and the shop are clearer and feel better to use
+· The game version is now shown at the bottom of Settings
