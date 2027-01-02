@@ -108,6 +108,7 @@ func _draw() -> void:
 	var span := Vector2(maxc - minc + Vector2i.ONE)
 	var mini := minf(MINI, minf((size.x - pad) / span.x, (size.y - pad - caption_h) / span.y))
 	var origin := size / 2.0 + Vector2(0, caption_h * 0.5) - span * mini / 2.0 - Vector2(minc) * mini
+	var icy: bool = is_instance_valid(board) and board is EscapeBoard and board.treats != null and board.treats.upcoming.size() == cells.size()
 	var tile: Texture2D = block_tiles.get(next_type)
 	var grow := 1.0 + 0.18 * ease(_pop, 0.4)
 	var center := size / 2.0
@@ -148,9 +149,18 @@ func _draw() -> void:
 		else:
 			UiKit.block(self, Rect2(p + Vector2(2.0, 2.0), Vector2.ONE * (mini - 4.0)),
 					Board.COLORS[next_type], 3.0)
-		if is_instance_valid(board) and board is EscapeBoard and board.treats != null and not board.treats.upcoming.is_empty():
+		if icy:
 			board.treats.coat(self,Rect2(p,Vector2.ONE*mini),board.treats.upcoming[cells.find(c)])
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if icy and caption_h > 0.0:
+		var radius := size.y * 0.115
+		var at := Vector2(size.x * 0.155, size.y * 0.225)
+		draw_circle(at, radius * 1.33, Color("0d567b"))
+		for j in 6:
+			var arm := Vector2.from_angle(j * PI / 3) * radius
+			draw_line(at, at + arm, Color.WHITE, 2.8, true)
+			for side in [-1, 1]:
+				draw_line(at + arm * 0.52, at + arm * 0.76 + arm.orthogonal() * 0.22 * side, Color.WHITE, 2, true)
 	if _pop > 0.0 and preview_style == 0:
 		UiKit.round_rect(self, Rect2(Vector2.ZERO, size), Color(1.0, 1.0, 0.95, 0.25 * _pop), 16)
 

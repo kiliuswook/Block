@@ -781,6 +781,7 @@ const REWARD_SUN := Color("ffe125")
 const REWARD_DELAY := 0.14
 const REWARD_DURATION := 1.28
 const NOTICE_DURATION := 1.82
+const RECORD_NOTICE_DURATION := 1.42
 var _reward_age := REWARD_DURATION
 var _reward_lines := 0
 var _reward_combo := 0
@@ -860,7 +861,8 @@ func _tick_rewards(delta: float) -> void:
 		return
 	_icon_age = 0.0
 	_notice_age += delta
-	if _notice_age >= NOTICE_DURATION:
+	var duration := RECORD_NOTICE_DURATION if _notices[0].seat < 0 else NOTICE_DURATION
+	if _notice_age >= duration:
 		_notices.pop_front()
 		_notice_age = 0.0
 
@@ -933,10 +935,12 @@ func _draw_rewards() -> void:
 		draw_set_transform(Vector2.ZERO)
 	elif not _hold_notice():
 		if record:
-			at.y -= 38 * top_unit
+			at.y = board.portrait_top + 72 * top_unit
+			var live_floor := tr("HUD_FLOOR").format({"n": board.best_height})
+			_reward_text(at, _notice_age, RECORD_NOTICE_DURATION, 0.56, item.title, live_floor, 2)
 		else:
 			at.y = board.portrait_top + 34 * top_unit
-		_reward_text(at, _notice_age, NOTICE_DURATION, 0.86 if record else 0.5, item.title, item.sub, 3 if record else 0)
+			_reward_text(at, _notice_age, NOTICE_DURATION, 0.5, item.title, item.sub, 0)
 
 
 

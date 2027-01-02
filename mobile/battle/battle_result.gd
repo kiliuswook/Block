@@ -1116,14 +1116,15 @@ func _draw_record_ribbon(p: Finish, t: float) -> void:
 	var base := p.xf
 	var a := smoothstep(0, .21, t) * (1.0 - smoothstep(RECORD_DURATION - .22, RECORD_DURATION, t))
 	var hit := ResultFx.pulse((t - .12) / .36)
-	var center := Vector2(218, 105).lerp(Vector2(177, 106), a)
-	var z := .60 + .40 * a + .028 * hit
+	var center := Vector2(218, 105)
+	var z := .75 * (.60 + .40 * a + .028 * hit)
 	p.xf = base.translated_local(center).scaled_local(Vector2.ONE * z).translated_local(-Vector2(177, 116))
 	p.reset()
 	Celebration.ribbon(p, 116, 264, 46, "", 21)
 	ResultFx.glint(self, Rect2(50, 98, 254, 34), (t - .44) / .64)
 	p.icon("art_crown.png", 79, 113 - 3 * hit, 35)
-	p.text("신기록!" if Finish.ko() else "Best!", 100, 115, 90, 24)
+	var caption := "판 신기록" if Finish.ko() else tr("COOP_TEAM_RECORD").replace("☆", "").strip_edges()
+	p.text(caption, 100, 115, 90, 24)
 	p.text(tr("HUD_FLOOR").format({"n":team_floors}), 193, 113, 101, 34)
 	for d in [-1, 1]:
 		p.icon("art_sparkle.png", 177 + d * 118, 94, 18 * a)
@@ -1204,4 +1205,3 @@ func _loot(p: Finish, level_gold: int, xp_total: int) -> void:
 		p.text(title,x-8,187,55,15,Finish.Ink,-1)
 		p.text(word,x-48,213,96,24,Color("d43a50") if n<0 else Finish.Blue)
 		p.text(captions[j],x-48,238,96,13,Finish.Muted)
-

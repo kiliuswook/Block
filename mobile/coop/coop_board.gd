@@ -61,13 +61,23 @@ func _draw_lava_gauge(w: float) -> void:
 		draw_circle(rim, 7, Color(1, 0.9, 0.6, 0.7 + 0.3 * pulse))
 	var pos := Vector2(w * 0.5, bottom - 35)
 	var ink := Color("ffdf91") if gap > 1.0 else Color("fff4dc")
+	var near_badge := jelly_hazards != null
+	if near_badge:
+		draw_set_transform(pos - Vector2(0, 8), 0, Vector2.ONE * 1.26)
+		pos = Vector2.ZERO
+		ink = Color("fff7c2") if gap > 1.0 else Color.WHITE
+		draw_line(Vector2(-19, 0), Vector2(19, 0), Color("141830"), 52, true)
+		for offset in [-19, 19]:
+			draw_circle(Vector2(offset, 0), 26, Color("141830"))
 	for radius in [22.5, 19.5]:
 		var color := ink if radius > 20 else Color("861f18")
 		draw_line(pos - Vector2(19, 0), pos + Vector2(19, 0), color, radius * 2.0, true)
 		for offset in [-19, 19]:
 			draw_circle(pos + Vector2(offset, 0), radius, color)
 	draw_colored_polygon(PackedVector2Array([pos + Vector2(-26, -7), pos + Vector2(-7, -7), pos + Vector2(-16, 9)]), ink)
-	draw_string(ThemeDB.fallback_font, pos + Vector2(3, 10), str(maxi(1, ceili(gap))), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ink)
+	draw_string(ThemeDB.fallback_font, pos + Vector2(3, 10), str(maxi(1, ceili(gap))), HORIZONTAL_ALIGNMENT_LEFT, -1, 31 if near_badge else 28, ink)
+	if near_badge:
+		draw_set_transform(Vector2.ZERO)
 
 
 func _draw_pit_background(w: float, h: float, top: float) -> void:
@@ -1551,6 +1561,8 @@ func _draw() -> void:
 	var top := _view_top_y()
 	var shown_y := maxf(y, top)
 	var supports := _jam_supports(floori(float(shown.y)))
+	var crowded: bool = jelly_hazards != null and (not bomb_fuse.is_empty() or not bomb_drops.is_empty() or (haz != null and not haz.spike_life.is_empty()))
+	var seam := _jam_blend_weight()
 	if int(shown.s) == JAM_WARN_S:
 		var age := float(shown.t)
 		var left := BR.BAR_WARN - age
@@ -1565,18 +1577,20 @@ func _draw() -> void:
 				continue
 			if jelly_hazards != null:
 				var support := _jam_land_row(x, floori(float(shown.y)), supports)
-				_draw_danger_column(x, top, minf(bottom, (support + 1) * CELL), blink)
+				_draw_danger_column(x, top, minf(bottom, (support + 1) * CELL), blink, crowded, seam)
 			else:
 				draw_rect(Rect2(x * CELL, top, CELL, bottom - top), Color(1.0,0.25,0.2,0.08 + 0.08 * blink))
 			_paint_jam(Vector2(x * CELL, row))
 			var center := Vector2((x + 0.5) * CELL, row + CELL + (10.0 + 25.0 * pulse) * unit)
-			var half := CELL * 0.18
+			var half := CELL * (0.21 if crowded else 0.18)
 			var points := PackedVector2Array([center + Vector2(-half,-0.35*half),
 					center + Vector2(0,0.38*half), center + Vector2(half,-0.35*half)])
 			for pass_id in 2:
 				var width := (9.0 if pass_id == 0 else 4.6) * unit
 				var col := Color("111840") if pass_id == 0 else Color("ff9878")
-				col.a = alpha
+				if crowded and pass_id == 1:
+					col = Color("ffe9aa")
+				col.a = lerpf(alpha, clampf(left * 10.0, 0.0, 1.0), 0.45) if crowded else alpha
 				draw_polyline(points,col,width,true)
 				draw_circle(points[0],width*0.5,col,true,-1,true)
 				draw_circle(points[2],width*0.5,col,true,-1,true)
@@ -1590,16 +1604,39 @@ func _draw() -> void:
 		var land := _jam_land_row(x, floori(float(shown.y)), supports)
 		var stop := minf(bottom_y, (land + 1) * CELL)
 		if jelly_hazards != null:
-			_draw_danger_column(x, start, stop, 0.5)
+			_draw_danger_column(x, start, stop, 0.5, crowded, seam)
 		elif stop > start:
 			draw_rect(Rect2(x * CELL, start, CELL, stop - start), Color(1, 0.24, 0.22, 0.115))
 		_paint_jam(Vector2(x * CELL, shown_y))
 
 
-func _draw_danger_column(x: int, top: float, bottom: float, blink: float) -> void:
+# The background shader spans 18 rows, with a half-blend on each side of a seam.
+func _jam_blend_weight() -> float:
+	if jelly_hazards == null or ascent_view == null or not ascent_view.visible:
+		return 0.0
+	var height := ascent_view.rise
+	var zone := AscentView.Route.zone(height)
+	var local := fposmod(height, AscentView.Route.CYCLE) - float(AscentView.Route.START[zone])
+	var distance := AscentView.Route.span(zone) - local
+	if zone != 0 or height >= AscentView.Route.CYCLE:
+		distance = minf(local, distance)
+	return 1.0 - smoothstep(9.0, 9.0 + AscentView.Route.BLEND * 0.5, distance)
+
+
+func _draw_danger_column(x: int, top: float, bottom: float, blink: float, crowded: bool, seam: float) -> void:
 	if bottom <= top:
 		return
 	draw_rect(Rect2(x * CELL, top, CELL, bottom - top), Color(1, 0.22, 0.14, 0.035 + 0.07 * blink))
+	# Crossfade instead of stacking two red washes. Keep the line inside the unsafe cell.
+	var zone := Rect2(x * CELL, top, CELL, bottom - top)
+	if crowded and seam < 1.0:
+		draw_rect(zone, Color(1, 0.13, 0.06, (0.052 + 0.034 * blink) * (1.0 - seam)))
+	if seam > 0.0:
+		draw_rect(zone, Color("750e38", (0.13 + 0.03 * blink) * seam))
+		for dx in [-1, 1]:
+			if bar.holes.has(x + dx):
+				var at := Vector2((x + 0.5) * CELL + dx * (CELL * 0.5 - 3), top)
+				draw_line(at, at + Vector2(0, bottom - top), Color("ff806d", (0.38 + 0.25 * blink) * seam), 4, true)
 	draw_rect(Rect2(x * CELL, top, CELL, minf(150, bottom - top)), Color(1, 0.32, 0.23, 0.1))
 
 
@@ -1805,6 +1842,11 @@ func _draw_row_flash(w: float) -> void:
 		var cream := Color("fffbe3", alpha)
 		var edge := Vector2(w * 0.5 - 7, 0)
 		var h := 24 * (1.0 - out) + 1
+		if not booms.is_empty():
+			h *= 0.54
+			cream.a *= 0.78
+			tint.a *= 0.82
+			alpha *= 0.84
 		draw_line(mid - edge, mid + edge, Color("172345", alpha), h * 1.8 + 5 * alpha, true)
 		draw_line(mid - edge, mid + edge, tint, h * 1.8, true)
 		draw_line(mid - edge, mid + edge, cream, h, true)
@@ -1827,6 +1869,9 @@ func _draw_shards() -> void:
 		if sh.size() > 6:
 			size *= 0.78
 			tint.a *= 1.0 - smoothstep(0.28, 0.94, t)
+		if not booms.is_empty() and sh.size() > 6 and sh[6] == HitArt.ROW:
+			size *= 0.8
+			tint.a *= 0.77
 		var rect := Rect2(-size*0.5, size)
 		draw_set_transform(sh[0], sh[5])
 		draw_texture_rect_region(SUPPORT_SHEET, rect, Rect2(0,1536,96,96), tint)

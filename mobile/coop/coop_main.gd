@@ -828,7 +828,78 @@ func _mates() -> Array:
 	return out if out.size() == ps.size() - 1 else []
 
 
+# Keep the last result across the intermediate boot scene. This layer owns
+# the snapshot, never a reference to the old scene or its game state.
+class RetryCover extends CanvasLayer:
+	const Motion := preload("res://core/scripts/ui_motion.gd")
+	var solo_target := false
+	var still := TextureRect.new()
+	var elapsed := 0.0
+
+	func _ready() -> void:
+		layer = 120
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		still.mouse_filter = Control.MOUSE_FILTER_STOP
+		add_child(still)
+		still.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	func _process(delta: float) -> void:
+		elapsed += delta
+		var scene := get_tree().current_scene
+		# A failed load, cancelled match or unexpected modal must not block input.
+		if elapsed > 2.0:
+			queue_free()
+			return
+		if scene == null or not scene.is_node_ready():
+			return
+		if solo_target:
+			if scene.scene_file_path != SCENE:
+				return
+			if scene._play_buttons():
+				var jump := scene.get_node_or_null("TouchControls/JumpButton") as Control
+				if jump == null or not jump.is_visible_in_tree() or jump.size.x <= 0:
+					return
+		else:
+			var match_ui := scene.get_node_or_null("UI/Matching") as Control
+			if match_ui == null or not match_ui.is_visible_in_tree() or match_ui.modulate.a < 1.0:
+				return
+		set_process(false)
+		await RenderingServer.frame_post_draw
+		if Motion._skip():
+			queue_free()
+			return
+		still.texture = null
+		still.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var shade := ColorRect.new()
+		shade.color = Color(0.067, 0.141, 0.267, 0.53)
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(shade)
+		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var fade := create_tween()
+		fade.tween_property(shade, "modulate:a", 0.0, 0.13)
+		fade.tween_callback(queue_free)
+
+
+var _retry_started := false
+
+func _cover_retry() -> void:
+	_retry_started = true
+	if DisplayServer.get_name() == "headless":
+		return
+	var image := get_viewport().get_texture().get_image()
+	if image == null or image.is_empty():
+		return
+	var cover := RetryCover.new()
+	cover.name = "RetryCover"
+	cover.solo_target = solo
+	cover.still.texture = ImageTexture.create_from_image(image)
+	get_tree().root.add_child(cover)
+
+
 func _restart() -> void:
+	if _retry_started:
+		return
 	if not solo and Engine.has_meta("battle_unlocks"):
 		_to_title()
 		return
@@ -841,6 +912,8 @@ func _restart() -> void:
 		(load(TITLE_MOBILE) as GDScript).call("set_return_kind", "coop")
 		_to_title()
 		return
+	if solo or room_id == "":
+		_cover_retry()
 	if solo:  # 혼자라 매칭 없이 곧바로 새 판
 		Bm.use_play(Bm.PLAY_SINGLE)
 		Engine.set_meta("coop_setup", SoloRules.setup())

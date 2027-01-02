@@ -229,7 +229,11 @@ static func _fish_reward(node: Control,r: float) -> void:
 	var p := Vector2(c.x-w*0.5,y)
 	var rc := Rect2(p.x,y-r*0.49,w,r*0.98)
 	Kit.round_rect_outline(node,rc,edge,roundi(r*0.43),maxi(2,roundi(r*0.065)),glow)
-	var text := "준비!" if bool(node.get_meta("fish_ready")) else "장비 −1초"
+	var ko := TranslationServer.get_locale().get_slice("_", 0) == "ko"
+	var seconds := node.tr("COOP_SEC").format({"n": node.get_meta("fish_count", 1)})
+	var text := ("장비 −" if ko else "−") + seconds
+	if bool(node.get_meta("fish_ready")):
+		text = "준비!" if ko else "OK!"
 	node.draw_string(font,p+Vector2(0,r*0.23),text,HORIZONTAL_ALIGNMENT_CENTER,w,int(r*0.65),gold)
 
 

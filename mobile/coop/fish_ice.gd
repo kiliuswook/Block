@@ -3,11 +3,8 @@ extends RefCounted
 const INK := Color("0b183f")
 const SNOW := Color("eaffff")
 const AQUA := Color("56f7e2")
-const BLUE := Color("66caff")
-const FONT := preload("res://shared/assets/fonts/Paperlogy-8ExtraBold.ttf")
 const FISH_BODY := preload("res://mobile/coop/snack_body.svg")
 const FISH_TAIL := preload("res://mobile/coop/snack_tail.svg")
-const FISH_EYES := preload("res://mobile/coop/snack_eyes.svg")
 var on_ice := false
 var slide_age := 0.0
 var ice := {}
@@ -23,6 +20,10 @@ var rest := 0.0
 var used := -1
 var rng := RandomNumberGenerator.new()
 var button: Control
+var _flight_layer: Node2D
+const FLIGHT_TIME := 0.46
+const REACTION_TIME := 0.055
+const SPARK_TIME := 0.18
 var merging := []
 
 func _init() -> void:
@@ -141,11 +142,19 @@ func tick(b,dt: float) -> void:
 			spawn_fish(b,band)
 	if is_instance_valid(button):
 		if not rewards.is_empty():
-			button.set_meta("fish_pop",rewards.back().age)
+			# Keep the pair total until the second badge has finished fading.
+			var total := maxi(rewards.size(), int(button.get_meta("fish_count", 0)))
+			button.set_meta("fish_count", total)
+			button.set_meta("fish_pop", rewards.back().age)
+			_update_flight(b)
 			button.set_meta("fish_ready",rewards.back().ready)
 			button.queue_redraw()
 		elif button.has_meta("fish_pop"):
 			button.remove_meta("fish_pop")
+			button.remove_meta("fish_count")
+			button.remove_meta("fish_ready")
+			if is_instance_valid(_flight_layer):
+				_flight_layer.hide()
 			button.queue_redraw()
 	if panic>0 or fish.size() or rewards.size() or chips.size() or on_ice:
 		b.queue_redraw()
@@ -212,65 +221,137 @@ func coat(b,rc: Rect2,v: int) -> void:
 func draw(b) -> void:
 	if cap.x>=0 or cap_burst<0.52:
 		cap_art(b)
-	for i in fish.size():
-		var p: Vector2i = fish[i]
-		var k := time*8+i*2
-		var hop := pow(maxf(0,sin(k)),2)
-		var center := Vector2(p)*64+Vector2(32,-22-hop*13)
-		var dir := -1 if b.me.position.x<center.x else 1
-		var pose := Transform2D(-dir*hop*0.21,Vector2(dir*(1.05-0.05*hop),0.96+0.07*hop),0,center)
-		var rc := Rect2(-32,-23,64,46)
-		var pivot := Vector2(-15,2)
-		var wag := Transform2D(sin(k*2)*0.44,Vector2.ZERO)
-		wag.origin=pivot-wag.basis_xform(pivot)
-		b.draw_set_transform_matrix(pose*wag)
-		b.draw_texture_rect(FISH_TAIL,rc,false)
-		b.draw_set_transform_matrix(pose)
-		b.draw_texture_rect(FISH_BODY,rc,false)
-		var look := Vector2(absf(b.me.position.x-center.x),b.me.position.y-center.y).normalized()
-		b.draw_texture_rect(FISH_EYES,Rect2(rc.position+look*1.85,rc.size),false)
-		b.draw_set_transform(Vector2.ZERO)
-		var face := center+Vector2(0,-35)
-		b.draw_circle(face,12,INK)
-		b.draw_arc(face,9,-PI/2,TAU*left/6-PI/2,22,AQUA if left>1.5 else Color("ffbd46"),2.6,true)
-		b.draw_line(face,face+Vector2(0,-6),SNOW,2)
-		b.draw_line(face,face+Vector2(4,2),SNOW,2)
+	for cell: Vector2i in fish:
+		var foot := Vector2(cell) * 64 + Vector2(32, 0)
+		var phase := time + cell.x * 1.4
+		b.draw_circle(foot - Vector2(0, 2), 8, Color("75f4ff", 0.5))
+		_draw_puffer(b, foot - Vector2(0, 21), phase, left, b)
+		# The timer stays anchored while the fish bobs.
+		var face := foot - Vector2(0, 80)
+		var radius := 15.0 + (2.0 * sin(time * 15) if left < 1.5 else 0.0)
+		b.draw_circle(face, radius + 2, INK)
+		b.draw_arc(face, radius - 1, -PI / 2, TAU * left / 6 - PI / 2, 28, AQUA if left > 1.5 else Color("ffc84e"), 4, true)
+		b.draw_line(face, face + Vector2(0, -6), SNOW, 2)
+		b.draw_line(face, face + Vector2(4, 2), SNOW, 2)
 	for chip in chips:
 		var t: float = chip.age
-		if t>0.51:
+		var a := 1.0 - smoothstep(0.13, 0.42, t)
+		if a <= 0.05:
 			continue
-		for i in 15:
-			var q: Vector2 = chip.pt + Vector2.from_angle(i*2.4)*(110+(i*83)%240)*t+Vector2(0,480*t*t-135*t)
-			var d := Vector2.from_angle(t*13+i)*(1-t/0.56)
-			var tri := PackedVector2Array([q+d*16,q+d.orthogonal()*7,q-d*8-d.orthogonal()*5])
-			b.draw_colored_polygon(tri,SNOW if i%2 else BLUE)
-			b.draw_line(tri[0],tri[1],Color.WHITE,2)
+		var edge := Rect2(chip.pt - Vector2(31, 35), Vector2(62, 62))
+		b.draw_rect(edge, Color("99faff", a), false, 4, true)
+		for j in 9:
+			var v := Vector2.from_angle(j * 2.4 + 0.25)
+			var r := 7 + float(j % 3) * 2
+			var at: Vector2 = chip.pt + v * (24 + t * (94 + j % 4 * 50)) + Vector2(0, 480*t*t - 140*t)
+			var arm := Vector2.from_angle(j + t * 6) * r * a
+			var side := arm.orthogonal() * 0.68
+			b.draw_colored_polygon(PackedVector2Array([at + arm, at + side, at - arm, at - side]), Color("adfaff" if j % 2 else "ffffff", a))
+	if not rewards.is_empty() and (not is_instance_valid(button) or not button.is_visible_in_tree()):
+		_draw_flights(b, b)
+
+
+func _draw_puffer(b, pt: Vector2, phase: float, remaining: float, layer: CanvasItem, flying := false, roll := 0.0) -> void:
+	var delta: Vector2 = b.me.position-pt
+	var dir :=  -1.0 if delta.x<0 else 1.0
+	var near := 1.0-smoothstep(82, 175, delta.length())
+	var alarm := 1.0-smoothstep(44, 95, delta.length())
+	var hurry := 1.0-smoothstep(.4, 1.5, remaining)
+	var end := smoothstep(0, .17, remaining)
+	var gaze := tanh(sin(phase*10.5)*3)*hurry
+	var age := 6-remaining
+	var intro := .67+.33*smoothstep(0, .14, age)+.1*sin(PI*clampf(age/.23, 0, 1))
+	var breath := sin(phase*4)
+	var pos := pt+Vector2(2.1*hurry*sin(phase*32), -4-3*breath-4*near-3*alarm+12*(1-end))
+	var size := intro*(1.0+.08*near+.04*alarm)*end
+	if size < .02:
+		return
+	var pose := Transform2D(dir*(.05*breath+.1*gaze-.09*alarm), Vector2(dir*(1.0+.025*breath), .97-.03*breath+.09*near)*size, 0, pos)
+	if flying:
+		pose = Transform2D(roll, Vector2(-1.12, 1.18), 0, pt)
+		near = 1.0
+		alarm = 1.0
+	var rect := Rect2(-32, -23, 64, 46)
+	var pivot := Vector2(-15, 2)
+	var wag := Transform2D(.26*sin(phase*12)+(.38*alarm+.28*hurry)*sin(phase*39), Vector2.ZERO)
+	wag.origin = pivot-wag.basis_xform(pivot)
+	layer.draw_set_transform_matrix(pose*wag)
+	layer.draw_texture_rect(FISH_TAIL, rect, false)
+	layer.draw_set_transform_matrix(pose)
+	layer.draw_texture_rect(FISH_BODY, rect, false)
+	var ink := Color("101b40")
+	var surprise := near*.68+alarm*.32
+	for j in 2:
+		var eye := Vector2(19.4 if j==0 else 6.6, -4.4-surprise)
+		var r: float = (7.6 if j==0 else 9.7)+surprise*1.7
+		layer.draw_circle(eye, r+1.2, ink, true, -1, true)
+		layer.draw_circle(eye, r-1.1, Color.WHITE, true, -1, true)
+		if flying:
+			var reach := r*.395
+			var width := r*.266
+			for side in [-1, 1]:
+				var arm := Vector2(reach, side*reach)
+				layer.draw_line(eye-arm, eye+arm, ink, width, true)
+				for endpt in [eye-arm, eye+arm]:
+					layer.draw_circle(endpt, width*.5, ink, true, -1, true)
+			continue
+		var look := eye+Vector2(lerpf(2.6, gaze*3.3, hurry), clampf(delta.y*.045, -2, 2))
+		layer.draw_circle(look, r*(.51-.15*alarm), ink, true, -1, true)
+		layer.draw_circle(look-Vector2(1.1, 1.3), 1.25, Color.WHITE, true, -1, true)
+	var gap := .72+.24*sin(phase*7)+surprise*.5+hurry*.11
+	layer.draw_set_transform_matrix(pose*Transform2D(0, Vector2(1, gap), 0, Vector2(16.8, 9)))
+	layer.draw_circle(Vector2.ZERO, 6.9, ink, true, -1, true)
+	layer.draw_circle(Vector2.ZERO, 5, Color("ff8053"), true, -1, true)
+	layer.draw_circle(Vector2.ZERO, 2.8, ink, true, -1, true)
+	layer.draw_set_transform(Vector2.ZERO)
+
+
+# A child of the skill button draws over the touch controls without taking input.
+# Keep geometry in board units, including when the viewport or button moves.
+func _update_flight(b) -> void:
+	if not is_instance_valid(_flight_layer):
+		_flight_layer = Node2D.new()
+		_flight_layer.name = "FishFlight"
+		button.add_child(_flight_layer)
+		_flight_layer.draw.connect(_draw_flights.bind(b, _flight_layer))
+	_flight_layer.visible = rewards.back().age < REACTION_TIME + FLIGHT_TIME + SPARK_TIME
+	if _flight_layer.visible:
+		_flight_layer.transform = button.get_global_transform_with_canvas().affine_inverse() * b.get_global_transform_with_canvas()
+		_flight_layer.queue_redraw()
+
+
+func _flight_path(origin: Vector2, target: Vector2, progress: float) -> Vector2:
+	var first := Vector2(target.x - 245, origin.y + 135)
+	var second := target + Vector2(-147, -58)
+	return origin.bezier_interpolate(first, second, target, progress)
+
+
+func _draw_flights(b, layer: CanvasItem) -> void:
+	if not is_instance_valid(b):
+		return
+	var has_target := is_instance_valid(button) and button.is_visible_in_tree()
+	var rim := Vector2.ZERO
+	if has_target:
+		var to_board: Transform2D = b.get_global_transform_with_canvas().affine_inverse() * button.get_global_transform_with_canvas()
+		var radius := to_board.basis_xform(Vector2(button.size.x * 0.5, 0)).length()
+		rim = to_board * (button.size * 0.5) + Vector2(-0.92, -0.47) * radius
 	for fx in rewards:
-		var t: float = fx.age
-		var end: Vector2 = fx.pt+Vector2(0,-76)
-		if is_instance_valid(button) and button.visible:
-			end = b.get_global_transform_with_canvas().affine_inverse()*(button.get_global_transform_with_canvas()*(button.size*0.5))
-		var u := minf(t/0.36,1.0)
-		if t < 0.42:
-			var pop := 1-t/0.42
-			for i in 8:
-				var d := Vector2.from_angle(i*TAU/8)
-				var pt: Vector2 = fx.pt+d*(30+48*(1-pop))
-				b.draw_line(pt,pt+d*pop*22,Color("ffe453"),pop*6+1,true)
-			var tag: Vector2 = fx.pt+Vector2(-75,-61-84*t)
-			b.draw_string_outline(FONT,tag,"−1",HORIZONTAL_ALIGNMENT_CENTER,150,46,11,INK)
-			b.draw_string(FONT,tag,"−1",HORIZONTAL_ALIGNMENT_CENTER,150,46,Color("fff366"))
-		if u<1:
-			var pos: Vector2 = fx.pt
-			for i in range(6,-1,-1):
-				var v := maxf(0,u-i*0.033)
-				pos = fx.pt.lerp(end,v)+Vector2(65,-48)*sin(PI*v)
-				b.draw_circle(pos,14-i*1.9,AQUA if i%2 else SNOW)
-			b.draw_circle(pos,26,INK)
-			b.draw_circle(pos,22,Color("ffdb32"))
-			b.draw_circle(pos,17,INK)
-			b.draw_line(pos,pos+Vector2(0,-12),SNOW,4,true)
-			b.draw_line(pos,pos+Vector2(9,5),SNOW,4,true)
+		var age: float = fx.age - REACTION_TIME
+		var origin: Vector2 = fx.pt + Vector2(17, -12)
+		var target := rim if has_target else origin + Vector2(0, -76)
+		if age < FLIGHT_TIME:
+			var u := maxf(0, age / FLIGHT_TIME)
+			for i in range(5, 0, -1):
+				var prev := u - 0.038 * i
+				if prev > 0:
+					layer.draw_circle(_flight_path(origin, target, prev), 7 - i, AQUA if i % 2 else SNOW)
+			var at := _flight_path(origin, target, u)
+			_draw_puffer(b, at, time + fx.pt.x * 0.01, 3.0, layer, true, -0.48 * sin(TAU * u))
+		elif age < FLIGHT_TIME + SPARK_TIME:
+			var life := (age - FLIGHT_TIME) / SPARK_TIME
+			for i in 7:
+				var arm := Vector2.from_angle(i * TAU / 7)
+				layer.draw_circle(target + arm * (18 + life * 26), 5 * (1 - life), SNOW if i % 2 else Color("ffe982"))
 
 # A negative age is an untouched tile. Once started a countdown never resets.
 var stones := {}
@@ -507,6 +588,8 @@ func cap_art(b) -> void:
 		return
 	var center := Vector2(cap)*64+Vector2(32,0)
 	var grow := smoothstep(WARN,READY,cap_age)
+	if cap_age<=0 and grow<=0:
+		return
 	var load_k := smoothstep(0,PRESS,cap_press)
 	var pulse := 0.5+0.5*sin(cap_age*8)
 	if cap_shade==null:
@@ -519,23 +602,51 @@ func cap_art(b) -> void:
 		cap_shade.gradient = Gradient.new()
 		cap_shade.gradient.offsets = PackedFloat32Array([0.0,0.38,0.72,1.0])
 		cap_shade.gradient.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0.74),Color(1,1,1,0.22),Color(1,1,1,0)])
-	b.draw_texture_rect(cap_shade,Rect2(center-Vector2(40,57),Vector2(80,72)),false,Color(AQUA,0.2+0.13*pulse))
-	if grow<1:
-		b.draw_texture_rect(cap_shade,Rect2(center-Vector2(31,9),Vector2(62,16)),false,Color("fcffc4",1-grow))
-	for j in 6:
-		var k := fposmod(cap_age*1.35+float(j)/6,1)
-		var at := center+Vector2(24*sin(j*8.4+k*1.3),-3-k*(36+grow*45))
-		var radius := 4*sin(k*PI)
-		b.draw_circle(at,radius,Color("fffaac") if j%2 else AQUA)
-		if j%2:
-			b.draw_line(at-Vector2(0,radius*1.9),at+Vector2(0,radius*1.9),Color.WHITE,1.8)
+	# The first glint is rooted at the block edge. Each mote starts at the surface.
+	var light := smoothstep(0.0,0.44,cap_age)
+	var warmth := light*(1-grow)
+	var halo := Vector2(18+62*light,10+62*light)
+	var focus := center-Vector2(0,3+light*11+grow*7)
+	b.draw_texture_rect(cap_shade,Rect2(focus-halo/2,halo),false,Color(AQUA,light*(0.2+0.13*pulse)+0.18*warmth))
+	if cap_age>=0 and grow<1:
+		var seed := smoothstep(0,0.24,cap_age)*(1-grow)
+		var glow := Vector2(12+45*light,7+12*light)
+		b.draw_texture_rect(cap_shade,Rect2(center-Vector2(0,3)-glow/2,glow),false,Color("fff4aa",seed))
+		b.draw_circle(center-Vector2(0,3),3.8*seed,Color(SNOW,seed))
+		for j in 7:
+			var q := clampf((cap_age-0.075-j*0.056)/0.50,0,1)
+			if q<=0 or q>=1:
+				continue
+			var side := -1.0 if j%2 else 1.0
+			var dx := side*(4+j*2+sin(q*PI)*10)*(1-q*q)
+			var at := center+Vector2(dx,-2-(24+j%3*9)*q-9*sin(q*PI))
+			var fade := sin(q*PI)*(1-grow)
+			var radius := (3.2+j%3)*fade
+			b.draw_circle(at,radius,Color(AQUA if j%2 else Color("fff3ac"),fade))
+			if j%2==0 and radius>1:
+				b.draw_line(at-Vector2(0,radius*1.8),at+Vector2(0,radius*1.8),Color(SNOW,fade),1.8)
 	if grow<=0:
 		return
+	if cap_age>WARN:
+		# No pre-populated particle cloud. Stagger the idle spores as the cap unfolds.
+		for j in 6:
+			var life := (cap_age-WARN)*1.35-float(j)/6
+			if life<=0:
+				continue
+			var k := fposmod(life,1)
+			var at := center+Vector2(24*sin(j*8.4+k*1.3),-3-k*81)
+			var radius := 4*sin(k*PI)
+			b.draw_circle(at,radius,Color("fffaac") if j%2 else AQUA)
+			if j%2 and radius>0.5:
+				b.draw_line(at-Vector2(0,radius*1.9),at+Vector2(0,radius*1.9),Color.WHITE,1.8)
 	# Soft ambient occlusion stays on the top bevel, separate from the luminous cap.
 	var w := (48+10*load_k)*grow
 	b.draw_texture_rect(cap_shade,Rect2(center+Vector2(1-w/2,0),Vector2(w,10+3*load_k)),false,Color("232044",0.32+0.18*load_k))
 	b.draw_texture_rect(cap_shade,Rect2(center+Vector2(-15,0),Vector2(30,7)),false,Color("311831",0.55*grow))
-	b.draw_set_transform(center,0,Vector2(grow,grow*(1-0.53*load_k)))
+	# Unfold from a narrow stem, settle with the base pinned to the same pixel.
+	var unfurl := smoothstep(0.0,1.0,grow)
+	var lift := sin(grow*PI)*0.17 if cap_age>0 else 0.0
+	b.draw_set_transform(center,0,Vector2(0.6*grow+0.4*unfurl,(grow+lift)*(1-0.53*load_k)))
 	var stem := PackedVector2Array([Vector2(-12,1),Vector2(-8,-10),Vector2(-11,-22),Vector2(11,-22),Vector2(8,-10),Vector2(12,1),Vector2(-12,1)])
 	b.draw_colored_polygon(stem,Color("fff5c7"))
 	b.draw_polyline(stem,INK,3.5,true)
