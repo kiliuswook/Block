@@ -4128,13 +4128,22 @@ func _draw() -> void:
 		top = minf(0.0, cam.position.y - view_below)
 	_draw_pit_background(w, h, top)
 	var grid_col: Color = _well_skin().get("grid", Color(1, 1, 1, 0.04))
+	# Limit drawing only. Simulation and replay retain every settled cell.
+	var lo := floori(top/CELL)
+	var hi := rows
+	if mode == Mode.ENDLESS and cam and OS.has_feature("web"):
+		var visible_board := get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
+		lo = maxi(lo,floori(visible_board.position.y/CELL)-3)
+		hi = mini(rows,ceili(visible_board.end.y/CELL)+3)
 	for x in range(1, COLS):
-		draw_line(Vector2(x * CELL, top), Vector2(x * CELL, h), grid_col)
-	for y in range(int(floor(top / CELL)) + 1, rows):
+		draw_line(Vector2(x * CELL, maxf(top,lo*CELL)), Vector2(x * CELL, hi*CELL), grid_col)
+	for y in range(lo + 1, hi):
 		draw_line(Vector2(0, y * CELL), Vector2(w, y * CELL), grid_col)
 	_draw_record_line(w)
 	var show_hidden := mode == Mode.ENDLESS
 	for c in grid:
+		if show_hidden and cam and OS.has_feature("web") and (c.y < lo or c.y > hi):
+			continue
 		if show_hidden or c.y >= 0:
 			if anchor.has(c):
 				_draw_bedrock(c)

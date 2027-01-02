@@ -32,12 +32,38 @@ var _sounds := {}  # name -> AudioStream (OGG file, else synthesized WAV)
 var _bgm_tracks := {}  # name -> AudioStream (OGG file or rendered WAV), cached
 var _pool: Array[AudioStreamPlayer] = []
 var _pool_i := 0
+var _web_last := {}
+var _mix: JavaScriptObject
+var _native_music := false
+var _retry := 0.0
+var _deadline := 0
+
+func _process(dt: float) -> void:
+	# The bank may finish decoding after the first play request on a cold load.
+	_retry -= dt
+	if _retry > 0:
+		return
+	_retry = 0.25
+	if Time.get_ticks_msec() > _deadline or _bgm_name.is_empty() or _native_music:
+		set_process(false)
+		return
+	if _bgm_player.playing and _mix.music(_bgm_name, _bgm_player.get_playback_position()):
+		_native_music = true
+		if _bgm_tween:
+			_bgm_tween.kill()
+		_bgm_tween = create_tween()
+		_bgm_tween.tween_property(_bgm_player,"volume_db",-65.0,0.12)
+		_bgm_tween.tween_callback(_bgm_player.stop)
+		set_process(false)
 var _bgm_player: AudioStreamPlayer
 var _bgm_name := ""
 var _bgm_tween: Tween
 
 
 func _ready() -> void:
+	set_process(false)
+	if OS.has_feature("web"):
+		_mix = JavaScriptBridge.get_interface("catMixer")
 	for bus in ["BGM", "SFX", "Voice"]:  # Voice = 냥이 목소리 (autoload Voice, voice.md)
 		if AudioServer.get_bus_index(bus) == -1:
 			var i := AudioServer.bus_count
@@ -53,6 +79,11 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		_pool.append(p)
+	if OS.has_feature("web"):
+		var ceiling := AudioEffectLimiter.new()
+		ceiling.ceiling_db = -1.5
+		ceiling.threshold_db = 0.0
+		AudioServer.add_bus_effect(0,ceiling)
 	_bgm_player = AudioStreamPlayer.new()
 	if OS.has_feature("web"):
 		_bgm_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
@@ -94,6 +125,32 @@ func play_local(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 func play_rec(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 	if not _sounds.has(sound):
 		return
+	if OS.has_feature("web"):
+		var now := Time.get_ticks_msec()
+		var gap := 85 if sound in ["land","jelly_impact","lock","break","harddrop","impact"] else 46
+		if now-int(_web_last.get(sound,-1000))<gap:
+			return
+		if _mix != null and not AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")) and _mix.effect(sound,pitch,vol_db):
+			_web_last[sound]=now
+			return
+		var busy := 0
+		var same := 0
+		var free := -1
+		for j in POOL_SIZE:
+			var idx := (_pool_i+j)%POOL_SIZE
+			var voice := _pool[idx]
+			if not voice.playing:
+				if free<0:
+					free=idx
+			else:
+				busy+=1
+				if voice.stream==_sounds[sound]:
+					same+=1
+		if free<0 or same>=2 or (busy>=7 and sound in ["land","lock","break","impact","harddrop","jelly_impact"]):
+			return
+		_pool_i = free
+		_web_last[sound]=now
+		vol_db -= minf(7.0,busy*1.35)
 	var p := _pool[_pool_i]
 	_pool_i = (_pool_i + 1) % POOL_SIZE
 	p.stream = _sounds[sound]
@@ -106,9 +163,20 @@ func play_rec(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 ## the track already playing. Tracks render on first request (a few hundred ms)
 ## and stay cached for the session.
 func play_bgm(track: String) -> void:
-	if _bgm_name == track and _bgm_player.playing:
+	if _bgm_name == track and (_native_music or _bgm_player.playing):
 		return
 	_bgm_name = track
+	if _mix != null:
+		if _bgm_tween:
+			_bgm_tween.kill()
+		_native_music = _mix.music(track,0.0)
+		if _native_music:
+			_bgm_player.stop()
+			set_process(false)
+			return
+		_mix.stop()
+		_deadline = Time.get_ticks_msec()+20000
+		set_process(true)
 	if not _bgm_tracks.has(track):
 		_bgm_tracks[track] = _load_bgm_file(track)
 		if _bgm_tracks[track] == null:
@@ -126,6 +194,10 @@ func play_bgm(track: String) -> void:
 
 
 func stop_bgm() -> void:
+	if _mix != null:
+		_mix.stop()
+	_native_music = false
+	set_process(false)
 	_bgm_name = ""
 	_bgm_player.stop()
 
@@ -154,7 +226,7 @@ func recover() -> void:
 	if bgm >= 0:
 		AudioServer.set_bus_mute(bgm, false)
 	apply_volumes()
-	if _bgm_name == "" or _bgm_player.stream == null:
+	if _native_music or _bgm_name == "" or _bgm_player.stream == null:
 		return
 	# 이미 정상으로 재생 중이면 BGM 은 건드리지 않는다 (2026-12-17 코드리뷰) — 예전에는 복귀할 때마다
 	# play(at) 로 다시 틀어 소리가 한 번 끊기고, 페이드 인 중이면 바로 최대 볼륨이 됐다.
@@ -256,6 +328,8 @@ func apply_volumes() -> void:
 
 
 func _apply_bus(kind: String, v: float) -> void:
+	if _mix != null:
+		_mix.volume(kind,v)
 	var bus: String = {"master": "Master", "bgm": "BGM", "voice": "Voice"}.get(kind, "SFX")
 	var idx := AudioServer.get_bus_index(bus)
 	if idx >= 0:

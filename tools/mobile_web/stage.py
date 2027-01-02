@@ -1,5 +1,6 @@
 """Run python tools/mobile_web/stage.py build/web_m after a fresh WebMobile export."""
 from pathlib import Path
+import web_audio
 import base64,json,re,hashlib,sys,shutil
 p=Path(sys.argv[1])
 src=Path(__file__).parent
@@ -75,6 +76,7 @@ f.write_bytes(s.encode())
 
 shutil.copytree(src/'boot-v1',p/'boot-v1',dirs_exist_ok=True)
 shutil.copyfile(src.parent.parent/'shared/sky_race/cloud_b1.svg',p/'boot-v1/cloud_b1.svg')
+mixer = web_audio.prepare(p, src)
 shell=(src/'shell.html').read_text('utf8').replace('__CONFIG__',json.dumps(config,separators=(',',':'))).replace('__JS__',version(f))
 # Exact first frame of boot-v1/brand.mp4, including its portrait padding.
 symbol = (src/'brand-first.png').read_bytes()
@@ -85,5 +87,5 @@ island = (src.parent.parent/'mobile/ui/meadow_island.svg').read_bytes()
 shell = shell.replace('__LOADING_ISLAND__',base64.b64encode(island).decode('ascii'))
 paw = (src.parent.parent/'shared/sky_race/knead_pad.svg').read_bytes()
 shell = shell.replace('__B1_PAW__',base64.b64encode(paw).decode('ascii'))
-html.write_bytes(shell.encode())
+html.write_bytes(shell.replace("__WEB_AUDIO__", mixer).encode())
 print(config['mainPack'])

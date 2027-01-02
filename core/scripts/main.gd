@@ -1559,6 +1559,8 @@ func _update_skill_button() -> void:
 	if _skill_btn == null or not _skill_btn.visible:
 		return
 	var left: float = board.weapon_cd
+	if OS.has_feature("web") and left > 0 and ceilf(left)==ceilf(_skill_cool_seen) and absf(left-_skill_cool_seen)<0.05:
+		return
 	if is_equal_approx(left, _skill_cool_seen):
 		return
 	var was := _skill_cool_seen

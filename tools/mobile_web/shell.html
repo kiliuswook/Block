@@ -3,7 +3,8 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<script>
+		<script>__WEB_AUDIO__</script>
+<script>
 const GODOT_CONFIG = __CONFIG__;
 for(const url of ['index.wasm']){
  const hint=document.createElement('link')
@@ -355,7 +356,7 @@ window.catBoot=(()=>{
  const cream=new Image()
  cream.src='boot-v1/cat1.png'
  return {font,progress,fail,
-  bindAudio(ctx){gameAudio=ctx},
+  bindAudio(ctx){gameAudio=ctx;try{window.prepareCatMix(ctx)}catch(e){console.warn("Using stream audio",e)}},
   get portrait(){return cream?.naturalWidth ? cream.src : null},
   browserIntro(){return true},
   warming(){return prewarming=!unveiled&&!failed},
