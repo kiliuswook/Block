@@ -1,0 +1,26 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="connect-src 'self' data: blob:;object-src 'none'"><link rel="icon" href="data:,"><title>캣트리스 · 4인 성능 비교</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:white;background:#071127;font:15px/1.55 system-ui,sans-serif;word-break:keep-all}#canvas{position:absolute;inset:0 auto auto 0;pointer-events:none}#panel{position:fixed;inset:0;background:radial-gradient(ellipse at 35% 0,#163570,#08152e 65%);overflow:auto;padding:18px 16px;display:flex;align-items:safe center;justify-content:center}article{width:min(100%,465px);margin:auto}header{display:flex;justify-content:space-between;align-items:center;color:#74ffe6;font-size:12px;font-weight:800;letter-spacing:1.4px}h1{font-size:26px;letter-spacing:-1px;line-height:1.25;margin:14px 0}p{margin:10px 0;color:#d2e3ff}small{font-size:12px;color:#bdd4fa}button,a.btn,select{cursor:pointer;background:#ffe241;color:#081a3d;display:block;width:100%;border:0;font:800 16px system-ui;padding:14px;border-radius:15px;margin:12px 0 7px;text-decoration:none;text-align:center}button:disabled{opacity:.5}button.alt,select{background:#223c69;color:white;font-size:14px}label{display:block;margin-top:15px;font-weight:bold}select{margin:5px 0}progress{width:100%;accent-color:#48f9d3}table{width:100%;border-collapse:collapse;margin:9px 0;font-size:13px;font-variant-numeric:tabular-nums}th,td{padding:8px 2px;text-align:right;border-bottom:1px solid #2a4371}th{color:#b0caf7;font-size:12px}th:first-child,td:first-child{text-align:left}tr:last-child{color:#5efddd;font-weight:bold}b{color:#66ffe4}#panel.hud{inset:auto 0 0;padding:7px 0;display:block;text-align:center;font-size:12px;pointer-events:none;background:#081530ea}#panel.hud article{margin:auto}#panel.hud progress{height:5px;margin:0;display:block}textarea{width:100%;height:150px}a{color:#77efee}#note{color:#ffca83}summary{color:#b8ffff;cursor:pointer}#q{background:#122c53;border:1px solid #2b4e81;padding:12px 14px;border-radius:16px;margin:12px 0}
+</style>
+</head><body><canvas id="canvas" tabindex="-1"></canvas><div id="panel"><article id="box"></article></div>
+<script>
+const box=document.querySelector('#box'), panel=document.querySelector('#panel'), canvas=document.querySelector('#canvas');
+const params=new URLSearchParams(location.search), audio=params.get('sound')!=='off', fixed=params.get('res')==='fixed', B=false, rootPage=true;
+const heading='<header><span>CAT TRIS　/　QA 31</span><span>4인 로컬 재현</span></header>';
+box.innerHTML=heading+'<h1>낙하 + 4인 동시 장비</h1><p>QA30과 QA31을 원본 화질로 비교합니다. 같은 탭에서 A와 B를 모두 진행하세요.</p><div id="choices"></div><small>장면마다 240프레임을 측정합니다. 두 판의 음량을 유지하고, 비교 세트 사이에 기기를 식혀 주세요. Wi-Fi를 권장합니다.</small>';
+for(const [test,id,back,title,desc] of [
+ ['combined','sound','back','01　통합 · 소리 켜기','권장 · 그래픽과 사운드를 함께 비교합니다.'],
+ ['graphics','go','forward','02　그래픽 · 무음','화질을 유지한 채 화면 처리만 비교합니다.'],
+ ['audio','mix','mixback','03　사운드 · 소리 켜기','그래픽은 QA30으로 고정하고 사운드만 비교합니다.']]){
+ const el=document.createElement('section');
+ el.innerHTML='<b>'+title+'</b><p>'+desc+'</p>';
+ for(const rev of [0,1]){
+  const a=document.createElement('a');a.id=rev?back:id;a.className='btn';if(rev)a.style.cssText='background:#283f69;color:white';
+  a.textContent=rev?'역순 · QA31 → QA30':'정순 · QA30 → QA31';
+  a.href='a/?test='+test+'&sound='+(test==='graphics'?'off':'on')+'&rev='+rev+'&id='+Date.now();
+  el.append(a);
+ }
+ document.querySelector('#choices').append(el);
+}
+const run=params.get('run');if(['sound','back','go','forward','mix','mixback'].includes(run))location.replace(document.getElementById(run).href)
+</script></body></html>
