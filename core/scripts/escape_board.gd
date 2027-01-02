@@ -640,6 +640,7 @@ func revive() -> bool:
 			gone.append(c)
 	for c: Vector2i in gone:
 		if treats != null:
+			treats.stones.erase(c)
 			treats.ice.erase(c)
 			treats.fish.erase(c)
 		grid.erase(c)
@@ -2761,6 +2762,7 @@ func _bomb_explode(c: Vector2i, airborne_top := INF) -> void:
 	var center := _cell_rect(c).get_center()
 	if airborne_top == INF:
 		if treats != null:
+			treats.stones.erase(c)
 			treats.ice.erase(c)
 			treats.fish.erase(c)
 		grid.erase(c)
@@ -2781,6 +2783,7 @@ func _bomb_explode(c: Vector2i, airborne_top := INF) -> void:
 			if ore.has(q):
 				_bank_ore(q, ORE_VALUE)  # 금은 폭발로 터져도 제값 — 잃는 것은 발판뿐이다
 			if treats != null:
+				treats.stones.erase(q)
 				treats.ice.erase(q)
 				treats.fish.erase(q)
 			grid.erase(q)
@@ -3418,6 +3421,7 @@ func _clear_lines() -> int:
 	for c in grid:
 		if c.y in full_rows:
 			if treats != null:
+				treats.stones.erase(c)
 				treats.ice.erase(c)
 				treats.fish.erase(c)
 			break_fx.append([c, 0.0, 2])
@@ -3533,6 +3537,7 @@ func _settle_grid() -> int:
 			break
 		var down := Vector2i(0, 1)
 		var new_ice := {}
+		var new_stones := {}
 		var new_grid := {}
 		var new_cracked := {}
 		var new_ore := {}
@@ -3541,6 +3546,8 @@ func _settle_grid() -> int:
 		for c: Vector2i in grid:
 			var dest: Vector2i = c + down if falling.has(c) else c
 			new_grid[dest] = grid[c]
+			if treats != null and treats.stones.has(c):
+				new_stones[dest] = treats.stones[c]
 			if treats != null and treats.ice.has(c):
 				new_ice[dest] = treats.ice[c]
 			if cracked.has(c):
@@ -3553,6 +3560,7 @@ func _settle_grid() -> int:
 				new_fuse[dest] = bomb_fuse[c]  # 앉은 폭탄도 덩어리와 같이 내려간다
 		grid = new_grid
 		if treats != null:
+			treats.stones = new_stones
 			treats.ice = new_ice
 			for falling_cell in falling:
 				treats.fish.erase(falling_cell)
@@ -3646,6 +3654,7 @@ func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
 		_break_fx_at(best, _cell_color(grid[best]))
 		cracked.erase(best)
 		if treats != null:
+			treats.stones.erase(best)
 			treats.ice.erase(best)
 			treats.fish.erase(best)
 		grid.erase(best)
@@ -3658,10 +3667,11 @@ func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
 			_settle_grid()  # 판 구멍을 남기지 않는다 — 위가 내려앉는다
 		queue_redraw()
 		return true
-	if cracked.has(best) or one_hit:
+	if cracked.has(best) or one_hit or (treats != null and treats.stones.has(best)):
 		_break_fx_at(best, _cell_color(grid[best]))
 		cracked.erase(best)
 		if treats != null:
+			treats.stones.erase(best)
 			treats.ice.erase(best)
 			treats.fish.erase(best)
 		grid.erase(best)
@@ -4150,6 +4160,9 @@ func _draw() -> void:
 				continue
 			if str(grid[c]) == BOMB:
 				continue  # 폭탄은 _draw_bombs() 가 위험 범위와 같이 그린다
+			if treats != null and treats.stones.has(c):
+				treats.draw_stone(self,c)
+				continue
 			var reacting := crack_style > 0 and crack_age.has(c) and cracked.has(c)
 			if reacting:
 				_crack_pose(c)
@@ -6329,6 +6342,7 @@ func _weapon_land(target: Variant) -> void:
 		if ore.has(c):
 			_bank_ore(c, ORE_VALUE)  # 금은 제값
 		if treats != null:
+			treats.stones.erase(c)
 			treats.ice.erase(c)
 			treats.fish.erase(c)
 		grid.erase(c)
@@ -6895,4 +6909,3 @@ func _draw_paw_fx(o: Vector2, spec: Vector2, age: float, gear_level: int, ci: Ca
 	var at := o + Vector2(cos(lerpf(a0, a1, 0.5)), sin(lerpf(a0, a1, 0.5))) * r * 0.62
 	if tex != null:
 		ci.draw_texture_rect(tex, Rect2(at - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, alpha))
-

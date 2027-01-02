@@ -172,7 +172,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if ai and alive and board.playing and not board.is_paused:
 		_brain(delta)
-	super(delta)
+	var check_cap: bool = mine and board.treats!=null and board.treats.cap.x>=0 and alive and board.playing and not board.is_paused and not board.fever_on() and not hook_on
+	var foot := position.y+SIZE*0.5
+	if not check_cap or board.treats.cap_press<=0:
+		super(delta)
+	if check_cap and alive and board.playing:
+		board.treats.cap_move(board,self,foot,delta)
 	_jump_now = false  # 막 누름은 한 프레임만
 	_blink()
 
@@ -838,8 +843,19 @@ func _motion_step(delta: float) -> void:
 	_pose_airturn(delta)
 	_pose_action_paws(delta)
 	_sky.ice_feet = false
-	if mine and board.treats != null and board.treats.on_ice and alive and on_floor and absf(velocity.x)>20 and not cling_side and knockback_timer<=0:
+	if mine and board.treats!=null and board.treats.cap_press>0:
+		_sky.relief_blink = smoothstep(0,0.09,board.treats.cap_press)
+		_sky.paw_pose.assign([Vector3(-13,0,0),Vector3(13,0,0)])
+	elif mine and board.treats!=null and board.treats.cap_jump and board.treats.cap_burst<0.32 and velocity.y<0:
+		var spread := sin(PI*board.treats.cap_burst/0.32)
+		_sky.paw_pose.assign([Vector3(-20,25,0)*spread,Vector3(20,25,0)*spread])
+	elif mine and board.treats != null and board.treats.on_ice and alive and on_floor and absf(velocity.x)>20 and not cling_side and knockback_timer<=0:
 		_ice_balance(board.treats.slide_age)
+	elif mine and board.treats != null and board.treats.panic > 0 and alive and on_floor and not cling_side:
+		var age: float = board.treats.panic
+		var beat := sin(age * 40) * smoothstep(0.08,0.38,age)
+		_sky.paw_pose.assign([Vector3(-4,maxf(0,beat)*19,0),Vector3(4,maxf(0,-beat)*19,0)])
+		_sky.brace = Vector2(beat*6,5)
 
 func _ice_balance(age: float) -> void:
 	var strength := smoothstep(0.0,0.075,age)*smoothstep(16.0,120.0,absf(velocity.x))

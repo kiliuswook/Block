@@ -81,7 +81,7 @@ func spawn_fish(b,band: int) -> void:
 	var feet := Vector2i(floori(b.me.position.x/64),roundi((b.me.position.y+25)/64))
 	var choices := []
 	for p: Vector2i in b.grid:
-		if not b.grid[p] in Board.PIECES or blocked.has(p.x) or ice.has(p) or p == feet:
+		if not b.grid[p] in Board.PIECES or blocked.has(p.x) or ice.has(p) or stones.has(p) or p == cap or p == feet:
 			continue
 		if absi(p.y-feet.y)>3 or p.y*64 > b.lava_y-96 or b.grid.has(p+Vector2i.UP) or b.grid.has(p+Vector2i(0,-2)):
 			continue
@@ -109,6 +109,8 @@ func spawn_fish(b,band: int) -> void:
 		used = band
 
 func tick(b,dt: float) -> void:
+	cap_tick(b,dt)
+	stone_tick(b,dt)
 	time += dt
 	rest = maxf(0,rest-dt)
 	for items in [chips,rewards]:
@@ -145,7 +147,7 @@ func tick(b,dt: float) -> void:
 		elif button.has_meta("fish_pop"):
 			button.remove_meta("fish_pop")
 			button.queue_redraw()
-	if fish.size() or rewards.size() or chips.size() or on_ice:
+	if panic>0 or fish.size() or rewards.size() or chips.size() or on_ice:
 		b.queue_redraw()
 
 func slip(b,cat,request: float,dt: float,top: float) -> float:
@@ -208,6 +210,8 @@ func coat(b,rc: Rect2,v: int) -> void:
 				b.draw_arc(a+Vector2(f.x,f.y)*u,f.z*u,0,TAU,14,SNOW,2*u,true)
 
 func draw(b) -> void:
+	if cap.x>=0 or cap_burst<0.52:
+		cap_art(b)
 	for i in fish.size():
 		var p: Vector2i = fish[i]
 		var k := time*8+i*2
@@ -267,3 +271,295 @@ func draw(b) -> void:
 			b.draw_circle(pos,17,INK)
 			b.draw_line(pos,pos+Vector2(0,-12),SNOW,4,true)
 			b.draw_line(pos,pos+Vector2(9,5),SNOW,4,true)
+
+# A negative age is an untouched tile. Once started a countdown never resets.
+var stones := {}
+var panic := 0.0
+var next_bridge := 47
+var scan_after := 0.0
+const FALL_DELAY := 0.8
+
+func bridge_search(b,feet: Vector2i) -> void:
+	var h: int = b.best_height
+	var base := h-h%410
+	if h<maxi(next_bridge,base+47) or h>=base+70 or time<scan_after:
+		return
+	scan_after = time+0.24
+	if b._hazard_busy() or not b.ride.is_empty() or not fish.is_empty():
+		return
+	# Only change existing terrain. Never insert solids over the player.
+	for dy in [-1,-2,0,1]:
+		for x in range(7):
+			var start := Vector2i(x,feet.y+dy)
+			if start.y*64 > b.lava_y-135 or feet.x in range(x,x+4):
+				continue
+			var valid := true
+			for j in 4:
+				var c := start+Vector2i(j,0)
+				if not b.grid.get(c,"") in Board.PIECES or b.anchor.has(c) or b.cracked.has(c) or b.ore.has(c) or ice.has(c) or stones.has(c) or b.grid.has(c+Vector2i.UP) or b.grid.has(c+Vector2i(0,-2)):
+					valid = false
+					break
+				if h<base+53 and not (b.grid.get(c+Vector2i.DOWN,"") in Board.PIECES or b.grid.get(c+Vector2i(0,2),"") in Board.PIECES):
+					valid = false
+					break
+			if valid:
+				for j in 4:
+					stones[start+Vector2i(j,0)] = -1.0
+				next_bridge = h+rng.randi_range(6,8)
+				b.queue_redraw()
+				return
+
+func stone_tick(b,dt: float) -> void:
+	panic = 0
+	if stones.is_empty() and (b.best_height%410<47 or b.best_height%410>=70):
+		return
+	var feet := Vector2i(floori(b.me.position.x/64),floori((b.me.position.y+26)/64))
+	if b.me.on_floor:
+		bridge_search(b,feet)
+	if stones.is_empty():
+		return
+	var fell := false
+	for c: Vector2i in stones.keys():
+		if not b.grid.has(c):
+			stones.erase(c)
+			continue
+		var here: bool = b.me.on_floor and b.me.alive and c==feet
+		var age: float = stones[c]
+		if age<0:
+			if not here:
+				continue
+			age = 0
+			Sfx.play("land",0.84,-6.0)
+		if age<0.35 and age+dt>=0.35:
+			Sfx.play("break",1.33,-10.0)
+		age += dt
+		stones[c] = age
+		if here:
+			panic = age
+		b.queue_redraw()
+		if age+0.000001>=FALL_DELAY:
+			stones.erase(c)
+			b.grid.erase(c)
+			b.cracked.erase(c)
+			b._break_fx_at(c,Color("d69950"))
+			b.break_fx.append([c,0.0,1])
+			fell = true
+	if fell:
+		Sfx.play("break",0.85,-2.0)
+		b._settle_grid()
+
+func draw_stone(b,c: Vector2i) -> void:
+	var age: float = stones[c]
+	var o := Vector2(c)*64
+	if age>=0:
+		o += Vector2(sin(age*64)*age*3,3)
+	var edge := Color("492f39")
+	var gold := Color("ffce80")
+	var moss := Color("8bb54e")
+	var shape := PackedVector2Array([Vector2(9,3),Vector2(54,3),Vector2(61,10),Vector2(61,53),Vector2(54,61),Vector2(9,61),Vector2(3,53),Vector2(3,10),Vector2(9,3)])
+	for i in shape.size():
+		shape[i] += o
+	b.draw_colored_polygon(shape,Color("bd7843"))
+	b.draw_rect(Rect2(o+Vector2(5,6),Vector2(54,44)),gold)
+	b.draw_line(o+Vector2(9,8),o+Vector2(53,8),Color("fff0b3"),6)
+	b.draw_polyline(shape,edge,5,true)
+	var spiral := PackedVector2Array()
+	for i in 22:
+		spiral.append(o+Vector2(31,30)+Vector2.RIGHT.rotated(i*0.44+c.x*1.57)*(3+i*0.85))
+	b.draw_polyline(spiral,Color("995435"),5,true)
+	for j in 3:
+		b.draw_circle(o+Vector2(10+j*6 if c.x%2==0 else 54-j*6,9),6-j,moss)
+	if age<0:
+		return
+	var k := clampf(age/FALL_DELAY,0,1)
+	var crack := PackedVector2Array([o+Vector2(21,1),o+Vector2(34,18),o+Vector2(25,30),o+Vector2(40,41),o+Vector2(26,63)])
+	b.draw_polyline(crack.slice(0,mini(5,2+int(k*5))),edge,3+k*5,true)
+	if age>=0.35:
+		b.draw_line(o+Vector2(27,30),o+Vector2(60,16),edge,5,true)
+		b.draw_line(o+Vector2(34,37),o+Vector2(3,48),edge,5,true)
+		for i in 7:
+			var t := fposmod(age*2.8+i*0.31,1)
+			b.draw_circle(o+Vector2(7+(i*19)%52,63+60*t*t),3.6-t*2,Color(gold,1-t))
+
+# Mushroom cave. Cells are keyed by their support, never by the cap's overhang.
+const CAP_H := 53.0
+const CAP_W := 64.0*1.14
+const WARN := 0.60
+const READY := WARN+0.25
+const PRESS := 0.13
+var cap := Vector2i(-1,-1)
+var cap_age := 0.0
+var cap_kind := ""
+var cap_press := 0.0
+var cap_burst := 1.0
+var cap_origin := Vector2.ZERO
+var cap_jump := false
+var cap_next := 17
+var cap_scan := 0.0
+var cap_shade: GradientTexture2D
+
+func plant(b,c: Vector2i) -> void:
+	cap = c
+	cap_kind = b.grid[c]
+	cap_age = 0
+	cap_press = 0
+	b.queue_redraw()
+
+func find_cap(b) -> void:
+	var h: int = b.best_height
+	var local := h%410
+	if local<17 or local>=30 or h<cap_next or time<cap_scan:
+		return
+	cap_scan = time+0.35
+	if b._hazard_busy() or not b.ride.is_empty() or not fish.is_empty() or not b.me.on_floor:
+		return
+	var feet := Vector2i(floori(b.me.position.x/64),roundi((b.me.position.y+25)/64))
+	var options: Array[Vector2i] = []
+	for x in range(maxi(0,feet.x-3),mini(10,feet.x+4)):
+		if x==feet.x:
+			continue
+		for y in range(feet.y-1,feet.y+3):
+			var c := Vector2i(x,y)
+			if not b.grid.get(c,"") in Board.PIECES or ice.has(c) or stones.has(c) or b.cracked.has(c) or b.ore.has(c) or b.anchor.has(c) or y*64>b.lava_y-110:
+				continue
+			var room := Rect2(x*64,(y-6)*64,64,384)
+			if b.piece_hits_rect(room) or b.me.rect().intersects(room) or not open_path(b,feet,c):
+				continue
+			var clear := true
+			for j in range(1,7):
+				if b.grid.has(c+Vector2i(0,-j)):
+					clear = false
+					break
+			if clear:
+				options.append(c)
+	if not options.is_empty():
+		plant(b,options[rng.randi_range(0,options.size()-1)])
+		cap_next = h+rng.randi_range(5,7)
+
+func covered(b) -> bool:
+	return b.grid.get(cap,"")!=cap_kind or b.grid.has(cap+Vector2i.UP) or b.piece_hits_rect(Rect2(Vector2(cap)*64+Vector2(1,-53),Vector2(62,53)))
+
+func burst_cap(b,launch: bool) -> void:
+	if cap.x<0:
+		return
+	cap_origin = Vector2(cap)*64+Vector2(32,-18)
+	cap_jump = launch
+	cap_burst = 0
+	cap = Vector2i(-1,-1)
+	cap_press = 0
+	if not launch:
+		Sfx.play("puff",1.28,-4.0)
+	b.queue_redraw()
+
+func cap_tick(b,dt: float) -> void:
+	if cap_burst<0.52:
+		cap_burst += dt
+		b.queue_redraw()
+	if cap.x<0:
+		if cap_burst>=0.52:
+			find_cap(b)
+		return
+	if covered(b) or (b.lava_y<=cap.y*64):
+		burst_cap(b,false)
+		return
+	cap_age += dt
+	b.queue_redraw()
+
+func cap_move(b,cat,old_foot: float,dt: float) -> void:
+	if cap.x<0 or cap_age<READY:
+		return
+	if covered(b):
+		burst_cap(b,false)
+		return
+	var top := cap.y*64-CAP_H
+	if cap_press<=0:
+		if cat.velocity.y<0 or floori(cat.position.x/64)!=cap.x or old_foot>top+1 or cat.position.y+25<top:
+			return
+		Sfx.play("land",1.35,-7.0)
+	elif cat.velocity.y<0:
+		burst_cap(b,false)
+		return
+	cap_press = minf(PRESS,cap_press+dt)
+	cat.position.y = top-25+CAP_H*0.53*smoothstep(0,PRESS,cap_press)
+	cat.on_floor = false
+	cat.velocity = Vector2.ZERO
+	cat.coyote_timer = 0
+	cat.jump_buffer = 0
+	cat.squash_timer = cat.SQUASH_TIME*cap_press/PRESS
+	if cap_press>=PRESS:
+		cat.squash_timer = 0
+		cat._reset_air_moves()
+		cat.air_jumps_left = 2
+		cat.velocity.y = cat.JUMP_VEL*sqrt(1.7)*cat.stat_jump
+		cat.floating = false
+		cat.dash_timer = 0
+		Sfx.play("jump",0.83,-1.0)
+		burst_cap(b,true)
+
+func cap_art(b) -> void:
+	if cap_burst<0.52:
+		var t := cap_burst/0.52
+		for j in 18:
+			var d := Vector2(cos(j*2.4)*(52+j%4*18),-50-j%6*28)
+			var p := cap_origin+d*t+Vector2(0,95*t*t)
+			b.draw_circle(p,(3+j%4)*(1-t),Color(AQUA if j%3 else Color("fff29a"),1-t*t))
+	if cap.x<0:
+		return
+	var center := Vector2(cap)*64+Vector2(32,0)
+	var grow := smoothstep(WARN,READY,cap_age)
+	var load_k := smoothstep(0,PRESS,cap_press)
+	var pulse := 0.5+0.5*sin(cap_age*8)
+	if cap_shade==null:
+		cap_shade = GradientTexture2D.new()
+		cap_shade.width = 96
+		cap_shade.height = 32
+		cap_shade.fill = GradientTexture2D.FILL_RADIAL
+		cap_shade.fill_from = Vector2(0.5,0.5)
+		cap_shade.fill_to = Vector2(1,0.5)
+		cap_shade.gradient = Gradient.new()
+		cap_shade.gradient.offsets = PackedFloat32Array([0.0,0.38,0.72,1.0])
+		cap_shade.gradient.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0.74),Color(1,1,1,0.22),Color(1,1,1,0)])
+	b.draw_texture_rect(cap_shade,Rect2(center-Vector2(40,57),Vector2(80,72)),false,Color(AQUA,0.2+0.13*pulse))
+	if grow<1:
+		b.draw_texture_rect(cap_shade,Rect2(center-Vector2(31,9),Vector2(62,16)),false,Color("fcffc4",1-grow))
+	for j in 6:
+		var k := fposmod(cap_age*1.35+float(j)/6,1)
+		var at := center+Vector2(24*sin(j*8.4+k*1.3),-3-k*(36+grow*45))
+		var radius := 4*sin(k*PI)
+		b.draw_circle(at,radius,Color("fffaac") if j%2 else AQUA)
+		if j%2:
+			b.draw_line(at-Vector2(0,radius*1.9),at+Vector2(0,radius*1.9),Color.WHITE,1.8)
+	if grow<=0:
+		return
+	# Soft ambient occlusion stays on the top bevel, separate from the luminous cap.
+	var w := (48+10*load_k)*grow
+	b.draw_texture_rect(cap_shade,Rect2(center+Vector2(1-w/2,0),Vector2(w,10+3*load_k)),false,Color("232044",0.32+0.18*load_k))
+	b.draw_texture_rect(cap_shade,Rect2(center+Vector2(-15,0),Vector2(30,7)),false,Color("311831",0.55*grow))
+	b.draw_set_transform(center,0,Vector2(grow,grow*(1-0.53*load_k)))
+	var stem := PackedVector2Array([Vector2(-12,1),Vector2(-8,-10),Vector2(-11,-22),Vector2(11,-22),Vector2(8,-10),Vector2(12,1),Vector2(-12,1)])
+	b.draw_colored_polygon(stem,Color("fff5c7"))
+	b.draw_polyline(stem,INK,3.5,true)
+	var r := (CAP_W-3.6)/2
+	var outline := PackedVector2Array()
+	var colors := PackedColorArray()
+	for j in 25:
+		var a := PI*j/24
+		outline.append(Vector2(-r*cos(a),-19-32*sin(a)))
+		colors.append(Color("0d95bf").lerp(Color("58fff0"),sin(a)))
+	for j in 13:
+		var a := PI*j/12
+		outline.append(Vector2((r-1)*cos(a),-18+7*sin(a)))
+		colors.append(Color("2e94b0"))
+	b.draw_polygon(outline,colors)
+	outline.append(outline[0])
+	b.draw_polyline(outline,INK,3.6,true)
+	b.draw_polyline(PackedVector2Array([Vector2(-33,-18),Vector2(-16,-21),Vector2(16,-21),Vector2(33,-18)]),INK,3,true)
+	for j in range(-3,4):
+		b.draw_line(Vector2(j*7,-18),Vector2(j*6,-14),AQUA,2)
+	for side in [-1,1]:
+		b.draw_circle(Vector2(side*21,-29),4.4,SNOW)
+	b.draw_arc(Vector2(-1,-16),30,3.87,4.43,10,SNOW,3,true)
+	var arrow := PackedVector2Array([Vector2(-10,-30),Vector2(0,-41),Vector2(10,-30)])
+	b.draw_polyline(arrow,Color("13718b"),8,true)
+	b.draw_polyline(arrow,Color("fff892"),5.5,true)
+	b.draw_set_transform(Vector2.ZERO)
