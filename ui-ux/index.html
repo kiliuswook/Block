@@ -38,19 +38,21 @@
    effect(name,pitch,db){
     const clip=buffers.get('sfx/'+name);
     if(!clip)return false;
-    const t=ctx.currentTime;
+    const now=ctx.currentTime;
     let same=0;
     for(const v of voices){
-     if(v.end<=t)voices.delete(v);
+     if(v.end<=now)voices.delete(v);
      else if(v.name===name)same++;
     }
     if(same>=2||voices.size>=10||(voices.size>=6&&['land','lock','break','impact','harddrop','jelly_impact'].includes(name)))return true;
+    // Schedule the whole envelope ahead of the render quantum.
+    const t=now+Math.max(.006,256/ctx.sampleRate)+Math.min(3,voices.size)*.0015;
     const src=ctx.createBufferSource(),g=ctx.createGain(),rate=Math.max(.1,pitch);
     src.buffer=clip;src.playbackRate.value=rate;
     src.connect(g);g.connect(buses.sfx);
-    const end=t+clip.duration/rate,v={name,end},gain=Math.pow(10,(db-Math.min(8,voices.size*1.5)-1.5)/20);
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.0015);
-    if(end-t>.012){g.gain.setValueAtTime(gain,end-.008);g.gain.linearRampToValueAtTime(0,end)}
+    const end=t+clip.duration/rate,v={name,end},gain=Math.pow(10,(db-Math.min(10,voices.size*2.1)-1.5-(voices.size?1.8:0))/20);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+Math.min(.004,(end-t)*.2));
+    g.gain.setValueAtTime(gain,end-Math.min(.014,(end-t)*.4));g.gain.linearRampToValueAtTime(0,end);
     voices.add(v);src.onended=()=>{voices.delete(v);src.disconnect();g.disconnect()};
     src.start(t);return true;
    }
@@ -71,7 +73,7 @@
 
 </script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63326604,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=137f5ae35b4d5010"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63327292,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=c2936ba1c59585c2"};
 for(const url of ['index.wasm']){
  const hint=document.createElement('link')
  hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.href=url
@@ -170,7 +172,7 @@ body {
 <style>html,body{margin:0;background:#000;overflow:hidden}#canvas{position:absolute;top:0}</style>
 <script>
 (function () {
-  let budget=921600;
+
   const debug=new URLSearchParams(location.search).get('perf')==='1';
   function observe(){
     let label,painted=false;
@@ -201,15 +203,11 @@ body {
       const fps=frames*1000/(t-start);
       if(label)label.textContent=Math.round(fps)+' FPS · '+canvas.width+'×'+canvas.height+' · max '+Math.round(worst)+'ms';
       if(fps<55 || slow>7)pressure++;else pressure=0;
-      if(pressure>=2 && budget>405000 && canvas.width*canvas.height>410000){
-        budget=budget>620000?615000:405000;
-        fitCanvas();pressure=0;
-      }
       frames=slow=worst=0;start=t;
     }
     requestAnimationFrame(watch);
   }
-  document.addEventListener('DOMContentLoaded',observe);
+  if(debug)document.addEventListener('DOMContentLoaded',observe);
 
   function fitCanvas() {
     const canvas = document.getElementById('canvas');
@@ -221,7 +219,7 @@ body {
     const fine = window.matchMedia && window.matchMedia('(pointer:fine)').matches;
     const frameWidth = fine ? Math.min(width, Math.round(height * 9 / 16))
       : width > height * 0.9 ? Math.round(height * 3 / 4) : width;
-    const ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(budget/(frameWidth*height)));
+    const ratio = window.devicePixelRatio || 1;
     const pixelsX = Math.round(frameWidth * ratio), pixelsY = Math.round(height * ratio);
     canvas.style.width = frameWidth + 'px';
     canvas.style.height = height + 'px';
