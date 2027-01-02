@@ -4,7 +4,7 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<script>
-window.catReserve27=true;
+window.cat28=true;window.catReserve27=true;
 if(window.AudioContext){
  const BaseCtx=window.AudioContext;
  window.AudioContext=class extends BaseCtx{constructor(options){super({...options,latencyHint:'balanced'})}};
@@ -27,6 +27,11 @@ if(window.AudioContext){
   function channel(){
    if(free.length)return free.pop();
    const g=ctx.createGain();g.connect(buses.sfx);return g;
+  }
+  if(window.cat28){
+   for(let i=0;i<4;i++){
+    const g=ctx.createGain();g.connect(buses.sfx);free.push(g);
+   }
   }
   function stop(){
    if(!current)return;
@@ -503,7 +508,7 @@ window.catBoot=(()=>{
 })()
 </script>
 
-<script onerror="catBoot.fail()" src="index.js?v=068df1ed3f3cff13"></script>
+<script onerror="catBoot.fail()" src="index.js?v=72bdb8f9b41b0a6b"></script>
 		<script>
 
 if(typeof Engine!=='undefined'){

@@ -94,8 +94,9 @@ class RingBuffer {
 }
 
 class GodotProcessor extends AudioWorkletProcessor {
-	constructor() {
+	constructor(options) {
 		super();
+		this.enhanced = !!options?.processorOptions?.cat28;
 		this.threads = false;
 		this.running = true;
 		this.lock = null;
@@ -136,7 +137,13 @@ class GodotProcessor extends AudioWorkletProcessor {
 			this.lock = null;
 			this.notifier = null;
 		} else if (p_cmd === 'start_nothreads') {
-			this.output = new RingBuffer(p_data[0], p_data[0].length, false);
+			// Keep the engine write size bounded, even with a larger playback reserve.
+			this.limit = p_data[0].length;
+			this.output = new RingBuffer(p_data[0], this.limit, false);
+		} else if (p_cmd === 'ctSilence' && this.enhanced) {
+			// Zero payloads have no samples to transfer. Reuse a local zero packet.
+			if (!this.zero || this.zero.length !== p_data) this.zero = new Float32Array(p_data);
+			this.output.write(this.zero);
 		} else if (p_cmd === 'chunk') {
 			this.output.write(p_data);
 		}
@@ -193,7 +200,7 @@ class GodotProcessor extends AudioWorkletProcessor {
 				if (!this.threads) {
 					// One request per four quanta, keeping most of the ring in reserve.
 					this.used = (this.used || 0) + chunk;
-					if (this.used >= Math.min(chunk * 4, this.output.buffer.length / 4) || this.output.data_left() < chunk) {
+					if (this.used >= Math.min(chunk * (this.enhanced ? 8 : 4), this.output.buffer.length / 4, this.limit) || this.output.data_left() < chunk) {
 						this.port.postMessage({ 'cmd': 'read', 'data': this.used });
 						this.used = 0;
 					}
