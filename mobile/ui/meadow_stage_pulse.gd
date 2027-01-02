@@ -37,7 +37,10 @@ func play(rect: Rect2,at: Vector2,r: float,clip: Control = null) -> void:
 # Compare adjacent tiers at the highest changed stage, also when stepping down.
 # Read the same cropped tiles as the pet renderer without changing its pose cache.
 func part_bounds(sprite: String,grade: int) -> Rect2:
-	if not Rig.Reviewed.DATA.has(sprite): return Rect2()
+	return changed_bounds(sprite,grade)
+
+static func changed_bounds(sprite: String,grade: int) -> Rect2:
+	if not Rig.Art235.has(sprite) and not Rig.Reviewed.DATA.has(sprite): return Rect2()
 	var probe := Rig.new()
 	probe._select_parts(sprite,grade-2)
 	var before := {}

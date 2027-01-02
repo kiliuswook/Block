@@ -1,4 +1,6 @@
 extends Control
+const StagePulse := preload("res://mobile/ui/meadow_stage_pulse.gd")
+const Collection := preload("res://mobile/ui/meadow_cats.gd")
 const Marks := preload("res://mobile/ui/growth_marks.gd")
 ## 업그레이드 연출 — 냥이·장비 정보 팝업의 [업그레이드]를 누르면 화면 전체에 뜬다
 ## (2026-12-12 원더 "아이템, 장비 업그레이드 연출 적용"). 세부 docs/systems/upgrade_show.md.
@@ -25,6 +27,11 @@ const T_INFO := 0.66  # 바뀐 점 카드
 const SHOW_LOCK := 0.7  # 번쩍 뒤 이만큼은 닫히지 않는다 (연타로 새 모습을 못 보는 일 방지)
 const PAD := 24.0  # 바뀐 점 카드 안 여백 (docs/art/ui_spacing.md)
 const ROW_H := 64.0
+
+var _growth: Collection.PreviewMotion
+var _growth_bounds := Rect2()
+var _before_skin := {}
+var _after_skin := {}
 
 var kind := "gear"  # "gear" | "cat"
 var id := ""
@@ -73,6 +80,7 @@ func play(k: String, item: String, level: int) -> void:
 	_landed = 0
 	_clock = 0.0
 	_quiet = Motion._skip()
+	_prepare_growth()
 	_shuffle_cards()
 	if _quiet:
 		t = T_CHARGE
@@ -179,7 +187,59 @@ func _spring(u: float) -> Vector3:
 	return Vector3(1, 1, 0)
 
 
+# 성장 모습과 동일한 리그를 사용한다. 연타로 카드 모으기를 넘겨도 이전 단계가 있어야 한다.
+func _prepare_growth() -> void:
+	_growth = null
+	_before_skin = {}
+	_after_skin = {}
+	_growth_bounds = Rect2()
+	if kind != "cat" or _quiet or lv < 2:
+		return
+	var before := GameState.cat_skin(id, lv - 2)
+	var after := GameState.cat_skin(id, lv - 1)
+	var rig := Collection.PreviewMotion.new()
+	if not rig.reviewed_skin(before) or not rig.reviewed_skin(after):
+		return  # 염색과 커스텀 조합은 기존 렌더러가 처리한다.
+	var sprite := str(after.sprite)
+	if before.sprite != sprite:
+		return
+	_growth_bounds = StagePulse.changed_bounds(sprite, lv)
+	if not _growth_bounds.has_area():
+		return
+	_before_skin = before
+	_after_skin = after
+	_growth = rig
+	_growth._select_parts(sprite, lv - 2)
+
+
+func _draw_growth(ci: Control, u: float) -> void:
+	_growth.reveal = smoothstep(0.0, 0.18, u)
+	var width := _d() * 0.85 * (0.95 + 0.05 * smoothstep(-0.35, 0.12, u))
+	var foot := _c() + Vector2(0, width * 0.5)
+	_growth.paint(ci, _after_skin if _boomed else _before_skin, width, foot, Transform2D.IDENTITY, 0)
+	var q := clampf(u / 0.44, 0.0, 1.0)
+	if q <= 0.0 or q >= 1.0:
+		return
+	var k := width / 194.0
+	var point := foot + (_growth_bounds.get_center() - _growth.FOOT) * k
+	var radius := clampf(_growth_bounds.size.length() * 0.44, 34, 65) * k * (0.72 + 0.55 * q)
+	var star := PackedVector2Array()
+	for i in 8:
+		star.append(Vector2.RIGHT.rotated(i * PI / 4) * k * 10 * sin(q * PI) * (0.32 if i % 2 else 1.0))
+	var line := star.duplicate()
+	line.append(star[0])
+	for j in 6:
+		var pos := point + Vector2.RIGHT.rotated(j * PI / 3 + q * 0.32) * radius
+		ci.draw_set_transform(pos)
+		ci.draw_colored_polygon(star, Color("ffe436"))
+		ci.draw_polyline(line, Color("66381e"), 1.8 * k, true)
+	ci.draw_set_transform(Vector2.ZERO)
+
+
 func _draw_hero(ci: Control) -> void:
+	if _growth != null:
+		_draw_growth(ci, t - T_CHARGE)
+		return
 	var u := t - T_CHARGE
 	var s := 0.8 + 0.14 * smoothstep(0, T_CHARGE, t) + 0.06 * smoothstep(0, 0.2, u)
 	var d := _d() * s

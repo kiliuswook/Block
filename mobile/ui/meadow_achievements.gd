@@ -296,8 +296,6 @@ func _entry(chain: Dictionary) -> Dictionary:
 	var score := 2.0 if got.size() else (-1.0 if done else (float(current)/goal if near else 0.0))
 	var step := "%d~%d"%[start+1,last+1] if got.size()>1 else str(last+1)
 	var rewards := _bundle(got if got.size() else [chain.rewards[last]])
-	if got.size()>1 and rewards.size()==2 and rewards[1].key=="energy":
-		rewards.reverse()
 	return {"chain":chain,"order":Achv.CHAINS.find(chain),"score":score,"done":done,
 			"count":got.size(),"rewards":rewards,"goal":goal,"current":current,
 			"step":tr("ACHV_TIER").format({"i":step,"m":n}) if n>1 else ""}
@@ -471,11 +469,12 @@ func _bundle(got: Array) -> Array:
 			if int(reward.get(key,0))>0:
 				counts[key] = int(counts.get(key,0))+int(reward[key])
 	var result := []
+	# Match the two temporary wallet slots, even when cards share the reward page.
+	for key in ["energy","cans"]:
+		if counts.has(key):
+			result.append({"key":key,"n":counts[key]})
 	for key in counts:
 		if key not in ["cans","energy"]:
-			result.append({"key":key,"n":counts[key]})
-	for key in ["cans","energy"]:
-		if counts.has(key):
 			result.append({"key":key,"n":counts[key]})
 	return result
 
@@ -540,7 +539,7 @@ func _rewards(items: Array) -> void:
 		if item.key in ["energy","cans"]:
 			var dest := energy_target if item.key=="energy" else can_target
 			if is_instance_valid(dest):
-				flights.append({"key":item.key,"to":dest,"from":r.get_center(),"start":0.6+i*0.09})
+				flights.append({"key":item.key,"to":dest,"tile":tile,"start":0.60+i*0.16})
 	var pending := Achv.claimable_count()
 	var msg := _ko("보상을 모두 받았어요!",tr("ACHV_GOT_ALL")) if not pending else _ko("받을 보상이 %d개 더 있어요.","%d more rewards available")%pending
 	_plate(Rect2(18,h-118,318,30),func(c): _txt(c,msg,0,14,318,15,MUTED,true))
@@ -550,6 +549,10 @@ func _rewards(items: Array) -> void:
 	wallet.mouse_filter = MOUSE_FILTER_IGNORE
 	wallet.draw.connect(_fly)
 	add_child(wallet)
+
+func _prize_icon(size_px: Vector2) -> Rect2:
+	var side := minf(size_px.y-58,60)
+	return Rect2((size_px-Vector2(side,side+50))*0.5,Vector2.ONE*side)
 
 func _prize(c: Control,item: Dictionary) -> void:
 	var key := str(item.key)
@@ -567,8 +570,7 @@ func _prize(c: Control,item: Dictionary) -> void:
 			caption = tr(GameState.get_cat(key).name)+_ko(" 카드"," card")
 			unit = _ko("%d장","%d")
 	_box(c,Rect2(Vector2.ZERO,c.size),ICE,16)
-	var art_size := minf(h-58,60)
-	_icon(c,key,Rect2((w-art_size)/2,(h-art_size-50)/2,art_size,art_size))
+	_icon(c,key,_prize_icon(c.size))
 	_txt(c,caption,4,h-51,w-8,16,INK,true)
 	_txt(c,unit%item.n,4,h-23,w-8,19,INK,true)
 
@@ -580,7 +582,7 @@ func _fly() -> void:
 			continue
 		var rect := b.get_global_rect()
 		var k := rect.size.y/40.0
-		var mid := (rect.get_center()-global_position)/k
+		var mid := (wallet.get_global_transform().affine_inverse()*rect.get_center())/k
 		var dest := mid-Vector2(30,0)
 		var t := clampf((timer-f.start)/0.55,0,1)
 		var pulse := sin(PI*clampf((timer-f.start-0.55)/0.35,0,1))
@@ -595,9 +597,13 @@ func _fly() -> void:
 		M.label(wallet,label,Rect2((mid-Vector2(16,18))*3,Vector2(177,108)),57,INK,true,profile_font)
 		wallet.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*k)
 		if t>0 and t<1:
-			var start: Vector2 = (panel.position+panel.scale*f.from)/k
-			var at := start.lerp(dest,t*t)+Vector2(55 if key=="cans" else -55,-85)*sin(PI*t)
-			var r := lerpf(21.0,12.0,t)
+			var tile: Control = f.tile
+			var icon := _prize_icon(tile.size)
+			var local := wallet.get_global_transform().affine_inverse()*tile.get_global_transform()
+			var start := (local*icon.get_center())/k
+			var bend := -22.0 if key=="energy" else 22.0
+			var at := start.lerp(dest,smoothstep(0,1,t))+Vector2(bend,-24)*sin(PI*t)
+			var r := lerpf(icon.size.x*local.get_scale().x*0.5/k,12.0,t)
 			_icon(wallet,key,Rect2(at-Vector2.ONE*r,Vector2.ONE*r*2))
 			_star(wallet,at+Vector2(18,20),6)
 		wallet.draw_set_transform(Vector2.ZERO)

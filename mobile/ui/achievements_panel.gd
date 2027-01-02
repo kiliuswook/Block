@@ -364,12 +364,12 @@ func _fx_bundle(got: Array) -> Array[Dictionary]:
 		if g.has("cat"):
 			cats[str(g.cat)] = int(cats.get(str(g.cat), 0)) + int(g.n)
 	var out: Array[Dictionary] = []
-	for id: String in cats:
-		out.append({"cat": id, "n": int(cats[id])})
-	if cans > 0:
-		out.append({"cat": "", "n": cans})
 	if energy > 0:
 		out.append({"cat": "", "n": energy, "energy": true})
+	if cans > 0:
+		out.append({"cat": "", "n": cans})
+	for id: String in cats:
+		out.append({"cat": id, "n": int(cats[id])})
 	return out
 
 
