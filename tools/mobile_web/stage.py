@@ -79,11 +79,11 @@ shell=(src/'shell.html').read_text('utf8').replace('__CONFIG__',json.dumps(confi
 # Exact first frame of boot-v1/brand.mp4, including its portrait padding.
 symbol = (src/'brand-first.png').read_bytes()
 shell = shell.replace('__BRAND_SYMBOL__',base64.b64encode(symbol).decode('ascii'))
-logo = (src.parent.parent/'shared/assets/video/wonderwheel_logo.png').read_bytes()
-shell = shell.replace('__BRAND_LOGO__',base64.b64encode(logo).decode('ascii'))
 # Share the native interstitial art with the browser before the pack is mounted.
 shutil.copyfile(src.parent.parent/'shared/sky_race/cream_b1.png',p/'boot-v1/cream-b1.png')
 island = (src.parent.parent/'mobile/ui/meadow_island.svg').read_bytes()
 shell = shell.replace('__LOADING_ISLAND__',base64.b64encode(island).decode('ascii'))
+paw = (src.parent.parent/'shared/sky_race/knead_pad.svg').read_bytes()
+shell = shell.replace('__B1_PAW__',base64.b64encode(paw).decode('ascii'))
 html.write_bytes(shell.encode())
 print(config['mainPack'])

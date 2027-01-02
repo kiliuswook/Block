@@ -7,19 +7,25 @@ const ISLAND := preload("res://mobile/ui/meadow_island.svg")
 const CREAM := preload("res://shared/sky_race/cream_b1.png")
 const FONT := preload("res://shared/assets/fonts/meadow_font.tres")
 var movie := VideoStreamPlayer.new()
-var skip := Button.new()
-var progress := ProgressBar.new()
+# First frame with lettering in wonderwheel_portrait.ogv (30 fps).
+const WORDMARK_AT := 52.0 / 30.0
+var retry_button := Button.new()
+const PAW := preload("res://shared/sky_race/knead_pad.svg")
+# Midpoint of the two paws, accounting for transparent margins in cream_b1.png.
+const CAT_LEFT := 0.5 - 0.84 * 185.0 / 398.0
+var progress := Control.new()
+var percent := -1
+var preparing := ""
 var message := Label.new()
 var waiting := TextureRect.new()
 var mascot := Control.new()
-var ready_for_input := false
+var title_ready := false
 var finished := false
 var closing := false
 var title: PackedScene
 var path := ""
 var retry := false
 var age := 0.0
-var ready_at := 0
 
 func _ready() -> void:
 	layer = 120
@@ -55,7 +61,7 @@ func _ready() -> void:
 		var width := minf(mascot.size.x * 0.56, mascot.size.y * 0.30)
 		var island := Rect2(mascot.size * 0.5 - Vector2(width * 0.5, 0), Vector2(width,width * 0.5))
 		mascot.draw_texture_rect(ISLAND,island,false)
-		mascot.draw_texture_rect(CREAM,Rect2(island.position + Vector2(0.08,-0.645)*width,Vector2.ONE*width*0.84),false)
+		mascot.draw_texture_rect(CREAM,Rect2(island.position + Vector2(CAT_LEFT,-0.645)*width,Vector2.ONE*width*0.84),false)
 	)
 	waiting.resized.connect(_fit_loading)
 	waiting.add_child(message)
@@ -67,32 +73,24 @@ func _ready() -> void:
 	message.add_theme_constant_override("shadow_offset_y",4)
 	message.anchor_top = 0.77
 	message.anchor_bottom = 0.77
-	message.text = "게임을 준비하고 있어요" if TranslationServer.get_locale().begins_with("ko") else tr("RANK_LOADING")
+	preparing = "게임을 준비하고 있어요" if TranslationServer.get_locale().begins_with("ko") else tr("RANK_LOADING")
 	waiting.add_child(progress)
-	for part in ["background","fill"]:
-		var bar := StyleBoxFlat.new()
-		bar.set_corner_radius_all(20)
-		bar.bg_color = Color("e0f2ff") if part=="background" else Color("25dfc4")
-		bar.border_color = Color("091445")
-		bar.set_border_width_all(4)
-		progress.add_theme_stylebox_override(part,bar)
-	progress.show_percentage = false
-	progress.anchor_left = 0.188
-	progress.anchor_right = 0.812
-	progress.anchor_top = 0.824
-	progress.anchor_bottom = 0.824
+	progress.anchor_right = 1.0
+	progress.anchor_top = 0.77
+	progress.anchor_bottom = 1.0
+	progress.draw.connect(_draw_progress)
 	_fit_loading()
-	bg.add_child(skip)
-	skip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	skip.offset_left = -370
-	skip.offset_right = -52
-	skip.offset_top = 120
-	skip.offset_bottom = 240
-	skip.add_theme_font_override("font",FONT)
-	skip.add_theme_font_size_override("font_size", 42)
-	skip.add_theme_color_override("font_color",Color("091445"))
-	skip.add_theme_color_override("font_hover_color",Color("091445"))
+	bg.add_child(retry_button)
+	retry_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	retry_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	retry_button.offset_left = -370
+	retry_button.offset_right = -52
+	retry_button.offset_top = 120
+	retry_button.offset_bottom = 240
+	retry_button.add_theme_font_override("font",FONT)
+	retry_button.add_theme_font_size_override("font_size", 42)
+	retry_button.add_theme_color_override("font_color",Color("091445"))
+	retry_button.add_theme_color_override("font_hover_color",Color("091445"))
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color.WHITE
 	style.border_color = Color("091445")
@@ -101,9 +99,9 @@ func _ready() -> void:
 	style.content_margin_left = 22
 	style.content_margin_right = 22
 	for state in ["normal","hover","pressed","focus"]:
-		skip.add_theme_stylebox_override(state,style)
-	skip.hide()
-	skip.pressed.connect(_press)
+		retry_button.add_theme_stylebox_override(state,style)
+	retry_button.hide()
+	retry_button.pressed.connect(_press)
 	if ResourceLoader.exists(VIDEO):
 		movie.stream = load(VIDEO)
 	if movie.stream:
@@ -113,10 +111,9 @@ func _ready() -> void:
 	_request()
 
 func _request() -> void:
-	skip.hide()
+	retry_button.hide()
 	retry = false
-	progress.value = 0.0
-	progress.indeterminate = true
+	_set_progress(0.0)
 	_show_loading()
 	path = Boot.title_path()
 	if ResourceLoader.load_threaded_request(path,"PackedScene") != OK:
@@ -124,8 +121,50 @@ func _request() -> void:
 
 func _fit_loading() -> void:
 	message.add_theme_font_size_override("font_size",maxi(1,roundi(minf(waiting.size.x * 0.058, waiting.size.y * 0.03))))
-	progress.offset_bottom = minf(waiting.size.x * 0.04,waiting.size.y * 0.022)
+	progress.queue_redraw()
 	mascot.queue_redraw()
+
+func _set_progress(fraction: float) -> void:
+	var next := floori(100.0 * fraction) if fraction > 0.0 and fraction < 1.0 else -1
+	if next == percent and not message.text.is_empty():
+		return
+	percent = next
+	message.text = preparing if percent < 0 else preparing + "　%d%%" % percent
+	progress.queue_redraw()
+
+func _draw_progress() -> void:
+	var unit := minf(waiting.size.x / 360.0, waiting.size.y / 640.0)
+	var center := Vector2(progress.size.x * 0.5, 52.0 * unit)
+	if percent < 0:
+		for i in 3:
+			var phase := fposmod(age - i * 0.21, 1.65) / 1.65
+			var pulse := smoothstep(0.0, 0.26, phase) - smoothstep(0.26, 0.54, phase)
+			var pos := center + Vector2((i - 1) * 36, -3 * pulse) * unit
+			var tint := Color.WHITE.lerp(Color("ffe22b"),pulse)
+			tint.a = 0.46 + 0.54 * pulse
+			# Use the coral pad as a mask for the white and yellow beats.
+			progress.draw_texture_rect(PAW,Rect2(pos - Vector2.ONE * 11 * unit,Vector2.ONE * 22 * unit),false,tint / Color("fe856d"))
+		return
+	var radius := waiting.size.x * 0.39 - 13.5 * unit
+	var left := center - Vector2.RIGHT * radius
+	var right := center + Vector2.RIGHT * radius
+	var tip := left.lerp(right,percent / 100.0)
+	var shadow := Vector2.DOWN * 3 * unit
+	_pill(left + shadow,right + shadow,27 * unit,Color("021035"))
+	_pill(left,right,27 * unit,Color("061342"))
+	_pill(left,right,21 * unit,Color.WHITE)
+	_pill(left,right,15 * unit,Color("e3efff"))
+	_pill(left,tip,15 * unit,Color("ffad15"))
+	_pill(left - shadow * 0.5,tip,12 * unit,Color("ffe228"))
+	_pill(left - shadow,tip - shadow,4 * unit,Color("fff590"))
+	progress.draw_circle(tip,16 * unit,Color("081440"),true,-1,true)
+	progress.draw_circle(tip,14 * unit,Color.WHITE,true,-1,true)
+	progress.draw_texture_rect(PAW,Rect2(tip - Vector2.ONE * 10 * unit,Vector2.ONE * 20 * unit),false)
+
+func _pill(a: Vector2,b: Vector2,width: float,color: Color) -> void:
+	progress.draw_line(a,b,color,width,true)
+	for point in [a,b]:
+		progress.draw_circle(point,width * 0.5,color,true,-1,true)
 
 func _show_loading() -> void:
 	waiting.visible = finished
@@ -135,6 +174,8 @@ func _show_loading() -> void:
 func _process(delta: float) -> void:
 	age += delta
 	if waiting.visible:
+		if percent < 0:
+			progress.queue_redraw()
 		mascot.position.y = minf(waiting.size.x * 0.56,waiting.size.y * 0.30) * 0.0125 * (cos(TAU * age / 3.0) - 1.0)
 	if not finished and age > 8.0:
 		_end_movie()
@@ -143,11 +184,10 @@ func _process(delta: float) -> void:
 	var amount := []
 	match ResourceLoader.load_threaded_get_status(path,amount):
 		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			if not amount.is_empty():
-				progress.indeterminate = float(amount[0]) <= 0.0
-				progress.value = 95.0 * float(amount[0])
+			var value := float(amount[0]) if not amount.is_empty() else 0.0
+			_set_progress(value)
 		ResourceLoader.THREAD_LOAD_LOADED:
-			progress.indeterminate = true
+			_set_progress(0.0)
 			title = ResourceLoader.load_threaded_get(path) as PackedScene
 			path = ""
 			if not title:
@@ -166,29 +206,20 @@ func _scene_changed() -> void:
 		return
 	get_tree().scene_changed.disconnect(_scene_changed)
 	await RenderingServer.frame_post_draw
-	ready_at = Time.get_ticks_msec()
-	ready_for_input = true
-	message.hide()
-	progress.hide()
-	skip.text = tr("SHOP_GACHA_SKIP") + "  〉"
-	skip.show()
+	title_ready = true
 	if finished:
-		get_tree().create_timer(1.2).timeout.connect(_close)
+		_close()
 
 func _end_movie() -> void:
 	if finished:
 		return
 	finished = true
+	if title_ready:
+		_close()
+		return
 	movie.hide()
 	movie.stop()
-	if ready_for_input:
-		var left := 1200 - (Time.get_ticks_msec() - ready_at)
-		if left > 0:
-			get_tree().create_timer(left / 1000.0).timeout.connect(_close)
-		else:
-			_close()
-	else:
-		_show_loading()
+	_show_loading()
 
 func _failed() -> void:
 	path = ""
@@ -196,24 +227,22 @@ func _failed() -> void:
 	message.hide()
 	progress.hide()
 	retry = true
-	skip.text = tr("MAIL_RETRY")
-	skip.show()
+	retry_button.text = tr("MAIL_RETRY")
+	retry_button.show()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventScreenTouch or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
 		if event.is_pressed() and not event.is_echo():
 			if retry:
-				if (event is InputEventScreenTouch or event is InputEventMouseButton) and skip.get_global_rect().has_point(event.position):
+				if (event is InputEventScreenTouch or event is InputEventMouseButton) and retry_button.get_global_rect().has_point(event.position):
 					_request()
-			elif ready_for_input:
-				_close()
+			elif not finished and movie.stream_position >= WORDMARK_AT:
+				_end_movie()
 
 func _press() -> void:
 	if retry:
 		_request()
-	elif ready_for_input:
-		_close()
 
 func _close() -> void:
 	if closing:

@@ -125,6 +125,7 @@ body {
   document.addEventListener('DOMContentLoaded', fitCanvas);
 })();
 </script>
+<link rel="preload" as="font" type="font/woff" crossorigin href="boot-v1/small.woff">
 <link rel="preload" as="image" href="boot-v1/cloud_b1.svg"><style>@font-face{font-family:BootJua;src:url(boot-v1/small.woff) format('woff');font-display:swap}
 
 body #status,#b2,#boot-ci{position:fixed;inset:0;margin:auto;overflow:hidden;width:100%;height:100%;z-index:50;display:block;visibility:visible;background:#1675dc;font:400 17px BootJua,sans-serif;text-align:center;touch-action:none}
@@ -135,34 +136,26 @@ body #status,#boot-ci{background:white}
 #boot-ci img,#boot-ci video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #boot-ci img{width:70%;height:40%;margin:auto}
 #boot-ci .symbol{width:100%;height:100%}
-#boot-ci:not(.finished) .wordmark,#boot-ci.finished .symbol{display:none}
 #boot-ci:not(.waiting) .load-note,#boot-ci:not(.waiting) .load-stage,#boot-ci.waiting>img{display:none}
-#boot-ci .load-note{position:absolute;bottom:max(9%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#091445;width:min(84%,340px);font-size:clamp(14px,2.6vh,22px)}
-#boot-ci progress{display:block;margin:10px auto 0;width:80%;height:15px;border:2px solid #091445;border-radius:16px;overflow:hidden;appearance:none;background:#e0f2ff}
-#boot-ci progress::-webkit-progress-bar{background:#e0f2ff}
-#boot-ci progress::-webkit-progress-value{background:#25dfc4;border-radius:14px}
-#boot-ci progress::-moz-progress-bar{background:#25dfc4;border-radius:14px}
-#boot-ci progress:indeterminate{background:linear-gradient(90deg,#e0f2ff 20%,#25dfc4 50%,#e0f2ff 80%) 0/200% 100%;animation:loadSweep 1.3s linear infinite}
-#boot-ci progress:indeterminate::-webkit-progress-bar{background:transparent}
+#boot-ci .load-note{position:absolute;top:77%;width:100%;color:white;font-size:min(5.83vw,3.28vh);text-shadow:0 2px #091445;-webkit-text-stroke:.025em}
+#boot-ci .load-note [hidden]{display:none}
+.boot-pad{display:flex;justify-content:center;gap:14px;margin-top:14px}
+.boot-pad i{width:22px;height:22px;background:white;mask:url(data:image/svg+xml;base64,__B1_PAW__) center/contain no-repeat;-webkit-mask:url(data:image/svg+xml;base64,__B1_PAW__) center/contain no-repeat;animation:tapPad 1.65s ease-in-out infinite}
+.boot-pad i:nth-child(2){animation-delay:.21s}.boot-pad i:last-child{animation-delay:.42s}
+@keyframes tapPad{0%,54%,100%{opacity:.46;transform:none}26%{opacity:1;background:#ffe22b;transform:translateY(-3px)}}
+#boot-track{box-sizing:border-box;margin:13px auto;width:78%;border-radius:20px;background:#e3efff;border:3px solid #061342;box-shadow:0 3px #021035,inset 0 3px #afc9eb,inset 0 0 0 3px white;height:27px;padding:3px}
+#boot-fill{border-radius:20px;height:100%;background:linear-gradient(#fff590 10%,#ffe228 26% 70%,#ffad15 74%);position:relative;min-width:1px}
+#boot-fill:after{position:absolute;content:"";width:28px;height:28px;border-radius:50%;background:white url(data:image/svg+xml;base64,__B1_PAW__) center/20px no-repeat;border:2px solid #081440;right:-14px;top:-9px}
 #boot-ci.waiting{background:#2371ef url(boot-v1/cloud_b1.svg) center/100% 100%}
 #boot-ci .load-stage{position:absolute;left:50%;top:50%;width:min(56%,30vh);aspect-ratio:2;transform:translateX(-50%);animation:islandFloat 3s ease-in-out infinite}
 #boot-ci .load-stage img{inset:auto;margin:0;left:0;top:0;width:100%;height:100%}
-#boot-ci .load-stage img:last-child{width:84%;height:auto;left:8%;top:-129%}
-#boot-ci.waiting .load-note{top:77%;bottom:auto;width:80%;color:white;font-size:min(5.8vw,3vh);text-shadow:0 2px #091445;-webkit-text-stroke:.025em}
-#boot-ci.waiting progress{width:78%;height:min(4vw,2.2vh)}
+/* Visible paw midpoint is x=185 in the 398px transparent canvas. */
+#boot-ci .load-stage img:last-child{width:84%;height:auto;left:calc(50% - 84% * 185 / 398);top:-129%}
 @keyframes islandFloat{50%{transform:translate(-50%,-5%)}}
-@keyframes loadSweep{to{background-position:-200% 0}}
 
-@media(prefers-reduced-motion:reduce){#boot-ci .load-stage,#boot-ci progress:indeterminate{animation:none}}
+@media(prefers-reduced-motion:reduce){#boot-ci .load-stage,#boot-ci .boot-pad i{animation:none}}
 .boot-key{height:55px;flex:1;border:2.3px solid #091445;border-radius:15px;font:400 19px BootJua,sans-serif;color:#091445;background:white;box-shadow:0 3px #091445,inset 0 -5px #bcd8fa;padding:0 0 3px;cursor:pointer}
-#boot-ci button{box-sizing:content-box;padding-inline:0;touch-action:manipulation;position:absolute;right:5%;top:max(6%,env(safe-area-inset-top));width:116px;height:43px;line-height:43px;font-size:17px;border-radius:25px}
-#boot-ci.skipping{animation:brandExit 105ms 75ms ease-out both}
-#boot-ci.skipping button{background:#ffe139;box-shadow:0 1px #091445,inset 0 -3px #ffad27;animation:skipPress 160ms ease-out both}
-#boot-ci.skipping button::after{content:"";position:absolute;inset:-5px;border:3px solid #ffba24;border-radius:inherit;animation:skipRing 160ms ease-out both}
-@keyframes skipPress{35%{transform:translateY(3px) scale(.94)}75%{transform:scale(1.025)}}
-@keyframes skipRing{to{transform:scale(1.19,1.38);opacity:0}}
 @keyframes brandExit{to{opacity:0}}
-@media(prefers-reduced-motion:reduce){#boot-ci.skipping,#boot-ci.skipping button{animation:none}#boot-ci.skipping button::after{display:none}}
 #boot-error{position:absolute;inset:0;background:#06184488;display:grid;place-items:center}
 #boot-error section{box-sizing:border-box;width:min(354px,92%);color:#091445;background:white;border:3px solid #091445;box-shadow:0 5px #091445,inset 0 -7px #bbe3ff;border-radius:28px;padding:24px 15px}
 #boot-error h2{font:400 26px BootJua,sans-serif;margin:0}#boot-error p{line-height:1.5;color:#40597b;white-space:pre-line}#boot-error div{display:flex;gap:10px}
@@ -206,11 +199,11 @@ body #status,#boot-ci{background:white}
 </div>
 <div id="boot-ci">
  <img class="symbol" alt="WonderWheel" src="data:image/png;base64,__BRAND_SYMBOL__">
- <img class="wordmark" alt="WonderWheel" src="data:image/png;base64,__BRAND_LOGO__">
  <video style="opacity:0" muted playsinline preload="auto" src="boot-v1/brand.mp4"></video>
  <div class="load-stage" aria-hidden="true"><img alt="" src="data:image/svg+xml;base64,__LOADING_ISLAND__"><img alt="" src="boot-v1/cream-b1.png"></div>
- <div class="load-note"><span role="status"></span><progress aria-label="Loading"></progress></div>
- <button hidden type="button" class="boot-key"></button>
+ <div class="load-note"><span role="status"></span>
+  <div id="boot-track" role="progressbar" hidden><div id="boot-fill"></div></div>
+  <div class="boot-pad" aria-hidden="true"><i></i><i></i><i></i></div></div>
 </div>
 <div id="b2" hidden aria-hidden="true"><div class="plane"></div></div>
 <script>
@@ -225,16 +218,22 @@ window.catBoot=(()=>{
  }
  fit();addEventListener('resize',fit)
  const preparing=t('게임을 준비하고 있어요','Getting the game ready')
- const film=ci.querySelector('video'),skip=ci.querySelector('button'),meter=ci.querySelector('progress')
- skip.textContent=t('건너뛰기 〉','Skip 〉')
- const note=meter.parentElement
- note.firstChild.textContent=preparing
- meter.setAttribute('aria-label',preparing)
+ const film=ci.querySelector('video'),track=$('boot-track'),fill=$('boot-fill')
+ const label=ci.querySelector('.load-note span'),pads=ci.querySelector('.boot-pad')
+ const download=t('게임 파일을 받고 있어요','Downloading')
+ label.textContent=preparing
+ track.setAttribute('aria-label',download)
  let timeout,failed=false,started=false
  function reveal(){root.classList.remove('booting');ci.hidden=cover.hidden=true}
  function progress(current,total){
-  if(total>0 && current<total){meter.max=total;meter.value=current}
-  else meter.removeAttribute('value')
+  const known=current>0 && current<total
+  track.hidden=!known
+  pads.hidden=known
+  if(!known){label.textContent=preparing;return}
+  const pct=Math.floor(100*current/total)
+  label.textContent=download+'　'+pct+'%'
+  track.setAttribute('aria-valuenow',pct)
+  fill.style.width=pct+'%'
  }
  function fail(reason){
   if(failed||unveiled)return
@@ -272,19 +271,20 @@ window.catBoot=(()=>{
  function finish(){clearTimeout(timeout);started=false;reveal();cover.classList.remove('active','game','idle','releasing');performance.mark('b2-end')}
  // Start the ident independently of engine download, mount and title rendering.
  let engineReady=false,readyFrame=false,prewarming=false,unveiled=false,ended=false,closing=false
- let autoClose,videoTimeout,startupTimeout,readyAt
+ // First frame containing the WONDERWHEEL lettering in brand.mp4 (30 fps).
+ const wordmarkAt=52/30
+ let videoTimeout,startupTimeout,titleReady=false
  const canvas=$('canvas')
  const inputs=['pointerdown','pointerup','touchstart','touchend','mousedown','mouseup','keydown','keyup','click']
  function cleanup(){
-  clearTimeout(videoTimeout);clearTimeout(autoClose);clearTimeout(startupTimeout)
+  clearTimeout(videoTimeout);clearTimeout(startupTimeout)
   film.pause();canvas.inert=false
   for(const type of inputs)window.removeEventListener(type,intercept,true)
  }
  function closeBrand(){
-  if(closing||failed||skip.hidden)return
+  if(closing||failed||!titleReady)return
   closing=true
-  if(!ended)ci.classList.add('skipping')
-  else ci.style.animation='brandExit 160ms ease-out both'
+  ci.style.animation='brandExit 160ms ease-out both'
   setTimeout(()=>{
    if(failed)return
    unveiled=true;cleanup();status.remove();ci.hidden=true
@@ -294,25 +294,27 @@ window.catBoot=(()=>{
  function intercept(e){
   if(failed||unveiled)return
   e.preventDefault();e.stopImmediatePropagation()
-  if(skip.hidden||closing||e.repeat||!['pointerdown','touchstart','mousedown','keydown','click'].includes(e.type))return
-  performance.mark('brand-skip');closeBrand()
+  if(ended||closing||e.repeat||film.currentTime<wordmarkAt)return
+  if(!['pointerdown','touchstart','mousedown','keydown'].includes(e.type))return
+  performance.mark('brand-skip')
+  endFilm()
  }
  function showTitle(){
-  if(failed||unveiled||!skip.hidden||!engineReady||!readyFrame||prewarming)return
+  if(failed||unveiled||titleReady||!engineReady||!readyFrame||prewarming)return
   clearTimeout(startupTimeout)
-  readyAt=performance.now();note.hidden=true;skip.hidden=false
+  titleReady=true
   performance.mark('brand-ready')
-  if(ended)autoClose=setTimeout(closeBrand,1200)
+  if(ended)closeBrand()
  }
  function endFilm(){
   if(ended||failed||unveiled)return
-  ended=true;film.pause();film.hidden=true
-  if(film.ended)ci.classList.add('finished')
-  if(skip.hidden){
-   ci.classList.add('waiting')
-   performance.mark('loading-island')
-  }
-  else autoClose=setTimeout(closeBrand,Math.max(0,1200-(performance.now()-readyAt)))
+  ended=true
+  clearTimeout(videoTimeout)
+  film.pause()
+  if(titleReady){closeBrand();return}
+  film.hidden=true
+  ci.classList.add('waiting')
+  performance.mark('loading-island')
  }
  // Mobile browsers may suspend Web Audio until touchend, also after a tab switch.
  let gameAudio
