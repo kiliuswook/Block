@@ -260,6 +260,7 @@ const FX_MAX := 200  # 먼지·파편 총량 상한 (웹 빌드 프레임 보호
 ## 대전의 방해 줄 칸 종류 (mobile/battle/battle_board.gd). Board.COLORS 에 없어서 회색으로 그린다.
 const GARBAGE := "G"
 const GARBAGE_COLOR := Color("8a8f9c")
+var treats: RefCounted = null
 var grid := {}  # Vector2i -> piece type
 var cracked := {}  # Vector2i -> true; first break hit cracks, second destroys
 var ore := {}  # Vector2i -> true; 금이 박힌 칸 (grid와 나란히 간다)
@@ -638,6 +639,9 @@ func revive() -> bool:
 		if c.y < cut or (absi(c.x - col) <= 1 and c.y <= row):
 			gone.append(c)
 	for c: Vector2i in gone:
+		if treats != null:
+			treats.ice.erase(c)
+			treats.fish.erase(c)
 		grid.erase(c)
 		cracked.erase(c)
 		ore.erase(c)
@@ -1762,6 +1766,8 @@ func _detach_piece() -> void:
 	loose.append({"t": piece_type, "r": piece_rot, "p": piece_pos,
 			"s": PieceState.FALLING, "ft": 0.0, "lt": 0.0, "o": piece_ore,
 			"f0": piece_pos.y, "k": piece_spike})
+	if treats != null and not treats.active.is_empty():
+		loose.back()["coat"] = treats.active
 	if entry_style > 0 and no_spin and not piece_spike:
 		loose.back()["entry_age"] = entry_age
 	piece_spike = false
@@ -1880,7 +1886,11 @@ func _step_loose(delta: float) -> void:
 				# 턴 규칙은 밀 수단(대시)이 없어 닿는 즉시 박는다 — 냥이 차례가 곧바로 끝난다.
 				if e.lt >= (0.0 if turn else LOCK_GRACE):
 					loose.remove_at(i)
+					if treats != null:
+						treats.merging = e.get("coat",[])
 					_merge_piece(e.t, e.r, e.p, int(e.get("o", -1)), bool(e.get("k", false)), int(e.get("x", 0)))
+					if treats != null:
+						treats.merging = []
 					if not playing:
 						return
 					continue
@@ -2230,12 +2240,15 @@ func _lock_piece() -> void:
 ## false when the game ended — or a rescue already spawned the next piece —
 ## and the caller must not spawn another.
 func _merge_piece(t: String, r: int, pos: Vector2i, ore_idx := -1, spike := false, gone := 0) -> bool:
+	var coating: Array = treats.merging if treats != null else []
 	var overflow := false
 	var cells := _cells(t, r, pos)
 	for i in cells.size():
 		if gone & (1 << i) != 0:
 			continue  # 장비에 맞아 부서진 칸
 		var c: Vector2i = cells[i]
+		if treats != null and not coating.is_empty():
+			treats.ice[c] = coating[i]
 		grid[c] = HAZARDS.SPIKE if spike else t  # 가시 블록은 앉으면 네 칸 모두 가시 칸 (hazards.gd 가 시간을 잰다)
 		cracked.erase(c)
 		if i == ore_idx:
@@ -2747,6 +2760,9 @@ func jam_touch(r: Rect2) -> void:
 func _bomb_explode(c: Vector2i, airborne_top := INF) -> void:
 	var center := _cell_rect(c).get_center()
 	if airborne_top == INF:
+		if treats != null:
+			treats.ice.erase(c)
+			treats.fish.erase(c)
 		grid.erase(c)
 		bomb_fuse.erase(c)
 	else:
@@ -2764,6 +2780,9 @@ func _bomb_explode(c: Vector2i, airborne_top := INF) -> void:
 			break_fx.append([q, 0.0])
 			if ore.has(q):
 				_bank_ore(q, ORE_VALUE)  # 금은 폭발로 터져도 제값 — 잃는 것은 발판뿐이다
+			if treats != null:
+				treats.ice.erase(q)
+				treats.fish.erase(q)
 			grid.erase(q)
 			cracked.erase(q)
 			ore.erase(q)
@@ -3398,6 +3417,9 @@ func _clear_lines() -> int:
 	var new_fuse := {}
 	for c in grid:
 		if c.y in full_rows:
+			if treats != null:
+				treats.ice.erase(c)
+				treats.fish.erase(c)
 			break_fx.append([c, 0.0, 2])
 			_spawn_shards(_cell_rect(c).get_center(), _cell_color(grid[c]), 3, 1.0, HitArt.ROW)
 			_bank_ore(c, ORE_VALUE)  # 줄로 지운 금도 제값 — 지우면 손해가 되면 안 된다
@@ -3510,6 +3532,7 @@ func _settle_grid() -> int:
 		if falling.is_empty():
 			break
 		var down := Vector2i(0, 1)
+		var new_ice := {}
 		var new_grid := {}
 		var new_cracked := {}
 		var new_ore := {}
@@ -3518,6 +3541,8 @@ func _settle_grid() -> int:
 		for c: Vector2i in grid:
 			var dest: Vector2i = c + down if falling.has(c) else c
 			new_grid[dest] = grid[c]
+			if treats != null and treats.ice.has(c):
+				new_ice[dest] = treats.ice[c]
 			if cracked.has(c):
 				new_cracked[dest] = true
 			if ore.has(c):
@@ -3527,6 +3552,10 @@ func _settle_grid() -> int:
 			if bomb_fuse.has(c):
 				new_fuse[dest] = bomb_fuse[c]  # 앉은 폭탄도 덩어리와 같이 내려간다
 		grid = new_grid
+		if treats != null:
+			treats.ice = new_ice
+			for falling_cell in falling:
+				treats.fish.erase(falling_cell)
 		cracked = new_cracked
 		ore = new_ore
 		anchor = new_anchor
@@ -3607,10 +3636,18 @@ func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
 		shake(2.0)
 		Sfx.play("land")
 		return false
+	if treats != null and treats.ice.has(best):
+		treats.peel(best)
+		shake(2.0)
+		queue_redraw()
+		return true
 	if ore.has(best):
 		# 골드 블록은 한 방에 터진다 — 두 번 쳐야 하면 리듬이 죽는다.
 		_break_fx_at(best, _cell_color(grid[best]))
 		cracked.erase(best)
+		if treats != null:
+			treats.ice.erase(best)
+			treats.fish.erase(best)
 		grid.erase(best)
 		break_fx.append([best, 0.0, 1])
 		_bank_ore(best, ORE_VALUE)
@@ -3624,6 +3661,9 @@ func break_cell_in_rect(r: Rect2, one_hit := false) -> bool:
 	if cracked.has(best) or one_hit:
 		_break_fx_at(best, _cell_color(grid[best]))
 		cracked.erase(best)
+		if treats != null:
+			treats.ice.erase(best)
+			treats.fish.erase(best)
 		grid.erase(best)
 		anchor.erase(best)
 		break_fx.append([best, 0.0, 1])
@@ -3647,6 +3687,8 @@ func _spawn_piece() -> void:
 	if next_type == "":
 		next_type = _draw_from_bag()
 		next_rot = _roll_rot(next_type)
+	if treats != null:
+		treats.active = treats.upcoming
 	piece_type = next_type
 	entry_age = 0.0
 	# 회전·내리기 없는 판: NEXT 에 보이던 방향 그대로 나온다 (그 밖의 판은 늘 0).
@@ -3656,6 +3698,8 @@ func _spawn_piece() -> void:
 	next_rot = _roll_rot(next_type)
 	# 가시 차례면 방금 뽑은 블록이 가시 블록 — NEXT 판부터 가시 모습으로 보인다 (hazards.take_spike)
 	next_spike = hazards and haz != null and haz.take_spike()
+	if treats != null:
+		treats.try_next(self)
 	EventBus.next_piece_changed.emit(next_type)
 	piece_pos = Vector2i(clampi(int(player.position.x / CELL) - 2, 0, COLS - 4), _spawn_row())
 	piece_state = PieceState.TRACKING
@@ -4101,6 +4145,8 @@ func _draw() -> void:
 			if reacting:
 				_crack_pose(c)
 			_draw_cell(c, _cell_color(grid[c]), grid[c])
+			if treats != null and treats.ice.has(c):
+				treats.coat(self,_cell_rect(c),treats.ice[c])
 			if ore.has(c):
 				_draw_ore(_cell_rect(c).get_center())
 			if cracked.has(c):
@@ -4682,6 +4728,8 @@ func _draw_piece() -> void:
 		if mode == Mode.ENDLESS or c.y >= 0:
 			var p := Vector2(c) * CELL
 			_draw_block(p, color, piece_type)
+			if treats != null and not treats.active.is_empty():
+				treats.coat(self,_cell_rect(c),treats.active[i])
 			if entering and entry_style == 3:
 				paint_lock(self,_cell_rect(c),1.0-entry_age/ENTRY_TIME,DEFAULT_LOCK,false)
 			if i == piece_ore:
@@ -5032,6 +5080,8 @@ func _draw_loose() -> void:
 				continue  # 장비에 맞아 부서진 칸
 			var c: Vector2i = cells[i]
 			_draw_cell(c, color, e.t)
+			if e.has("coat"):
+				treats.coat(self,_cell_rect(c),e.coat[i])
 			if entering and entry_style == 3:
 				paint_lock(self,_cell_rect(c),1.0-age/ENTRY_TIME,DEFAULT_LOCK,false)
 			if i == oi:
@@ -6269,6 +6319,9 @@ func _weapon_land(target: Variant) -> void:
 		break_fx.append([c, 0.0, HitArt.WEAPON] if jelly_hazards != null else [c, 0.0])
 		if ore.has(c):
 			_bank_ore(c, ORE_VALUE)  # 금은 제값
+		if treats != null:
+			treats.ice.erase(c)
+			treats.fish.erase(c)
 		grid.erase(c)
 		cracked.erase(c)
 		ore.erase(c)

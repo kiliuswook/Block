@@ -144,6 +144,9 @@ func _break(q: Vector2i, fire := false) -> bool:
 		board.break_fx.append([q, 0.0])
 	if board.ore.has(q):
 		board._bank_ore(q, EscapeBoard.ORE_VALUE)
+	if board.treats != null:
+		board.treats.ice.erase(q)
+		board.treats.fish.erase(q)
 	board.grid.erase(q)
 	board.cracked.erase(q)
 	board.ore.erase(q)

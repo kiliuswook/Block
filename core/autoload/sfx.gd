@@ -13,7 +13,7 @@ const BGM_DIR := "res://shared/assets/audio/bgm/"
 ## 효과음 파일 이름. 코드 합성에 없는 "coin"(피버 코인 비)도 여기서 생긴다.
 const SFX_FILES := [
 	"jelly_impact", "jelly_press", "jelly_escape", "jelly_bomb", "jelly_death",
-	"bomb", "break", "buy", "capsule", "clear", "click", "coin", "combo", "crack", "crank",
+	"bomb", "break", "buy", "capsule", "clear", "click", "coin", "gulp", "combo", "crack", "crank",
 	"dash", "death", "error", "escape", "fever", "fuse", "gold", "harddrop", "impact",
 	"jump", "land", "lock", "milestone", "pause", "puff", "record", "reveal",
 	"rotate", "shove", "shutter", "walljump",

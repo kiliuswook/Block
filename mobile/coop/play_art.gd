@@ -205,6 +205,33 @@ static func _skill(node: Control) -> void:
 		elif charge_mode != DEFAULT_CHARGE and not down:
 			_charge_flash(node,node.size*0.5,r,age)
 	node.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	if node.has_meta("fish_pop"):
+		_fish_reward(node,r)
+
+static func _fish_reward(node: Control,r: float) -> void:
+	var t := float(node.get_meta("fish_pop"))
+	var c := node.size*0.5
+	var fade := 1.0-smoothstep(0.72,0.94,t)
+	var pulse := sin(PI*clampf((t-0.18)/0.52,0,1))
+	var glow := Color("63ffda",fade)
+	var gold := Color("ffe445",fade)
+	var edge := Color("0b173c",fade)
+	var font := preload("res://shared/assets/fonts/Paperlogy-8ExtraBold.ttf")
+	node.draw_arc(c,r*(1.01+0.065*pulse),0,TAU,44,edge,r*0.16,true)
+	node.draw_arc(c,r*(1.01+0.065*pulse),0,TAU,44,gold if pulse>0.4 else glow,r*0.094,true)
+	for i in 8:
+		var d := Vector2.from_angle(i*PI/4+t*0.5)
+		var point := c+d*r*(1.03+pulse*0.22)
+		if pulse>0.05:
+			node.draw_line(point,point+d*r*0.18*pulse,gold,r*0.065,true)
+	var w := r*3.4
+	var y := c.y-r*(1.70+0.14*pulse)
+	var p := Vector2(c.x-w*0.5,y)
+	var rc := Rect2(p.x,y-r*0.49,w,r*0.98)
+	Kit.round_rect_outline(node,rc,edge,roundi(r*0.43),maxi(2,roundi(r*0.065)),glow)
+	var text := "준비!" if bool(node.get_meta("fish_ready")) else "장비 −1초"
+	node.draw_string(font,p+Vector2(0,r*0.23),text,HORIZONTAL_ALIGNMENT_CENTER,w,int(r*0.65),gold)
+
 
 
 

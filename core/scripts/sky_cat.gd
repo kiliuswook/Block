@@ -12,6 +12,7 @@ var brace := Vector2.ZERO
 # Optional left/right paw offsets in art coordinates and radians.
 var paw_pose: Array[Vector3] = []
 var run_lift := 0.0
+var ice_feet := false
 var elastic_height := 0.0
 var landing_blend := 0.0
 var relief_blink := 0.0
@@ -184,6 +185,12 @@ func paint(ci: CanvasItem, root: Transform2D, size: float, idx: int, tier: int, 
 		move += Vector2(side * brace.x, brace.y)*q
 		var angle := swing*0.26+side*(0.32*fall-0.16*up)-(direction*0.33 if dash>0 else 0.0)
 		var offset := Vector3.ZERO if paw_pose.is_empty() else paw_pose[int(side > 0)]
+		if ice_feet and not paw_pose.is_empty():
+			# Stand on the rig baseline independently of running, lean and bounce.
+			var sole := root*Transform2D(Vector2.RIGHT*k,Vector2.DOWN*k,Vector2.ZERO)
+			sole.origin += sole.basis_xform(Vector2(offset.x,0)-(PIVOT if reviewed.is_empty() else Vector2(125,285)))
+			feet.append(sole)
+			continue
 		feet.append(body*around(Vector2(125+side*70,246),move+Vector2(offset.x,offset.y),angle*q+offset.z))
 	var prop_xf:=body
 	var closed_drawn := false

@@ -592,7 +592,8 @@ func _handle_input(delta: float) -> void:
 		dash_timer -= delta
 		velocity.x = dash_dir * DASH_SPEED * stat_dash
 	else:
-		velocity.x = axis * RUN_SPEED * stat_speed
+		var target_x := float(axis) * RUN_SPEED * stat_speed
+		velocity.x = board.treats.slip(board,self,target_x,delta,RUN_SPEED*stat_speed) if board.treats != null else target_x
 		if floating:
 			velocity.x *= float_move_factor
 	if dash_timer > 0.0:

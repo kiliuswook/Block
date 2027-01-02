@@ -837,6 +837,54 @@ func _motion_step(delta: float) -> void:
 	_pose_elastic(delta)
 	_pose_airturn(delta)
 	_pose_action_paws(delta)
+	_sky.ice_feet = false
+	if mine and board.treats != null and board.treats.on_ice and alive and on_floor and absf(velocity.x)>20 and not cling_side and knockback_timer<=0:
+		_ice_balance(board.treats.slide_age)
+
+func _ice_balance(age: float) -> void:
+	var strength := smoothstep(0.0,0.075,age)*smoothstep(16.0,120.0,absf(velocity.x))
+	var dir := signf(velocity.x)
+	# Close and spread the paws with a slight delay on the trailing side.
+	var phase := age * TAU * 3.65
+	_sky.ice_feet = true
+	_sky.paw_pose.clear()
+	_sky.run_lift = 0.0
+	_sky.brace = Vector2.ZERO
+	if _squeeze:
+		_squeeze.run_lift = 0.0
+		_squeeze.brace = Vector2.ZERO
+		_squeeze.paw_pose = _sky.paw_pose
+	for side: float in [-1.0,1.0]:
+		var reach := -5.0 + 23.0*sin(phase + side*dir*0.45)
+		_sky.paw_pose.append(Vector3(side*reach*strength,0,0))
+	if _rim_art != null:
+		if not _pivot_applied:
+			_pivot_base = _rim_art.transform
+		# Horizontal shear has no vertical component at either contact point.
+		var shear := (dir*0.095+0.155*sin(phase*0.5-0.6))*strength
+		var pivot_y := SIZE*0.5+CONTACT_INSET
+		var pose := Transform2D(Vector2.RIGHT,Vector2(shear,1),Vector2(-pivot_y*shear,0))
+		_rim_art.transform = _pivot_base*pose
+		_pivot_applied = true
+
+func _ice_spray(age: float) -> void:
+	var dir := signf(velocity.x)
+	var speed := smoothstep(15,240,absf(velocity.x))
+	for i in 12:
+		var u := fposmod(age*3.1+i*0.618,1.0)
+		var x := -dir*(23+u*(36+i%4*14)*speed)
+		var y := SIZE*0.5-4.0-(11+i%5*5)*4*u*(1-u)
+		var pt := Vector2(x,y)
+		var alpha := (1.0-u*u)*sqrt(speed)
+		if i%3==0:
+			var v := Vector2.from_angle(age*10+i)*8*alpha
+			draw_line(pt-v,pt+v,Color("ffffff",alpha),2.4,true)
+			draw_line(pt-v.orthogonal(),pt+v.orthogonal(),Color("a9ffff",alpha),2.4,true)
+		else:
+			draw_circle(pt,(4.1+i%3)*alpha,Color("80eeff" if i%2 else "ffffff",alpha))
+	for i in 2:
+		var origin := Vector2(-dir*27,21-i*5)
+		draw_line(origin,origin+Vector2(-dir*(27-i*9)*speed,0),Color("9af8ff",speed*0.84),2.6,true)
 
 
 # Both rigs use the same 194-unit art width. Leave the planted paw anchored.
@@ -1683,6 +1731,8 @@ func _draw() -> void:
 		for j in 2:
 			var start := Vector2(-_launch_dir*34,-5-j*9)
 			draw_line(start,start+Vector2(-_launch_dir*(18-6*j)*streak,0),Color(CLOUD_INK,streak),3,true)
+	if board.treats != null and board.treats.on_ice and on_floor and absf(velocity.x)>20:
+		_ice_spray(board.treats.slide_age)
 	if _pivot_age < 0.17:
 		_draw_pivot()
 	if board.brake_style == 3 and _brake_age >= 0.04 and _brake_age < 0.20:

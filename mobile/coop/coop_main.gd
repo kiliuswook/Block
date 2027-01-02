@@ -335,6 +335,8 @@ func _layout_touch(dy: float) -> void:
 var skill_span := 0.0
 
 func _update_skill_button() -> void:
+	if board != null and board.treats != null:
+		board.treats.button = _skill_btn
 	if _skill_btn == null or not _skill_btn.visible:
 		return
 	var left := board.weapon_cd

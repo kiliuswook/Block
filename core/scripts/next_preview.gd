@@ -148,6 +148,8 @@ func _draw() -> void:
 		else:
 			UiKit.block(self, Rect2(p + Vector2(2.0, 2.0), Vector2.ONE * (mini - 4.0)),
 					Board.COLORS[next_type], 3.0)
+		if is_instance_valid(board) and board is EscapeBoard and board.treats != null and not board.treats.upcoming.is_empty():
+			board.treats.coat(self,Rect2(p,Vector2.ONE*mini),board.treats.upcoming[cells.find(c)])
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _pop > 0.0 and preview_style == 0:
 		UiKit.round_rect(self, Rect2(Vector2.ZERO, size), Color(1.0, 1.0, 0.95, 0.25 * _pop), 16)

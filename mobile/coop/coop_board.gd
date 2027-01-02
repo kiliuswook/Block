@@ -244,6 +244,7 @@ func _ai_save(c: Player) -> bool:
 
 
 func start_game() -> void:
+	treats = preload("res://mobile/coop/fish_ice.gd").new() if solo else null
 	_setup_match_audio()
 	if ascent_view != null:
 		ascent_view.reset_height()
@@ -803,6 +804,8 @@ func _process(delta: float) -> void:
 		_jam_step(delta)
 		if solo and playing:
 			_solo_step(delta)
+			if treats != null:
+				treats.tick(self,delta)
 	if not bar.is_empty() or not ride.is_empty():
 		queue_redraw()
 
@@ -847,6 +850,10 @@ func solo_revive() -> bool:
 	_haz_node().reset()
 	next_spike = false
 	solo_t = maxf(solo_t, SoloRules.HAZ_REST)
+	if treats != null:
+		treats.rest = maxf(5,treats.rest)
+		treats.fish.clear()
+		treats.active = []
 	revived = false
 	topped_out = false
 	_wipe = false
@@ -1534,6 +1541,8 @@ func _draw() -> void:
 		_paint_jam(cell * CELL)
 	if not ride.is_empty():
 		draw_set_transform(Vector2.ZERO)
+	if treats != null:
+		treats.draw(self)
 	var shown: Dictionary = bar
 	if shown.is_empty():
 		return
