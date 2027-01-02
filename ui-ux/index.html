@@ -4,7 +4,7 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<script>
-window.cat28=true;window.catReserve27=true;
+window.cat29=true;window.cat28=true;window.catReserve27=true;
 if(window.AudioContext){
  const BaseCtx=window.AudioContext;
  window.AudioContext=class extends BaseCtx{constructor(options){super({...options,latencyHint:'balanced'})}};
@@ -23,7 +23,7 @@ if(window.AudioContext){
   }
   let current=null;
   // Reuse connected gain nodes. Sources are one-shot per Web Audio.
-  const free=[];
+  const free=[];let nextOnset=0;
   function channel(){
    if(free.length)return free.pop();
    const g=ctx.createGain();g.connect(buses.sfx);return g;
@@ -54,10 +54,11 @@ if(window.AudioContext){
    effect(name,pitch,db){
     const clip=buffers.get('sfx/'+name);
     if(!clip)return false;
-    const t=ctx.currentTime;
+    const now=ctx.currentTime;
+    const t=window.cat29?Math.min(now+.016,Math.max(now+.006,nextOnset)):now;
     let same=0;
     for(const v of voices){
-     if(v.end<=t)voices.delete(v);
+     if(v.end<=now)voices.delete(v);
      else if(v.name===name)same++;
     }
     if(same>=2||voices.size>=8||(voices.size>=4&&['land','lock','break','impact','harddrop','jelly_impact'].includes(name)))return true;
@@ -65,13 +66,13 @@ if(window.AudioContext){
     src.buffer=clip;src.playbackRate.value=rate;
     src.connect(g);g.gain.cancelScheduledValues(t);
     const end=t+clip.duration/rate,v={name,end},gain=Math.pow(10,(db-Math.min(8,voices.size*1.5)-1.5)/20);
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.0015);
-    if(end-t>.012){g.gain.setValueAtTime(gain,end-.008);g.gain.linearRampToValueAtTime(0,end)}
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+(window.cat29?.003:.0015));
+    if(end-t>.012){g.gain.setValueAtTime(gain,end-(window.cat29?.009:.008));g.gain.linearRampToValueAtTime(0,end)}
     voices.add(v);src.onended=()=>{voices.delete(v);src.disconnect();if(free.length<8)free.push(g);else g.disconnect()};
-    src.start(t);return true;
+    src.start(t);if(window.cat29)nextOnset=t+.003;return true;
    }
   };
-  bank.then(async bytes=>{
+  window.catBankReady=bank.then(async bytes=>{
    if(!bytes)return;
    const queue=Object.entries(ranges);
    async function decode(){
@@ -88,7 +89,7 @@ if(window.AudioContext){
 
 </script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63343084,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=3c0c063e02999f92"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63344492,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=b3155dfb53e7118b"};
 for(const url of ['index.wasm']){
  const hint=document.createElement('link')
  hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.href=url
@@ -508,7 +509,7 @@ window.catBoot=(()=>{
 })()
 </script>
 
-<script onerror="catBoot.fail()" src="index.js?v=72bdb8f9b41b0a6b"></script>
+<script onerror="catBoot.fail()" src="index.js?v=2cc898d7d64dfdca"></script>
 		<script>
 
 if(typeof Engine!=='undefined'){

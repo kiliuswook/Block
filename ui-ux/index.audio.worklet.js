@@ -96,6 +96,7 @@ class RingBuffer {
 class GodotProcessor extends AudioWorkletProcessor {
 	constructor(options) {
 		super();
+		this.qa29 = !!options?.processorOptions?.cat29;
 		this.enhanced = !!options?.processorOptions?.cat28;
 		this.threads = false;
 		this.running = true;
@@ -139,6 +140,8 @@ class GodotProcessor extends AudioWorkletProcessor {
 		} else if (p_cmd === 'start_nothreads') {
 			// Keep the engine write size bounded, even with a larger playback reserve.
 			this.limit = p_data[0].length;
+			// The extra playback reserve is NOT the mixer write capacity.
+			this.writeLimit = this.qa29 ? p_data[2] : this.limit;
 			this.output = new RingBuffer(p_data[0], this.limit, false);
 		} else if (p_cmd === 'ctSilence' && this.enhanced) {
 			// Zero payloads have no samples to transfer. Reuse a local zero packet.
@@ -192,7 +195,7 @@ class GodotProcessor extends AudioWorkletProcessor {
 					for (let ch = 0; ch < output.length; ch++) {
 						const samples = output[ch];
 						for (let i = 0; i < samples.length; i++) {
-							samples[i] *= i / (samples.length - 1);
+							const u=i/(samples.length-1); samples[i] *= this.qa29 ? u*u*(3-2*u) : u;
 						}
 					}
 					this.recovering = false;
@@ -200,7 +203,7 @@ class GodotProcessor extends AudioWorkletProcessor {
 				if (!this.threads) {
 					// One request per four quanta, keeping most of the ring in reserve.
 					this.used = (this.used || 0) + chunk;
-					if (this.used >= Math.min(chunk * (this.enhanced ? 8 : 4), this.output.buffer.length / 4, this.limit) || this.output.data_left() < chunk) {
+					if (this.used >= Math.min(chunk * (this.qa29 && this.output.data_left() < this.output.buffer.length / 2 ? 4 : this.enhanced ? 8 : 4), this.output.buffer.length / 4, this.writeLimit) || this.output.data_left() < chunk) {
 						this.port.postMessage({ 'cmd': 'read', 'data': this.used });
 						this.used = 0;
 					}
@@ -212,7 +215,7 @@ class GodotProcessor extends AudioWorkletProcessor {
 						const last = this.output_buffer[chunk - output.length + ch];
 						const samples = output[ch];
 						for (let i = 0; i < samples.length; i++) {
-							samples[i] = last * (1 - i / (samples.length - 1));
+							const u=i/(samples.length-1); samples[i] = last*(1-(this.qa29 ? u*u*(3-2*u) : u));
 						}
 					}
 					this.recovering = true;
