@@ -244,6 +244,7 @@ func _ai_save(c: Player) -> bool:
 
 
 func start_game() -> void:
+	_setup_match_audio()
 	if ascent_view != null:
 		ascent_view.reset_height()
 	downs = 0
@@ -769,7 +770,6 @@ var _ore_clock := 0.0
 func _process(delta: float) -> void:
 	_break_wait = maxf(0.0, _break_wait - delta)
 	_pulse_wait = maxf(0.0, _pulse_wait - delta)
-	_remote_shots.clear()
 	super(delta)
 	if playing and not is_paused:
 		_faces.tick(delta)
@@ -1144,8 +1144,8 @@ func rect_hits_solid(r: Rect2) -> bool:
 
 
 ## 폭탄 3×3 안의 방해 칸도 부서진다.
-func _bomb_explode(c: Vector2i) -> void:
-	super(c)
+func _bomb_explode(c: Vector2i, airborne_top := INF) -> void:
+	super(c, airborne_top)
 	for i in range(ride.size() - 1, -1, -1):
 		var q := Vector2i(int(ride[i].x), int(round(float(ride[i].y))))
 		if absi(q.x - c.x) <= 1 and absi(q.y - c.y) <= 1:
@@ -1242,7 +1242,37 @@ func _weapon_movers() -> Array:
 const BREAK_WINDOW := 0.070
 var _break_wait := 0.0
 var _pulse_wait := 0.0
+# Time-based gates also cover sound events delivered in different network frames.
 var _remote_shots := {}
+var _remote_next_ms := 0
+var _blast_next_ms := 0
+var _impact_next_ms := 0
+var _mix_guard: AudioEffectHardLimiter
+
+
+func _release_mix_guard() -> void:
+	for i in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) == _mix_guard:
+			AudioServer.remove_bus_effect(0, i)
+			break
+	_mix_guard = null
+
+
+func _setup_match_audio() -> void:
+	_remote_shots.clear()
+	_remote_next_ms = 0
+	_blast_next_ms = 0
+	_impact_next_ms = 0
+	_break_wait = 0.0
+	_pulse_wait = 0.0
+	if solo or _mix_guard != null or DisplayServer.get_name() == "headless":
+		return
+	# Protect the combined music, voice and SFX output without raising quiet sounds.
+	_mix_guard = AudioEffectHardLimiter.new()
+	_mix_guard.ceiling_db = -1.0
+	AudioServer.add_bus_effect(0, _mix_guard)
+	tree_exiting.connect(_release_mix_guard, CONNECT_ONE_SHOT)
+
 
 func _break_pulse() -> void:
 	if _pulse_wait <= 0.0:
@@ -1250,12 +1280,20 @@ func _break_pulse() -> void:
 		GameState.haptic(0.35, 0.015, 15)
 
 func _break_sound(pitch: float) -> void:
-	if _break_wait <= 0.0:
-		_break_wait = BREAK_WINDOW
-		var db := linear_to_db(0.8)
-		if net_role == NET_HOST:
-			_rec_fx(["sf", "break", pitch, db, "weapon_break"])
-		Sfx.play_local("break", pitch, db)
+	if _break_wait > 0.0:
+		return
+	var db := linear_to_db(0.8 if solo else 0.48)
+	if net_role == NET_HOST:
+		_rec_fx(["sf", "break", pitch, db, "weapon_break"])
+	play_break_for_match(pitch, db)
+
+
+func play_break_for_match(pitch: float, db: float) -> void:
+	if _break_wait > 0.0:
+		return
+	_break_wait = BREAK_WINDOW if solo else 0.095
+	Sfx.play_local("break", pitch, db if solo else minf(db, linear_to_db(0.48)))
+
 
 func _shot_pulse() -> void:
 	if player == me:
@@ -1269,15 +1307,44 @@ func _shot_sound(sound: String, pitch: float) -> void:
 	play_shot_for(seat, sound, pitch)
 
 func play_shot_for(seat: int, sound: String, pitch: float) -> void:
-	if me != null and int(me.get("seat")) == seat:
-		Sfx.play_local(sound, pitch)
-	elif not _remote_shots.has(sound):
-		_remote_shots[sound] = true
-		Sfx.play_local(sound, pitch, linear_to_db(0.55))
+	if solo or (me != null and int(me.get("seat")) == seat):
+		Sfx.play_local(sound, pitch, 0.0 if solo else -2.0)
+		return
+	var now := Time.get_ticks_msec()
+	if now < _remote_next_ms or now < int(_remote_shots.get(sound, 0)):
+		return
+	_remote_next_ms = now + 55
+	_remote_shots[sound] = now + 115
+	Sfx.play_local(sound, pitch, -10.0)
+
 
 func _blast_sound(pitch: float, power: float, _duration: float) -> void:
-	Sfx.play("jelly_bomb", pitch)
+	var now := Time.get_ticks_msec()
+	if not solo and now < _blast_next_ms:
+		return
+	_blast_next_ms = now + 100
+	Sfx.play("jelly_bomb", pitch, 0.0 if solo else -4.0)
 	GameState.haptic(power, 0.125, 125)
+
+
+func _break_feedback(art: int) -> void:
+	if solo or art != HitArt.WEAPON:
+		super(art)
+		return
+	# Keep the shared simulation running during a volley.
+	var now := Time.get_ticks_msec()
+	if now >= _impact_next_ms:
+		_impact_next_ms = now + 95
+		shake(3.0)
+
+
+func _draw_shot_trail(ci: CanvasItem, tail: Vector2, head: Vector2, width: float, tint: Color, fade_length: float) -> void:
+	if ci == _shots and _local_shots != null and wfx.size() >= 6:
+		if tint.a > 0.0 and tail.distance_squared_to(head) > 0.36:
+			ci.draw_line(tail, head, Color(tint, tint.a * 0.72), width)
+		return
+	super(ci, tail, head, width, tint, fade_length)
+
 
 func _weapon_land(target: Variant) -> void:
 	if target is Dictionary and (target as Dictionary).has("bar"):
@@ -1615,6 +1682,10 @@ func paint_spike_face(node: CanvasItem, rect: Rect2, _alpha: float, preview := f
 
 var _dynamite := preload("res://mobile/coop/dynamite_art.gd").new()
 
+func _draw_armed_drop(center: Vector2, left: float) -> void:
+	_dynamite.draw(self, center, CELL, left, 1.0, rows * CELL)
+
+
 func _draw_bombs() -> void:
 	for c: Vector2i in bomb_fuse:
 		_dynamite.draw(self, _cell_rect(c).get_center(), CELL, maxf(0.0, bomb_fuse[c]), 1.0, rows * CELL)
@@ -1646,6 +1717,10 @@ func _draw_star(at: Vector2, radius: float, tint: Color) -> void:
 
 
 func _draw_hit_art(at: Vector2, t: float, art: int) -> void:
+	if not solo and art == HitArt.WEAPON and sparks.size() > 6:
+		if t < 0.75:
+			draw_circle(at, 12.0 * (1.0 - t), Color(1.0, 0.93, 0.65, 1.0 - t))
+		return
 	if t >= 1.0:
 		return
 	var out := 1.0 - pow(1.0 - t, 3.0)

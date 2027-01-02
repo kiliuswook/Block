@@ -842,12 +842,13 @@ func _fire(e: Array) -> void:
 			var name_s := str(e[1])
 			if e.size() >= 5 and e[4] is int:
 				b.play_shot_for(int(e[4]), name_s, float(e[2]))
+			elif name_s == "jelly_bomb":
+				b._blast_sound(float(e[2]), 0.9, 0.125)
+			elif name_s == "break" and e.size() >= 5 and str(e[4]) == "weapon_break":
+				b.play_break_for_match(float(e[2]), float(e[3]))
+				b._break_pulse()
 			else:
 				Sfx.play(name_s, float(e[2]), float(e[3]))
-				if name_s == "jelly_bomb":
-					GameState.haptic(0.9, 0.125, 125)
-				elif name_s == "break" and e.size() >= 5 and str(e[4]) == "weapon_break":
-					b._break_pulse()
 		"bus":
 			EventBus.callv("emit_signal", [StringName(str(e[1]))] + (e[2] as Array))
 		"kv":

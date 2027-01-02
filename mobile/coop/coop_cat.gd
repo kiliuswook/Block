@@ -1859,6 +1859,9 @@ func _scan() -> void:
 	if _sees():
 		for e: Array in board.bomb_drops:
 			var x := int(e[0])
+			if e.size() > 3:
+				_bombs.append([Vector2i(x, roundi(float(e[1]) / EscapeBoard.CELL)), float(e[3])])
+				continue
 			var top := _top_row(x)
 			var on_jam := str(board.grid.get(Vector2i(x, top), "")) == EscapeBoard.GARBAGE  # 방해 블록 위면 앉자마자 터진다
 			_bombs.append([Vector2i(x, top - 1), (0.0 if on_jam else EscapeBoard.BOMB_FUSE) + float(e[2]) + 0.6])

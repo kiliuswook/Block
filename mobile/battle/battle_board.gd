@@ -383,8 +383,8 @@ func rect_hits_solid(r: Rect2) -> bool:
 
 
 ## 폭탄 3×3 안의 방해 칸도 부서진다.
-func _bomb_explode(c: Vector2i) -> void:
-	super(c)
+func _bomb_explode(c: Vector2i, airborne_top := INF) -> void:
+	super(c, airborne_top)
 	var gone := false
 	for i in range(ride.size() - 1, -1, -1):
 		var q := Vector2i(int(ride[i].x), int(round(float(ride[i].y))))

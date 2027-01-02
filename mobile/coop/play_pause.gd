@@ -110,9 +110,25 @@ func _start_resume() -> void:
 	_fit()
 	panel.modulate.a = 1
 	banner = _plate(Rect2(0,0,160,110),func(c):
-		c.draw_circle(Vector2(80,55),50,INK)
-		c.draw_circle(Vector2(80,53),46,SUN)
-		_txt(c,str(maxi(1,ceili(remaining*2))),0,54,160,58,INK,true))
+		var center := Vector2(80, 53)
+		c.draw_circle(center + Vector2.DOWN * 2, 50, INK)
+		c.draw_circle(center, 46, SUN)
+		_resume_digit(c, center, maxi(1, ceili(remaining * 2))))
+
+
+# The ink bounds of 1, 2 and 3 differ from the font line box.
+func _resume_digit(c: Control, center: Vector2, digit: int) -> void:
+	const PX := 58 * 3
+	var ts := TextServerManager.get_primary_interface()
+	var font: RID = heading_font.get_rids()[0]
+	var glyph := ts.font_get_glyph_index(font, PX, 48 + digit, 0)
+	var size_px := Vector2i(PX, 0)
+	var bounds := Rect2(ts.font_get_glyph_offset(font, size_px, glyph),
+			ts.font_get_glyph_size(font, size_px, glyph))
+	c.draw_set_transform(center, 0.0, Vector2.ONE / 3.0)
+	c.draw_char(heading_font, -bounds.get_center(), str(digit), PX, INK)
+	c.draw_set_transform(Vector2.ZERO)
+
 
 func _process(dt: float) -> void:
 	if not visible: return

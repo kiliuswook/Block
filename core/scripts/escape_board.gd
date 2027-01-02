@@ -148,7 +148,7 @@ const BOOM_TIME := 0.5  # 폭발 그림이 부풀었다 사라지는 시간
 var bombs := false  # 판 규칙 (main.gd `_rules_now`)
 var bomb_gap_scale := 1.0  # 시뮬레이션(tests/endless_sim --bomb-gap=)이 주기를 늘이고 줄인다. 0 = 폭탄 없음
 var bomb_t := BOMB_FIRST_DELAY  # 다음 폭탄까지 남은 시간
-var bomb_drops: Array = []  # [열, 윗변 y(px), 남은 예고 초] — 예고 중·떨어지는 중
+var bomb_drops: Array = []  # [열, 윗변 y(px), 남은 예고 초, 머리에 닿은 뒤에만 남은 심지 초] — 예고 중·떨어지는 중
 var bomb_fuse := {}  # Vector2i(격자의 BOMB 칸) -> 남은 심지 초
 var jelly_hazards = null  # Optional mobile renderer. Legacy effects keep their two-field format.
 var booms: Array = []  # [중심, 경과] — 폭발 그림 (REC_FX_ARRAYS 로 리플레이에도 남는다)
@@ -2583,26 +2583,39 @@ func _bomb_step(delta: float) -> void:
 		var c := _bomb_fall(e, delta, false)
 		if c.y > -100000:
 			bomb_drops.remove_at(i)
-			_bomb_land(c)
+			_bomb_land(c, float(e[3]) if e.size() > 3 else BOMB_FUSE)
 			if not playing:
 				return
 			continue
+		if e.size() > 3:
+			e[3] = _tick_fuse(float(e[3]), delta)
+			if float(e[3]) <= 0.0:
+				bomb_drops.remove_at(i)
+				var top := float(e[1])
+				_bomb_explode(Vector2i(int(e[0]), roundi(top / CELL)), top)
+				if not playing:
+					return
+				continue
 		i += 1
 	var due: Array = []
 	for c: Vector2i in bomb_fuse.keys():
 		if not grid.has(c) or str(grid[c]) != BOMB:
 			bomb_fuse.erase(c)  # 다른 길로 사라졌다
 			continue
-		var before: float = bomb_fuse[c]
-		var left := before - delta
+		var left := _tick_fuse(bomb_fuse[c], delta)
 		bomb_fuse[c] = left
-		if ceili(left) < ceili(before) and left > 0.0:
-			Sfx.play("fuse", maxf(1.0 + 0.12 * float(3 - ceili(left)), 0.5))  # 째깍 — 남은 초가 줄 때마다 높아진다
 		if left <= 0.0:
 			due.append(c)
 	for c: Vector2i in due:
 		if playing and bomb_fuse.has(c):
 			_bomb_explode(c)
+
+
+func _tick_fuse(before: float, delta: float) -> float:
+	var left := before - delta
+	if ceili(left) < ceili(before) and left > 0.0:
+		Sfx.play("fuse", maxf(1.0 + 0.12 * float(3 - ceili(left)), 0.5))  # 째깍 — 남은 초가 줄 때마다 높아진다
+	return left
 
 
 ## 폭탄이 떨어지면 안 되는 열: 이미 폭탄이 떨어지는 열 + 지금 매달린 블록·떨어지는 블록이 걸친 열.
@@ -2651,7 +2664,8 @@ func _bomb_fall(e: Array, delta: float, look: bool) -> Vector2i:
 	var none := Vector2i(0, -1000000)
 	var x := int(e[0])
 	var y := float(e[1]) + BOMB_FALL * delta
-	# 냥이 머리 위로 내려오면 그 위에 얹혀 기다린다 — 냥이를 뚫고 지나가지 않는다 (2026-12-28 원더). 이미 몸이 걸친 냥이는 뺀다.
+	var touched_head := false
+	# 냥이 머리 위로 내려오면 그 위에 얹힌다 — 냥이를 뚫고 지나가지 않는다 (2026-12-28 원더). 이미 몸이 걸친 냥이는 뺀다.
 	var col := Rect2(float(x) * CELL, float(e[1]), CELL, CELL)
 	for p: Player in _board_cats():
 		if p == null or not p.alive:
@@ -2659,8 +2673,9 @@ func _bomb_fall(e: Array, delta: float, look: bool) -> Vector2i:
 		var pr := p.rect()
 		if pr.intersects(col.grow(-1.0)) or pr.end.x <= col.position.x or pr.position.x >= col.end.x:
 			continue
-		if pr.position.y >= col.end.y - 0.5 and y + CELL > pr.position.y:
+		if pr.position.y >= col.end.y - 0.5 and y + CELL >= pr.position.y:
 			y = maxf(pr.position.y - CELL, float(e[1]))
+			touched_head = true
 	var cy := int(floor(y / CELL))
 	while grid.has(Vector2i(x, cy)):
 		cy -= 1  # 쌓인 칸 속으로 들어가지 않는다 (위에서 막 생긴 칸)
@@ -2675,15 +2690,18 @@ func _bomb_fall(e: Array, delta: float, look: bool) -> Vector2i:
 			return none  # 놓은 블록이 그 자리를 지나는 중 — 비킬 때까지 기다린다
 		return c
 	e[1] = y
+	if touched_head and not look and e.size() == 3:
+		e.append(BOMB_FUSE)
+		_bomb_rec()
 	return none
 
 
 ## 쌓인 블록(또는 바닥) 위에 앉았다 — 격자 칸이 되고 심지가 탄다.
-func _bomb_land(c: Vector2i) -> void:
+func _bomb_land(c: Vector2i, remaining := BOMB_FUSE) -> void:
 	grid[c] = BOMB
 	cracked.erase(c)
 	ore.erase(c)
-	bomb_fuse[c] = BOMB_FUSE
+	bomb_fuse[c] = remaining
 	shake(4.0)
 	_spawn_dust(Vector2(_cell_rect(c).get_center().x, _cell_rect(c).end.y), 4, 0.5)
 	Sfx.play("land")
@@ -2726,11 +2744,14 @@ func jam_touch(r: Rect2) -> void:
 
 
 ## 터진다: 3×3 안의 블록을 부수고(암반은 그대로, 다른 폭탄은 따라 터진다) 냥이가 휘말리면 튕긴다.
-func _bomb_explode(c: Vector2i) -> void:
-	grid.erase(c)
-	bomb_fuse.erase(c)
-	bomb_count += 1
+func _bomb_explode(c: Vector2i, airborne_top := INF) -> void:
 	var center := _cell_rect(c).get_center()
+	if airborne_top == INF:
+		grid.erase(c)
+		bomb_fuse.erase(c)
+	else:
+		center.y = airborne_top + CELL * 0.5
+	bomb_count += 1
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			var q := c + Vector2i(dx, dy)
@@ -2758,7 +2779,7 @@ func _bomb_explode(c: Vector2i) -> void:
 	shake(SHAKE_MAX * 0.7)
 	_freeze(0.08)
 	_blast_sound(1.0, 0.9, 0.3)
-	var area := Rect2(Vector2(c - Vector2i(1, 1)) * CELL, Vector2(3.0, 3.0) * CELL)
+	var area := Rect2(center - Vector2.ONE * (1.5 * CELL), Vector2.ONE * (3.0 * CELL))
 	if BOMB_CAT == "kill":
 		for p: Player in hazard_targets():
 			if area.intersects(p.rect().grow(-KIND_BOMB if kind_hits else 0.0)):
@@ -2804,7 +2825,9 @@ func _haz_node() -> Node2D:
 func _bomb_rec() -> void:
 	var drops: Array = []
 	for e: Array in bomb_drops:
-		drops.append_array([int(e[0]), int(round(float(e[1]))), _ms(float(e[2]))])
+		# Preserve the three-value wire format. Negative means an armed falling bomb.
+		var clock := -maxi(1, _ms(float(e[3]))) if e.size() > 3 else _ms(float(e[2]))
+		drops.append_array([int(e[0]), int(round(float(e[1]))), clock])
 	var fuses: Array = []
 	for c: Vector2i in bomb_fuse:
 		fuses.append_array([c.x, c.y, _ms(float(bomb_fuse[c]))])
@@ -2815,7 +2838,11 @@ func _bomb_rec() -> void:
 func bomb_load(drops: Array, fuses: Array) -> void:
 	bomb_drops.clear()
 	for j in range(0, drops.size() - 2, 3):
-		bomb_drops.append([int(drops[j]), float(drops[j + 1]), float(drops[j + 2]) / 1000.0])
+		var clock := float(drops[j + 2]) / 1000.0
+		var drop := [int(drops[j]), float(drops[j + 1]), maxf(clock, 0.0)]
+		if clock < 0.0:
+			drop.append(-clock)
+		bomb_drops.append(drop)
 	bomb_fuse.clear()
 	for j in range(0, fuses.size() - 2, 3):
 		bomb_fuse[Vector2i(int(fuses[j]), int(fuses[j + 1]))] = float(fuses[j + 2]) / 1000.0
@@ -2832,6 +2859,8 @@ func bomb_look(delta: float) -> void:
 				e[1] = _tracking_top_y() - peek_y - CELL
 		else:
 			_bomb_fall(e, delta, true)
+			if e.size() > 3:
+				e[3] = maxf(0.0, float(e[3]) - delta)
 	for c: Vector2i in bomb_fuse:
 		bomb_fuse[c] = maxf(float(bomb_fuse[c]) - delta, 0.0)
 
@@ -2880,11 +2909,18 @@ func _draw_bomb_drops() -> void:
 			var at := Vector2(x + CELL * 0.5, clampf(vt + (vb - vt) * 0.4, vt + CELL * 2.6, maxf(vb - CELL * 2.0, vt + CELL * 2.6)))
 			_paint_bomb(tex, Rect2(at - Vector2(CELL, CELL) * 0.6, Vector2(CELL, CELL) * 1.2), 0.6 + 0.4 * blink)
 			_bomb_digit("!", at + Vector2(0.0, CELL * 1.25), 52)
+		elif e.size() > 3:
+			_draw_armed_drop(Vector2(x, float(e[1])) + Vector2.ONE * CELL * 0.5, float(e[3]))
 		else:
 			var wob := sin(t * 14.0 + x) * 0.12
 			draw_set_transform(Vector2(x + CELL * 0.5, float(e[1]) + CELL * 0.5), wob, Vector2.ONE)
 			_paint_bomb(tex, Rect2(Vector2(-CELL * 0.6, -CELL * 0.6), Vector2(CELL * 1.2, CELL * 1.2)), 1.0)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_armed_drop(center: Vector2, left: float) -> void:
+	_paint_bomb(UiKit.tex("art_bomb.png"), Rect2(center - Vector2.ONE * CELL * 0.5, Vector2.ONE * CELL), 1.0)
+	_bomb_digit(str(maxi(1, ceili(left))), center + Vector2(CELL * 0.42, -CELL * 0.3))
 
 
 ## 폭탄 옆 큰 글자 (남은 초 · 예고 !): 잉크 테를 두른 흰 숫자 — 어두운 우물·블록 위 어디서나 읽힌다.
@@ -5454,6 +5490,10 @@ func _break_fx_at(c: Vector2i, col: Color, art := HitArt.BLOCK) -> void:
 	var at := _cell_rect(c).get_center()
 	_spawn_shards(at, col, 6, 1.0, art)
 	_spawn_dust(at, 4, 0.7)
+	_break_feedback(art)
+
+
+func _break_feedback(art: int) -> void:
 	shake(6.0)
 	_freeze(2.0 / 60.0)  # 타격 = 2프레임 멈춤 + 작은 흔들림 (2026-12-19)
 	if art != HitArt.WEAPON:

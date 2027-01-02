@@ -708,6 +708,8 @@ func _test_bomb_body(mode: int, tag: String, r: int) -> void:
 	var waited: bool = board.bomb_drops.size() == 1 and float(board.bomb_drops[0][1]) + EscapeBoard.CELL <= player.rect().position.y + 0.5
 	_check(waited, tag + ": falling bomb rests on the cat's head instead of passing through")
 	if waited:
+		_check(board.bomb_drops[0].size() == 4 and float(board.bomb_drops[0][3]) < EscapeBoard.BOMB_FUSE,
+				tag + ": head contact arms the falling bomb")
 		var br := Rect2(float(board.bomb_drops[0][0]) * EscapeBoard.CELL, float(board.bomb_drops[0][1]), EscapeBoard.CELL, EscapeBoard.CELL)
 		_check(board.rect_blocked_for_player(Rect2(player.rect().position + Vector2(0.0, -12.0), player.rect().size)),
 				tag + ": cat cannot jump up through the falling bomb")
@@ -715,6 +717,8 @@ func _test_bomb_body(mode: int, tag: String, r: int) -> void:
 	_cat_at(Vector2i(7, r), 1)
 	_run(1.5)
 	_check(board.bomb_drops.is_empty() and board.grid.get(Vector2i(4, r), "") == EscapeBoard.BOMB, tag + ": then it lands once the cat moves")
+	_check(float(board.bomb_fuse.get(Vector2i(4, r), EscapeBoard.BOMB_FUSE)) < EscapeBoard.BOMB_FUSE - 1.5,
+			tag + ": moving off the bomb keeps the elapsed fuse")
 	# ④ 동료 화면: 받은 그림(wfx 8번)만 있어도 막고, 그 자리 폭발 그림이 오면 걷는다
 	_new_board(mode, "", 0)
 	_cat_at(Vector2i(8, r), 1)
