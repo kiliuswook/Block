@@ -37,11 +37,23 @@ var _mix: JavaScriptObject
 var _native_music := false
 var _retry := 0.0
 var _deadline := 0
+var _bank_wait := 0
+var _bank: JavaScriptObject
 
 func _process(dt: float) -> void:
 	# The bank may finish decoding after the first play request on a cold load.
 	_retry -= dt
 	if _retry > 0:
+		return
+	if _bank_wait > 0:
+		_retry = 0.04
+		if _mix.music(_bgm_name, 0.0):
+			_native_music = true
+			_bank_wait = 0
+			set_process(false)
+		elif Time.get_ticks_msec() >= _bank_wait or _bank.done:
+			_bank_wait = 0
+			_start_engine_track(_bgm_name)
 		return
 	_retry = 0.25
 	if Time.get_ticks_msec() > _deadline or _bgm_name.is_empty() or _native_music:
@@ -63,6 +75,7 @@ var _bgm_tween: Tween
 func _ready() -> void:
 	set_process(false)
 	if OS.has_feature("web"):
+		_bank = JavaScriptBridge.get_interface("catAudio30")
 		_mix = JavaScriptBridge.get_interface("catMixer")
 	for bus in ["BGM", "SFX", "Voice"]:  # Voice = 냥이 목소리 (autoload Voice, voice.md)
 		if AudioServer.get_bus_index(bus) == -1:
@@ -178,8 +191,9 @@ func play_rec(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 ## the track already playing. Tracks render on first request (a few hundred ms)
 ## and stay cached for the session.
 func play_bgm(track: String) -> void:
-	if _bgm_name == track and (_native_music or _bgm_player.playing):
+	if _bgm_name == track and (_bank_wait > 0 or _native_music or _bgm_player.playing):
 		return
+	_bank_wait = 0
 	_bgm_name = track
 	if _mix != null:
 		if _bgm_tween:
@@ -192,6 +206,15 @@ func play_bgm(track: String) -> void:
 		_mix.stop()
 		_deadline = Time.get_ticks_msec()+20000
 		set_process(true)
+		if _bank != null and not _bank.done:
+			_bgm_player.stop()
+			_bank_wait = Time.get_ticks_msec() + 1600
+			_retry = 0.04
+			return
+	_start_engine_track(track)
+
+
+func _start_engine_track(track: String) -> void:
 	if not _bgm_tracks.has(track):
 		_bgm_tracks[track] = _load_bgm_file(track)
 		if _bgm_tracks[track] == null:
@@ -209,6 +232,7 @@ func play_bgm(track: String) -> void:
 
 
 func stop_bgm() -> void:
+	_bank_wait = 0
 	if _mix != null:
 		_mix.stop()
 	_native_music = false
@@ -241,7 +265,7 @@ func recover() -> void:
 	if bgm >= 0:
 		AudioServer.set_bus_mute(bgm, false)
 	apply_volumes()
-	if _native_music or _bgm_name == "" or _bgm_player.stream == null:
+	if _bank_wait > 0 or _native_music or _bgm_name == "" or _bgm_player.stream == null:
 		return
 	# 이미 정상으로 재생 중이면 BGM 은 건드리지 않는다 (2026-12-17 코드리뷰) — 예전에는 복귀할 때마다
 	# play(at) 로 다시 틀어 소리가 한 번 끊기고, 페이드 인 중이면 바로 최대 볼륨이 됐다.

@@ -4304,8 +4304,10 @@ func _draw() -> void:
 		draw_line(Vector2(w + bw / 2.0 - 1.5, top), Vector2(w + bw / 2.0 - 1.5, wall_bottom), border, bw)
 		# 출발 바닥은 피버가 끝날 때 깔리는 것과 같은 암반 한 줄이다 — 그 아래가
 		# 곧 용암이라 "밑에서 차오르고 있다"가 첫 화면부터 보인다.
-		for x in COLS:
-			_draw_bedrock(Vector2i(x, rows))
+		# QA31: the start floor row is skipped only while it lies fully outside the visible window.
+		if not _block_window.has_area() or _block_window.intersects(Rect2(0.0, rows * CELL, w, CELL)):
+			for x in COLS:
+				_draw_bedrock(Vector2i(x, rows))
 		_draw_lava(w)
 		_draw_near_heat(w)
 		_draw_lava_gauge(w)
@@ -4533,7 +4535,14 @@ static func _lava_rand(i: float) -> float:
 ## 위에서 비치는 노란 테 + 속에서 일렁이는 마그마 빛 + 떠다니는 식은 바위 조각 + 올라와 터지는
 ## 거품 + 수면 위로 튀는 불티 + 위로 번지는 열기. 모든 움직임은 lava_phase 하나로 정해진다
 ## (턴 규칙의 블록 차례에 용암이 멈춰도 출렁임은 계속된다).
+var _lava_rock: StyleBoxFlat
+
+
 func _draw_lava_toy(w: float) -> void:
+	# QA31: everything below draws at most 3 cells above lava_y. Skip only when all of it is
+	# below the visible screen (nothing on screen changes).
+	if mode == Mode.ENDLESS and cam != null and lava_y - CELL * 3.0 > (get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()).end.y:
+		return
 	var t := lava_phase
 	var bottom := maxf(rows * CELL, lava_y) + CELL * 8.0
 	var ink := Color("2c1b17")
@@ -4603,13 +4612,15 @@ func _draw_lava_toy(w: float) -> void:
 		var cx := cw * 0.5 + 6.0 + (w - cw - 12.0) * (0.5 + 0.5 * sin(t * (0.18 + 0.1 * r) + i * TAU / 3.0))
 		var cy := _lava_surface(cx) + 2.0 + sin(t * 2.0 + i) * 2.0
 		var rect := Rect2(cx - cw * 0.5, cy - 9.0, cw, 19.0)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("6b2a1c")
-		sb.set_corner_radius_all(9)
-		sb.set_border_width_all(3)
-		sb.border_color = ink
-		sb.anti_aliasing = true
-		draw_style_box(sb, rect)
+		# QA31: one shared box with the same settings instead of three new ones per frame.
+		if _lava_rock == null:
+			_lava_rock = StyleBoxFlat.new()
+			_lava_rock.bg_color = Color("6b2a1c")
+			_lava_rock.set_corner_radius_all(9)
+			_lava_rock.set_border_width_all(3)
+			_lava_rock.border_color = ink
+			_lava_rock.anti_aliasing = true
+		draw_style_box(_lava_rock, rect)
 		draw_line(rect.position + Vector2(7.0, 4.0), rect.position + Vector2(cw - 7.0, 4.0),
 				Color("a9543a"), 3.0)
 		# 갈라진 틈으로 비치는 불빛
@@ -5898,9 +5909,12 @@ func weapon_fire(side := 0) -> bool:
 		"yarn":
 			var n := maxi(Weapons.stat("yarn", "rays", lv), 1)
 			var spread := float(Weapons.stat("yarn", "spread", lv))
+			var movers := _weapon_movers()
+			var cells := _shot_cells()
+			var reach := Weapons.stat("yarn", "range", lv) * CELL
 			for k in n:
 				var ang := deg_to_rad((float(k) / float(maxi(n - 1, 1)) - 0.5) * spread)
-				_weapon_ray(o, Vector2(sin(ang), -cos(ang)), Weapons.stat("yarn", "range", lv) * CELL, 1, 1)
+				_weapon_ray(o, Vector2(sin(ang), -cos(ang)), reach, 1, 1, movers, cells)
 			_shot_sound("puff", 1.2)
 			shake(3.0)
 		"paw":
@@ -5970,13 +5984,25 @@ func _weapon_movers() -> Array:
 
 ## 직선 하나를 따라가며 맞는 것을 고른다 — [[거리, 칸 또는 떨어지는 것], ...] 와 멈춘 거리.
 ## 모든 블록이 맞는다(폭탄·가시·방해 블록 포함 — 2026-12-13 원더). 암반·벽·바닥에서만 멈춘다.
-func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
+func _shot_cells() -> Dictionary:
+	var result := {}
+	for e: Dictionary in loose:
+		var all := _cells(e.t, e.r, e.p)
+		var gone := int(e.get("x", 0))
+		for i in all.size():
+			if not (gone & (1 << i)) and not result.has(all[i]):
+				result[all[i]] = [e, i]
+	return result
+
+
+func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int, fan_movers: Variant = null, fan_cells: Variant = null) -> Array:
 	dir = dir.normalized()
 	var step := CELL * 0.2
 	var d := Player.SIZE * 0.45
 	var hits: Array = []
 	var seen := {}
-	var movers := _weapon_movers()
+	var movers: Array = _weapon_movers() if fan_movers == null else fan_movers.duplicate()
+	var shot_cells: Dictionary = _shot_cells() if fan_cells == null else fan_cells
 	var stop := reach + Player.SIZE * 0.45
 	# 앞 발이 이미 노리고 날아가는 칸은 건너뛴다 — 연사의 다음 발은 그다음 칸을 맞힌다 (2026-12-15)
 	var held_cells := {}
@@ -5986,12 +6012,29 @@ func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
 			held_cells[w[1]] = true
 		elif w[1] is Dictionary and (w[1] as Dictionary).has("lp"):
 			held_loose.append(w[1])
-	while d <= reach + Player.SIZE * 0.45:
+	# QA31: a mover can only contain p if its rect overlaps p's cell. The set is a superset, so
+	# every candidate still passes the exact has_point test below (same hits, order and distance).
+	var mover_cells := {}
+	for m: Array in movers:
+		var r: Rect2 = m[0]
+		for cy in range(floori(r.position.y / CELL), floori(r.end.y / CELL) + 1):
+			for cx in range(floori(r.position.x / CELL), floori(r.end.x / CELL) + 1):
+				mover_cells[Vector2i(cx, cy)] = true
+	var last_c := Vector2i(-1073741824, 0)
+	var limit := reach + Player.SIZE * 0.45
+	var width := COLS * CELL
+	var depth := rows * CELL
+	while d <= limit:
 		var p := o + dir * d
-		if p.x < 0.0 or p.x >= COLS * CELL or p.y >= rows * CELL:
+		if p.x < 0.0 or p.x >= width or p.y >= depth:
 			stop = d
 			break
 		var c := Vector2i(int(floor(p.x / CELL)), int(floor(p.y / CELL)))
+		# Repeat samples inside an already seen cell, or inside an empty cell no mover touches, change nothing.
+		if c == last_c and (seen.has(c) or not mover_cells.has(c)):
+			d += step
+			continue
+		last_c = c
 		var target: Variant = null
 		if grid.has(c) and not seen.has(c):
 			seen[c] = true
@@ -6001,15 +6044,14 @@ func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
 			if not held_cells.has(c):
 				target = c
 		elif not grid.has(c) and not seen.has(c):
-			for e: Dictionary in loose:
-				var k := _loose_index_at(e, c)
-				if k < 0:
-					continue
+			if shot_cells.has(c):
+				var entry: Array = shot_cells[c]
+				var e: Dictionary = entry[0]
+				var k: int = entry[1]
 				seen[c] = true
 				if not held_loose.any(func(h: Dictionary) -> bool: return is_same(h.lp, e) and int(h.i) == k):
-					target = {"lp": e, "i": k}  # 떨어지는 블록은 맞은 한 칸만 (2026-12-15)
-				break
-			if target == null:
+					target = {"lp": e, "i": k}
+			if target == null and mover_cells.has(c):
 				for i in range(movers.size() - 1, -1, -1):
 					if (movers[i][0] as Rect2).has_point(p):
 						target = movers[i][1]
@@ -6025,9 +6067,9 @@ func _weapon_trace(o: Vector2, dir: Vector2, reach: float, want: int) -> Array:
 
 
 ## 부채꼴 한 발: 블록 pierce 개까지.
-func _weapon_ray(o: Vector2, dir: Vector2, reach: float, pierce: int, code: int) -> void:
+func _weapon_ray(o: Vector2, dir: Vector2, reach: float, pierce: int, code: int, fan_movers: Variant = null, fan_cells: Variant = null) -> void:
 	dir = dir.normalized()
-	var tr: Array = _weapon_trace(o, dir, reach, pierce)
+	var tr: Array = _weapon_trace(o, dir, reach, pierce, fan_movers, fan_cells)
 	for h: Array in tr[0]:
 		weapon_hits.append([float(h[0]) / Weapons.SHOT_SPEED, h[1]])
 	wfx.append([code, o + dir * Player.SIZE * 0.45, o + dir * float(tr[1]), 0.0])

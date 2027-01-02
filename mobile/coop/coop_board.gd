@@ -1435,7 +1435,34 @@ func _draw_shot_trail(ci: CanvasItem, tail: Vector2, head: Vector2, width: float
 		if tint.a > 0.0 and tail.distance_squared_to(head) > 0.36:
 			ci.draw_line(tail, head, Color(tint, tint.a * 0.72), width)
 		return
-	super(ci, tail, head, width, tint, fade_length)
+	# Same 14-segment round cap and alpha falloff. Build the unit arc once.
+	var span := tail.distance_to(head)
+	if span < 0.6 or tint.a <= 0.0:
+		return
+	if _trail_cap.is_empty():
+		for i in 15:
+			var angle := PI * i / 14.0
+			_trail_cap.append(Vector2(1.0 - sin(angle), -cos(angle)))
+	var radius := minf(width, span) * 0.5
+	var axis := (head - tail) / span
+	var side := axis.orthogonal() * radius
+	var body := fade_length > radius and span > fade_length
+	var points := PackedVector2Array()
+	var colors := PackedColorArray()
+	points.resize(19 if body else 17)
+	colors.resize(points.size())
+	colors.fill(tint)
+	for i in 15:
+		var unit := _trail_cap[i]
+		var along := radius * unit.x
+		points[i] = tail + axis * along + side * unit.y
+		colors[i] = Color(tint, tint.a * smoothstep(0.0, fade_length, along))
+	if body:
+		points[15] = tail + axis * fade_length + side
+		points[18] = tail + axis * fade_length - side
+	points[16 if body else 15] = head + side
+	points[17 if body else 16] = head - side
+	ci.draw_polygon(points, colors)
 
 
 func _weapon_land(target: Variant) -> void:
@@ -1477,25 +1504,46 @@ var _timers: Node2D
 var _mine_fx: Array = []
 var _other_fx: Array = []
 
+var _draw_ports := {}
+var _trail_cap := PackedVector2Array()
+
 func _draw_weapon_fx() -> void:
+	_draw_ports.clear()
 	if _shots == null:
 		super()
 		return
-	_paint_weapon_fx(self, FX_GROUND)
+	var ground := false
+	var timers := false
 	if _local_shots:
 		_mine_fx.clear()
 		_other_fx.clear()
 		for effect: Array in wfx:
-			if int(effect[0]) in [6, 8]:
-				continue  # Spring and planted bomb stay on the ground.
+			var code := int(effect[0])
+			if code == 6 or code == 8:
+				ground = true
+				timers = timers or code == 8
+				continue
 			var binding := _shot_binding(effect)
 			if not binding.is_empty() and binding[2] == me:
 				_mine_fx.append(effect)
 			else:
 				_other_fx.append(effect)
-		_local_shots.queue_redraw()
-	_shots.queue_redraw()
-	_timers.queue_redraw()
+		if ground:
+			_paint_weapon_fx(self, FX_GROUND)
+		# Redraw once after the last effect to clear retained draw commands.
+		var active := (1 if not _mine_fx.is_empty() else 0) | (2 if not _other_fx.is_empty() else 0) | (4 if timers else 0)
+		var dirty := active | _previous_layers
+		_previous_layers = active
+		if dirty & 1: _local_shots.queue_redraw()
+		if dirty & 2: _shots.queue_redraw()
+		if dirty & 4: _timers.queue_redraw()
+	else:
+		_paint_weapon_fx(self, FX_GROUND)
+		_shots.queue_redraw()
+		_timers.queue_redraw()
+
+
+var _previous_layers := 7
 
 
 func _paint_timers() -> void:
@@ -1547,7 +1595,9 @@ func _shot_socket(e: Array, fallback: Vector2) -> Vector2:
 				owner = c
 	if owner == null or not owner.alive or owner.visual_width <= 0 or Weapons.CODE.get(owner._held_id(), -1) != int(e[0]):
 		return fallback
-	var port: Vector2 = owner.tool_socket()
+	if not _draw_ports.has(owner):
+		_draw_ports[owner] = owner.tool_socket()
+	var port: Vector2 = _draw_ports[owner]
 	if int(e[0]) not in [3, 7] and port.distance_to(fallback) > CELL * 1.5:
 		return fallback
 	# Released shots must not follow a moving cat. The hook stays attached.
@@ -1647,16 +1697,30 @@ func _draw() -> void:
 	# During descent use a steady wash only, stopping at each column's own support.
 	var start := shown_y + CELL
 	var bottom_y := _view_bottom_y()
-	for x in COLS:
-		if shown.holes.has(x):
+	var below_view := ceili(bottom_y / CELL) + 1
+	# Coalesce adjacent warnings only when the visible lower edge is identical.
+	var begin := 0
+	var end_y := start
+	var first := floori(float(shown.y))
+	for x in range(COLS + 1):
+		var stop := start
+		if x < COLS and not shown.holes.has(x):
+			supports[x] = mini(supports[x], below_view)
+			stop = minf(bottom_y, (_jam_land_row(x, first, supports) + 1) * CELL)
+		if stop == end_y and seam <= 0.0:
 			continue
-		var land := _jam_land_row(x, floori(float(shown.y)), supports)
-		var stop := minf(bottom_y, (land + 1) * CELL)
-		if jelly_hazards != null:
-			_draw_danger_column(x, start, stop, 0.5, crowded, seam)
-		elif stop > start:
-			draw_rect(Rect2(x * CELL, start, CELL, stop - start), Color(1, 0.24, 0.22, 0.115))
-		_paint_jam(Vector2(x * CELL, shown_y))
+		if end_y > start:
+			var width := (x - begin) * CELL
+			if jelly_hazards != null:
+				_draw_danger_column(begin, start, end_y, 0.5, crowded, seam, width)
+			else:
+				draw_rect(Rect2(begin * CELL, start, width, end_y - start), Color(1, 0.24, 0.22, 0.115))
+		begin = x
+		end_y = stop
+	# Paint the atlas together after all warning rectangles.
+	for x in COLS:
+		if not shown.holes.has(x):
+			_paint_jam(Vector2(x * CELL, shown_y))
 
 
 # The background shader spans 18 rows, with a half-blend on each side of a seam.
@@ -1672,12 +1736,12 @@ func _jam_blend_weight() -> float:
 	return 1.0 - smoothstep(9.0, 9.0 + AscentView.Route.BLEND * 0.5, distance)
 
 
-func _draw_danger_column(x: int, top: float, bottom: float, blink: float, crowded: bool, seam: float) -> void:
+func _draw_danger_column(x: int, top: float, bottom: float, blink: float, crowded: bool, seam: float, width := CELL) -> void:
 	if bottom <= top:
 		return
-	draw_rect(Rect2(x * CELL, top, CELL, bottom - top), Color(1, 0.22, 0.14, 0.035 + 0.07 * blink))
+	draw_rect(Rect2(x * CELL, top, width, bottom - top), Color(1, 0.22, 0.14, 0.035 + 0.07 * blink))
 	# Crossfade instead of stacking two red washes. Keep the line inside the unsafe cell.
-	var zone := Rect2(x * CELL, top, CELL, bottom - top)
+	var zone := Rect2(x * CELL, top, width, bottom - top)
 	if crowded and seam < 1.0:
 		draw_rect(zone, Color(1, 0.13, 0.06, (0.052 + 0.034 * blink) * (1.0 - seam)))
 	if seam > 0.0:
@@ -1686,7 +1750,7 @@ func _draw_danger_column(x: int, top: float, bottom: float, blink: float, crowde
 			if bar.holes.has(x + dx):
 				var at := Vector2((x + 0.5) * CELL + dx * (CELL * 0.5 - 3), top)
 				draw_line(at, at + Vector2(0, bottom - top), Color("ff806d", (0.38 + 0.25 * blink) * seam), 4, true)
-	draw_rect(Rect2(x * CELL, top, CELL, minf(150, bottom - top)), Color(1, 0.32, 0.23, 0.1))
+	draw_rect(Rect2(x * CELL, top, width, minf(150, bottom - top)), Color(1, 0.32, 0.23, 0.1))
 
 
 func jam_ui_scale() -> float:

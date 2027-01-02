@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 최종 수정일 | 2026-12-17 냥이 목소리 버스 `Voice` 추가 — [voice.md](voice.md) · 2026-12-17 (복귀 때 재생 중인 BGM 은 그대로 — 코드리뷰, 6절) · 2026-12-16 (6절 광고 뒤 소리 되살리기) |
+| 최종 수정일 | 2027-01-02 웹 BGM 준비 기다리기(QA30, 7절) · 2026-12-17 냥이 목소리 버스 `Voice` 추가 — [voice.md](voice.md) · 2026-12-17 (복귀 때 재생 중인 BGM 은 그대로 — 코드리뷰, 6절) · 2026-12-16 (6절 광고 뒤 소리 되살리기) |
 | 게임 버전 | 0.1.0 |
 | 코드 | `core/autoload/sfx.gd` (autoload `Sfx`) |
 | 음원 | `shared/assets/audio/bgm/*.ogg`, `shared/assets/audio/sfx/*.ogg` |
@@ -83,3 +83,9 @@ python tools/make_bgm_loop.py <원본.mp3> shared/assets/audio/bgm/game.ogg
   - `Sfx.recover()`: 0.3초(`RECOVER_DELAY`) 뒤 Master·BGM 버스 음소거를 풀고 볼륨을 설정값(`GameState.vol_*`)으로 다시 넣는다. **BGM 은 멈췄거나 일시정지된 채일 때만** 다시 튼다(일시정지면 풀기, 멈췄으면 처음부터 — `bgm_needs_restart()`). 이미 재생 중이면 건드리지 않는다(2026-12-17 코드리뷰: 예전에는 복귀할 때마다 `play(at)` 로 다시 틀어 소리가 한 번 끊기고, 페이드 인 중이면 바로 최대 볼륨이 됐다). 광고가 끝날 때마다(닫힘·표시 실패·보상만 받음 모두, `mobile_platform.show_rewarded()`)와 모바일에서 앱이 다시 앞으로 올 때(`NOTIFICATION_APPLICATION_RESUMED`·`FOCUS_IN`) 부른다.
 - 남은 위험: SDK 가 바꾼 카테고리(Ambient/SoloAmbient)는 게임 스크립트로 되돌릴 수 없다. 그 카테고리는 무음 스위치를 따르므로, **무음 모드 아이폰에서 광고 뒤에만 소리가 안 나면** 네이티브에서 `GADMobileAds.sharedInstance.audioVideoManager.audioSessionIsApplicationManaged = YES` 를 켜거나 광고 뒤 카테고리를 PlayAndRecord(프로젝트 설정 `audio/general/ios/session_category=2`)로 되돌리는 작은 iOS 플러그인이 필요하다(지금 Poing 플러그인은 이 설정을 내주지 않는다).
 - 테스트: `tests/test_sound.tscn` 이 Master 음소거·BGM 볼륨 틀어짐·BGM 정지 상태에서 `recover()` 로 되돌아오는지 본다. 재생 중인 BGM 은 `recover()` 뒤에도 볼륨·재생 위치가 그대로인지도 본다(2026-12-17).
+
+## 7. 웹 BGM 준비 기다리기 (2027-01-02, QA30 병합)
+
+- 웹 빌드에서 페이지가 `catAudio30` 객체(웹 믹서 디코딩 상태, `done`)를 주면 `Sfx.play_bgm()` 은 엔진 재생을 바로 켜지 않고 40ms 마다 웹 믹서 재생을 다시 시도하며 최대 1.6초 기다린다(`_bank_wait`). 그 안에 웹 믹서가 받으면 웹 재생, 시간이 지나거나 디코딩이 끝났는데도 못 받으면 엔진 재생(`_start_engine_track()`)으로 넘어간다. 그 뒤로도 20초까지 웹 복귀를 시도하는 것은 예전과 같다.
+- 지금 본 프로젝트의 웹 셸(`tools/mobile_web/`)은 `catAudio30` 을 만들지 않으므로 이 대기는 꺼져 있고 예전 동작 그대로다. 안드로이드·iOS 앱에서는 웹 갈래 자체가 없다. QA31 웹 믹서 변경(`gen31.py` 의 MIX_NEW)은 웹 셸 쪽 일이라 아직 옮기지 않았다.
+
