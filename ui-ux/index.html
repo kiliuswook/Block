@@ -73,7 +73,7 @@
 
 </script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63327292,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=c2936ba1c59585c2"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63332604,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=bece795cbc8a6343"};
 for(const url of ['index.wasm']){
  const hint=document.createElement('link')
  hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.href=url
@@ -614,6 +614,11 @@ if(new URLSearchParams(location.search).get('practice')==='fish-ice'){
  clearInterval(timer);
  const node=document.createElement('div')
  node.innerHTML='<style>#flab{position:fixed;z-index:100;left:50%;transform:translateX(-50%);top:max(10.3dvh,env(safe-area-inset-top));font:bold clamp(12px,1.85dvh,18px)/1.5 sans-serif;text-align:center;white-space:nowrap;pointer-events:none;color:white;text-shadow:0 1px 4px #040d33}#flab button,#flab a{font:inherit;display:inline-block;text-decoration:none;color:#091445;background:#f9fcff;border:2px solid #081646;box-shadow:0 2px #111b46;border-radius:16px;padding:6px 13px;margin:3px;pointer-events:auto;touch-action:manipulation}#flab button{background:#ffe147}#flab p{background:#091638dc;padding:7px 14px;border-radius:14px;margin:8px 0;color:white;font-weight:600}</style><div id="flab"><button type="button">↻ 다시 배치</button><button type="button" id="skate">빙판 위로</button><a href="./">일반 플레이</a><p>오른쪽으로 이동해 생선을 먹어 보세요. 한 마리당 −1초<br>빙판 위에서 미끄러지고 아래에서 두 번 점프하세요.</p></div>'
+ if(new URLSearchParams(location.search).has('ruins')){
+  node.querySelector('#skate').hidden=true
+  node.querySelector('#skate').style.display='none'
+  node.querySelector('p').innerHTML='오른쪽 돌다리를 건너 보세요.<br>밟은 칸이 0.8초 뒤 무너져요.'
+ }
  document.body.appendChild(node)
  let hint=node.querySelector('p'),reset=node.querySelector('button'),hide
  function show(){hint.hidden=false;clearTimeout(hide);hide=setTimeout(()=>hint.hidden=true,8500)}
