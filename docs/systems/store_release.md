@@ -233,6 +233,7 @@
 - 들어가는 것(1.0.4 뒤): 새 타이틀(Sky Race 시안 A·언어별 로고)·인트로 영상 뺌, 처음 실행 선물 발톱 빔, 캐릭터 리그·냥이 움직임·로비 인사·쓰러짐 유령, 째깍 폭탄 범위·쿨타임 조정과 즉시 폭발·충돌, UI/UX 1~5차(팝업·버튼·보상·결과·상점), 설정 맨 아래 게임 버전, 스타터 팩 판매 끔, 사운드·진동 피드백, 불덩이·떨어지는 방해 요소 정리. 멀티 규칙 버전이 올라 1.0.4 앱과는 매칭되지 않는다(PROTO 10→14, 8→12).
 - 출시 노트 `store/release_notes/1.0.5/`(ko·en). AAB `../release/cattris-1.0.5+26.aab`(git archive 사본에서 빌드).
 - **최적화 QA30·QA31 병합 (2027-01-02 원더 "main 머지 하고 빌드 진행")**: 4인 동시 장비 발사·낙하 장면 그리기 부하를 줄였다. `mobile/coop/coop_board.gd` — 그리는 중 장비 발사 위치·궤적 끝점 배열 재사용, 상태가 바뀔 때만 레이어 갱신, 높이가 같은 이웃 경고 합치기, 궤적 둥근 끝을 한 번 만들어 재사용. `core/scripts/escape_board.gd` — 털실 산탄 한 묶음이 움직이는 대상·낙하 칸 조회를 함께 쓰고(QA30), 궤적 계산에서 움직이는 칸 건너뛰기·화면 밖 용암 그리기 생략과 용암 바위 스타일 하나 공유·출발 암반을 보이는 줄만 그리기(QA31). `core/autoload/sfx.gd` — 웹 BGM 준비 기다리기([sound.md](sound.md) 7절). 비교 측정(S20 울트라 웹): 통합 복합 장면 41.9→43.2 FPS, P95 29.2→26.5ms. QA 빌드의 연습 분기(물고기·얼음)와 측정 코드는 넣지 않았다.
+- **빌드 (2027-01-02~03, 커밋 2b2ceaa5)**: AAB `../release/cattris-1.0.5+26.aab`(122,696,037 바이트, 업로드 키 서명, git archive 사본 E:/jtmp/ctbuild) — 플레이 업로드 안 함. iOS Codemagic `ios-testflight` #13 → TestFlight **1.0.3 (26)** VALID, 내부 테스트 그룹에 들어감(외부 그룹·ASC 1.0.3 버전 연결·심사 제출 안 함). 디스코드 TestFlight 테스트 빌드 공지 올림. 회귀 시험: weapons·coop·sound·wall_slot·fish·touch 통과, `test_solo` 는 병합 전 코드에서도 '부활 한 번' 뒤 `_revive_run` 에서 10분 넘게 멈춤(이전부터 있던 문제, 따로 봐야 함).
 - 제출 전 남은 일: 플레이 API 로그인 만료(원더 `gcloud auth login`), 이미지 예산 어긋남 7장(`shared/sky_race/logo_*`·`reward_parts/vip-crown*` — 무손실로 둔 것인지 확인), 실기기 확인, 게시 뒤 서버 `app_version` latest 1.0.5(강제 여부는 원더), 그 뒤 플레이 `starter` 상품 비활성(8절).
 
 ## 8. 남은 일 (예전)
