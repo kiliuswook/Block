@@ -83,7 +83,7 @@ if(window.AudioContext){
 
 </script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63332780,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=13933e35cf622047"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":63341052,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.pck?v=f29c94ec20ccee66"};
 for(const url of ['index.wasm']){
  const hint=document.createElement('link')
  hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.href=url
@@ -634,6 +634,14 @@ if(new URLSearchParams(location.search).get('practice')==='fish-ice'){
  function show(){hint.hidden=false;clearTimeout(hide);hide=setTimeout(()=>hint.hidden=true,8500)}
  node.querySelector("#skate").onclick=()=>{window.iceStart=true;window.fishReset=true;hint.hidden=true;document.querySelector("canvas").focus()}
  reset.onclick=()=>{window.fishReset=true;show();reset.blur();document.querySelector('canvas').focus()}
+ if(new URLSearchParams(location.search).has('mushroom')){
+   const drop=node.querySelector('#skate')
+   drop.textContent='블록 떨어뜨리기'
+   reset.textContent='↻ 다시 심기'
+   hint.innerHTML='버섯이 자라면 →를 눌러 내려오세요.<br>튕겨 오른 뒤 점프를 두 번 더 할 수 있어요.'
+   reset.onclick=()=>{window.capDrop=false;window.fishReset=true;hint.hidden=true;reset.blur();document.querySelector('canvas').focus()}
+   drop.onclick=()=>{window.capDrop=true;window.fishReset=true;hint.hidden=true;drop.blur();document.querySelector('canvas').focus()}
+ }
  show()
  },200)
 }
