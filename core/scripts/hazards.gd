@@ -77,9 +77,9 @@ func step(delta: float) -> void:
 	var f := board.diff_floor()  # 판 난이도 앞당김 포함 (docs/systems/match_difficulty.md)
 	gap_t = maxf(gap_t - delta, 0.0)
 	if not board.haz_manual:
-		spike_t = _tick(spike_t, delta, f, SPIKE_FIRST_FLOOR, SPIKE_CURVE, _spawn_spike)
-		bolt_t = _tick(bolt_t, delta, f, BOLT_FIRST_FLOOR, BOLT_CURVE, _spawn_bolt)
-		fire_t = _tick(fire_t, delta, f, FIRE_FIRST_FLOOR, FIRE_CURVE, _spawn_fire)
+		spike_t = _tick(spike_t, delta, f, SPIKE_FIRST_FLOOR, SPIKE_CURVE, _spawn_spike, &"spike")
+		bolt_t = _tick(bolt_t, delta, f, BOLT_FIRST_FLOOR, BOLT_CURVE, _spawn_bolt, &"bolt")
+		fire_t = _tick(fire_t, delta, f, FIRE_FIRST_FLOOR, FIRE_CURVE, _spawn_fire, &"fire")
 	_step_spikes(delta)
 	if board.playing:
 		_step_bolts(delta)
@@ -98,7 +98,7 @@ func spawn_now(kind: String) -> bool:
 
 
 ## 다음까지 남은 시간을 줄이고, 다 되면 낸다 (다른 예고와 붙으면 잠깐 미룬다).
-func _tick(t: float, delta: float, f: int, first: int, curve: Array, spawn: Callable) -> float:
+func _tick(t: float, delta: float, f: int, first: int, curve: Array, spawn: Callable, kind: StringName) -> float:
 	if f < first:
 		return FIRST_DELAY
 	t -= delta
@@ -106,6 +106,8 @@ func _tick(t: float, delta: float, f: int, first: int, curve: Array, spawn: Call
 		return t
 	if gap_t > 0.0:
 		return gap_t
+	if board._defer_new_hazard(kind):
+		return 0.0
 	if spawn.call():
 		gap_t = HAZ_GAP
 		return gap_of(curve, f)

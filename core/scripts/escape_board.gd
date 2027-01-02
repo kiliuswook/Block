@@ -590,6 +590,10 @@ var fall_from := 0  # 낙하를 시작한 줄 — 착지 세기 계산용
 var hard_drop_rows := 0  # 이번 하드드롭이 훑고 내려온 줄 수
 var trails: Array = []  # [cells, swept, color, age] — 낙하 잔상
 var dust: Array = []  # [pos, vel, age, life, size, color]
+# Keep the original FX_MAX gate and RNG sequence even when a mobile burst is thinned.
+var shard_budget := 0
+var _omitted_shards: Array[Array] = [] # age, count per burst
+var _omitted_count := 0
 var shards: Array = []  # [pos, vel, age, color, size, spin]
 var sparks: Array = []  # [pos, age, size, color] — 부서진 자리의 타격 별 (2026-12-19, 파편과 같이 생겨 리플레이에도 보인다)
 const SPARK_TIME := 0.42  # 5칸 ≈ 12fps
@@ -940,6 +944,8 @@ func _fx_reset() -> void:
 	trails.clear()
 	dust.clear()
 	shards.clear()
+	_omitted_shards.clear()
+	_omitted_count = 0
 	sparks.clear()
 	rings.clear()
 	lands.clear()
@@ -994,6 +1000,12 @@ func _age_fx(delta: float) -> void:
 		d[1] = (d[1] as Vector2) * maxf(1.0 - delta * 3.2, 0.0) + Vector2(0.0, 220.0 * delta)
 		d[0] = (d[0] as Vector2) + (d[1] as Vector2) * delta
 	dust = dust.filter(func(d: Array) -> bool: return d[2] < d[3])
+	for i in range(_omitted_shards.size() - 1, -1, -1):
+		var burst := _omitted_shards[i]
+		burst[0] += delta
+		if burst[0] >= SHARD_TIME:
+			_omitted_count -= int(burst[1])
+			_omitted_shards.remove_at(i)
 	for sh in shards:
 		sh[2] += delta
 		sh[1] = (sh[1] as Vector2) + Vector2(0.0, 1500.0 * delta)
@@ -1079,13 +1091,26 @@ enum HitArt { DEFAULT, BLOCK, ROW, WEAPON }
 func _spawn_shards(at: Vector2, col: Color, n: int, power := 1.0, art := HitArt.DEFAULT) -> void:
 	var styled := jelly_hazards != null and art != HitArt.DEFAULT
 	_rec_fx(["sd", at, col, n, power, art] if styled else ["sd", at, col, n, power])
-	if shards.size() > FX_MAX:
+	if shards.size() + _omitted_count > FX_MAX:
 		return
 	if styled and art != HitArt.ROW:
 		sparks.append([at, 0.0, CELL, col, art])
 	elif not styled and sparks.size() < 12:  # 부서진 자리에 타격 별 하나 (블록 색을 살짝 섞은 흰 별)
 		sparks.append([at, 0.0, CELL * (1.3 + 0.5 * clampf(power, 0.0, 1.5)), col.lerp(Color.WHITE, 0.65)])
+	var keep := n
+	if shard_budget > 0:
+		# Leave small hits intact, then distribute the remaining budget across sources.
+		if shards.size() + n > shard_budget * 0.5:
+			keep = mini(ceili(n * 0.4), maxi(0, shard_budget - shards.size()))
+		if keep < n:
+			_omitted_shards.append([0.0, n - keep])
+			_omitted_count += n - keep
 	for i in n:
+		if i >= keep:
+			# Shared random stream also drives future pieces and target selection.
+			for unused in 4:
+				randf()
+			continue
 		var ang := randf() * TAU
 		var sp := (180.0 + 400.0 * randf()) * power
 		shards.append([at, Vector2(cos(ang) * sp * 1.3, sin(ang) * sp - 260.0), 0.0,
@@ -2581,6 +2606,10 @@ func _bomb_clock() -> bool:
 
 
 ## 매 프레임: 다음 폭탄 시계 → 예고·낙하 → 심지.
+func _defer_new_hazard(_kind: StringName) -> bool:
+	return false
+
+
 func _bomb_step(delta: float) -> void:
 	if not _bomb_clock():
 		return
@@ -2590,7 +2619,7 @@ func _bomb_step(delta: float) -> void:
 		bomb_t = BOMB_FIRST_DELAY
 	else:
 		bomb_t -= delta
-		if bomb_t <= 0.0:
+		if bomb_t <= 0.0 and not _defer_new_hazard(&"bomb"):
 			bomb_t = bomb_gap(diff_floor()) * bomb_gap_scale
 			if bomb_drops.size() + bomb_fuse.size() < BOMB_MAX:
 				_bomb_spawn()

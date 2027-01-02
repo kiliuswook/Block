@@ -140,7 +140,16 @@ var solo_n := 0  # 지금까지 낸 방해 요소 수
 var solo_t := 0.0  # 다음 방해 요소까지 (초)
 const JellyHazards := preload("res://mobile/coop/jelly_hazards.gd")
 
+func _set_mobile_fx(enabled: bool) -> void:
+	shard_budget = 56 if enabled else 0
+	if enabled and not is_in_group(&"mobile_play_fx"):
+		add_to_group(&"mobile_play_fx")
+	elif not enabled and is_in_group(&"mobile_play_fx"):
+		remove_from_group(&"mobile_play_fx")
+
+
 func set_solo() -> void:
+	_set_mobile_fx(true)
 	jelly_hazards = JellyHazards.new()
 	solo = true
 	_enable_weapon_layers()
@@ -161,6 +170,7 @@ func _solo_pace() -> void:
 ## 판을 열기 전에 자리를 깐다. players[i] = {nick, cat, ai, me}.
 func setup_team(players: Array) -> void:
 	jelly_hazards = JellyHazards.new() if players.size() == 4 or solo else null
+	_set_mobile_fx(jelly_hazards != null)
 	for c in cats:
 		if c != player and is_instance_valid(c):
 			c.queue_free()
@@ -763,7 +773,35 @@ var _jam_floor := 0  # 앞 막대가 나올 때의 선두 층수
 var _gap_rng := RandomNumberGenerator.new()
 
 
+# Only the offline simulation or room host may reschedule an unpublished warning.
+const PRESSURE_RETRY := 0.5
+const PRESSURE_LIMIT := 1.5
+var _pressure_due := {}
+var _pressure_check := {}
+
+
+func _defer_new_hazard(kind: StringName) -> bool:
+	if solo or cats.size() != 4 or net_role == NET_FOLLOW:
+		return false
+	if jam_t + 0.00001 < float(_pressure_check.get(kind, 0.0)):
+		return true
+	var active := int(not bar.is_empty()) + int(not bomb_drops.is_empty() or not bomb_fuse.is_empty())
+	if haz != null:
+		active += int(not haz.bolts.is_empty()) + int(not haz.fires.is_empty())
+		active += int(haz.spike_pending or haz._spike_live() > 0)
+	var deadline := float(_pressure_due.get(kind, jam_t + PRESSURE_LIMIT))
+	if active >= 2 and jam_t + 0.00001 < deadline:
+		_pressure_due[kind] = deadline
+		_pressure_check[kind] = minf(deadline, jam_t + PRESSURE_RETRY)
+		return true
+	_pressure_due.erase(kind)
+	_pressure_check.erase(kind)
+	return false
+
+
 func _jam_reset() -> void:
+	_pressure_due.clear()
+	_pressure_check.clear()
 	bar = {}
 	ride = []
 	jam_t = 0.0
@@ -916,7 +954,7 @@ func jam_due() -> bool:
 func _jam_step(delta: float) -> void:
 	if bar.is_empty():
 		_jam_since += delta
-		if jam_due():
+		if jam_due() and not _defer_new_hazard(&"jam"):
 			_jam_begin()
 		return
 	bar.t = float(bar.t) + delta
@@ -1861,7 +1899,13 @@ func _draw_shards() -> void:
 	if jelly_hazards == null:
 		super()
 		return
+	if shards.is_empty():
+		return
+	var low := _view_top_y() - CELL
+	var high := _view_bottom_y() + CELL
 	for sh in shards:
+		if sh[0].y < low or sh[0].y > high:
+			continue
 		var t := clampf(float(sh[2])/SHARD_TIME, 0.0, 1.0)
 		var tint: Color = sh[3]
 		tint.a = clampf((1.0-t)/0.3, 0.0, 1.0)

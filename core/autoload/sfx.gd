@@ -122,9 +122,24 @@ func play_local(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 
 
 ## 막지 않고 바로 낸다 (리플레이가 기록된 소리를 틀 때 · 리플레이 조작 버튼).
+var _hit_frame := -1
+var _hit_keys := {}
+
+
 func play_rec(sound: String, pitch := 1.0, vol_db := 0.0) -> void:
 	if not _sounds.has(sound):
 		return
+	# Only combine background collisions. Keep warnings, local actions and replay events intact.
+	if sound in ["land", "impact", "lock", "break"] and get_tree().get_first_node_in_group(&"mobile_play_fx") != null:
+		var frame := Engine.get_process_frames()
+		if frame != _hit_frame:
+			_hit_frame = frame
+			_hit_keys.clear()
+		if _hit_keys.has(sound):
+			return
+		if not _hit_keys.is_empty():
+			vol_db -= 3.0
+		_hit_keys[sound] = true
 	if OS.has_feature("web"):
 		var now := Time.get_ticks_msec()
 		var gap := 85 if sound in ["land","jelly_impact","lock","break","harddrop","impact"] else 46
