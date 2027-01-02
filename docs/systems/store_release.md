@@ -236,6 +236,13 @@
 - **빌드 (2027-01-02~03, 커밋 2b2ceaa5)**: AAB `../release/cattris-1.0.5+26.aab`(122,696,037 바이트, 업로드 키 서명, git archive 사본 E:/jtmp/ctbuild) — 플레이 업로드 안 함. iOS Codemagic `ios-testflight` #13 → TestFlight **1.0.3 (26)** VALID, 내부 테스트 그룹에 들어감(외부 그룹·ASC 1.0.3 버전 연결·심사 제출 안 함). 디스코드 TestFlight 테스트 빌드 공지 올림. 회귀 시험: weapons·coop·sound·wall_slot·fish·touch 통과, `test_solo` 는 병합 전 코드에서도 '부활 한 번' 뒤 `_revive_run` 에서 10분 넘게 멈춤(이전부터 있던 문제, 따로 봐야 함).
 - 제출 전 남은 일: 플레이 API 로그인 만료(원더 `gcloud auth login`), 이미지 예산 어긋남 7장(`shared/sky_race/logo_*`·`reward_parts/vip-crown*` — 무손실로 둔 것인지 확인), 실기기 확인, 게시 뒤 서버 `app_version` latest 1.0.5(강제 여부는 원더), 그 뒤 플레이 `starter` 상품 비활성(8절).
 
+## 7.8 두 스토어 프로덕션 제출 (2027-01-03 원더 "구글, 앱스토어 모두 프로덕션 올려줘")
+
+- **플레이**: 새 edit 10290270940088533689 에 13개 언어 등록정보(2.2절)를 다시 올리고 AAB 1.0.5 (26) 를 프로덕션 트랙 `completed`(전체 출시)로 넣어 validate 200 → 커밋. 출시 노트는 `store/release_notes/1.0.5/`(ko·en). Google 검토 중.
+- **App Store**: 1.0.3 버전 13개 언어 '새로운 기능'을 `store/appstore/release_notes/1.0.3.json` 으로 넣고(1.0.2 뒤 바뀐 것: 새 아이콘·타이틀, 째깍 폭탄·발톱 빔 선물, 싱글 부활, 장비 그림, 냥이 움직임, 서바이벌 안정·최적화, UI, 글자 넘침·블록 멈춤 고침. 장비 이름은 게임 번역 `content.csv` 와 같게) 빌드 1.0.3 (26) 을 붙여 심사 제출 → WAITING_FOR_REVIEW, 승인 뒤 자동 출시(AFTER_APPROVAL).
+- 디스코드 출시 공지 두 번(플레이 1.0.5·App Store 1.0.3).
+- 게시 뒤 할 일: 서버 `app_version` 최신 값 올리기(7.3절 — 1.0.4 앱은 1.0.5 와 매칭되지 않음, 강제 여부는 원더), 그 뒤 두 스토어 `starter` 상품 비활성(8절). 다음 안드로이드 코드 27, iOS 빌드 27.
+
 ## 8. 남은 일 (예전)
 
 - **스타터 팩 상품 내리기 (2026-12-25 원더 "스타터팩은 제거")**: 게임은 판매를 껐다(`Bm.STARTER_ON = false`, [bm.md](bm.md) 2절). 이 코드가 든 새 빌드가 두 스토어에 나간 뒤 플레이 콘솔·App Store Connect 의 `starter` 인앱 상품을 비활성(삭제 아님 — 예전 구매 기록·복원)으로 바꾼다. 그 전에 내리면 옛 빌드 사용자가 상점에서 결제 실패를 본다.
