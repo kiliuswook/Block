@@ -24,43 +24,58 @@ func _box(node: CanvasItem, r: Rect2, box: Rect2, radius: int, color: Color) -> 
 	var tx := Transform2D(0.0, Vector2.ONE * scale, 0.0, r.position + box.position * scale)
 	node.draw_colored_polygon(tx * (_shapes[key] as PackedVector2Array), color)
 
+# One atlas for both poses and the movable pupils. Keep the board transform for riding cells.
+const JAM_FACE := preload("res://mobile/coop/jam_face.svg")
+
+func _jam(node: CanvasItem, r: Rect2, gaze: Vector2, tint: Color, closed: bool) -> void:
+	var u := r.size.x * 0.01
+	node.draw_texture_rect_region(JAM_FACE, r.grow(6.0 * u), Rect2(224 if closed else 0, 0, 224, 224), tint)
+	if not closed:
+		for x in [31, 69]:
+			var center := r.position + (Vector2(x, 36) + gaze * 5.0) * u
+			node.draw_texture_rect_region(JAM_FACE, Rect2(center - Vector2.ONE * 12 * u, Vector2.ONE * 24 * u),
+					Rect2(464, 14, 48, 48), tint)
+
+
 func paint(node: CanvasItem, r: Rect2, jam: bool, gaze: Vector2, tint := Color.WHITE, preview := false) -> void:
 	var u := r.size.x / 100.0
 	var p := r.position
 	var ink := INK * tint
 	var phase := floorf(p.x / r.size.x) * 0.12
 	var closed := not preview and fposmod(clock + phase, 3.7) > 3.56
-	var edge := 61.0 if jam else 4.0
-	for side in range(1 if jam else 4):
+	if jam:
+		_jam(node, r, gaze, tint, closed)
+		return
+	var edge := 4.0
+	for side in range(4):
 		var rot := side * PI * 0.5
 		for i in 3:
 			var x := 18.0 + i * 32.0
-			var tip := (95.0 if jam else -10.0) + (3.0 if jam else -4.0) * (1 if i == 1 else 0)
+			var tip := -10.0 - 4.0 * (1 if i == 1 else 0)
 			var triangle := PackedVector2Array([Vector2(x-15,edge), Vector2(x,tip), Vector2(x+15,edge)])
 			for j in 3:
 				triangle[j] = r.get_center() + (triangle[j] - Vector2(50,50)).rotated(rot) * u
 			node.draw_colored_polygon(triangle, TEETH * tint)
-			node.draw_polyline(triangle, ink, (5.0 if jam else 3.5)*u, true)
-	_box(node,r,Rect2(0,0,100,70 if jam else 100),14 if jam else 20,ink)
-	_box(node,r,Rect2(6,6,88,58 if jam else 88),11 if jam else 15,(Color("b85a23") if jam else Color("5734ae"))*tint)
-	_box(node,r,Rect2(6,6,88,51 if jam else 74),11 if jam else 15,(Color("ffb634") if jam else Color("9561ef"))*tint)
-	var shine := Vector2(15,12 if jam else 16)
+			node.draw_polyline(triangle, ink, 3.5*u, true)
+	_box(node,r,Rect2(0,0,100,100),20,ink)
+	_box(node,r,Rect2(6,6,88,88),15,Color("5734ae")*tint)
+	_box(node,r,Rect2(6,6,88,74),15,Color("9561ef")*tint)
+	var shine := Vector2(15,16)
 	node.draw_line(p+shine*u,p+(shine+Vector2(24,0))*u,Color.WHITE*tint,5*u,true)
 	node.draw_circle(p+(shine+Vector2(33,0))*u,3*u,Color.WHITE*tint)
 	for sign_x in [-1.0,1.0]:
-		var eye := p + Vector2(50 + 19*sign_x,36 if jam else 47)*u
+		var eye := p + Vector2(50 + 19*sign_x,47)*u
 		if closed:
 			node.draw_line(eye-Vector2(11,0)*u,eye+Vector2(11,0)*u,ink,5*u,true)
 		else:
 			node.draw_circle(eye,18*u,ink,true,-1,true)
 			node.draw_circle(eye,14*u,Color.WHITE*tint,true,-1,true)
-			var look := gaze * (5.0 if jam else 5.5)
+			var look := gaze * 5.5
 			var pupil := eye + look*u
 			node.draw_circle(pupil,9*u,ink,true,-1,true)
 			node.draw_circle(pupil-Vector2(2,3)*u,3*u,Color.WHITE*tint)
 		node.draw_line(eye+Vector2(16*sign_x,-18)*u,eye+Vector2(-12*sign_x,-11)*u,ink,6*u,true)
-		if not jam:
-			node.draw_line(eye+Vector2(-7,21)*u,eye+Vector2(7,21)*u,Color("ff91b4")*tint,5*u,true)
+		node.draw_line(eye+Vector2(-7,21)*u,eye+Vector2(7,21)*u,Color("ff91b4")*tint,5*u,true)
 
 
 

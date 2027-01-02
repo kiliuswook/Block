@@ -5487,10 +5487,36 @@ func _draw_floor_pop(w: float, top: float) -> void:
 
 ## 블록 한 칸이 부서졌다: 파편 + 먼지 + 짧은 흔들림.
 func _break_fx_at(c: Vector2i, col: Color, art := HitArt.BLOCK) -> void:
-	var at := _cell_rect(c).get_center()
+	_break_particles(_cell_rect(c).get_center(), col, art)
+	_break_feedback(art)
+
+
+func _break_particles(at: Vector2, col: Color, art := HitArt.BLOCK) -> void:
 	_spawn_shards(at, col, 6, 1.0, art)
 	_spawn_dust(at, 4, 0.7)
-	_break_feedback(art)
+
+
+# A hazard uses the headbutt artwork, without player score, vibration or a pause per cell.
+func fire_break_fx(c: Vector2i, kind: String) -> void:
+	_break_particles(_cell_rect(c).get_center(), _cell_color(kind))
+	break_fx.append([c, 0.0, HitArt.BLOCK])
+
+
+func burn_moving_cell(c: Vector2i) -> bool:
+	for i in loose.size():
+		var piece: Dictionary = loose[i]
+		var k := _cells(piece.t, piece.r, piece.p).find(c)
+		if k < 0 or (int(piece.get("x", 0)) & (1 << k)) != 0:
+			continue
+		fire_break_fx(c, piece.t)
+		if int(piece.get("o", -1)) == k:
+			_bank_ore(c, ORE_VALUE)
+			piece.o = -1
+		piece.x = int(piece.get("x", 0)) | (1 << k)
+		if _loose_cells(piece).is_empty():
+			loose.remove_at(i)
+		return true
+	return false
 
 
 func _break_feedback(art: int) -> void:

@@ -1,7 +1,7 @@
 extends Node
 ## 방해 요소 셋 점검 (docs/systems/hazards.md) — 1080×1920 세로, 무한의 계단 우물.
 ## 가시 블록(블록 순서 안 → NEXT 에 가시 → 차례에 떨어짐 → 앉음 → 닿으면 즉사 → 시간 지나면 부서짐) · 번개(냥이 열 즉사 · 처마 밑은 산다) ·
-## 불덩이(냥이 줄 즉사 · 블록에 막히면 그 칸만 타고 사라진다).
+## 불덩이(냥이 줄 즉사 · 블록을 뚫고 지나간다).
 ## 판은 무한 판(main_mobile)에 hazards 를 켜서 쓴다 — 대전·협동 판과 같은 코드(core/scripts/hazards.gd).
 ## 실행: godot --path . res://tests/hazard_shots.tscn → .tmp_shots/hazards/*.png, 끝에 ALL TESTS PASSED
 
@@ -22,6 +22,7 @@ func _ready() -> void:
 	await _bolt(true)
 	await _fire(false)
 	await _fire(true)
+	await _sweep()
 	print("ALL TESTS PASSED" if _fail == 0 else "FAILED %d" % _fail)
 	get_tree().quit()
 
@@ -106,7 +107,11 @@ func _spike() -> void:
 			if c.y < top.y:
 				top = c
 		b.player.position = Vector2((top.x + 0.5) * b.CELL, (top.y - 1) * b.CELL + b.CELL * 0.5)
-		await _frames(3)
+		# Render frames can finish before the next physics tick.
+		for tick in 12:
+			if not b.player.alive:
+				break
+			await get_tree().physics_frame
 		_check(not b.player.alive, "spike: touching it kills the cat")
 	else:
 		_check(true, "spike: the falling spike block killed the cat on contact")
@@ -152,6 +157,27 @@ func _bolt(roof: bool) -> void:
 		_check(not b.player.alive, "bolt: cat in the open column dies")
 
 
+func _sweep() -> void:
+	var b := await _open(4)
+	var hz: Node2D = b.haz
+	var row := b.rows - 7
+	b.pin_landed = true
+	for dir in [1, -1]:
+		for x in b.COLS:
+			b.grid[Vector2i(x, row)] = "T"
+			b.grid[Vector2i(x, row - 1)] = "I"
+		var start := (-0.6 if dir > 0 else b.COLS + 0.6) * b.CELL
+		hz.fires = [[row, dir, 0.0, start]]
+		hz._step_fires(0.5)
+		for x in b.COLS:
+			var passed := x < 4 if dir > 0 else x >= b.COLS - 4
+			_check(b.grid.has(Vector2i(x, row)) != passed, "fire advances in order %d/%d" % [dir, x])
+		hz._step_fires(1.2)
+		_check(hz.fires.is_empty() and b.player.alive, "fire exits after crossing the board")
+		for x in b.COLS:
+			_check(not b.grid.has(Vector2i(x, row)) and b.grid.has(Vector2i(x, row - 1)), "only target row %d" % x)
+
+
 func _fire(wall: bool) -> void:
 	var b := await _open(4)
 	var hz: Node2D = b.haz
@@ -159,7 +185,11 @@ func _fire(wall: bool) -> void:
 	if wall:
 		b.grid[Vector2i(3, row)] = "O"
 		b.grid[Vector2i(5, row)] = "O"
-	hz.fire_t = 0.05
+	if wall:
+		_hold(b, 4)
+		_check(hz._spawn_fire(), "spawn fire against cover")
+	else:
+		hz.fire_t = 0.05
 	await _secs(0.3)
 	_check(hz.fires.size() == 1 and int(hz.fires[0][0]) == row, "fire%s: aims the cat's row" % (" wall" if wall else ""))
 	_shot("6_fire_warn" + ("_wall" if wall else ""))
@@ -174,7 +204,7 @@ func _fire(wall: bool) -> void:
 				_shot("7_fire_fly" + ("_wall" if wall else ""))
 		await get_tree().process_frame
 	if wall:
-		_check(b.player.alive, "fire wall: block in the way saves the cat")
+		_check(not b.player.alive, "fire wall: the fire passes through cover")
 		_check(not (b.grid.has(Vector2i(3, row)) and b.grid.has(Vector2i(5, row))), "fire wall: the blocking cell burned")
 	else:
 		_check(not b.player.alive, "fire: cat in its row dies")

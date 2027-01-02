@@ -943,8 +943,9 @@ func _jam_fall(delta: float) -> void:
 	bar.v = minf(float(bar.v) + BR.BAR_G * delta, BR.BAR_VMAX)
 	var ny := y0 + float(bar.v) * delta
 	var landed: Array = []
+	var supports := _jam_supports(floori(y0))
 	for x in jam_cells():
-		var land := _jam_land_row(x, int(floor(y0)), -1)
+		var land := _jam_land_row(x, floori(y0), supports)
 		if ny >= float(land) - 0.001:
 			landed.append(Vector2i(x, land))
 	bar.y = ny
@@ -1003,13 +1004,33 @@ func _jam_unstick() -> void:
 			as_cat(c, func() -> Variant: return _free_player_from_grid())
 
 
-## x 열에서 from 줄부터 내려가 칸이 멈출 줄 (skip = 빼고 볼 ride 번호).
-func _jam_land_row(x: int, from: int, skip: int) -> int:
-	var r := from
-	while r + 1 < rows and not grid.has(Vector2i(x, r + 1)) and not _cells_hit_loose([Vector2i(x, r + 1)], -1) \
-			and _ride_index(Vector2i(x, r + 1), skip) < 0:
-		r += 1
-	return r
+# Index moving supports once per sweep. A fractional ride occupies both adjacent rows.
+func _jam_supports(first: int, skip := -1) -> PackedInt32Array:
+	var limits := PackedInt32Array()
+	limits.resize(COLS)
+	limits.fill(rows)
+	for piece: Dictionary in loose:
+		for c: Vector2i in _loose_cells(piece):
+			if c.x >= 0 and c.x < COLS and c.y > first:
+				limits[c.x] = mini(limits[c.x], c.y)
+	for i in ride.size():
+		if i == skip:
+			continue
+		var x := int(ride[i].x)
+		var y := float(ride[i].y)
+		var row := floori(y + 0.001)
+		if row <= first:
+			row = ceili(y - 0.001)
+		if row > first:
+			limits[x] = mini(limits[x], row)
+	return limits
+
+
+func _jam_land_row(x: int, first: int, limits: PackedInt32Array) -> int:
+	var row := first
+	while row + 1 < limits[x] and not grid.has(Vector2i(x, row + 1)):
+		row += 1
+	return row
 
 
 ## 지금 막대의 칸 (뚫린 칸 빼고).
@@ -1055,7 +1076,8 @@ func _ride_step(delta: float) -> void:
 		var r: Dictionary = ride[i]
 		var x := int(r.x)
 		if float(r.v) > 0.0:
-			var land := _jam_land_row(x, int(floor(float(r.y) + 0.001)), i)
+			var first := floori(float(r.y) + 0.001)
+			var land := _jam_land_row(x, first, _jam_supports(first, i))
 			r.v = minf(float(r.v) + BR.BAR_G * delta, BR.BAR_VMAX)
 			var ny := float(r.y) + float(r.v) * delta
 			if ny >= float(land) - 0.001:
@@ -1226,6 +1248,21 @@ func _weapon_step(delta: float) -> void:
 		_wpn_dirty = false
 		if mode == Mode.ENDLESS:
 			_settle_grid()
+
+
+func burn_moving_cell(c: Vector2i) -> bool:
+	if not bar.is_empty() and int(bar.s) == JAM_FALL_S and not bar.holes.has(c.x) and roundi(float(bar.y)) == c.y:
+		bar.holes[c.x] = true
+		if jam_cells().is_empty():
+			bar = {}
+		fire_break_fx(c, GARBAGE)
+		return true
+	for i in ride.size():
+		if int(ride[i].x) == c.x and roundi(float(ride[i].y)) == c.y:
+			ride.remove_at(i)
+			fire_break_fx(c, GARBAGE)
+			return true
+	return super(c)
 
 
 # 무기 — 날아가는 막대(경고·떨어짐)도 맞는다. 맞은 칸은 뚫리고, 그 아래 냥이는 안전하다 (대전과 같다).
@@ -1504,6 +1541,7 @@ func _draw() -> void:
 	# Study 135. Only the preview is pinned to the visible well. shown.y stays authoritative.
 	var top := _view_top_y()
 	var shown_y := maxf(y, top)
+	var supports := _jam_supports(floori(float(shown.y)))
 	if int(shown.s) == JAM_WARN_S:
 		var age := float(shown.t)
 		var left := BR.BAR_WARN - age
@@ -1517,7 +1555,7 @@ func _draw() -> void:
 			if shown.holes.has(x):
 				continue
 			if jelly_hazards != null:
-				var support := _jam_land_row(x, floori(float(shown.y)), -1)
+				var support := _jam_land_row(x, floori(float(shown.y)), supports)
 				_draw_danger_column(x, top, minf(bottom, (support + 1) * CELL), blink)
 			else:
 				draw_rect(Rect2(x * CELL, top, CELL, bottom - top), Color(1.0,0.25,0.2,0.08 + 0.08 * blink))
@@ -1540,7 +1578,7 @@ func _draw() -> void:
 	for x in COLS:
 		if shown.holes.has(x):
 			continue
-		var land := _jam_land_row(x, floori(float(shown.y)), -1)
+		var land := _jam_land_row(x, floori(float(shown.y)), supports)
 		var stop := minf(bottom_y, (land + 1) * CELL)
 		if jelly_hazards != null:
 			_draw_danger_column(x, start, stop, 0.5)

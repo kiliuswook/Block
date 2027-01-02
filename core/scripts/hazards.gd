@@ -9,8 +9,7 @@ extends Node2D
 ##      SPIKE_LIFE 초 뒤 부서져 사라진다. 줄로 지우거나 무기·폭탄·번개로 부술 수 있다.
 ##   ② 번개 — 냥이 열에 예고 뒤 내리친다. 그 열의 맨 위 블록 윗면까지 있는 냥이는 즉사, 맨 위 블록 하나는 부서진다.
 ##      블록 지붕(처마) 밑에 있으면 산다.
-##   ③ 불덩이 — 냥이 높이의 가로 줄에 예고 뒤 한쪽 벽에서 날아온다. 닿으면 즉사. 블록에 부딪히면 그 칸을 태워
-##      부수고 사라진다(블록 뒤에 숨기 · 점프로 넘기).
+##   ③ 불덩이 — 가로 한 줄을 끝까지 가로지르며 닿은 칸을 부순다. 블록 뒤도 위험하다.
 ## 수치는 모두 Claude 가 잡은 제안값이다 (hazards.md 2절).
 
 const UiKit := preload("res://core/scripts/ui_kit.gd")
@@ -132,14 +131,17 @@ func _top_row(x: int) -> int:
 
 
 ## 칸 하나를 부순다 (폭발과 같은 연출). 암반은 그대로, 폭탄은 곧 터진다. 부쉈으면 true.
-func _break(q: Vector2i) -> bool:
+func _break(q: Vector2i, fire := false) -> bool:
 	if not board.grid.has(q) or board.anchor.has(q):
 		return false
 	if str(board.grid[q]) == EscapeBoard.BOMB:
 		board.bomb_fuse[q] = minf(float(board.bomb_fuse.get(q, EscapeBoard.BOMB_FUSE)), EscapeBoard.BOMB_CHAIN)
 		return true
-	board._spawn_shards(board._cell_rect(q).get_center(), board._cell_color(board.grid[q]), 4, 1.3)
-	board.break_fx.append([q, 0.0])
+	if fire:
+		board.fire_break_fx(q, board.grid[q])
+	else:
+		board._spawn_shards(board._cell_rect(q).get_center(), board._cell_color(board.grid[q]), 4, 1.3)
+		board.break_fx.append([q, 0.0])
 	if board.ore.has(q):
 		board._bank_ore(q, EscapeBoard.ORE_VALUE)
 	board.grid.erase(q)
@@ -341,29 +343,41 @@ func _step_fires(delta: float) -> void:
 			continue
 		var row := int(e[0])
 		var dir := int(e[1])
-		var x := float(e[3]) + dir * FIRE_SPEED * cell * delta
+		var previous := float(e[3])
+		var x := previous + dir * FIRE_SPEED * cell * delta
 		e[3] = x
 		var cy := (row + 0.5) * cell
 		var r := cell * 0.38
-		var gone := false
-		var lead := Vector2i(int(floor((x + dir * r) / cell)), row)
-		if lead.x >= 0 and lead.x < board.COLS and board.grid.has(lead):
-			var mid := Vector2(x, cy)
-			if _break(lead):
+		# Sweep every crossed column once, even when a slow frame spans multiple cells.
+		var first := floori((previous + dir * r) / cell) + dir
+		var last := floori((x + dir * r) / cell)
+		var broken := false
+		var settle := false
+		for col in range(first, last + dir, dir):
+			if col < 0 or col >= board.COLS:
+				continue
+			var q := Vector2i(col, row)
+			if board.grid.has(q):
+				var bomb := str(board.grid[q]) == EscapeBoard.BOMB
+				if _break(q, true) and not bomb:
+					broken = true
+					settle = true
+			elif board.burn_moving_cell(q):
+				broken = true
+		if broken:
+			Sfx.play("break", 1.1, -7.0)
+			if settle:
 				_settle()
-			board._spawn_dust(mid, 8, 1.0)
-			board.rings.append([mid, 0.0, cell * 1.2, Color(1.0, 0.55, 0.15)])
-			board.shake(4.0)
-			Sfx.play("bomb", 1.3, -8.0)
-			gone = true
-		if not gone:
-			var hit := Rect2(Vector2(x - r, cy - r), Vector2(r, r) * 2.0)
-			for p: Player in board.hazard_targets():
-				if hit.intersects(p.rect()):
-					board.hazard_kill(p, "fire")
+			board.queue_redraw()
 			if not board.playing:
 				return
-		if gone or x < -cell * 2.0 or x > (board.COLS + 2) * cell:
+		var hit := Rect2(minf(previous, x) - r, cy - r, absf(x - previous) + 2.0 * r, 2.0 * r)
+		for p: Player in board.hazard_targets():
+			if hit.intersects(p.rect()):
+				board.hazard_kill(p, "fire")
+		if not board.playing:
+			return
+		if x < -cell * 2.0 or x > (board.COLS + 2) * cell:
 			fires.remove_at(i)
 			continue
 		i += 1
