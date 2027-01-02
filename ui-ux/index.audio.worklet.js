@@ -191,7 +191,12 @@ class GodotProcessor extends AudioWorkletProcessor {
 					this.recovering = false;
 				}
 				if (!this.threads) {
-					this.port.postMessage({ 'cmd': 'read', 'data': chunk });
+					// One request per four quanta, keeping most of the ring in reserve.
+					this.used = (this.used || 0) + chunk;
+					if (this.used >= Math.min(chunk * 4, this.output.buffer.length / 4) || this.output.data_left() < chunk) {
+						this.port.postMessage({ 'cmd': 'read', 'data': this.used });
+						this.used = 0;
+					}
 				}
 			} else {
 				// Join the last sample to silence without a discontinuity.
