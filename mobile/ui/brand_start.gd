@@ -19,6 +19,10 @@ var preparing := ""
 var message := Label.new()
 var waiting := TextureRect.new()
 var mascot := Control.new()
+const ISLAND_DELAY_MS := 200
+const ISLAND_MIN_MS := 500
+var island_due := 0
+var island_since := -1
 var title_ready := false
 var finished := false
 var closing := false
@@ -114,7 +118,8 @@ func _request() -> void:
 	retry_button.hide()
 	retry = false
 	_set_progress(0.0)
-	_show_loading()
+	if finished and waiting.visible:
+		_show_loading()
 	path = Boot.title_path()
 	if ResourceLoader.load_threaded_request(path,"PackedScene") != OK:
 		_failed()
@@ -167,12 +172,15 @@ func _pill(a: Vector2,b: Vector2,width: float,color: Color) -> void:
 		progress.draw_circle(point,width * 0.5,color,true,-1,true)
 
 func _show_loading() -> void:
+	island_since = Time.get_ticks_msec()
 	waiting.visible = finished
 	message.visible = finished
 	progress.visible = finished
 
 func _process(delta: float) -> void:
 	age += delta
+	if finished and not title_ready and not waiting.visible and Time.get_ticks_msec() >= island_due:
+		_show_loading()
 	if waiting.visible:
 		if percent < 0:
 			progress.queue_redraw()
@@ -217,13 +225,13 @@ func _end_movie() -> void:
 	if title_ready:
 		_close()
 		return
-	movie.hide()
-	movie.stop()
-	_show_loading()
+	movie.paused = true
+	island_due = Time.get_ticks_msec() + ISLAND_DELAY_MS
 
 func _failed() -> void:
 	path = ""
 	_end_movie()
+	_show_loading()
 	message.hide()
 	progress.hide()
 	retry = true
@@ -250,6 +258,13 @@ func _close() -> void:
 	closing = true
 	movie.paused = true
 	var tween := create_tween()
+	if waiting.visible:
+		var remaining := island_since + ISLAND_MIN_MS - Time.get_ticks_msec()
+		if remaining > 0:
+			tween.tween_interval(remaining / 1000.0)
+		tween.tween_property(mascot,"modulate:a",0.0,0.1)
+		tween.parallel().tween_property(message,"modulate:a",0.0,0.1)
+		tween.parallel().tween_property(progress,"modulate:a",0.0,0.1)
 	tween.tween_property(get_child(0),"modulate:a",0.0,0.18)
 	tween.tween_callback(queue_free)
 

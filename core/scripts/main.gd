@@ -487,10 +487,12 @@ func _spawn_floor_popup(delta_floors: int) -> void:
 
 
 ## Full-screen banner every 10 floors: slams in, holds, fades.
+func _milestone_text(floors: int) -> String:
+	return tr("HUD_MILESTONE_BIG" if floors % 50 == 0 else "HUD_MILESTONE").format({"n": floors})
+
+
 func _show_milestone(floors: int) -> void:
-	milestone_label.text = tr("HUD_MILESTONE").format({"n": floors})
-	if floors % 50 == 0:
-		milestone_label.text = tr("HUD_MILESTONE_BIG").format({"n": floors})
+	milestone_label.text = _milestone_text(floors)
 	if _big_fs > 0:  # 세로는 폭이 좁다 — 긴 번역이 화면 밖으로 나가지 않게
 		milestone_label.add_theme_font_size_override("font_size", UiKit.fit_size(
 				milestone_label.get_theme_font("font"), milestone_label.text,
@@ -500,12 +502,23 @@ func _show_milestone(floors: int) -> void:
 	_screen_flash(0.22 if floors % 50 == 0 else 0.14)
 
 
+var _milestone_tween: Tween
+
+
 ## Slam-in/hold/fade animation for whatever text milestone_label holds.
 func _pop_milestone() -> void:
+	if _milestone_tween:
+		_milestone_tween.kill()
 	milestone_label.visible = true
 	milestone_label.modulate = Color(1, 1, 1, 0)
-	milestone_label.scale = Vector2(2.2, 2.2)
+	# Keep long localized records inside the arena during the initial pop.
+	var width := milestone_label.get_theme_font("font").get_string_size(milestone_label.text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, milestone_label.get_theme_font_size("font_size")).x
+	var available := maxf(1.0, get_viewport_rect().size.x - 12.0)
+	milestone_label.pivot_offset = milestone_label.size * 0.5
+	milestone_label.scale = Vector2.ONE * clampf(available / (width + 40.0), 1.0, 2.2)
 	var tw := create_tween()
+	_milestone_tween = tw
 	tw.set_parallel(true)
 	tw.tween_property(milestone_label, "scale", Vector2.ONE, 0.25) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

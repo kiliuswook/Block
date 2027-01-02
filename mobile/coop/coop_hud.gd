@@ -94,8 +94,8 @@ func _process(delta: float) -> void:
 
 
 ## 우물 위쪽 알림 띠 하나 (탈락 등).
-func toast(text: String) -> void:
-	_toasts.append({"text": text, "t": 0.0})
+func toast(text: String, milestone := false) -> void:
+	_toasts.append({"text": text, "t": 0.0, "milestone": milestone})
 	if _toasts.size() > 3:
 		_toasts.pop_front()
 
@@ -184,6 +184,22 @@ var _focus_age := 0.0
 var _pointer_visible := false
 var _pointer_amount := 0.0
 var _pointer_clock := 0.0
+
+# Rounded corners keep the local pointer inside the original 36 x 24 footprint.
+static var _pointer_shape := _make_pointer_shape()
+
+static func _make_pointer_shape() -> PackedVector2Array:
+	var points := PackedVector2Array()
+	var corners := [Vector2(-19,-20), Vector2(19,-20), Vector2(0,2)]
+	for i in 3:
+		var vertex: Vector2 = corners[i]
+		var start := vertex.move_toward(corners[(i + 2) % 3], 8.0)
+		var end := vertex.move_toward(corners[(i + 1) % 3], 8.0)
+		for step in 7:
+			var t := step / 6.0
+			points.append(start.lerp(vertex,t).lerp(vertex.lerp(end,t),t))
+	points.append(points[0])
+	return points
 
 func _four_seats() -> bool:
 	return is_instance_valid(board) and not board.solo and board.cats.size() == 4 and is_instance_valid(board.me)
@@ -302,9 +318,8 @@ func _draw_identity() -> void:
 			draw_colored_polygon([Vector2(-10,15),Vector2(0,25),Vector2(10,15)],rim)
 			UiKit.round_rect(self, Rect2(-21.5,-16.5,43,31), fill, 10)
 			draw_colored_polygon([Vector2(-8,13),Vector2(0,21),Vector2(8,13)],fill)
-			draw_line(Vector2(-13,-13),Vector2(13,-13),Color(Color("425585"),white.a),2.2,true)
-			draw_string(UiKit.font_bold(), Vector2(-19, 8), str(int(c.get("seat")) + 1),
-					HORIZONTAL_ALIGNMENT_CENTER, 38, 25, navy if focused else white)
+			Launch.label(self, str(int(c.get("seat")) + 1), Rect2(-21.5,-16.5,43,31),
+					27, navy if focused else white)
 	if _pointer_amount > 0.0 and board.me.alive:
 		var me: Player = board.me
 		var lift := 34.0 if me.scare > 0.35 else 0.0
@@ -319,10 +334,9 @@ func _draw_identity() -> void:
 		var factor := 0.72 + 0.28*opacity
 		factor *= 1.0 + 0.15 * sin(PI * minf(1.0, _pointer_clock / 0.22))
 		draw_set_transform(tip,0.0,Vector2.ONE*unit*factor)
-		var tri := PackedVector2Array([Vector2(-16,-20),Vector2(16,-20),Vector2(0,0),Vector2(-16,-20)])
-		draw_polyline(tri,Color(Color("162146"),opacity),4.0,true)
-		draw_colored_polygon(tri.slice(0,3),Color(Color("ffdb36"),opacity))
-		draw_line(Vector2(-10,-15),Vector2(7,-15),Color(Color("fff6bc"),opacity),3.0,true)
+		draw_colored_polygon(_pointer_shape, Color(Color("ffdb36"),opacity))
+		draw_polyline(_pointer_shape, Color(Color("162146"),opacity),3.5,true)
+		draw_line(Vector2(-8,-15),Vector2(6,-15),Color(Color("fff6bc"),opacity),2.6,true)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -469,6 +483,13 @@ func _draw_toasts() -> void:
 			a = 0.75 + 0.25 * sin(Time.get_ticks_msec() / 160.0)  # 천천히 깜빡여 '지금 상태' 임을 보인다
 		# 폭은 화면 기준 — 이 Control 의 size 는 CanvasLayer 아래에서 0 으로 남을 때가 있어 띠가 왼쪽 밖으로 나갔다 (2026-12-11)
 		var vw := get_viewport_rect().size.x
+		if t.get("milestone",false):
+			var fs := UiKit.fit_size(Launch.FONT,t.text,vw - 80.0,48,22)
+			var base := Vector2(0,toast_y + offset + i * 76.0 + (Launch.FONT.get_ascent(fs) - Launch.FONT.get_descent(fs)) * 0.5)
+			draw_string_outline(Launch.FONT,base + Vector2.DOWN*3,t.text,HORIZONTAL_ALIGNMENT_CENTER,vw,fs,9,Color(Launch.NAVY,a))
+			draw_string_outline(Launch.FONT,base,t.text,HORIZONTAL_ALIGNMENT_CENTER,vw,fs,9,Color(Launch.NAVY,a))
+			draw_string(Launch.FONT,base,t.text,HORIZONTAL_ALIGNMENT_CENTER,vw,fs,Color(Color("ffe139"),a))
+			continue
 		var w := minf(UiKit.text_width(str(t.text), 32, true) + 64.0, vw - 80.0)
 		var r := Rect2(Vector2(vw * 0.5 - w * 0.5, toast_y + offset - 32.0 + i * 76.0), Vector2(w, 64.0))
 		var sb := _dim_box().duplicate() as StyleBoxFlat

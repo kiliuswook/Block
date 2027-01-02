@@ -96,6 +96,12 @@ func _ready() -> void:
 			if coop != null:
 				coop.toast(tr("COOP_NET_ALONE")))
 	super()
+	milestone_label.add_theme_font_override("font",preload("res://shared/assets/fonts/meadow_font.tres"))
+	milestone_label.add_theme_color_override("font_color",Color("ffe139"))
+	milestone_label.add_theme_color_override("font_outline_color",Color("091445"))
+	milestone_label.add_theme_constant_override("outline_size",18)
+	milestone_label.add_theme_color_override("font_shadow_color",Color("091445"))
+	milestone_label.add_theme_constant_override("shadow_offset_y",7)
 	$UI/NextPreview.set("block_tiles", PlayArt.TILES)
 	if solo:
 		GameState.games_played = played  # 업적 '플레이 횟수'에 넣지 않는다
@@ -1051,7 +1057,7 @@ const FinishUI := preload("res://mobile/ui/meadow_finish.gd")
 func _show_milestone(floors: int) -> void:
 	if not solo and coop!=null and coop.top_unit>0 and can_see_result():
 		Sfx.play("milestone")
-		coop.toast(tr("HUD_MILESTONE").format({"n":floors}))
+		coop.toast(_milestone_text(floors), true)
 		_screen_flash(0.22 if floors%50==0 else 0.14)
 		return
 	super(floors)
